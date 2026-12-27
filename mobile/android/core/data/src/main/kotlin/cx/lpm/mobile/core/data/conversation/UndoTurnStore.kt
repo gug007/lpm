@@ -1,6 +1,8 @@
 package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.undoFile
+import cx.lpm.mobile.core.data.client.undoFilePlan
 import cx.lpm.mobile.core.data.client.undoTurn
 import cx.lpm.mobile.core.data.client.undoTurnPlan
 import cx.lpm.mobile.core.data.client.undoTurnRedo
@@ -37,9 +39,9 @@ data class UndoTurnState(
 data class UndoableTurns(val turns: List<TurnCheckpoint>?, val error: String?)
 
 /**
- * Undoing an agent's turn (PROTOCOL.md, Undoing an agent's turn): asks the Mac what
- * undoing would do, asks the reader, undoes, and offers to bring the files back (iOS
- * `AppModel+UndoTurn`, the desktop's undoTurn/useUndoTurn.ts).
+ * Undoing an agent's turn, or one file of it (PROTOCOL.md, Undoing an agent's turn): asks
+ * the Mac what undoing would do, asks the reader, undoes, and offers to bring the files
+ * back (iOS `AppModel+UndoTurn`, the desktop's undoTurn/useUndoTurn.ts).
  */
 class UndoTurnStore(private val session: MacSession) : SessionStore {
     private val mutable = MutableStateFlow(UndoTurnState())
@@ -55,6 +57,11 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     /** The Mac undoes a turn from the files lpm saved as it started. */
     val canUndoTurn: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.UNDO_TURN_FEATURE) == true
+
+    /** The Mac undoes only what a turn did to one of its files. */
+    val canUndoFile: Boolean
+        get() = canUndoTurn &&
+            client?.hostFeatures?.contains(LpmClient.UNDO_FILE_FEATURE) == true
 
     override fun wire(client: LpmClient) {
         client.onUndoTurns = { lists.deliver(it.reqId, it) }
@@ -80,22 +87,30 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     /** Asks the Mac what undoing [target]'s turn would do, then the reader whether to. */
     fun start(target: UndoTarget) {
         val client = client ?: return
-        if (!canUndoTurn || target.terminal in mutable.value.checking) return
+        val file = target.file
+        val can = if (file == null) canUndoTurn else canUndoFile
+        if (!can || target.terminal in mutable.value.checking) return
         mutable.update { it.copy(checking = it.checking + target.terminal) }
         session.scope.launch {
-            val answer = plans.ask { client.undoTurnPlan(target.checkpoint, null, it) }
+            val answer = plans.ask {
+                if (file == null) {
+                    client.undoTurnPlan(target.checkpoint, null, it)
+                } else {
+                    client.undoFilePlan(target.terminal, target.checkpoint, file.path, it)
+                }
+            }
             mutable.update { it.copy(checking = it.checking - target.terminal) }
             when (answer) {
                 is MacAnswer.Reply -> {
                     val plan = answer.value.plan
                     if (plan == null) {
-                        failed(target.terminal, answer.value.error)
+                        failed(target, answer.value.error)
                     } else {
                         mutable.update { it.copy(ask = UndoTurnAsk(target, plan, ++lastId)) }
                     }
                 }
 
-                is MacAnswer.None -> failed(target.terminal, answer.why.message)
+                is MacAnswer.None -> failed(target, answer.why.message)
             }
         }
     }
@@ -114,26 +129,33 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
         val client = client ?: return
         if (!go) return
         val target = ask.target
-        val plan = ask.plan
+        val file = target.file
+        val alone = ask.plan.applies || file != null
         show(
             target.terminal,
-            if (plan.applies) TurnToast.Says.Undoing else TurnToast.Says.RewindingFiles
+            if (alone) TurnToast.Says.Undoing else TurnToast.Says.RewindingFiles,
+            file = file
         )
         session.scope.launch {
             val answer = undos.ask {
-                client.undoTurn(target.terminal, target.checkpoint, !plan.applies, it)
+                if (file == null) {
+                    client.undoTurn(target.terminal, target.checkpoint, !alone, it)
+                } else {
+                    client.undoFile(target.terminal, target.checkpoint, file.path, it)
+                }
             }
             when {
-                answer is MacAnswer.None -> failed(target.terminal, answer.why.message)
+                answer is MacAnswer.None -> failed(target, answer.why.message)
 
                 answer is MacAnswer.Reply && answer.value.error != null ->
-                    failed(target.terminal, answer.value.error)
+                    failed(target, answer.value.error)
 
                 answer is MacAnswer.Reply -> show(
                     target.terminal,
-                    if (plan.applies) TurnToast.Says.Undone else TurnToast.Says.FilesRewound,
+                    if (alone) TurnToast.Says.Undone else TurnToast.Says.FilesRewound,
                     undo = answer.value.undo,
-                    tell = target.prompt
+                    tell = target.prompt,
+                    file = file
                 )
             }
         }
@@ -184,15 +206,23 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
 
     fun dismiss(id: Long) = mutable.update { if (it.toast?.id == id) it.copy(toast = null) else it }
 
-    private fun failed(terminal: String, error: String?) =
-        show(terminal, TurnToast.Says.Failed, error = error ?: MacRequestError.TimedOut.message)
+    private fun failed(target: UndoTarget, error: String?) =
+        failed(target.terminal, error, target.file)
+
+    private fun failed(terminal: String, error: String?, file: UndoTarget.File? = null) = show(
+        terminal,
+        TurnToast.Says.Failed,
+        error = error ?: MacRequestError.TimedOut.message,
+        file = file
+    )
 
     private fun show(
         terminal: String,
         says: TurnToast.Says,
         error: String? = null,
         undo: String? = null,
-        tell: String? = null
+        tell: String? = null,
+        file: UndoTarget.File? = null
     ) = mutable.update {
         it.copy(
             toast = TurnToast(
@@ -201,7 +231,8 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
                 says,
                 error,
                 undo?.takeIf(String::isNotEmpty),
-                tell
+                tell,
+                file
             )
         )
     }

@@ -1,0 +1,34 @@
+# The line over a chat lists its prompts: the one being read is marked, and a tap goes to
+# another.
+appId: cx.lpm.mobile
+name: 273-chat-prompt-list
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "Rate limiting.*"
+- extendedWaitUntil:
+    visible: "List Your Prompts"
+    timeout: 10000
+- tapOn: "List Your Prompts"
+- extendedWaitUntil:
+    visible: "Your Prompts"
+    timeout: 5000
+- assertVisible: "These load late when the gateway is busy.*"
+- assertNotVisible: "Filter Prompts"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-list
+- tapOn: "These load late when the gateway is busy.*"
+- extendedWaitUntil:
+    notVisible: "Your Prompts"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Image 1"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-there

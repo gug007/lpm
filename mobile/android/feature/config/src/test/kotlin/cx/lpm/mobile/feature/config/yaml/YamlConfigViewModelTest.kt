@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.config.yaml
 
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.SharedSetup
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.config.demoSession
@@ -70,6 +71,41 @@ class YamlConfigViewModelTest {
         assertEquals(ConfigLayer.Repo, vm.uiState.value.layer)
         assertTrue(vm.uiState.value.available)
         assertFalse(vm.uiState.value.loading)
+    }
+
+    @Test
+    fun `an empty shared file starts from the project's own setup`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, "blog", ConfigLayer.Repo)
+        assertTrue(vm.uiState.value.startingShared)
+        val setup = vm.uiState.value.shared?.setup!!
+        assertTrue(setup.yaml.startsWith("services:\n  dev:\n    cmd: npm run dev\n"))
+        vm.copySetup(setup)
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.startingShared)
+        assertEquals(setup.yaml, vm.uiState.value.text)
+        assertTrue(vm.uiState.value.canSave)
+
+        vm.load()
+        t.settle()
+        vm.startEmpty()
+        t.scheduler.runCurrent()
+        assertFalse(vm.uiState.value.startingShared)
+        assertFalse(vm.uiState.value.dirty)
+    }
+
+    @Test
+    fun `what a copied setup leaves out is named until it's dismissed`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, "blog", ConfigLayer.Repo)
+        val leftOut = listOf(SharedSetup.LeftOut("dev", listOf("TOKEN")))
+        vm.copySetup(SharedSetup("services: {}\n", leftOut))
+        t.scheduler.runCurrent()
+        assertEquals(leftOut, vm.uiState.value.leftOut)
+        vm.dismissLeftOut()
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.leftOut.isEmpty())
+        assertTrue(vm.uiState.value.dirty)
     }
 
     @Test

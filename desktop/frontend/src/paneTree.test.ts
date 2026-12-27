@@ -10,6 +10,7 @@ import {
   terminalDisplayLabel,
   filesTabLabel,
   makeFiles,
+  otherClosableTabs,
   terminalOriginLabel,
   forkLabel,
   type PaneLeaf,
@@ -46,6 +47,16 @@ describe("paneHeaderItems", () => {
       { kind: "service", name: "web" },
       { kind: "service", name: "api" },
       { kind: "tab", idx: 0 },
+    ]);
+  });
+
+  it("starts with the pinned tabs, which stand before the services", () => {
+    const pane = leaf(2);
+    pane.tabs[0] = { ...pane.tabs[0], pinned: true };
+    expect(paneHeaderItems(pane, ["web"])).toEqual([
+      { kind: "tab", idx: 0 },
+      { kind: "service", name: "web" },
+      { kind: "tab", idx: 1 },
     ]);
   });
 });
@@ -243,12 +254,14 @@ describe("forked tabs", () => {
     expect(forkLabel("Claude")).toBe("Claude · fork");
     expect(forkLabel("Claude · fork")).toBe("Claude · fork");
     expect(forkLabel("Claude · fork 2")).toBe("Claude · fork");
+    expect(forkLabel("Claude · fork 2", 3)).toBe("Claude · fork 3");
   });
 
   it("keeps reading as a fork once the conversation title takes over", () => {
     const tab = { id: "t", label: "Claude · fork", sessionTitle: "Regenerate the API docs", forkOf: fork };
     expect(terminalDisplayLabel(tab)).toBe("Regenerate the API docs · fork");
     expect(terminalDisplayLabel({ ...tab, sessionTitle: undefined })).toBe("Claude · fork");
+    expect(terminalDisplayLabel({ ...tab, forkOf: { ...fork, n: 2 } })).toBe("Regenerate the API docs · fork 2");
   });
 
   it("shows the user's own name as typed", () => {
@@ -274,5 +287,21 @@ describe("servicesPaneId", () => {
   it("is the first pane, unless another is set to hold the services", () => {
     expect(servicesPaneId(pair())).toBe("left");
     expect(servicesPaneId(pair({ holdsServices: true }))).toBe("right");
+  });
+});
+
+describe("otherClosableTabs", () => {
+  const tabs = leaf(5).tabs.map((t, i) => (i < 2 ? { ...t, pinned: true } : t));
+  const ids = (keptId: string, reach?: "others" | "right") => otherClosableTabs(tabs, keptId, reach).map((t) => t.id);
+
+  it("leaves pinned tabs out of both", () => {
+    expect(ids("t3")).toEqual(["t2", "t4"]);
+    expect(ids("t3", "right")).toEqual(["t4"]);
+    expect(ids("t4", "right")).toEqual([]);
+  });
+
+  it("counts every other tab as right of a pinned one", () => {
+    expect(ids("t1", "right")).toEqual(["t2", "t3", "t4"]);
+    expect(ids("t0", "right")).toEqual(["t2", "t3", "t4"]);
   });
 });

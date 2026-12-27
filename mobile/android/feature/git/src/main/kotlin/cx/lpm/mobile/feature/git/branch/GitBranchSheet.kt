@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -21,7 +20,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -30,7 +28,6 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
-import cx.lpm.mobile.core.designsystem.component.AlertTextField
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.EmptyState
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
@@ -42,6 +39,7 @@ import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.navigation.GitBranchKey
+import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.ui.BarSpinner
 import cx.lpm.mobile.feature.git.ui.SheetBar
@@ -58,18 +56,34 @@ fun GitBranchRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var naming by remember { mutableStateOf(false) }
+    var asked by remember { mutableStateOf<GitBranch?>(null) }
     val dismiss by rememberUpdatedState(onDismiss)
     LaunchedEffect(state.switched) { if (state.switched) dismiss() }
     GitBranchSheet(
         state = state,
         onDismiss = onDismiss,
         onNewBranch = { naming = true },
-        onCheckout = viewModel::checkout,
+        onCheckout = { if (state.working.isEmpty()) viewModel.checkout(it) else asked = it },
         onRetry = viewModel::retry,
         modifier = modifier
     )
+    asked?.let { branch ->
+        BusySwitchAlert(
+            branch = branch.name,
+            agents = remember(branch) { state.working },
+            onSwitch = { viewModel.checkout(branch) },
+            onDismiss = { asked = null }
+        )
+    }
     if (naming) {
-        NewBranchAlert(onCreate = viewModel::createBranch, onDismiss = { naming = false })
+        PresentationScope {
+            NewBranchSheet(
+                state = state,
+                onCreate = viewModel::createBranch,
+                onDismissError = viewModel::dismissError,
+                onDismiss = { naming = false }
+            ) { onPick, onBack -> BranchIssuePage(key, onPick, onBack) }
+        }
     }
     val error = state.error
     if (state.branches != null && error != null && !naming) {
@@ -183,6 +197,7 @@ private fun BranchList(state: GitBranchUiState, onCheckout: (GitBranch) -> Unit)
                             current = state.isCurrent(branch),
                             checkingOut = state.checkingOut,
                             loading = state.loading,
+                            pull = state.pulls[branch.name],
                             onClick = { onCheckout(branch) }
                         )
                     }
@@ -194,30 +209,4 @@ private fun BranchList(state: GitBranchUiState, onCheckout: (GitBranch) -> Unit)
 @Composable
 private fun Centered(content: @Composable () -> Unit) {
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { content() }
-}
-
-/** "New branch": a name, then Create checks it out off HEAD. */
-@Composable
-private fun NewBranchAlert(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
-    var name by remember { mutableStateOf("") }
-    LpmAlert(
-        title = stringResource(R.string.git_branch_new),
-        message = stringResource(R.string.git_branch_new_message),
-        textField = {
-            AlertTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = stringResource(R.string.git_branch_new_placeholder),
-                keyboardOptions = KeyboardOptions(
-                    capitalization = KeyboardCapitalization.None,
-                    autoCorrectEnabled = false
-                )
-            )
-        },
-        buttons = listOf(
-            AlertButton(stringResource(R.string.cancel), AlertRole.Cancel),
-            AlertButton(stringResource(R.string.git_branch_create)) { onCreate(name) }
-        ),
-        onDismissRequest = onDismiss
-    )
 }

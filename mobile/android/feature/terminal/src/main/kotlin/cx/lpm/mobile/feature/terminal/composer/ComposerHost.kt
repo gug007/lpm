@@ -191,7 +191,15 @@ internal fun ComposerHost(
     }
 
     val stopBeside = mode.onStop != null && state.stopBesideSend(mode.look.enabled)
-    Box(modifier.escapePutsAnswerAway(state.ask != null, viewModel::cancelAsk)) {
+    val choosing = state.askChoice != null && state.ask == null
+    // The page would hide the ways to send it.
+    LaunchedEffect(choosing) { if (choosing) full = false }
+    Box(
+        modifier.escapePutsAnswerAway(
+            state.ask != null || choosing,
+            if (choosing) viewModel::cancelAskChoice else viewModel::cancelAsk
+        )
+    ) {
         TerminalComposer(
             stopBeside = stopBeside,
             full = full,
@@ -273,6 +281,12 @@ internal fun ComposerHost(
                     }
                 },
                 onCancelAsk = viewModel::cancelAsk,
+                onSendWithAnswer = { answer ->
+                    if (viewModel.sendWithAnswer(answer)) {
+                        haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    }
+                },
+                onCancelAskChoice = viewModel::cancelAskChoice,
                 onBackToMain = viewModel::backToMain,
                 onCancelEdit = viewModel::cancelEdit,
                 keyBar = KeyBarControls(
@@ -418,6 +432,7 @@ internal fun ComposerHost(
                 onDismissRestore = viewModel::dismissRestore,
                 onDismissSlowLink = viewModel::dismissSlowLink,
                 onDismissAskProblem = viewModel::dismissAskProblem,
+                onDismissStayed = viewModel::dismissStayed,
                 onOpenDrafts = {
                     historyStart = HistoryFilter.Drafts
                     showHistory = true

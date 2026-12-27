@@ -17,6 +17,7 @@ internal class ComposerNoticeActions(
     val onDismissRestore: () -> Unit,
     val onDismissSlowLink: () -> Unit,
     val onDismissAskProblem: () -> Unit,
+    val onDismissStayed: () -> Unit,
     val onOpenDrafts: () -> Unit,
     val onRestore: (ComposerRestore) -> Unit,
     val onForgetClosed: () -> Unit,
@@ -26,8 +27,8 @@ internal class ComposerNoticeActions(
 /**
  * The composer's toast: a send problem, a saved draft, a History pick added after the
  * draft, an issue that couldn't be read, a failed rewrite, an attachment that can't go,
- * an answer to the agent's question that didn't, a message held while it waits on one,
- * or a prompt just closed.
+ * an answer to the agent's question that didn't, a message held while it waits on one, one
+ * that stayed in the agent's queue, or a prompt just closed.
  */
 @Composable
 internal fun ComposerNotices(
@@ -40,6 +41,7 @@ internal fun ComposerNotices(
     val notice = state.commandNotice
     val problem = state.askProblem
     val closed = state.composer.closed
+    val stayed = state.stayed
     val (text, dismiss) = when {
         warning != null -> stringResource(warning, state.noun) to actions.onDismissWarning
 
@@ -52,6 +54,8 @@ internal fun ComposerNotices(
         problem is AskAnswerProblem.Failed ->
             stringResource(R.string.composer_ask_failed, problem.error) to
                 actions.onDismissAskProblem
+
+        stayed != null -> stayed.title to actions.onDismissStayed
 
         closed != null ->
             stringResource(R.string.composer_prompt_closed) to actions.onForgetClosed
@@ -85,6 +89,8 @@ internal fun ComposerNotices(
         warning == R.string.composer_saved_to_drafts ->
             stringResource(R.string.composer_open_drafts) to actions.onOpenDrafts
 
+        warning == null && stayed != null -> null to {}
+
         warning == null && problem == null && closed != null ->
             stringResource(R.string.composer_undo) to actions.onReopenClosed
 
@@ -98,6 +104,8 @@ internal fun ComposerNotices(
 
         problem == AskAnswerProblem.Unanswered ->
             stringResource(R.string.composer_answer_question_first_detail)
+
+        problem == null && stayed != null -> stayed.detail
 
         problem == null && closed != null -> "“${closed.preview}”"
 

@@ -18,7 +18,11 @@ import cx.lpm.mobile.feature.terminal.R
 
 /** Copies a proposed plan, or opens the whole of it full screen. */
 @Composable
-internal fun ConversationProposalActions(plan: String, state: ConversationProposal.State) {
+internal fun ConversationProposalActions(
+    plan: String,
+    state: ConversationProposal.State,
+    actions: ConversationActions
+) {
     var document by remember { mutableStateOf(false) }
     val copy = rememberCopy()
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -35,5 +39,7 @@ internal fun ConversationProposalActions(plan: String, state: ConversationPropos
             tint = LpmTheme.colors.secondaryLabel
         )
     }
-    if (document) ConversationProposalSheet(plan, state, onDismiss = { document = false })
+    if (document) {
+        ConversationProposalSheet(plan, state, actions, onDismiss = { document = false })
+    }
 }

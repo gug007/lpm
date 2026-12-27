@@ -13,6 +13,7 @@ use std::time::Duration;
 use tauri::Manager;
 
 mod folders;
+pub(crate) use folders::folder_of;
 
 pub(crate) const LIST_CMD: &str = "list_listening_ports";
 pub(crate) const KILL_CMD: &str = "kill_port_holder";

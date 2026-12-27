@@ -10,7 +10,9 @@ import SwiftUI
 /// swipe, its long-press menu marks it unread once seen (or seen, while the Mac
 /// keeps finished agents), and the seen rows past the Mac's limit fold into one
 /// line that expands in place. From a Mac that takes `finishPaused`
-/// (`finishesPaused`), a paused row's long-press menu marks it finished.
+/// (`finishesPaused`), a paused row's long-press menu marks it finished. On the live
+/// Mac that menu also renames the row's tab and stops an agent at work, and under one
+/// stopped on a problem is what went wrong, with the ways on.
 struct ProjectTerminalDeck: View {
     @Environment(AppModel.self) private var model
     let project: String
@@ -22,6 +24,8 @@ struct ProjectTerminalDeck: View {
     var toggleFold: () -> Void = {}
     var archivable = false
     var finishesPaused = false
+    /// Renames a row's tab; absent for a project on another machine.
+    var renaming: Binding<TabRename?>?
     let indent: CGFloat
     let open: (ProjectAgentRow) -> Void
 
@@ -68,6 +72,11 @@ struct ProjectTerminalDeck: View {
             .task(id: "\(row.id)|\(row.since ?? 0)") {
                 await model.agentDialogs.follow(project: project, terminal: terminal, key: row.id)
             }
+        } else if machine == nil, row.state == .error, !row.seen, let terminal = row.terminalId {
+            VStack(spacing: 0) {
+                agentButton(row)
+                AgentProblemCard(project: project, terminal: terminal, row: row)
+            }
         } else {
             agentButton(row)
         }
@@ -86,7 +95,7 @@ struct ProjectTerminalDeck: View {
         }
         .buttonStyle(.plain)
         .disabled(row.terminalId == nil)
-        if archivable || finishable(row) {
+        if archivable || finishable(row) || tab(row) != nil {
             button
                 .contextMenu { menu(row) }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
@@ -99,18 +108,35 @@ struct ProjectTerminalDeck: View {
         }
     }
 
+    /// The row's tab, once the Mac has listed it.
+    private func tab(_ row: ProjectAgentRow) -> TerminalInfo? {
+        guard machine == nil, let terminal = row.terminalId else { return nil }
+        return model.terminals[project]?.first { $0.id == terminal }
+    }
+
     private func finishable(_ row: ProjectAgentRow) -> Bool {
         finishesPaused && row.pause != nil
     }
 
-    /// A running or waiting agent offers only Open, and Mark as finished while
-    /// paused: archiving it would hide work still going, or a question still
-    /// waiting on an answer.
+    /// A running or waiting agent has no Archive: that would hide work still going, or
+    /// a question still waiting on an answer.
     @ViewBuilder
     private func menu(_ row: ProjectAgentRow) -> some View {
         if row.terminalId != nil {
             Button { open(row) } label: {
                 Label("Open", systemImage: "terminal")
+            }
+        }
+        if let tab = tab(row) {
+            if let renaming {
+                Button { renaming.wrappedValue = TabRename(tab) } label: {
+                    Label("Rename", systemImage: "pencil")
+                }
+            }
+            if row.state == .working, row.pause == nil {
+                Button { model.stopAgent(AnswerSource(terminal: tab.id, project: project), inChat: false) } label: {
+                    Label("Stop", systemImage: "stop.fill")
+                }
             }
         }
         if finishable(row) {

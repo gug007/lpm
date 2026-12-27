@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.machines.MachineFeedNote
 import cx.lpm.mobile.core.data.machines.MachineImportStatus
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.model.projectAgentRows
+import cx.lpm.mobile.core.model.withTabFacts
 import java.time.Instant
 
 /**
@@ -33,7 +34,8 @@ internal fun machineListRows(section: MachineSection, inputs: RowInputs): List<P
         ProjectsListRow.MachineProjectEntry(
             slug = section.id,
             project = row.project,
-            agents = projectAgentRows(row.project, inputs.now, emptyMap()),
+            agents = projectAgentRows(row.project, inputs.now, emptyMap())
+                .withTabFacts(row.project.scheduledPanes),
             canOpen = section.canOpen,
             stale = inputs.stale,
             away = section.isAway

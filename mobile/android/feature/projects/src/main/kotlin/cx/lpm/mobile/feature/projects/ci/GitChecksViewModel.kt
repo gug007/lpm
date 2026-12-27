@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.git.GitAutoStore
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
+import cx.lpm.mobile.core.data.git.GitOpError
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
@@ -56,6 +57,12 @@ data class GitChecksUiState(
     val branch: String = "",
     /** Local commits the upstream hasn't seen. */
     val ahead: Int = 0,
+    /** Commits it has that aren't here. */
+    val behind: Int = 0,
+    /** A push, or the pull before it, is out. */
+    val pushing: Boolean = false,
+    /** What the project shows as, for the question before a push. */
+    val projectLabel: String = "",
     val rerunning: Boolean = false,
     val rerunError: String? = null,
     /** The Mac starts agents in new tabs. */
@@ -157,7 +164,12 @@ class GitChecksViewModel @AssistedInject constructor(
     private fun checksState(s: MacSession) = combine(
         s.store<GitChecksStore>().state,
         s.store<GitStore>().state,
-        combine(s.state, s.store<PrReviewStore>().state, baseSwitch(s)) { _, pr, to -> pr to to },
+        combine(
+            s.state,
+            s.store<PrReviewStore>().state,
+            baseSwitch(s),
+            s.store<ProjectsStore>().state.map { it.projectLabel(project) }.distinctUntilChanged()
+        ) { _, pr, to, label -> Triple(pr, to, label) },
         fixTabs(s, project, actionMemory),
         combine(
             fixer.step,
@@ -167,7 +179,7 @@ class GitChecksViewModel @AssistedInject constructor(
                 .distinctUntilChanged(),
             ::Triple
         )
-    ) { ci, git, (review, baseSwitch), tabs, (step, method, logs) ->
+    ) { ci, git, (review, baseSwitch, label), tabs, (step, method, logs) ->
         val snapshot = git.snapshots[project]
         val store = s.store<GitChecksStore>()
         val pr = ci.results[project]?.pr?.let { PrKey(project, it.number) }
@@ -176,6 +188,9 @@ class GitChecksViewModel @AssistedInject constructor(
             checks = ci.results[project],
             branch = snapshot?.branch.orEmpty(),
             ahead = snapshot?.ahead ?: 0,
+            behind = snapshot?.behind ?: 0,
+            pushing = project in git.pushing || project in git.pulling,
+            projectLabel = label,
             rerunning = project in ci.rerunning,
             rerunError = ci.rerunErrors[project],
             canFix = s.store<AgentLaunchStore>().canLaunchAgents,
@@ -234,6 +249,21 @@ class GitChecksViewModel @AssistedInject constructor(
 
     fun load() {
         session?.store<GitChecksStore>()?.load(project)
+    }
+
+    /** Another branch is checked out. */
+    fun forgetAnswer() {
+        session?.store<GitChecksStore>()?.forgetAnswer(project)
+    }
+
+    /** The commits a merge would leave out, after a pull when origin has its own. */
+    fun push() {
+        val git = session?.store<GitStore>() ?: return
+        if (uiState.value.behind > 0) {
+            git.pushAgain(project, GitOpError.Repush.PullFirst)
+        } else {
+            git.push(project)
+        }
     }
 
     /** The sheet came up: ask which agents the Mac can start now. */

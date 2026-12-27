@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { useAIPicker } from "../hooks/useAIPicker";
 import type { MergeConflicts } from "../hooks/useMergeConflicts";
 import { openConflictFile } from "../conflictFileOpen";
+import { conflictSides } from "../conflictSides";
 import { progressLabel, remainingFiles } from "../mergeConflicts";
 import { AIPickerButton } from "./ui/AIPickerButton";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
@@ -9,6 +10,8 @@ import { ConflictFileRow } from "./ConflictFileRow";
 
 interface MergeConflictsPanelProps {
   projectPath: string;
+  // The branch being merged into.
+  target: string;
   conflicts: MergeConflicts;
   interactive: boolean;
   aiBusy: boolean;
@@ -23,6 +26,7 @@ interface MergeConflictsPanelProps {
 
 export function MergeConflictsPanel({
   projectPath,
+  target,
   conflicts,
   interactive,
   aiBusy,
@@ -34,7 +38,7 @@ export function MergeConflictsPanel({
   onContinue,
   onDone,
 }: MergeConflictsPanelProps) {
-  const { state, sides, pending } = conflicts;
+  const { state, sides: used, pending } = conflicts;
   const [confirmingAbort, setConfirmingAbort] = useState(false);
   if (!state) return null;
   const remaining = remainingFiles(state).length;
@@ -42,6 +46,9 @@ export function MergeConflictsPanel({
   const resolvedPct = total ? ((total - remaining) / total) * 100 : 0;
   const locked = !interactive || pending !== null;
   const legacy = !!state.legacy;
+  const sides = conflictSides(state, target);
+  const open = state.merging || !!state.rebasing;
+  const verb = state.rebasing ? "rebase" : "merge";
 
   return (
     <>
@@ -59,7 +66,8 @@ export function MergeConflictsPanel({
           <ConflictFileRow
             key={f.path}
             file={f}
-            side={sides.get(f.path)}
+            sides={sides}
+            used={used.get(f.path)}
             legacy={legacy}
             disabled={locked}
             onOpen={() => openConflictFile(projectPath, f.path, f.firstLine)}
@@ -74,14 +82,16 @@ export function MergeConflictsPanel({
         </div>
       )}
       <div className="flex items-center justify-between gap-3 border-t border-[var(--border)] px-4 py-3">
-        <button
-          onClick={() => setConfirmingAbort(true)}
-          disabled={locked}
-          className="shrink-0 text-[12px] text-[var(--accent-red)] transition-colors hover:underline disabled:opacity-40"
-        >
-          Abort merge
-        </button>
-        <div className="flex items-center gap-2">
+        {(open || legacy) && (
+          <button
+            onClick={() => setConfirmingAbort(true)}
+            disabled={locked}
+            className="shrink-0 text-[12px] text-[var(--accent-red)] transition-colors hover:underline disabled:opacity-40"
+          >
+            Abort {verb}
+          </button>
+        )}
+        <div className="ml-auto flex items-center gap-2">
           {(remaining > 0 || aiBusy) &&
             (ai.anyAvailable || aiBusy ? (
               <AIPickerButton
@@ -107,20 +117,20 @@ export function MergeConflictsPanel({
               </span>
             ))}
           <button
-            onClick={state.merging ? onContinue : onDone}
+            onClick={open ? onContinue : onDone}
             disabled={remaining > 0 || locked}
             title={remaining > 0 ? "Resolve every file first" : undefined}
             className="shrink-0 rounded-lg bg-[var(--text-primary)] px-4 py-1.5 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-30"
           >
-            {!state.merging ? "Done" : pending === "" ? "Continuing…" : "Continue merge"}
+            {!open ? "Done" : pending === "" ? "Continuing…" : `Continue ${verb}`}
           </button>
         </div>
       </div>
       <ConfirmDialog
         open={confirmingAbort}
-        title="Abort the merge?"
-        body="The branch goes back to how it was before the merge, and what was resolved so far is lost."
-        confirmLabel="Abort merge"
+        title={`Abort the ${verb}?`}
+        body={`The branch goes back to how it was before the ${verb}, and what was resolved so far is lost.`}
+        confirmLabel={`Abort ${verb}`}
         variant="destructive"
         zIndexClassName="z-[70]"
         onCancel={() => setConfirmingAbort(false)}

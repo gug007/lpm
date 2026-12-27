@@ -60,5 +60,23 @@ final class ConversationPinnedPromptTests: XCTestCase {
         XCTAssertEqual(ConversationPinnedPrompt.said("> The handler throws\n\nFix it and\nadd a test"),
                        "Fix it and add a test")
         XCTAssertEqual(ConversationPinnedPrompt.said("> Only a quote"), "> Only a quote")
+        XCTAssertEqual(ConversationPinnedPrompt.said("[Image #1] like\nthis"), "like this")
+        XCTAssertEqual(ConversationPinnedPrompt.said("[Image #1] [Image #2]"), "Image")
+    }
+
+    func testListsEveryPromptInItsOrder() {
+        XCTAssertEqual(ConversationPromptLine.all(rows).map(\.row), ["p1", "p2"])
+        XCTAssertEqual(ConversationPromptLine.all([reply("r1")]), [])
+    }
+
+    /// The desktop's conversation/promptLabel.test.ts.
+    func testFindsThePromptsThatHoldEveryWordTypedInTheirOrder() {
+        let prompts = ["Fix the Queue", "Add a test for the queue", "Ship it"]
+            .map { ConversationPromptLine.Prompt(row: $0, text: $0, at: nil) }
+        func found(_ query: String) -> [String] { ConversationPromptLine.having(query, in: prompts).map(\.text) }
+        XCTAssertEqual(found("queue"), ["Fix the Queue", "Add a test for the queue"])
+        XCTAssertEqual(found("queue  test"), ["Add a test for the queue"])
+        XCTAssertEqual(found(" ").count, 3)
+        XCTAssertEqual(found("nothing"), [])
     }
 }

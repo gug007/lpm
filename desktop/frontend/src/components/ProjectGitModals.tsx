@@ -1,4 +1,5 @@
 import { useGitStatus } from "../hooks/useGitStatus";
+import { isMergeOpen } from "../mergeOpen";
 import { CommitModal } from "./CommitModal";
 import { DiscardAllDialog } from "./DiscardAllDialog";
 import { MergeBranchDialog } from "./MergeBranchDialog";
@@ -48,6 +49,7 @@ export function ProjectGitModals({ target, onClose }: ProjectGitModalsProps) {
         projectPath={path}
         currentBranch={currentBranch}
         branches={gitState.branches}
+        mergeOpen={isMergeOpen(gitState.status)}
         onClose={onClose}
         onMerged={gitState.refresh}
       />
@@ -59,12 +61,14 @@ export function ProjectGitModals({ target, onClose }: ProjectGitModalsProps) {
       />
       <SwitchBranchModal
         open={target?.kind === "switch"}
+        projectName={name}
         projectPath={path}
         gitState={gitState}
         onClose={onClose}
       />
       <DiscardAllDialog
         open={target?.kind === "discard"}
+        projectName={name}
         projectPath={path}
         onClose={onClose}
         onChanged={gitState.refresh}

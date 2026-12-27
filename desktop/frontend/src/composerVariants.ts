@@ -4,6 +4,7 @@ import { aiLimitStop } from "./aiLimit";
 import { aiLimitAutoRetry, toastAIError } from "./aiLimitToast";
 import { toast } from "./notifications/toast";
 import type { ToastId } from "./notifications/types";
+import { partNote, type PromptPart } from "./composerPart";
 import { keepTitle, titleNote } from "./composerTitle";
 import type { ComposerAction } from "./store/composerActions";
 import { getSettings } from "./store/settings";
@@ -99,6 +100,8 @@ interface ActionRewrite {
   onText: (text: string) => void;
   onVariants: (list: string[]) => void;
   titled?: boolean;
+  // Set when `value` is only part of the prompt.
+  part?: PromptPart;
   // A retry after a Claude limit, on this account.
   account?: string;
   // The same action again on the prompt as it is by then, on `account` after a
@@ -111,8 +114,8 @@ interface ActionRewrite {
 // Runs a composer action over `value`: one rewrite goes to `onText`, several to
 // `onVariants`. An empty answer or a failure reads as a toast; a stop is silent.
 export async function rewriteWithAction(rewrite: ActionRewrite): Promise<void> {
-  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, titled, account, again, toastId } = rewrite;
-  const instruction = titled ? action.instruction + titleNote(value) : action.instruction;
+  const { gen, projectName, cwd, ai, action, value, count, onText, onVariants, titled, part, account, again, toastId } = rewrite;
+  const instruction = action.instruction + (titled ? titleNote(value) : "") + (part ? partNote(part) : "");
   const kept = (text: string) => (titled ? keepTitle(value, text) : text);
   if (account) gen.onAccount(account);
   try {

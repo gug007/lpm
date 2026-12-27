@@ -5,11 +5,11 @@ import { useCommandsOpen } from "../../store/commandsOpen";
 import { rewindsTo } from "../../conversation/rewindChoices";
 import type { PromptItem } from "../../conversation/types";
 import { ConversationEntryActions, type EntryAction } from "./ConversationEntryActions";
-import { ConversationImage } from "./ConversationImage";
 import { ConversationPinMark } from "./ConversationPinMark";
 import { ConversationPromptBubble } from "./ConversationPromptBubble";
 import { ConversationPromptEdit } from "./ConversationPromptEdit";
 import { ConversationPromptOrigin } from "./ConversationPromptOrigin";
+import { ConversationPromptPictures } from "./ConversationPromptPictures";
 import { copyAction } from "./copyAction";
 import { useConversationScope, useConversationState } from "./conversationScope";
 import { useConversationMenu } from "./useConversationMenu";
@@ -37,14 +37,7 @@ export function ConversationPrompt({ item }: { item: PromptItem }) {
   const rewindHere = rewind && rewindsTo(item.text) ? () => rewind(item) : undefined;
   const forkHere = fork && (() => fork(item.id));
   const saveAsSkill = () => whole.use((text) => useCommandsOpen.getState().request(projectName, text));
-  const images = Array.from({ length: item.images ?? 0 }, (_, i) => i);
-  const pictures = images.length > 0 && (
-    <div className="-mx-1.5 mb-1.5 mt-0.5 flex flex-wrap justify-end gap-1.5">
-      {images.map((i) => (
-        <ConversationImage key={i} item={item.id} index={i} />
-      ))}
-    </div>
-  );
+  const pictures = !!item.images && <ConversationPromptPictures key={item.images} item={item.id} count={item.images} />;
 
   if (editing && said && whole.text !== null) {
     return (

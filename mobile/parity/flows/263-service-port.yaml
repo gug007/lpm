@@ -1,0 +1,71 @@
+# The port sits in view in the service editor: one another service has is named with
+# the next free one, and saving a running service offers to restart it.
+appId: cx.lpm.mobile
+name: 263-service-port
+tags: [demo, projects, services, config]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Review Changes.*"
+          timeout: 5000
+      - runFlow: subflows/scroll-project-menu.yaml
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - swipe:
+                start: 64%, 60%
+                end: 64%, 25%
+                duration: 400
+            - waitForAnimationToEnd:
+                timeout: 3000
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- tapOn: "web"
+- extendedWaitUntil:
+    visible: "npm run dev"
+    timeout: 5000
+- assertVisible: "Optional. Lets lpm warn you when it is taken.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-port-in-view
+# At its end, for what is typed there to be erased.
+- tapOn:
+    text: "3000"
+    point: "99%,50%"
+- eraseText: 5
+- inputText: "8081"
+- extendedWaitUntil:
+    visible: "metro in mobile-app already uses port 8081, so they can't run together."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-already-used
+- tapOn: "Use 8082"
+- extendedWaitUntil:
+    notVisible: "metro in mobile-app.*"
+    timeout: 5000
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "web still runs with its old settings."
+    timeout: 5000
+- assertVisible: "Service updated"
+- assertVisible: "Not Now"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-restart-offer
+- tapOn: "Restart web"
+- extendedWaitUntil:
+    notVisible: "Edit Service"
+    timeout: 5000
+- assertVisible: "Configuration"

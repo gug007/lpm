@@ -222,6 +222,10 @@ private fun CommitFormPage(
             }
             ListSection {
                 FilesRow(state.commitFiles, onClick = onFiles)
+                ValueRow(
+                    title = stringResource(R.string.git_commit_project),
+                    value = state.projectLabel
+                )
                 state.branch?.let {
                     ValueRow(
                         title = stringResource(R.string.git_commit_branch),

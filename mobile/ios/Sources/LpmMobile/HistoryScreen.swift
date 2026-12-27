@@ -23,6 +23,8 @@ struct HistoryScreen: View {
     @State private var search = ""
     @State private var creatingFolder = false
     @State private var newFolderName = ""
+    @State private var renamingFolder: HistoryFolder?
+    @State private var folderName = ""
     @State private var movingItem: HistoryItem?
 
     init(project: String, initialFilter: Filter = .all, onLoad: @escaping (String, String?) -> Void,
@@ -92,6 +94,12 @@ struct HistoryScreen: View {
             }
             Button("Cancel", role: .cancel) { newFolderName = "" }
         }
+        .alert("Rename folder", isPresented: Binding(
+            get: { renamingFolder != nil }, set: { if !$0 { renamingFolder = nil } }), presenting: renamingFolder) { folder in
+            TextField("Folder name", text: $folderName)
+            Button("Rename") { model.historyRenameFolder(folder.id, to: folderName) }
+            Button("Cancel", role: .cancel) {}
+        }
         .confirmationDialog("Move to folder", isPresented: Binding(
             get: { movingItem != nil }, set: { if !$0 { movingItem = nil } }),
             titleVisibility: .visible, presenting: movingItem) { item in
@@ -151,6 +159,9 @@ struct HistoryScreen: View {
                     }
                     Button { load(item) } label: {
                         Label("Add to Composer", systemImage: "square.and.pencil")
+                    }
+                    Button { UIPasteboard.general.string = displayText(item) } label: {
+                        Label("Copy", systemImage: "doc.on.doc")
                     }
                     Button { model.historyToggleFavorite(item.id) } label: {
                         Label(item.favorite ? "Unfavorite" : "Favorite",
@@ -219,6 +230,12 @@ struct HistoryScreen: View {
                         filter = .folder(folder.id)
                     }
                     .contextMenu {
+                        if model.canRenameHistoryFolder {
+                            Button {
+                                folderName = folder.name
+                                renamingFolder = folder
+                            } label: { Label("Rename", systemImage: "pencil") }
+                        }
                         Button(role: .destructive) {
                             if filter == .folder(folder.id) { filter = .all }
                             model.historyDeleteFolder(folder.id)
@@ -340,7 +357,8 @@ private struct HistoryRowView: View {
                         .clipShape(Capsule())
                 }
                 let project = item.isFromOtherComputer ? item.project : model.projectLabel(item.project)
-                let source = [item.machineName ?? "", showProject ? project : ""].filter { !$0.isEmpty }
+                let source = [item.machineName ?? "", showProject ? project : "",
+                              item.sends > 1 ? "sent \(item.sends) times" : ""].filter { !$0.isEmpty }
                 if !source.isEmpty {
                     Text(source.joined(separator: " · "))
                         .font(.system(size: 11))

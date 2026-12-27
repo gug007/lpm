@@ -2,6 +2,7 @@ import { useCallback, type RefObject } from "react";
 import { type PaneNode, collectPanes, otherTerminals } from "../../paneTree";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 import { paneOrderFollowing } from "./remoteTabOrder";
+import type { UseTerminalsResult } from "./types";
 
 interface UseRemoteTabControlsProps {
   treeRef: RefObject<PaneNode | null>;
@@ -19,7 +20,7 @@ interface UseRemoteTabControlsProps {
   toggleTabPinned: (paneId: string, tabIdx: number) => void;
   reorderTerminals: (paneId: string, order: string[]) => void;
   closeTerminalsById: (ids: string[]) => void;
-  forkTerminal: (paneId: string, termId: string, at?: string) => Promise<void>;
+  forkTerminal: UseTerminalsResult["forkTerminal"];
   forkTerminalIntoCopy: (paneId: string, termId: string, at?: string) => Promise<void>;
 }
 

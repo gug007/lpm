@@ -1,5 +1,3 @@
-import { FIND_RESULT_LIMIT } from "../components/terminal/terminalFind";
-
 // Every open find's matches, drawn with the CSS Custom Highlight API so the
 // conversation's own markup stays as it is. Where the webview lacks it, find
 // still moves from match to match.
@@ -24,30 +22,4 @@ function refill(highlight: Highlight, name: string, ranges: Range[]): void {
   highlight.clear();
   for (const range of ranges) highlight.add(range);
   if (CSS.highlights.get(name) !== highlight) CSS.highlights.set(name, highlight);
-}
-
-// Where `needle` (lower case) shows in `root`'s text, leaving out what's marked
-// `data-find-skip`.
-export function matchRanges(root: HTMLElement, needle: string): Range[] {
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) =>
-      node.nodeType === Node.TEXT_NODE
-        ? NodeFilter.FILTER_ACCEPT
-        : (node as Element).hasAttribute("data-find-skip")
-          ? NodeFilter.FILTER_REJECT
-          : NodeFilter.FILTER_SKIP,
-  });
-  const ranges: Range[] = [];
-  for (let node = walker.nextNode(); node && ranges.length < FIND_RESULT_LIMIT; node = walker.nextNode()) {
-    const text = (node.nodeValue ?? "").toLowerCase();
-    const length = node.nodeValue?.length ?? 0;
-    for (let at = text.indexOf(needle); at !== -1 && ranges.length < FIND_RESULT_LIMIT; at = text.indexOf(needle, at + needle.length)) {
-      if (at + needle.length > length) break;
-      const range = document.createRange();
-      range.setStart(node, at);
-      range.setEnd(node, at + needle.length);
-      ranges.push(range);
-    }
-  }
-  return ranges;
 }

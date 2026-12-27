@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.HistoryFolder
 import cx.lpm.mobile.core.model.HistoryItem
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.feature.terminal.R
@@ -57,6 +58,7 @@ internal fun HistorySheet(
     LaunchedEffect(viewModel) { viewModel.setFilter(initialFilter) }
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var creatingFolder by remember { mutableStateOf(false) }
+    var renamingFolder by remember { mutableStateOf<HistoryFolder?>(null) }
     var moving by remember { mutableStateOf<HistoryItem?>(null) }
     LaunchedEffect(state.items.size, state.stillPaging) { viewModel.pageIfEmpty() }
     val sheet = rememberModalSheetState()
@@ -103,6 +105,7 @@ internal fun HistorySheet(
             HistoryFilterBar(
                 state = state,
                 onFilter = viewModel::setFilter,
+                onRenameFolder = { renamingFolder = it },
                 onDeleteFolder = viewModel::deleteFolder,
                 onNewFolder = { creatingFolder = true }
             )
@@ -127,6 +130,16 @@ internal fun HistorySheet(
                     creatingFolder = false
                 },
                 onDismiss = { creatingFolder = false }
+            )
+        }
+        renamingFolder?.let { folder ->
+            RenameFolderAlert(
+                folder = folder,
+                onRename = {
+                    viewModel.renameFolder(folder.id, it)
+                    renamingFolder = null
+                },
+                onDismiss = { renamingFolder = null }
             )
         }
         moving?.let { item ->

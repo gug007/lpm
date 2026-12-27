@@ -23,6 +23,15 @@ enum MarkdownCodeInfo {
         code.split(separator: "\n", omittingEmptySubsequences: false).contains { $0.utf16.count > wrapFrom }
     }
 
+    /// The same for a diff, by what its lines say without their signs.
+    static func diffOffersWrap(_ diff: String) -> Bool {
+        diff.split(separator: "\n", omittingEmptySubsequences: false).contains { line in
+            guard !line.hasPrefix("@@") else { return false }
+            let signed = line.first.map { "-+ ".contains($0) } ?? false
+            return line.utf16.count - (signed ? 1 : 0) > wrapFrom
+        }
+    }
+
     static func of(_ opening: String) -> (language: String, file: CodeFile?) {
         let info = opening.drop { $0 == "`" || $0 == "~" }.trimmingCharacters(in: .whitespaces)
         let named = info.split(separator: " ", maxSplits: 1).first.map(String.init) ?? ""

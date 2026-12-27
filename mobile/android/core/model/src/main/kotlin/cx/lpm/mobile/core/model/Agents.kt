@@ -38,6 +38,19 @@ fun Project.busyAgents(terminal: String? = null): Int = statusEntries.count {
     (terminal == null || it.paneID == terminal) && AgentState.of(it.value).isBusy
 }
 
+/** The agents mid-task here, each named once; a paused one isn't at the files. */
+val Project.workingAgentNames: List<String>
+    get() = statusEntries
+        .filter { AgentState.of(it.value).isBusy && it.pausedAt == 0L }
+        .map { agentProviderLabel(it.key) }
+        .distinct()
+
+/** "a, b and c". */
+fun joinedWords(words: List<String>): String {
+    if (words.size <= 1) return words.firstOrNull().orEmpty()
+    return words.dropLast(1).joinToString(", ") + " and " + words.last()
+}
+
 /** A project where agents are mid-task, which the restart an lpm update ends in would cut off. */
 data class BusyAgentPlace(val id: String, val label: String, val count: Int)
 
@@ -111,16 +124,31 @@ data class ProjectAgentRow(
      */
     val seenAt: Long? = null,
     /** Set while the row's working turn sits paused ([AgentPause]). */
-    val pause: AgentPause? = null
+    val pause: AgentPause? = null,
+    /** On a forked session: its number among the forks of its conversation. */
+    val fork: Int? = null,
+    /**
+     * Set on a finished agent with something scheduled, which it will start on by
+     * itself while its tab is open.
+     */
+    val scheduled: Boolean = false,
+    /** Set on an agent stopped by its plan's limit rather than by an error. */
+    val limit: AgentLimit? = null
 ) {
     val seen: Boolean get() = seenAt != null
 
-    /** The state's word, which a paused turn replaces. */
-    val stateLabel: String get() = if (pause == null) state.label else AgentPause.LABEL
+    /** The state's word, which a paused turn or a plan's limit replaces. */
+    val stateLabel: String
+        get() = when {
+            pause != null -> AgentPause.LABEL
+            limit != null -> AgentLimit.LABEL
+            else -> state.label
+        }
 
-    /** A paused turn's reading holds at how long it worked before it stopped. */
-    fun elapsed(now: Long): String? =
-        since?.let { shortDuration((until ?: pause?.since ?: now) - it) }
+    /** What its reading counts from: a paused turn's, from when it stopped. */
+    val countsFrom: Long? get() = pause?.since ?: since
+
+    fun elapsed(now: Long): String? = countsFrom?.let { shortDuration((until ?: now) - it) }
 }
 
 // A paired Mac stamps its statuses with its own clock, which can run ahead of

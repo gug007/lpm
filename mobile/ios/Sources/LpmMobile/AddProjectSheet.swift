@@ -68,6 +68,7 @@ struct AddProjectSheet: View {
             if draft.localRoot.trimmed.isEmpty { return "Choose a folder on your Mac." }
         case .clone:
             if draft.cloneUrl.trimmed.isEmpty { return "Enter a repository address." }
+            if !CloneInput(draft.cloneUrl).isRepository { return CloneInput.notARepository }
             if draft.cloneParent.trimmed.isEmpty { return "Choose where to put it." }
         case .ssh:
             if draft.host.trimmed.isEmpty { return "Enter a host to connect to." }
@@ -75,6 +76,11 @@ struct AddProjectSheet: View {
         }
         if ProjectNames.slugify(draft.name).isEmpty { return "Give this project a name." }
         return nil
+    }
+
+    /// Said once the address has been left, not while it's typed.
+    private var notARepository: Bool {
+        !cloneUrlFocused && !draft.cloneUrl.trimmed.isEmpty && !CloneInput(draft.cloneUrl).isRepository
     }
 
     private var canCreate: Bool {
@@ -177,7 +183,11 @@ struct AddProjectSheet: View {
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
         } footer: {
-            Text("An address or a whole git clone command. Downloads a copy of the repository onto your Mac. A large repository can take a little while.")
+            if notARepository {
+                Text(CloneInput.notARepository).foregroundStyle(.orange)
+            } else {
+                Text("A URL, owner/repo or a whole git clone command. Downloads a copy of the repository onto your Mac. A large repository can take a little while.")
+            }
         }
     }
 

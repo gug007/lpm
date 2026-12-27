@@ -71,9 +71,10 @@ pub(crate) fn last(
         };
         let files = match changed_files_between(cwd, &turn.start.commit, &head) {
             Ok(mut files) => {
-                if !turn.theirs.is_empty() {
+                let left = turn.left();
+                if !left.is_empty() {
                     let place = Place::of(cwd);
-                    files.retain(|file| !turn.theirs.contains(&place.to_top(&file.path)));
+                    files.retain(|file| !left.contains(&place.to_top(&file.path)));
                 }
                 files
             }

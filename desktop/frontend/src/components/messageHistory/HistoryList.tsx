@@ -1,34 +1,35 @@
-import { useCallback, useEffect, type MouseEvent, type RefObject } from "react";
+import { useCallback, useEffect, type RefObject } from "react";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { HistoryMessage } from "../../store/messageHistory";
-import { HistoryRow } from "./HistoryRow";
+import { HistoryRow, type HistoryRowHandlers } from "./HistoryRow";
 import { HISTORY_LIST_ID } from "./historyRowId";
 import type { HistoryCursor } from "./useHistoryCursor";
 
-interface HistoryListProps {
+interface HistoryListProps extends HistoryRowHandlers {
   scrollRef: RefObject<HTMLDivElement | null>;
   items: HistoryMessage[];
   cursor: HistoryCursor;
+  // The highlighted message is shown whole.
+  open: boolean;
+  // The message copied a moment ago.
+  copiedId: string | null;
   hasMore: boolean;
   loadingMore: boolean;
   onMore: () => void;
   showProject: boolean;
   search: string;
-  onPoint: (message: HistoryMessage, e: MouseEvent) => void;
-  onPick: (message: HistoryMessage) => void;
-  onSend?: (message: HistoryMessage) => void;
-  onOpenFolderMenu: (message: HistoryMessage, anchor: DOMRect) => void;
-  onSaveAsCommand: (text: string) => void;
-  onDelete: (message: HistoryMessage) => void;
 }
 
 export function HistoryList({
   scrollRef,
   items,
   cursor,
+  open,
+  copiedId,
   hasMore,
   loadingMore,
   onMore,
+  onShowTab,
   ...row
 }: HistoryListProps) {
   const virtualizer = useVirtualizer({
@@ -64,6 +65,7 @@ export function HistoryList({
     >
       {virtualItems.map((vi) => {
         const message = items[vi.index];
+        const active = vi.index === cursor.index;
         return (
           <div
             key={message.id}
@@ -77,7 +79,15 @@ export function HistoryList({
               transform: `translateY(${vi.start}px)`,
             }}
           >
-            <HistoryRow message={message} index={vi.index} active={vi.index === cursor.index} {...row} />
+            <HistoryRow
+              message={message}
+              index={vi.index}
+              active={active}
+              open={active && open}
+              copied={message.id === copiedId}
+              onShowTab={active ? onShowTab : undefined}
+              {...row}
+            />
           </div>
         );
       })}

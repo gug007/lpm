@@ -149,7 +149,7 @@ describe("terminal themes", () => {
       expect(theme.green).not.toBe(ansiColors.green);
       expect(theme.brightWhite).not.toBe(theme.background);
     }
-    expect(terminalXtermTheme(getTerminalThemeColors("dracula")!).green).toBe(ansiColors.green);
+    expect(terminalXtermTheme(getTerminalThemeColors("claude-dark")!).green).not.toBe(ansiColors.green);
     expect(terminalThemeAppearance("default")).toBeNull();
   });
 });

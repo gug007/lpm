@@ -1,3 +1,4 @@
+import { START_STOP_CHORD } from "./headerRun";
 import { chordLabel, type Chord } from "./keys";
 import { revealLabel } from "./machineWords";
 import { isMac } from "./platform";
@@ -21,7 +22,7 @@ export interface BuiltinShortcutGroup {
 const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => chordLabel({ key, meta: true, ...mods });
 
 // Every fixed shortcut, as the handlers that own them match it (App.tsx,
-// CommandPaletteHost.tsx, useShortcutsPageKey.ts, TerminalView.tsx, useDetailView.ts,
+// CommandPaletteHost.tsx, useShortcutsPageKey.ts, useStartStopKey.ts, TerminalView.tsx, useDetailView.ts,
 // useFilesChords.ts, TerminalComposer.tsx, useTTSHotkeys.ts, useChatFolds.ts,
 // useTabSwitcher.ts). Settings ›
 // Shortcuts lists them under the ones you can change; reservedShortcuts()
@@ -34,6 +35,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
       { id: "shortcuts", label: "Show the shortcuts", description: "Opens this page. Press again to go back", keys: cmd("/") },
       { id: "palette", label: "Find anything", description: "Projects, tabs, services, actions, skills, to-dos, settings and chats", keys: cmd("k") },
       { id: "jump-project", label: "Jump to a project", description: "The first nine in the sidebar, in order", keys: `${cmd("1")} – ${cmd("9")}` },
+      { id: "start-stop", label: "Start or stop the project", description: "What the header's button does, from a terminal too", keys: chordLabel(START_STOP_CHORD) },
       { id: "sidebar", label: "Show or hide the sidebar", description: "Gives the terminals the whole window", keys: cmd("b") },
       { id: "board", label: "Show or hide the board", description: "Every agent at work as a card. Esc goes back too", keys: cmd("b", { shift: true }) },
       { id: "config", label: "Edit the project's config", description: "Press again to go back to its terminals", keys: cmd("e") },
@@ -59,7 +61,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
       { id: "split-right", label: "Split sideways", description: "A new pane to the right", keys: cmd("d") },
       { id: "split-down", label: "Split stacked", description: "A new pane below", keys: cmd("d", { shift: true }) },
       { id: "search", label: "Search the output", description: `${enterHint()} for the next match, ${enterHint({ shift: true })} for the previous`, keys: cmd("f") },
-      { id: "zoom", label: "Bigger or smaller text", description: "In the terminal or the chat", keys: `${cmd("+")}  ${isMac ? "⌘−" : "Ctrl+-"}` },
+      { id: "zoom", label: "Bigger or smaller text", description: `In the terminal or the chat. ${cmd("0")} goes back to the usual size`, keys: `${cmd("+")}  ${isMac ? "⌘−" : "Ctrl+-"}` },
       { id: "skills", label: "Agent setup", description: "Opens or closes the tab", keys: cmd("k", { shift: true }) },
       { id: "memory", label: "Memory", description: "Opens or closes the tab", keys: cmd("m", { shift: true }) },
       { id: "notes", label: "Notes", description: "Opens or closes the tab", keys: cmd("n", { shift: true }) },

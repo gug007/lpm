@@ -7,13 +7,15 @@ struct WorkingActivity: Equatable {
     let verb: String
     var subject = ""
     var code = false
+    /// It's running a command, whose row counts its own time.
+    var command = false
 
     static func of(_ items: [ConversationItem]) -> WorkingActivity? {
         if items.last?.tool?.isThought == true { return WorkingActivity(verb: "Thinking") }
         guard let tool = ConversationAsk.waitingStep(items)?.tool else { return nil }
         if tool.isThought { return WorkingActivity(verb: "Thinking") }
         if tool.agent != nil { return waitingOnAgents(items, subject: tool.subject) }
-        return WorkingActivity(verb: tool.verb, subject: tool.subject, code: tool.code)
+        return WorkingActivity(verb: tool.verb, subject: tool.subject, code: tool.code, command: tool.what == "run")
     }
 
     /// Claude only waits while its agents work: "Waiting on 3 agents", or on the one.
@@ -37,7 +39,8 @@ struct WorkingActivity: Equatable {
 }
 
 /// The agent at work under its newest entry: what it's at, for how long and what it
-/// has written so far, as the desktop shows it (ConversationWorking.tsx).
+/// has written so far, as the desktop shows it (ConversationWorking.tsx). A command has
+/// a time of its own on its row, so the turn's says that it's that.
 struct ConversationWorkingLine: View {
     let agent: ProjectAgentRow
     let activity: WorkingActivity?
@@ -58,6 +61,7 @@ struct ConversationWorkingLine: View {
             if let since = agent.since {
                 HStack(spacing: 0) {
                     Text("· ").accessibilityHidden(true)
+                    if activity?.command == true { Text("turn ") }
                     ElapsedText(since: since, until: agent.until)
                 }
                 .foregroundStyle(.secondary)

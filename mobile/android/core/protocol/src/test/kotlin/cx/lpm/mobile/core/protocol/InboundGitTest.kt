@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.GitAutoRun
 import cx.lpm.mobile.core.model.GitAutoStep
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitMergeMethod
 import cx.lpm.mobile.core.model.GitMergeWatch
@@ -612,6 +613,41 @@ class InboundGitTest {
         assertEquals(
             Inbound.GitHistory("a", 0, null, "Couldn't load the history."),
             Inbound.parse("""{ "t": "gitHistory", "project": "a", "ok": false }""")
+        )
+    }
+
+    @Test
+    fun gitHistorySearch() {
+        val f = decode<Inbound.GitHistorySearch>(
+            """{ "t": "gitHistorySearch", "project": "a", "query": "cart badge", "ok": true,
+                 "hasMore": true, "commits": [{ "hash": "a1f3c9e5b2", "subject": "Fix cart badge" }] }"""
+        )
+        assertEquals("cart badge", f.query)
+        val page = f.page!!
+        assertEquals("Fix cart badge", page.commits.single().subject)
+        assertTrue(page.hasMore)
+        assertEquals(
+            Inbound.GitHistorySearch("a", "cart", null, "Couldn't search the history."),
+            Inbound.parse(
+                """{ "t": "gitHistorySearch", "project": "a", "query": "cart", "ok": false }"""
+            )
+        )
+    }
+
+    @Test
+    fun gitBranchPulls() {
+        val pulls = decode<Inbound.GitBranchPulls>(
+            """{ "t": "gitBranchPulls", "project": "a", "ok": true, "pulls": [
+                 { "branch": "feat/x", "number": 42, "url": "https://github.com/a/b/pull/42",
+                   "title": "Two steps", "isDraft": true, "state": "OPEN", "others": [31, 7] },
+                 { "number": 1 }] }"""
+        ).pulls!!.single()
+        assertEquals("feat/x", pulls.branch)
+        assertEquals(GitBranchPull.State.Draft, pulls.state)
+        assertEquals("Draft pull request #42: Two steps (also #31, #7)", pulls.spoken)
+        assertEquals(
+            Inbound.GitBranchPulls("a", null),
+            Inbound.parse("""{ "t": "gitBranchPulls", "project": "a", "ok": false }""")
         )
     }
 

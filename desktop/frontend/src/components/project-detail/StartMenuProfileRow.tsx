@@ -1,11 +1,12 @@
 import { Fragment, type MouseEvent } from "react";
-import { StateGlyph } from "../StateGlyph";
+import { StateGlyph, type GlyphState } from "../StateGlyph";
 import { StartMenuRowActions } from "./StartMenuRowActions";
 
 interface StartMenuProfileRowProps {
   name: string;
   services: string[];
-  running?: boolean;
+  /** How the profile that is up is doing; null for one that isn't. */
+  state: { glyph: GlyphState; title: string } | null;
   lastUsed?: boolean;
   onPick: () => void;
   onStop: () => void;
@@ -20,7 +21,7 @@ interface StartMenuProfileRowProps {
 export function StartMenuProfileRow({
   name,
   services,
-  running,
+  state,
   lastUsed,
   onPick,
   onStop,
@@ -28,6 +29,7 @@ export function StartMenuProfileRow({
   onEdit,
   onContextMenu,
 }: StartMenuProfileRowProps) {
+  const running = state !== null;
   return (
     <div
       className={`group relative flex w-full items-start gap-2.5 px-4 py-2.5 text-left transition-colors hover:bg-[var(--bg-hover)] has-focus-visible:bg-[var(--bg-hover)] ${
@@ -37,7 +39,7 @@ export function StartMenuProfileRow({
     >
       <button onClick={running ? onClose : onPick} className="flex min-w-0 flex-1 items-start gap-2.5 text-left">
         <span className="mt-[6px] flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-          {running ? <StateGlyph state="running" size="sm" /> : null}
+          {state && <StateGlyph state={state.glyph} size="sm" title={state.title} />}
         </span>
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex min-w-0 items-baseline gap-2">

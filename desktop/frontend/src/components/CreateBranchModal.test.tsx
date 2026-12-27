@@ -4,13 +4,19 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { main } from "../../bridge/models";
 
-const mocks = vi.hoisted(() => ({ generate: vi.fn(), error: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  generate: vi.fn(),
+  error: vi.fn(),
+  issues: vi.fn(async () => [] as object[]),
+  create: vi.fn(),
+}));
 
 vi.mock("../../bridge/commands", () =>
   new Proxy({} as Record<string, unknown>, {
     has: () => true,
     get: (_t, prop: string) => {
       if (prop === "then") return undefined;
+      if (prop === "OpenIssues") return mocks.issues;
       return prop === "GenerateBranchName" ? mocks.generate : vi.fn(() => Promise.resolve(null));
     },
   }));
@@ -38,12 +44,8 @@ import { CreateBranchModal } from "./CreateBranchModal";
 let container: HTMLDivElement;
 let root: Root;
 
-beforeEach(() => {
-  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  container = document.createElement("div");
-  document.body.appendChild(container);
-  root = createRoot(container);
-  act(() =>
+const show = () =>
+  act(async () =>
     root.render(
       <CreateBranchModal
         open
@@ -54,11 +56,18 @@ beforeEach(() => {
         branches={[]}
         initialName="fix-login"
         onClose={() => {}}
-        onCreate={() => {}}
+        onCreate={mocks.create}
         onSwitch={() => {}}
       />,
     ),
   );
+
+beforeEach(async () => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  container = document.createElement("div");
+  document.body.appendChild(container);
+  root = createRoot(container);
+  await show();
 });
 
 afterEach(() => {
@@ -85,5 +94,43 @@ describe("a branch name from AI", () => {
     await generated(answer);
     expect(name()).toBe("fix-login");
     expect(mocks.error).toHaveBeenCalledWith("AI sent back no branch name. Try again.");
+  });
+});
+
+describe("From issue…", () => {
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text) || b.getAttribute("aria-label") === text);
+  const click = (text: string) => act(async () => button(text)!.click());
+  const ISSUE = { number: 431, title: "Retry failed webhooks", url: "", author: "", labels: [], branch: "431-retry-failed-webhooks" };
+  const reopen = async (issues: object[]) => {
+    act(() => root.unmount());
+    root = createRoot(container);
+    mocks.issues.mockResolvedValue(issues);
+    await show();
+  };
+
+  it("is there only when the repository has open issues", async () => {
+    expect(button("From issue…")).toBeUndefined();
+    await reopen([ISSUE]);
+    expect(button("From issue…")).toBeTruthy();
+  });
+
+  it("names the branch after the issue, and links it", async () => {
+    await reopen([ISSUE]);
+    await click("From issue…");
+    await click("Retry failed webhooks");
+    expect(name()).toBe("431-retry-failed-webhooks");
+    expect(document.body.textContent).toContain("Its pull request closes #431.");
+    await click("Create and checkout");
+    expect(mocks.create).toHaveBeenCalledWith("431-retry-failed-webhooks", undefined, 431);
+  });
+
+  it("lets go of the issue, and of the name it gave", async () => {
+    await reopen([ISSUE]);
+    await click("From issue…");
+    await click("Retry failed webhooks");
+    await click("Don't start from this issue");
+    expect(name()).toBe("");
+    expect(document.body.textContent).not.toContain("closes #431");
   });
 });

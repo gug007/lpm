@@ -40,7 +40,7 @@ function Harness() {
   const [shared] = useState({ projectName: "web", treeRef, applyTree, forward });
   const tabs = useTabClose({ ...shared, focusedRef, getPane });
   waits = useCloseWhenDone({ ...shared, tree, ...tabs });
-  guarded = useCloseGuardedTabs({ projectName: "web", treeRef, ...tabs, ...waits });
+  guarded = useCloseGuardedTabs({ projectName: "web", treeRef, toggleTabPinned: vi.fn(), ...tabs, ...waits });
   return null;
 }
 
@@ -72,6 +72,10 @@ describe("closing from a detached window", () => {
     act(() => answerClose((q) => q.closeNow));
     expect(forward).toHaveBeenLastCalledWith("closeTerminalById", "p1", "t1");
 
+    act(() => guarded.requestUnpinAndClose("t1"));
+    act(() => answerClose((q) => q.closeNow));
+    expect(forward).toHaveBeenLastCalledWith("closeTerminalById", "p1", "t1", true);
+
     act(() => guarded.requestCloseTab("p1", 0));
     act(() => answerClose((q) => q.closeWhenDone));
     expect(forward).toHaveBeenLastCalledWith("closeTabWhenDone", "t1");
@@ -81,7 +85,9 @@ describe("closing from a detached window", () => {
   it("does the same for the other tabs and a pane", () => {
     act(() => guarded.requestCloseOthers("p1", 1));
     act(() => answerClose((q) => q.closeWhenDone));
-    expect(forward).toHaveBeenLastCalledWith("closeOthersWhenDone", "p1", "t2");
+    expect(forward).toHaveBeenLastCalledWith("closeOthersWhenDone", "p1", "t2", "others");
+    act(() => guarded.requestCloseOthers("p1", 0, "right"));
+    expect(forward).toHaveBeenLastCalledWith("closeOthersById", "p1", "t1", "right");
 
     act(() => guarded.requestClosePane("p1"));
     act(() => answerClose((q) => q.closeWhenDone));

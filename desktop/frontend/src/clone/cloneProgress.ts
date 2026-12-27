@@ -2,12 +2,13 @@ export type ClonePhase = "counting" | "compressing" | "receiving" | "resolving" 
 
 export const CLONE_PROGRESS_EVENT = "clone-progress";
 
-export const CLONE_PHASES: { key: ClonePhase; short: string; title: string; unit: string }[] = [
-  { key: "counting", short: "Counting", title: "Counting objects", unit: "objects" },
-  { key: "compressing", short: "Compressing", title: "Compressing objects", unit: "objects" },
-  { key: "receiving", short: "Receiving", title: "Receiving objects", unit: "objects" },
-  { key: "resolving", short: "Resolving", title: "Resolving deltas", unit: "deltas" },
-  { key: "checkout", short: "Checking out", title: "Checking out files", unit: "files" },
+// `share` is each phase's part of the whole clone, in percent.
+export const CLONE_PHASES: { key: ClonePhase; title: string; unit: string; share: number }[] = [
+  { key: "counting", title: "Counting objects", unit: "objects", share: 2 },
+  { key: "compressing", title: "Compressing objects", unit: "objects", share: 3 },
+  { key: "receiving", title: "Receiving objects", unit: "objects", share: 75 },
+  { key: "resolving", title: "Resolving deltas", unit: "deltas", share: 12 },
+  { key: "checkout", title: "Checking out files", unit: "files", share: 8 },
 ];
 
 // One `clone-progress` event, as clonerun.rs sends it.
@@ -34,8 +35,6 @@ export interface CloneProgress {
   finished: boolean;
 }
 
-export type PhaseMark = "done" | "current" | "todo";
-
 const order = (phase: ClonePhase) => CLONE_PHASES.findIndex((p) => p.key === phase);
 
 export function phaseInfo(phase: ClonePhase) {
@@ -56,14 +55,14 @@ export function applyCloneProgress(prev: CloneProgress | null, e: CloneProgressE
   };
 }
 
-export function phaseMarks(progress: CloneProgress | null): Record<ClonePhase, PhaseMark> {
-  const at = progress ? order(progress.phase) : -1;
-  return Object.fromEntries(
-    CLONE_PHASES.map((p, i) => {
-      if (i < at || (i === at && progress?.finished)) return [p.key, "done"];
-      return [p.key, i === at ? "current" : "todo"];
-    }),
-  ) as Record<ClonePhase, PhaseMark>;
+// How far the whole clone has got. Git counts every phase from 0 again, and most
+// of the wait is the download.
+export function clonePercent(progress: CloneProgress | null): number | null {
+  if (!progress) return null;
+  const at = order(progress.phase);
+  const before = CLONE_PHASES.slice(0, at).reduce((sum, p) => sum + p.share, 0);
+  const within = progress.finished ? 100 : (progress.percent ?? 0);
+  return Math.floor(before + (CLONE_PHASES[at].share * within) / 100);
 }
 
 export function countLabel(progress: CloneProgress): string | null {

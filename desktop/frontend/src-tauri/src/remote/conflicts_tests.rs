@@ -61,7 +61,10 @@ fn a_stopped_merge_lists_its_files_until_it_is_committed() {
     assert_eq!(merge["source"], "feature");
     assert_eq!(
         merge["files"][0],
-        json!({ "path": "a.txt", "conflicts": 1, "firstLine": 1, "resolved": false })
+        json!({
+            "path": "a.txt", "conflicts": 1, "firstLine": 1, "resolved": false,
+            "oursOnly": 1, "theirsOnly": 1
+        })
     );
     assert!(merge.get("resolving").is_none());
 

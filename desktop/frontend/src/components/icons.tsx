@@ -26,6 +26,7 @@ export function ChevronLeftIcon() { return <svg {...iconProps}><polyline points=
 export function ChevronRightIcon() { return <svg {...iconProps}><polyline points="9 18 15 12 9 6" /></svg>; }
 export function ChevronDownIcon() { return <svg {...iconProps}><path d="m6 9 6 6 6-6" /></svg>; }
 export function ChevronUpIcon() { return <svg {...iconProps}><path d="m6 15 6-6 6 6" /></svg>; }
+export function CornerDownRightIcon() { return <svg {...iconProps}><polyline points="15 10 20 15 15 20" /><path d="M4 4v7a4 4 0 0 0 4 4h12" /></svg>; }
 export function PanelTopIcon() { return <svg {...iconProps}><rect x="3" y="4" width="18" height="16" rx="2.5" /><line x1="3" y1="9" x2="21" y2="9" /></svg>; }
 export function PanelBottomIcon() { return <svg {...iconProps}><rect x="3" y="4" width="18" height="16" rx="2.5" /><line x1="3" y1="15" x2="21" y2="15" /></svg>; }
 export function MoveIcon() { return <svg {...iconProps}><polyline points="5 9 2 12 5 15" /><polyline points="9 5 12 2 15 5" /><polyline points="15 19 12 22 9 19" /><polyline points="19 9 22 12 19 15" /><line x1="2" y1="12" x2="22" y2="12" /><line x1="12" y1="2" x2="12" y2="22" /></svg>; }

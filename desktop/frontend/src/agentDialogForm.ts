@@ -91,6 +91,17 @@ export function currentTab(tabs: AgentDialogTab[] | undefined): number {
   return tabs?.findIndex((tab) => tab.current) ?? -1;
 }
 
+/** Which of a form's questions is on screen. Null for a question of its own, on
+ *  the last step, whose title says what it is, and where none shows as current. */
+export function questionStep(
+  tabs: AgentDialogTab[] | undefined,
+): { number: number; total: number; name: string } | null {
+  const total = (tabs?.length ?? 0) - 1;
+  const at = currentTab(tabs);
+  if (!tabs || total < 2 || at < 0 || at === total) return null;
+  return { number: at + 1, total, name: tabs[at].label };
+}
+
 /** A label without the tick that says it was the answer given, and whether it had one. */
 export function chosenLabel(label: string): { label: string; chosen: boolean } {
   return CHOSEN.test(label) ? { label: label.replace(CHOSEN, ""), chosen: true } : { label, chosen: false };

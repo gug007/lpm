@@ -21,7 +21,7 @@ export function ComposerChipPreview({ text, spec, anchor }: ComposerChipPreviewP
       className="pointer-events-none fixed z-[9999] flex w-[340px] flex-col gap-2 rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] px-3 py-2.5 shadow-[0_8px_24px_rgba(0,0,0,0.22)]"
     >
       <ComposerChipDetails text={text} spec={spec} full={false} />
-      <div className="text-[11px] text-[var(--text-muted)]">{CHIP_KINDS[spec.kind].hint}</div>
+      <div className="text-[11px] text-[var(--text-muted)]">{spec.source?.leftOut ? "Click to read them now instead" : CHIP_KINDS[spec.kind].hint}</div>
     </div>,
     document.body,
   );

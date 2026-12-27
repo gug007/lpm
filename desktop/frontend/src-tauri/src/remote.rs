@@ -67,6 +67,7 @@ mod chat_size;
 pub(crate) mod check_log;
 mod ci_push;
 mod commit_parts;
+mod branches;
 mod conflicts;
 mod conversation;
 mod copy_scripts;
@@ -115,6 +116,7 @@ mod screen;
 mod signin;
 mod spent_code;
 mod stop_agent;
+mod take_back;
 mod tab_account;
 mod tab_menu;
 mod tab_share;
@@ -254,8 +256,10 @@ const PHONE_FEATURES: &[&str] = &[
     dialog::START_FEATURE,
     rewind::FEATURE,
     stop_agent::FEATURE,
+    take_back::FEATURE,
     crate::agent_launch_modes::FEATURE,
     undo_turn::FEATURE,
+    undo_turn::FILE_FEATURE,
     agent_status::FEATURE,
     GIT_DISCARD_FILES_FEATURE,
     conflicts::FEATURE,
@@ -269,6 +273,9 @@ const PHONE_FEATURES: &[&str] = &[
     paused::FEATURE,
     crate::remote_pins::FEATURE,
     crate::remote_history::FEATURE,
+    crate::remote_history::SEARCH_FEATURE,
+    branches::PULLS_FEATURE,
+    branches::ISSUE_FEATURE,
     reminders::FEATURE,
     crate::remote_claude::READ_USAGE_FEATURE,
     crate::remote_claude::ALLOW_FEATURE,
@@ -323,6 +330,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_notes::PIN_FEATURE,
     crate::remote_memory::SEARCH_FEATURE,
     crate::message_history_undo::PHONE_FEATURE,
+    crate::message_history_folders::PHONE_FEATURE,
     crate::worktree_start::FEATURE,
 ];
 
@@ -2678,6 +2686,13 @@ pub(crate) fn request_run_action(app: &AppHandle, req: Value) {
     queue_run_action(&app.state::<RemoteHub>(), app, req);
 }
 
+/// What the project's own config would put into its empty shared file.
+fn own_setup(project: &str) -> Value {
+    let target = config::peek_parent(project).unwrap_or_else(|| project.to_string());
+    let own = std::fs::read_to_string(config::project_path(&target)).unwrap_or_default();
+    crate::sharedsetup::shared_setup(&own)
+}
+
 /// Build the `readConfig` reply for one layer. Project/global missing files read
 /// as empty (blank canvas, `available:true`); the repo layer is unavailable for
 /// SSH/rootless projects (`available:false`). Mirrors config_cmds' read logic.
@@ -2698,7 +2713,16 @@ fn read_config_reply(project: &str, layer: &str) -> Value {
             read(config::project_path(&target))
         }
         "repo" => match crate::config_cmds::repo_config_path(project) {
-            Ok(path) => read(path),
+            Ok(path) => {
+                let mut reply = read(path);
+                if reply["content"]
+                    .as_str()
+                    .is_some_and(|text| text.trim().is_empty())
+                {
+                    reply["setup"] = own_setup(project);
+                }
+                reply
+            }
             Err(_) => ok(String::new(), false),
         },
         "global" => read(config::global_path()),
@@ -3371,7 +3395,13 @@ fn handle_msg(
             let (list, seen) = (store.list(&project), store.seen_list(&project));
             send(
                 ws,
-                json!({ "t": "status", "project": project, "status": list, "seen": seen }),
+                json!({
+                    "t": "status",
+                    "project": project,
+                    "status": list,
+                    "seen": seen,
+                    "scheduledPanes": store.scheduled_panes(&project),
+                }),
             )?;
         }
         // Dismiss a finished agent status the phone's terminal screen has shown —
@@ -3966,15 +3996,18 @@ fn handle_msg(
                             if let Some(issue) = crate::issue_branch::of_branch(&cwd, &st.branch) {
                                 reply["issue"] = json!(issue);
                             }
-                            // A branch with nowhere to push yet (a fresh worktree's) still
-                            // has work only here: its commits not on the default branch.
-                            if !st.has_upstream
-                                && !default_branch.is_empty()
-                                && default_branch != st.branch
-                            {
-                                reply["aheadOfDefault"] = json!(crate::git::git_commit_count(
+                            // Commits not on the default branch: what a pull request of a pushed
+                            // branch would hold, and what is only here while a branch has nowhere
+                            // to push yet (a fresh worktree's).
+                            if !default_branch.is_empty() && default_branch != st.branch {
+                                let key = if st.has_upstream {
+                                    "ownCommits"
+                                } else {
+                                    "aheadOfDefault"
+                                };
+                                reply[key] = json!(crate::git::git_commit_count(
                                     cwd.clone(),
-                                    default_branch,
+                                    default_branch.clone(),
                                     "HEAD".into(),
                                 ));
                             }
@@ -4210,7 +4243,7 @@ fn handle_msg(
             let from = str_field("from");
             match config::project_root(&project) {
                 Ok((cwd, _)) => {
-                    let r = crate::git::create_branch(cwd, name, from);
+                    let r = crate::git::create_branch(cwd, name, from, v.get("issue").and_then(Value::as_u64));
                     send(ws, git_result_reply("gitCreateBranch", &project, r))?;
                 }
                 Err(e) => send(
@@ -4219,6 +4252,7 @@ fn handle_msg(
                 )?,
             }
         }
+        "gitBranchPulls" => branches::pulls(out, str_field("project").unwrap_or_default()),
         "gitDiscardAll" => {
             let project = str_field("project").unwrap_or_default();
             match config::project_root(&project) {
@@ -4735,6 +4769,7 @@ fn handle_msg(
                             "kind": if r.is_draft { "draft" } else { "sent" },
                             "project": crate::message_history_machines::raw_name(&r.project_name),
                             "at": r.at, "seq": r.seq,
+                            "sends": r.sends,
                             "machine": r.machine, "machineName": r.machine_name,
                         })
                     })
@@ -4782,19 +4817,15 @@ fn handle_msg(
         // off the read loop and in order with the history it changes.
         "historyToggleFavorite" => {
             let id = str_field("id").unwrap_or_default();
+            let scope = crate::message_history_repeats::scope_or_project(str_field("scope"));
             let (app, out) = (app.clone(), out.clone());
             crate::message_history_machines::in_order(move || {
-                let toggled = match crate::message_history_machines::forward(
+                let toggled = crate::message_history::toggle_favorite(
                     &app,
-                    "message_history_toggle_favorite",
+                    &app.state::<crate::message_history::MessageHistoryState>(),
                     &id,
-                ) {
-                    Some(sent) => sent.map(|fav| fav.as_bool().unwrap_or(false)),
-                    None => crate::message_history::toggle_favorite_state(
-                        &app.state::<crate::message_history::MessageHistoryState>(),
-                        &id,
-                    ),
-                };
+                    &scope,
+                );
                 let reply = match toggled {
                     Ok(fav) => {
                         json!({ "t": "historyToggleFavorite", "id": id, "ok": true, "favorite": fav })
@@ -4813,22 +4844,25 @@ fn handle_msg(
             let r = if crate::message_history_machines::split_peer_name(&id).is_some() {
                 Err("Folders are kept on each computer".to_string())
             } else {
-                crate::message_history::message_history_set_folder(
+                crate::message_history_folders::message_history_set_folder(
                     app.state::<crate::message_history::MessageHistoryState>(),
                     id,
                     folder,
+                    str_field("scope"),
                 )
             };
             send(ws, result_reply("historySetFolder", r))?;
         }
         "historyDelete" => {
             let id = str_field("id").unwrap_or_default();
+            let scope = str_field("scope");
             let (app, out) = (app.clone(), out.clone());
             crate::message_history_machines::in_order(move || {
                 let r = crate::message_history::message_history_delete(
                     app.clone(),
                     app.state::<crate::message_history::MessageHistoryState>(),
                     id,
+                    scope,
                 );
                 let reply = match r {
                     Ok(deleted) => json!({ "t": "historyDelete", "ok": true, "deleted": deleted }),
@@ -4853,7 +4887,7 @@ fn handle_msg(
             });
         }
         "historyFolders" => {
-            let folders = crate::message_history::message_history_folders(
+            let folders = crate::message_history_folders::message_history_folders(
                 app.state::<crate::message_history::MessageHistoryState>(),
             )
             .unwrap_or_default();
@@ -4862,7 +4896,7 @@ fn handle_msg(
         }
         "historyCreateFolder" => {
             let name = str_field("name").unwrap_or_default();
-            match crate::message_history::message_history_create_folder(
+            match crate::message_history_folders::message_history_create_folder(
                 app.state::<crate::message_history::MessageHistoryState>(),
                 name,
             ) {
@@ -4877,6 +4911,15 @@ fn handle_msg(
                 )?,
             }
         }
+        // Its messages stay in it; an empty name leaves it as it is called.
+        "historyRenameFolder" => {
+            let r = crate::message_history_folders::message_history_rename_folder(
+                app.state::<crate::message_history::MessageHistoryState>(),
+                str_field("id").unwrap_or_default(),
+                str_field("name").unwrap_or_default(),
+            );
+            send(ws, result_reply("historyRenameFolder", r))?;
+        }
         // Delete a folder (its messages are un-filed, not deleted). Accepts the
         // folder `id`, or resolves a `name` to its id.
         "historyDeleteFolder" => {
@@ -4884,7 +4927,7 @@ fn handle_msg(
                 Some(id) => Some(id),
                 None => {
                     let name = str_field("name").unwrap_or_default();
-                    crate::message_history::message_history_folders(
+                    crate::message_history_folders::message_history_folders(
                         app.state::<crate::message_history::MessageHistoryState>(),
                     )
                     .unwrap_or_default()
@@ -4895,7 +4938,7 @@ fn handle_msg(
             };
             match id {
                 Some(id) => {
-                    let r = crate::message_history::message_history_delete_folder(
+                    let r = crate::message_history_folders::message_history_delete_folder(
                         app.state::<crate::message_history::MessageHistoryState>(),
                         id,
                     );
@@ -5199,7 +5242,7 @@ fn handle_msg(
         "machines" | "machinePair" | "machineStep" => {
             crate::remote_machines::handle(app, out, t, &v)
         }
-        "gitHistory" | "gitCommitFiles" | "gitCommitPatch" => {
+        "gitHistory" | "gitHistorySearch" | "gitCommitFiles" | "gitCommitPatch" => {
             crate::remote_history::handle(out, t, &v)
         }
         "gitAuto" | "gitAutoState" | "gitAutoCancel" | "gitAutoSwitchBase" => {
@@ -5301,9 +5344,10 @@ fn handle_msg(
         "agentDialog" => send(ws, dialog::reply(hub, app, &v))?,
         "rewindAgent" => rewind::handle(hub, app, out, &v),
         "stopAgent" => stop_agent::handle(hub, app, out, &v),
+        "takeBack" => take_back::handle(hub, app, out, &v),
         "setAgentMode" => agent_mode::handle(hub, app, out, &v),
         "startCheck" | "startFix" => crate::startcheck::phone::handle(app, out, t, &v),
-        "undoTurns" | "undoTurnPlan" | "undoTurn" | "undoTurnRedo" => {
+        "undoTurns" | "undoTurnPlan" | "undoTurn" | "undoTurnRedo" | "undoFilePlan" | "undoFile" => {
             undo_turn::handle(app, out, t, &v)
         }
         "agentStatus" => agent_status::handle(hub, app, out, &v),

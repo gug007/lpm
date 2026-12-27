@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   unsaveDraft: vi.fn(),
   add: vi.fn(),
   remove: vi.fn(),
+  edit: vi.fn(),
   error: vi.fn(),
   warning: vi.fn(),
   selectProject: vi.fn(),
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../bridge/commands", () => ({
   SendLaterAdd: mocks.add,
+  SendLaterEdit: mocks.edit,
   SendLaterRemove: mocks.remove,
   SendLaterSendNow: mocks.sendNow,
 }));
@@ -175,6 +177,18 @@ describe("taking a prompt off the schedule", () => {
       todoId: undefined,
       edited: { dueAt: hourly.dueAt, repeatMs: HOUR, createdAt: 42, kind: "done", after },
     });
+    unregister();
+  });
+
+  it("edit leaves a timed prompt on the schedule, held until it's saved", async () => {
+    const { restore, ...rest } = host();
+    const unregister = registerComposerHost("hk-1", { restore, ...rest });
+    mocks.remove.mockReset();
+    mocks.edit.mockReset().mockResolvedValue(undefined);
+    await editScheduled(hourly);
+    expect(mocks.edit.mock.calls).toEqual([["p1", true]]);
+    expect(mocks.remove).not.toHaveBeenCalled();
+    expect(restore.mock.calls).toEqual([["next step", {}, expect.objectContaining({ editing: "p1" })]]);
     unregister();
   });
 

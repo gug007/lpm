@@ -7,6 +7,7 @@ struct ConversationToolRow: View, Equatable {
     @Environment(AppModel.self) private var model
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.detailedChat) private var detailed
+    @Environment(\.askedStep) private var asked
     let source: AnswerSource
     let item: ConversationItem
     let tool: ConversationTool
@@ -21,7 +22,9 @@ struct ConversationToolRow: View, Equatable {
     var thought: ConversationTool?
 
     /// A command the agent is still running, timed and followed under its line.
-    private var command: Bool { live && tool.state == .running && tool.what == "run" }
+    private var command: Bool { live && tool.state == .running && tool.what == "run" && !waits }
+    /// It's what the question on screen asks to approve.
+    private var waits: Bool { asked.waits(item, live: live) }
 
     static func == (a: Self, b: Self) -> Bool {
         a.item == b.item && a.tool == b.tool && a.live == b.live && a.previews == b.previews
@@ -43,13 +46,33 @@ struct ConversationToolRow: View, Equatable {
     }
 
     private var stepLine: some View {
-        let opens = detailed && tool.showsDiff
+        let withheld = asked.withholds(tool)
+        let opens = detailed && tool.showsDiff && !withheld
+        let since = command ? asked.since(item) : nil
         return ConversationStepLine(state: tool.state, running: tool.state == .running && live, retried: tool.retried,
-                                    spoken: spoken, nested: nested, thought: thought, link: link, opens: opens) { expanded in
-            words
+                                    waits: waits, spoken: spoken, nested: nested, thought: thought, link: link,
+                                    opens: opens) { expanded in
+            words(note: since == nil ? note : "")
                 // At the largest sizes one line holds only a few letters.
                 .lineLimit(expanded ? nil : typeSize.isAccessibilitySize ? 3 : 1)
                 .truncationMode(.tail)
+            if let since {
+                HStack(alignment: .firstTextBaseline, spacing: 0) {
+                    Text("· ").accessibilityHidden(true)
+                    ConversationStepClock(since: since, font: .subheadline)
+                }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .fixedSize()
+                .layoutPriority(1)
+                if !note.isEmpty {
+                    Text("· \(note)")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(expanded ? nil : 1)
+                        .layoutPriority(-1)
+                }
+            }
             let folder = folder
             if !folder.isEmpty {
                 Text(folder)
@@ -65,9 +88,13 @@ struct ConversationToolRow: View, Equatable {
                     .monospacedDigit()
                     .layoutPriority(1)
             }
-            if command, let at = item.at {
-                Spacer(minLength: 6)
-                ConversationStepClock(since: at)
+        } trailing: {
+            if let took = tool.took, tool.state != .running {
+                Text(formatDuration(took))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.tertiary)
+                    .fixedSize()
                     .layoutPriority(1)
             }
         } detail: {
@@ -75,7 +102,7 @@ struct ConversationToolRow: View, Equatable {
                                    file: ConversationDiffFile(source.project, tool), calm: opens,
                                    onOpenPath: onOpenPath)
         } folded: {
-            if previews {
+            if previews, !withheld {
                 ConversationEditPreview(source: source, item: item, path: tool.path, onReview: onReview)
             }
         }
@@ -97,17 +124,20 @@ struct ConversationToolRow: View, Equatable {
     private var verb: String { stopped && !tool.past.isEmpty ? tool.past : tool.verb }
     private var note: String { stopped ? [tool.note, "stopped"].filter { !$0.isEmpty }.joined(separator: " · ") : tool.note }
 
-    private var words: Text {
-        stepWords(verb, subject: tool.subject, code: tool.code, note: note, retried: tool.retried)
+    private func words(note: String) -> Text {
+        stepWords(waits ? ConversationMark.Tone.waiting.word : verb, subject: tool.subject, code: tool.code, note: note,
+                  waits: waits, retried: tool.retried)
     }
 
     private var spoken: String {
         let changes = tool.added.flatMap { added in
             tool.removed.map { "\(added) added, \($0) removed" }
         }
-        return [tool.subject.isEmpty ? verb : "\(verb) \(tool.subject)", folder.isEmpty ? nil : "in \(folder)",
+        // The mark says that it waits.
+        let did = waits ? tool.subject : tool.subject.isEmpty ? verb : "\(verb) \(tool.subject)"
+        return [did.isEmpty ? nil : did, folder.isEmpty ? nil : "in \(folder)",
                 note.isEmpty ? nil : note,
-                changes]
+                changes, tool.state == .running ? nil : tool.took.map { "took \(formatDuration($0))" }]
             .compactMap { $0 }
             .joined(separator: ", ")
     }
@@ -118,6 +148,7 @@ struct ConversationToolRow: View, Equatable {
 /// them ("Ran 6 commands · 1 failed"), in red only when nothing worked after.
 struct ConversationCalls: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.askedStep) private var asked
     let source: AnswerSource
     let items: [ConversationItem]
     var commands = false
@@ -138,10 +169,12 @@ struct ConversationCalls: View, Equatable {
         let label = commands ? commandsLabel(items) : lookupsLabel(items, live: live)
         // Failed only when none worked; a failure among calls that did shows in the count.
         let allFailed = failures.failed > 0 && failures.failed == steps.count
+        let waits = steps.contains { asked.waits($0, live: live) }
         ConversationStepLine(state: allFailed ? .failed : lastRunning ? .running : .done, running: live && lastRunning,
+                             waits: waits,
                              spoken: [label, failures.failedLabel, failures.fixedLabel].compactMap { $0 }.joined(separator: ", "),
                              thought: thought) { _ in
-            words(label, failures)
+            words(label, failures, waits: waits)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
         } detail: {
             ForEach(items) { item in
@@ -157,29 +190,32 @@ struct ConversationCalls: View, Equatable {
 
     /// "Ran 4 commands · 1 failed · 1 retried", those a later run of the same command
     /// put right in tertiary.
-    private func words(_ label: String, _ failures: ConversationFailures) -> Text {
-        let text = stepWords(label, note: failures.failedLabel ?? "", stuck: failures.stuck)
+    private func words(_ label: String, _ failures: ConversationFailures, waits: Bool) -> Text {
+        var text = stepWords(label, note: "")
+        if waits { text = text + Text(" · \(ConversationMark.Tone.waiting.word)").font(.subheadline).foregroundStyle(.orange) }
+        if let failed = failures.failedLabel {
+            text = text + Text(" · \(failed)").font(.subheadline)
+                .foregroundStyle(failures.stuck ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary))
+        }
         guard let retried = failures.fixedLabel else { return text }
         return text + Text(" · \(retried)").font(.subheadline).foregroundStyle(.tertiary)
     }
 }
 
 /// A step line's words: what was done in the secondary color, what on, and how it
-/// went, in red only when it's `stuck` on a failure nothing worked after. A step's own
-/// mark says that it failed. A `retried` one, a failure a later run of the same step put
-/// right, recedes: all but its subject tertiary. The line sits right among the agent's
-/// words, so all of it is quieter than they are.
+/// went. A step's own mark says that it failed. A `retried` one, a failure a later run of
+/// the same step put right, recedes: all but its subject tertiary. One that `waits` says so
+/// in amber. The line sits right among the agent's words, so all else is quieter than they are.
 private func stepWords(_ lead: String, subject: String = "", code: Bool = false, note: String,
-                       stuck: Bool = false, retried: Bool = false) -> Text {
-    var text = Text(lead).foregroundStyle(retried ? .tertiary : .secondary)
+                       waits: Bool = false, retried: Bool = false) -> Text {
+    let tone: AnyShapeStyle = waits ? AnyShapeStyle(.orange) : retried ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary)
+    var text = Text(lead).foregroundStyle(tone)
     if !subject.isEmpty {
         let words = Text(subject).font(code ? .system(.subheadline, design: .monospaced) : .subheadline)
         text = text + Text(" ") + words.foregroundStyle(.secondary)
     }
     if !note.isEmpty {
-        let tone: AnyShapeStyle = retried ? AnyShapeStyle(.tertiary)
-            : stuck ? AnyShapeStyle(Color.red) : AnyShapeStyle(.secondary)
-        text = text + Text(" · \(note)").foregroundStyle(tone)
+        text = text + Text(" · \(note)").foregroundStyle(retried ? .tertiary : .secondary)
     }
     return text.font(.subheadline)
 }
@@ -230,10 +266,11 @@ struct ConversationToolDetail: View {
                 ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
                     if index == change {
                         ConversationPartView(part: part.unlabeled, ext: (path as NSString).pathExtension, file: file,
-                                             onOpenPath: onOpenPath)
+                                             rest: model.conversations.rest(source, item, index), onOpenPath: onOpenPath)
                     } else if change == nil || part.label != "File" {
                         ConversationPartView(part: part, ext: (path as NSString).pathExtension,
-                                             tail: tool.what == "run" && (part.label == "Output" || part.label == "Error"))
+                                             tail: tool.what == "run" && (part.label == "Output" || part.label == "Error"),
+                                             rest: model.conversations.rest(source, item, index))
                     }
                 }
                 if parts.isEmpty, path.isEmpty {

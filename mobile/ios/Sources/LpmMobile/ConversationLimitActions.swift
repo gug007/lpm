@@ -17,6 +17,8 @@ struct ConversationLimitActions: View {
     let instead: Instead
     /// It's offered beside an account with room too, and not only without one.
     var always = false
+    /// It can go on by itself at the reset, which the limit bar offers when no account has room.
+    var resets = false
     let onShowTerminal: () -> Void
 
     var body: some View {
@@ -28,6 +30,9 @@ struct ConversationLimitActions: View {
                 .buttonStyle(.bordered)
                 .buttonBorderShape(.capsule)
                 .controlSize(.small)
+            }
+            if resets, let move, move.offer != nil, let stop = model.limitStop(for: move.term) {
+                ConversationLimitReset(term: move.term, stop: stop)
             }
             if move?.offer == nil || always {
                 Button(instead.label, action: instead.run)

@@ -29,6 +29,8 @@ struct AgentAskCard: View {
     let open: () -> Void
     var header: AnyView? = nil
     var title: String? = nil
+    /// What the agent says the command it wants to run is for, under the title.
+    var purpose: String? = nil
     var counts: (added: Int, removed: Int)? = nil
     var step: AnyView? = nil
     /// Lines of the step its parts fold away.
@@ -72,6 +74,7 @@ struct AgentAskCard: View {
                 ConversationAskTabs(tabs: tabs) { act(.tab($0)) }
                     .disabled(busy || acting)
             }
+            if !inConversation, let step = dialog.step { AgentAskStep(step: step) }
             if dialog.folded > 0 { ConversationAskFolded(rows: dialog.folded) }
             let heading = title ?? dialog.question
             if !heading.isEmpty {
@@ -85,6 +88,13 @@ struct AgentAskCard: View {
                             .monospacedDigit()
                     }
                 }
+            }
+            if let purpose {
+                Text(purpose)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, -6)
             }
             let about = dialog.about
             if let step {
@@ -231,89 +241,13 @@ struct AgentAskCard: View {
     }
 
     private func optionButton(_ option: AgentDialogOption, inBox: String?) -> some View {
-        let words = inConversation ? ConversationAsk.optionText(option) : (label: option.label, recommended: false)
-        let meaning = self.meaning(option)
-        let option = marking(option, inBox: inBox)
         let submits = option.key == AgentDialogOption.submitKey
-        let follows = ticks?.open == true && (option.boxed || submits)
         let sending = !option.toggles && (picking == option.key || (submits && ticks?.submits == true))
-        // The answer Enter would pick carries the card's amber, or in a pick-many
-        // question the ticked ones, as the desktop's card rings them.
-        let on = inConversation && (option.boxed ? option.checked == true : option.selected)
-        return Button {
-            pick(option)
-        } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 10) {
-                keyCap(option.key, on: on)
-                VStack(alignment: .leading, spacing: 2) {
-                    HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(words.label)
-                            .font(inConversation ? .subheadline.weight(.medium) : .subheadline)
-                            .foregroundStyle(.primary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if words.recommended {
-                            Text("Recommended")
-                                .font(.caption2.weight(.medium))
-                                .foregroundStyle(.green)
-                                .padding(.horizontal, 7)
-                                .padding(.vertical, 2)
-                                .background(Color.green.opacity(0.14), in: Capsule())
-                        }
-                        if inConversation && option.chosen {
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(.green)
-                                .accessibilityHidden(true)
-                        }
-                    }
-                    if !meaning.isEmpty {
-                        Text(meaning)
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                    }
-                }
-                Spacer(minLength: 4)
-                if sending {
-                    ProgressView().controlSize(.small)
-                } else if let checked = option.checked, !option.typed {
-                    Image(systemName: checked ? "checkmark.square.fill" : "square")
-                        .font(.body)
-                        .foregroundStyle(checked ? Color.orange : Color.secondary)
-                } else if option.typed {
-                    Image(systemName: typedSymbol(option))
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                } else if inConversation && option.selected && !submits {
-                    Image(systemName: "arrow.turn.down.left")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            .padding(.horizontal, 10)
-            .padding(.vertical, 9)
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .background(inConversation ? Color.primary.opacity(on ? 0.06 : 0.025)
-                            : Color(.secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay {
-                if inConversation {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .strokeBorder(on ? Color.orange.opacity(0.55) : Color.primary.opacity(0.12))
-                }
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .disabled((busy || acting) && !follows)
-        .opacity(busy && !sending && ticks?.open != true ? 0.5 : 1)
-        .accessibilityLabel(submits ? words.label : "Option \(option.key): \(words.label)")
-        .accessibilityValue([option.boxed ? (option.checked == true ? "Ticked" : "Not ticked") : "",
-                             words.recommended ? "Recommended" : "",
-                             inConversation && option.chosen ? "Your answer" : "",
-                             inConversation && option.selected ? "Highlighted" : ""]
-                                .filter { !$0.isEmpty }.joined(separator: ", "))
-        .accessibilityHint(hint(option))
+        let follows = ticks?.open == true && (option.boxed || submits)
+        return AgentAskOption(option: marking(option, inBox: inBox), inConversation: inConversation,
+                              meaning: meaning(option), hint: hint(option), typedSymbol: typedSymbol(option),
+                              sending: sending, dimmed: busy && !sending && ticks?.open != true) { pick(option) }
+            .disabled((busy || acting) && !follows)
     }
 
     /// The text box the message box writes for stands as the one picked, outside a
@@ -323,28 +257,5 @@ struct AgentAskCard: View {
         if let ticks { marked.checked = ticks.shown(option) }
         if let inBox, option.checked == nil { marked.selected = option.key == inBox }
         return marked
-    }
-
-    /// The number that picks an option: in the sidebar's amber, or in a conversation
-    /// plain unless `on`, as the desktop card draws it.
-    @ViewBuilder
-    private func keyCap(_ key: String, on: Bool) -> some View {
-        let key = key == AgentDialogOption.submitKey ? "⇥" : key
-        if inConversation {
-            Text(key)
-                .font(.caption.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(on ? Color.orange : Color.secondary)
-                .frame(minWidth: 20, minHeight: 20)
-                .background(on ? Color.orange.opacity(0.2) : Color.primary.opacity(0.09),
-                            in: RoundedRectangle(cornerRadius: 5, style: .continuous))
-        } else {
-            Text(key)
-                .font(.caption.weight(.semibold))
-                .monospacedDigit()
-                .foregroundStyle(.orange)
-                .frame(minWidth: 22, minHeight: 22)
-                .background(Color.orange.opacity(0.15), in: Circle())
-        }
     }
 }

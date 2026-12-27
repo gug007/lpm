@@ -32,6 +32,7 @@ import cx.lpm.mobile.core.model.FileChunk as FileRange
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.GitAutoRun
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import cx.lpm.mobile.core.model.GitDiffEntry
 import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitMergeRun
@@ -63,6 +64,7 @@ import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
 import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.model.SharedStart
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.SshHostInfo
@@ -186,7 +188,9 @@ sealed interface Inbound {
     data class Status(
         val project: String,
         val entries: List<StatusEntry>,
-        val seen: List<StatusEntry> = emptyList()
+        val seen: List<StatusEntry> = emptyList(),
+        /** Null from a Mac that doesn't say. */
+        val scheduled: List<String>? = null
     ) : Inbound
     data class Jobs(
         val jobs: List<AutomationJob>,
@@ -408,6 +412,17 @@ sealed interface Inbound {
     data class GitConflict(val project: String, val verb: String, val error: String?) : Inbound
     data class GitMergeStep(val run: GitMergeRun) : Inbound
 
+    /** The pull requests made from a project's branches; null when they couldn't be read. */
+    data class GitBranchPulls(val project: String, val pulls: List<GitBranchPull>?) : Inbound
+
+    /** The commits that match [query] (echoed). */
+    data class GitHistorySearch(
+        val project: String,
+        val query: String,
+        val page: HistoryPage?,
+        val error: String?
+    ) : Inbound
+
     // Commit history: a page of the branch's commits, one commit's files and one
     // file's patch in it. `error` is null on success.
     data class GitHistory(
@@ -571,7 +586,9 @@ sealed interface Inbound {
         val layer: String,
         val content: String,
         val available: Boolean,
-        val error: String?
+        val error: String?,
+        // What the project's own config offers its empty shared file.
+        val shared: SharedStart? = null
     ) : Inbound
 
     // `name` is the possibly-renamed project (project layer); echoes the input otherwise.

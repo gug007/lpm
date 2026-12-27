@@ -5,6 +5,7 @@ import SwiftUI
 struct ConversationProposalFold: View {
     let plan: String
     let state: ConversationProposal.State
+    let source: AnswerSource
     @State private var expanded = false
 
     var body: some View {
@@ -35,7 +36,7 @@ struct ConversationProposalFold: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(["Plan", gist.title, steps, state.label].filter { !$0.isEmpty }.joined(separator: ", "))
                 .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-                if expanded { ConversationProposalActions(plan: plan, state: state) }
+                if expanded { ConversationProposalActions(plan: plan, state: state, source: source) }
             }
             .font(.footnote)
             if expanded {

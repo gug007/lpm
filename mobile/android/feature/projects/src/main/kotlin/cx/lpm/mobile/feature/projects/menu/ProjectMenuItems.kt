@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.WorkStatusChoice
+import cx.lpm.mobile.core.model.isUp
 import cx.lpm.mobile.core.model.startLabelProfile
 import cx.lpm.mobile.core.model.startProfile
 import cx.lpm.mobile.feature.projects.R as ProjectsR
@@ -43,6 +44,7 @@ class ProjectMenuActions(
     val undoTurns: (() -> Unit)? = null,
     val start: (profile: String) -> Unit = {},
     val stop: () -> Unit = {},
+    val restart: () -> Unit = {},
     /** The command running in the terminal the menu sits over; null leaves the item out. */
     val tellWhen: TellWhenChoice? = null,
     val reviewChanges: () -> Unit = {},
@@ -127,7 +129,19 @@ fun ColumnScope.ProjectMenuItems(
         ContextMenuDivider()
     }
     // A YAML the Mac can't read has nothing to start, as on the desktop.
-    if (running || project.configError == null) {
+    if (running && !project.isUp) {
+        // Everything it started has ended, so there is nothing left to stop.
+        ContextMenuItem(
+            title = stringResource(ProjectsR.string.service_row_restart),
+            onClick = actions.restart,
+            icon = painterResource(R.drawable.ic_refresh)
+        )
+        ContextMenuItem(
+            title = stringResource(ProjectsR.string.menu_stop),
+            onClick = actions.stop,
+            icon = painterResource(R.drawable.ic_stop_fill)
+        )
+    } else if (running || project.configError == null) {
         ContextMenuItem(
             title = stringResource(
                 if (running) ProjectsR.string.menu_stop else ProjectsR.string.menu_start
@@ -265,6 +279,7 @@ class GitMenuActions(
     val undoAutoPull: () -> Unit = {},
     val switchBranch: () -> Unit = {},
     val createPullRequest: () -> Unit = {},
+    val openUrl: (String) -> Unit = {},
     val history: () -> Unit = {},
     val waitingReview: () -> Unit = {},
     val reviewers: () -> Unit = {},

@@ -16,6 +16,10 @@ interface SendTargetItemProps {
   otherLabel?: string;
   onPick: (row: SendTargetRow, mode: "send" | "move") => void;
   onHover: () => void;
+  // Ticked to get the prompt along with other tabs; absent where it can't be.
+  tick?: { on: boolean; toggle: () => void };
+  // Other tabs are ticked, so the row's second verb steps aside.
+  ticking?: boolean;
 }
 
 const OTHER_LABEL = { send: "Move", move: "Send anyway" } as const;
@@ -34,6 +38,8 @@ export function SendTargetItem({
   otherLabel,
   onPick,
   onHover,
+  tick,
+  ticking = false,
 }: SendTargetItemProps) {
   const other = primary === "send" ? "move" : "send";
   return (
@@ -48,8 +54,8 @@ export function SendTargetItem({
         data-active={active}
         onClick={() => onPick(row, primary)}
         disabled={disabled}
-        className={`flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-4 pr-2 text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-          active ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+        className={`flex min-w-0 flex-1 items-center gap-2.5 py-2 pl-4 ${row.launch ? "pr-4" : "pr-2"} text-left text-[13px] transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+          active || tick?.on ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
         }`}
       >
         <span className="flex h-4 w-4 shrink-0 items-center justify-center text-[var(--text-muted)]">
@@ -68,7 +74,7 @@ export function SendTargetItem({
           )
         )}
       </button>
-      {!row.launch && (
+      {!row.launch && !(ticking && tick) && (
         <button
           type="button"
           tabIndex={-1}
@@ -80,6 +86,17 @@ export function SendTargetItem({
         >
           {otherLabel ?? OTHER_LABEL[primary]}
         </button>
+      )}
+      {tick && (
+        <input
+          type="checkbox"
+          tabIndex={-1}
+          checked={tick.on}
+          disabled={disabled}
+          onChange={tick.toggle}
+          aria-label={`Send to ${row.label} in ${row.projectLabel} too`}
+          className={`mr-4 size-[15px] shrink-0 accent-[var(--accent-blue)] ${tick.on || active ? "" : "opacity-50 group-hover:opacity-100"}`}
+        />
       )}
     </div>
   );

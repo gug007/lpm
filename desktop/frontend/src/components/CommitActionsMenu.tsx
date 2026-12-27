@@ -4,7 +4,10 @@ import { DrillMenu } from "./DrillMenu";
 import { PullSplitRow, pullConfigScreen } from "./pullMenu";
 import { PushSplitRow, pushConfigScreen } from "./pushMenu";
 import { FetchSplitRow, fetchConfigScreen } from "./fetchMenu";
+import { PANE_ACTION_META } from "./terminal/paneActionMeta";
 import { HistoryIcon, MergeIcon, PRIcon, SparkleIcon, UndoIcon } from "./icons";
+
+const REVIEW = PANE_ACTION_META.review;
 
 interface CommitActionsMenuProps {
   projectPath?: string;
@@ -12,6 +15,7 @@ interface CommitActionsMenuProps {
   uncommitted: number;
   openPr: PullRequestInfo | null;
   showAI: boolean;
+  onReview: () => void;
   onPull: () => void;
   onPush: () => void;
   onFetch: () => void;
@@ -30,6 +34,7 @@ export function CommitActionsMenu({
   uncommitted,
   openPr,
   showAI,
+  onReview,
   onPull,
   onPush,
   onFetch,
@@ -50,6 +55,17 @@ export function CommitActionsMenu({
       root={{
         render: (api) => (
           <>
+            <button
+              onClick={onReview}
+              disabled={uncommitted === 0}
+              title={uncommitted === 0 ? "No changes to review" : undefined}
+              className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              {REVIEW.icon}
+              <span className="min-w-0 flex-1">{REVIEW.label}</span>
+              <span className="text-[11px] text-[var(--text-muted)]">{REVIEW.shortcut}</span>
+            </button>
+            <div className="my-1.5 border-t border-[var(--border)]" />
             <PullSplitRow
               busy={busy}
               onRun={onPull}

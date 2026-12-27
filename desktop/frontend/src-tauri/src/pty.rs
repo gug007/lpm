@@ -22,7 +22,8 @@ use tauri::{Emitter, Manager, State};
 #[path = "ptyhost.rs"]
 mod host;
 pub(crate) use host::{
-    adopt_hosted, hide_main_terminals, hide_terminal, is_hosted, open_pty, show_terminal, Io,
+    adopt_hosted, hide_main_terminals, hide_terminal, is_hosted, keep_quick, open_pty,
+    show_terminal, Io,
 };
 use host::{host_meta, register, replay, Terminal};
 
@@ -103,6 +104,9 @@ pub struct PtySession {
     sign_in: Mutex<crate::sshsignin::Watch>,
     /// Run by the terminal host (termhost.rs), so it outlives this app.
     pub hosted: bool,
+    /// The quick terminal's shell: it ends with the app, as no window would come
+    /// back to it, until it is kept as a tab.
+    quick: AtomicBool,
     /// Whether the windows are sent its output. An adopted terminal's is held
     /// back until its pane has a screen to replay onto.
     shown: AtomicBool,
@@ -116,6 +120,11 @@ const RECENT_OUTPUTS: usize = 16;
 impl PtySession {
     pub fn project(&self) -> String {
         self.project_name.read().unwrap().clone()
+    }
+
+    /// Whether it goes on running, with what it runs, once the app has quit.
+    pub fn outlives_app(&self) -> bool {
+        self.hosted && !self.quick.load(Ordering::Relaxed)
     }
 
     pub fn last_output(&self) -> i64 {
@@ -693,6 +702,8 @@ struct SpawnTarget {
     shell: Option<crate::shells::Shell>,
     /// Run by the terminal host while the setting has it keep terminals running.
     keep: bool,
+    /// The quick terminal's shell (`PtySession::quick`).
+    quick: bool,
 }
 
 fn start_internal(
@@ -781,7 +792,7 @@ fn start_internal(
         #[cfg(windows)]
         if let Some(wsl) = crate::wsl::parse(&dir).filter(|_| target.shell.is_none()) {
             let builder = crate::wslterm::builder(app, &wsl, project_name, &id, &env);
-            return spawner(target)(
+            return spawn(
                 app,
                 state,
                 id,
@@ -789,6 +800,7 @@ fn start_internal(
                 None,
                 Accounts::default(),
                 builder,
+                target.life(),
             );
         }
         let shell = match &target.shell {
@@ -875,7 +887,7 @@ fn start_internal(
         }
     }
 
-    spawner(target)(
+    spawn(
         app,
         state,
         id,
@@ -883,24 +895,31 @@ fn start_internal(
         ssh.cloned(),
         target.accounts.clone(),
         builder,
+        target.life(),
     )
 }
 
-type Spawn = fn(
-    &AppHandle,
-    &State<'_, PtyState>,
-    String,
-    &str,
-    Option<config::SshSettings>,
-    Accounts,
-    CommandBuilder,
-) -> Result<String, String>;
+/// How long a terminal lives.
+#[derive(Clone, Copy, PartialEq)]
+enum Life {
+    /// Past a quit, in the terminal host.
+    Kept,
+    /// The quick terminal's: the host runs it so that it can be kept as a tab,
+    /// output and all, but it ends with the app until then.
+    Quick,
+    /// As long as the app.
+    App,
+}
 
-fn spawner(target: &SpawnTarget) -> Spawn {
-    if target.keep {
-        spawn_with_builder
-    } else {
-        spawn_local
+impl SpawnTarget {
+    fn life(&self) -> Life {
+        if self.quick {
+            Life::Quick
+        } else if self.keep {
+            Life::Kept
+        } else {
+            Life::App
+        }
     }
 }
 
@@ -909,7 +928,8 @@ fn spawner(target: &SpawnTarget) -> Spawn {
 /// Claude login spawn, which builds its own command outside project resolution.
 /// `declared` port sniffing only applies to remote panes, so it stays empty for
 /// the local-only login pane (ssh == None).
-fn spawn_with_builder(
+#[allow(clippy::too_many_arguments)]
+fn spawn(
     app: &AppHandle,
     state: &State<'_, PtyState>,
     id: String,
@@ -917,19 +937,23 @@ fn spawn_with_builder(
     ssh: Option<config::SshSettings>,
     accounts: Accounts,
     builder: CommandBuilder,
+    life: Life,
 ) -> Result<String, String> {
-    let meta = crate::termhosted::Meta {
-        project: project_name.to_string(),
-        remote: ssh.is_some(),
-        claude_account: accounts.claude.clone(),
-        codex_account: accounts.codex.clone(),
-    };
-    let io = match crate::termkeep::hosting().then(|| {
+    let quick = life == Life::Quick;
+    let hosted = (life != Life::App && crate::termkeep::hosting()).then(|| {
         // Not before startup has taken back what the host kept, or retired a host
         // of another build that holds none: one started in it now would go with it.
         crate::termkeep::wait_adopted();
+        let meta = crate::termhosted::Meta {
+            project: project_name.to_string(),
+            remote: ssh.is_some(),
+            claude_account: accounts.claude.clone(),
+            codex_account: accounts.codex.clone(),
+            quick,
+        };
         crate::termhosted::spawn(&id, &meta, builder.clone(), 80, 24)
-    }) {
+    });
+    let io = match hosted {
         Some(Ok(parts)) => Io::from_hosted(parts),
         Some(Err(e)) => {
             eprintln!("lpm: terminal {id} runs in the app, so it ends when lpm quits: {e}");
@@ -937,32 +961,6 @@ fn spawn_with_builder(
         }
         None => Io::local(builder)?,
     };
-    put(app, state, id, project_name, ssh, accounts, io)
-}
-
-/// `spawn_with_builder` for a terminal that ends when the app does.
-fn spawn_local(
-    app: &AppHandle,
-    state: &State<'_, PtyState>,
-    id: String,
-    project_name: &str,
-    ssh: Option<config::SshSettings>,
-    accounts: Accounts,
-    builder: CommandBuilder,
-) -> Result<String, String> {
-    let io = Io::local(builder)?;
-    put(app, state, id, project_name, ssh, accounts, io)
-}
-
-fn put(
-    app: &AppHandle,
-    state: &State<'_, PtyState>,
-    id: String,
-    project_name: &str,
-    ssh: Option<config::SshSettings>,
-    accounts: Accounts,
-    io: Io,
-) -> Result<String, String> {
     let terminal = Terminal {
         id: id.clone(),
         project: project_name.to_string(),
@@ -974,6 +972,7 @@ fn put(
         shown: true,
         marks: Default::default(),
         sign_in: crate::sshsignin::Watch::new(),
+        quick,
     };
     register(app, state, terminal, io);
     Ok(id)
@@ -1018,6 +1017,7 @@ fn resolve_spawn(
         },
         shell: None,
         keep: true,
+        quick: false,
     })
 }
 
@@ -1066,9 +1066,20 @@ pub fn start_terminal_with_cwd_env(
     session_id: Option<String>,
     fixed_account: Option<bool>,
     keep: Option<bool>,
+    quick: Option<bool>,
+    shell: Option<String>,
 ) -> Result<String, String> {
     let mut target = resolve_spawn(&project_name, session_id.as_deref(), fixed_account, None)?;
+    if target.ssh.is_none() {
+        target.shell = crate::shells::for_terminal(&project_name, shell.as_deref());
+    }
+    // A folder deleted since the tab was last there: the project's own, where
+    // the shell would otherwise fall back to the home folder.
+    let folder = std::path::Path::new(&cwd);
+    let gone = target.ssh.is_none() && folder.is_absolute() && !folder.is_dir();
+    let cwd = if gone { String::new() } else { cwd };
     target.keep = keep != Some(false);
+    target.quick = quick == Some(true);
     let env: BTreeMap<String, String> = env.into_iter().collect();
     start_internal(&app, &state, &project_name, &target, &cwd, &env)
 }
@@ -1224,7 +1235,16 @@ fn start_login(
 
     // The login belongs to its dialog: kept past a quit, it would come back with
     // no tab to claim it.
-    spawn_local(app, state, id, session, None, Accounts::default(), builder)
+    spawn(
+        app,
+        state,
+        id,
+        session,
+        None,
+        Accounts::default(),
+        builder,
+        Life::App,
+    )
 }
 
 /// The Claude account a terminal was started for, so a tab can say which
@@ -1370,7 +1390,7 @@ pub fn stop_project_terminals(app: &AppHandle, project_name: &str) {
 }
 
 /// Reap the live terminals' process trees, synchronously — all of them, or with
-/// `keep_hosted` only those the app runs itself, leaving the host's to the next
+/// `keep_hosted` only those that end with the app, leaving the host's to the next
 /// lpm. RunEvent::Exit calls this: tab close reaps via stop_terminal, but
 /// quitting the app used to tear down everything else and never touch the pty
 /// sessions, so HUP-ignoring or setsid'd grandchildren (dev servers spawned by
@@ -1384,7 +1404,7 @@ pub fn end_terminals(state: &PtyState, keep_hosted: bool) {
         .lock()
         .unwrap()
         .values()
-        .filter(|s| !(keep_hosted && s.hosted))
+        .filter(|s| !(keep_hosted && s.outlives_app()))
         .filter_map(|s| s.child.lock().unwrap().process_id().map(|p| p as i32))
         .collect();
     crate::proctree::kill_pids(&crate::proctree::trees(&roots));

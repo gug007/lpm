@@ -63,7 +63,7 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Undo this turn\\?"
     timeout: 8000
-- assertVisible: "Files go back to how they were before this turn. lpm keeps a copy, so you can bring it back."
+- assertVisible: "4 files go back to how they were before this turn. lpm keeps a copy, so you can bring it back."
 - takeScreenshot: 4-ask
 - tapOn:
     text: "Undo turn"

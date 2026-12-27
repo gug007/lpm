@@ -393,3 +393,50 @@ describe("ActionWizard with a repo's .lpm.yml waiting", () => {
     expect((await save(waiting, "All my projects"))[3]).toBe(true);
   });
 });
+
+describe("ActionWizard menu options", () => {
+  const field = (placeholder: string, at: number) =>
+    container.ownerDocument.querySelectorAll<HTMLInputElement>(`input[placeholder="${placeholder}"]`)[at];
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.includes(text))!;
+  const click = (text: string) => act(async () => button(text).click());
+  const type = (placeholder: string, at: number, value: string) =>
+    act(async () => setValue(field(placeholder, at), value));
+  const leave = (at: number) =>
+    act(async () => void field("Label", at).dispatchEvent(new FocusEvent("focusout", { bubbles: true })));
+  const flag = () => document.querySelector('[role="status"]')?.textContent ?? "";
+
+  async function menu() {
+    localStorage.setItem("lpm.actionWizard.mode", "form");
+    await render({ editing: null });
+    await act(async () => setValue(document.querySelector<HTMLInputElement>('input[placeholder^="e.g."], input[type="text"], input')!, "Deploy"));
+    await click("Best for most actions");
+    await click("Dropdown menu");
+    await type("Label", 0, "Production");
+    await type("Command", 0, "./deploy.sh production");
+    await click("Add menu option");
+  }
+
+  it("waits for a named option's command, and says which", async () => {
+    await menu();
+    expect(button("Create action").disabled).toBe(false);
+    await type("Label", 1, "Staging");
+    expect(flag()).toBe("");
+    expect(document.body.textContent).toContain("Staging needs a command");
+    expect(button("Create action").disabled).toBe(true);
+    await leave(1);
+    expect(flag()).toBe("Say what Staging runs, or remove it");
+    expect(document.body.textContent).toContain("menu of 1 command");
+    await type("Command", 1, "./deploy.sh staging");
+    expect(flag()).toBe("");
+    expect(button("Create action").disabled).toBe(false);
+    expect(document.body.textContent).toContain("menu of 2 commands");
+  });
+
+  it("ignores a row left empty", async () => {
+    await menu();
+    await leave(1);
+    expect(flag()).toBe("");
+    expect(button("Create action").disabled).toBe(false);
+  });
+});

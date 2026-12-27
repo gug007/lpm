@@ -7,7 +7,8 @@ import {
   GenerateProjectConfig,
 } from "../../bridge/commands";
 import { BrowserOpenURL, EventsOn } from "../../bridge/runtime";
-import { stripMarker } from "../peer/markers";
+import { GLOBAL_TARGET, REPO_TARGET, targetFile, USER_TARGET, type ConfigTarget } from "../configTargets";
+import { useSharedStart } from "../hooks/useSharedStart";
 import { useYamlEditor } from "../hooks/useYamlEditor";
 import { projectGlobalLayer, projectLayer, queueWrite, repoLayer, saveLayer } from "../yamlQueue";
 import { VisualConfigEditor } from "./VisualConfigEditor";
@@ -33,32 +34,8 @@ import { configProblems, type ConfigProblem } from "../configProblems";
 import { useConfigFix } from "../hooks/useConfigFix";
 import { ConfigProblemNotice } from "./ConfigProblemNotice";
 import { ConfigSaveBar } from "./config-form/ConfigSaveBar";
-
-type ConfigTarget = "user" | "repo" | "global";
-
-const USER_TARGET = {
-  value: "user" as const,
-  label: "This project",
-  tooltip: "Your personal settings for this project, kept in lpm. Only you see them.",
-};
-const REPO_TARGET = {
-  value: "repo" as const,
-  label: "Shared",
-  tooltip:
-    "The .lpm.yml inside the project folder. Anyone who opens this project gets the same actions, services, and profiles.",
-};
-const GLOBAL_TARGET = {
-  value: "global" as const,
-  label: "All projects",
-  tooltip: "global.yml: defaults shared across all your projects, used where a project doesn't override them.",
-};
-
-// Which file each scope edits, said under the switch.
-function targetFile(target: ConfigTarget, projectName: string): { path: string; note: string } {
-  if (target === "repo") return { path: ".lpm.yml", note: "in the project folder, committed with the code for everyone who opens it" };
-  if (target === "global") return { path: "~/.lpm/global.yml", note: "defaults every project uses unless it sets its own" };
-  return { path: `~/.lpm/projects/${stripMarker(projectName)}.yml`, note: "your own settings for this project, kept in lpm" };
-}
+import { SharedConfigEmpty } from "./SharedConfigEmpty";
+import { SharedLeftOutNote } from "./SharedLeftOutNote";
 
 const watchConfigs = (onChange: () => void) => EventsOn("projects-changed", onChange);
 
@@ -175,6 +152,7 @@ export function ConfigEditor({
     undefined,
     watchConfigs,
   );
+  const shared = useSharedStart(repoEditor, userEditor.content);
   const active =
     target === "user" ? userEditor : target === "repo" ? repoEditor : globalEditor;
   const modelUri =
@@ -301,8 +279,13 @@ export function ConfigEditor({
       />
     ) : (
       <div className={`${SUBPAGE_COLUMN} flex min-h-0 flex-1 flex-col pb-5`}>
+        {target === "repo" && <SharedLeftOutNote leftOut={shared.leftOut} onDismiss={shared.dismissLeftOut} />}
         <div className="relative min-h-0 flex-1 overflow-hidden rounded-xl border border-[var(--border)]">
-          {(active.loaded || active.error) && (
+          {target === "repo" && shared.asking ? (
+            <div className="h-full overflow-y-auto">
+              <SharedConfigEmpty onCopy={shared.copyOwn} onStartEmpty={shared.startEmpty} />
+            </div>
+          ) : (active.loaded || active.error) && (
             <MonacoEditor
               key={modelUri}
               value={active.content}
@@ -352,7 +335,10 @@ export function ConfigEditor({
             />
           ) : undefined
         }
-        onDiscard={active.discard}
+        onDiscard={() => {
+          active.discard();
+          if (target === "repo") shared.reset();
+        }}
         onSave={active.handleSave}
       />
 

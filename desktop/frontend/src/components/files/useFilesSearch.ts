@@ -3,6 +3,7 @@ import { CancelFileSearch, SearchFiles } from "../../../bridge/commands";
 import { useGitChanged } from "../../hooks/useGitChanged";
 import { toSlash, windowsRules } from "../../path";
 import {
+  folderGlob,
   globList,
   type SearchField,
   type SearchFilters,
@@ -244,6 +245,15 @@ export function useFilesSearch(root: string, active: boolean) {
     setFocusRequest((n) => n + 1);
   }, []);
 
+  const showIn = useCallback(
+    (folder: string) => {
+      setInclude(folderGlob(folder));
+      setFiltersOpen(true);
+      show();
+    },
+    [setInclude, show],
+  );
+
   const hide = useCallback(() => setOpen(false), []);
 
   const toggle = useCallback((key: keyof SearchOptions) => {
@@ -258,6 +268,7 @@ export function useFilesSearch(root: string, active: boolean) {
     token,
     open,
     show,
+    showIn,
     hide,
     query,
     setQuery,

@@ -8,7 +8,7 @@ import type { BusyAgentPlace } from "./updateBusyAgents";
 /** What was asked to close while its agents were, or may be, mid-task, and the
  *  ways on. */
 export interface CloseQuestion {
-  what: "tab" | "others" | "pane";
+  what: "tab" | "others" | "right" | "pane";
   /** One per tab with an agent in it. */
   agents: BusyAgentPlace[];
   closeNow: () => void;

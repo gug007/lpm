@@ -18,10 +18,14 @@ internal data class Folds(
     val expanded: Set<String> = emptySet()
 )
 
-/** What's put on the files' diffs here: comments, by scope, and their opened gaps. */
+/**
+ * What's put on the files' diffs here: comments, by scope, their opened gaps, and, while
+ * whitespace changes are hidden, the diffs without them.
+ */
 internal data class ReviewAdditions(
     val comments: Map<String, List<ReviewComment>> = emptyMap(),
-    val gaps: DiffGapsState = DiffGapsState()
+    val gaps: DiffGapsState = DiffGapsState(),
+    val quiet: Map<String, ParsedDiff> = emptyMap()
 )
 
 /**
@@ -48,6 +52,7 @@ internal fun reviewFiles(
             result = g.diffs[diffKey],
             error = g.diffError[diffKey],
             parsed = parsed[file.path],
+            shown = additions.quiet[file.path] ?: parsed[file.path],
             selected = commit?.includes(file.path) ?: true,
             pick = commit?.picks?.get(file.path),
             viewed = viewed,

@@ -31,7 +31,8 @@ const conflict = (port: number, lpmProject: string, description = `lpm project "
   lpmProject,
   description,
 });
-const ask = (projects: ProjectInfo[], conflicts: ReturnType<typeof conflict>[], projectName = "blog") => {
+type Conflict = ReturnType<typeof conflict> & { folder?: string; startedAt?: number };
+const ask = (projects: ProjectInfo[], conflicts: Conflict[], projectName = "blog") => {
   act(() =>
     useAppStore.setState({
       projects,
@@ -62,6 +63,14 @@ describe("PortConflictDialog", () => {
     expect(text).toContain("Stopping it stops all of shop: web.");
     expect(text).toContain("Stopping it stops all of docs: site.");
     expect(confirm).toBe("Stop & start");
+  });
+
+  it("says where a program outside lpm runs and for how long, as far as it is known", () => {
+    const startedAt = Math.floor(Date.now() / 1000) - 86_400 - 60;
+    const old = { ...conflict(3000, "", "node (PID 1)"), folder: "~/code/old-blog", startedAt };
+    expect(ask([], [old]).text).toContain("used by node (PID 1)in ~/code/old-blog, up 1 day");
+    expect(ask([], [{ ...old, folder: "" }]).text).toContain("used by node (PID 1)up 1 day");
+    expect(ask([], [{ ...old, startedAt: 0 }]).text).toContain("used by node (PID 1)in ~/code/old-blogSee all");
   });
 
   it("leaves a program outside lpm as it was", () => {

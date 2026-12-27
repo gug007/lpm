@@ -1,8 +1,10 @@
 import { useRef, type MouseEvent } from "react";
-import { PlusIcon, RefreshIcon } from "../icons";
+import { PlusIcon, RefreshIcon, StopIcon } from "../icons";
 import { EVERY_SERVICE } from "../../projectStartProfile";
+import { profileMenuState, serviceMenuState } from "../../serviceMenuState";
 import { useRoomBelow } from "../../hooks/useRoomBelow";
 import type { ProfileInfo, ServiceInfo } from "../../types";
+import { StartMenuItem } from "./StartMenuItem";
 import { StartMenuProfileRow } from "./StartMenuProfileRow";
 import { StartMenuServiceRow } from "./StartMenuServiceRow";
 
@@ -18,15 +20,17 @@ interface StartMenuProps {
   /** No `default` of its own names what starts, so every service is a choice too. */
   offersEveryService: boolean;
   running: boolean;
-  runningServiceNames: Set<string> | null;
-  // Started services whose command has ended, by name, with the code each
-  // ended with. Clicking one runs it again.
-  exited: ReadonlyMap<string, ServiceInfo>;
+  // Every service it started has ended: the header's button is Restart, so
+  // Stop, which puts their tabs away, is here instead.
+  allEnded: boolean;
+  // What was started, by name, with how each one is doing.
+  started: ReadonlyMap<string, ServiceInfo>;
   onRestart: () => void;
   onStop: () => void;
   onClose: () => void;
   onPickProfile: (name: string) => void;
   onToggleService: (name: string) => void;
+  onShowService: (name: string) => void;
   onAddService: () => void;
   onAddProfile: () => void;
   onEditService: (service: ServiceInfo) => void;
@@ -42,13 +46,14 @@ export function StartMenu({
   lastProfile,
   offersEveryService,
   running,
-  runningServiceNames,
-  exited,
+  allEnded,
+  started,
   onRestart,
   onStop,
   onClose,
   onPickProfile,
   onToggleService,
+  onShowService,
   onAddService,
   onAddProfile,
   onEditService,
@@ -60,6 +65,7 @@ export function StartMenu({
   // user has somewhere to land "+ Add profile". With no services, profiles
   // would have nothing to bundle, so the section stays hidden.
   const showProfilesSection = services.length > 0;
+  const everyService = services.map((s) => s.name);
   const menuRef = useRef<HTMLDivElement>(null);
   const room = useRoomBelow(menuRef, GAP);
   return (
@@ -73,17 +79,11 @@ export function StartMenu({
         {running && (
           <>
             <div className="py-1.5">
-              <button
-                type="button"
-                onClick={onRestart}
-                className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
-              >
-                <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-                  <RefreshIcon />
-                </span>
-                <span className="flex-1 truncate">Restart</span>
-                <span className="text-[11px] text-[var(--text-muted)]">every started service</span>
-              </button>
+              {allEnded ? (
+                <StartMenuItem icon={<StopIcon />} label="Stop" hint="closes their tabs" onClick={onStop} />
+              ) : (
+                <StartMenuItem icon={<RefreshIcon />} label="Restart" hint="every started service" onClick={onRestart} />
+              )}
             </div>
             <div className="mx-4 border-t border-[var(--border)]" />
           </>
@@ -93,8 +93,8 @@ export function StartMenu({
             {offersEveryService && (
               <StartMenuProfileRow
                 name="All services"
-                services={services.map((s) => s.name)}
-                running={running && activeProfile === EVERY_SERVICE}
+                services={everyService}
+                state={running && activeProfile === EVERY_SERVICE ? profileMenuState(everyService, started) : null}
                 lastUsed={!running && lastProfile === EVERY_SERVICE}
                 onPick={() => onPickProfile(EVERY_SERVICE)}
                 onStop={onStop}
@@ -106,7 +106,7 @@ export function StartMenu({
                 key={p.name}
                 name={p.name}
                 services={p.services}
-                running={running && activeProfile === p.name}
+                state={running && activeProfile === p.name ? profileMenuState(p.services, started) : null}
                 lastUsed={!running && lastProfile === p.name}
                 onPick={() => onPickProfile(p.name)}
                 onStop={onStop}
@@ -115,7 +115,7 @@ export function StartMenu({
                 onContextMenu={onContextMenuProfile && ((e) => onContextMenuProfile(e, p))}
               />
             ))}
-            <AddMenuItem label="Add profile" onClick={onAddProfile} />
+            <StartMenuItem icon={<PlusIcon />} label="Add profile" muted onClick={onAddProfile} />
           </Section>
         )}
         {showProfilesSection && <div className="mx-4 border-t border-[var(--border)]" />}
@@ -124,14 +124,14 @@ export function StartMenu({
             <StartMenuServiceRow
               key={s.name}
               service={s}
-              running={runningServiceNames?.has(s.name)}
-              ended={exited.get(s.name)}
-              onClick={() => onToggleService(s.name)}
+              state={serviceMenuState(started.get(s.name))}
+              onToggle={() => onToggleService(s.name)}
+              onShow={() => onShowService(s.name)}
               onEdit={() => onEditService(s)}
               onContextMenu={onContextMenuService}
             />
           ))}
-          <AddMenuItem label="Add service" onClick={onAddService} />
+          <StartMenuItem icon={<PlusIcon />} label="Add service" muted onClick={onAddService} />
         </Section>
       </div>
     </div>
@@ -146,20 +146,5 @@ function Section({ label, children }: { label: string; children: React.ReactNode
       </div>
       {children}
     </div>
-  );
-}
-
-function AddMenuItem({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-    >
-      <span className="flex h-3.5 w-3.5 shrink-0 items-center justify-center">
-        <PlusIcon />
-      </span>
-      <span className="flex-1 truncate">{label}</span>
-    </button>
   );
 }

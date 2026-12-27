@@ -16,6 +16,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -41,6 +42,7 @@ import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.finishedAgent
+import cx.lpm.mobile.core.model.isUp
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.core.navigation.CommandsKey
 import cx.lpm.mobile.core.navigation.GitAutoKey
@@ -106,7 +108,7 @@ fun ProjectMenuToolbar(
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
     val checks by checksViewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(project) { viewModel.onAppear() }
-    FollowChecks(checks, checksViewModel::load)
+    FollowChecks(checks, checksViewModel::load, checksViewModel::forgetAnswer)
     val live = state.project ?: return
     var menuOpen by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<MenuDialog?>(null) }
@@ -115,6 +117,7 @@ fun ProjectMenuToolbar(
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val confirmRisky = LocalConfirmRisky.current
+    val uriHandler = LocalUriHandler.current
     val haptics = LocalHapticFeedback.current
     val paused = terminal?.takeIf { state.canFinishPaused }
         ?.let { agentRow(live, it.id, System.currentTimeMillis()) }
@@ -149,6 +152,7 @@ fun ProjectMenuToolbar(
         },
         start = viewModel::start,
         stop = { confirmRisky.stopProject(live.label) { viewModel.stop() } },
+        restart = viewModel::restart,
         tellWhen = terminal?.let { term ->
             state.tells.run(term)?.let { run ->
                 TellWhenChoice(run.name, armed = state.tells.isArmed(term.id)) {
@@ -200,6 +204,7 @@ fun ProjectMenuToolbar(
             undoAutoPull = viewModel::undoAutoPull,
             switchBranch = { onNavigate(GitBranchKey(project, session)) },
             createPullRequest = { onNavigate(GitPullRequestKey(project, session)) },
+            openUrl = { uriHandler.openUri(it) },
             history = { onNavigate(GitHistoryKey(project, session)) },
             waitingReview = { onNavigate(PrInboxKey(project, session)) },
             reviewers = {
@@ -264,6 +269,8 @@ fun ProjectMenuToolbar(
             onStatus = viewModel::setWorkStatus,
             onDismissOpError = viewModel::dismissOpError,
             onPushAgain = viewModel::pushAgain,
+            onResolve = { onNavigate(GitReviewKey(project, session)) },
+            onUndoPull = viewModel::undoPull,
             terminalSettings = slots.terminalSettingsSheet,
             onDismiss = { dialog = null }
         )
@@ -302,7 +309,7 @@ private fun MenuButtons(
     modifier: Modifier = Modifier
 ) {
     val more = stringResource(ProjectsR.string.projects_more)
-    val tint = if (project.running) LpmTheme.colors.green else LpmTheme.colors.label
+    val tint = if (project.isUp) LpmTheme.colors.green else LpmTheme.colors.label
     if (project.actions.isEmpty()) {
         if (pending) {
             Box(modifier.size(44.dp), contentAlignment = Alignment.Center) {

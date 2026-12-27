@@ -4,22 +4,33 @@
 // it is, for the chip to stand for instead.
 
 import { GetServiceLogs } from "../../bridge/commands";
-import { commitBlock, diffBlock, fencedBlock, pullRequestBlock } from "../mentionGitCapture";
+import {
+  branchDiffBlock,
+  captureGitMention,
+  commitBlock,
+  diffBlock,
+  fencedBlock,
+  pullRequestBlock,
+  uncommittedFiles,
+} from "../mentionGitCapture";
 import type { MentionItem } from "../mentions";
 import { fileMention, mentionPath } from "../mentionPath";
 import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
-import { captureInteractivePaneLog } from "./InteractivePane";
+import { captureInteractivePaneLog, captureLastCommand } from "./InteractivePane";
 import {
   agentSpec,
   blockBody,
   blockSpec,
+  commandSpec,
   commitInfo,
   computerSpec,
   lineCount,
   logSpec,
+  LONG_PASTE_LINES,
   onlyErrorLines,
   parseBlock,
+  pasteDetail,
   threadDetail,
   threadInfo,
   trimLogBody,
@@ -27,13 +38,14 @@ import {
   type ChipSource,
   type ChipSpec,
 } from "./composerChips";
+import type { CommandOutput } from "./terminal/commandOutput";
 
 export interface ChipEnv {
   projectName: string;
   cwd: string;
 }
 
-const PASTE_CHIP_MIN_LINES = 20;
+const PASTE_CHIP_MIN_CHARS = 2_000;
 const QUOTE_CHIP_MIN_LINES = 6;
 
 const now = () => Math.floor(Date.now() / 1000);
@@ -45,6 +57,36 @@ export function terminalChip(label: string, body: string, source: ChipSource): C
   };
 }
 
+export const TERMINAL_CHIP_LINES = 200;
+
+export const lastCommandOf = (terminalId: string) => captureLastCommand(terminalId, TERMINAL_CHIP_LINES);
+
+export function commandChip({ command, code, output }: CommandOutput, tab: string, terminalId: string): Captured {
+  const printed = output.replace(/^\n+|\s+$/g, "");
+  const body = printed ? `$ ${command}\n\n${printed}` : `$ ${command}`;
+  const spec = commandSpec(body, code);
+  return {
+    text: fencedBlock(`Last terminal command (exit code ${code})`, body),
+    spec: { ...spec, source: { terminalId, tab, exitCode: code, capturedAt: now() } },
+  };
+}
+
+// What picking a terminal in the "@" list adds: the last command its shell
+// finished, or else its last lines. Null when it is empty.
+export function terminalPick(label: string, terminalId: string): Captured | null {
+  const last = lastCommandOf(terminalId);
+  if (last) return commandChip(last, label, terminalId);
+  const body = trimLogBody(captureInteractivePaneLog(terminalId, TERMINAL_CHIP_LINES));
+  return body ? terminalChip(label, body, { terminalId, lines: TERMINAL_CHIP_LINES }) : null;
+}
+
+export function readLastCommand(spec: ChipSpec): Captured {
+  const { terminalId = "", tab = spec.label } = spec.source ?? {};
+  const last = lastCommandOf(terminalId);
+  if (!last) throw new Error("That terminal has no finished command now");
+  return commandChip(last, tab, terminalId);
+}
+
 export function serviceChip(service: string, body: string, source: ChipSource): Captured {
   return {
     text: fencedBlock(`${service} service logs`, body),
@@ -54,8 +96,8 @@ export function serviceChip(service: string, body: string, source: ChipSource): 
 
 // A paste long enough to stand as a chip. A shorter one stays text.
 export function pasteChip(text: string): Captured | null {
-  const lines = lineCount(text.replace(/\n+$/, ""));
-  return lines > PASTE_CHIP_MIN_LINES ? { text, spec: { kind: "paste", label: "Pasted text", detail: plural(lines, "line") } } : null;
+  const long = text.length >= PASTE_CHIP_MIN_CHARS || lineCount(text.replace(/\n+$/, "")) > LONG_PASTE_LINES;
+  return long ? { text, spec: { kind: "paste", label: "Pasted text", detail: pasteDetail(text) } } : null;
 }
 
 export function quoteChip(text: string): Captured | null {
@@ -69,10 +111,13 @@ export function referenceChip(item: MentionItem, agent?: string | null): Capture
   switch (item.kind) {
     case "file":
     case "changed":
-      return fileMention(item.insert, agent);
+      return fileMention(item.insert, agent, item);
     case "dir": {
       const path = item.insert.replace(/\/+$/, "");
-      return { text: `@${mentionPath(item.insert, agent)}`, spec: { kind: "dir", label: path, source: { path } } };
+      return {
+        text: `@${mentionPath(item.insert, agent)}`,
+        spec: { kind: "dir", label: item.from ? item.label : path, detail: item.from, source: { path } },
+      };
     }
     case "branch":
       return { text: `@${item.insert}`, spec: { kind: "branch", label: item.insert } };
@@ -88,10 +133,22 @@ export function referenceChip(item: MentionItem, agent?: string | null): Capture
   return null;
 }
 
-export function gitChip(text: string): Captured | null {
+function gitChip(text: string): Captured | null {
   const block = parseBlock(`${text.trimEnd()}\n`);
   const spec = block && blockSpec(block.heading, block.body);
   return spec ? { text, spec } : null;
+}
+
+// What a git or GitHub pick stands for. A long branch's diff is cut short, so
+// its chip knows the files the text no longer names.
+export async function captureGit(item: MentionItem, cwd: string): Promise<{ text: string; chip: Captured | null }> {
+  if (item.kind !== "branch-diff") {
+    const text = await captureGitMention(item, cwd);
+    return { text, chip: gitChip(text) };
+  }
+  const { text, files } = await branchDiffBlock(cwd);
+  const chip = gitChip(text);
+  return { text, chip: chip && { text, spec: { ...chip.spec, source: { ...chip.spec.source, files, allFiles: files } } } };
 }
 
 export function readTerminal(spec: ChipSpec, lines: number): Captured {
@@ -103,7 +160,7 @@ export function readTerminal(spec: ChipSpec, lines: number): Captured {
     .slice(-lines)
     .join("\n");
   if (!body) throw new Error("That terminal has no output now");
-  return terminalChip(spec.label, body, { ...source, lines });
+  return terminalChip(source.tab ?? spec.label, body, { terminalId: source.terminalId, lines });
 }
 
 // The running service's pane, for logs recognized in a draft by name alone.
@@ -131,10 +188,17 @@ export async function readService(env: ChipEnv, spec: ChipSpec, lines: number, o
 
 // `files` out of `all`, the ones the chip had to choose from.
 export async function readDiff(env: ChipEnv, spec: ChipSpec, files: string[], all: string[]): Promise<Captured> {
-  const text = await diffBlock(env.cwd, files);
+  const text = spec.source?.branch ? (await branchDiffBlock(env.cwd, files)).text : await diffBlock(env.cwd, files);
   if (!text) throw new Error("No uncommitted changes in those files");
   const detail = files.length === all.length ? plural(files.length, "file") : `${files.length} of ${plural(all.length, "file")}`;
   return { text, spec: { ...spec, detail, source: { ...spec.source, files, allFiles: all } } };
+}
+
+// Changes to be read when the prompt goes out, read at once instead.
+export async function readDiffNow(env: ChipEnv, spec: ChipSpec, leftOut: string[]): Promise<Captured> {
+  const all = await uncommittedFiles(env.cwd);
+  const files = all.filter((path) => !leftOut.includes(path));
+  return readDiff(env, { kind: spec.kind, label: spec.label }, files, all);
 }
 
 export async function readCommit(env: ChipEnv, spec: ChipSpec, withDiff: boolean): Promise<Captured> {

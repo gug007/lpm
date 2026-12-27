@@ -106,6 +106,13 @@ describe("composerDraftPersist", () => {
     });
   });
 
+  it("keeps the scheduled prompt a tab is an edit of", async () => {
+    const { schedulePersistDraft, loadPersistedDraft } = await import("./composerDraftPersist");
+    schedulePersistDraft("hk", draft([tab({ text: "Run the tests again", editing: "p1" })]));
+    vi.advanceTimersByTime(500);
+    expect(loadPersistedDraft("hk")?.tabs[0].editing).toBe("p1");
+  });
+
   it("keeps the to-do with the parked draft it belongs to", async () => {
     const { schedulePersistDraft, loadPersistedDraft } = await import("./composerDraftPersist");
     schedulePersistDraft("hk", draft([tab({ text: "sent", histIdx: 0, stash: { text: "Fix the cart", images: {}, todoId: "todo-1" } })]));

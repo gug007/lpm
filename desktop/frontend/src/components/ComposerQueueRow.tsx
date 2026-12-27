@@ -1,10 +1,12 @@
-import type { KeyboardEvent } from "react";
+import { useState, type KeyboardEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ArrowUp, GripVertical, Pencil, X } from "lucide-react";
+import { ArrowUp, ChevronDown, GripVertical, Pencil, X } from "lucide-react";
+import { useIsTruncated } from "../hooks/useIsTruncated";
 import { cancelScheduled, editScheduled, sendScheduledNow } from "../sendLater/actions";
 import { promptPreview } from "../sendLater/preview";
 import type { ScheduledPrompt } from "../store/sendLater";
+import { QueuedPromptText } from "./QueuedPromptText";
 
 const ICON_BUTTON =
   "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--composer-fg-muted)] hover:bg-[color-mix(in_srgb,var(--composer-fg)_8%,transparent)] hover:text-[var(--composer-fg)]";
@@ -21,7 +23,9 @@ export function ComposerQueueRow({ item, place, onMove }: ComposerQueueRowProps)
     id: item.id,
     disabled: !place,
   });
-  const text = promptPreview(item.text, 240);
+  const [unfolded, setUnfolded] = useState(false);
+  const { ref: textRef, truncated } = useIsTruncated(`${unfolded}${item.text}`);
+  const toggle = unfolded || truncated ? () => setUnfolded(!unfolded) : undefined;
 
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
@@ -34,9 +38,9 @@ export function ComposerQueueRow({ item, place, onMove }: ComposerQueueRowProps)
       ref={setNodeRef}
       role="listitem"
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={`flex min-w-0 items-center gap-1 rounded-lg bg-[color-mix(in_srgb,var(--composer-fg)_5%,var(--terminal-bg))] py-0.5 pr-1 text-[12.5px] ${
+      className={`flex min-w-0 gap-1 rounded-lg bg-[color-mix(in_srgb,var(--composer-fg)_5%,var(--terminal-bg))] py-0.5 pr-1 text-[12.5px] ${
         place ? "pl-1" : "pl-2.5"
-      } ${isDragging ? "relative z-10 shadow-lg ring-1 ring-[var(--accent-blue)]" : ""}`}
+      } ${unfolded ? "items-start" : "items-center"} ${isDragging ? "relative z-10 shadow-lg ring-1 ring-[var(--accent-blue)]" : ""}`}
     >
       {place && (
         <button
@@ -51,7 +55,19 @@ export function ComposerQueueRow({ item, place, onMove }: ComposerQueueRowProps)
           <GripVertical aria-hidden size={12} />
         </button>
       )}
-      <span className="min-w-0 flex-1 truncate text-[var(--composer-fg)]">{text}</span>
+      <QueuedPromptText text={item.text} unfolded={unfolded} textRef={textRef} onToggle={toggle} />
+      {toggle && (
+        <button
+          type="button"
+          title={unfolded ? "Show less" : "Show all"}
+          aria-label={unfolded ? "Show less" : "Show all"}
+          aria-expanded={unfolded}
+          onClick={toggle}
+          className={ICON_BUTTON}
+        >
+          <ChevronDown aria-hidden size={13} className={unfolded ? "rotate-180" : undefined} />
+        </button>
+      )}
       <button type="button" title="Edit" aria-label="Edit" onClick={() => void editScheduled(item)} className={ICON_BUTTON}>
         <Pencil size={12} />
       </button>

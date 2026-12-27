@@ -67,7 +67,7 @@ class AgentAskCardTest {
     fun theQuestionItsDetailsAndEveryOptionShow() {
         show(AgentAsk(read))
         compose.onNodeWithText("Run npm test?").assertExists()
-        compose.onNodeWithText("Bash command\nRun the test suite").assertExists()
+        compose.onNodeWithText("Run the test suite").assertExists()
         compose.onNodeWithText("npm test -- --runInBand").assertExists()
         compose.onNodeWithContentDescription("Option 1: Yes").assertIsEnabled().performClick()
         compose.onNodeWithContentDescription("Option 2: No").performClick()

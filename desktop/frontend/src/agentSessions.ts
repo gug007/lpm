@@ -105,6 +105,12 @@ function rowTitle(
   return { title: entry ? historyLabel(entry) : "Untitled session", origin: "tab" };
 }
 
+/** What hiding a row remembers: its conversation, so it stays hidden whether its
+ *  transcript or only its closed tab lists it, else the row itself. */
+export function hiddenSessionKey(row: Pick<SessionRow, "key" | "provider" | "sessionId">): string {
+  return row.provider && row.sessionId ? `${row.provider}:${row.sessionId}` : row.key;
+}
+
 interface MergeInput {
   history: PersistedHistoryEntry[];
   sessions: AgentSessionSummary[];
@@ -200,7 +206,7 @@ export function mergeSessionRows({
     !needle ||
     [row.title, row.preview, row.gitBranch].some((field) => field?.toLowerCase().includes(needle));
   return rows
-    .filter((row) => !hidden?.has(row.key))
+    .filter((row) => !hidden?.has(row.key) && !hidden?.has(hiddenSessionKey(row)))
     .filter(matches)
     .sort((a, b) => b.updatedAt - a.updatedAt);
 }

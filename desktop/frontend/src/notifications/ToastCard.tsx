@@ -19,7 +19,7 @@ const LONGEST_INLINE_LABEL = 18;
 function inlineAction(model: ToastModel): ToastAction | undefined {
   const plain = !model.cancel && !model.retry && !model.details && !model.quote && !model.content;
   const [action, ...more] = model.actions;
-  if (!action || more.length > 0 || !plain || model.kind === "error") return undefined;
+  if (!action || more.length > 0 || !plain || model.actionBelow || model.kind === "error") return undefined;
   return model.description && action.label.length > LONGEST_INLINE_LABEL ? undefined : action;
 }
 
@@ -42,13 +42,14 @@ export function ToastCard({ id, onToggleDetails, onClose }: ToastCardProps) {
   const { retry, cancel, detailsOpen } = model;
   const inline = inlineAction(model);
   const buttons = inline ? [] : model.actions;
-  const hasFooter = buttons.length > 0 || cancel || retry || model.kind === "error";
+  const copies = model.kind === "error" && model.copy !== null;
+  const hasFooter = buttons.length > 0 || cancel || retry || copies;
   const timed = Number.isFinite(model.duration) && model.kind !== "loading";
 
   return (
     <div className="toast-card" data-kind={model.kind} role={model.kind === "error" ? "alert" : "status"}>
       <div className="toast-head">
-        <ToastIcon kind={model.kind} />
+        <ToastIcon kind={model.kind} icon={model.icon} />
         <div className="toast-text">
           <div className="toast-title-row">
             <span className="toast-title">{model.title}</span>
@@ -95,7 +96,7 @@ export function ToastCard({ id, onToggleDetails, onClose }: ToastCardProps) {
               {cancel.label}
             </button>
           )}
-          {model.kind === "error" && <ToastCopyButton text={errorText(model)} />}
+          {copies && <ToastCopyButton text={errorText(model)} />}
           {model.details && (
             <button
               type="button"

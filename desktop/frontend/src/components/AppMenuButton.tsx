@@ -4,7 +4,7 @@ import { checkForUpdates } from "../checkForUpdates";
 import { starOnGithub } from "../githubStarred";
 import { useEventListener } from "../hooks/useEventListener";
 import { chordLabel, matchesChord } from "../keys";
-import { busyPlacesNow, requestQuit, useQuitGuard } from "../quitGuard";
+import { quitNeedsAsking, requestQuit, useQuitGuard } from "../quitGuard";
 import { AboutDialog } from "./AboutDialog";
 import { MenuIcon } from "./icons";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
@@ -23,7 +23,7 @@ interface AppMenuButtonProps {
 /** Linux/Windows stand-in for the macOS app menu: Settings, About, updates,
  *  the interface size and Quit, plus their Ctrl+, and Ctrl+Shift+Q keys. Quit
  *  by key asks first, since it stops every terminal and agent; a second
- *  deliberate press confirms. With agents mid-task, the question lists them
+ *  deliberate press confirms. With agents mid-task or commands running, the question lists them
  *  (QuitGuardHost). */
 export function AppMenuButton({ onSettings, onFeedback }: AppMenuButtonProps) {
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
@@ -41,8 +41,8 @@ export function AppMenuButton({ onSettings, onFeedback }: AppMenuButtonProps) {
         if (confirmQuit) {
           setConfirmQuit(false);
           requestQuit();
-        } else if (useQuitGuard.getState().asking || busyPlacesNow().length > 0) requestQuit();
-        else setConfirmQuit(true);
+        } else if (useQuitGuard.getState().asking) requestQuit();
+        else void quitNeedsAsking().then((asks) => (asks ? requestQuit() : setConfirmQuit(true)));
       } else if (matchesChord(e, SETTINGS_CHORD)) {
         e.preventDefault();
         e.stopPropagation();

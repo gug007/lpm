@@ -71,14 +71,31 @@ final class CiCheckTimeTests: XCTestCase {
                        .checks)
     }
 
-    func testDiscardNamesTheFiles() {
+    private func discard(_ files: [(path: String, status: String)]) -> DiscardPrompt {
+        DiscardPrompt(files: files.map { GitFile(["path": $0.path, "status": $0.status]) }, project: "storefront")
+    }
+
+    func testDiscardNamesTheFilesAndTheProject() {
         let undo = "lpm keeps a copy on the Mac for 7 days, so you can undo it."
-        let two = DiscardPrompt(paths: ["src/Checkout.tsx", "notes.md"])
-        XCTAssertEqual(two.title, "Discard changes to 2 files?")
+        let two = discard([("src/Checkout.tsx", "modified"), ("notes.md", "modified")])
+        XCTAssertEqual(two.title, "Discard changes to 2 files in storefront?")
         XCTAssertEqual(two.confirm, "Discard 2 files")
         XCTAssertEqual(two.message, "Checkout.tsx\nnotes.md\n\n\(undo)")
-        XCTAssertEqual(DiscardPrompt(paths: (1...8).map { "f\($0).ts" }).message,
+        XCTAssertEqual(discard((1...8).map { ("f\($0).ts", "modified") }).message,
                        "f1.ts\nf2.ts\nf3.ts\nf4.ts\nf5.ts\nf6.ts\nand 2 more\n\n\(undo)")
-        XCTAssertEqual(DiscardPrompt(paths: []).title, "Discard all changes?")
+        XCTAssertEqual(discard([]).title, "Discard all changes in storefront?")
+    }
+
+    func testDiscardSaysWhichFilesItDeletes() {
+        func deletes(_ statuses: String...) -> String {
+            let message = discard(statuses.enumerated().map { ("f\($0.offset).ts", $0.element) }).message
+            return message.components(separatedBy: "\n\n")[1].components(separatedBy: "lpm keeps")[0]
+        }
+        XCTAssertEqual(deletes("modified", "renamed"), "")
+        XCTAssertEqual(deletes("modified", "untracked", "modified"), "1 of them is new and will be deleted. ")
+        XCTAssertEqual(deletes("modified", "untracked", "added"), "2 of them are new and will be deleted. ")
+        XCTAssertEqual(deletes("untracked"), "It is new and will be deleted. ")
+        XCTAssertEqual(deletes("untracked", "added"), "Both are new and will be deleted. ")
+        XCTAssertEqual(deletes("untracked", "added", "added"), "All 3 are new and will be deleted. ")
     }
 }

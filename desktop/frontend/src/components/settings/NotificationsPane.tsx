@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { sendToRequestUrl } from "../../githubIssue";
 import { channelEnabled } from "../../notifications/channels";
@@ -10,7 +11,9 @@ import { SoundPicker } from "../SoundPicker";
 import { TelegramRow } from "../TelegramRow";
 import { BTN_SECONDARY } from "../ui/buttons";
 import { Toggle } from "../ui/Toggle";
+import { BannersOffNotice } from "./BannersOffNotice";
 import { BannerTestRow } from "./BannerTestRow";
+import { DoneSoundAfterRow } from "./DoneSoundAfterRow";
 import { NotificationChannelsTable } from "./NotificationChannelsTable";
 import { ProjectNotifySection } from "./ProjectNotifySection";
 import { QuietHoursSection } from "./QuietHoursSection";
@@ -50,6 +53,7 @@ export function NotificationsPane() {
             title="Alerts"
             description={ROWS["notifications.channels"].description}
           >
+            {shows("notifications.testBanner") && <BannersOffNotice />}
             <NotificationChannelsTable settings={settings} update={update} />
             {shows("notifications.testBanner") && <BannerTestRow />}
           </SettingsSection>
@@ -58,17 +62,23 @@ export function NotificationsPane() {
           </p>
           {audible.length > 0 && (
             <SettingsSection title="Sounds">
-              {audible.map((r) => (
-                <SettingsRow key={r.event} id={`sound.${r.event}`} label={r.label} description={r.description}>
-                  <SoundPicker
-                    event={r.event}
-                    value={SOUND_SETTINGS[r.event].value(settings) ?? "chime"}
-                    sounds={sounds}
-                    local={machine.kind === "local"}
-                    onChange={(v) => void update(SOUND_SETTINGS[r.event].patch(v))}
-                  />
-                </SettingsRow>
-              ))}
+              {audible.map((r) => {
+                const sound = SOUND_SETTINGS[r.event].value(settings) ?? "chime";
+                return (
+                  <Fragment key={r.event}>
+                    <SettingsRow id={`sound.${r.event}`} label={r.label} description={r.description}>
+                      <SoundPicker
+                        event={r.event}
+                        value={sound}
+                        sounds={sounds}
+                        local={machine.kind === "local"}
+                        onChange={(v) => void update(SOUND_SETTINGS[r.event].patch(v))}
+                      />
+                    </SettingsRow>
+                    {r.event === "done" && sound !== "none" && <DoneSoundAfterRow />}
+                  </Fragment>
+                );
+              })}
             </SettingsSection>
           )}
         </>

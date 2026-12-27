@@ -5,6 +5,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import cx.lpm.mobile.core.data.git.GitHistorySearch
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.CommitFile
@@ -88,6 +89,32 @@ class CommitHistoryScreenTest {
         compose.onNodeWithText("Two-step checkout flow").performClick()
         compose.onNodeWithText("Load older commits").performClick()
         assertEquals(listOf("open a1f3c9e", "more"), events)
+    }
+
+    private fun found(search: GitHistorySearch) = showHistory(
+        CommitHistoryUiState(
+            commits = listOf(ahead, pushed),
+            loaded = true,
+            now = now,
+            canSearch = true,
+            query = search.query,
+            search = search
+        )
+    )
+
+    @Test
+    fun `a search lists what it found, counted, in place of the log`() {
+        found(GitHistorySearch("cart", listOf(pushed), searching = false))
+        compose.onNodeWithText("1 commit").assertIsDisplayed()
+        compose.onNodeWithText("Two-step checkout flow").assertDoesNotExist()
+        compose.onNodeWithText("Merge pull request #408").performClick()
+        assertEquals(listOf("open 3e91a07"), events)
+    }
+
+    @Test
+    fun `a search with no match says for what`() {
+        found(GitHistorySearch("zebra", emptyList(), searching = false))
+        compose.onNodeWithText("No commits match “zebra”.").assertIsDisplayed()
     }
 
     @Test

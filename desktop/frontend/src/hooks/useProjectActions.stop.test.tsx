@@ -21,6 +21,7 @@ vi.mock("./backgroundActionRun", () => ({ runBackgroundAction: vi.fn() }));
 import { useProjectActions, type UseProjectActionsResult } from "./useProjectActions";
 
 import { useActionRunMarks } from "../store/actionRunMarks";
+import { useActionRuns } from "../store/actionRuns";
 
 const watch = { name: "watch", label: "Watch", cmd: "npm run watch {{dir}}", type: "", confirm: false } as ActionInfo;
 
@@ -49,12 +50,12 @@ afterEach(() => {
 it("stops the run on screen, which frees the buttons and leaves no failure mark", async () => {
   await act(async () => hold.current!.handleRunAction(watch));
   const runId = hold.current!.modals.running.shown!.id;
-  expect(hold.current!.runningAction).toBe(watch);
+  expect(useActionRuns.getState().runs["web/watch"]).toBeDefined();
 
   await act(async () => hold.current!.modals.running.onStop());
   expect(stopCommand).toHaveBeenCalledWith("web", runId);
   await act(async () => listeners["action-done"]({ runId, success: false, error: "stopped" }));
-  expect(hold.current!.runningAction).toBeNull();
+  expect(useActionRuns.getState().runs).toEqual({});
   expect(useActionRunMarks.getState().marks).toEqual({});
 });
 

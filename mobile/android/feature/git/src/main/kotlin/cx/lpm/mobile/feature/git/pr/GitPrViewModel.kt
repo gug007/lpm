@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.AILimitReply
 import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.relativeAgo
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.feature.git.ui.AILimitContext
 import cx.lpm.mobile.feature.git.ui.AILimitSource
@@ -51,7 +52,9 @@ data class GitPrUiState(
     /** The changed files a pull request would leave out. */
     val uncommitted: Int = 0,
     /** Why the folder stayed on its branch after "Switch to <base>". */
-    val switchError: String? = null
+    val switchError: String? = null,
+    /** How long ago the text brought back on opening was written, while it's still there. */
+    val draftAge: String? = null
 ) {
     val canCreate: Boolean get() = title.isNotBlank() && !creating && !generating
 }
@@ -60,8 +63,11 @@ private data class PrDraft(
     val title: String = "",
     val body: String = "",
     val closeIssue: Boolean = true,
-    val createdUrl: String? = null
-)
+    val createdUrl: String? = null,
+    val restoredAt: Long? = null
+) {
+    val hasText: Boolean get() = title.isNotBlank() || body.isNotBlank()
+}
 
 /**
  * "Create Pull Request…" (iOS `GitPrSheet`): a title and description the AI can
@@ -70,7 +76,8 @@ private data class PrDraft(
 @HiltViewModel(assistedFactory = GitPrViewModel.Factory::class)
 class GitPrViewModel @AssistedInject constructor(
     @Assisted key: GitPullRequestKey,
-    sessions: MacSessions
+    sessions: MacSessions,
+    private val drafts: PrDrafts
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -83,6 +90,9 @@ class GitPrViewModel @AssistedInject constructor(
     private val auto: GitAutoStore? = session?.store()
     private val draft = MutableStateFlow(PrDraft())
     private val aiLimits = AILimitSource(session, project)
+
+    /** Where the text is kept, once the branch it's for is known. */
+    private var place: String? = null
 
     /** What the strip shows beyond a Claude limit: the Mac's accounts, and a pin. */
     val aiLimitContext: StateFlow<AILimitContext> = aiLimits.context(viewModelScope)
@@ -103,16 +113,21 @@ class GitPrViewModel @AssistedInject constructor(
             viewModelScope.launch {
                 store.state.map { it.prDraft[project] }.distinctUntilChanged().filterNotNull()
                     .collect { drafted ->
-                        draft.update { it.copy(title = drafted.title, body = drafted.body) }
+                        write { it.copy(title = drafted.title, body = drafted.body) }
                         store.consumePrDraft(project)
                     }
             }
             viewModelScope.launch {
                 store.state.map { it.createdPrUrl[project] }.distinctUntilChanged().filterNotNull()
                     .collect { url ->
-                        draft.update { it.copy(createdUrl = url) }
+                        draft.update { it.copy(createdUrl = url, restoredAt = null) }
+                        place?.let(drafts::clear)
                         store.consumeCreatedPrUrl(project)
                     }
+            }
+            viewModelScope.launch {
+                store.state.map { it.snapshots[project]?.branch }.distinctUntilChanged()
+                    .collect(::restore)
             }
         }
     }
@@ -129,8 +144,35 @@ class GitPrViewModel @AssistedInject constructor(
         createdUrl = d.createdUrl,
         error = g.prError[project],
         uncommitted = g.snapshots[project]?.files?.size ?: 0,
-        switchError = switchError
+        switchError = switchError,
+        draftAge = d.restoredAt?.let { relativeAgo(it, drafts.now()) }
     )
+
+    /**
+     * What was being written for the branch comes back once the Mac says which it is, and
+     * never over what's typed.
+     */
+    private fun restore(branch: String?) {
+        if (branch.isNullOrEmpty() || draft.value.createdUrl != null) return
+        val here = PrDrafts.place(session?.state?.value?.activeMacId, project, branch)
+        place = here
+        if (draft.value.hasText) return
+        val kept = drafts.draft(here) ?: return
+        draft.update {
+            it.copy(title = kept.title, body = kept.body, restoredAt = kept.savedAt)
+        }
+    }
+
+    private fun write(change: (PrDraft) -> PrDraft) {
+        draft.update { d ->
+            val written = change(d)
+            if (written.hasText) written else written.copy(restoredAt = null)
+        }
+        val d = draft.value
+        if (d.createdUrl == null) place?.let { drafts.save(it, d.title, d.body) }
+    }
+
+    fun clearDraft() = write { it.copy(title = "", body = "") }
 
     /** The sheet is up: the changed files it counts follow the working tree. */
     fun appeared() {
@@ -145,9 +187,9 @@ class GitPrViewModel @AssistedInject constructor(
         auto?.dismissSwitchError(project)
     }
 
-    fun setTitle(title: String) = draft.update { it.copy(title = title) }
+    fun setTitle(title: String) = write { it.copy(title = title) }
 
-    fun setBody(body: String) = draft.update { it.copy(body = body) }
+    fun setBody(body: String) = write { it.copy(body = body) }
 
     fun setCloseIssue(on: Boolean) = draft.update { it.copy(closeIssue = on) }
 

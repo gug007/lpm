@@ -188,6 +188,17 @@ describe("an agent session", () => {
     expect(a.last()?.value).toBe("Done");
   });
 
+  it("gives back what's queued on ↑, for Ctrl+U to empty the box", () => {
+    const a = agent({ prompt: "hello" });
+    a.session.input("run the tests\r");
+    a.session.input("then push\r");
+    a.session.input("\x1b[A");
+    a.session.input("\x15".repeat(40));
+    vi.advanceTimersByTime(4000);
+    expect(a.statuses.filter((s) => s?.value === "Running")).toHaveLength(1);
+    expect(a.output()).not.toContain("Bash(make test)");
+  });
+
   it("stops a running turn on Ctrl+C and Esc", () => {
     const a = agent({ prompt: "explain this project" });
     vi.advanceTimersByTime(700);

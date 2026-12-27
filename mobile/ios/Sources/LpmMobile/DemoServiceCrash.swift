@@ -68,13 +68,33 @@ extension DemoServer {
         }
     }
 
-    func registerStopRestarting() {
+    func registerServiceRestarts() {
+        register("restartService") { [weak self] o in self?.settleService(o, running: true) }
+        register("stopService") { [weak self] o in self?.settleService(o, running: false) }
         register("stopRestarting") { [weak self] o in
             guard let self, let name = o["name"] as? String, let service = o["service"] as? String,
                   let (idx, si) = self.demoService(name, service) else { return }
             self.world.projects[idx].services[si].restartAt = nil
             self.pushAfter(0.1, ["t": "stopRestarting", "ok": true])
             self.pushAfter(0.2, ["t": "projects-changed"])
+        }
+    }
+
+    /// Starts `o`'s service again, or leaves it down, whatever it was doing.
+    private func settleService(_ o: [String: Any], running: Bool) {
+        guard let verb = o["t"] as? String, let name = o["name"] as? String,
+              let service = o["service"] as? String, demoService(name, service) != nil else { return }
+        pushAfter(0.8, ["t": verb, "ok": true])
+        pushAfter(0.9) { [weak self] in
+            guard let self, let (idx, si) = self.demoService(name, service) else { return nil }
+            if running {
+                self.world.projects[idx].services[si].start()
+                self.crashSoon(project: name, service: service)
+            } else {
+                self.world.projects[idx].services[si].stop()
+            }
+            self.world.projects[idx].running = self.world.projects[idx].services.contains { $0.running }
+            return ["t": "projects-changed"]
         }
     }
 

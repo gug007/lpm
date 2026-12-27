@@ -6,6 +6,8 @@ export interface ScrollIntoViewMetrics {
   elementWidth: number;
   // Keeps the target clear of the fade gradients at each edge.
   margin: number;
+  // What covers the strip's start besides the gradient: tabs held in place there.
+  held?: number;
 }
 
 // Returns the scrollLeft that brings the target fully into view, or null when
@@ -16,13 +18,14 @@ export function computeScrollIntoViewLeft({
   elementLeft,
   elementWidth,
   margin,
+  held = 0,
 }: ScrollIntoViewMetrics): number | null {
   const elementRight = elementLeft + elementWidth;
-  const visibleLeft = scrollLeft + margin;
+  const visibleLeft = scrollLeft + held + margin;
   const visibleRight = scrollLeft + clientWidth - margin;
 
   if (elementLeft < visibleLeft) {
-    return Math.max(0, elementLeft - margin);
+    return Math.max(0, elementLeft - held - margin);
   }
   if (elementRight > visibleRight) {
     return Math.max(0, elementRight - clientWidth + margin);

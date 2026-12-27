@@ -10,6 +10,7 @@ import { emitEvent, replayOnListen } from "../ipc";
 import type { AgentKind, SeedSession } from "../seed/types";
 import { createShell, type Shell } from "../shell/shell";
 import { dirEntries } from "./files";
+import { joinAbs, normalizePath, relTo } from "../../path";
 import { announceTurnEnd } from "../tour/turnEnd";
 import { GENERIC_DEV_LOG } from "./services";
 import { movePaneStatus, setAgentStatus, statusKey } from "./status";
@@ -24,6 +25,8 @@ interface Terminal {
   size: number;
   cols: number;
   agent?: AgentKind;
+  folder: string;
+  command?: { line: string; since: number };
 }
 
 interface PersistedTerminals {
@@ -41,6 +44,7 @@ const seeded = new Map<string, { pane: string; session: SeedSession }>();
 let saved: PersistedTerminals = { projects: {} };
 
 const eventSafe = (s: string) => s.replace(/[^\p{L}\p{N}_-]/gu, "_");
+const folderIn = (root: string, folder: string) => (folder === root ? "" : relTo(folder, root));
 const seedPane = (name: string, kind: AgentKind) => `${eventSafe(name)}-${kind}-seed`;
 const sessionIdOf = (name: string, kind: AgentKind) => `${eventSafe(name)}-${kind}-session`;
 
@@ -106,14 +110,15 @@ function close(id: string): void {
   replayOnListen(`pty-output-${id}`, null);
 }
 
-function spawn({ projectName }: Record<string, unknown>): string {
+function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
   const name = String(projectName);
   const n = (counters.get(name) ?? 0) + 1;
   counters.set(name, n);
   const id = `${eventSafe(name)}-${n}`;
   const root = project(name)?.root ?? HOME;
+  const cwd = start ? normalizePath(joinAbs(root, String(start))) : root;
   const event = `pty-output-${id}`;
-  const t: Terminal = { project: name, shell: null as unknown as Shell, chunks: [], size: 0, cols: UNSEEN_COLS };
+  const t: Terminal = { project: name, shell: null as unknown as Shell, chunks: [], size: 0, cols: UNSEEN_COLS, folder: cwd };
   const write = (data: string) => {
     t.chunks.push(data);
     t.size += data.length;
@@ -133,8 +138,21 @@ function spawn({ projectName }: Record<string, unknown>): string {
       },
     },
     {
-      cwd: root,
-      entries: () => dirEntries(project(name)?.files ?? {}),
+      cwd,
+      entries: (folder) => dirEntries(project(name)?.files ?? {}, folderIn(root, folder)),
+      folderAt: (folder, to) => {
+        if (!to) return root;
+        const next = normalizePath(joinAbs(folder, to));
+        return next === root || dirEntries(project(name)?.files ?? {}, folderIn(root, next)).length > 0 ? next : null;
+      },
+      moved: (folder) => {
+        t.folder = folder;
+        emitEvent("terminal-command", { id, folder, at: Date.now() });
+      },
+      busy: (line) => {
+        t.command = line === null ? undefined : { line, since: Date.now() };
+        if (line === null) emitEvent("terminal-command", { id, code: 130, folder: t.folder, at: Date.now() });
+      },
       services: () => project(name)?.services ?? [],
       git: () => project(name)?.git ?? null,
       ran: (input) => record("command", name, input),
@@ -176,7 +194,7 @@ function spawn({ projectName }: Record<string, unknown>): string {
           {
             kind: cmd.kind,
             project: name,
-            cwd: root,
+            cwd: t.folder,
             reply: p?.reply,
             task: agentAction(p, cmd.kind)?.task,
             prompt: cmd.prompt || undefined,
@@ -251,6 +269,11 @@ export const terminalCommands: CommandMap = {
     close(String(id));
     return null;
   },
+  terminal_folder: ({ id }) => terminals.get(String(id))?.folder ?? null,
+  running_commands: () =>
+    [...terminals].flatMap(([id, { project, command }]) =>
+      command ? [{ id, project, command: command.line, since: command.since, told: true }] : [],
+    ),
   terminal_exists: ({ id }) => terminals.has(String(id)),
   load_terminals: () => saved,
   save_terminals: ({ c }) => {

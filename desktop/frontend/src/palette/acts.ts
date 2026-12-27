@@ -1,3 +1,4 @@
+import { BrowserOpenURL } from "../../bridge/runtime";
 import type { AgentSessionSummary } from "../agentSessions";
 import { showBoard } from "../boardChat";
 import { checkForUpdates } from "../checkForUpdates";
@@ -13,10 +14,12 @@ import { useDuplicateRequest } from "../store/duplicateRequest";
 import { useGitRequest } from "../store/gitRequest";
 import { seedLaunchpad } from "../store/launchpadSeed";
 import { usePalette } from "../store/palette";
+import { useProjectArchiveStore } from "../store/projectArchive";
 import { useTabShares } from "../store/tabShares";
 import { openTodosView } from "../store/todos";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import type { ActionActs } from "./sources/actions";
+import type { ArchivedActs } from "./sources/archived";
 import type { ChatActs } from "./sources/chats";
 import type { CommandActs } from "./sources/commands";
 import type { GitActs } from "./sources/git";
@@ -25,6 +28,7 @@ import type { ServiceActs } from "./sources/services";
 import type { SettingActs } from "./sources/settings";
 import type { SkillActs } from "./sources/skills";
 import type { TabActs } from "./sources/tabs";
+import type { TerminalActs } from "./sources/terminals";
 import type { TodoActs } from "./sources/todos";
 
 // What each palette row does, through the same store calls the sidebar, its
@@ -44,10 +48,23 @@ export const projectActs: ProjectActs = {
   toggle: (name) => void app().toggleProjectRunning(name),
 };
 
+export const archivedActs: ArchivedActs = {
+  open: (name) => void app().openArchived(name),
+  unarchive: (name, label) => void useProjectArchiveStore.getState().unarchive([{ name, label }]),
+};
+
 export const tabActs: TabActs = {
   reveal: (project, id) =>
     project === GLOBAL_TERMINALS_KEY ? app().focusProjectTerminal(project, id) : void revealTerminal(project, id),
   openProject: (project) => void openProject(project),
+};
+
+export const terminalActs: TerminalActs = {
+  openIn: (project) => {
+    if (project === GLOBAL_TERMINALS_KEY) app().setView("terminals");
+    else void openProject(project);
+    usePalette.getState().ask({ kind: "terminal", project });
+  },
 };
 
 export const serviceActs: ServiceActs = {
@@ -71,6 +88,9 @@ export const gitActs: GitActs = {
   push: ({ label, root }, { branch, ahead }) => void pushBranch(root, label, branch, ahead),
   pull: ({ label, root }, { branch, behind }) => void pullBranch(root, label, branch, behind),
   sync: ({ root }, { branch }) => void pullAndPush(root, branch),
+  openPr: (pr) => BrowserOpenURL(pr.url),
+  createPr: ({ name, root }) => useGitRequest.getState().ask({ name, path: root, kind: "pr" }),
+  pulls: ({ name }) => app().openProjectDetailView(name, "pulls"),
 };
 
 export const skillActs: SkillActs = {
@@ -112,6 +132,7 @@ export const commandActs: CommandActs = {
     app().selectProject(project);
     useCommandsOpen.getState().request(project, undefined, view);
   },
+  resumeSession: (project) => usePalette.getState().ask({ kind: "resume", project }),
   duplicate: (project, mode) => useDuplicateRequest.getState().ask(project, mode),
   shareTab: (project, terminalId, label) => useTabShares.getState().openShareDialog({ terminalId, project, label }),
   checkUpdates: () => void checkForUpdates(),

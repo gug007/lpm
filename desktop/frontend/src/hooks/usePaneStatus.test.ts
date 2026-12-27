@@ -146,6 +146,8 @@ describe("derivePaneStatus", () => {
       ],
     );
     expect([...s.seen]).toEqual([["%1", ["claude_code_a", "codex_a"]]]);
+    expect([...s.finished.keys()]).toEqual(["%1"]);
+    expect(s.finished.get("%1")?.state).toBe("done");
     expect(s.done.size).toBe(0);
   });
 });

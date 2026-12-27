@@ -69,6 +69,8 @@ extension AgentDialogOption {
 @Observable @MainActor
 final class AskAnswerStore {
     private(set) var targets: [String: AskAnswerTarget] = [:]
+    /// The yes and no a message sent meanwhile can go with, by terminal.
+    private(set) var choices: [String: AskChoice] = [:]
     private var composers: [String: Int] = [:]
 
     static let changed = "The question changed on screen. Look at it again."
@@ -83,7 +85,18 @@ final class AskAnswerStore {
     func composerGone(_ terminal: String) {
         let left = composers[terminal, default: 0] - 1
         composers[terminal] = left > 0 ? left : nil
-        if left <= 0 { clear(terminal) }
+        if left <= 0 {
+            clear(terminal)
+            putOff(terminal)
+        }
+    }
+
+    /// Asks over the message box which answer its message goes with.
+    func offer(_ choice: AskChoice) { choices[choice.read.terminalId] = choice }
+
+    /// The message stays in the box, to go with neither.
+    func putOff(_ terminal: String) {
+        if choices[terminal] != nil { choices[terminal] = nil }
     }
 
     /// Writes the answer to `option` of the dialog `read` shows in its terminal's
@@ -92,6 +105,7 @@ final class AskAnswerStore {
         guard option.input, read.dialog != nil, hasComposer(read.terminalId) else { return false }
         let target = AskAnswerTarget(read: read, option: option, agent: agent)
         if targets[read.terminalId] != target { targets[read.terminalId] = target }
+        putOff(read.terminalId)
         return true
     }
 
@@ -102,6 +116,7 @@ final class AskAnswerStore {
     /// The terminal's screen was read again: an answer to a question no longer on it ends.
     func apply(_ read: AgentDialogRead) {
         if let target = targets[read.terminalId], !target.answers(read) { clear(read.terminalId) }
+        if let choice = choices[read.terminalId], !choice.asks(read) { putOff(read.terminalId) }
     }
 
     /// The option of the question `dialog` that its terminal's message box answers.

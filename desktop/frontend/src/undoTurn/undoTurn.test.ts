@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { firstLine, turnLabel, turnUndoOf, undoConfirm, undoText, undoTitle, type UndoPlan } from "./undoTurn";
+import { firstLine, tellAgentText, turnLabel, turnUndoOf, undoConfirm, undoneLabel, undoText, undoTitle, type UndoPlan } from "./undoTurn";
 
 const plan = (over: Partial<UndoPlan> = {}): UndoPlan => ({
   files: 2,
@@ -29,9 +29,28 @@ describe("undoing a turn", () => {
   it("says the files go back and that lpm keeps a copy", () => {
     expect(undoTitle(plan())).toBe("Undo this turn?");
     expect(undoConfirm(plan())).toBe("Undo turn");
-    expect(undoText(plan(), "Fix it")).toEqual([
-      "Files go back to how they were before “Fix it”. lpm keeps a copy, so you can bring it back.",
+    expect(undoText(plan(), { prompt: "Fix it" })).toEqual([
+      "2 files go back to how they were before “Fix it”. lpm keeps a copy, so you can bring it back.",
     ]);
+  });
+
+  it("counts the files that go back", () => {
+    expect(undoText(plan({ files: 1 }))[0]).toContain("1 file goes back to how it was before this turn.");
+  });
+
+  it("asks about one file by its name", () => {
+    const file = { path: "/work/src/a.ts", name: "a.ts", from: "src/a.ts" };
+    expect(undoTitle(plan(), { file })).toBe("Undo this file?");
+    expect(undoConfirm(plan(), { file })).toBe("Undo file");
+    expect(undoText(plan(), { file, prompt: "Fix it" })).toEqual([
+      "a.ts goes back to how it was before “Fix it”. The turn's other files stay as they are. lpm keeps a copy, so you can bring it back.",
+    ]);
+    const made = plan({ list: [{ path: "src/a.ts", added: 3, removed: 0, created: true }] });
+    expect(undoText(made, { file })).toEqual([
+      "a.ts wasn't there before this turn, so it's deleted. lpm keeps a copy, so you can bring it back.",
+    ]);
+    expect(undoneLabel(plan(), { file })).toBe("a.ts undone");
+    expect(tellAgentText("Fix it", file.from)).toBe("I undid the changes to src/a.ts from the turn starting “Fix it”.");
   });
 
   it("offers every file going back when the turn's changes won't come off alone", () => {

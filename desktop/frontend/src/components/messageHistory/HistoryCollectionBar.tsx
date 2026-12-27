@@ -7,9 +7,10 @@ import {
   COLLECTION_SCHEDULED,
   type Folder,
 } from "../../store/messageHistory";
-import { FolderIcon, HistoryIcon, PlusIcon, SquarePenIcon, StarIcon } from "../icons";
+import { HistoryIcon, PlusIcon, SquarePenIcon, StarIcon } from "../icons";
 import { NewFolderInput } from "../NewFolderInput";
 import { HistoryCollectionChip } from "./HistoryCollectionChip";
+import { FOLDER_FIELD, HistoryFolderChip } from "./HistoryFolderChip";
 
 interface HistoryCollectionBarProps {
   collection: string;
@@ -18,6 +19,7 @@ interface HistoryCollectionBarProps {
   folders: Folder[];
   onSelect: (collection: string) => void;
   onDeleteFolder: (folder: Folder) => void;
+  onFolderRenamed: () => void;
 }
 
 export function HistoryCollectionBar({
@@ -26,6 +28,7 @@ export function HistoryCollectionBar({
   folders,
   onSelect,
   onDeleteFolder,
+  onFolderRenamed,
 }: HistoryCollectionBarProps) {
   const [creating, setCreating] = useState(false);
 
@@ -64,21 +67,19 @@ export function HistoryCollectionBar({
           </HistoryCollectionChip>
         )}
         {folders.map((f) => (
-          <HistoryCollectionChip
+          <HistoryFolderChip
             key={f.id}
+            folder={f}
             active={collection === f.id}
-            onClick={() => onSelect(f.id)}
-            icon={<FolderIcon />}
-            count={f.count}
+            onSelect={() => onSelect(f.id)}
             onDelete={() => onDeleteFolder(f)}
-          >
-            {f.name}
-          </HistoryCollectionChip>
+            onRenamed={onFolderRenamed}
+          />
         ))}
       </div>
       {creating ? (
         <NewFolderInput
-          className="h-[26px] w-28 shrink-0 rounded-lg border border-[var(--border)] bg-transparent px-2.5 text-[11px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
+          className={FOLDER_FIELD}
           onCreated={(folder) => {
             setCreating(false);
             onSelect(folder.id);

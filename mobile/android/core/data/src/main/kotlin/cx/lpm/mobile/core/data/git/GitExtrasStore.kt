@@ -382,6 +382,9 @@ class GitExtrasStore(private val session: MacSession) : SessionStore {
     /** The Mac lists the repository's issues and starts an agent on one. */
     val canStartFromIssue: Boolean get() = issues.canStart
 
+    /** The Mac names a new branch's issue, which its pull request then closes. */
+    val canBranchFromIssue: Boolean get() = issues.canBranch
+
     /** The Mac takes the branch an issue's worktree starts from. */
     val canPickStart: Boolean get() = has(LpmClient.WORKTREE_FROM_FEATURE)
 

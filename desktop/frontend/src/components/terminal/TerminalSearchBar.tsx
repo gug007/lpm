@@ -10,6 +10,13 @@ import {
   type FindResults,
 } from "./terminalFind";
 
+export interface FindRequest {
+  // Bumped by every ⌘F, including one while the bar is already open.
+  n: number;
+  // Selected output to look for, when there is any.
+  seed: string;
+}
+
 interface TerminalSearchBarProps {
   filterMode: boolean;
   matchCount: number;
@@ -18,8 +25,7 @@ interface TerminalSearchBarProps {
   onFilterChange: (query: string | null) => void;
   onToggleFilterMode: () => void;
   onClose: () => void;
-  // Bumped by every ⌘F, including one while the bar is already open.
-  focusRequest: number;
+  request: FindRequest;
 }
 
 export function TerminalSearchBar({
@@ -30,9 +36,9 @@ export function TerminalSearchBar({
   onFilterChange,
   onToggleFilterMode,
   onClose,
-  focusRequest,
+  request,
 }: TerminalSearchBarProps) {
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(request.seed);
   const [outcome, setOutcome] = useState<FindOutcome | null>(null);
   const [results, setResults] = useState<FindResults | null>(null);
   const [options, setOptions] = useState<FindOptions>({ caseSensitive: false, regex: false });
@@ -43,11 +49,6 @@ export function TerminalSearchBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    inputRef.current?.focus();
-    inputRef.current?.select();
-  }, [focusRequest]);
-
   // An empty query still goes to the terminal so it drops the highlights.
   const find = (value: string, direction: FindDirection, opts: FindOptions = options) => {
     const next = onFind(value, direction, opts);
@@ -56,7 +57,10 @@ export function TerminalSearchBar({
 
   // Re-apply the current query whenever the mode flips so toggling between
   // filtering and highlighting takes effect immediately.
+  const appliedMode = useRef<boolean | null>(null);
   useEffect(() => {
+    if (appliedMode.current === filterMode) return;
+    appliedMode.current = filterMode;
     if (filterMode) {
       setOutcome(null);
       onFilterChange(query || null);
@@ -75,6 +79,19 @@ export function TerminalSearchBar({
     }
     find(value, "next");
   };
+
+  const toSelect = useRef(false);
+  useEffect(() => {
+    toSelect.current = true;
+    if (request.seed && request.seed !== query) handleChange(request.seed);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [request]);
+  useEffect(() => {
+    if (!toSelect.current || (request.seed && request.seed !== query)) return;
+    toSelect.current = false;
+    inputRef.current?.focus();
+    inputRef.current?.select();
+  }, [request, query]);
 
   const toggleOption = (key: keyof FindOptions) => {
     const next = { ...options, [key]: !options[key] };

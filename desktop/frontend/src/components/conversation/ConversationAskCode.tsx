@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { readDialogCode } from "../../agentDialogCode";
+import { hasLongLine } from "../codeWrap";
 import { ConversationAskScroll } from "./ConversationAskScroll";
 import { ConversationDiff } from "./ConversationDiff";
 import { ConversationDiffHeader } from "./ConversationDiffHeader";
@@ -22,10 +23,11 @@ export function ConversationAskCode({ lines, question }: { lines: string[]; ques
   }
   const changed = (type: "add" | "del") => code.rows.filter((row) => row.kind === "code" && row.type === type).length;
   const file = code.whole ? { path: code.path } : { path: code.path, added: changed("add"), removed: changed("del") };
+  const wraps = code.rows.some((row) => row.kind === "code" && hasLongLine(row.text));
   return (
     <ConversationAskScroll text={said}>
       <div className={`overflow-hidden rounded-md ${CODE_FILL}`}>
-        <ConversationDiffHeader file={file} />
+        <ConversationDiffHeader file={file} wraps={wraps} />
         <ConversationDiff rows={code.rows} path={code.path} whole={code.whole} />
       </div>
       {code.after.length > 0 && <pre className={WORDS}>{code.after.join("\n")}</pre>}

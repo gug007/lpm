@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.menu.ProfileMenuItems
@@ -53,7 +54,10 @@ class ProjectRowActions(
         AgentDialogOption,
         text: String,
         approve: Boolean
-    ) -> Unit = { _, _, _, _ -> }
+    ) -> Unit = { _, _, _, _ -> },
+    /** Asks for the tab's new name. */
+    val renameTab: (TerminalInfo) -> Unit = {},
+    val tabs: AgentTabActions = AgentTabActions()
 )
 
 /**

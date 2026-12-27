@@ -15,6 +15,9 @@ const POLL_MS = 500;
 const IDLE_MS = 2000;
 const RETRY_MS = 2000;
 
+/** An entry to look back for: that one, or the nearest that says the words. */
+export type Sought = { entry: string } | { words: string };
+
 export interface LookedBack {
   /** The entry looked for; absent when the conversation doesn't hold it. */
   id: string | undefined;
@@ -35,8 +38,11 @@ export interface ConversationFeed {
   loadEarlier: () => void;
   /** Loads back as far as entry `id`; false when it isn't there any more. */
   loadBack: (id: string) => Promise<boolean>;
-  /** Looks back for the nearest entry that says `words`, which `show` then loads back to. */
-  lookBack: (words: string) => Promise<LookedBack | null>;
+  /**
+   * Looks back for an entry, which `show` then loads back to. Null when it
+   * couldn't be read, or once `wanted` says nobody waits for it.
+   */
+  lookBack: (sought: Sought, wanted?: () => boolean) => Promise<LookedBack | null>;
   /** The pins as the computer running the chat just said they are. */
   setPins: (pins: ChatPin[]) => void;
   /** The videos of its answers, said the same way. */
@@ -141,16 +147,22 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       .finally(() => setLoadingEarlier(false));
   };
 
-  const readBack = async (sought: (item: ConversationItem) => boolean, id?: string): Promise<LookedBack | null> => {
+  const lookBack = async (what: Sought, wanted?: () => boolean): Promise<LookedBack | null> => {
+    const id = "entry" in what ? what.entry : undefined;
+    const sought = "entry" in what ? (item: ConversationItem) => item.id === what.entry : saysWords(what.words);
     const first = list.items[0]?.id;
     if (!list.more || !first) return null;
     setLoadingEarlier(true);
     try {
-      const page = await loadBackTo(sought, first, (before) =>
-        AgentConversationPage(projectName, provider, sessionId, before, agent, id),
+      const page = await loadBackTo(
+        sought,
+        first,
+        (before) => AgentConversationPage(projectName, provider, sessionId, before, agent, id),
+        wanted,
       );
+      if (!page) return null;
       return {
-        id: page.items.findLast(sought)?.id,
+        id: page.hit,
         entries: page.items.length + list.items.length,
         show: () => setList((now) => prependPage(now, first, page)),
       };
@@ -162,11 +174,10 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
     }
   };
   const loadBack = async (id: string) => {
-    const back = await readBack((item) => item.id === id, id);
+    const back = await lookBack({ entry: id });
     back?.show();
     return back?.id !== undefined;
   };
-  const lookBack = (words: string) => readBack(saysWords(words));
   const setPins = useCallback((pins: ChatPin[]) => setList((now) => ({ ...now, pins })), []);
 
   const setVideos = useCallback((videos: AnswerVideo[]) => setList((now) => ({ ...now, videos })), []);

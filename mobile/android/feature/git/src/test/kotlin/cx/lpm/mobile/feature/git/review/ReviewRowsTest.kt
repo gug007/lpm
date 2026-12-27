@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.ui.diff.DiffBlockKind
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
+import cx.lpm.mobile.core.ui.diff.hideWhitespace
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,7 +19,25 @@ class ReviewRowsTest {
         parsed: ParsedDiff? = null,
         collapsed: Boolean = false,
         expanded: Boolean = false
-    ) = ReviewFile(file(path), result, error, parsed, true, false, collapsed, expanded)
+    ) = reviewFile(
+        file(path),
+        parsed,
+        result,
+        error,
+        collapsed = collapsed,
+        expanded = expanded
+    )
+
+    @Test
+    fun `a file with nothing but whitespace changes says so while they are hidden`() {
+        val diff = "@@ -1,2 +1,2 @@\n-a\n+ a\n c"
+        val parsed = ParsedDiff.parse(diff, "ts")
+        val quiet = ParsedDiff.parse(checkNotNull(hideWhitespace(diff)), "ts")
+        val result = GitDiffResult(diff, binary = false, truncated = false)
+        val file = reviewFile(file("a.ts"), parsed, result, shown = quiet)
+        val notes = reviewRows(listOf(file), ghCli = false).filterIsInstance<ReviewRow.Note>()
+        assertEquals(listOf(FileNote.OnlyWhitespace), notes.map { it.note })
+    }
 
     @Test
     fun `no changes leaves the list to the overlay`() {
@@ -28,7 +47,7 @@ class ReviewRowsTest {
 
     @Test
     fun `the summary counts viewed files and a pull request closes the list`() {
-        val viewed = ReviewFile(file("a.ts"), null, null, null, true, true, true, false)
+        val viewed = reviewFile(file("a.ts"), viewed = true, collapsed = true)
         val rows = reviewRows(listOf(viewed, review("b.ts")), ghCli = true)
         assertEquals(ReviewRow.Summary(total = 2, viewed = 1), rows.first())
         assertEquals(ReviewRow.CreatePullRequest, rows.last())

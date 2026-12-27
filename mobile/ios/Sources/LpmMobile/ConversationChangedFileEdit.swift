@@ -13,7 +13,8 @@ struct ConversationChangedFileEdit: View {
             switch model.conversations.detail(source, item) {
             case .parts(let parts):
                 if let at = parts.changeIndex {
-                    ConversationPartView(part: parts[at].unlabeled, ext: (path as NSString).pathExtension)
+                    ConversationPartView(part: parts[at].unlabeled, ext: (path as NSString).pathExtension,
+                                         rest: model.conversations.rest(source, item, at))
                 } else {
                     note("This edit has no diff to show.")
                 }

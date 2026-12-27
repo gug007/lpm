@@ -18,7 +18,7 @@ struct MarkdownCodeBlock: View {
     /// Code keeps its lines and scrolls sideways; a block of words wraps.
     let wraps: Bool
     /// Code wraps too once the reader picks Wrap, in every block.
-    @AppStorage("codeBlock.wrap") private var wrapsLines = false
+    @AppStorage(CodeWrapButton.key) private var wrapsLines = false
     var run: ((String) -> Void)?
     var link: ((String) -> URL?)?
     /// Being read aloud: a block of plain text is read, and tinted while it is.
@@ -146,15 +146,7 @@ struct MarkdownCodeBlock: View {
                 .frame(minHeight: 32)
             }
             if !wraps && !(canDraw && !showsCode) && MarkdownCodeInfo.offersWrap(code) {
-                Button("Wrap") {
-                    Haptics.tap()
-                    wrapsLines.toggle()
-                }
-                .font(.caption.weight(.medium))
-                .foregroundStyle(wrapsLines ? Color.accentColor : Color.secondary)
-                .padding(.horizontal, 6)
-                .frame(minHeight: 32)
-                .accessibilityAddTraits(wrapsLines ? .isSelected : [])
+                CodeWrapButton(height: 32)
             }
             if let run {
                 let command = ShellCommand.offered(code, language: language, file: file)

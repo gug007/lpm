@@ -2,12 +2,13 @@
 //! many conflict blocks each still holds, taking one side of a file, and
 //! committing the merge once nothing is left.
 use crate::git::{git_command, git_out};
+use crate::git_halfway::{self, Halfway};
 use crate::gitconflict::name_files;
+use crate::gitlines::numstat_entries_z;
 use crate::gitpaths::Place;
 use crate::gitresolve_run::{self, Resolving};
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::Path;
 use std::sync::{LazyLock, Mutex};
 
 #[derive(Serialize, Debug, Clone, PartialEq)]
@@ -22,6 +23,11 @@ pub struct ConflictFile {
     pub resolved: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub unmarked: Option<Unmarked>,
+    /// Lines each side has that the other lacks: what taking the other drops.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ours_only: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub theirs_only: Option<u32>,
 }
 
 /// Why a file is still in conflict though git put no markers in it, so it isn't
@@ -40,8 +46,15 @@ pub enum Unmarked {
 pub struct MergeState {
     /// A merge (or a merging pull) is in progress: MERGE_HEAD exists.
     pub merging: bool,
-    /// What is being merged in, as git named it in MERGE_MSG.
+    /// What is being merged in, as git named it in MERGE_MSG, or what a rebase
+    /// goes on top of.
     pub source: String,
+    /// A rebase is in progress instead. Its own commits are "theirs".
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub rebasing: bool,
+    /// The branch being rebased, as nothing is checked out by name meanwhile.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub branch: String,
     pub files: Vec<ConflictFile>,
     /// The AI at work on them, whoever set it on them.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -71,9 +84,11 @@ pub(crate) fn merging(cwd: &str) -> bool {
 
 #[tauri::command(async)]
 pub fn git_merge_state(cwd: String) -> MergeState {
-    let merging = merging(&cwd);
+    let open = git_halfway::of(&cwd);
+    let rebasing = open == Some(Halfway::Rebase);
+    let merging = open == Some(Halfway::Merge);
     let msg = if merging {
-        merge_msg(&cwd)
+        git_halfway::read(&cwd, "MERGE_MSG").unwrap_or_default()
     } else {
         String::new()
     };
@@ -89,10 +104,16 @@ pub fn git_merge_state(cwd: String) -> MergeState {
         }
     }
     let mut markers = marker_lines(&cwd, &paths);
+    let mut only = match (merging, rebasing) {
+        (true, _) => lines_only(&cwd, "MERGE_HEAD", &paths),
+        (_, true) => lines_only(&cwd, "REBASE_HEAD", &paths),
+        _ => HashMap::new(),
+    };
     let files = paths
         .into_iter()
         .map(|path| {
             let lines = markers.remove(&path).unwrap_or_default();
+            let (ours_only, theirs_only) = only.remove(&path).unzip();
             let stages = unmerged.iter().find(|(p, _)| *p == path).map(|(_, s)| s);
             ConflictFile {
                 conflicts: lines.len() as u32,
@@ -101,20 +122,29 @@ pub fn git_merge_state(cwd: String) -> MergeState {
                 unmarked: stages
                     .filter(|_| lines.is_empty())
                     .and_then(|s| unmarked(&cwd, s)),
+                ours_only,
+                theirs_only,
                 path,
             }
         })
         .collect();
+    let (branch, onto) = if rebasing {
+        git_halfway::rebased(&cwd)
+    } else {
+        Default::default()
+    };
     let source = match source_in_msg(&msg) {
         Some(name) => name,
         None if merging => {
             git_out(&cwd, &["rev-parse", "--short", "MERGE_HEAD"]).unwrap_or_default()
         }
-        None => String::new(),
+        None => onto,
     };
     MergeState {
         merging,
         source,
+        rebasing,
+        branch,
         files,
         resolving: gitresolve_run::resolving(&cwd),
     }
@@ -162,7 +192,7 @@ pub fn git_mark_conflict_resolved(cwd: String, path: String) -> Result<(), Strin
 pub fn git_continue_merge(cwd: String) -> Result<(), String> {
     gitresolve_run::check_idle(&cwd)?;
     let state = git_merge_state(cwd.clone());
-    if !state.merging {
+    if !state.merging && !state.rebasing {
         return Err("No merge is in progress.".into());
     }
     let left: Vec<String> = state
@@ -173,26 +203,18 @@ pub fn git_continue_merge(cwd: String) -> Result<(), String> {
         .collect();
     if !left.is_empty() {
         return Err(format!(
-            "{} still {} conflicts. Resolve {} before continuing the merge.",
+            "{} still {} conflicts. Resolve {} before you continue.",
             name_files(&left),
             if left.len() == 1 { "has" } else { "have" },
             if left.len() == 1 { "it" } else { "them" },
         ));
     }
-    git_out(&cwd, &["commit", "--no-edit", "--cleanup=strip"])
-        .map(|_| crate::gitmoved::announce(&cwd))
-}
-
-fn merge_msg(cwd: &str) -> String {
-    let Ok(rel) = git_out(cwd, &["rev-parse", "--git-path", "MERGE_MSG"]) else {
-        return String::new();
+    let finished = if state.rebasing {
+        git_halfway::continue_rebase(&cwd)
+    } else {
+        git_out(&cwd, &["commit", "--no-edit", "--cleanup=strip"]).map(|_| ())
     };
-    match crate::sshexec::remote_project_for_path(cwd) {
-        Some(ssh) => crate::sshexec::remote_output(&ssh, cwd, "cat", &[&rel])
-            .map(|b| String::from_utf8_lossy(&b).into_owned())
-            .unwrap_or_default(),
-        None => std::fs::read_to_string(Path::new(cwd).join(rel)).unwrap_or_default(),
-    }
+    finished.map(|_| crate::gitmoved::announce(&cwd))
 }
 
 /// The files under MERGE_MSG's `Conflicts:` heading, which git keeps listing
@@ -234,22 +256,39 @@ fn marker_lines(cwd: &str, paths: &[String]) -> HashMap<String, Vec<u32>> {
         return HashMap::new();
     }
     let specs: Vec<String> = paths.iter().map(|p| spec(p)).collect();
-    let mut args = vec![
-        "grep",
-        "-n",
-        "-z",
-        "-I",
-        "-E",
-        "-e",
-        OPEN_MARKER,
-        "--",
-    ];
+    let mut args = vec!["grep", "-n", "-z", "-I", "-E", "-e", OPEN_MARKER, "--"];
     args.extend(specs.iter().map(String::as_str));
     let out = match git_command(cwd, &args, &[]).output() {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
         _ => return HashMap::new(),
     };
     parse_marker_lines(&out)
+}
+
+/// How many lines only this side and only `other` has, for each of `paths`.
+fn lines_only(cwd: &str, other: &str, paths: &[String]) -> HashMap<String, (u32, u32)> {
+    if paths.is_empty() {
+        return HashMap::new();
+    }
+    let specs: Vec<String> = paths.iter().map(|p| spec(p)).collect();
+    let mut args = vec![
+        "diff",
+        "--numstat",
+        "-z",
+        "--no-renames",
+        "HEAD",
+        other,
+        "--",
+    ];
+    args.extend(specs.iter().map(String::as_str));
+    let out = git_out(cwd, &args).unwrap_or_default();
+    let place = Place::of(cwd);
+    numstat_entries_z(&out)
+        .into_iter()
+        .filter_map(|(theirs, ours, path)| {
+            Some((place.from_top(path), (ours? as u32, theirs? as u32)))
+        })
+        .collect()
 }
 
 /// A conflicted path's base, ours and theirs objects, those git holds.

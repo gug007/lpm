@@ -33,6 +33,7 @@ import { normalizeAutoPullMode, type AutoPullMode } from "../autoPull";
 import { isArchiveAfter } from "../archiveAfter";
 import type { NotificationChannelPrefs } from "../notifications/channels";
 import { normalizeProjectNotify, type ProjectNotifyMap } from "../projectNotify";
+import { normalizeDoneSoundAfter } from "../doneSoundAfter";
 import { normalizeQuietHours, type QuietHours } from "../quietHours";
 import { normalizeAutoCleanup, type AutoCleanup } from "../autoCleanup";
 import { isTerminalThemeMode, type TerminalThemeMode } from "../terminalThemeChoice";
@@ -90,6 +91,8 @@ export interface Settings {
   // How many agents need you, on the Dock or taskbar icon. Unset means on.
   appIconBadge?: boolean;
   doneSound?: string;
+  // Seconds a turn runs before its finish makes a sound. Unset means any.
+  doneSoundAfter?: number;
   waitingSound?: string;
   errorSound?: string;
   // Each project's level, mute and sound on this computer (projectNotify.ts).
@@ -111,6 +114,8 @@ export interface Settings {
   terminalFontSize?: number;
   terminalFontFamily?: string;
   terminalLineHeight?: number;
+  // Lines each terminal keeps above its screen (terminalHistory.ts); unset is 10,000.
+  terminalHistoryLines?: number;
   terminalOpenInDefaultApp?: boolean;
   // ⌘← ⌘→ ⌘⌫ send ^A ^E ^U on macOS; unset is on.
   terminalCmdLineKeys?: boolean;
@@ -327,6 +332,7 @@ function normalize(s: main.Settings): Settings {
     quietHours: s.quietHours === undefined ? undefined : normalizeQuietHours(s.quietHours),
     appIconBadge: s.appIconBadge,
     doneSound: s.doneSound || undefined,
+    doneSoundAfter: normalizeDoneSoundAfter(s.doneSoundAfter),
     waitingSound: s.waitingSound || undefined,
     errorSound: s.errorSound || undefined,
     projectNotify: normalizeProjectNotify(s.projectNotify),
@@ -344,6 +350,7 @@ function normalize(s: main.Settings): Settings {
     terminalFontSize: s.terminalFontSize,
     terminalFontFamily: s.terminalFontFamily || undefined,
     terminalLineHeight: s.terminalLineHeight,
+    terminalHistoryLines: s.terminalHistoryLines,
     terminalOpenInDefaultApp: s.terminalOpenInDefaultApp,
     terminalCmdLineKeys: s.terminalCmdLineKeys,
     terminalShell: s.terminalShell || undefined,

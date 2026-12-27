@@ -106,6 +106,20 @@ describe("FilesRowMenu", () => {
     expect(container.textContent).not.toContain("Download");
   });
 
+  it("searches inside a folder, never a file", () => {
+    const onSearch = vi.fn();
+    show({ onSearch });
+    expect(item("Search in this folder")).toBeUndefined();
+    const { onClose } = show({ onSearch, target: { path: "src", isDir: true, x: 0, y: 0 } });
+    const labels = [...container.querySelectorAll("button")].map((b) => b.textContent);
+    expect(labels.slice(0, 2)).toEqual(["Open folder", "Search in this folder…"]);
+    act(() => item("Search in this folder").click());
+    expect(onSearch).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledOnce();
+    show({ onSearch, ignored: true, target: { path: "dist", isDir: true, x: 0, y: 0 } });
+    expect(item("Search in this folder").disabled).toBe(true);
+  });
+
   it("makes new entries beside a file and inside a folder", () => {
     const e = edits();
     show({ edits: e });

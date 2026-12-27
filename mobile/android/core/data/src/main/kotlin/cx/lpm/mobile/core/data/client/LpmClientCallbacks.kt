@@ -33,6 +33,7 @@ import cx.lpm.mobile.core.model.FileChunk
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.GitAutoRun
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitDiffEntry
 import cx.lpm.mobile.core.model.GitDiffResult
@@ -66,6 +67,7 @@ import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
 import cx.lpm.mobile.core.model.ScheduledUpdate
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.model.SharedStart
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.SshHostInfo
@@ -93,6 +95,7 @@ import cx.lpm.mobile.core.protocol.RunAfterOptionsReply
 import cx.lpm.mobile.core.protocol.StartCheckReply
 import cx.lpm.mobile.core.protocol.StartFixReply
 import cx.lpm.mobile.core.protocol.TabShareInbound
+import cx.lpm.mobile.core.protocol.TakeBackReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TellWhenAnswer
@@ -175,7 +178,12 @@ abstract class LpmClientCallbacks {
     )? = null
     var onHistory: ((project: String, rows: List<HistoryRow>) -> Unit)? = null
     var onStatus: (
-        (project: String, entries: List<StatusEntry>, seen: List<StatusEntry>) -> Unit
+        (
+            project: String,
+            entries: List<StatusEntry>,
+            seen: List<StatusEntry>,
+            scheduled: List<String>?
+        ) -> Unit
     )? = null
     var onJobs: (
         (
@@ -284,6 +292,12 @@ abstract class LpmClientCallbacks {
     var onGitConflict: ((project: String, verb: String, error: String?) -> Unit)? = null
     var onGitMergeRun: ((GitMergeRun) -> Unit)? = null
     var onGitChanged: ((project: String) -> Unit)? = null
+
+    // `pulls` is null when they couldn't be read.
+    var onGitBranchPulls: ((project: String, pulls: List<GitBranchPull>?) -> Unit)? = null
+    var onGitHistorySearch: (
+        (project: String, query: String, page: HistoryPage?, error: String?) -> Unit
+    )? = null
 
     // Commit history: a page of commits, one commit's files, one file's patch in it.
     var onGitHistory: ((project: String, skip: Int, page: HistoryPage?, error: String?) -> Unit)? =
@@ -425,6 +439,7 @@ abstract class LpmClientCallbacks {
     var onStartCheck: ((reply: StartCheckReply) -> Unit)? = null
     var onStartFix: ((reply: StartFixReply) -> Unit)? = null
     var onStopAgent: ((reqId: String, back: Boolean?) -> Unit)? = null
+    var onTakeBack: ((reply: TakeBackReply) -> Unit)? = null
     var onAgentMode: ((reply: Inbound.AgentMode) -> Unit)? = null
     var onUndoTurns: ((reply: UndoTurnsReply) -> Unit)? = null
     var onUndoTurnPlan: ((reply: UndoTurnPlanReply) -> Unit)? = null
@@ -530,6 +545,7 @@ abstract class LpmClientCallbacks {
             layer: String,
             content: String,
             available: Boolean,
+            shared: SharedStart?,
             error: String?
         ) -> Unit
     )? = null

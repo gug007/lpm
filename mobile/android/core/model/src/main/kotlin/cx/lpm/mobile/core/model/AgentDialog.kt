@@ -102,7 +102,9 @@ data class AgentDialog(
      * Asked beside the agent's message box, which still takes messages: Claude's sandbox,
      * whether to let a command reach a site or a folder.
      */
-    val aside: Boolean = false
+    val aside: Boolean = false,
+    /** Which of the prompts waiting it is, while there are several: "1 of 3". */
+    val place: String? = null
 ) {
     /**
      * Whether answering [option] ends the question: a ticked box doesn't, nor a form's
@@ -111,7 +113,14 @@ data class AgentDialog(
     fun ends(option: AgentDialogOption): Boolean =
         option.chat || (!option.boxed && tabs?.lastOrNull()?.current != false)
 
+    /** It's the question a proposed plan waits on (the desktop's conversation/planAsk.ts). */
+    val asksAboutPlan: Boolean
+        get() = options.any { it.approves } || asksToProceed.containsMatchIn(question)
+
     companion object {
+        private val asksToProceed =
+            Regex("would you like to proceed\\?\\s*$", RegexOption.IGNORE_CASE)
+
         /** Null without an id, or with fewer than two things to pick and no MCP form. */
         fun parse(o: JsonObject?): AgentDialog? {
             val id = o?.string("id")?.takeIf { it.isNotEmpty() } ?: return null
@@ -133,7 +142,8 @@ data class AgentDialog(
                 mcpForm = mcpForm,
                 notice = o.bool("notice") ?: false,
                 folded = o.int("folded") ?: 0,
-                aside = o.bool("aside") ?: false
+                aside = o.bool("aside") ?: false,
+                place = o.string("place")?.takeIf { it.isNotEmpty() }
             )
         }
     }

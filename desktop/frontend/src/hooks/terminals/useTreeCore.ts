@@ -2,6 +2,7 @@ import { useState, useRef, useCallback, type RefObject } from "react";
 import { getProjectTerminals, saveProjectTerminals } from "../../terminals";
 import { type PaneNode, collectTerminals, isTerminalTab, panePath } from "../../paneTree";
 import { IS_MIRROR_WINDOW } from "../../mirror";
+import { withPinnedFirst } from "../../pinnedTabs";
 import { rememberPageTabs } from "../../pageTabs";
 import { treeToPersisted } from "./persistedTree";
 import { rememberLivePtys } from "./leftoverPtys";
@@ -89,7 +90,8 @@ export function useTreeCore({ projectName, onCountRef }: UseTreeCoreProps) {
   }, [cancelDeferredPersist, persist]);
 
   const applyTree = useCallback(
-    (next: PaneNode | null, focus?: string | null) => {
+    (tree: PaneNode | null, focus?: string | null) => {
+      const next = tree && withPinnedFirst(tree);
       cancelDeferredPersist();
       // A tab landing before the next render builds on this; from the tree that
       // render replaces, it would overwrite the tab just added.

@@ -59,6 +59,16 @@ describe("boardCards", () => {
     expect(cards.map((c) => c.agent.key)).toEqual(["b1", "w2", "w1", "a2", "a1", "b2", "c1"]);
   });
 
+  it("starts with the longest wait, and a new question joins at the end", () => {
+    const waiting = (key: string, since: number | null) => row(key, { state: "needs-you", since });
+    const listed = [waiting("new", 9_000), waiting("old", 1_000), waiting("unknown", null), row("busy", { since: 1 })];
+    const keys = (sort: "status" | "manual", rows: SidebarAgentRow[]) =>
+      boardCards([project("x")], () => rows, sort).map((c) => c.agent.key);
+    expect(keys("status", listed)).toEqual(["old", "new", "unknown", "busy"]);
+    expect(keys("status", [waiting("newest", 9_500), ...listed.slice(0, 2)])).toEqual(["old", "new", "newest"]);
+    expect(keys("manual", listed)).toEqual(["new", "old", "unknown", "busy"]);
+  });
+
   it("keeps the sidebar's order when sorted by hand, idle agents in their places", () => {
     const cards = boardCards(projects, agentsOf, "manual");
     expect(cards.map((c) => c.agent.key)).toEqual(["a1", "a2", "b1", "b2", "c1", "w1", "w2"]);

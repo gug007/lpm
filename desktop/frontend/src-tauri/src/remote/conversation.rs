@@ -15,6 +15,7 @@
 use super::agent_mode;
 use super::agent_screen::on_screen;
 use super::RemoteHub;
+use crate::agent_conversation_detail::PART_CHARS;
 use crate::agent_conversation_feed::{detail, image, limit_of, page, Feed};
 use crate::agent_conversation_pins as pins;
 use crate::agent_screen_held;
@@ -32,6 +33,9 @@ pub(crate) const FEATURE: &str = "agentConversation";
 pub(crate) const IMAGES_FEATURE: &str = "conversationImages";
 /// The phone may name a subagent with `agent`, to read its own conversation.
 pub(crate) const AGENTS_FEATURE: &str = "conversationAgents";
+
+/// The most of one part a phone gets.
+const WHOLE_CHARS: usize = 400_000;
 
 const POLL: Duration = Duration::from_millis(500);
 
@@ -117,7 +121,7 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
             }
             "conversationPin" | "conversationUnpin" => repin(session, &t, &v),
             "conversationImage" => image(&project, session, agent, str_arg(&v, "item"), index(&v)),
-            _ => detail(&project, session, agent, str_arg(&v, "item")),
+            _ => detail(&project, session, agent, str_arg(&v, "item"), room(&v)),
         };
         let mut reply = answer.unwrap_or_else(|e| json!({ "ok": false, "error": e }));
         reply["t"] = json!(t);
@@ -130,6 +134,15 @@ pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Val
         }
         let _ = out.try_send(reply.to_string());
     });
+}
+
+/// How much of each part goes to a phone: all of it only when it asks, as far as
+/// one frame should carry.
+fn room(v: &Value) -> usize {
+    match v.get("whole").and_then(Value::as_bool) {
+        Some(true) => WHOLE_CHARS,
+        _ => PART_CHARS,
+    }
 }
 
 fn repin(session: Option<AgentSession>, t: &str, v: &Value) -> Result<Value, String> {

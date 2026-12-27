@@ -20,6 +20,7 @@ interface AgentRowMenuProps {
 export function AgentRowMenu({ projectName, agent, ...menu }: AgentRowMenuProps) {
   const keepsSeen = useSettingsStore((s) => s.keepFinishedAgents ?? DEFAULT_KEEP_FINISHED_AGENTS);
   const { pause } = agent;
+  const working = agent.state === "working" && !pause;
   const seen = agent.seenAt !== undefined;
   return (
     <SidebarAgentMenu
@@ -29,6 +30,7 @@ export function AgentRowMenu({ projectName, agent, ...menu }: AgentRowMenuProps)
       onArchive={canArchive(agent) ? () => archiveAgents(projectName, [agent]) : undefined}
       onMarkSeen={keepsSeen && canArchive(agent) && !seen ? () => markAgentSeen(projectName, agent) : undefined}
       onMarkUnread={seen ? () => markAgentUnread(projectName, agent) : undefined}
+      canStop={working}
       onFinishPause={pause ? () => finishPaused(projectName, pause) : undefined}
     />
   );

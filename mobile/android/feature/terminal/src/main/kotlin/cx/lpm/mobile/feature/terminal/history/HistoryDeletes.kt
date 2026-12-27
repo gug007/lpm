@@ -12,6 +12,9 @@ data class HistoryQuery(
     /** The Mac lists drafts among the rest; the sheet shows only them. */
     val draftsOnly: Boolean = false
 ) {
+    /** Which sends of a prompt its row stands for. */
+    val scope: String get() = if (project == null) "all" else "project"
+
     fun shown(items: List<HistoryItem>): List<HistoryItem> =
         if (draftsOnly) items.filter { it.isDraft } else items
 }

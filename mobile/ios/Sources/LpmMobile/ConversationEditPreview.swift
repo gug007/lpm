@@ -12,15 +12,16 @@ struct ConversationEditPreview: View {
 
     private static let lines = 6
 
-    private var part: ConversationPart? {
+    private var part: (part: ConversationPart, index: Int)? {
         guard case .parts(let parts) = model.conversations.detail(source, item) else { return nil }
-        return parts.changeIndex.map { parts[$0].unlabeled }
+        return parts.changeIndex.map { (parts[$0].unlabeled, $0) }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let part {
-                ConversationPartView(part: part, ext: (path as NSString).pathExtension, fold: Self.lines)
+            if let (part, index) = part {
+                ConversationPartView(part: part, ext: (path as NSString).pathExtension, fold: Self.lines,
+                                     rest: model.conversations.rest(source, item, index))
                 Button("Open Diff") { onReview(model.projectPath(of: path, in: source.project)) }
                     .font(.footnote.weight(.semibold))
             }

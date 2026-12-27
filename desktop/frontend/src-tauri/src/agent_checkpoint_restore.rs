@@ -4,6 +4,7 @@
 //! back to how it was before the turn instead. Either way the files are saved
 //! first, so the undo itself can be undone.
 use crate::agent_checkpoint::{keep, repo_of, with_worktree};
+use crate::agent_checkpoint_changed::{changed, Changed};
 use crate::agent_checkpoint_git::{self as cgit, Repo, Snap};
 use crate::agent_checkpoint_store::{self as store, Record};
 use crate::rt::AppHandle;
@@ -12,12 +13,14 @@ use serde::Serialize;
 use std::sync::Arc;
 use tauri::Manager;
 
-const GONE: &str = "lpm no longer keeps the files from before this turn.";
+pub(crate) const GONE: &str = "lpm no longer keeps the files from before this turn.";
 const NOT_GIT: &str = "This folder isn't in a Git repository any more.";
 pub(crate) const WORKING: &str = "Wait for the agent to finish.";
 pub(crate) const CHANGED_SINCE: &str =
     "Files this turn changed were changed again since, so its changes can't be taken back alone.";
 const LISTED: usize = 20;
+/// Files the dialog names; it counts the rest.
+const NAMED: usize = 6;
 
 /// A turn the tab's agent took, to pick one to undo.
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -34,8 +37,10 @@ pub struct TurnCheckpoint {
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct UndoPlan {
-    /// Files the turn changed.
+    /// Files it changes.
     pub files: u32,
+    /// The first of them.
+    pub list: Vec<Changed>,
     /// Its changes can be taken back alone; otherwise only every file going
     /// back to before the turn can.
     pub applies: bool,
@@ -65,7 +70,7 @@ pub(crate) fn list(app: &AppHandle, terminal: &str) -> Vec<TurnCheckpoint> {
             .map(|r| TurnCheckpoint {
                 id: r.id.clone(),
                 at: r.at,
-                files: r.files,
+                files: r.files.map(|n| n.saturating_sub(r.taken_back.len() as u32)),
             })
             .collect()
     });
@@ -74,7 +79,7 @@ pub(crate) fn list(app: &AppHandle, terminal: &str) -> Vec<TurnCheckpoint> {
     turns
 }
 
-fn turn(checkpoint: &str) -> Result<(Record, Repo), String> {
+pub(crate) fn turn(checkpoint: &str) -> Result<(Record, Repo), String> {
     let record = store::find(checkpoint).ok_or(GONE)?;
     let repo = repo_of(&record.dir).ok_or(NOT_GIT)?;
     Ok((record, repo))
@@ -113,18 +118,27 @@ pub(crate) fn plan(checkpoint: &str, paths: &[String]) -> Result<UndoPlan, Strin
             !turn.theirs.is_empty() || records.iter().filter(since).any(|r| r.pane != turn.pane),
         )
     });
-    let (applies, files) = with_worktree(&repo.top, |_| -> Result<(bool, usize), String> {
+    let left = turn.left();
+    let (applies, mut list) = with_worktree(&repo.top, |_| -> Result<_, String> {
         let from = match end_of(&turn) {
             Some(end) => end,
             None => cgit::working_tree(dir, &repo)?.1,
         };
-        let patch = cgit::patch(dir, &from, &turn.start.commit, &turn.theirs)?;
-        let mut files = cgit::changed_files(dir, &turn.start.commit, &from)?;
-        files.retain(|file| !turn.theirs.contains(file));
-        Ok((cgit::apply(dir, &repo, &patch, true).is_ok(), files.len()))
+        let start = turn.start.commit.as_str();
+        let patch = cgit::patch(dir, &from, start, &left)?;
+        if cgit::apply(dir, &repo, &patch, true).is_ok() {
+            let mut files = changed(dir, start, &from)?;
+            files.retain(|file| !left.contains(&file.path));
+            return Ok((true, files));
+        }
+        let now = cgit::working_tree(dir, &repo)?.1;
+        Ok((false, changed(dir, start, &now)?))
     })?;
+    let files = u32::try_from(list.len()).unwrap_or(u32::MAX);
+    list.truncate(NAMED);
     Ok(UndoPlan {
-        files: u32::try_from(files).unwrap_or(u32::MAX),
+        files,
+        list,
         applies,
         later: u32::try_from(later).unwrap_or(u32::MAX),
         head_moved: cgit::head(dir) != turn.start.head,
@@ -143,7 +157,7 @@ pub(crate) fn covers(checkpoint: &str, paths: &[String]) -> bool {
     !turn.safety && (paths.is_empty() || !cgit::uncovered(&turn.dir, &repo, paths))
 }
 
-fn working(app: &AppHandle, terminal: &str) -> bool {
+pub(crate) fn working(app: &AppHandle, terminal: &str) -> bool {
     let status = app.state::<Arc<StatusStore>>();
     status
         .live_agent_entries()
@@ -173,6 +187,13 @@ pub(crate) fn undo(terminal: &str, checkpoint: &str, whole: bool) -> Result<Undo
             for r in records.iter_mut().filter(|r| target.undid.contains(&r.id)) {
                 r.undone = false;
             }
+            let Some((id, file)) = &target.undid_file else {
+                return;
+            };
+            if let Some(r) = records.iter_mut().find(|r| &r.id == id) {
+                r.undone = false;
+                r.taken_back.retain(|taken| &taken.file != file);
+            }
         });
         return Ok(Undone { undo: None });
     }
@@ -189,6 +210,19 @@ pub(crate) fn undo(terminal: &str, checkpoint: &str, whole: bool) -> Result<Undo
             r.undone = true;
         }
     });
+    Ok(Undone {
+        undo: Some(keep_copy(&target, terminal, saved, undid, None)),
+    })
+}
+
+/// Notes `saved`, the files from before an undo of `target`: what its Undo takes.
+pub(crate) fn keep_copy(
+    target: &Record,
+    terminal: &str,
+    saved: Snap,
+    undid: Vec<String>,
+    undid_file: Option<(String, String)>,
+) -> String {
     let now = now_millis();
     let id = store::next_id(now);
     keep(Record {
@@ -206,13 +240,15 @@ pub(crate) fn undo(terminal: &str, checkpoint: &str, whole: bool) -> Result<Undo
         ended: None,
         files: None,
         theirs: Vec::new(),
+        taken_back: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
         safety: true,
         undid,
+        undid_file,
     });
-    Ok(Undone { undo: Some(id) })
+    id
 }
 
 /// Saves the files, then puts them back; the save, for an Undo.
@@ -222,11 +258,14 @@ fn put_back(target: &Record, repo: &Repo, whole: bool) -> Result<Snap, String> {
         let (scratch, now) = cgit::working_tree(dir, repo)?;
         let saved = cgit::save(dir, now.clone(), last.as_ref())?;
         *last = Some(saved.clone());
-        if target.safety || whole {
+        if let Some((_, file)) = target.undid_file.as_ref().filter(|_| target.safety) {
+            let patch = cgit::file_patch(dir, &now, &target.start.commit, file)?;
+            cgit::apply(dir, repo, &patch, false)?;
+        } else if target.safety || whole {
             cgit::rewind(&scratch, &now, &target.start.tree)?;
         } else {
             let from = end_of(target).unwrap_or_else(|| now.clone());
-            let patch = cgit::patch(dir, &from, &target.start.commit, &target.theirs)?;
+            let patch = cgit::patch(dir, &from, &target.start.commit, &target.left())?;
             cgit::apply(dir, repo, &patch, false).map_err(|_| CHANGED_SINCE.to_string())?;
         }
         Ok(saved)
@@ -271,4 +310,4 @@ pub fn agent_checkpoint_restore(
 
 #[cfg(test)]
 #[path = "agent_checkpoint_restore_tests.rs"]
-mod tests;
+pub(crate) mod tests;

@@ -1,7 +1,9 @@
 package cx.lpm.mobile.feature.config.add
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The cases are the desktop's (`cloneInput.test.ts`). */
@@ -39,11 +41,39 @@ class CloneInputTest {
     }
 
     @Test
+    fun `an owner and a repository are GitHub's`() {
+        assertEquals("https://github.com/acme/storefront", cloneInput("acme/storefront").url)
+        assertEquals("https://github.com/Acme-Inc/shop.js", cloneInput(" Acme-Inc/shop.js ").url)
+    }
+
+    @Test
+    fun `knows what the Mac can clone`() {
+        listOf(
+            "acme/storefront",
+            "github.com/acme/storefront",
+            https,
+            "git@github.com:acme/storefront.git",
+            "git clone ssh://git@example.com:2222/team/app.git"
+        ).forEach { assertTrue(it, cloneInput(it).isRepository) }
+        listOf(
+            "",
+            "storefront",
+            "~/code/app.git",
+            "/srv/app.git",
+            "git clone storefront",
+            "https://",
+            "https://x.com/a;b"
+        ).forEach { assertFalse(it, cloneInput(it).isRepository) }
+    }
+
+    @Test
     fun `leaves anything else alone`() {
         listOf(
             "",
             "storefront",
-            "acme/storefront",
+            "acme/..",
+            "src/app/main",
+            "-x/app",
             "git clone",
             "git clone storefront",
             "~/code/app.git",

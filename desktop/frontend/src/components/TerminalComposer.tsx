@@ -39,7 +39,6 @@ import { uploadPeerFile } from "../peer/uploadFiles";
 import { useAIPicker } from "../hooks/useAIPicker";
 import { getSettings } from "../store/settings";
 import { RemoteDraftEcho } from "../store/remoteDraftEcho";
-import { useEndedTerminals } from "../store/endedTerminals";
 import { useTerminalCommands } from "../store/terminalCommands";
 import { runsAsShell } from "../composerShell";
 import { ComposerShellSign } from "./ComposerShellSign";
@@ -57,13 +56,13 @@ import { ComposerActionsModal } from "./ComposerActionsModal";
 import { ComposerVariantsModal } from "./ComposerVariantsModal";
 import { ComposerAgentBanner } from "./ComposerAgentBanner";
 import { ComposerToolbar } from "./ComposerToolbar";
+import type { AgentDialogOption } from "../agentDialog";
 import { readAgentDialog } from "../agentDialogScreen";
 import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
 import { providerMeta } from "../agentStatus";
 import { stopKeys } from "../agentStop";
 import { forwardedTo } from "../conversation/agentsTray";
-import { heldFromTab } from "../conversation/heldFromAgent";
 import { setOpenAgent, useOpenAgent } from "../store/agentTray";
 import { useAgentStop } from "../hooks/useAgentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
@@ -87,7 +86,7 @@ import {
   type ComposerStash,
   type PromptTies,
 } from "../store/composerDrafts";
-import type { EditedTiming } from "../store/sendLater";
+import { holdForEdit, type EditedTiming } from "../store/sendLater";
 import { setComposerWriting } from "../store/composerWriting";
 import { recallRing, stepRecall } from "./composerRecall";
 import { createPickLoads } from "./composerPickLoads";
@@ -96,22 +95,20 @@ import { unsentRemainder } from "./composerRemainder";
 import { recordMessage } from "../store/messageHistory";
 import { runChatCommand } from "../conversation/chatCommands";
 import { buildTerminalPayload, toastUploadFailed } from "../composerPayload";
-import { captureGitMention } from "../mentionGitCapture";
 import { blockBreak, insertBlockAtCaret } from "./composerQuote";
-import { sendToTerminal } from "../store/terminalTargets";
 import { openFileViewer } from "../store/fileViewer";
-import type { SendTargetRow } from "../sendTargets";
 import { useAppStore } from "../store/app";
 import { ComposerTabStrip, type ComposerTabView } from "./ComposerTabStrip";
 import { ComposerReadAloudBar } from "./ComposerReadAloudBar";
-import { SendToTerminalModal, type SendTargetMode } from "./SendToTerminalModal";
+import { SendToTerminalModal } from "./SendToTerminalModal";
 import type { SendPrompt } from "./SendPromptPreview";
-import { openSentTarget, promptWithImagePaths, sentToastText, startPromptInNewTab } from "../sendToNewTab";
+import { promptWithImagePaths } from "../sendToNewTab";
 import type { DuplicatePromptSeed, RunPromptHere } from "./BulkDuplicateDialog";
 import { ImagePreviewPopover } from "./ImagePreviewPopover";
 import { MemoryPreviewPopover } from "./MemoryPreviewPopover";
 import { ImageLightbox } from "./ImageLightbox";
 import { loadImageDataUrl, seedImageDataUrl } from "./imageDataUrl";
+import { goneChips, markGoneChip, pictureGone } from "./composerGonePictures";
 import { TerminalDropOverlay } from "./terminal/TerminalDropOverlay";
 import { readBackendImage, readPasteContent, unlessNativePaste } from "./terminal/clipboardRead";
 import { TERMINAL_FONT_FAMILY, composerFontSize } from "./terminal-utils";
@@ -160,15 +157,15 @@ import {
 import { memoryPillAt, memoryPillRect } from "./composerMemoryPill";
 import { chipMentions, createMentionChip, mentionOf, projectMentionChipsFor } from "./composerMentionChips";
 import type { AgentTab } from "../agentMentions";
-import { trimLogBody, type Captured, type ChipSpec } from "./composerChips";
+import { type Captured, type ChipSpec } from "./composerChips";
 import {
-  gitChip,
+  captureGit,
   pasteChip,
   quoteChip,
   referenceChip,
   serviceChip,
   serviceLogBody,
-  terminalChip,
+  terminalPick,
 } from "./composerChipCapture";
 import { ComposerChipCard } from "./ComposerChipCard";
 import { ComposerChipPreview } from "./ComposerChipPreview";
@@ -186,7 +183,9 @@ import {
   moveToLineEdge,
   stepCaret,
 } from "./composerEditKeys";
+import { useComposerAttach } from "../hooks/useComposerAttach";
 import { useComposerDragMove } from "../hooks/useComposerDragMove";
+import { useGonePictures } from "../hooks/useGonePictures";
 import { useComposerUndo, type UndoSnapshot } from "../hooks/useComposerUndo";
 import { useDraftReplaced } from "../hooks/useDraftReplaced";
 import { useProjectRecall } from "../hooks/useProjectRecall";
@@ -201,6 +200,7 @@ import { SlashCommandMenu } from "./SlashCommandMenu";
 import { useSlashCommands } from "../hooks/useSlashCommands";
 import { useComposerAnswer } from "../hooks/useComposerAnswer";
 import { useComposerAskAnswer } from "../hooks/useComposerAskAnswer";
+import { useComposerAskChoice } from "../hooks/useComposerAskChoice";
 import { answerInComposer, askAnswerPlaceholder } from "../store/askAnswer";
 import { answerBox } from "../agentDialogInput";
 import { useVideoSubjects } from "../hooks/useVideoSubjects";
@@ -217,22 +217,32 @@ import {
   type SlashCommand,
 } from "../slashCommands";
 import { MentionMenu } from "./MentionMenu";
-import { captureInteractivePaneLog } from "./InteractivePane";
+import { findPart, withPart, type PromptPart } from "../composerPart";
 import { useMentions } from "../hooks/useMentions";
+import { useRefineSelection } from "../hooks/useRefineSelection";
+import type { ForkedTab } from "../hooks/terminals/types";
+import { useSendElsewhere } from "../hooks/useSendElsewhere";
+import { useScheduledEdit } from "../hooks/useScheduledEdit";
 import { useMemorySessions } from "../hooks/useMemorySessions";
 import { MENTION_TRIGGER, rankMentions, refreshedMentions, type MentionItem } from "../mentions";
+import { folderStep } from "../mentionSearch";
 import { mentionPath } from "../mentionPath";
+import { enterHint, tabHint } from "../shortcutHints";
 import { memoryInvocation, type TerminalMemoryRef } from "../terminalMemory";
 import { useComposerSendLater, type ComposerPrompt, type SendLaterPicker } from "../hooks/useComposerSendLater";
 import { limitAgentFor, type LimitAgent } from "../sendLater/limitReset";
 import { DRAFT_FAILED, fileDraft } from "../sendLater/actions";
+import { readFreshChanges } from "../sendLater/freshChanges";
+import { hasFreshChanges } from "./freshChanges";
 import { addTodo, openTodosView, updateTodo } from "../store/todos";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
+import { ScheduledEditBar } from "./ScheduledEditBar";
 import { ComposerTodoStrip } from "./ComposerTodoStrip";
 import { todoFreeFor, todoLeftTab, todoSentIn, todoStillWaits, todoWentTo } from "../todoTab";
 import { ComposerAskBanner } from "./ComposerAskBanner";
+import { ComposerAskChoice } from "./ComposerAskChoice";
 import { ComposerQueue } from "./ComposerQueue";
 import { isImeComposing } from "../imeComposing";
 import { MACHINE } from "../machineWords";
@@ -290,7 +300,8 @@ interface TerminalComposerProps {
   // tab here, or into a fresh copy of the project. Both live in the button
   // row's More menu unless the user gives them a button.
   canFork: boolean;
-  onFork: () => void;
+  // With a prompt, the fork starts on it. Null when it couldn't open.
+  onFork: (prompt?: string | string[]) => Promise<ForkedTab | null | void> | void;
   canForkCopy: boolean;
   onForkCopy: () => void;
   // Returns false when the input could not be delivered (e.g. a dead session),
@@ -413,7 +424,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const [lead, setLead] = useState("");
   const [dragOver, setDragOver] = useState(false);
   const [preview, setPreview] = useState<
-    | { kind: "image"; path: string; rect: DOMRect }
+    | { kind: "image"; path: string; gone: boolean; rect: DOMRect }
     | { kind: "memory"; id: string; rect: DOMRect }
     | { kind: "chip"; text: string; spec: ChipSpec; rect: DOMRect }
     | null
@@ -427,13 +438,6 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const rewrite = useComposerRewrite(historyKey);
   const asked = useConversationAsked(historyKey);
   const [actionsModalOpen, setActionsModalOpen] = useState(false);
-  // The target picker for "Send to another tab". Null while closed; open it with
-  // the prompt, shown at its top, whose image count decides whether a tab on
-  // another Mac can take it at all. `sendingAway` holds the picker open but
-  // inert while the send is in flight — a target's image upload is a round-trip
-  // that can still fail.
-  const [sendTarget, setSendTarget] = useState<SendPrompt | null>(null);
-  const [sendingAway, setSendingAway] = useState(false);
   const [pickLoads] = useState(createPickLoads);
   // The prompts whose send is waiting for an "@" pick to load or a picture to be saved.
   const [heldPrompts, setHeldPrompts] = useState<string[]>([]);
@@ -453,6 +457,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // trigger, or the rows of the group drilled into.
   const slashShown = useRef("");
   const mentionShown = useRef<{ frag: string; group: MentionItem | null }>({ frag: "", group: null });
+  // Nothing matched what's typed, but another project's files may still be on their way.
+  const mentionAwaited = useRef(false);
   const [mentionRect, setMentionRect] = useState<DOMRect | null>(null);
   // What the open mention menu completes: an "@" reference or the session-id
   // argument of "/lpm-memory". Same menu, keyboard nav, and anchor in both.
@@ -514,6 +520,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     project: lpmProject,
   });
   const askAnswer = useComposerAskAnswer(terminalId, historyKey, (text, images) => buildPayloadForHere(text, images));
+  const askChoice = useComposerAskChoice(terminalId, agent || "the agent");
   // An answer to the agent's question goes into the question now: it isn't kept
   // for later, sent elsewhere or run in copies.
   const prompting = !guest && !askAnswer.target;
@@ -599,7 +606,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         : [],
     [memoryAvailable, memorySessions, memoryMenuItems],
   );
-  const { filter: filterMentions, refresh: refreshMentions, refreshFiles: refreshMentionFiles } = useMentions(
+  const { filter: filterMentions, refresh: refreshMentions, readFor: readMentionsFor } = useMentions(
     cwd,
     projectName,
     terminals,
@@ -609,6 +616,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     memorySessions,
   );
   const editorRef = useRef<HTMLDivElement>(null);
+  const refineSelection = useRefineSelection(editorRef);
   const expand = useComposerExpand(editorRef);
   const measureField = expand.measure;
   const containerRef = useRef<HTMLDivElement>(null);
@@ -630,6 +638,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // The to-do the prompt on screen was put here for (todoTab.ts).
   const [todoHere, setTodoHere] = useState<string | null>(null);
   const [editedHere, setEditedHere] = useState<EditedTiming | undefined>();
+  // The scheduled prompt whose words are on screen to be changed.
+  const [editingHere, setEditingHere] = useState<string | null>(null);
   // Lets go of a to-do a prompt held, unless `ties` hold it still.
   const releaseTodo = useCallback(
     (held: string | undefined, ties: PromptTies) => {
@@ -642,6 +652,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const tie = useCallback(
     (tab: ComposerInputTab, ties: PromptTies = {}) => {
       releaseTodo(tab.todoId, ties);
+      if (tab.editing && tab.editing !== ties.editing) void holdForEdit(tab.editing, false).catch(() => {});
       Object.assign(tab, tiesOf(ties));
     },
     [releaseTodo],
@@ -752,6 +763,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const hydrateChips = useCallback(() => {
     const editor = editorRef.current;
     if (!editor) return;
+    const relabel = () =>
+      relabelImageChips(editor, (chip) => isImagePath(imagePaths.current.get(Number(chip.dataset.img)) ?? ""));
     editor.querySelectorAll<HTMLElement>("[data-img]").forEach((chip) => {
       if (chip.dataset.thumb) return;
       const token = Number(chip.dataset.img);
@@ -782,11 +795,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         .then((url) => {
           if (chip.isConnected) setChipThumbnail(chip, url);
         })
-        .catch(() => {
+        .catch(async () => {
           chip.dataset.thumb = "failed";
+          if (!(await pictureGone(path, peerSlug)) || !editor.contains(chip)) return;
+          markGoneChip(chip);
+          relabel();
         });
     });
-    relabelImageChips(editor, (chip) => isImagePath(imagePaths.current.get(Number(chip.dataset.img)) ?? ""));
+    relabel();
   }, [peerSlug]);
 
   // Push the current tab set into the reactive mirror. Labels are computed only
@@ -805,6 +821,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const here = list.find((t) => t.id === activeId.current);
     setTodoHere(here?.todoId ?? null);
     setEditedHere(here?.edited);
+    setEditingHere(here?.editing ?? null);
   }, [reportUnsent, terminalId]);
 
   // Swap a stored tab into the live editor + refs, making it the active one.
@@ -935,7 +952,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // every prepared prompt survives a terminal switch.
     const active = activeTab();
     if (active) {
-      if (value.trim() === "") tie(active);
+      if (value.trim() === "") tie(active, { editing: active.editing });
       active.text = value;
       active.imagePaths = new Map(imagePaths.current);
       active.imgCounter = imgCounter.current;
@@ -1258,6 +1275,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     (paths: string[]) => insertItems(paths.map(registerImagePath)),
     [insertItems, registerImagePath],
   );
+  const attachFiles = useComposerAttach({
+    editorRef,
+    promptId: () => activeId.current,
+    locked: rewriting,
+    add: (paths) => (isRemotePeer ? addPeerLocalFiles(paths) : insertFilePaths(paths)),
+  });
 
   // Send client-local paths (a Finder drop or copied files) to the host and
   // insert the resulting chips. The bytes go by path, which Rust streams in
@@ -1567,6 +1590,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     sending.current.set(sentId, serializeEditor(editor));
     const draftId = draftOf(sentId);
     try {
+      if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
       if (!(await submitHere(text, images, sentId, stay))) return false;
       const todoId = takeTodo(sentId);
       if (todoId) todoSentIn(todoId, projectName, terminalId, agentName);
@@ -1595,6 +1619,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     sending.current.set(sentId, serializeEditor(editor));
     const draftId = draftOf(sentId);
     try {
+      if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
       if (!(await askAnswer.send(text, images, approve))) return;
       settleSent(sentId, editor, text, images, draftId);
     } finally {
@@ -1606,6 +1631,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const editor = editorRef.current;
     const value = editor ? serializeEditor(editor) : "";
     if (value.trim()) void deliverAnswer(value, Object.fromEntries(imagePaths.current), true);
+  };
+
+  const sendWith = (picked: AgentDialogOption) => {
+    const editor = editorRef.current;
+    const value = editor ? serializeEditor(editor) : "";
+    if (value.trim() && askChoice.answer(picked)) void deliverAnswer(value, Object.fromEntries(imagePaths.current), false);
   };
 
   // Sending, queuing or filing a prompt whose "@" pick is still loading, or whose
@@ -1622,9 +1653,22 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     } else go();
   };
 
+  const askAboutGone = useGonePictures({
+    editorRef,
+    promptId: () => activeId.current,
+    remove: (chips) => {
+      commitUndo();
+      chips.forEach(dropImageChip);
+      syncState();
+      commitUndo();
+    },
+  });
+  const withPrompt = (go: () => void) => withPicks(() => askAboutGone(go));
+
   const send = async (stay = false) => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
+    if (scheduledEdit) return scheduledEdit.save();
     const value = serializeEditor(editor);
     if (!value.trim()) {
       const recap = videoIdle && videoSubjects.find((s) => s.id === DEFAULT_VIDEO_SUBJECT);
@@ -1644,6 +1688,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const local = runChatCommand(terminalId, value);
     if (local === "done") return letGo(value, images);
     if (local) return;
+    // A yes or a no takes it as its note: the line over the box asks which. A
+    // command is no note.
+    if (!forwardTo && !answer.kind && !/^\s*[/!]/.test(value) && askChoice.offer(onScreen)) return;
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (forwardTo || answer.kind) {
@@ -1679,6 +1726,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // then focus moves to the terminal to watch the result.
   const sendFromHistory = async (text: string, images: Record<string, string>, ties?: PromptTies) => {
     if (!text.trim() || heldBySwitch(terminalId)) return;
+    if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
     if (!(await submitHere(text, images))) return;
     noteSlashSent(text);
     recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images, draftId: ties?.draftId });
@@ -1717,8 +1765,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   };
 
   // A draft in message history, reopened later from the history popover.
-  const saveCurrentDraft = () =>
-    parkPrompt(
+  const saveCurrentDraft = async () =>
+    scheduledEdit ? scheduledEdit.save() : parkPrompt(
       (text, images) => fileDraft({ projectName, historyKey, terminalLabel: targetLabel, text, images, draftId: draftOf(activeId.current) }),
       () => DRAFT_FAILED,
     );
@@ -1728,7 +1776,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const saveAsTodo = () => {
     const held = activeTab()?.todoId;
     return parkPrompt(async (value, images) => {
-      const text = promptWithImagePaths(value, images);
+      const text = promptWithImagePaths(await readFreshChanges(value, cwd), images);
       const kept = todoStillWaits(held);
       const todo = kept ? await updateTodo(held, { text }) : await addTodo(projectName, text);
       return () =>
@@ -1738,18 +1786,20 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }, (e) => `Couldn't save the to-do: ${e instanceof Error ? e.message : String(e)}`);
   };
 
-  // The prompt in the input as Send later schedules it: present chips only, so a
-  // deleted image isn't carried along.
+  // Present chips only: a path whose chip was deleted is no longer part of the
+  // prompt, and must not be carried along.
+  const presentImages = useCallback((editor: HTMLElement) => {
+    const present = presentImageTokens(editor);
+    return [...imagePaths.current].filter(([token]) => present.has(token));
+  }, []);
+
+  // The prompt in the input as Send later schedules it.
   const readPrompt = useCallback((): ComposerPrompt | null => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return null;
     const text = serializeEditor(editor);
     if (!text.trim()) return null;
-    const present = presentImageTokens(editor);
-    const images: Record<string, string> = {};
-    for (const [token, path] of imagePaths.current) {
-      if (present.has(token)) images[token] = path;
-    }
+    const images = Object.fromEntries(presentImages(editor));
     const { todoId, edited, draftId } = activeTab() ?? {};
     return {
       id: activeId.current,
@@ -1759,13 +1809,19 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       edited,
       draftId,
     };
-  }, [activeTab, wrapPrompt]);
+  }, [activeTab, presentImages, wrapPrompt]);
 
   // Bring a prompt back into the input: in place when the input is empty, as its
   // own prepared prompt when something is already being typed, so nothing there
   // is overwritten.
   const restorePrompt = (text: string, images: Record<string, string>, ties?: PromptTies) => {
     const editor = editorRef.current;
+    const open = ties?.editing ? tabs.current.find((t) => t.editing === ties.editing) : undefined;
+    if (editor && open) {
+      switchTab(open.id);
+      editor.focus();
+      return;
+    }
     // While an action rewrites the input, the prompt arrives as its own
     // prepared prompt instead, which never displaces the one being rewritten.
     if (!editor || rewriting()) {
@@ -1787,6 +1843,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   const sendLater = useComposerSendLater({
     projectName,
+    terminalId,
     historyKey,
     targetLabel,
     agent: agentName,
@@ -1809,6 +1866,25 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     shown,
   });
 
+  const scheduledEdit = useScheduledEdit({
+    terminalId,
+    editing: editingHere,
+    read: readPrompt,
+    claim: (id) => {
+      if (sending.current.has(id) || !editorRef.current) return false;
+      sending.current.set(id, serializeEditor(editorRef.current));
+      return true;
+    },
+    release: (id) => sending.current.delete(id),
+    leave: () => {
+      const editor = editorRef.current;
+      const tab = tabs.current.find((t) => t.editing === editingHere);
+      if (!tab || !editor) return;
+      tab.editing = undefined;
+      finishSend(tab.id, editor);
+    },
+  });
+
   // A picker left open while this input goes off screen (another project, a
   // service tab) would schedule for a terminal no longer in view.
   useEffect(() => {
@@ -1822,16 +1898,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // confirm the host fires `runHere`, which runs the prompt as the dialog has it
   // in THIS terminal — so the current project and every copy run it in parallel. Nothing
   // runs until confirm.
-  const runInDuplicates = (count: number) => {
+  const runInDuplicates = async (count: number) => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
-    const text = serializeEditor(editor);
-    if (!text.trim()) return;
-    const present = presentImageTokens(editor);
-    const images: ComposerImage[] = [];
-    for (const [token, path] of imagePaths.current) {
-      if (present.has(token)) images.push({ token, path });
-    }
+    const written = serializeEditor(editor);
+    if (!written.trim()) return;
+    const images = presentImages(editor).map(([token, path]): ComposerImage => ({ token, path }));
+    const text = await readFreshChanges(written, cwd);
     const runHere: RunPromptHere = async (prompt) => {
       if (rewriting() || !prompt.text.trim()) return;
       const map: Record<string, string> = {};
@@ -1851,80 +1924,35 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     );
   };
 
-  // Hand the current prompt to a tab somewhere else — another tab here, or one in
-  // another open project — and retire it here exactly as a send does. "send" runs
-  // it there straight away; "move" parks it in that tab's input to be edited and
-  // sent by hand. The prompt is only cleared once it has actually landed, so a
-  // target that refuses input keeps it here to try again.
-  const sendToAnotherTab = async (row: SendTargetRow, mode: SendTargetMode) => {
-    const editor = editorRef.current;
-    if (!editor || rewriting()) return;
-    const text = serializeEditor(editor);
-    if (!text.trim()) return;
-    const sentId = activeId.current;
-    if (sending.current.has(sentId)) return;
-    // Present chips only: a path whose chip was deleted is no longer part of the
-    // prompt, and must not be carried to the target.
-    const present = presentImageTokens(editor);
-    const images: Record<string, string> = {};
-    for (const [token, path] of imagePaths.current) {
-      if (present.has(token)) images[token] = path;
-    }
-    if (row.offHost && Object.keys(images).length > 0) {
-      toast.error(`Images can't be sent to a tab on ${MACHINE.anotherMachine}.`);
-      return;
-    }
-    sending.current.set(sentId, serializeEditor(editor));
-    setSendingAway(true);
-    const held = tabs.current.find((t) => t.id === sentId)?.todoId;
-    const todoId = todoStillWaits(held) ? held : undefined;
-    const draftId = draftOf(sentId);
-    try {
-      if (row.launch) {
-        startPromptInNewTab(row.projectName, { ...row.launch, todoId }, text, images);
-        rememberSent(text, images);
-        // The new tab has no key yet, so only a draft, which is no longer one, is filed.
-        const terminalLabel = providerMeta(row.launch.agent).short;
-        if (draftId) recordMessage({ text, projectName: row.projectName, terminalId: "", terminalLabel, images, draftId });
-      } else if (mode === "move") {
-        deliverPromptDraft(row.terminalId, row.historyKey, text, images, { todoId, draftId });
-      } else {
-        const payload = await buildTerminalPayload(row.terminalId, text, images);
-        if (heldFromTab(row.projectName, row.terminalId)) return;
-        if (!sendToTerminal(row.projectName, row.terminalId, payload)) {
-          toast.error(
-            row.terminalId in useEndedTerminals.getState().ended
-              ? `${row.label} has ended. Restart it or close its tab.`
-              : `${row.label} isn't accepting input right now.`,
-          );
-          return;
-        }
-        // It was typed here, so ↑ still brings it back here — but it RAN over
-        // there, so durable history files it against that tab.
-        rememberSent(text, images);
-        recordMessage({
-          text,
-          projectName: row.projectName,
-          terminalId: row.historyKey,
-          terminalLabel: row.label,
-          images,
-          draftId,
-        });
-      }
-      const gone = takeTodo(sentId);
-      if (gone) todoWentTo(gone, row, mode);
-      finishSend(sentId, editor);
-      setSendTarget(null);
-      toast.success(sentToastText(row, mode), {
-        action: { label: "Open", onClick: () => openSentTarget(row) },
-      });
-    } catch (err) {
-      toast.error(`Couldn't reach ${row.label}: ${String(err)}`);
-    } finally {
-      sending.current.delete(sentId);
-      setSendingAway(false);
-    }
-  };
+  // "Send to another tab" and "Send in a fork". `target` is null while the tab
+  // picker is closed; it opens on the prompt, shown at its top, whose image count
+  // decides whether a tab on another Mac can take it at all. `busy` holds it open
+  // but inert while a send is in flight — a target's image upload is a round-trip
+  // that can still fail.
+  const elsewhere = useSendElsewhere({
+    projectName,
+    terminalId,
+    cwd,
+    hold: () => {
+      const editor = editorRef.current;
+      const id = activeId.current;
+      if (!editor || rewriting() || sending.current.has(id)) return null;
+      const text = serializeEditor(editor);
+      if (!text.trim()) return null;
+      const images = Object.fromEntries(presentImages(editor));
+      sending.current.set(id, text);
+      const todoId = tabs.current.find((t) => t.id === id)?.todoId;
+      return { id, text, images, draftId: draftOf(id), todoId: todoStillWaits(todoId) ? todoId : undefined };
+    },
+    letGo: (id) => sending.current.delete(id),
+    retire: ({ id }, to) => {
+      const gone = takeTodo(id);
+      if (gone && to) todoWentTo(gone, to.row, to.mode);
+      if (editorRef.current) finishSend(id, editorRef.current);
+    },
+    remember: rememberSent,
+    fork: onFork,
+  });
 
   // Rebuild the field from a recalled/saved message: a chip for each token with
   // a mapped path, plain text otherwise (a literally-typed "[Image #N]" with no
@@ -2167,9 +2195,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     const mode = argMatch ? "cmdArg" : "at";
     const frag = (argMatch ?? match)![1];
-    if (mode === "at" && frag === "") refreshMentionFiles();
+    if (mode === "at") readMentionsFor(frag);
     const items = mentionRows(mode, frag);
     mentionShown.current = { frag, group: null };
+    mentionAwaited.current = items.length === 0 && mode === "at" && frag.includes("/");
     if (items.length === 0) {
       setMentionOpen(false);
       return;
@@ -2189,7 +2218,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   };
 
   useEffect(() => {
-    if (!mentionOpen) return;
+    if (!mentionOpen) {
+      if (mentionAwaited.current && document.activeElement === editorRef.current) updateMentionMenu();
+      return;
+    }
     const { frag, group } = mentionShown.current;
     const next = refreshedMentions(mentionRows(mentionMode, frag), group, mentionItems[mentionIndex]);
     if (next.items.length === 0) return;
@@ -2312,20 +2344,20 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     }
     if (item.kind === "terminal-log") {
       const source = item.terminalId ?? terminalId;
-      const body = trimLogBody(captureInteractivePaneLog(source, MENTION_LOG_LINES));
-      injectLog(editor, item.label, body ? terminalChip(item.label, body, { terminalId: source, lines: MENTION_LOG_LINES }) : null);
+      injectLog(editor, item.label, terminalPick(item.label, source));
       return;
     }
-    if (item.kind === "diff" || item.kind === "commit" || item.kind === "pr" || item.kind === "issue") {
+    if (item.kind === "diff" || item.kind === "branch-diff" || item.kind === "commit" || item.kind === "pr" || item.kind === "issue") {
       loadPick(editor, (spot) => insertGitMention(editor, item, spot));
       return;
     }
-    rememberAsChip(referenceChip(item, slashCli));
+    const reference = referenceChip(item, slashCli);
+    rememberAsChip(reference);
     if (item.kind === "computer" || item.kind === "agent") {
       injectCaptured(editor, `${item.insert} `);
       return;
     }
-    const insert = mentionPath(item.insert, slashCli);
+    const insert = item.lines && reference ? reference.text.slice(1) : mentionPath(item.insert, slashCli);
     const project = projectChipLookup().get(`@${insert}`);
     if (project && (item.kind === "project" || item.kind === "duplicate")) {
       rememberAsChip({ text: `@${insert}`, spec: project });
@@ -2411,15 +2443,15 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     item: MentionItem,
     spot: ReturnType<typeof pickedSpot>,
   ): Promise<boolean> => {
-    let text = "";
+    let read: Awaited<ReturnType<typeof captureGit>> = { text: "", chip: null };
     try {
-      text = await captureGitMention(item, cwd);
+      read = await captureGit(item, cwd);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));
     }
     if (!editor.isConnected) return false;
-    rememberAsChip(gitChip(text));
-    return injectCaptured(editor, text, spot);
+    rememberAsChip(read.chip);
+    return injectCaptured(editor, read.text, spot);
   };
 
   // Drop captured output into the draft where the "@<frag>" was, as a labeled
@@ -2465,10 +2497,15 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // here; one that arrived while it was away may have taken its place, and the
   // rewrite then goes to the parked prompt. Ending takes the rewrite off the
   // store, so an answer lands only once.
-  const finishRewrite = (text?: string) => {
+  const finishRewrite = (answer?: string) => {
     const ended = endComposerRewrite(historyKey);
-    requestAnimationFrame(focusAtEnd);
+    const part = ended?.part;
+    const text = part && answer !== undefined ? withPart(part, answer) : answer;
     const editor = editorRef.current;
+    requestAnimationFrame(() => {
+      focusAtEnd();
+      if (part && editor) placeCaretAtSerializedOffset(editor, part.before.length + (answer ?? part.text).length);
+    });
     if (!ended || text === undefined || !editor) return;
     if (activeId.current === ended.promptId) {
       applyRewrite(editor, text, ended.images);
@@ -2490,11 +2527,16 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // field is locked and tab switching is blocked until the answer has landed
   // (see `rewriting`), so the text and image map snapshotted here stay
   // faithful to exactly what was sent.
-  const runAction = (action: ComposerAction, count = 1) => withPicks(() => rewriteWith(action, count));
-  const rewriteWith = (action: ComposerAction, count: number) => {
+  const runAction = (action: ComposerAction, count = 1) => {
+    const picked = refineSelection.part();
+    withPicks(() => rewriteWith(action, count, picked));
+  };
+  const rewriteWith = (action: ComposerAction, count: number, picked: PromptPart | null) => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
-    const value = serializeEditor(editor);
+    const whole = serializeEditor(editor);
+    const part = (picked && findPart(whole, picked)) ?? undefined;
+    const value = part?.text ?? whole;
     if (!value.trim()) return;
     startComposerRewrite(historyKey, {
       projectName,
@@ -2503,6 +2545,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       action,
       value,
       count,
+      part,
       terminalId,
       promptId: activeId.current,
       images: Object.fromEntries(imagePaths.current),
@@ -2524,10 +2567,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // Bracketed in undo steps — chip removal fires no input event, so without an
   // explicit step ⌘Z couldn't bring the deleted image back.
-  const deleteImageChip = (chip: HTMLElement) => {
-    commitUndo();
+  const dropImageChip = (chip: HTMLElement) => {
     imagePaths.current.delete(Number(chip.dataset.img));
     removeChip(chip);
+  };
+  const deleteImageChip = (chip: HTMLElement) => {
+    commitUndo();
+    dropImageChip(chip);
     syncState();
     commitUndo();
   };
@@ -2681,7 +2727,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         e.preventDefault();
         e.stopPropagation();
         const item = mentionItems[mentionIndex];
-        if (item) insertMention(item);
+        const folder = e.key === "Tab" ? folderStep(item) : null;
+        if (folder) replaceMentionFragmentWith(editor, `@${folder}`);
+        else if (item) insertMention(item);
         return;
       }
       if (e.key === "Escape") {
@@ -2778,7 +2826,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (inChat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
-      withPicks(() => void send(true));
+      withPrompt(() => void send(true));
       return;
     }
     // ⌥↵ opens Send later for the prompt, ⌥⇧↵ queues it for when the agent is
@@ -2787,14 +2835,18 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (e.key === "Enter" && e.altKey && !e.metaKey && !e.ctrlKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
+      if (scheduledEdit) {
+        sendLater.openForItem(scheduledEdit.item);
+        return;
+      }
       if (!canQueue) return;
-      withPicks(e.shiftKey ? () => void sendLater.sendWhenDone() : sendLater.openForPrompt);
+      withPrompt(e.shiftKey ? () => void sendLater.sendWhenDone() : sendLater.openForPrompt);
       return;
     }
     if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
-      withPicks(() => void send());
+      withPrompt(() => void send());
       return;
     }
     if (e.key === "Enter" && e.shiftKey && !isImeComposing(e)) {
@@ -2811,6 +2863,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       e.preventDefault();
       e.stopPropagation();
       if (askAnswer.target) askAnswer.cancel();
+      else if (askChoice.answers.length > 0) askChoice.cancel();
       else if (!inChat) onFocusTerminal();
       else if (openAgent) setOpenAgent(terminalId, null);
       else if (agentWorking && !e.repeat && !isImeComposing(e)) agentStop.stop();
@@ -2881,21 +2934,23 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (chip && mention) {
       e.preventDefault();
       dismissPreview();
-      const path = mention.spec.kind === "file" ? mention.spec.source?.path : undefined;
-      if (path) openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd });
+      const { path, line = 0, root = cwd } = mention.spec.source ?? {};
+      if (mention.spec.kind === "file" && path) openFileViewer({ absPath: joinAbs(root, path), line, col: 0, projectRoot: root });
       else openChipCard(chip);
       return;
     }
     if (chip) {
       e.preventDefault();
       const path = imagePaths.current.get(Number(chip.dataset.img));
-      if (!path) {
+      if (!path || chip.dataset.gone !== undefined) {
         selectChip(chip);
         return;
       }
       dismissPreview();
       if (isImagePath(path)) {
-        const all = [...presentImageTokens(e.currentTarget)].map((t) => imagePaths.current.get(t));
+        const lost = new Set(goneChips(e.currentTarget).map((c) => Number(c.dataset.img)));
+        const shown = [...presentImageTokens(e.currentTarget)].filter((t) => !lost.has(t));
+        const all = shown.map((t) => imagePaths.current.get(t));
         const paths = [...new Set(all.filter((p): p is string => !!p && isImagePath(p)))];
         setLightbox({ paths, start: paths.indexOf(path) });
       } else {
@@ -2939,7 +2994,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     const path = imagePaths.current.get(Number(chip.dataset.img));
     setPreview(
       path && isImagePath(path)
-        ? { kind: "image", path, rect: chip.getBoundingClientRect() }
+        ? { kind: "image", path, gone: chip.dataset.gone !== undefined, rect: chip.getBoundingClientRect() }
         : null,
     );
   };
@@ -2970,6 +3025,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         />
       )}
       <ComposerQueue historyKey={historyKey} label={targetLabel} />
+      {scheduledEdit && <ScheduledEditBar item={scheduledEdit.item} onCancel={scheduledEdit.cancel} />}
       {openAgent && !askAnswer.target && (
         <ComposerAgentBanner
           agent={openAgent}
@@ -2984,6 +3040,18 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           canSend={!blank}
           onApprove={approveAnswer}
           onCancel={askAnswer.cancel}
+        />
+      )}
+      {askChoice.answers.length > 0 && (
+        <ComposerAskChoice
+          agent={agent || "The agent"}
+          answers={askChoice.answers}
+          canSend={!blank}
+          onPick={(picked) => withPrompt(() => sendWith(picked))}
+          onCancel={() => {
+            askChoice.cancel();
+            editorRef.current?.focus();
+          }}
         />
       )}
       <div
@@ -3099,7 +3167,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           </div>
         )}
         <ComposerTodoStrip todoId={todoHere} projectName={projectName} terminalId={terminalId} onDetach={detachTodo} />
-        <SendLaterStrip historyKey={historyKey} />
+        <SendLaterStrip historyKey={historyKey} editing={scheduledEdit?.item.id} />
         <ComposerToolbar
           boxRef={containerRef}
           editorRef={editorRef}
@@ -3111,6 +3179,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             onSend: sendFromHistory,
           }}
           onNewInput={addTab}
+          onAttach={guest ? null : () => void attachFiles()}
           actions={
             showActions
               ? {
@@ -3120,6 +3189,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
                   canRun: !disabled,
                   cliLabel: ai.cliLabel,
                   onRun: runAction,
+                  selection: refineSelection,
                   onManage: () => setActionsModalOpen(true),
                 }
               : null
@@ -3161,32 +3231,40 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             // An agent not started yet starts with nothing typed too.
             disabled: disabled && !launching,
             busy: busy || heldPrompts.includes(activeTabId) || savingImages,
-            label: launch?.label,
-            onSend: () => withPicks(() => void send()),
+            label: scheduledEdit ? "Save" : launch?.label,
+            scheduled: scheduledEdit
+              ? {
+                  onSendNow: () => withPrompt(scheduledEdit.sendNow),
+                  onNewTime: () => sendLater.openForItem(scheduledEdit.item),
+                }
+              : undefined,
+            onSend: () => withPrompt(() => void send()),
             onSaveDraft: () => withPicks(() => void saveCurrentDraft()),
-            onSendInPlace: inChat ? () => withPicks(() => void send(true)) : undefined,
+            onSendInPlace: inChat ? () => withPrompt(() => void send(true)) : undefined,
             // A video or an image is asked of this tab's agent, not kept for later.
             saveTodo: !prompting || answer.kind
               ? undefined
               : { run: () => withPicks(() => void saveAsTodo()), hint: `For later, in ${todoProjectLabel}'s to-dos` },
             sendWhenDone: canQueue
-              ? { run: () => withPicks(() => void sendLater.sendWhenDone()), hint: sendLater.whenDoneHint }
+              ? { run: () => withPrompt(() => void sendLater.sendWhenDone()), hint: sendLater.whenDoneHint }
               : undefined,
-            onSendLater: canQueue ? () => withPicks(sendLater.openForPrompt) : undefined,
+            onSendLater: canQueue ? () => withPrompt(sendLater.openForPrompt) : undefined,
             // A video or an image is asked of this tab's agent and
             // made once: it isn't handed to another tab or run in copies.
             onSendElsewhere: !prompting || answer.kind
               ? undefined
               : () =>
-                  withPicks(() => {
+                  withPrompt(() => {
                     const editor = editorRef.current;
-                    setSendTarget({
+                    elsewhere.open({
                       text: editor ? serializeEditor(editor) : "",
                       imageCount: editor ? presentImageTokens(editor).size : 0,
                     });
                   }),
+            onSendInFork:
+              !prompting || answer.kind || !canFork ? undefined : () => withPrompt(() => void elsewhere.toFork()),
             onRunInDuplicates:
-              !prompting || answer.kind || !onRunInDuplicates ? undefined : (count) => withPicks(() => runInDuplicates(count)),
+              !prompting || answer.kind || !onRunInDuplicates ? undefined : (count) => withPrompt(() => void runInDuplicates(count)),
             answer: answer.kind,
             quality: answer.quality,
             subjects: videoIdle ? { items: videoSubjects, onPick: (s) => void sendVideoSubject(s) } : undefined,
@@ -3198,14 +3276,15 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       </div>
       </div>
       <SendToTerminalModal
-        open={sendTarget !== null}
-        onClose={() => setSendTarget(null)}
+        open={elsewhere.target !== null}
+        onClose={elsewhere.close}
         sourceProject={projectName}
         sourceTerminalId={terminalId}
-        prompt={sendTarget ?? NO_PROMPT}
+        prompt={elsewhere.target ?? NO_PROMPT}
         sourceAgent={agentName}
-        busy={sendingAway}
-        onPick={(row, mode) => void sendToAnotherTab(row, mode)}
+        busy={elsewhere.busy}
+        onPick={(row, mode) => void elsewhere.toTab(row, mode)}
+        onPickSeveral={(rows) => void elsewhere.toTabs(rows)}
       />
       {sendLater.picker && (
         <SendLaterPopover
@@ -3220,7 +3299,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         />
       )}
       {preview?.kind === "image" && (
-        <ImagePreviewPopover path={preview.path} anchor={preview.rect} slug={peerSlug} />
+        <ImagePreviewPopover path={preview.path} anchor={preview.rect} slug={peerSlug} gone={preview.gone} />
       )}
       {preview?.kind === "memory" && (
         <MemoryPreviewPopover session={memorySessionById.get(preview.id)} anchor={preview.rect} />
@@ -3270,6 +3349,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           anchorRect={mentionRect}
           onSelect={insertMention}
           onHoverIndex={setMentionIndex}
+          hint={
+            mentionMode === "at" && !mentionItems.some((it) => it.children) && mentionItems.some((it) => folderStep(it))
+              ? `${enterHint()} mention · ${tabHint()} open folder`
+              : undefined
+          }
           footer={mentionMode === "cmdArg" ? "Type a new name or leave blank to create a new memory" : undefined}
           projectName={projectName}
         />

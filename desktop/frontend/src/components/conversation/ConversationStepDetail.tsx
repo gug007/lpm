@@ -15,7 +15,7 @@ const fromEnd = (item: ToolItem, part: Part) =>
 // when it opened by itself: it's read once the reader isn't just passing by.
 export function ConversationStepDetail({ item, calm = false }: { item: ToolItem; calm?: boolean }) {
   const { openFile } = useConversationScope();
-  const { parts: read, error } = useStepParts(item, calm);
+  const { parts: read, error, rest } = useStepParts(item, calm);
   // A subagent started to work on its own reports after its call is over.
   const report = item.agent?.report;
   const parts =
@@ -48,6 +48,7 @@ export function ConversationStepDetail({ item, calm = false }: { item: ToolItem;
             path={item.path}
             commentable={i === change}
             tail={fromEnd(item, part)}
+            rest={rest(i)}
           />
         ))
       )}

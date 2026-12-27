@@ -107,18 +107,39 @@ sealed interface WireConversation {
             put("reqId", reqId)
         }
 
+    /** With [whole], all of parts too long to come whole otherwise. */
     fun conversationDetail(
         id: String,
         project: String,
         item: String,
         reqId: String,
-        agent: String? = null
+        agent: String? = null,
+        whole: Boolean = false
     ): String = frame("conversationDetail") {
         put("id", id)
         put("project", project)
         put("item", item)
         put("reqId", reqId)
         agent?.let { put("agent", it) }
+        if (whole) put("whole", true)
+    }
+
+    /**
+     * Takes back the message at [at] of those a Claude tab has waiting from here, [queued]
+     * oldest first. Only for a Mac whose `features` has "takeBack".
+     */
+    fun takeBack(
+        project: String,
+        terminalId: String,
+        queued: List<String>,
+        at: Int,
+        reqId: String
+    ): String = frame("takeBack") {
+        put("project", project)
+        put("terminalId", terminalId)
+        putStrings("queued", queued)
+        put("at", at)
+        put("reqId", reqId)
     }
 
     /** An image attached to a prompt, from a Mac with "conversationImages". */
@@ -161,6 +182,26 @@ sealed interface WireConversation {
             put("terminalId", terminalId)
             put("checkpoint", checkpoint)
             put("whole", whole)
+            put("reqId", reqId)
+        }
+
+    /**
+     * What undoing only what the turn from [checkpoint] did to the file at [path] would do.
+     * Only for a Mac whose `features` has "undoFile", as is [undoFile].
+     */
+    fun undoFilePlan(terminalId: String, checkpoint: String, path: String, reqId: String): String =
+        frame("undoFilePlan") {
+            put("terminalId", terminalId)
+            put("checkpoint", checkpoint)
+            put("path", path)
+            put("reqId", reqId)
+        }
+
+    fun undoFile(terminalId: String, checkpoint: String, path: String, reqId: String): String =
+        frame("undoFile") {
+            put("terminalId", terminalId)
+            put("checkpoint", checkpoint)
+            put("path", path)
             put("reqId", reqId)
         }
 

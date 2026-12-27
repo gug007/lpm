@@ -27,7 +27,6 @@ interface ZoneViewProps {
   display: ZoneDisplay;
   layers: ZoneLayerView[];
   projectName: string;
-  disabled: boolean;
   onRun: (action: ActionInfo) => void;
   onActionContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;
@@ -38,7 +37,6 @@ export function ZoneView({
   display,
   layers,
   projectName,
-  disabled,
   onRun,
   onActionContextMenu,
   onZoneContextMenu,
@@ -84,7 +82,6 @@ export function ZoneView({
     <ActionView
       action={action}
       size={zoneButtonSize(display)}
-      disabled={disabled}
       onRun={onRun}
       onContextMenu={onActionContextMenu}
       scope={projectName}

@@ -16,6 +16,7 @@ import { ancestorsOf } from "./treeModel";
 import type { FileView, FileViewOption } from "./useFileView";
 import { DiffStackControls } from "../review/DiffStackControls";
 import { ViewedToggle } from "../review/ViewedToggle";
+import { WhitespaceToggle } from "../review/WhitespaceToggle";
 import { WrapToggle } from "../review/WrapToggle";
 import type { ViewedFiles } from "./useViewedFiles";
 
@@ -213,6 +214,7 @@ export function FilesHeader({
           />
         )
       )}
+      {!allChanges && path && view === "diff" && <WhitespaceToggle />}
       {!allChanges && fileWrap.set && <WrapToggle on={fileWrap.on} onChange={fileWrap.set} />}
       {readOnly && path && !allChanges && (
         <span

@@ -24,7 +24,12 @@ struct HistoryNoMatches: View {
     let onShowAll: () -> Void
 
     private var hint: String {
-        inProject && elsewhere?.count != 0 ? "Nothing in this project matches “\(search)”."
+        let here = inProject && elsewhere?.count != 0
+        if HistorySearch.terms(search).count > 1 {
+            return here ? "Nothing in this project has all of these words."
+                : "Nothing has all of these words. Try fewer of them."
+        }
+        return here ? "Nothing in this project matches “\(search)”."
             : "Nothing matches “\(search)”. Try a different search."
     }
 

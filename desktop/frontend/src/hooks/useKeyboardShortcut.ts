@@ -9,6 +9,11 @@ export interface KeyboardShortcut {
   /** The `KeyboardEvent.key` value to match (case-insensitive, e.g. "b", "Escape", "="). */
   key: string;
   /**
+   * The key's place on the keyboard (`KeyboardEvent.code`), for a chord off
+   * macOS whose Shift turns the key into another character: Ctrl+Shift+. types ">".
+   */
+  code?: string;
+  /**
    * Require ⌘. On macOS Ctrl also counts; elsewhere the chord matches its
    * physical form only (keys.ts toPhysical: ⌘T is Ctrl+Shift+T, never Ctrl+T).
    */
@@ -68,7 +73,7 @@ function matchesPhysical(event: KeyEventLike, shortcut: KeyboardShortcut): boole
   // on the T key is still Ctrl+Shift+T).
   const pressed =
     chord && isAsciiLetter(shortcut.key) ? chordLetter(event) : event.key.toLowerCase();
-  if (pressed !== shortcut.key.toLowerCase()) return false;
+  if (pressed !== shortcut.key.toLowerCase() && (!shortcut.code || event.code !== shortcut.code)) return false;
   if (chord && isAltGraphChar(event)) return false;
   if (shortcut.meta === undefined) return optionalModsMatch(event, shortcut);
   if (event.metaKey || event.ctrlKey !== shortcut.meta) return false;

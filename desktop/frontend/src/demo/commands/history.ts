@@ -1,6 +1,8 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import type { SeedChange } from "../seed/types";
+import { commitMatches } from "../../historySearch";
+import { relativeAgo } from "../../relativeTime";
 import { ICON_AFTER } from "../seed/sample/pictures";
 import { diff, isPicture } from "./changeText";
 import { projectAt, type Project } from "./state";
@@ -238,6 +240,20 @@ export const historyCommands: CommandMap = {
     const page = commitsOf(p).slice(from, from + (Number(limit) || 100));
     return { commits: page, hasMore: false };
   },
+  git_history_search: ({ cwd, query }) => {
+    const p = projectAt(String(cwd));
+    if (!p) return { commits: [], hasMore: false };
+    const typed = String(query);
+    const named = (c: SampleCommit) => c.files.some((f) => f.path.toLowerCase().includes(typed.trim().toLowerCase()));
+    return { commits: commitsOf(p).filter((c, i) => commitMatches(c, typed) || named(SAMPLES[i])), hasMore: false };
+  },
+  git_log_branch: ({ cwd, base }) => {
+    const p = projectAt(String(cwd));
+    if (!p || p.git.branch === String(base)) return [];
+    return commitsOf(p)
+      .slice(0, 3)
+      .map(({ short, subject, time }) => ({ hash: short, subject, date: relativeAgo(time) }));
+  },
   git_undo_commit: ({ cwd, hash }) => {
     const p = projectAt(String(cwd));
     const top = p ? commitsOf(p)[0] : undefined;
@@ -270,6 +286,10 @@ export const historyCommands: CommandMap = {
   git_changed_files_ref: ({ cwd }) => {
     const p = projectAt(String(cwd));
     return p ? [...branchFiles(p)].map(([path, f]) => ({ path, status: STATUS_LABEL[f.status], staged: false })) : [];
+  },
+  git_diff_branch: ({ cwd }) => {
+    const p = projectAt(String(cwd));
+    return p ? [...branchFiles(p)].map(([path, f]) => patch({ path, ...f })).join("\n") : "";
   },
   git_file_diff_ref: ({ cwd, path }) => branchFileDiffs(cwd, [String(path)])[String(path)],
   git_commit_files: ({ cwd, hash }) =>

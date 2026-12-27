@@ -41,7 +41,7 @@ internal fun ConversationRowView(
 
         is ConversationRow.Plan -> ConversationPlanCard(row.todos, modifier)
 
-        is ConversationRow.Proposal -> ConversationProposalCard(row, live, modifier)
+        is ConversationRow.Proposal -> ConversationProposalCard(row, live, actions, modifier)
 
         is ConversationRow.Work -> ConversationWorkRow(row.id, row.work, live, actions, modifier)
 
@@ -112,7 +112,8 @@ internal fun ConversationRowView(
                 actions,
                 modifier,
                 meter,
-                resumed = row.item.resumed
+                resumed = row.item.resumed,
+                at = row.item.at
             )
 
             is Kind.Tool -> ConversationStepsCard(

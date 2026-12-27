@@ -1,7 +1,7 @@
 import type { Terminal } from "@xterm/xterm";
 import { interactiveSessions } from "../components/InteractivePane";
 import { screenLines } from "../components/terminal/consoleActions";
-import { agentInput } from "./rewindScreen";
+import { agentInput, agentInputText } from "./rewindScreen";
 import { typedLines } from "./typedLines";
 
 const POLL_MS = 60;
@@ -12,6 +12,12 @@ export const screenRows = (terminalId: string): string[] => shown(terminalId, (t
 /** What's typed in Claude's input box, null when it's empty: the suggestion
  *  Claude shows faint in an empty box doesn't count. */
 export const heldInput = (terminalId: string): string | null => agentInput(shown(terminalId, typedLines));
+
+/** All of it, wrapped as it's drawn, "" when the box is empty. */
+export const heldInputText = (terminalId: string): string => agentInputText(shown(terminalId, typedLines));
+
+/** Whether a message is still being typed into the agent. */
+export const isDelivering = (terminalId: string): boolean => interactiveSessions.get(terminalId)?.delivering ?? false;
 
 function shown(terminalId: string, read: (term: Terminal, from: number, to: number) => string[]): string[] {
   const term = interactiveSessions.get(terminalId)?.term;

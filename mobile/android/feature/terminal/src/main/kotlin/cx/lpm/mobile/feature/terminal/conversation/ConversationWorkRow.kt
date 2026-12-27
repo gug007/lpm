@@ -61,7 +61,7 @@ private const val LARGE_TEXT_LINES = 4
  * a plain one, as steps are. Steps still failed are counted on it, so a failure never folds
  * into a clean-looking turn: quietly where the agent got past them, as most are part of how
  * it works, and in red where nothing worked after. Steps of a turn still going have no time
- * to say; theirs says the lines their [edits] came to.
+ * to say; theirs says the lines their [edits] came to, and that one [waits] for approval.
  */
 @Composable
 internal fun ConversationWorkRow(
@@ -70,7 +70,8 @@ internal fun ConversationWorkRow(
     live: Boolean,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    edits: ConversationEditsSum? = null
+    edits: ConversationEditsSum? = null,
+    waits: Boolean = false
 ) {
     val colors = LpmTheme.colors
     val detailed = detailedChat()
@@ -88,6 +89,7 @@ internal fun ConversationWorkRow(
     val changes = edits?.let {
         stringResource(R.string.conversation_changes, "${it.added}", "${it.removed}")
     }
+    val waiting = if (waits) stringResource(MarkTone.Waiting.word) else null
     val parts = work.parts
     val state = stringResource(
         if (expanded) R.string.conversation_expanded else R.string.conversation_collapsed
@@ -100,6 +102,7 @@ internal fun ConversationWorkRow(
                 }
                 .clearAndSetSemantics {
                     val said = buildList {
+                        add(waiting)
                         add(worked)
                         for (part in parts) {
                             add(part.text)
@@ -120,7 +123,11 @@ internal fun ConversationWorkRow(
             val failed = work.failures.failedLabel
             val fixed = work.failures.fixedLabel
             ConversationMark(
-                if (work.allFailed) MarkTone.Failed else MarkTone.Done,
+                when {
+                    waits -> MarkTone.Waiting
+                    work.allFailed -> MarkTone.Failed
+                    else -> MarkTone.Done
+                },
                 plain = true
             )
             // Parts are set apart by an em space, and kept whole with no-break spaces, so
@@ -131,6 +138,7 @@ internal fun ConversationWorkRow(
                         if (length > 0) append("\u2003")
                         withStyle(SpanStyle(color = color)) { words() }
                     }
+                    if (waiting != null) piece(colors.orange) { append(waiting) }
                     if (worked != null) piece(colors.secondaryLabel) { append(worked) }
                     parts.forEach { part ->
                         piece(colors.tertiaryLabel) {

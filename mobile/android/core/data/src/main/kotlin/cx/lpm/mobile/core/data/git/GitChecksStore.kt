@@ -42,7 +42,15 @@ data class GitChecksState(
     /** Keep fixing until green, by project: running, or how it lately ended. */
     val loops: Map<String, CiFixLoop> = emptyMap(),
     val loopErrors: Map<String, String> = emptyMap()
-)
+) {
+    /** The checked-out branch's open pull request, not the one of the branch before it. */
+    fun branchPr(project: String, branch: String?): GitChecks.PullRequest? =
+        results[project]?.takeIf { it.branch.isEmpty() || it.branch == branch }?.pr
+
+    /** Ready for a pull request, as far as the Mac has said. */
+    fun readyForPr(project: String, snapshot: GitSnapshot?): Boolean = snapshot != null &&
+        GitNextStep.readyForPr(results[project], project in answered, snapshot)
+}
 
 /**
  * CI on each project's branch (iOS `GitChecksStore`): what the Mac last said about
@@ -93,6 +101,9 @@ class GitChecksStore(private val session: MacSession) : SessionStore {
         val s = state.value
         return GitNextStep.afterPush(s.results[project], project in s.answered, snapshot)
     }
+
+    /** Another branch is checked out: what the Mac said was about the last one. */
+    fun forgetAnswer(project: String) = mutable.update { it.copy(answered = it.answered - project) }
 
     fun load(project: String) {
         if (!available) return

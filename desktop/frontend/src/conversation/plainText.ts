@@ -17,6 +17,31 @@ export function plainText(markdown: string): string {
     .trim();
 }
 
+const NO_WORDS = /^\s*(?:#{1,6}\s|\||[-=*_]{3,}\s*$|<)/;
+const SENTENCE_END = /[.!?](?=\s+[^\s\p{Ll}])/u;
+
+/** The first thing a report says, on one line: past its headings and any line
+ *  that only leads up to what comes next, up to its first full stop. */
+export function firstSentence(markdown: string): string {
+  const lines = markdown
+    .replace(/```[\s\S]*?(?:```|$)/g, "\n\n")
+    .split(/\n/)
+    .map((line) => (NO_WORDS.test(line) ? "" : line));
+  let lead = "";
+  for (let i = 0; i < lines.length; i++) {
+    if (!plainText(lines[i])) continue;
+    // A paragraph goes on over the lines it was broken at; a list item is its own.
+    let said = lines[i];
+    while (lines[i + 1]?.trim() && !/^\s*(?:[-*+]|\d+[.)])\s/.test(lines[i + 1])) said += ` ${lines[++i]}`;
+    const words = plainText(said);
+    const end = SENTENCE_END.exec(words);
+    const sentence = end ? words.slice(0, end.index + 1) : words;
+    if (!sentence.endsWith(":")) return sentence.replace(/([^.])\.$/, "$1");
+    lead ||= sentence;
+  }
+  return lead;
+}
+
 const LABEL_CHARS = 40;
 
 // An entry in a few words: a prompt or answer's start, a step's line.

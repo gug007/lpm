@@ -3,7 +3,8 @@ import { main } from "../../bridge/models";
 import { relativeTime } from "../relativeTime";
 import type { BranchWeb } from "../branchWeb";
 import { BranchActionButton } from "./BranchActionButton";
-import { BranchWebPill } from "./BranchWebPill";
+import { BranchPageButton } from "./BranchPageButton";
+import { BranchPrPill } from "./BranchPrPill";
 import { branchKeyLabel } from "./branchKeys";
 import { RemoteBadge } from "./branchUtils";
 import { BranchIcon, CloudBranchIcon, CloudOffIcon, CopyIcon, PencilIcon, TrashIcon } from "./icons";
@@ -129,7 +130,7 @@ export function BranchRow({
                 active ? "opacity-100" : "opacity-0"
               }`}
             >
-              {web && <BranchWebPill web={web} />}
+              {web && <BranchPageButton web={web} />}
               <BranchActionButton
                 title={copied ? "Copied" : `Copy branch name (${branchKeyLabel("copy")})`}
                 onClick={onCopy}
@@ -166,6 +167,7 @@ export function BranchRow({
                 </BranchActionButton>
               )}
             </div>
+            {web?.pr && <BranchPrPill pr={web.pr} kind={web.kind} />}
             {age && <span className="text-[11px] tabular-nums text-[var(--text-muted)]">{age}</span>}
           </div>
         </>

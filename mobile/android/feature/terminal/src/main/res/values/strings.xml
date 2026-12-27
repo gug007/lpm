@@ -27,8 +27,6 @@
     <string name="terminal_limit_switch_to">Switch to %1$s</string>
     <string name="terminal_limit_switching">Switching model…</string>
     <string name="terminal_limit_continue_when">Continue %1$s</string>
-    <string name="terminal_limit_continues_when">Continues %1$s</string>
-    <string name="terminal_limit_cancel">Cancel</string>
     <string name="terminal_limit_dismiss">Dismiss</string>
 
     <string name="terminal_last_answer">Last answer</string>
@@ -49,6 +47,14 @@
     <string name="conversation_show_more">Show More</string>
     <string name="conversation_show_less">Show Less</string>
     <string name="conversation_show_all_lines">Show All %1$s Lines</string>
+    <plurals name="conversation_show_earlier_lines">
+        <item quantity="one">Show %d Earlier Line</item>
+        <item quantity="other">Show %d Earlier Lines</item>
+    </plurals>
+    <plurals name="conversation_show_later_lines">
+        <item quantity="one">Show %d More Line</item>
+        <item quantity="other">Show %d More Lines</item>
+    </plurals>
     <string name="conversation_show_terminal">Show Terminal</string>
     <string name="conversation_ask_asking">%1$s is asking</string>
     <string name="conversation_ask_needs_you">%1$s needs you</string>
@@ -76,6 +82,11 @@
     <string name="conversation_ask_answer_terminal">Answer in Terminal</string>
     <string name="conversation_collapse_all">Collapse All</string>
     <string name="conversation_pinned_prompt">Back to the prompt: %1$s</string>
+    <string name="conversation_list_prompts">List Your Prompts</string>
+    <string name="conversation_prompts">Your Prompts</string>
+    <string name="conversation_filter_prompts">Filter Prompts</string>
+    <string name="conversation_no_prompt_matches">No prompt here matches.</string>
+    <string name="conversation_prompt_video">Video</string>
     <string name="conversation_previous_prompt">Previous Prompt</string>
     <string name="conversation_next_prompt">Next Prompt</string>
     <string name="conversation_open_diff">Open Diff</string>
@@ -122,6 +133,14 @@
     <string name="conversation_edit_loading">Loading…</string>
     <string name="conversation_edit_failed">Couldn\'t read this edit.</string>
     <string name="conversation_edit_no_diff">This edit has no diff to show.</string>
+    <string name="conversation_load_all">Load All</string>
+    <string name="conversation_load_failed">Couldn\'t load the rest</string>
+    <string name="conversation_load_failed_detail">Try again in a moment.</string>
+    <string name="conversation_part_copy_failed">Copy failed</string>
+    <string name="conversation_part_copy_failed_detail">Couldn\'t read the rest of it. Try again in a moment.</string>
+    <string name="conversation_wrap">Wrap</string>
+    <string name="conversation_took">took %1$s</string>
+    <string name="conversation_working_turn">"turn "</string>
     <string name="conversation_open_named_file">Open %1$s</string>
     <string name="conversation_new_file">New</string>
     <string name="conversation_request_failed">The request failed and the turn stopped</string>
@@ -243,8 +262,13 @@
     <string name="conversation_compacted">Context compacted.</string>
     <string name="conversation_compacted_detail">The agent now works from a summary of everything above.</string>
     <string name="conversation_worked_untimed">Worked</string>
+    <string name="conversation_limited_stopped">%1$s stopped before it was done.</string>
     <string name="conversation_plan">Plan</string>
     <string name="conversation_plan_done" tools:ignore="PluralsCandidate">%1$d of %2$d done</string>
+    <string name="conversation_plan_done_short" tools:ignore="PluralsCandidate">%1$d done</string>
+    <string name="conversation_plan_after" tools:ignore="PluralsCandidate">%1$d more after these · Show All %2$d</string>
+    <string name="conversation_plan_more" tools:ignore="PluralsCandidate">%1$d more · Show All %2$d</string>
+    <string name="conversation_plan_all" tools:ignore="PluralsCandidate">Show All %1$d</string>
     <string name="conversation_plan_spoken" tools:ignore="PluralsCandidate">Plan, %1$d of %2$d done</string>
     <string name="conversation_todo_done">Done</string>
     <string name="conversation_todo_active">In progress</string>
@@ -253,6 +277,7 @@
     <string name="conversation_agent_kind">%1$s agent</string>
     <string name="conversation_workflow">Workflow</string>
     <string name="conversation_mark_running">Running</string>
+    <string name="conversation_mark_waiting">Waiting for approval</string>
     <string name="conversation_mark_done">Done</string>
     <string name="conversation_mark_failed">Failed</string>
     <string name="conversation_mark_retried">Retried</string>
@@ -501,6 +526,11 @@
     <!-- An answer to the agent's question, written in the message box -->
     <string name="composer_ask_approve">Approve with this feedback</string>
     <string name="composer_ask_put_away">Don\'t answer here</string>
+    <string name="composer_choice">%1$s waits for a yes or no</string>
+    <string name="composer_choice_about">Your message goes with the answer</string>
+    <string name="composer_choice_put_away">Don\'t send it now</string>
+    <string name="composer_choice_yes">Send with Yes</string>
+    <string name="composer_choice_no">Send with No</string>
     <string name="composer_ask_changed">The question changed on screen. Look at it again.</string>
     <string name="composer_ask_failed">Couldn\'t answer: %1$s</string>
     <string name="composer_answer_question_first">Answer the question first</string>
@@ -586,6 +616,8 @@
     <string name="history_no_matches">No matching messages</string>
     <string name="history_no_matches_here">Nothing in this project matches “%1$s”.</string>
     <string name="history_no_matches_anywhere">Nothing matches “%1$s”. Try a different search.</string>
+    <string name="history_no_words_here">Nothing in this project has all of these words.</string>
+    <string name="history_no_words_anywhere">Nothing has all of these words. Try fewer of them.</string>
     <string name="history_elsewhere_one">Show 1 match in another project</string>
     <string name="history_elsewhere">Show %1$s matches in other projects</string>
     <string name="history_deleted">Message deleted</string>
@@ -608,6 +640,10 @@
     <string name="history_favorite">Favorite</string>
     <string name="history_unfavorite">Unfavorite</string>
     <string name="history_delete">Delete</string>
+    <string name="history_copy">Copy</string>
+    <string name="history_rename">Rename</string>
+    <string name="history_rename_folder">Rename folder</string>
+    <string name="history_sends">sent %1$s times</string>
     <string name="history_delete_folder">Delete folder</string>
     <string name="history_draft">Draft</string>
     <string name="history_empty_text">(empty)</string>
@@ -652,7 +688,26 @@
     <string name="undo_turn_rewind_confirm">Rewind files</string>
     <string name="undo_turn_before">before “%1$s”</string>
     <string name="undo_turn_before_this">before this turn</string>
-    <string name="undo_turn_text">Files go back to how they were %1$s. lpm keeps a copy, so you can bring it back.</string>
+    <plurals name="undo_turn_text">
+        <item quantity="one">%1$d file goes back to how it was %2$s. lpm keeps a copy, so you can bring it back.</item>
+        <item quantity="other">%1$d files go back to how they were %2$s. lpm keeps a copy, so you can bring it back.</item>
+    </plurals>
+    <string name="undo_file">Undo %1$s</string>
+    <string name="undo_file_title">Undo this file?</string>
+    <string name="undo_file_confirm">Undo file</string>
+    <string name="undo_file_text">%1$s goes back to how it was %2$s. The turn\'s other files stay as they are. lpm keeps a copy, so you can bring it back.</string>
+    <string name="undo_file_created">%1$s wasn\'t there %2$s, so it\'s deleted. lpm keeps a copy, so you can bring it back.</string>
+    <string name="undo_file_undoing">Undoing %1$s…</string>
+    <string name="undo_file_undone">%1$s undone</string>
+    <string name="undo_file_failed">Couldn\'t undo %1$s</string>
+    <string name="undo_file_tell_text">I undid the changes to %1$s from the turn starting “%2$s”.</string>
+    <string name="undo_files_undone">Undone</string>
+    <string name="undo_files_deleted">Deleted</string>
+    <string name="undo_files_restored">Restored</string>
+    <plurals name="undo_files_more">
+        <item quantity="one">and %d more file</item>
+        <item quantity="other">and %d more files</item>
+    </plurals>
     <string name="undo_turn_rewind_text">Files this turn changed were changed again since, so it can\'t be undone alone. Every file goes back to how it was %1$s. lpm keeps a copy, so you can bring it back.</string>
     <plurals name="undo_turn_later">
         <item quantity="one">%d later turn changed files too. Its changes go as well.</item>

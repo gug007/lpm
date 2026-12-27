@@ -110,10 +110,10 @@ class ConversationGroupsUiTest {
         compose.onNodeWithContentDescription("Copy Path").assertExists()
         compose.onNodeWithText("Open File").assertDoesNotExist()
         compose.onNodeWithText("/p/src/a.ts").assertDoesNotExist()
-        compose.onNodeWithText("+ D").assertExists()
-        compose.onNodeWithText("  a").assertDoesNotExist()
+        compose.onNodeWithText("D").assertExists()
+        compose.onNodeWithText("a").assertDoesNotExist()
         compose.onAllNodesWithText("⋯ 2 unchanged lines")[0].performClick()
-        compose.onNodeWithText("  a").assertExists()
+        compose.onNodeWithText("a").assertExists()
         assertEquals(listOf("detail e", "open /p/src/a.ts"), events)
     }
 

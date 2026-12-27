@@ -59,6 +59,26 @@ final class MarkdownTableTests: XCTestCase {
         XCTAssertEqual(MarkdownText.plainText("| a | b |\n|---|---|\n| 1 | 2 |"), "a\tb\n1\t2")
     }
 
+    private func table(_ markdown: String) throws -> MarkdownTable {
+        try XCTUnwrap(MarkdownBlock.parse(markdown).lazy.compactMap { block -> MarkdownTable? in
+            guard case .table(let table) = block.kind else { return nil }
+            return table
+        }.first)
+    }
+
+    /// The desktop's conversation/tableCopy.test.ts.
+    func testCopiesTheMarkdownItWasWrittenAs() throws {
+        let written = "| Page | Visits |\n|---|--:|\n| `/docs` | **18,420** |"
+        XCTAssertEqual(try table("Four pages:\n\n\(written)\n\nDone.").markdown, written)
+        XCTAssertEqual(try table("- Pages\n\n  | A | B |\n  |---|---|\n    | 1 | 2 |  ").markdown,
+                       "| A | B |\n|---|---|\n| 1 | 2 |")
+    }
+
+    func testCopiesOneValueACellForASpreadsheet() throws {
+        XCTAssertEqual(try table("| Page | Share |\n|---|---|\n| `a < b` | **31%** |").html,
+                       "<table><tr><th>Page</th><th>Share</th></tr><tr><td>a &lt; b</td><td>31%</td></tr></table>")
+    }
+
     @MainActor
     func testALongCellWrapsAndItsRowGrowsToHoldIt() throws {
         let short = try tableHeight("01 Fits its content")

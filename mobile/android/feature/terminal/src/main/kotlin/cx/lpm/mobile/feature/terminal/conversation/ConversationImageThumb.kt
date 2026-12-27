@@ -10,11 +10,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -42,13 +39,14 @@ private const val FULL_PIXELS = 4096
 
 /**
  * An image attached to a prompt, small in its bubble, whole and in its own shape,
- * fetched from the Mac as it shows; tapped, it opens full size.
+ * fetched from the Mac as it shows; tapped, it opens full size ([onOpen]).
  */
 @Composable
 internal fun ConversationImageThumb(
     state: ConversationImage?,
     index: Int,
     onLoad: () -> Unit,
+    onOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val load by rememberUpdatedState(onLoad)
@@ -64,7 +62,6 @@ internal fun ConversationImageThumb(
             )
         }
     }
-    var opened by remember { mutableStateOf(false) }
     val label = stringResource(R.string.conversation_image, index + 1)
     val shown = thumb?.getOrNull()
     val frame = thumbFrame(shown?.bitmap?.width ?: 0, shown?.bitmap?.height ?: 0)
@@ -73,7 +70,7 @@ internal fun ConversationImageThumb(
             .size(frame)
             .clip(RoundedCornerShape(10.dp))
             .background(LpmTheme.colors.label.copy(alpha = 0.08f))
-            .clickableNoIndication({ if (shown != null) opened = true })
+            .clickableNoIndication({ if (shown != null) onOpen() })
             .clearAndSetSemantics { contentDescription = label },
         contentAlignment = Alignment.Center
     ) {
@@ -89,9 +86,6 @@ internal fun ConversationImageThumb(
 
             else -> ActivityIndicator(size = ActivityIndicatorSize.Small)
         }
-    }
-    if (opened && bytes != null) {
-        ConversationImageViewer(bytes = bytes, onDismiss = { opened = false })
     }
 }
 

@@ -44,6 +44,34 @@ describe("undoing a demo agent's turn", () => {
     expect(promptOf("undo-session")?.checkpoint).toBe(checkpoint);
   });
 
+  it("puts one file back alone, marked on the prompt, and leaves the turn the rest", () => {
+    const p = addProject(projectFromFolder("undo-one", "/demo/undo-one"));
+    p.files = { "src/a.ts": "a2", "src/b.ts": "b2" };
+    p.git.changes = [
+      { path: "src/a.ts", status: "modified", original: "a1", modified: "a2" },
+      { path: "src/b.ts", status: "modified", original: "b1", modified: "b2" },
+    ];
+    noteTerminalSession("one-term", "one-session");
+    recordPrompt("one-session", "Fix both");
+    recordStep("one-session", { ...edit("src/a.ts"), result: "+2 -1" });
+    recordStep("one-session", edit("src/b.ts"));
+    const checkpoint = promptOf("one-session")?.checkpoint;
+    const asked = { projectName: "undo-one", terminalId: "one-term", checkpoint };
+
+    expect(checkpointCommands.agent_checkpoint_file_plan({ ...asked, path: "src/a.ts" })).toMatchObject({
+      files: 1,
+      list: [{ path: "src/a.ts", added: 2, removed: 1 }],
+    });
+    const done = checkpointCommands.agent_checkpoint_file_restore({ ...asked, path: "src/a.ts" }) as { undo: string };
+    expect(p.files).toEqual({ "src/a.ts": "a1", "src/b.ts": "b2" });
+    expect(promptOf("one-session")).toMatchObject({ checkpoint, undoneFiles: ["src/a.ts"] });
+    expect(checkpointCommands.agent_checkpoint_plan({ checkpoint })).toMatchObject({ files: 1, list: [{ path: "src/b.ts" }] });
+
+    checkpointCommands.agent_checkpoint_restore({ ...asked, checkpoint: done.undo, whole: true });
+    expect(p.files["src/a.ts"]).toBe("a2");
+    expect(promptOf("one-session")?.undoneFiles).toBeUndefined();
+  });
+
   it("says when it no longer has the turn", () => {
     expect(() => checkpointCommands.agent_checkpoint_plan({ checkpoint: "cp-gone" })).toThrow("lpm no longer keeps");
   });

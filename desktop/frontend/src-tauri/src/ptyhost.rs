@@ -65,6 +65,7 @@ pub(super) struct Terminal {
     /// What its shell has said so far about the commands typed into it.
     pub(super) marks: crate::cmdmarks::Scanner,
     pub(super) sign_in: crate::sshsignin::Watch,
+    pub(super) quick: bool,
 }
 
 /// Register a session and start its I/O threads.
@@ -99,6 +100,7 @@ pub(super) fn register(app: &AppHandle, state: &PtyState, t: Terminal, io: Io) -
         command_marks: Mutex::new(t.marks),
         sign_in: Mutex::new(t.sign_in),
         hosted: io.hosted,
+        quick: AtomicBool::new(t.quick),
         shown: AtomicBool::new(t.shown),
         opening: Mutex::new(crate::ptyopening::Opening::new(t.shown)),
         feed,
@@ -165,6 +167,7 @@ pub(crate) fn adopt_hosted(
         shown: false,
         marks,
         sign_in: crate::sshsignin::Watch::over(),
+        quick: false,
     };
     register(app, state, terminal, Io::from_hosted(parts));
     Ok(())
@@ -240,8 +243,21 @@ pub(super) fn heard(app: &AppHandle, sess: &Arc<PtySession>) {
     let _ = app.emit(&format!("pty-opening-{}", sess.id), &text);
 }
 
+/// Whether terminal `id` goes on running once the app has quit.
 pub(crate) fn is_hosted(state: &PtyState, id: &str) -> bool {
-    session(state, id).is_some_and(|s| s.hosted)
+    session(state, id).is_some_and(|s| s.outlives_app())
+}
+
+/// The quick terminal's shell becomes a tab's, which ends when the tab does. True
+/// when the host can replay all it wrote onto the tab's screen; its output is then
+/// held back until that screen asks.
+pub(crate) fn keep_quick(state: &PtyState, id: &str) -> Result<bool, String> {
+    let sess = session(state, id).ok_or("That terminal isn't running.")?;
+    sess.quick.store(false, Ordering::Relaxed);
+    if sess.hosted {
+        hide(&sess);
+    }
+    Ok(sess.hosted)
 }
 
 pub(super) fn host_meta(sess: &PtySession) -> crate::termhosted::Meta {
@@ -250,6 +266,7 @@ pub(super) fn host_meta(sess: &PtySession) -> crate::termhosted::Meta {
         remote: sess.remote,
         claude_account: sess.claude_account.clone(),
         codex_account: sess.codex_account.clone(),
+        quick: sess.quick.load(Ordering::Relaxed),
     }
 }
 

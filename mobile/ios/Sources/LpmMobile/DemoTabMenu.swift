@@ -4,6 +4,22 @@ import Foundation
 /// agent / conversation title / close others, answered as the Mac answers them:
 /// an ack, then the tabs again.
 extension DemoServer {
+    /// Right of the tab it came from, past the forks of it already there and
+    /// after the pinned tabs, where the desktop opens one.
+    private func forkPlace(_ project: String, source: String) -> Int {
+        let list = world.terminals[project] ?? []
+        guard let index = list.firstIndex(where: { $0.id == source }) else { return list.count }
+        var family: Set<String> = [source]
+        var at = max(index + 1, list.filter(\.pinned).count)
+        while at < list.count, list[at].forks.contains(where: {
+            $0["kind"] as? String == "from" && family.contains($0["tab"] as? String ?? "")
+        }) {
+            family.insert(list[at].id)
+            at += 1
+        }
+        return at
+    }
+
     func registerTabMenuHandlers() {
         register("forkTerminal") { [weak self] o in
             guard let self, let project = o["project"] as? String, let id = o["id"] as? String else { return }
@@ -11,6 +27,9 @@ extension DemoServer {
             guard let source = self.forkableTerminal(project, id: id) else { return }
             var made = self.fork(of: source, in: project)
             let now = Int(Date().timeIntervalSince1970 * 1000)
+            made.forkRoot = source.forkRoot ?? source.id
+            made.fork = 1 + (self.world.terminals[project] ?? []).filter { $0.forkRoot == made.forkRoot }
+                .compactMap(\.fork).reduce(0, max)
             made.forks = [["id": "from", "kind": "from", "label": source.label, "at": now, "tab": source.id]]
             var into: [String: Any] = ["id": made.id, "kind": "into", "label": made.label, "at": now, "tab": made.id]
             if let at = o["at"] as? String, !at.isEmpty { into["cut"] = at }
@@ -18,7 +37,7 @@ extension DemoServer {
                 self.world.terminals[project]?[i].forks.append(into)
             }
             self.world.conversations[made.id] = self.forkedConversation(source.id, at: o["at"] as? String)
-            self.world.terminals[project, default: []].append(made)
+            self.world.terminals[project, default: []].insert(made, at: self.forkPlace(project, source: source.id))
             self.push(self.world.terminalsPayload(project))
         }
         // A copy of the project, made the way Duplicate makes one, with the

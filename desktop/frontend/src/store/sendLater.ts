@@ -1,12 +1,14 @@
 import { create } from "zustand";
 import {
   SendLaterAdd,
+  SendLaterEdit,
   SendLaterList,
   SendLaterPauseQueue,
   SendLaterRemove,
   SendLaterReorderQueue,
   SendLaterReschedule,
   SendLaterResumeQueue,
+  SendLaterSave,
   SendLaterSendNow,
   SendLaterSent,
 } from "../../bridge/commands";
@@ -40,6 +42,8 @@ export interface ScheduledPrompt {
   force: boolean;
   // The agent was stopped with this prompt queued: held until the queue resumes.
   paused?: boolean;
+  // Someone is changing what it says: held until they save or cancel.
+  editing?: boolean;
   // Sent again this long after each time it goes out; 0 (or absent, from an
   // older backend) sends it once.
   repeatMs?: number;
@@ -152,6 +156,16 @@ export function reschedulePrompt(
   repeatMs?: number,
 ): Promise<void> {
   return SendLaterReschedule(id, dueAt, kind ?? null, repeatMs ?? null);
+}
+
+// Holds a prompt while it is edited, or lets it go as it was.
+export function holdForEdit(id: string, editing: boolean): Promise<void> {
+  return SendLaterEdit(id, editing);
+}
+
+// New words for a prompt that keeps its time and its repeat.
+export async function savePrompt(id: string, text: string, images: Record<string, string>): Promise<ScheduledPrompt> {
+  return (await SendLaterSave(id, text, images)) as ScheduledPrompt;
 }
 
 export function sendPromptNow(id: string): Promise<void> {

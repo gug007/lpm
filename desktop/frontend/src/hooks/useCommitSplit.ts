@@ -20,8 +20,8 @@ export interface CommitSplit {
   /** How many were made before them, which their numbers go on from. */
   landed: number;
   busy: false | "commit" | "push";
-  /** The files that go in with only some of their changes. */
-  partial: ReadonlySet<string>;
+  /** The files whose changes were picked one by one. */
+  picks: ReadonlyMap<string, FilePick>;
   /** The hook that stopped the first of `groups`. */
   hook: CommitHookStop;
   setGroups: (groups: CommitGroup[] | null) => void;
@@ -53,6 +53,7 @@ export function useCommitSplit(
   const [busy, setBusy] = useState<false | "commit" | "push">(false);
   const [picks, setPicks] = useState<FilePick[]>([]);
   const partial = useMemo(() => new Set(picks.filter(leavesSome).map((p) => p.path)), [picks]);
+  const picksByPath = useMemo(() => new Map(picks.map((p) => [p.path, p])), [picks]);
   const hook = useCommitHookFailure(groups !== null, projectName);
 
   const setGroups: CommitSplit["setGroups"] = (next) => {
@@ -166,5 +167,5 @@ export function useCommitSplit(
     }
   };
 
-  return { groups, landed, busy, partial, hook, setGroups, move, plan, commitAll };
+  return { groups, landed, busy, picks: picksByPath, hook, setGroups, move, plan, commitAll };
 }

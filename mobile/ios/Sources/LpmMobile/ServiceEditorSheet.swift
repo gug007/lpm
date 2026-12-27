@@ -47,9 +47,10 @@ struct ServiceEditorSheet: View {
     @State private var didRequest = false
     @State private var confirmDelete = false
     @State private var pendingToken: Int?
-    @FocusState private var focus: Field?
-
-    private enum Field { case cwd, port }
+    /// What the save on its way leaves running as it was, said once it has landed.
+    @State private var stale: StaleService?
+    @State private var offersRestart = false
+    @FocusState private var cwdFocused: Bool
 
     private var editingKey: String? { context.editingKey }
     private var unsaved: Bool { draft != base }
@@ -98,6 +99,13 @@ struct ServiceEditorSheet: View {
         return n >= 1 && n <= 65535
     }
 
+    private var portClaim: PortClaim? {
+        guard portValid, let port = Int(draft.port.trimmed) else { return nil }
+        return PortClaim(port: port, savedPort: Int(base.port) ?? 0,
+                         services: project.allServices.filter { otherServiceNames.contains($0.name) },
+                         project: project, projects: model.projects)
+    }
+
     private var validationError: String? {
         let name = draft.name.trimmed
         if name.isEmpty { return "Give this service a name." }
@@ -142,8 +150,21 @@ struct ServiceEditorSheet: View {
         .onChange(of: model.configMutationDoneToken) { _, token in
             if let pending = pendingToken, token > pending {
                 Haptics.success()
-                dismiss()
+                if stale == nil { dismiss() } else { offersRestart = true }
             }
+        }
+        .alert("Service updated", isPresented: $offersRestart, presenting: stale) { stale in
+            if stale.canRestart {
+                Button("Restart \(stale.name)") {
+                    model.restartService(project.name, service: stale.name)
+                    dismiss()
+                }
+                Button("Not Now", role: .cancel) { dismiss() }
+            } else {
+                Button("OK", role: .cancel) { dismiss() }
+            }
+        } message: { stale in
+            Text(stale.message)
         }
         .alert("Couldn't save service", isPresented: mutationErrorPresented) {
             Button("OK", role: .cancel) { model.configMutationError = nil }
@@ -181,6 +202,7 @@ struct ServiceEditorSheet: View {
                     .font(.system(.body, design: .monospaced))
             }
 
+            ServicePortSection(port: $draft.port, conflict: $draft.portConflict, claim: portClaim, runsOn: runsOn)
             advancedSection
 
             if context.isEditing { deleteSection }
@@ -195,36 +217,12 @@ struct ServiceEditorSheet: View {
                     .textInputAutocapitalization(.never)
                     .font(.system(.callout, design: .monospaced))
                     .multilineTextAlignment(.trailing)
-                    .focused($focus, equals: .cwd)
+                    .focused($cwdFocused)
             }
             .contentShape(Rectangle())
-            .onTapGesture { focus = .cwd }
-            LabeledContent("Port") {
-                TextField("Port", text: $draft.port, prompt: Text("3000"))
-                    .keyboardType(.numberPad)
-                    .multilineTextAlignment(.trailing)
-                    .focused($focus, equals: .port)
-            }
-            .contentShape(Rectangle())
-            .onTapGesture { focus = .port }
+            .onTapGesture { cwdFocused = true }
         } header: {
             Text("Advanced")
-        } footer: {
-            if let runsOn {
-                Text("The port this service listens on. This copy runs it on \(String(runsOn)).")
-            }
-        }
-
-        if !draft.port.trimmed.isEmpty {
-            Section {
-                Picker("When the port is busy", selection: $draft.portConflict) {
-                    Text("Ask").tag("")
-                    Text("Free it").tag("free")
-                    Text("Don't start").tag("fail")
-                }
-            } footer: {
-                Text(portConflictHint)
-            }
         }
 
         if !otherServiceNames.isEmpty {
@@ -305,14 +303,6 @@ struct ServiceEditorSheet: View {
         }
     }
 
-    private var portConflictHint: String {
-        switch draft.portConflict {
-        case "free": return "Frees the port automatically before starting."
-        case "fail": return "Won't start while the port is in use."
-        default: return "Asks before freeing the port."
-        }
-    }
-
     // MARK: derived
 
     private var mutationErrorPresented: Binding<Bool> {
@@ -375,7 +365,7 @@ struct ServiceEditorSheet: View {
 
     // MARK: build & submit
 
-    private func buildPayload() -> [String: Any] {
+    private func payload(of draft: ServiceDraft) -> [String: Any] {
         var payload: [String: Any] = ["cmd": draft.cmd.trimmed]
         let cwd = draft.cwd.trimmed
         if !cwd.isEmpty { payload["cwd"] = cwd }
@@ -403,12 +393,18 @@ struct ServiceEditorSheet: View {
         Haptics.tap()
         pendingToken = model.configMutationDoneToken
         let key = draft.name.trimmed
-        model.saveService(project: project.name, key: key, payload: buildPayload(),
+        let payload = payload(of: draft)
+        let live = model.projects.first { $0.name == project.name } ?? project
+        stale = !model.canRestartServices ? nil : editingKey.flatMap {
+            StaleService($0, savedAs: key, before: self.payload(of: base), after: payload, in: live)
+        }
+        model.saveService(project: project.name, key: key, payload: payload,
                           previousKey: editingKey ?? placeholderKey)
     }
 
     private func remove() {
         guard let key = editingKey else { return }
+        stale = nil
         pendingToken = model.configMutationDoneToken
         model.deleteService(project: project.name, key: key)
     }

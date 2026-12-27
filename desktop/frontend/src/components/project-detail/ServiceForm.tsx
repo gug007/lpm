@@ -12,16 +12,15 @@ import {
 import { ENV_PASTE_HINT, parseEnvLines, withPastedEnv } from "../../envPaste";
 import { computeDesiredKey } from "../../forms/keys";
 import { portInputSchema, slugifiedNameSchema } from "../../forms/schemas";
-import { modalErrorInputClass, modalInputDefaults } from "../../forms/styles";
+import { modalInputDefaults } from "../../forms/styles";
 import { useDiscardGuard } from "../../hooks/useDiscardGuard";
 import type { ProfileInfo, ServiceInfo } from "../../types";
 import { ChevronDownIcon, ChevronRightIcon, PlusIcon, TrashIcon, XIcon } from "../icons";
 import { Modal } from "../ui/Modal";
-import {
-  PortConflictPicker,
-  isExplicitPolicy,
-  toPickerValue,
-} from "./PortConflictPicker";
+import { isExplicitPolicy, toPickerValue } from "./PortConflictPicker";
+import { ServiceField } from "./ServiceField";
+import { ServicePortField } from "./ServicePortField";
+import { isServiceLive, noticeServiceUpdated } from "../../serviceUpdateNotice";
 import { EnvValueField } from "../env-secret/EnvValueField";
 import { DependsOnPicker } from "./DependsOnPicker";
 import { ReadyPicker } from "./ReadyPicker";
@@ -279,8 +278,6 @@ export function ServiceForm({
       // user can see existing values without hunting for the disclosure.
       setAdvancedOpen(
         Boolean(editing.cwd) ||
-          port > 0 ||
-          Boolean(portConflict) ||
           Object.keys(editing.env ?? {}).length > 0 ||
           (editing.dependsOn ?? []).length > 0 ||
           Boolean(editing.ready) ||
@@ -316,10 +313,11 @@ export function ServiceForm({
     envReplace(rows.map(([key, value]) => ({ key, value })));
   };
 
-  const otherServiceNames = useMemo(
-    () => services.filter((s) => s.name !== (editing?.name ?? replaces)).map((s) => s.name),
+  const otherServices = useMemo(
+    () => services.filter((s) => s.name !== (editing?.name ?? replaces)),
     [services, editing, replaces],
   );
+  const otherServiceNames = useMemo(() => otherServices.map((s) => s.name), [otherServices]);
 
   const dependents = useMemo(
     () =>
@@ -360,17 +358,16 @@ export function ServiceForm({
   );
 
   const previewServiceEntries = useMemo(() => {
-    const others = services.filter((s) => s.name !== (editing?.name ?? replaces));
     const draftService: ServiceInfo = {
       name: desiredKey,
       cmd: draft.trimmedCmd,
       cwd: draft.trimmedCwd,
       port: draft.port,
     };
-    const list = [...others, draftService];
+    const list = [...otherServices, draftService];
     list.sort((a, b) => a.name.localeCompare(b.name));
     return list.map((s) => ({ service: s, isDraft: s === draftService }));
-  }, [services, editing, replaces, desiredKey, draft]);
+  }, [otherServices, desiredKey, draft]);
 
   const previewProfileEntries = useMemo(
     () => profiles.map((p) => ({ profile: p, isDraft: false })),
@@ -410,10 +407,11 @@ export function ServiceForm({
       });
       const payload = buildPayload(submitDraft);
       if (editing) {
+        const wasLive = isServiceLive(projectName, editing.name);
         await renameService(projectName, editing.name, targetKey);
         const keepReady = editing.ready?.kind === "invalid" && values.ready.kind === "";
         await replaceService(projectName, targetKey, buildPatch(payload, keepReady));
-        toast.success("Service updated");
+        void noticeServiceUpdated(projectName, editing, targetKey, wasLive);
       } else {
         if (replaces) {
           await renameService(projectName, replaces, targetKey);
@@ -488,16 +486,16 @@ export function ServiceForm({
             <div className="flex min-h-0 flex-1 flex-col border-t border-[var(--border)] lg:flex-row">
               <div className="min-h-0 flex-1 overflow-y-auto px-8 py-6">
                 <div className="space-y-5">
-                  <Field label="Name" hint="Lowercase letters, digits, dashes.">
+                  <ServiceField label="Name" hint="Lowercase letters, digits, dashes.">
                     <input
                       placeholder="api"
                       className={inputClass}
                       {...modalInputDefaults}
                       {...register("name")}
                     />
-                  </Field>
+                  </ServiceField>
 
-                  <Field label="Command" hint="What you would type in a terminal to start it.">
+                  <ServiceField label="Command" hint="What you would type in a terminal to start it.">
                     <textarea
                       placeholder="npm run dev"
                       rows={2}
@@ -505,7 +503,7 @@ export function ServiceForm({
                       {...modalInputDefaults}
                       {...register("cmd")}
                     />
-                  </Field>
+                  </ServiceField>
 
                   <OsCommandFields
                     key={`${open}:${editing?.name ?? ""}`}
@@ -519,11 +517,27 @@ export function ServiceForm({
                     textareaClass={textareaClass}
                   />
 
+                  <ServicePortField
+                    projectName={projectName}
+                    others={otherServices}
+                    editing={editing}
+                    typed={watchedPort}
+                    port={portValid ? portValue : 0}
+                    invalid={Boolean(errors.port)}
+                    field={register("port")}
+                    onUsePort={(port) =>
+                      setValue("port", String(port), { shouldDirty: true, shouldValidate: true })
+                    }
+                    portConflict={watchedPortConflict}
+                    onPortConflict={(value) => setValue("portConflict", value, { shouldDirty: true })}
+                    inputClass={inputClass}
+                  />
+
                   <AdvancedSection
                     open={advancedOpen}
                     onToggle={() => setAdvancedOpen((v) => !v)}
                   >
-                    <Field
+                    <ServiceField
                       label="Working directory"
                       hint="Relative to project root or absolute."
                     >
@@ -533,35 +547,9 @@ export function ServiceForm({
                         {...modalInputDefaults}
                         {...register("cwd")}
                       />
-                    </Field>
+                    </ServiceField>
 
-                    <Field
-                      label="Port"
-                      hint={
-                        editing?.configPort
-                          ? `The port this service listens on. This copy runs it on ${editing.port}.`
-                          : "The port this service listens on."
-                      }
-                    >
-                      <input
-                        placeholder="3000"
-                        inputMode="numeric"
-                        className={`${inputClass} ${errors.port ? modalErrorInputClass : ""}`}
-                        {...register("port")}
-                      />
-                    </Field>
-
-                    {watchedPort.trim() && (
-                      <PortConflictPicker
-                        value={watchedPortConflict}
-                        onChange={(value) =>
-                          setValue("portConflict", value, { shouldDirty: true })
-                        }
-                        verb="start"
-                      />
-                    )}
-
-                    <Field
+                    <ServiceField
                       label="Depends on"
                       hint="These services start first, in order, and turn on automatically with this one."
                     >
@@ -572,7 +560,7 @@ export function ServiceForm({
                           setValue("dependsOn", next, { shouldDirty: true })
                         }
                       />
-                    </Field>
+                    </ServiceField>
 
                     <ReadyPicker
                       value={watchedReady}
@@ -712,27 +700,5 @@ function AdvancedSection({
       </button>
       {open && <div className="mt-4 space-y-5">{children}</div>}
     </div>
-  );
-}
-
-function Field({
-  label,
-  hint,
-  children,
-}: {
-  label: string;
-  hint?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-[13px] font-medium text-[var(--text-primary)]">
-        {label}
-      </span>
-      {children}
-      {hint && (
-        <span className="mt-1.5 block text-[11px] text-[var(--text-muted)]">{hint}</span>
-      )}
-    </label>
   );
 }

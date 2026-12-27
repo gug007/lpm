@@ -42,7 +42,7 @@ function chatSearchRow(query: string, toChats: () => void): PaletteGroup {
 export function CommandPalette({ machines, onClose }: { machines: Machines; onClose: () => void }) {
   const scope = usePalette((s) => s.scope);
   const setScope = usePalette((s) => s.setScope);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => usePalette.getState().query);
   const [index, setIndex] = useState(0);
   const { items, projects } = usePaletteItems(machines);
   const inChats = scope === "chats";

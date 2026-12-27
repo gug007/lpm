@@ -57,6 +57,8 @@ data class GitReviewUiState(
     val rows: List<ReviewRow> = emptyList(),
     /** Long diff lines wrap to the screen ("Wrap", one choice for every file). */
     val wrap: Boolean = true,
+    /** Lines that only moved sideways show as unchanged ("Hide Whitespace"). */
+    val hidesWhitespace: Boolean = false,
     val commitFiles: List<CommitFile> = emptyList(),
     /** Files that still have merge conflicts, for the desktop's ConflictNotice. */
     val conflicted: List<String> = emptyList(),
@@ -70,6 +72,8 @@ data class GitReviewUiState(
     /** That one took the place of a typed message, which can be put back. */
     val replacedTyped: Boolean = false,
     val selectedCount: Int = 0,
+    /** The project as the projects list names it. */
+    val projectLabel: String = "",
     /** The checked-out branch, which Commit and Push sends to origin; null when detached. */
     val branch: String? = null,
     val generating: Boolean = false,

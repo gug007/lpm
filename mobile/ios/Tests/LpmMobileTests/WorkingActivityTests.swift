@@ -27,7 +27,10 @@ final class WorkingActivityTests: XCTestCase {
             tool("b", verb: "Running", subject: "npm test", code: true, state: "running"),
             ConversationItem(["id": "t", "kind": "text", "text": "Running the tests."])!,
         ]
-        XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Running", subject: "npm test", code: true))
+        XCTAssertEqual(WorkingActivity.of(items), WorkingActivity(verb: "Running", subject: "npm test", code: true,
+                                                                   command: true))
+        XCTAssertEqual(WorkingActivity.of([prompt, tool("a", what: "read", verb: "Reading", state: "running")])?.command,
+                       false)
     }
 
     func testWaitsOnTheAgentsClaudeSentOffWhileTheyWork() {

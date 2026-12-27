@@ -67,6 +67,9 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
     return { tone: "missed", title, detail: null };
   }
   if (item.state === "due") {
+    if (item.editing) {
+      return { tone: "waiting", title: "Goes out once you've edited it", detail: `due ${shortWhenLabel(item.dueAt, now)}` };
+    }
     if (item.paused) hold = "stopped";
     const held = hold && HOLD_TITLES[hold];
     const title = held

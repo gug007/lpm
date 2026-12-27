@@ -2,6 +2,7 @@ import { Fragment, useMemo, useState, type MouseEvent } from "react";
 import { count } from "../../count";
 import { foldDiff, wordChanges } from "../../conversation/diffFold";
 import { parseDiffRows, type DiffRow } from "../diffRows";
+import { useCodeWrap } from "../codeWrap";
 import { DiffLineComment } from "../review/DiffLineComment";
 import { useRowTokens } from "../syntaxTokens";
 import { ConversationDiffLine } from "./ConversationDiffLine";
@@ -34,6 +35,7 @@ export function ConversationDiff({
   const words = useMemo(() => wordChanges(rows), [rows]);
   const tokens = useRowTokens(rows, path);
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
+  const wrap = useCodeWrap();
   const notes = useDiffComments(commentable ? path : undefined);
 
   const onClick = notes
@@ -47,7 +49,13 @@ export function ConversationDiff({
     const ids = key === null ? undefined : notes?.anchored.get(key);
     return (
       <Fragment key={index}>
-        <ConversationDiffLine row={row} span={span} tokens={tokens.get(index)} comment={key === null ? undefined : index} />
+        <ConversationDiffLine
+          row={row}
+          span={span}
+          tokens={tokens.get(index)}
+          comment={key === null ? undefined : index}
+          wrap={wrap}
+        />
         {ids && notes && (
           <div className="sticky left-0 flex flex-col gap-1.5 whitespace-normal px-2.5 py-1.5">
             {ids.map((id) => (
@@ -60,7 +68,7 @@ export function ConversationDiff({
   };
 
   return (
-    <div data-code-rows="" onClick={onClick} className="select-text overflow-x-auto py-1 font-mono text-[12px] leading-[1.6]">
+    <div data-code-rows="" onClick={onClick} className={`select-text py-1 font-mono text-[12px] leading-[1.6] ${wrap ? "" : "overflow-x-auto"}`}>
       {entries.map((entry) =>
         entry.kind === "row" ? (
           line(entry.row, entry.index, words.get(entry.index))
@@ -71,7 +79,7 @@ export function ConversationDiff({
             key={`fold:${entry.id}`}
             type="button"
             onClick={() => setOpened(new Set(opened).add(entry.id))}
-            className={`block w-full px-2.5 text-left text-[var(--text-muted)] ${ROW_HOVER}`}
+            className={`block w-full select-none px-2.5 text-left text-[var(--text-muted)] ${ROW_HOVER}`}
           >
             ⋯ {count(entry.rows.length, "unchanged line", "unchanged lines")}
           </button>

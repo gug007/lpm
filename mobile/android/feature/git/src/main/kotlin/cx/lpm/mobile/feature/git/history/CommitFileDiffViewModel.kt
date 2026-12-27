@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.PictureReview
 import cx.lpm.mobile.core.navigation.GitCommitFileKey
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.extension
+import cx.lpm.mobile.core.ui.diff.hideWhitespace
 import cx.lpm.mobile.core.ui.picture.ChangedPictures
 import cx.lpm.mobile.feature.git.di.DiffDispatcher
 import dagger.assisted.Assisted
@@ -39,8 +40,13 @@ data class CommitFileDiffUiState(
     val patch: HistoryPatch = HistoryPatch(),
     val parsed: ParsedDiff? = null,
     val wrap: Boolean = true,
-    val ready: Boolean = false
-)
+    val ready: Boolean = false,
+    /** [parsed] without its whitespace changes; null when it has none. */
+    val quiet: ParsedDiff? = null,
+    val hidesWhitespace: Boolean = false
+) {
+    val shown: ParsedDiff? get() = quiet?.takeIf { hidesWhitespace } ?: parsed
+}
 
 /**
  * One file's patch in a commit (iOS `CommitFileDiffScreen`), from [GitHistoryStore],
@@ -70,6 +76,8 @@ class CommitFileDiffViewModel @AssistedInject constructor(
     val picture: ChangedPicture?
         get() = pictures.of(file.path, file.status, file.oldPath, PictureReview.Commit(hash))
     private val wraps: Boolean get() = prefs.bool(PreferenceKeys.GIT_REVIEW_WRAP) ?: true
+    private val hidesWhitespace: Boolean
+        get() = prefs.bool(PreferenceKeys.GIT_REVIEW_HIDE_WHITESPACE) ?: false
 
     private val patch = (history?.state ?: flowOf(GitHistoryState()))
         .map { it.patch(project, hash, file.path) }
@@ -81,16 +89,24 @@ class CommitFileDiffViewModel @AssistedInject constructor(
     }.distinctUntilChanged().transformLatest { diff ->
         emit(null)
         if (diff != null) {
-            emit(withContext(parseDispatcher) { ParsedDiff.parse(diff, extension(file.path)) })
+            emit(
+                withContext(parseDispatcher) {
+                    val ext = extension(file.path)
+                    ParsedDiff.parse(diff, ext) to
+                        hideWhitespace(diff)?.let { ParsedDiff.parse(it, ext) }
+                }
+            )
         }
     }
 
     val uiState: StateFlow<CommitFileDiffUiState> = combine(
         patch,
         parsed,
-        prefs.data.map { wraps }.distinctUntilChanged(),
+        prefs.data.map { wraps to hidesWhitespace }.distinctUntilChanged(),
         session?.state ?: flowOf(SessionState())
-    ) { p, parse, wrap, s -> CommitFileDiffUiState(file, p, parse, wrap, s.isReady) }
+    ) { p, parse, (wrap, hides), s ->
+        CommitFileDiffUiState(file, p, parse?.first, wrap, s.isReady, parse?.second, hides)
+    }
         .stateIn(
             viewModelScope,
             SharingStarted.WhileSubscribed(5_000),
@@ -103,4 +119,8 @@ class CommitFileDiffViewModel @AssistedInject constructor(
 
     /** "Wrap": long lines wrap, or scroll sideways, here and in Review Changes. */
     fun toggleWrap() = prefs.setBool(PreferenceKeys.GIT_REVIEW_WRAP, !wraps)
+
+    /** "Hide Whitespace", here and in Review Changes. */
+    fun toggleWhitespace() =
+        prefs.setBool(PreferenceKeys.GIT_REVIEW_HIDE_WHITESPACE, !hidesWhitespace)
 }

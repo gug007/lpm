@@ -41,6 +41,7 @@ internal fun DemoServer.registerConversationHandlers() {
     }
     registerPinHandlers()
     registerAnswerVideoHandlers()
+    registerConversationImageHandler()
     register("rewindAgent") { o ->
         val reply = mutableMapOf<String, Any?>("t" to "rewindAgent", "reqId" to (o["reqId"] ?: ""))
         val error = demoRewind(o)
@@ -59,7 +60,9 @@ internal fun DemoServer.registerConversationHandlers() {
         )
         if (world.conversations[id].orEmpty().any { it["id"] == item }) {
             reply["ok"] = true
-            reply["parts"] = stepParts[item.substringAfterLast("/")].orEmpty()
+            val name = item.substringAfterLast("/")
+            reply["parts"] = stepParts[name] ?: approvalParts[name]
+                ?: atWorkParts(name, whole = o.bool("whole") == true)
         } else {
             reply["ok"] = false
             reply["error"] = "This isn't in the conversation any more."
@@ -146,7 +149,23 @@ private fun DemoServer.finishRunning(id: String) {
     }
 }
 
-private fun DemoServer.demoConversationAdd(id: String, fields: Dict, name: String? = null) {
+/**
+ * The entry [name] of [id]'s conversation with [fields] in it, pushed as the Mac sends one
+ * that changed. An edit that went through is in its turn's checkpoint.
+ */
+internal fun DemoServer.demoConversationChange(id: String, name: String, fields: Dict) {
+    val items = world.conversations[id] ?: return
+    val at = items.indexOfFirst { it["id"] == "$id/$name" }
+    if (at < 0) return
+    val item = items[at] + fields
+    items[at] = item
+    val prompt = if (item["state"] == "done") demoCheckpointTurn(id, item) else null
+    if (id in world.conversationWatches) {
+        push(conversationFrame(id, reset = false, items = listOfNotNull(prompt) + item))
+    }
+}
+
+internal fun DemoServer.demoConversationAdd(id: String, fields: Dict, name: String? = null) {
     val items = world.conversations.getOrPut(id) { mutableListOf() }
     var item = fields + ("id" to "$id/${name ?: items.size}") + ("at" to nowMillis())
     if (item["kind"] == "prompt") demoTurn(id)?.let { item = item + ("turn" to it) }
@@ -354,7 +373,7 @@ private val scriptSteps: Map<Int, Pair<String, Dict>> = mapOf(
         )
 )
 
-private fun part(label: String, style: String, text: String): Dict = buildMap {
+internal fun part(label: String, style: String, text: String): Dict = buildMap {
     put("style", style)
     put("text", text)
     if (label.isNotEmpty()) put("label", label)

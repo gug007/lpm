@@ -23,8 +23,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.rememberClockTime
 import cx.lpm.mobile.feature.terminal.R
-import cx.lpm.mobile.feature.terminal.conversation.rememberClockTime
 
 /**
  * Over the message box while it edits a sent Claude Code prompt (iOS `ComposerEditBanner`):

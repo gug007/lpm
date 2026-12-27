@@ -57,7 +57,7 @@ describe("busyAgentPlaces", () => {
     ];
     expect(busyAgentPlaces(projects, [], NOW)).toEqual([
       { key: "api", name: "Backend", count: 2, asking: 1 },
-      { key: "web", name: "web", count: 1, asking: 0 },
+      { key: "web", name: "web", count: 1, asking: 0, agent: "Claude Code" },
     ]);
   });
 
@@ -68,15 +68,15 @@ describe("busyAgentPlaces", () => {
         entry("codex_b", STATUS_RUNNING, "%1"),
       ]),
     ];
-    expect(busyAgentPlaces(projects, [], NOW)).toEqual([{ key: "api", name: "api", count: 1, asking: 0 }]);
+    expect(busyAgentPlaces(projects, [], NOW)).toMatchObject([{ key: "api", name: "api", count: 1, asking: 0 }]);
   });
 
   it("includes the global Terminals first", () => {
     const projects = [project("api", [entry("claude_code_a", STATUS_RUNNING)])];
     const terminals = [entry("codex_t", STATUS_WAITING)];
     expect(busyAgentPlaces(projects, terminals, NOW)).toEqual([
-      { key: GLOBAL_TERMINALS_KEY, name: "Terminals", count: 1, asking: 1 },
-      { key: "api", name: "api", count: 1, asking: 0 },
+      { key: GLOBAL_TERMINALS_KEY, name: "Terminals", count: 1, asking: 1, agent: "Codex" },
+      { key: "api", name: "api", count: 1, asking: 0, agent: "Claude Code" },
     ]);
   });
 

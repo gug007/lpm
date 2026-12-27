@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationDetail, ToolItem } from "../../conversation/types";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
-import { useStepParts } from "./useStepParts";
+import { useStepParts, type PartRest } from "./useStepParts";
 
 const details = vi.hoisted(() => ({ answer: [] as ((detail: ConversationDetail) => void)[] }));
 
@@ -14,10 +14,12 @@ vi.mock("../../../bridge/commands", () => ({
 
 const scope = { projectName: "app", session: { provider: "claude", sessionId: "parts" } } as ConversationScope;
 let shown: string | null;
+let rest: PartRest;
 let root: Root;
 
 function Probe({ item }: { item: ToolItem }) {
-  const { parts } = useStepParts(item);
+  const { parts, rest: restOf } = useStepParts(item);
+  rest = restOf(0);
   shown = parts ? parts.map((part) => part.text).join("|") : null;
   return null;
 }
@@ -57,6 +59,21 @@ describe("useStepParts", () => {
     expect(shown).toBe("npm test");
     await answer("npm test|23 passed", "c1");
     expect(shown).toBe("npm test|23 passed");
+  });
+
+  it("reads the whole of a cut step only when asked, and keeps it", async () => {
+    await draw(call("c4", "done"));
+    await answer("…tail", "c4");
+    let copied = "";
+    await act(async () => void rest.read().then((text) => (copied = text)));
+    await answer("all of the tail", "c4");
+    expect([copied, shown]).toEqual(["all of the tail", "…tail"]);
+    await act(async () => void rest.show());
+    await answer("all of the tail", "c4");
+    expect(shown).toBe("all of the tail");
+    await draw(call("c5", "done"));
+    await draw(call("c4", "done"));
+    expect(shown).toBe("all of the tail");
   });
 
   it("shows nothing of one step under another", async () => {

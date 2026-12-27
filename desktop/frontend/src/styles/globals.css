@@ -271,6 +271,11 @@
   color: #1a1a1a;
 }
 
+/* The words Refine will rewrite, while its menu holds the focus. */
+::highlight(composer-refine) {
+  background-color: color-mix(in srgb, var(--accent-blue) 38%, transparent);
+}
+
 /* A message being read aloud: a band on the sentence, a stronger one on the
    word being heard. */
 ::highlight(speech-sentence) {
@@ -381,6 +386,10 @@ body {
 .sidebar-edge-needs-you {
   background: var(--accent-amber);
   animation: waiting-pulse 2s ease-in-out infinite;
+}
+
+.sidebar-edge-limit {
+  background: var(--accent-amber);
 }
 
 .sidebar-edge-error {
@@ -823,6 +832,10 @@ body {
 }
 .composer-terminal-surface [data-hue="output"] {
   --chip-hue: var(--chip-output);
+}
+.composer-terminal-surface [data-img][data-gone] {
+  --chip-hue: var(--accent-amber);
+  color: var(--accent-amber-text);
 }
 .composer-terminal-surface [data-img][data-failed] [data-img-thumb]::after {
   content: "";

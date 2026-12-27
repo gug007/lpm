@@ -92,6 +92,28 @@ extension DemoServer {
         return zip(pushed, Self.commitCi).map { commit, state in ["sha": commit.hash, "state": state] }
     }
 
+    /// The project's commits as the Mac lists them, newest first.
+    private func demoCommitRows(_ project: String) -> [(commit: DemoCommit, row: [String: Any])] {
+        let ahead = world.git[project]?.ahead ?? 0
+        let now = Int(Date().timeIntervalSince1970)
+        return (demoLog(project) ?? []).enumerated().map { index, c in
+            (c, ["hash": c.hash, "short": String(c.hash.prefix(7)), "subject": c.subject, "body": c.body,
+                 "author": c.author, "email": c.email, "time": now - c.minutesAgo * 60,
+                 "parents": c.parents, "coAuthors": c.coAuthors, "unpushed": index < ahead])
+        }
+    }
+
+    /// Every word in the message, or the whole of it in the author, a file's path or the hash.
+    private static func commit(_ c: DemoCommit, matches query: String) -> Bool {
+        let whole = query.lowercased()
+        let message = "\(c.subject)\n\(c.body)".lowercased()
+        let words = whole.split(whereSeparator: \.isWhitespace)
+        return words.allSatisfy { message.contains($0) }
+            || "\(c.author) <\(c.email)>".lowercased().contains(whole)
+            || c.files.contains { $0.path.lowercased().contains(whole) }
+            || (whole.count >= 4 && c.hash.hasPrefix(whole))
+    }
+
     func registerGitHistoryHandlers() {
         register("gitHistory") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
@@ -103,15 +125,19 @@ extension DemoServer {
                     return ["t": "gitHistory", "project": project, "skip": skip, "ok": false,
                             "error": "Not a git repository."]
                 }
-                let ahead = self.world.git[project]?.ahead ?? 0
-                let now = Int(Date().timeIntervalSince1970)
-                let page = log.enumerated().dropFirst(skip).prefix(limit).map { index, c -> [String: Any] in
-                    ["hash": c.hash, "short": String(c.hash.prefix(7)), "subject": c.subject, "body": c.body,
-                     "author": c.author, "email": c.email, "time": now - c.minutesAgo * 60,
-                     "parents": c.parents, "coAuthors": c.coAuthors, "unpushed": index < ahead]
-                }
+                let page = self.demoCommitRows(project).dropFirst(skip).prefix(limit).map(\.row)
                 return ["t": "gitHistory", "project": project, "skip": skip, "ok": true,
                         "commits": page, "hasMore": skip + page.count < log.count]
+            }
+        }
+        register("gitHistorySearch") { [weak self] o in
+            guard let self, let project = o["project"] as? String else { return }
+            let query = o["query"] as? String ?? ""
+            self.pushAfter(0.3) { [weak self] in
+                guard let self else { return nil }
+                let found = self.demoCommitRows(project).filter { Self.commit($0.commit, matches: query) }
+                return ["t": "gitHistorySearch", "project": project, "query": query, "ok": true,
+                        "commits": found.map(\.row), "hasMore": false]
             }
         }
         register("gitCommitChecks") { [weak self] o in

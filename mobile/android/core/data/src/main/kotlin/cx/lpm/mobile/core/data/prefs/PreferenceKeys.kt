@@ -60,6 +60,8 @@ object PreferenceKeys {
     const val NEW_TAB_LAST_PICK = "newTab.lastPick"
     const val NEW_TAB_LAST_OPTION = "newTab.lastOption"
     const val GIT_REVIEW_WRAP = "gitReview.wrap"
+    const val GIT_REVIEW_HIDE_WHITESPACE = "gitReview.hideWhitespace"
+    const val PR_DRAFTS = "prDrafts"
     const val GIT_REVIEW_COMMENTED = "gitReview.commented"
     const val GIT_REVIEW_PICTURES = "gitReview.pictures"
     const val CODE_BLOCK_WRAP = "codeBlock.wrap"

@@ -25,7 +25,7 @@ afterEach(() => {
 // the search add-on fires its results event from inside findNext.
 function render(
   answer: (query: string) => { outcome: FindOutcome; results: FindResults },
-  focusRequest = 1,
+  request = { n: 1, seed: "" },
 ) {
   onFind = vi.fn((query: string, _direction: FindDirection, _options: FindOptions) => {
     const { outcome, results } = answer(query);
@@ -45,7 +45,7 @@ function render(
         onFilterChange={() => {}}
         onToggleFilterMode={() => {}}
         onClose={() => {}}
-        focusRequest={focusRequest}
+        request={request}
       />,
     );
   });
@@ -106,7 +106,7 @@ describe("TerminalSearchBar", () => {
     const input = container.querySelector("input")!;
     input.blur();
     expect(document.activeElement).not.toBe(input);
-    render(answer, 2);
+    render(answer, { n: 2, seed: "" });
     expect(document.activeElement).toBe(input);
     expect(input.value).toBe("line 7");
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 6]);
@@ -118,5 +118,27 @@ describe("TerminalSearchBar", () => {
     type("");
     expect(onFind).toHaveBeenLastCalledWith("", "next", { caseSensitive: false, regex: false });
     expect(label()).toBeNull();
+  });
+
+  const input = () => container.querySelector("input")!;
+  const selected = () => input().value.slice(input().selectionStart!, input().selectionEnd!);
+
+  it("opens on the output selected, found once and ready to be typed over", () => {
+    render(() => ({ outcome: "found", results: { index: 1, count: 3 } }), { n: 1, seed: "req_8f21" });
+    expect(onFind.mock.calls.map(([query, direction]) => [query, direction])).toEqual([["req_8f21", "next"]]);
+    expect(label()).toBe("2 of 3");
+    expect(document.activeElement).toBe(input());
+    expect(selected()).toBe("req_8f21");
+  });
+
+  it("takes a new selection while it is open, and keeps what was typed without one", () => {
+    const found = () => ({ outcome: "found" as const, results: { index: 0, count: 1 } });
+    render(found, { n: 1, seed: "" });
+    type("error");
+    render(found, { n: 2, seed: "" });
+    expect(selected()).toBe("error");
+    render(found, { n: 3, seed: "req_8f21" });
+    expect(onFind).toHaveBeenCalledWith("req_8f21", "next", expect.anything());
+    expect(selected()).toBe("req_8f21");
   });
 });

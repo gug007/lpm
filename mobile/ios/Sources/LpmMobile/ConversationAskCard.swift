@@ -18,8 +18,8 @@ struct ConversationAskCard: View {
     var body: some View {
         if let form = dialog.mcpForm {
             ConversationAskMcpForm(read: read, form: form, header: AnyView(
-                ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: true, since: agent.since,
-                                      open: open)))
+                ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: true, place: dialog.place,
+                                      since: agent.since, open: open)))
                 .id(dialog.id)
         } else {
             card
@@ -30,20 +30,23 @@ struct ConversationAskCard: View {
         let tool = step?.tool
         let title = ConversationAsk.title(agent: providerMeta(agent.provider).short, tool: tool)
         let loaded = loadedParts
-        let parts = loaded.filter { !(title != nil && $0.label == "File") }
+        let parts = loaded.enumerated().filter { !(title != nil && $0.element.label == "File") }
         let ext = ((tool?.path ?? "") as NSString).pathExtension
         let name = providerMeta(agent.provider).short
         return AgentAskCard(read: read, dialog: dialog, agent: name, open: open,
-                     header: AnyView(ConversationAskHeader(agent: name, asking: true, since: agent.since, open: open)),
+                     header: AnyView(ConversationAskHeader(agent: name, asking: true, place: dialog.place,
+                                                           since: agent.since, open: open)),
                      title: title,
+                     purpose: tool?.what == "run" ? dialog.commandPurpose : nil,
                      counts: ConversationAsk.counts(loaded),
                      step: parts.isEmpty ? nil : AnyView(
                         VStack(alignment: .leading, spacing: 8) {
-                            ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                                ConversationPartView(part: part, ext: ext)
+                            ForEach(parts, id: \.offset) { index, part in
+                                ConversationPartView(part: part, ext: ext,
+                                                     rest: step.map { model.conversations.rest(source, $0, index) })
                             }
                         }),
-                     stepFolded: parts.reduce(0) { $0 + ConversationPartView.foldedAway($1) },
+                     stepFolded: parts.reduce(0) { $0 + ConversationPartView.foldedAway($1.element) },
                      onPicked: { option in
                          guard dialog.ends(option) else { return }
                          if option.chat || dialog.tabs != nil || (!option.input && option.refuses) {

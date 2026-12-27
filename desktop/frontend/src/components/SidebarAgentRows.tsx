@@ -12,6 +12,7 @@ import { AgentRowMenu } from "./AgentRowMenu";
 import { SidebarAgentAsk } from "./SidebarAgentAsk";
 import { SidebarAgentFold } from "./SidebarAgentFold";
 import { SidebarAgentLine } from "./SidebarAgentLine";
+import { SidebarAgentProblem } from "./SidebarAgentProblem";
 import type { AgentTabAction } from "./SidebarAgentMenu";
 import { SidebarPeerAgentAsk } from "./SidebarPeerAgentAsk";
 import { useAgentRowDrag } from "../hooks/useAgentRowDrag";
@@ -154,14 +155,26 @@ export const SidebarAgentRows = memo(function SidebarAgentRows({
             (onPeer ? (
               <SidebarPeerAgentAsk
                 projectName={projectName}
+                agent={agent}
                 terminalId={agent.terminalId}
-                since={agent.since}
                 lead={lead}
                 onOpen={() => open(agent)}
               />
             ) : (
-              <SidebarAgentAsk terminalId={agent.terminalId} lead={lead} onOpen={() => open(agent)} />
+              <SidebarAgentAsk
+                projectName={projectName}
+                agent={agent}
+                terminalId={agent.terminalId}
+                lead={lead}
+                onOpen={() => open(agent)}
+              />
             ))}
+          {agent.state === "error" &&
+            agent.seenAt === undefined &&
+            agent.terminalId &&
+            agent.terminalId !== onScreen && (
+              <SidebarAgentProblem projectName={projectName} terminalId={agent.terminalId} lead={lead} />
+            )}
         </div>
       ))}
       {folded.length > 0 && (

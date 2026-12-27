@@ -10,50 +10,12 @@ struct ComposerAskBanner: View {
     let onCancel: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(spacing: 8) {
-                Image(systemName: "pencil.line")
-                    .font(.footnote.weight(.medium))
-                    .foregroundStyle(.orange)
-                    .accessibilityHidden(true)
-                let about = target.about
-                (Text(target.label).fontWeight(.medium).foregroundColor(.orange)
-                    + Text(about.isEmpty ? "" : " · \(about)").foregroundColor(.secondary))
-                    .font(.footnote)
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                Button(action: onCancel) {
-                    Image(systemName: "xmark")
-                        .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Don't answer here")
-            }
+        ComposerAskLine(what: target.label, about: target.about, close: "Don't answer here", onClose: onCancel) {
             if target.plan {
-                Button(action: onApprove) {
-                    Text("Approve with this feedback")
-                        .font(.footnote.weight(.medium))
-                        .foregroundStyle(.primary)
-                        .padding(.horizontal, 10)
-                        .frame(minHeight: 28)
-                        .background(Color.primary.opacity(0.08),
-                                    in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .disabled(!canSend)
-                .opacity(canSend ? 1 : 0.45)
-                .padding(.leading, 22)
-                .padding(.bottom, 4)
+                ComposerAskButton(title: "Approve with this feedback", canSend: canSend, action: onApprove)
+                    .padding(.leading, 22)
+                    .padding(.bottom, 4)
             }
         }
-        .padding(.leading, 10)
-        .padding(.trailing, 4)
-        .padding(.vertical, 2)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.orange.opacity(0.1), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

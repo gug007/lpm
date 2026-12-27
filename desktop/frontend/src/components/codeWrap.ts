@@ -5,10 +5,8 @@ import { isProseLang } from "./codeBlockInfo";
 // draws the line the same, so a block offers Wrap on both or on neither.
 const WRAP_FROM = 40;
 
-// Code with a line that may run past the block's edge offers Wrap. Words
-// already wrap.
-export function offersWrap(code: string, lang: string): boolean {
-  if (isProseLang(lang)) return false;
+// Whether a line may run past the block's edge.
+export function hasLongLine(code: string): boolean {
   let start = 0;
   for (;;) {
     const end = code.indexOf("\n", start);
@@ -17,6 +15,12 @@ export function offersWrap(code: string, lang: string): boolean {
     start = end + 1;
   }
 }
+
+/** Words already wrap. */
+export const offersWrap = (code: string, lang: string): boolean => !isProseLang(lang) && hasLongLine(code);
+
+/** The same for a diff, by what its lines say without their signs. */
+export const diffOffersWrap = (diff: string): boolean => hasLongLine(diff.replace(/^(@@.*|[-+ ])/gm, ""));
 
 export const useCodeWrap = () => useSettingsStore((s) => s.codeWrap === true);
 

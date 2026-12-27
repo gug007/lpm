@@ -12,7 +12,10 @@ const mocks = vi.hoisted(() => ({
   byProject: {} as Record<string, TerminalTargetInfo[]>,
   globalEntries: [] as StatusEntry[],
   pick: vi.fn(),
+  several: vi.fn(),
+  installed: {} as Record<string, boolean>,
 }));
+vi.mock("../hooks/useInstalledAgents", () => ({ useInstalledAgents: () => mocks.installed }));
 
 vi.mock("../../bridge/commands", () => ({ PeerState: mocks.peerState }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}) }));
@@ -123,6 +126,8 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   mocks.peerState.mockResolvedValue({ peers: [] });
   mocks.pick.mockClear();
+  mocks.several.mockClear();
+  mocks.installed = {};
   mocks.projects = [project("api"), project("web")];
   mocks.mru = ["api", "web"];
   mocks.byProject = {
@@ -289,5 +294,77 @@ describe("SendToTerminalModal", () => {
     mocks.byProject = { api: [tab("api-1", "Claude")] };
     await render();
     expect(rowLabels()).toEqual(["New Claude Code tab"]);
+  });
+
+  describe("ticking several tabs", () => {
+    const boxes = () => [...document.body.querySelectorAll<HTMLInputElement>("input[type=checkbox]")];
+    const sendButton = () => [...document.body.querySelectorAll("button")].find((b) => /^Send to \d/.test(b.textContent ?? ""));
+
+    it("sends to every ticked tab with one button, or on ↵", async () => {
+      await render({ onPickSeveral: mocks.several });
+      expect(boxes()).toHaveLength(2);
+      expect(sendButton()).toBeUndefined();
+      pressInSearch("Tab");
+      click(boxes()[1]);
+      expect(sendButton()?.textContent).toContain("Send to 2 tabs");
+      click(sendButton());
+      expect(mocks.several.mock.lastCall![0].map((r: { terminalId: string }) => r.terminalId)).toEqual(["api-2", "web-1"]);
+      pressInSearch("Tab");
+      expect(sendButton()?.textContent).toContain("Send to 1 tab ");
+      pressInSearch("Enter");
+      expect(mocks.several.mock.lastCall![0]).toHaveLength(1);
+      expect(mocks.pick).not.toHaveBeenCalled();
+    });
+
+    it("still sends to one tab at once on a plain click", async () => {
+      await render({ onPickSeveral: mocks.several });
+      click(boxes()[0]);
+      click(rowButtons().find((b) => (b.textContent ?? "").includes("Codex")));
+      expect(mocks.pick).toHaveBeenCalledWith(expect.objectContaining({ terminalId: "web-1" }), "send");
+    });
+
+    it("keeps what a search hides ticked", async () => {
+      await render({ onPickSeveral: mocks.several });
+      pressInSearch("Tab");
+      typeInSearch("cod");
+      pressInSearch("Tab");
+      expect(sendButton()?.textContent).toContain("Send to 2 tabs");
+    });
+
+    it("can't tick a tab that needs you, one out of the images' reach, or a new one", async () => {
+      mocks.projects = [project("api"), project("web", [entry("web-1", STATUS_WAITING)])];
+      mocks.byProject["peer-a1b2c3d4-x"] = [tab("peer-a1b2c3d4-x-1", "Codex")];
+      await render({ onPickSeveral: mocks.several, prompt: { text: "Fix [Image #1]", imageCount: 1 } });
+      expect(boxes().map((b) => b.getAttribute("aria-label"))).toEqual(["Send to Shell in api too"]);
+    });
+  });
+
+  describe("the agent new tabs start", () => {
+    const newRows = () => rowLabels().filter((l) => l.startsWith("New"));
+
+    it("is switched for every new tab row at once, by click or ← and →", async () => {
+      mocks.installed = { claude: true, codex: true, gemini: false };
+      await render();
+      expect(newRows()).toEqual(["New Claude Code tab", "New Claude Code tab"]);
+      click([...document.body.querySelectorAll("button")].find((b) => b.textContent === "Codex" && b.hasAttribute("aria-pressed")));
+      expect(newRows()).toEqual(["New Codex tab", "New Codex tab"]);
+      click(rowButtons()[1]);
+      expect(mocks.pick.mock.lastCall![0].launch.agent).toBe("codex");
+      pressInSearch("ArrowRight");
+      expect(newRows()[0]).toBe("New Claude Code tab");
+      typeInSearch("api");
+      pressInSearch("ArrowRight");
+      expect(newRows()[0]).toBe("New Claude Code tab");
+    });
+
+    it("opens on the source tab's agent and is not there with one installed", async () => {
+      mocks.installed = { claude: true, codex: true };
+      await render({ sourceAgent: "codex" });
+      expect(newRows()[0]).toBe("New Codex tab");
+      mocks.installed = { claude: false, codex: true };
+      await render({ sourceAgent: "claude" });
+      expect(newRows()[0]).toBe("New Codex tab");
+      expect(document.body.textContent).not.toContain("New tabs start");
+    });
   });
 });

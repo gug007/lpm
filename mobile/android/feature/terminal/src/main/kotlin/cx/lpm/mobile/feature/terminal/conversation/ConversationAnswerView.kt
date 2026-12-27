@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.ReplyFooterItem
 import cx.lpm.mobile.core.ui.media.ConversationMediaMade
 import cx.lpm.mobile.core.ui.media.ConversationMediaShots
+import cx.lpm.mobile.core.ui.rememberClockTime
 
 /**
  * What the agent said, its words selectable a range at a time and the files it names
@@ -131,7 +132,13 @@ internal fun ConversationAnswer(
             at?.let { AnswerVideoFigure(it, actions.media, Modifier.padding(top = 4.dp)) }
             val changes = meta?.changes
             if (filesOpen && footer.shows(ReplyFooterItem.FILES) && changes != null) {
-                ConversationChangesCard(changes, actions, Modifier.padding(top = 2.dp))
+                ConversationChangesCard(
+                    changes,
+                    actions,
+                    Modifier.padding(top = 2.dp),
+                    undo = meta.undo,
+                    held = undoHeld
+                )
             }
         }
     }

@@ -56,6 +56,8 @@ internal class CiMergeActions(
     val reload: () -> Unit = {},
     /** Brings the base branch's new commits into the pull request. */
     val updateBranch: () -> Unit = {},
+    /** Pushes the commits the pull request doesn't have yet. */
+    val push: () -> Unit = {},
     /** Puts the folder back on the base branch, with its latest commits. */
     val switchToBase: (base: String) -> Unit = {}
 )
@@ -108,6 +110,12 @@ internal fun GitMergeSection(
         footer = footer,
         footerColor = if (error != null) colors.red else colors.secondaryLabel
     ) {
+        if (state.ahead > 0) {
+            PrUnpushedRow(
+                Unpushed(state.projectLabel, state.ahead, state.behind, state.pushing),
+                onPush = actions.push
+            )
+        }
         if (armed != null) {
             val fixer = state.fixLoop?.takeIf { it.running }?.agent
             val text = armed.armedText(offer.baseName, pr.site, fixer)

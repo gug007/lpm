@@ -5,19 +5,42 @@ export interface TurnFiles {
   sessionId: string;
   promptId: string;
   at: number;
-  paths: Set<string>;
+  /** What the turn did to each file it edited. */
+  paths: Map<string, TurnEdit>;
+  /** Files undone by themselves. */
+  takenBack: Set<string>;
   undone: boolean;
+}
+
+export interface TurnEdit {
+  added: number;
+  removed: number;
+  created: boolean;
 }
 
 const turns = new Map<string, TurnFiles>();
 const terminalSessions = new Map<string, string>();
 
+/** The files undoing the turn puts back. */
+export const leftIn = (turn: TurnFiles) => [...turn.paths].filter(([path]) => !turn.takenBack.has(path));
+
 /** Notes a file the turn of prompt `promptId` edited; the turn's checkpoint. */
-export function noteTurnEdit(sessionId: string, promptId: string, at: number, path: string): TurnFiles & { id: string } {
+export function noteTurnEdit(
+  sessionId: string,
+  promptId: string,
+  at: number,
+  path: string,
+  edit: TurnEdit,
+): TurnFiles & { id: string } {
   const id = `cp-${promptId}`;
   let turn = turns.get(id);
-  if (!turn) turns.set(id, (turn = { sessionId, promptId, at, paths: new Set(), undone: false }));
-  turn.paths.add(path);
+  if (!turn) turns.set(id, (turn = { sessionId, promptId, at, paths: new Map(), takenBack: new Set(), undone: false }));
+  const had = turn.paths.get(path);
+  turn.paths.set(path, {
+    added: (had?.added ?? 0) + edit.added,
+    removed: (had?.removed ?? 0) + edit.removed,
+    created: had?.created ?? edit.created,
+  });
   return { ...turn, id };
 }
 

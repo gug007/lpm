@@ -1,0 +1,48 @@
+# An agent's row says more than its state: one that will start again by itself reads
+# Scheduled, one whose plan ran out counts down to its reset, and under it are the ways
+# on. Its long press renames the tab from the list.
+appId: cx.lpm.mobile
+name: 268-agent-row-problem
+tags: [demo, projects, claude]
+---
+- runFlow: subflows/enter-demo.yaml
+- extendedWaitUntil:
+    visible: "Dark mode for settings.*Scheduled.*"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Fix flaky snapshot test.*Limit.*"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-rows
+# Marked unread, it stands as new again, with what went wrong under it.
+- longPressOn: "Fix flaky snapshot test.*Limit.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Rename"
+- takeScreenshot: 2-row-menu
+- tapOn: "Mark as Unread"
+- extendedWaitUntil:
+    visible: "You've hit your weekly limit.*"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "Continue on Work"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-problem
+- longPressOn: "Fix flaky snapshot test.*Limit.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Rename"
+- extendedWaitUntil:
+    visible: "Rename terminal"
+    timeout: 5000
+- takeScreenshot: 4-rename
+- tapOn: "Cancel"
+- tapOn: "Continue on Work"
+- extendedWaitUntil:
+    notVisible: "Continue on Work"
+    timeout: 8000

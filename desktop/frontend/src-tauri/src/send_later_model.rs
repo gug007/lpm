@@ -48,6 +48,10 @@ pub struct ScheduledPrompt {
     /// queue, or send it now.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub paused: bool,
+    /// Someone is changing what it says: held until they save it or let it go,
+    /// or lpm restarts.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub editing: bool,
     /// Sent again this long after each time it goes out; 0 sends it once.
     #[serde(default)]
     pub repeat_ms: i64,
@@ -74,6 +78,11 @@ pub struct AfterTab {
 }
 
 impl ScheduledPrompt {
+    /// As it was before an edit that lpm was quit in the middle of.
+    pub fn let_go(self) -> Self {
+        Self { editing: false, ..self }
+    }
+
     /// Waits again for the repeating prompt's next time after `now`.
     pub fn repeat_after(&mut self, now: i64) {
         self.state = PromptState::Scheduled;
@@ -256,6 +265,7 @@ mod tests {
             kind: "time".into(),
             force: false,
             paused: false,
+            editing: false,
             repeat_ms: 0,
             after: None,
             todo_id: None,
@@ -286,6 +296,13 @@ mod tests {
         };
         let json = serde_json::to_value(&waiting).unwrap();
         assert_eq!(json["after"]["historyKey"], "k2");
+    }
+
+    #[test]
+    fn quitting_during_an_edit_leaves_the_prompt_as_it_was() {
+        let before = repeating("a", 5, PromptState::Scheduled);
+        let edited = ScheduledPrompt { editing: true, ..before.clone() };
+        assert_eq!(edited.let_go(), before);
     }
 
     #[test]

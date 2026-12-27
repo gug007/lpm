@@ -16,6 +16,7 @@ import type { SidebarAgentRow } from "../sidebarAgents";
 import { useAppStore } from "../store/app";
 import { useKeptTerminalsStore } from "../store/keptTerminals";
 import { useSavedTabTitles } from "../store/savedTabTitles";
+import { useTabForks } from "../store/tabForks";
 import { useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { knownTabTitles, useTerminalTitles } from "../store/terminalTitles";
 import { forgetProjectTerminals, updateProjectTerminalsCache, type PersistedTab } from "../terminals";
@@ -183,6 +184,16 @@ describe("a connected computer's project in the sidebar", () => {
     await connected("web");
     host.open("web", [tab("web-3", "Third", { pinned: true }), tab("web-1", "One"), tab("web-2", "Two")]);
     expect((await connected("web")).map((r) => r.title)).toEqual(["Third", "One"]);
+  });
+
+  it("marks the same forks there and here", async () => {
+    host.projects = [project("web", [entry("web-1", "Running", 1), entry("web-2", "Running", 2)])];
+    host.open("web", [tab("web-1", "One"), tab("web-2", "One · fork 2")]);
+    useTabForks.getState().setProjectForks("web", { "web-2": 2 });
+    await onTheHost("web");
+    expect(byProject.get("web")!.map((r) => r.fork)).toEqual([undefined, 2]);
+    await connected("web");
+    expect(byProject.get(prefixName(SLUG, "web"))!.map((r) => r.fork)).toEqual([undefined, 2]);
   });
 
   it("doesn't pass on a shell's name, which changes with every command", async () => {

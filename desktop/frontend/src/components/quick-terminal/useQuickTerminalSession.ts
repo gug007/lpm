@@ -8,7 +8,8 @@ interface QuickTerminalSession {
   terminalId: string | null;
   cwd: string;
   shown: boolean;
-  // The shell exited: the next time the window drops down it starts a new one.
+  // The shell exited, or was kept as a tab: the next time the window drops down it
+  // starts a new one.
   ended: () => void;
 }
 
@@ -26,8 +27,9 @@ export function useQuickTerminalSession(): QuickTerminalSession {
     starting.current = true;
     try {
       const dir: string = await QuickTerminalCwd();
-      // Ends with lpm: kept, it would come back unclaimed and open as a Terminals tab.
-      const id: string = await StartTerminalWithCwdEnv(GLOBAL_TERMINALS_KEY, dir, {}, null, null, null, false);
+      // Ends with lpm until it is kept as a tab: it would come back with no window
+      // to show it, and open as a Terminals tab.
+      const id: string = await StartTerminalWithCwdEnv(GLOBAL_TERMINALS_KEY, dir, {}, null, null, null, null, true);
       setCwd(dir);
       setTerminalId(id);
     } catch (err) {

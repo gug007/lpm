@@ -85,5 +85,6 @@ internal fun GitChecksViewModel.mergeActions() = CiMergeActions(
     pickMethod = ::pickMergeMethod,
     reload = ::load,
     updateBranch = ::updateBranch,
+    push = ::push,
     switchToBase = ::switchToBase
 )

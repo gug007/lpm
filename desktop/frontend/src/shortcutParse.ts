@@ -173,8 +173,11 @@ const RESERVED_SHARED = [
 // macOS (Ctrl parses as cmd), Ctrl+Alt+PageUp / PageDown elsewhere, where
 // Ctrl+Alt+arrows switch workspaces.
 const FILES_STEP_MAC = ["cmd+alt+arrowup", "cmd+alt+arrowdown"];
-const RESERVED_MAC = new Set([...RESERVED_SHARED, ...FILES_STEP_MAC]);
-const RESERVED_PC = new Set([...RESERVED_SHARED, "cmd+alt+pageup", "cmd+alt+pagedown"]);
+// headerRun.ts — start or stop the open project. Off macOS Shift makes the key
+// a ">", which is how a recorder hears it.
+const START_STOP_PC = ["cmd+shift+.", "cmd+shift+>"];
+const RESERVED_MAC = new Set([...RESERVED_SHARED, ...FILES_STEP_MAC, "cmd+."]);
+const RESERVED_PC = new Set([...RESERVED_SHARED, "cmd+alt+pageup", "cmd+alt+pagedown", ...START_STOP_PC]);
 
 // The pane shortcuts may still take ⌘⌥↑ / ⌘⌥↓, their macOS defaults:
 // usePaneNavKeys leaves the Ctrl forms to the Files tab.

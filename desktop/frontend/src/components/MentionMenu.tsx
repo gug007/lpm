@@ -10,6 +10,7 @@ const EDGE_MARGIN = 8;
 const MAX_HEIGHT = 280;
 const WIDTH = 460;
 const SUBMENU_WIDTH = 300;
+const HINT_HEIGHT = 28;
 
 const KIND_LABEL: Record<MentionKind, string> = {
   file: "file",
@@ -24,6 +25,7 @@ const KIND_LABEL: Record<MentionKind, string> = {
   "terminal-log": "logs",
   agent: "agent",
   diff: "diff",
+  "branch-diff": "diff",
   commit: "commit",
   pr: "pull request",
   issue: "issue",
@@ -43,6 +45,7 @@ const KIND_ICON: Record<MentionKind, LucideIcon> = {
   "terminal-log": SquareTerminal,
   agent: Bot,
   diff: GitCompare,
+  "branch-diff": GitCompare,
   commit: GitCommitHorizontal,
   pr: GitPullRequest,
   issue: CircleDot,
@@ -61,6 +64,8 @@ interface MentionMenuProps {
   // Muted, non-interactive hint under the rows. Rendered after every row so
   // listRef.children[selectedIndex] keeps pointing at rows.
   footer?: string;
+  // Which keys do what, kept in sight under the rows.
+  hint?: string;
   // The project whose agent rows tone each name by what its agent is doing.
   projectName?: string;
 }
@@ -78,6 +83,7 @@ export function MentionMenu({
   onSelect,
   onHoverIndex,
   footer,
+  hint,
   projectName,
 }: MentionMenuProps) {
   const listRef = useRef<HTMLDivElement>(null);
@@ -133,6 +139,7 @@ export function MentionMenu({
     left,
     width,
     maxHeight: MAX_HEIGHT,
+    ...(hint && { scrollPaddingBottom: HINT_HEIGHT }),
     ...(placeAbove
       ? { bottom: window.innerHeight - anchorRect.top + GAP }
       : { top: anchorRect.bottom + GAP }),
@@ -197,6 +204,11 @@ export function MentionMenu({
             <Plus size={14} strokeWidth={1.75} />
           </span>
           {footer}
+        </div>
+      )}
+      {hint && (
+        <div className="sticky -bottom-1 -mx-1 -mb-1 mt-1 border-t border-[var(--border)] bg-[var(--bg-secondary)] px-3.5 pb-2 pt-1.5 text-right text-[10.5px] text-[var(--text-muted)]">
+          {hint}
         </div>
       )}
       </div>

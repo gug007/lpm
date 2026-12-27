@@ -23,7 +23,7 @@ const sessionIdOf = (tab: TerminalInstance) => resumableSessionOf(tab)?.sessionI
 
 // What a fork branched from. A fork made before lpm kept it says so in its
 // launch, unless it was cut at a message.
-function forkSourceOf(tab: TerminalInstance): string | undefined {
+export function forkSourceOf(tab: TerminalInstance): string | undefined {
   return tab.forkOf?.from ?? forkedSessionOf(tab.startCmd) ?? undefined;
 }
 

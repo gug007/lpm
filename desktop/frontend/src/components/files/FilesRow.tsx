@@ -13,6 +13,9 @@ import type { Item } from "./treeModel";
 // content, the status letter made file rows half a pixel taller than folders.
 export const FILES_ROW_PX = 26;
 
+// What Enter does with a file, at the line typed after its name.
+export const openLabel = (line: number) => (line > 0 ? `Open at line ${line}` : "Open");
+
 export interface RowTarget extends Item {
   x: number;
   y: number;
@@ -64,6 +67,7 @@ export const FilesRow = memo(function FilesRow({
   // The keyboard cursor sits here and the list has focus.
   const cursor = useStore(cursorStore, (s) => s.listFocused && s.cursorPath === item.path);
   const enterRowId = useStore(cursorStore, (s) => (opensOnEnter(s, item.path) ? s.enterRowId : undefined));
+  const enterLine = useStore(cursorStore, (s) => (enterRowId && !item.isDir ? s.enterLine : 0));
   const decoration = status ? decorationOf(status) : null;
   const nameClass = error
     ? "text-[var(--accent-red-text)]"
@@ -134,13 +138,17 @@ export const FilesRow = memo(function FilesRow({
           }}
           title={item.isDir ? "Discard all changes in this folder" : "Discard changes to this file"}
           aria-label="Discard changes"
-          className="shrink-0 rounded p-0.5 text-[var(--text-muted)] opacity-0 transition-opacity hover:text-[var(--accent-red-text)] focus-visible:opacity-100 group-hover:opacity-100 [&>svg]:h-3 [&>svg]:w-3"
+          className={`shrink-0 rounded p-0.5 text-[var(--text-muted)] opacity-0 transition-opacity hover:text-[var(--accent-red-text)] focus-visible:opacity-100 group-hover:opacity-100 [&>svg]:h-3 [&>svg]:w-3 ${
+            enterLine > 0 ? "hidden group-hover:block" : ""
+          }`}
         >
           <UndoIcon />
         </button>
       )}
       {enterRowId && (
-        <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{enterHint()} Open</span>
+        <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+          {enterHint()} {openLabel(enterLine)}
+        </span>
       )}
       {viewed && (
         <span

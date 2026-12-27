@@ -27,16 +27,23 @@ tags: [demo, git]
 - assertVisible: "Switch Branch"
 - assertVisible: "feat/checkout-redesign"
 - assertVisible: "origin"
+# A branch shows the pull request made from it.
+- extendedWaitUntil:
+    visible: "Open pull request #42: Two-step checkout flow"
+    timeout: 5000
+- assertVisible: "Merged pull request #408: Fix cart badge count"
 - takeScreenshot: 1-branches
 # "+" is labelled "New branch" on both platforms.
 - tapOn: "New branch"
 - extendedWaitUntil:
     visible: "Creates a new branch off the current HEAD and checks it out."
     timeout: 5000
+- assertVisible: "New Branch"
+- assertVisible: "From Issue…"
 - takeScreenshot: 2-new-branch
 - inputText: "feat/receipts"
-# The keyboard coming up lifts the alert: a tap aimed while it moves misses, so Create
-# is tapped again while the alert stays.
+# The keyboard coming up lifts the sheet: a tap aimed while it moves misses, so Create
+# is tapped again while the sheet stays.
 - repeat:
     while:
       visible: "Creates a new branch off the current HEAD and checks it out."

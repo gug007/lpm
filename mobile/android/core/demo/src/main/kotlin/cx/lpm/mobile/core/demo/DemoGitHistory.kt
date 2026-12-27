@@ -106,6 +106,37 @@ internal val otherLog = listOf(
     )
 )
 
+/** The project's commits as the Mac lists them, newest first. */
+private fun DemoServer.demoCommitRows(project: String): List<Pair<DemoCommit, Dict>> {
+    val ahead = world.git[project]?.ahead ?: 0
+    val now = nowSeconds()
+    return demoLog(project).orEmpty().mapIndexed { index, c ->
+        c to mapOf(
+            "hash" to c.hash,
+            "short" to c.hash.take(7),
+            "subject" to c.subject,
+            "body" to c.body,
+            "author" to c.author,
+            "email" to c.email,
+            "time" to now - c.minutesAgo * 60,
+            "parents" to c.parents,
+            "coAuthors" to c.coAuthors,
+            "unpushed" to (index < ahead)
+        )
+    }
+}
+
+/** Every word in the message, or the whole of it in the author, a file's path or the hash. */
+private fun DemoCommit.matches(query: String): Boolean {
+    val whole = query.lowercase()
+    val message = "$subject\n$body".lowercase()
+    val words = whole.split(Regex("\\s+")).filter { it.isNotEmpty() }
+    return words.all { it in message } ||
+        whole in "$author <$email>".lowercase() ||
+        files.any { whole in it.path.lowercase() } ||
+        (whole.length >= 4 && hash.startsWith(whole))
+}
+
 internal fun DemoServer.registerGitHistoryHandlers() {
     register("gitHistory") { o ->
         val project = o.string("project") ?: return@register
@@ -119,22 +150,7 @@ internal fun DemoServer.registerGitHistoryHandlers() {
                 "ok" to false,
                 "error" to "Not a git repository."
             )
-            val ahead = world.git[project]?.ahead ?: 0
-            val now = nowSeconds()
-            val page = log.withIndex().drop(skip).take(limit).map { (index, c) ->
-                mapOf(
-                    "hash" to c.hash,
-                    "short" to c.hash.take(7),
-                    "subject" to c.subject,
-                    "body" to c.body,
-                    "author" to c.author,
-                    "email" to c.email,
-                    "time" to now - c.minutesAgo * 60,
-                    "parents" to c.parents,
-                    "coAuthors" to c.coAuthors,
-                    "unpushed" to (index < ahead)
-                )
-            }
+            val page = demoCommitRows(project).drop(skip).take(limit).map { it.second }
             mapOf(
                 "t" to "gitHistory",
                 "project" to project,
@@ -142,6 +158,22 @@ internal fun DemoServer.registerGitHistoryHandlers() {
                 "ok" to true,
                 "commits" to page,
                 "hasMore" to (skip + page.size < log.size)
+            )
+        }
+    }
+    register("gitHistorySearch") { o ->
+        val project = o.string("project") ?: return@register
+        val query = o.string("query").orEmpty()
+        pushAfter(0.3) {
+            mapOf(
+                "t" to "gitHistorySearch",
+                "project" to project,
+                "query" to query,
+                "ok" to true,
+                "commits" to demoCommitRows(project)
+                    .filter { it.first.matches(query) }
+                    .map { it.second },
+                "hasMore" to false
             )
         }
     }

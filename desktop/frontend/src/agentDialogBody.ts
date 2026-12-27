@@ -16,12 +16,14 @@ const REFUSAL = /^(?:no|deny)\b/i;
 // between its paragraphs.
 export const GUTTER = /^\s*│ ?/;
 const TIP = /^\s*Tip:/i;
+/** Claude Code's title over a command it wants to run. */
+export const SHELL_TITLE = /^(?:Bash|PowerShell) command$/;
 // Between a label and its value set apart in columns: "Started as    another account".
 const GAP = / {2,}/;
 // The hint Claude right-aligns on a sub-agent's dialog's top row.
 const REPORT_HINT = /\s{2,}ctrl\+\S+(?: \S)? to report\b.*$/i;
 // Where a prompt is among the several waiting, at the end of its top row: "2 of 3".
-const COUNT_HINT = /\s{3,}\d+ of \d+\s*$/;
+const COUNT_HINT = /\s{3,}(\d+ of \d+)\s*$/;
 const LISTED = /^(?:[-*•]|\d{1,2}[.)])\s/;
 // How far up a dialog goes that has nothing drawn over it.
 const MAX_BODY_LINES = 24;
@@ -159,15 +161,36 @@ function questionRows(body: string[], cols: number): [number, number] | null {
   return [start, end];
 }
 
+/** What a command is for, on one row under its title again where the CLI wrapped it. */
+function joinPurpose(rows: string[], cols: number): string[] {
+  const title = rows.findIndex(Boolean);
+  if (title < 0 || !SHELL_TITLE.test(rows[title].trim()) || !rows[title + 1]) return rows;
+  let purpose = rows[title + 1].trim();
+  let end = title + 1;
+  while (rows[end + 1] && wrapped(rows[end], rows[end + 1], cols)) {
+    purpose = joinWrapped(purpose, rows[end], rows[end + 1], cols);
+    end++;
+  }
+  return [...rows.slice(0, title + 1), purpose, ...rows.slice(end + 1)];
+}
+
 export function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
   const span = questionRows(body, cols);
   const inQuestion = (i: number) => !!span && i >= span[0] && i <= span[1];
   const question = span ? joinLines(body.slice(span[0], span[1] + 1), cols) : "";
-  const about = body
-    .filter((row, i) => row && !inQuestion(i))
-    .map((row) => row.replace(REPORT_HINT, "").replace(COUNT_HINT, "").replace(GUTTER, "").trim());
+  const about = joinPurpose(
+    body.map((row, i) => (inQuestion(i) ? "" : row.replace(REPORT_HINT, "").replace(COUNT_HINT, "").replace(GUTTER, "").trimEnd())),
+    cols,
+  )
+    .filter(Boolean)
+    .map((row) => row.trim());
   const more = about.slice(MAX_DETAILS);
   return { question, details: about.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
+}
+
+/** Which of several prompts waiting this is, as its top row says: "1 of 3". */
+export function placeInLine(body: string[]): string | undefined {
+  return COUNT_HINT.exec(body.find(Boolean)?.replace(REPORT_HINT, "") ?? "")?.[1];
 }
 
 /** What Claude asks under its "Ask" tabs. All of it, when no row of it ends in

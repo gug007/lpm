@@ -19,10 +19,43 @@ data class TurnCheckpoint(val id: String, val at: Long, val files: Int?) {
 }
 
 /**
+ * A file an undo puts back, with what the agent did to it. [created]: it wasn't there
+ * before, so undoing deletes it. [deleted]: the agent did, so undoing brings it back.
+ */
+data class UndoFile(
+    val path: String,
+    val added: Int = 0,
+    val removed: Int = 0,
+    val created: Boolean = false,
+    val deleted: Boolean = false
+) {
+    companion object {
+        fun parse(o: JsonObject): UndoFile? {
+            val path = o.string("path")?.takeIf { it.isNotEmpty() } ?: return null
+            return UndoFile(
+                path = path,
+                added = o.int("added") ?: 0,
+                removed = o.int("removed") ?: 0,
+                created = o.bool("created") ?: false,
+                deleted = o.bool("deleted") ?: false
+            )
+        }
+
+        /** What each of [files] is called: its name alone, but where two have the same. */
+        fun names(files: List<UndoFile>): List<String> {
+            val names = files.map { it.path.substringAfterLast('/').ifEmpty { it.path } }
+            val shared = names.groupingBy { it }.eachCount()
+            return files.zip(names) { file, name -> if (shared[name] == 1) name else file.path }
+        }
+    }
+}
+
+/**
  * What undoing a turn would do. [applies]: its changes can be taken back alone, else only
  * every file going back to before the turn can. [later]: turns since that changed files
  * too. [headMoved]: commits were made since. [others]: another tab's agent has worked in
- * the folder since. [covered]: lpm keeps every one of the paths asked about.
+ * the folder since. [covered]: lpm keeps every one of the paths asked about. [list]: the
+ * first of the [files]; none from an older Mac.
  */
 data class UndoPlan(
     val files: Int = 0,
@@ -30,8 +63,12 @@ data class UndoPlan(
     val later: Int = 0,
     val headMoved: Boolean = false,
     val others: Boolean = false,
-    val covered: Boolean = true
+    val covered: Boolean = true,
+    val list: List<UndoFile> = emptyList()
 ) {
+    /** How many files it changes beyond those the [list] names. */
+    val unlisted: Int get() = if (list.isEmpty()) 0 else maxOf(0, files - list.size)
+
     companion object {
         fun parse(o: JsonObject): UndoPlan = UndoPlan(
             files = o.int("files") ?: 0,
@@ -39,7 +76,8 @@ data class UndoPlan(
             later = o.int("later") ?: 0,
             headMoved = o.bool("headMoved") ?: false,
             others = o.bool("others") ?: false,
-            covered = o.bool("covered") ?: false
+            covered = o.bool("covered") ?: false,
+            list = o.objects("list").orEmpty().mapNotNull(UndoFile::parse)
         )
     }
 }
@@ -63,13 +101,20 @@ data class TurnUndo(val checkpoint: String, val prompt: String) {
     }
 }
 
-/** A turn to undo, in the tab it ran in; [prompt] is null where no chat shows it. */
+/**
+ * A turn to undo, in the tab it ran in; [prompt] is null where no chat shows it. With
+ * [file], only what the turn did to that one.
+ */
 data class UndoTarget(
     val project: String,
     val terminal: String,
     val checkpoint: String,
-    val prompt: String? = null
-)
+    val prompt: String? = null,
+    val file: File? = null
+) {
+    /** The [path] the chat names it by, its [name], and it [from] the project's folder. */
+    data class File(val path: String, val name: String, val from: String)
+}
 
 /** An undo waiting on the reader's yes. */
 data class UndoTurnAsk(val target: UndoTarget, val plan: UndoPlan, val id: Long)
@@ -77,7 +122,7 @@ data class UndoTurnAsk(val target: UndoTarget, val plan: UndoPlan, val id: Long)
 /**
  * What a turn's undo says once it's asked for, over its [terminal]'s tab: working on it,
  * done with an Undo ([undo]) and a line for the agent ([tell], the turn's prompt), or
- * why not ([error]).
+ * why not ([error]). [file]: only that one of its files.
  */
 data class TurnToast(
     val id: Long,
@@ -85,7 +130,8 @@ data class TurnToast(
     val says: Says,
     val error: String? = null,
     val undo: String? = null,
-    val tell: String? = null
+    val tell: String? = null,
+    val file: UndoTarget.File? = null
 ) {
     enum class Says {
         Undoing,

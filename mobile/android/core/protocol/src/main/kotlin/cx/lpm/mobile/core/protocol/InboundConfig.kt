@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.ServiceInfo
+import cx.lpm.mobile.core.model.SharedStart
 import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.list
@@ -14,7 +15,8 @@ internal val configParsers = parsers {
             layer = o.str("layer"),
             content = if (o.ok) o.str("content") else "",
             available = if (o.ok) o.bool("available") ?: true else false,
-            error = o.failure("Couldn't read the config.")
+            error = o.failure("Couldn't read the config."),
+            shared = if (o.ok) SharedStart.parse(o) else null
         )
     }
     put("saveConfig") { o ->

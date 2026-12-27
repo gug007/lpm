@@ -7,18 +7,20 @@ const FETCHED = 8;
 const NO_OPEN_TABS = new Map<string, string>();
 
 /** The project's newest resumable conversations, as the Resume list orders them;
- *  null until the agents' own stores have been read. */
+ *  null until the agents' own stores have been read. `more` reads that many on
+ *  top, for a list that leaves some of its own out. */
 export function useRecentSessions(
   projectName: string,
   history: PersistedHistoryEntry[],
   hidden: ReadonlySet<string>,
   count: number,
+  more = 0,
 ): SessionRow[] | null {
   const [sessions, setSessions] = useState<AgentSessionSummary[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    listAgentSessions(projectName, FETCHED, "")
+    listAgentSessions(projectName, FETCHED + more, "")
       .then((page) => !cancelled && setSessions(page.sessions))
       // A project whose agents run on another machine has no transcripts here;
       // its closed tabs still list.
@@ -26,7 +28,7 @@ export function useRecentSessions(
     return () => {
       cancelled = true;
     };
-  }, [projectName]);
+  }, [projectName, more]);
 
   return useMemo(
     () =>

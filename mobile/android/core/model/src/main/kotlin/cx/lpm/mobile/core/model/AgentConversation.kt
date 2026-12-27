@@ -32,7 +32,9 @@ data class ConversationItem(
     /** On a prompt too long for the list: its text is only the start, ending in "…". */
     val cut: Boolean = false,
     /** What a cut one that ended inside a block draws as until the rest is read. */
-    val closed: String? = null
+    val closed: String? = null,
+    /** On a prompt: the files whose part of the turn was undone alone, as its edits name them. */
+    val undoneFiles: List<String> = emptyList()
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -100,7 +102,8 @@ data class ConversationItem(
                 checkpoint,
                 resumed = o.bool("resumed") ?: false,
                 cut = o.bool("cut") ?: false,
-                closed = if (o.bool("cut") == true) PromptPieces.closeCut(text) else null
+                closed = if (o.bool("cut") == true) PromptPieces.closeCut(text) else null,
+                undoneFiles = o.strings("undoneFiles").orEmpty()
             )
         }
     }
@@ -146,7 +149,11 @@ data class ConversationTool(
     /** On a failed call that wasn't: another step of its turn worked after it. */
     val gotPast: Boolean = false,
     /** On an edit: its turn edited another file of the same name. */
-    val sharesName: Boolean = false
+    val sharesName: Boolean = false,
+    /** On a command that's over and ran long enough to say: how many seconds it did. */
+    val took: Long? = null,
+    /** On a command still running: when it started, in Unix milliseconds, once it was let run. */
+    val began: Long? = null
 ) {
     enum class State { Running, Done, Failed }
 
@@ -187,7 +194,9 @@ data class ConversationTool(
             past = o.string("past").orEmpty(),
             command = o.string("command").orEmpty(),
             link = o.string("link").orEmpty(),
-            plan = o.string("plan")
+            plan = o.string("plan"),
+            took = o.numberLong("took"),
+            began = o.numberLong("began")
         )
     }
 }
@@ -246,31 +255,6 @@ data class ConversationAgentRun(
         )
     }
 }
-
-/** What a tool call was given or what came back, under its opened line. */
-data class ConversationPart(val label: String, val style: Style, val text: String) {
-    enum class Style { Code, Diff, Markdown }
-
-    companion object {
-        fun parse(o: JsonObject): ConversationPart = ConversationPart(
-            label = o.string("label").orEmpty(),
-            style = when (o.string("style")) {
-                "diff" -> Style.Diff
-                "markdown" -> Style.Markdown
-                else -> Style.Code
-            },
-            text = o.string("text").orEmpty()
-        )
-    }
-}
-
-/** A subagent started to work on its own reports after its call is over. */
-fun List<ConversationPart>.reporting(report: String): List<ConversationPart> =
-    if (report.isEmpty() || any { it.label == "Output" }) {
-        this
-    } else {
-        this + ConversationPart("Report", ConversationPart.Style.Markdown, report)
-    }
 
 /** What the Mac pushes of a watched conversation. */
 data class ConversationUpdate(

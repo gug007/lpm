@@ -36,6 +36,16 @@ fn resolve_existing(abs: &str) -> Result<String, String> {
     Ok(r)
 }
 
+/// Where a chooser opens. GTK's otherwise opens on its virtual Recent view, where a
+/// typed path never navigates and Open stays disabled.
+fn chooser_start(asked: Option<PathBuf>) -> Option<PathBuf> {
+    if cfg!(target_os = "linux") {
+        asked.or_else(dirs::home_dir)
+    } else {
+        asked
+    }
+}
+
 #[tauri::command]
 pub async fn browse_folder(
     app: AppHandle,
@@ -43,12 +53,9 @@ pub async fn browse_folder(
     title: Option<String>,
 ) -> Result<String, String> {
     let start = default_dir
-        .map(|d| expand_home(&d))
-        .filter(|d| !d.is_empty() && std::path::Path::new(d).is_dir());
-    // GTK's chooser otherwise opens on its virtual Recent view, where a typed
-    // path never navigates and Open stays disabled.
-    #[cfg(target_os = "linux")]
-    let start = start.or_else(|| dirs::home_dir().map(|h| h.to_string_lossy().into_owned()));
+        .map(|d| PathBuf::from(expand_home(&d)))
+        .filter(|d| d.is_dir());
+    let start = chooser_start(start);
     let picked = pick_path(app, move |app| {
         let title = title.as_deref().unwrap_or("Select project folder");
         let mut builder = app.dialog().file().set_title(title);
@@ -145,6 +152,30 @@ pub async fn pick_image_file(app: AppHandle) -> Result<String, String> {
         Some(p) => Ok(p.to_string_lossy().into_owned()),
         None => Ok(String::new()),
     }
+}
+
+/// The system's file dialog, several files at once, in the order it returns them.
+/// Empty when cancelled.
+#[tauri::command]
+pub async fn pick_files(app: AppHandle) -> Result<Vec<String>, String> {
+    let start = chooser_start(None);
+    let picked = tauri::async_runtime::spawn_blocking(move || {
+        let mut builder = app.dialog().file().set_title("Attach files");
+        if let Some(dir) = start {
+            builder = builder.set_directory(dir);
+        }
+        builder.blocking_pick_files()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    picked
+        .unwrap_or_default()
+        .into_iter()
+        .map(|file| {
+            let path = file.into_path().map_err(|e| e.to_string())?;
+            Ok(path.to_string_lossy().into_owned())
+        })
+        .collect()
 }
 
 #[tauri::command]

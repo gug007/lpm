@@ -2,10 +2,10 @@ import Foundation
 
 /// Showing the unchanged lines a file's diff leaves out, on the Changes screen.
 extension GitReviewStore {
-    /// A tap on one of the file's gaps: its lines come back into the diff.
-    func openGap(_ gap: DiffGap, _ project: String, path: String) {
+    /// A tap on one of the gaps of the file's diff as `shown`: its lines come back into it.
+    func openGap(_ gap: DiffGap, _ project: String, path: String, in shown: ParsedDiff) {
         let key = diffKey(project, path)
-        guard let diff = diffs[key]?.diff, let last = parsedDiff(project, path: path)?.lines.last else { return }
+        guard let diff = diffs[key]?.diff, let last = shown.lines.last else { return }
         gaps.open(gap, key: key, last: last.newNumber ?? 0, fetch: { readFile(project, path: path) }, show: {
             [weak self] in self?.build(key, path: path, diff: diff)
         })

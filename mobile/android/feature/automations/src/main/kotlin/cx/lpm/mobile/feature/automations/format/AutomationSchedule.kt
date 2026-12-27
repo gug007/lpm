@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.automations.format
 
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.joinedWords
 import java.util.Locale
 
 /** A job's schedule in words: "Every day at 03:00", "Mon at 06:00", "Every 6 hours". */
@@ -30,12 +31,6 @@ fun clockText(minutes: Int): String =
     String.format(Locale.ROOT, "%02d:%02d", minutes / 60, minutes % 60)
 
 internal fun String.capitalized(): String = replaceFirstChar(Char::uppercaseChar)
-
-/** "a, b and c". */
-internal fun joinedWords(words: List<String>): String {
-    if (words.size <= 1) return words.firstOrNull().orEmpty()
-    return words.dropLast(1).joinToString(", ") + " and " + words.last()
-}
 
 /** "6 hours" / "30 minutes" / "2 days" — a gap sized to the unit it reads best in. */
 private fun intervalParts(secs: Int): Pair<Int, String> = when {

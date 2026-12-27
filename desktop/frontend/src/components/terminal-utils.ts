@@ -1,11 +1,16 @@
 import type { Terminal } from "@xterm/xterm";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { ansiColors } from "./terminal-colors";
-import { isLinux } from "../platform";
+import { isLinux, isMac } from "../platform";
 
 export { ansiColors };
 
-export const openTerminalLink = (_e: MouseEvent, uri: string) => BrowserOpenURL(uri);
+// xterm follows a link on any mouse button, the one that opens its menu included.
+export const opensMenu = (e: MouseEvent) => e.button === 2 || (isMac && e.ctrlKey);
+
+export const openTerminalLink = (e: MouseEvent, uri: string) => {
+  if (!opensMenu(e)) BrowserOpenURL(uri);
+};
 
 // Linux has none of the Mac fonts, and fontconfig answers 'Courier New' with a
 // Courier clone (Nimbus Mono PS) whose ascent overflows the cell, clipping the

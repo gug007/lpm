@@ -58,6 +58,10 @@
     <string name="git_file_binary">Binary file</string>
     <string name="git_file_no_changes">No changes to show</string>
     <string name="git_file_loading">Loading diff…</string>
+    <string name="git_diff_more">More</string>
+    <string name="git_file_hide_whitespace">Hide Whitespace</string>
+    <string name="git_file_hide_whitespace_on">Selected</string>
+    <string name="git_file_only_whitespace">Only whitespace changed</string>
     <string name="git_diff_failed">Couldn\'t load this diff</string>
     <string name="git_diff_try_again">Try Again</string>
     <string name="git_file_show_all" tools:ignore="PluralsCandidate">Show all %1$d lines</string>
@@ -72,6 +76,7 @@
     <string name="git_commit_replaced">AI replaced the message you typed</string>
     <string name="git_commit_put_back">Put mine back</string>
     <string name="git_commit_files_count" tools:ignore="PluralsCandidate">%1$d of %2$d</string>
+    <string name="git_commit_project">Project</string>
     <string name="git_commit_branch">Branch</string>
     <string name="git_commit_branch_target">%1$s → origin</string>
     <string name="git_commit_and_push">Commit and Push</string>
@@ -107,6 +112,15 @@
     <string name="git_commit_moved_and">%1$s and %2$s</string>
     <string name="git_merging_into">Merging %1$s into %2$s</string>
     <string name="git_merging">Merging %1$s</string>
+    <string name="git_rebasing_onto">Rebasing %1$s onto %2$s</string>
+    <string name="git_rebasing">Rebasing %1$s</string>
+    <string name="git_rebase_conflicts">Rebase conflicts</string>
+    <string name="git_rebase_abort">Abort rebase</string>
+    <string name="git_rebase_continue">Continue rebase</string>
+    <string name="git_rebase_abort_title">Abort the rebase?</string>
+    <string name="git_rebase_abort_message">The branch goes back to how it was before the rebase, and what was resolved so far is lost.</string>
+    <string name="git_rebase_abort_confirm">Abort Rebase</string>
+    <string name="git_op_undo_pull">Undo the Pull</string>
     <string name="git_merge_conflicts">Merge conflicts</string>
     <string name="git_merge_resolve">Resolve %1$s with AI</string>
     <string name="git_merge_resolving">Resolving…</string>
@@ -119,13 +133,13 @@
     <string name="git_merge_abort_confirm">Abort Merge</string>
     <string name="git_conflict_actions">Actions for %1$s</string>
     <string name="git_conflict_mark_resolved">Mark resolved</string>
-    <string name="git_conflict_use_ours">Use ours</string>
-    <string name="git_conflict_use_theirs">Use theirs</string>
+    <string name="git_conflict_keep">Keep %1$s</string>
+    <string name="git_conflict_take">Take %1$s</string>
     <string name="git_conflict_resolved">resolved</string>
-    <string name="git_conflict_used">resolved · used %1$s</string>
+    <string name="git_conflict_kept">resolved · kept %1$s</string>
+    <string name="git_conflict_took">resolved · took %1$s</string>
     <string name="git_conflict_no_markers">no markers left</string>
-    <string name="git_conflict_ours_deleted">deleted in ours</string>
-    <string name="git_conflict_theirs_deleted">deleted in theirs</string>
+    <string name="git_conflict_deleted_in">deleted in %1$s</string>
     <string name="git_conflict_both_deleted">deleted in both</string>
     <string name="git_conflict_binary">binary file</string>
     <string name="git_conflict_spoken">%1$s, %2$s</string>
@@ -156,6 +170,8 @@
     </plurals>
     <string name="git_pr_field_title">Title</string>
     <string name="git_pr_field_description">Description</string>
+    <string name="git_pr_draft_from">Draft from %1$s</string>
+    <string name="git_pr_draft_clear">Clear</string>
     <string name="git_pr_close_issue">Close #%1$d on merge</string>
     <string name="git_pr_close_issue_footer">Adds “Closes #%1$d” to the description.</string>
     <string name="git_pr_generate">Generate with AI</string>
@@ -175,6 +191,18 @@
     <!-- Switch branch -->
     <string name="git_branch_title">Switch Branch</string>
     <string name="git_branch_new">New branch</string>
+    <string name="git_branch_new_title">New Branch</string>
+    <string name="git_branch_new_failed">Couldn\'t create the branch</string>
+    <string name="git_branch_from_issue">From Issue…</string>
+    <string name="git_branch_from_issue_title">From Issue</string>
+    <string name="git_branch_closes_issue" tools:ignore="PluralsCandidate">Its pull request closes #%1$d.</string>
+    <string name="git_branch_clear_issue">Don\'t start from this issue</string>
+    <string name="git_branch_pull_hint">Opens it on %1$s</string>
+    <string name="git_branch_busy_one">Switch while %1$s is working?</string>
+    <string name="git_branch_busy_many">Switch while %1$s are working?</string>
+    <string name="git_branch_busy_one_message">The files here become those of %1$s, and its next edits land there.</string>
+    <string name="git_branch_busy_many_message">The files here become those of %1$s, and their next edits land there.</string>
+    <string name="git_branch_busy_switch">Switch</string>
     <string name="git_branch_new_placeholder">branch-name</string>
     <string name="git_branch_new_message">Creates a new branch off the current HEAD and checks it out.</string>
     <string name="git_branch_create">Create</string>
@@ -249,6 +277,14 @@
     <string name="git_history_loading_more">Loading…</string>
     <string name="git_history_empty">No commits on this branch yet.</string>
     <string name="git_history_loading">Loading history…</string>
+    <string name="git_history_search">Search commits</string>
+    <string name="git_history_searching">Searching…</string>
+    <string name="git_history_no_match">No commits match “%1$s”.</string>
+    <string name="git_history_found_more" tools:ignore="PluralsCandidate">%1$d+ commits</string>
+    <plurals name="git_history_found">
+        <item quantity="one">%1$d commit</item>
+        <item quantity="other">%1$d commits</item>
+    </plurals>
     <string name="git_history_with">With %1$s</string>
     <string name="git_history_unpushed_mark">↑</string>
     <string name="git_history_unpushed">Not pushed yet</string>

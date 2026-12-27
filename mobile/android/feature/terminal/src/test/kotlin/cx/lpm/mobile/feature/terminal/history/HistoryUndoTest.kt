@@ -215,7 +215,7 @@ class HistoryUndoTest {
 
     @Test
     fun `matches are marked`() {
-        val row = HistoryExcerpt.of("Fix the Cart, then the cart badge", " the cart ")
+        val row = HistoryExcerpt.of("Fix the Cart, then the cart badge", " \"the cart\" ")
         assertEquals(
             listOf(
                 "Fix " to false,
@@ -231,6 +231,69 @@ class HistoryUndoTest {
             listOf(false),
             HistoryExcerpt.of("École", "éc").pieces.map { it.match }
         )
+    }
+
+    @Test
+    fun `every word is marked, in any order`() {
+        val row = HistoryExcerpt.of("Verify the signature before a retry", "retry signature")
+        assertEquals(
+            listOf("signature", "retry"),
+            row.pieces.filter { it.match }.map { it.text }
+        )
+        assertEquals(
+            "those that overlap are one",
+            listOf("checko", "uts"),
+            HistoryExcerpt.of("checkouts", "check ecko").pieces.map { it.text }
+        )
+    }
+
+    @Test
+    fun `words far apart are each shown with what is around them`() {
+        val long = "Retry every delivery. " + "Go through the queue. ".repeat(20) +
+            "Then check the signature header"
+        val shown = HistoryExcerpt.of(long, "signature retry").pieces
+        assertEquals(listOf("Retry", "signature"), shown.filter { it.match }.map { it.text })
+        assertEquals("Retry", shown.first().text)
+        assertTrue(shown.any { it.text == " … " })
+        assertTrue(
+            shown.takeWhile { it.text != "signature" }.joinToString("") { it.text }.length < 108
+        )
+    }
+
+    @Test
+    fun `a prompt sent twice goes and comes back as one row`() = runTest {
+        val (t, socket) = connected()
+        val store = t.store<HistoryStore>()
+        store.open()
+        socket.page(item("a", 3).replace("\"seq\"", "\"sends\":3,\"seq\""), item("b", 2))
+        testScheduler.runCurrent()
+        assertEquals(listOf(3, 1), store.state.value.items.map { it.sends })
+        store.delete("a")
+        testScheduler.runCurrent()
+        assertEquals("all", socket.sentOf("historyDelete").single().string("scope"))
+        val others = listOf(item("a2", 1), item("a1", 0)).joinToString(",")
+        socket.deleted(item("a", 3).dropLast(1) + ""","others":[$others]}""")
+        testScheduler.runCurrent()
+        store.undoDelete()
+        assertEquals(listOf(3, 1), store.state.value.items.map { it.sends })
+        assertEquals("project", HistoryQuery(project = "shop").scope)
+    }
+
+    @Test
+    fun `a folder takes a new name, and keeps its own for an empty one`() = runTest {
+        val (t, socket) = connected()
+        val vm = HistoryViewModel(SessionKey.Live, "", t.sessions)
+        backgroundScope.launch { vm.uiState.collect {} }
+        socket.receive(
+            """{"t":"historyFolders","folders":[{"id":"f1","name":"Bugs"},{"id":"f2","name":"Docs"}]}"""
+        )
+        testScheduler.runCurrent()
+        vm.renameFolder("f1", "  ")
+        assertTrue(socket.sentOf("historyRenameFolder").isEmpty())
+        vm.renameFolder("f1", " Tests ")
+        testScheduler.runCurrent()
+        assertEquals(listOf("Docs", "Tests"), vm.uiState.value.folders.map { it.name })
+        assertEquals("Tests", socket.sentOf("historyRenameFolder").single().string("name"))
     }
 
     @Test

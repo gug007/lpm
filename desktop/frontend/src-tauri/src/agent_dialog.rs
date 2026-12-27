@@ -70,6 +70,9 @@ pub struct AgentDialog {
     /// that shows the call itself in place of `details`.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub remarks: Vec<String>,
+    /// Which of the prompts waiting it is, when there are several: "1 of 3".
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub place: Option<String>,
     pub options: Vec<AgentDialogOption>,
     /// Claude Code draws a preview beside the options: a number only moves to
     /// its option, and Enter answers.
@@ -444,6 +447,7 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<
         None if ask => split_asked(&body, cols),
         None => split_body(&body, cols),
     };
+    let place = if ask { None } else { place_in_line(&body) };
     let remarks = if ask || tabs.is_some() {
         Vec::new()
     } else {
@@ -454,6 +458,7 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<
         details,
         more,
         remarks,
+        place,
         options,
         submit,
         tabs,
@@ -624,7 +629,7 @@ mod body;
 
 #[path = "agent_dialog_input.rs"]
 mod input;
-use body::{join_rows, read_body, read_remarks, says_nothing, split_asked, split_body};
+use body::{join_rows, place_in_line, read_body, read_remarks, says_nothing, split_asked, split_body};
 
 #[path = "agent_dialog_draft.rs"]
 mod draft;
@@ -689,6 +694,10 @@ mod titles_tests;
 #[cfg(test)]
 #[path = "agent_dialog_remarks_tests.rs"]
 mod remarks_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_place_tests.rs"]
+mod place_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_mcp_tests.rs"]

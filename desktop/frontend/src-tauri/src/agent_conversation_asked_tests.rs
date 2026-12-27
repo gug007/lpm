@@ -44,13 +44,13 @@ fn a_claude_prompt_is_read_whole_wherever_it_was_typed() {
     assert_eq!(text(&transcript, "gone").unwrap(), None);
     assert_eq!(text(&transcript, "toolu_1").unwrap(), None);
 
-    let parts = read(&transcript, "q").unwrap().unwrap();
+    let parts = read(&transcript, "q", 6_000).unwrap().unwrap();
     assert_eq!(parts.len(), 1);
     assert_eq!(
         (parts[0].style, parts[0].text.clone()),
         (Style::Markdown, long())
     );
-    assert_eq!(read(&transcript, "gone").unwrap(), None);
+    assert_eq!(read(&transcript, "gone", 6_000).unwrap(), None);
 }
 
 #[test]
@@ -73,5 +73,5 @@ fn a_codex_prompt_is_read_whole() {
     );
     assert_eq!(text(&transcript, "t1:m1").unwrap(), Some(long()));
     assert_eq!(text(&transcript, "t1:m2").unwrap(), None);
-    assert_eq!(read(&transcript, "t1:m1").unwrap().unwrap()[0].text, long());
+    assert_eq!(read(&transcript, "t1:m1", 6_000).unwrap().unwrap()[0].text, long());
 }

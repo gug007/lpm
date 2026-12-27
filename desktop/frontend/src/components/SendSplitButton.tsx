@@ -10,6 +10,7 @@ import { MENU_PANEL_CLASS } from "./ui/ContextMenuShell";
 import { stepMenuFocus } from "./ui/menuArrowKeys";
 import { MIN_DUPES } from "./DuplicatesMenuItem";
 import { ChevronUpIcon, SendIcon } from "./icons";
+import { ScheduledEditMenuItems } from "./ScheduledEditMenuItems";
 import { SendMenuItems } from "./SendMenuItems";
 import { Tooltip } from "./ui/Tooltip";
 import { enterHint } from "../shortcutHints";
@@ -38,6 +39,8 @@ export interface SendSplitButtonProps {
   // Open the picker for a tab elsewhere — another tab here, or one in another
   // open project — to send this prompt to instead.
   onSendElsewhere?: () => void;
+  // Ask it in a fork of this conversation, in a new tab.
+  onSendInFork?: () => void;
   // Spin up `count` project duplicates that each run this prompt in parallel.
   onRunInDuplicates?: (count: number) => void;
   // The prompt asks for a video or an image instead of a text answer:
@@ -48,7 +51,10 @@ export interface SendSplitButtonProps {
   // Video is on and the field is empty: Send asks for a recap instead of
   // waiting for a prompt, and its menu lists what else a video can be about.
   subjects?: { items: VideoSubject[]; onPick: (s: VideoSubject) => void };
-  // Said on the button instead of the send arrow: "Start Claude".
+  // The input changes a prompt that stays on the schedule: the button saves it,
+  // and the menu holds what else can be done with it.
+  scheduled?: { onSendNow: () => void; onNewTime: () => void };
+  // Said on the button instead of the send arrow: "Start Claude", "Save".
   label?: string;
   // The width to fill while Stop shares this seat.
   seat?: string;
@@ -62,7 +68,7 @@ const MENU_WIDTH = 300;
 // prompt (unchanged ↵ behaviour) and whose caret half opens a menu of the other
 // ways to send it. The menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates, answer = null, quality, subjects, label, seat = "", onEscape }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onSendInFork, onRunInDuplicates, answer = null, quality, subjects, scheduled, label, seat = "", onEscape }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
@@ -181,9 +187,11 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
                   subjects.onPick(s);
                 }}
               />
+            ) : scheduled ? (
+              <ScheduledEditMenuItems {...scheduled} onPicked={() => setOpen(false)} />
             ) : (
               <SendMenuItems
-                {...{ onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onRunInDuplicates }}
+                {...{ onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onSendInFork, onRunInDuplicates }}
                 dupes={dupes}
                 onDupes={setDupes}
                 onPicked={() => setOpen(false)}

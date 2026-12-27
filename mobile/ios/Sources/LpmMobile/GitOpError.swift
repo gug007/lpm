@@ -16,9 +16,24 @@ struct GitOpError: Equatable {
         }
     }
 
+    /// What a pull left conflicts as: changes to work through, or a stopped pull, which
+    /// can be undone too.
+    enum Conflicts: Equatable {
+        case landed, stopped
+    }
+
     let title: String
     let message: String
     var repush: Repush? = nil
+    var conflicts: Conflicts? = nil
+
+    /// A pull that stopped on conflicts, without the way out the Mac spells out for
+    /// phones that have no button for it (gitconflict.rs).
+    static func pullStopped(_ error: String) -> GitOpError? {
+        guard error.hasPrefix("The pull stopped on conflicts in "),
+              let end = error.range(of: ". Resolve ") else { return nil }
+        return GitOpError(title: "Pull failed", message: error[..<end.lowerBound] + ".", conflicts: .stopped)
+    }
 
     /// The commit is in and its push failed: why on the first line, then the rest of
     /// what Git said.

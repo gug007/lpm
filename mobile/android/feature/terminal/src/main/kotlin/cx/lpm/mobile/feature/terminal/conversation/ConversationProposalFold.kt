@@ -47,6 +47,7 @@ import cx.lpm.mobile.feature.terminal.R
 internal fun ConversationProposalFold(
     row: ConversationRow.Proposal,
     state: ConversationProposal.State,
+    actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
     var expanded by rememberSaveable(row.id) { mutableStateOf(false) }
@@ -68,7 +69,7 @@ internal fun ConversationProposalFold(
                 onToggle = { expanded = !expanded },
                 modifier = Modifier.weight(1f)
             )
-            if (expanded) ConversationProposalActions(row.plan, state)
+            if (expanded) ConversationProposalActions(row.plan, state, actions)
         }
         if (expanded) MarkdownText(row.plan)
     }

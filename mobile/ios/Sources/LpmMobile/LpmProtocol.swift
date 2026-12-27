@@ -659,6 +659,14 @@ enum Wire {
         json(["t": "stopAgent", "project": project, "terminalId": terminalId, "prompt": prompt, "reqId": reqId])
     }
 
+    /// Take `queued[at]` out of what waits for Claude Code's next step; `queued` is every
+    /// message this phone has waiting on the tab, oldest first. Only for a Mac whose
+    /// `features` has "takeBack".
+    static func takeBack(project: String, terminalId: String, queued: [String], at: Int, reqId: String) -> String {
+        json(["t": "takeBack", "project": project, "terminalId": terminalId, "queued": queued, "at": at,
+              "reqId": reqId])
+    }
+
     /// Switch a tab's Claude Code to a permission mode. Only for a Mac whose `features`
     /// has "agentMode".
     static func setAgentMode(project: String, terminalId: String, mode: String, reqId: String) -> String {
@@ -681,6 +689,17 @@ enum Wire {
     /// Takes back the turn's changes, or with `whole` puts every file back as it was before it.
     static func undoTurn(terminalId: String, checkpoint: String, whole: Bool, reqId: String) -> String {
         json(["t": "undoTurn", "terminalId": terminalId, "checkpoint": checkpoint, "whole": whole, "reqId": reqId])
+    }
+
+    /// What undoing the turn's changes to one file would do, `path` as its edits name it.
+    /// Only for a Mac whose `features` has "undoFile", as is the one after it.
+    static func undoFilePlan(terminalId: String, checkpoint: String, path: String, reqId: String) -> String {
+        json(["t": "undoFilePlan", "terminalId": terminalId, "checkpoint": checkpoint, "path": path, "reqId": reqId])
+    }
+
+    /// Takes back only what the turn changed in that file.
+    static func undoFile(terminalId: String, checkpoint: String, path: String, reqId: String) -> String {
+        json(["t": "undoFile", "terminalId": terminalId, "checkpoint": checkpoint, "path": path, "reqId": reqId])
     }
 
     /// The files back as they were before an undo, from the copy its reply named.
@@ -766,6 +785,10 @@ enum Wire {
     static func gitHistory(project: String, skip: Int, limit: Int) -> String {
         json(["t": "gitHistory", "project": project, "skip": skip, "limit": limit])
     }
+    static func gitHistorySearch(project: String, query: String) -> String {
+        json(["t": "gitHistorySearch", "project": project, "query": query])
+    }
+    static func gitBranchPulls(project: String) -> String { json(["t": "gitBranchPulls", "project": project]) }
     // MARK: CI (a Mac whose `features` has "gitChecks")
     static func gitChecks(project: String) -> String { json(["t": "gitChecks", "project": project]) }
     static func gitMergePr(project: String, number: Int, method: String, head: String, deleteBranch: Bool,
@@ -805,8 +828,10 @@ enum Wire {
     static func gitCheckout(project: String, branch: String, remote: String) -> String {
         json(["t": "gitCheckout", "project": project, "branch": branch, "remote": remote])
     }
-    static func gitCreateBranch(project: String, name: String) -> String {
-        json(["t": "gitCreateBranch", "project": project, "name": name])
+    static func gitCreateBranch(project: String, name: String, issue: Int?) -> String {
+        var o: [String: Any] = ["t": "gitCreateBranch", "project": project, "name": name]
+        if let issue { o["issue"] = issue }
+        return json(o)
     }
     static func gitDiscardAll(project: String) -> String { json(["t": "gitDiscardAll", "project": project]) }
     /// Discard the changes to `paths` only. Only for a Mac whose `features` has "gitDiscardFiles".
@@ -993,21 +1018,27 @@ enum Wire {
         if let draft { obj["draft"] = draft }
         return json(obj)
     }
-    static func historyToggleFavorite(id: String) -> String {
-        json(["t": "historyToggleFavorite", "id": id])
+    /// `scope` says which sends of the prompt it's for: "project", or "all" of them.
+    static func historyToggleFavorite(id: String, scope: String) -> String {
+        json(["t": "historyToggleFavorite", "id": id, "scope": scope])
     }
-    static func historySetFolder(id: String, folder: String?) -> String {
-        var obj: [String: Any] = ["t": "historySetFolder", "id": id]
+    static func historySetFolder(id: String, folder: String?, scope: String) -> String {
+        var obj: [String: Any] = ["t": "historySetFolder", "id": id, "scope": scope]
         if let folder, !folder.isEmpty { obj["folder"] = folder }
         return json(obj)
     }
-    static func historyDelete(id: String) -> String { json(["t": "historyDelete", "id": id]) }
+    static func historyDelete(id: String, scope: String) -> String {
+        json(["t": "historyDelete", "id": id, "scope": scope])
+    }
     static func historyRestore(_ message: [String: Any]) -> String {
         json(["t": "historyRestore", "message": message])
     }
     static func historyFolders() -> String { json(["t": "historyFolders"]) }
     static func historyCreateFolder(name: String) -> String {
         json(["t": "historyCreateFolder", "name": name])
+    }
+    static func historyRenameFolder(id: String, name: String) -> String {
+        json(["t": "historyRenameFolder", "id": id, "name": name])
     }
     static func historyDeleteFolder(id: String?, name: String?) -> String {
         var obj: [String: Any] = ["t": "historyDeleteFolder"]
@@ -1199,7 +1230,8 @@ enum Wire {
         case upload(id: String, reqId: String, path: String)
         case uploadStep(UploadStep)
         case dictation(DictationEvent)
-        case status(project: String, [StatusEntry], seen: [StatusEntry])
+        /// `scheduled` is nil from a Mac that doesn't send it here.
+        case status(project: String, [StatusEntry], seen: [StatusEntry], scheduled: [String]?)
         case jobs([AutomationJob], machines: [AutomationMachine], defaultAgent: String?, error: String?)
         case jobHistory(project: String, jobId: String, entries: [AutomationHistoryEntry], error: String?)
         case jobLiveOutput(project: String, jobId: String, live: AutomationLiveOutput?, error: String?)
@@ -1346,6 +1378,9 @@ enum Wire {
         // Commit history: a page of the branch's commits, one commit's files and
         // one file's patch in it. `error` is nil on success.
         case gitHistory(project: String, skip: Int, page: HistoryPage?, error: String?)
+        case gitHistorySearch(project: String, query: String, page: HistoryPage?, error: String?)
+        // The pull request made from each branch; nil when the Mac couldn't say.
+        case gitBranchPulls(project: String, pulls: [GitBranchPull]?)
         // How the branch stands on CI (nil when it has none to show), and the
         // failed jobs run again. `error` is nil on success.
         case gitChecks(project: String, checks: GitChecks?, error: String?)
@@ -1376,6 +1411,7 @@ enum Wire {
         case startFix(project: String, profile: String, items: [StartItem]?, open: String?, error: String?)
         // A stop sent from a chat: whether the agent handed the prompt back.
         case stopAgent(reqId: String, back: Bool?, error: String?)
+        case takeBack(reqId: String, taken: QueuedTaken?, error: String?)
         // The mode a tab's agent is in now, after a switch; `error` is a sentence to show.
         case setAgentMode(reqId: String, mode: ConversationMode?, error: String?)
         // Undoing an agent's turn: the turns a tab can undo, what undoing one would
@@ -1436,7 +1472,7 @@ enum Wire {
         case createProject(name: String, error: String?)
         case createSshProject(name: String, error: String?)
         case cloneProject(name: String, error: String?)
-        case readConfig(project: String, layer: String, content: String, available: Bool, error: String?)
+        case readConfig(project: String, layer: String, content: String, available: Bool, shared: SharedStart?, error: String?)
         // `name` is the possibly-renamed project (project layer); echoes the input
         // otherwise.
         case saveConfig(project: String, layer: String, name: String, error: String?)
@@ -1657,7 +1693,8 @@ enum Wire {
             case "status":
                 return .status(project: obj["project"] as? String ?? "",
                                (obj["status"] as? [[String: Any]] ?? []).map(StatusEntry.init),
-                               seen: (obj["seen"] as? [[String: Any]] ?? []).map(StatusEntry.init))
+                               seen: (obj["seen"] as? [[String: Any]] ?? []).map(StatusEntry.init),
+                               scheduled: obj["scheduledPanes"] as? [String])
             case "jobs":
                 let ok = obj["ok"] as? Bool ?? false
                 return .jobs(ok ? (obj["jobs"] as? [[String: Any]] ?? []).map(AutomationJob.init) : [],
@@ -2018,6 +2055,16 @@ enum Wire {
                                    skip: obj["skip"] as? Int ?? 0,
                                    page: ok ? HistoryPage(obj) : nil,
                                    error: ok ? nil : (obj["error"] as? String ?? "Couldn't load the history."))
+            case "gitHistorySearch":
+                let ok = obj["ok"] as? Bool ?? false
+                return .gitHistorySearch(project: obj["project"] as? String ?? "",
+                                         query: obj["query"] as? String ?? "",
+                                         page: ok ? HistoryPage(obj) : nil,
+                                         error: ok ? nil : (obj["error"] as? String ?? "Couldn't search the history."))
+            case "gitBranchPulls":
+                let pulls = (obj["pulls"] as? [[String: Any]])?.compactMap(GitBranchPull.init)
+                return .gitBranchPulls(project: obj["project"] as? String ?? "",
+                                       pulls: obj["ok"] as? Bool == true ? pulls : nil)
             case "gitCommitFiles":
                 let ok = obj["ok"] as? Bool ?? false
                 return .gitCommitFiles(project: obj["project"] as? String ?? "",
@@ -2067,6 +2114,10 @@ enum Wire {
                 return .stopAgent(reqId: Wire.reqIdString(obj["reqId"]),
                                   back: ok ? obj["back"] as? Bool ?? false : nil,
                                   error: ok ? nil : (obj["error"] as? String ?? "The agent couldn't be stopped."))
+            case "takeBack":
+                let taken = obj["ok"] as? Bool == true ? (obj["taken"] as? String).flatMap(QueuedTaken.init) : nil
+                return .takeBack(reqId: Wire.reqIdString(obj["reqId"]), taken: taken,
+                                 error: taken == nil ? (obj["error"] as? String ?? "Try again in a moment.") : nil)
             case "setAgentMode":
                 let ok = obj["ok"] as? Bool ?? false
                 return .setAgentMode(reqId: Wire.reqIdString(obj["reqId"]),
@@ -2077,11 +2128,11 @@ enum Wire {
                 return .undoTurns(reqId: Wire.reqIdString(obj["reqId"]),
                                   turns: ok ? (obj["turns"] as? [[String: Any]] ?? []).compactMap(TurnCheckpoint.init) : nil,
                                   error: ok ? nil : (obj["error"] as? String ?? "The turns couldn't be read."))
-            case "undoTurnPlan":
+            case "undoTurnPlan", "undoFilePlan":
                 let plan = (obj["ok"] as? Bool ?? false) ? (obj["plan"] as? [String: Any]).map(UndoPlan.init) : nil
                 return .undoTurnPlan(reqId: Wire.reqIdString(obj["reqId"]), plan: plan,
                                      error: plan == nil ? (obj["error"] as? String ?? "Couldn't tell what undoing would do.") : nil)
-            case "undoTurn":
+            case "undoTurn", "undoFile":
                 let ok = obj["ok"] as? Bool ?? false
                 return .undoTurn(reqId: Wire.reqIdString(obj["reqId"]), undo: ok ? obj["undo"] as? String : nil,
                                  error: ok ? nil : (obj["error"] as? String ?? "The turn couldn't be undone."))
@@ -2161,7 +2212,7 @@ enum Wire {
             case "historyRestore":
                 let ok = obj["ok"] as? Bool ?? false
                 return .historyRestored(error: ok ? nil : (obj["error"] as? String ?? "The history couldn't be read."))
-            case "historySetFolder", "historyDeleteFolder":
+            case "historySetFolder", "historyRenameFolder", "historyDeleteFolder":
                 let ok = obj["ok"] as? Bool ?? false
                 return .historyMutated(ok: ok, error: ok ? nil : (obj["error"] as? String ?? "Couldn't update history."))
             case "historyFolders":
@@ -2204,6 +2255,7 @@ enum Wire {
                                    layer: obj["layer"] as? String ?? "",
                                    content: ok ? (obj["content"] as? String ?? "") : "",
                                    available: ok ? (obj["available"] as? Bool ?? true) : false,
+                                   shared: ok ? SharedStart(obj) : nil,
                                    error: ok ? nil : (obj["error"] as? String ?? "Couldn't read the config."))
             case "saveConfig":
                 let ok = obj["ok"] as? Bool ?? false
@@ -2748,6 +2800,8 @@ struct Project: Identifiable {
     // Finished agents already opened, kept until archived. Empty from a Mac
     // without "agentArchive".
     private(set) var seenEntries: [StatusEntry]
+    /// The terminals whose agent has something scheduled, which it starts on by itself.
+    private(set) var scheduledPanes: [String]
     let services: [Service]      // currently running
     let allServices: [Service]   // every configured service
     let profiles: [Profile]
@@ -2790,6 +2844,7 @@ struct Project: Identifiable {
         codexAccount = o["codexAccount"] as? String
         statusEntries = (o["statusEntries"] as? [[String: Any]] ?? []).map(StatusEntry.init)
         seenEntries = (o["seenEntries"] as? [[String: Any]] ?? []).map(StatusEntry.init)
+        scheduledPanes = o["scheduledPanes"] as? [String] ?? []
         services = (o["services"] as? [[String: Any]] ?? []).map(Service.init)
         allServices = (o["allServices"] as? [[String: Any]] ?? []).map(Service.init)
         profiles = (o["profiles"] as? [[String: Any]] ?? []).map(Profile.init)
@@ -2804,10 +2859,12 @@ struct Project: Identifiable {
 
     /// A copy with fresh status — used by the status-changed push, which must not
     /// erase the project's services/actions (a partial dict rebuild would).
-    func withStatus(_ entries: [StatusEntry], seen: [StatusEntry]) -> Project {
+    /// `scheduled` stays as it was when nil.
+    func withStatus(_ entries: [StatusEntry], seen: [StatusEntry], scheduled: [String]? = nil) -> Project {
         var copy = self
         copy.statusEntries = entries
         copy.seenEntries = seen
+        if let scheduled { copy.scheduledPanes = scheduled }
         return copy
     }
 
@@ -2892,6 +2949,8 @@ struct Action: Identifiable {
     // The page a tap opens full screen in place of running `cmd`.
     let app: ActionAppInfo?
     let children: [Action]
+    // The ports it listens on.
+    let ports: [Int]
 
     var id: String { name }
     var isRunnable: Bool { children.isEmpty }
@@ -2900,6 +2959,7 @@ struct Action: Identifiable {
         name = o["name"] as? String ?? ""
         let lbl = o["label"] as? String ?? ""
         label = lbl.isEmpty ? name : lbl
+        ports = o["port"] as? [Int] ?? []
         emoji = o["emoji"] as? String ?? ""
         type = o["type"] as? String ?? ""
         display = o["display"] as? String ?? ""
@@ -3053,6 +3113,8 @@ struct Service: Identifiable {
     let configCmd: String
     // One system or another runs its own command in place of `configCmd`.
     let hasSystemCmd: Bool
+    // This computer runs such a command of its own.
+    let runsSystemCmd: Bool
     // A started service whose command ended; `exitCode` is nil when the shell
     // couldn't say how.
     let exited: Bool
@@ -3069,6 +3131,7 @@ struct Service: Identifiable {
         configPort = o["configPort"] as? Int
         configCmd = o["configCmd"] as? String ?? o["cmd"] as? String ?? ""
         hasSystemCmd = ["cmdMacos", "cmdLinux", "cmdWindows"].contains { o[$0] is String }
+        runsSystemCmd = o["configCmd"] is String
         exited = o["exited"] as? Bool ?? false
         exitCode = o["exitCode"] as? Int
         restart = o["restart"] as? Bool
@@ -3164,6 +3227,9 @@ struct TerminalInfo: Identifiable, Hashable {
     let limitStop: LimitStop?
     // Where the tab's chat and its forks part; none from an older server.
     let forks: [ConversationForkMark]
+    // On a forked session: its number among the forks of its conversation, shown in
+    // front of its name.
+    let fork: Int?
 
     /// The Mac keeps a pinned tab open until it is unpinned, whoever asks.
     var closable: Bool { !pinned }
@@ -3194,6 +3260,7 @@ struct TerminalInfo: Identifiable, Hashable {
         switchedFrom = o["switchedFrom"] as? String
         limitStop = LimitStop(o["limitStop"] as? [String: Any])
         forks = ConversationForkMark.list(o["forks"])
+        fork = o["fork"] as? Int
     }
 
     var agentRunning: Bool { !cli.isEmpty && !agentEnded }
@@ -3376,6 +3443,8 @@ struct GitSnapshot {
     // Commits on HEAD that aren't on the default branch, sent only for a
     // branch with no upstream; nil from a Mac that doesn't count them.
     let aheadOfDefault: Int?
+    // The same for a branch with an upstream, so what a pull request of it would hold.
+    let ownCommits: Int?
     // A copy's commits that go with it; nil for an original and from a Mac that
     // doesn't count them.
     let onlyHere: OnlyHere?
@@ -3402,6 +3471,7 @@ struct GitSnapshot {
         behind = o["behind"] as? Int ?? 0
         defaultBranch = o["defaultBranch"] as? String ?? ""
         aheadOfDefault = o["aheadOfDefault"] as? Int
+        ownCommits = o["ownCommits"] as? Int
         onlyHere = OnlyHere(o["onlyHere"])
         ghCli = o["ghCli"] as? Bool ?? false
         canReviewPrs = o["canReviewPrs"] as? Bool ?? false
@@ -3528,6 +3598,8 @@ struct HistoryItem: Identifiable {
     /// for the Mac's own messages.
     let machine: String?
     let machineName: String?
+    /// How often it was sent among the prompts listed: one row stands for them all.
+    let sends: Int
 
     var isDraft: Bool { kind == "draft" }
     var isFromOtherComputer: Bool { machine != nil }
@@ -3537,21 +3609,24 @@ struct HistoryItem: Identifiable {
         text = o["text"] as? String ?? ""
         images = o["images"] as? [String: String] ?? [:]
         timestamp = o["timestamp"] as? Int ?? 0
-        favorite = o["favorite"] as? Bool ?? false
-        folder = o["folder"] as? String
+        // A deleted message holds its other sends.
+        let others = (o["others"] as? [[String: Any]] ?? []).map(HistoryItem.init)
+        favorite = o["favorite"] as? Bool ?? false || others.contains(where: \.favorite)
+        folder = o["folder"] as? String ?? others.lazy.compactMap(\.folder).first
         kind = o["kind"] as? String ?? "sent"
         project = o["project"] as? String ?? ""
         at = o["at"] as? Int ?? 0
         seq = o["seq"] as? Int ?? 0
         machine = o["machine"] as? String
         machineName = o["machineName"] as? String
+        sends = o["sends"] as? Int ?? others.count + 1
     }
 }
 
 /// A message-history folder with its message count, for the history filter UI.
 struct HistoryFolder: Identifiable {
     let id: String
-    let name: String
+    var name: String
     let count: Int
 
     init(_ o: [String: Any]) {

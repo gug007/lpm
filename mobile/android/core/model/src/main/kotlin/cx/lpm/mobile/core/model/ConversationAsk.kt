@@ -98,6 +98,10 @@ object ConversationAsk {
         return if (tool.subject.isEmpty()) null else "$agent wants to $want ${tool.subject}"
     }
 
+    /** What the agent says the command it asks about is for, under the [title]. */
+    fun purpose(tool: ConversationTool?, dialog: AgentDialog): String? =
+        if (tool?.what == "run") dialog.commandPurpose else null
+
     private val typeSomething = Regex("^type something\\.?$", RegexOption.IGNORE_CASE)
     private val recommendedTag = Regex("\\s*\\(recommended\\)\\s*$", RegexOption.IGNORE_CASE)
 
@@ -122,9 +126,10 @@ object ConversationAsk {
         }
     }
 
-    /** The lines a proposed diff adds and removes. */
+    /** The lines a proposed diff adds and removes; null while some of it isn't here. */
     fun counts(parts: List<ConversationPart>): Pair<Int, Int>? {
         val diff = parts.firstOrNull { it.style == ConversationPart.Style.Diff } ?: return null
+        if (diff.later > 0) return null
         val lines = diff.text.split('\n')
         return lines.count { it.startsWith("+") } to lines.count { it.startsWith("-") }
     }

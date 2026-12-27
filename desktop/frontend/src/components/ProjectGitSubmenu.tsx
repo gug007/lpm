@@ -19,6 +19,7 @@ import {
   UploadIcon,
 } from "./icons";
 import { DiffStatText } from "./DiffStatText";
+import { PANE_ACTION_META } from "./terminal/paneActionMeta";
 import {
   GitDiffStat,
   GitFetchAll,
@@ -26,6 +27,7 @@ import {
   SetClipboardText,
 } from "../../bridge/commands";
 import { main } from "../../bridge/models";
+import { BrowserOpenURL } from "../../bridge/runtime";
 import type { DiffStat } from "../hooks/useGitStatus";
 import { getSettings } from "../store/settings";
 import {
@@ -37,7 +39,10 @@ import { pushBranch } from "../gitPushErrors";
 import { useAppStore } from "../store/app";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import type { AutoPullMode } from "../autoPull";
+import { useOpenBranchPr } from "../hooks/useOpenBranchPr";
 import { useAutoPullMode } from "../hooks/useAutoPullMode";
+
+const REVIEW = PANE_ACTION_META.review;
 
 interface ProjectGitSubmenuProps {
   projectPath: string | null;
@@ -136,7 +141,9 @@ function GitSubmenuItems({
   status,
   loading,
 }: GitSubmenuItemsProps) {
-  const words = forgeWords(useGitHost(projectPath ?? "", Boolean(projectPath))?.kind);
+  const host = useGitHost(projectPath ?? "", Boolean(projectPath));
+  const pr = useOpenBranchPr(projectPath ?? "", status && !status.detached ? status.branch : "");
+  const words = forgeWords(pr?.host ?? host?.kind);
   if (loading) {
     return <Hint>Loading…</Hint>;
   }
@@ -186,6 +193,15 @@ function GitSubmenuItems({
   return (
     <>
       <ContextMenuItem
+        label={REVIEW.label}
+        icon={REVIEW.icon}
+        shortcut={REVIEW.shortcut}
+        onClick={close(() => useAppStore.getState().openProjectDetailView(projectName, "changes"))}
+        disabled={noChanges}
+        title={noChanges ? "No changes to review" : undefined}
+      />
+      <ContextMenuSeparator />
+      <ContextMenuItem
         label="Pull"
         icon={<DownloadIcon />}
         onClick={() => {
@@ -227,7 +243,12 @@ function GitSubmenuItems({
         disabled={noChanges}
         title={noChanges ? "No changes to commit" : undefined}
       />
-      <ContextMenuItem label={`Create ${words.short}…`} icon={<PRIcon />} onClick={close(onCreatePR)} />
+      <ContextMenuItem
+        label={pr ? `Open ${words.short} ${words.ref(pr.number)}` : `Create ${words.short}…`}
+        icon={<PRIcon />}
+        title={pr?.title}
+        onClick={close(pr ? () => BrowserOpenURL(pr.url) : onCreatePR)}
+      />
       <ContextMenuItem label="History" icon={<HistoryIcon />} onClick={close(onHistory)} />
       <ContextMenuSeparator />
       <Tooltip content={status.branch || "Detached HEAD"} align="start" triggerClassName="flex w-full">

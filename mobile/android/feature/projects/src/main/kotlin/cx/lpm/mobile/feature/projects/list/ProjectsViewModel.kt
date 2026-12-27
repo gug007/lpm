@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
+import cx.lpm.mobile.core.data.agents.AgentProblemStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.link.LinkStatusLine
@@ -43,7 +44,9 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MachineVisit
 import cx.lpm.mobile.core.data.session.SessionAlerts
 import cx.lpm.mobile.core.data.session.SessionState
+import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.data.terminals.agentTabFacts
 import cx.lpm.mobile.core.data.tips.TipsStore
 import cx.lpm.mobile.core.data.tips.firstOpen
 import cx.lpm.mobile.core.model.AboutLink
@@ -111,14 +114,18 @@ class ProjectsViewModel @Inject constructor(
         .map { prefs.bool(PreferenceKeys.PROJECT_ASK_DOCK_FOLDED) == true }
         .distinctUntilChanged()
 
+    /** The tabs, with the stopped agents' problems, which the rows read as they build. */
+    private val tabs: Flow<TerminalsState> =
+        combine(terminals.state, session.store<AgentProblemStore>().state) { t, _ -> t }
+
     private val extras: Flow<ListExtras> = combine(
-        terminals.state,
+        tabs,
         expanded,
         feeds.shownIds,
         tips.closed,
         combine(askDockFolded, session.store<WaitingHeadsUp>().onScreen, ::Pair)
     ) { t, open, shown, closed, (folded, onScreen) ->
-        ListExtras(t.terminalTitles, open, shown, closed, folded, onScreen)
+        ListExtras(t, open, shown, closed, folded, onScreen)
     }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
@@ -153,7 +160,7 @@ class ProjectsViewModel @Inject constructor(
 
     /** What the list reads besides the session, the link and the projects. */
     private data class ListExtras(
-        val titles: Map<String, Map<String, String>>,
+        val tabs: TerminalsState,
         val open: Map<String, Boolean>,
         val shownMachines: Set<String>,
         val closedTips: Set<String>,
@@ -173,7 +180,10 @@ class ProjectsViewModel @Inject constructor(
         val ready = s.isReady
         val stale = link.listAsOf != null && !ready
         val inputs = RowInputs(
-            terminalTitles = extras.titles,
+            terminalTitles = extras.tabs.terminalTitles,
+            tabs = extras.tabs.terminals,
+            tabFacts = terminals.agentTabFacts(extras.tabs),
+            problems = problemInputs(session),
             queued = link.queued,
             stale = stale,
             expanded = extras.open,
@@ -285,6 +295,8 @@ class ProjectsViewModel @Inject constructor(
 
     fun finishPausedAgent(project: Project, row: ProjectAgentRow) =
         projects.finishPausedAgent(row, project.name)
+
+    val tabActions = AgentTabActions.of(session)
 
     /** Ask for a waiting agent's dialog while its row is on screen. */
     suspend fun followDialog(project: String, terminal: String, key: String) =

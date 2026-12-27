@@ -4,6 +4,7 @@ import SwiftUI
 /// +24 −2. The turn's end lists the files; this opens to the edits.
 struct ConversationEdits: View, Equatable {
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.askedStep) private var asked
     let source: AnswerSource
     let items: [ConversationItem]
     let live: Bool
@@ -17,11 +18,13 @@ struct ConversationEdits: View, Equatable {
 
     var body: some View {
         let sum = ConversationEditsSum(items)
-        ConversationStepLine(state: .done, running: false, spoken: spoken(sum), thought: thought) { _ in
+        let waits = items.contains { asked.waits($0, live: live) }
+        ConversationStepLine(state: .done, running: false, waits: waits, spoken: spoken(sum), thought: thought) { _ in
             Text(sum.label)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+            if waits { ConversationWaitsLabel() }
             if sum.added > 0 || sum.removed > 0 {
                 DiffStat(added: sum.added, removed: sum.removed)
                     .font(.footnote)

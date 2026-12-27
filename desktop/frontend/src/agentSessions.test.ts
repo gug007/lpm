@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  hiddenSessionKey,
   filterByProvider,
   groupByDay,
   mergeSessionRows,
@@ -148,6 +149,19 @@ describe("mergeSessionRows", () => {
     const rows = merge({ sessions, hidden: new Set([`claude:${CLAUDE_ID}`]) });
 
     expect(rows.map((row) => row.provider)).toEqual(["codex"]);
+  });
+
+  it("keeps a hidden conversation hidden, listed by its transcript or its closed tab", () => {
+    const history = [historyEntry({ resumeCmd: `claude --resume ${CLAUDE_ID}` })];
+    const [closedTab] = merge({ history });
+    const [transcript] = merge({ sessions: [session()] });
+    for (const row of [closedTab, transcript]) {
+      const hidden = new Set([hiddenSessionKey(row)]);
+      expect(merge({ history, hidden })).toEqual([]);
+      expect(merge({ sessions: [session()], hidden })).toEqual([]);
+    }
+    const [unnamed] = merge({ history: [historyEntry({ resumeCmd: "aider --restore" })] });
+    expect(hiddenSessionKey(unnamed)).toBe(unnamed.key);
   });
 
   it("strips the placeholder a pasted image leaves in the prompt", () => {

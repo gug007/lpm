@@ -31,9 +31,9 @@ export interface PreviewOption {
   cmd: string;
 }
 
-// Half-typed rows aside, what the menu will hold.
+// What the menu will hold: an option without a command isn't saved.
 export function shownOptions(options: PreviewOption[]): PreviewOption[] {
-  return options.filter((option) => option.label.trim() || option.cmd.trim());
+  return options.filter((option) => option.cmd.trim());
 }
 
 export interface ActionPreviewProps {

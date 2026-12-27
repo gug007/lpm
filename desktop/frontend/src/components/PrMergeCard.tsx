@@ -10,19 +10,23 @@ import { PrMergeFixItems } from "./PrMergeFixItems";
 import { PrMergeLine } from "./PrMergeLine";
 import { PrOpenOnGitHub } from "./PrOpenOnGitHub";
 import { PrReviewThreads } from "./PrReviewThreads";
+import { PrUnpushedLine } from "./PrUnpushedLine";
 
 interface PrMergeCardProps {
   pr: PullRequestInfo;
   branch: string;
   projectName: string;
   projectPath: string;
+  /** The branch's commits origin doesn't have, and the ones it has besides. */
+  ahead?: number;
+  behind?: number;
   onClose: () => void;
 }
 
 /** The footer PR pill's card: how the pull request stands on checks, review
  *  and conflicts, and merging it once GitHub says it can go, with the
  *  repository's methods and its branch deleted on GitHub, as on the phone. */
-export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: PrMergeCardProps) {
+export function PrMergeCard({ pr, branch, projectName, projectPath, ahead = 0, behind = 0, onClose }: PrMergeCardProps) {
   const asked = usePrMergeOffer(projectPath, branch);
   const update = usePrBranchUpdate(projectPath, branch, asked);
   const { offer } = asked;
@@ -63,6 +67,17 @@ export function PrMergeCard({ pr, branch, projectName, projectPath, onClose }: P
             armed={watch?.number === info.number ? watch : undefined}
             update={update}
             projectPath={projectPath}
+            unpushed={
+              ahead > 0 && (
+                <PrUnpushedLine
+                  projectName={projectName}
+                  projectPath={projectPath}
+                  branch={branch}
+                  ahead={ahead}
+                  behind={behind}
+                />
+              )
+            }
             comments={
               <PrReviewThreads
                 review={review}

@@ -53,7 +53,7 @@ pub fn look(app: &AppHandle, with_terminals: bool) -> (Vec<Busy>, BTreeSet<Strin
         places.entry(project).or_default().actions.push(action);
     }
     if with_terminals {
-        let jobs = jobs_of(&ptys, |sess| !sess.hosted);
+        let jobs = jobs_of(&ptys, |sess| !sess.outlives_app());
         for job in jobs.into_iter().filter(|job| job.busy == Some(true)) {
             let counts = places.entry(job.project).or_default();
             if !counts.agent_panes.contains(&job.pane) {

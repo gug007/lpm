@@ -31,7 +31,10 @@ struct GitChecksFollower: ViewModifier {
                     try? await Task.sleep(nanoseconds: wait)
                 }
             }
-            .onChange(of: snapshot?.branch) { _, _ in reloadSoon() }
+            .onChange(of: snapshot?.branch) { old, _ in
+                if old != nil { model.gitChecks.forgetAnswer(project) }
+                reloadSoon()
+            }
             .onChange(of: snapshot?.ahead) { old, new in
                 if let old, let new, new < old { reloadSoon() }
             }

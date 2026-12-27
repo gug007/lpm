@@ -24,7 +24,7 @@ import {
   terminalDisplayLabel,
   isTerminalTab,
 } from "../../paneTree";
-import { disambiguateLabelAgainst } from "../../terminalLabels";
+import { uniqueSessionTitle } from "../../terminalLabels";
 import { nextId } from "./util";
 
 /**
@@ -47,6 +47,9 @@ import { nextId } from "./util";
  * `replacedIds` names the new ptys started for peer tabs whose terminal the host
  * no longer had — tabs that come back as something other than what they were,
  * which the caller tells the user about.
+ *
+ * `onReady` hears of each tab as soon as its terminal is there, ahead of the
+ * slowest one the tree waits for.
  */
 export async function reifyTreeWithFreshPtys(
   node: PersistedPaneNode,
@@ -56,8 +59,9 @@ export async function reifyTreeWithFreshPtys(
   discarded: PersistedTab[] = [],
   replacedIds: string[] = [],
   keptIds: string[] = [],
+  onReady?: (tab: PersistedTab) => void,
 ): Promise<PaneNode | null> {
-  const restored = await reifyTree(node, projectName, startedIds, dropped, discarded, replacedIds, keptIds);
+  const restored = await reifyTree(node, projectName, startedIds, dropped, discarded, replacedIds, keptIds, onReady);
   return restored ? disambiguateRestoredSessionTitles(restored) : null;
 }
 
@@ -169,7 +173,10 @@ export function startTabTerminal(
   tab: Pick<PersistedTab, "cwd" | "actionName" | "shell">,
   sessionId: string | undefined,
 ): Promise<string> {
-  if (tab.cwd) return StartTerminalWithCwdEnv(projectName, tab.cwd, {}, sessionId);
+  if (tab.cwd) {
+    const shell = tab.actionName ? undefined : tab.shell;
+    return StartTerminalWithCwdEnv(projectName, tab.cwd, {}, sessionId, undefined, undefined, undefined, undefined, shell);
+  }
   return tab.actionName
     ? StartTerminalForRestore(projectName, tab.actionName, sessionId)
     : StartTerminal(projectName, sessionId, undefined, undefined, undefined, tab.shell);
@@ -183,6 +190,7 @@ async function reifyTree(
   discarded: PersistedTab[],
   replacedIds: string[],
   keptIds: string[],
+  onReady?: (tab: PersistedTab) => void,
 ): Promise<PaneNode | null> {
   if (node.kind === "leaf") {
     const persistedTabs = node.tabs ?? [];
@@ -190,7 +198,12 @@ async function reifyTree(
     // tab) is allowed. A truly empty pane is dropped.
     if (persistedTabs.length === 0 && !node.activeServiceName) return null;
     const results = await Promise.allSettled(
-      persistedTabs.map((t) => (t.page ? null : reifyTab(t, projectName))),
+      persistedTabs.map(async (t) => {
+        if (t.page) return null;
+        const tab = await reifyTab(t, projectName);
+        if (tab) onReady?.(t);
+        return tab;
+      }),
     );
     const tabs: TerminalInstance[] = [];
     // Persisted index -> index in the surviving tabs, so the active tab stays
@@ -257,8 +270,8 @@ async function reifyTree(
   }
   if (!node.a || !node.b) return null;
   const [a, b] = await Promise.all([
-    reifyTree(node.a, projectName, startedIds, dropped, discarded, replacedIds, keptIds),
-    reifyTree(node.b, projectName, startedIds, dropped, discarded, replacedIds, keptIds),
+    reifyTree(node.a, projectName, startedIds, dropped, discarded, replacedIds, keptIds, onReady),
+    reifyTree(node.b, projectName, startedIds, dropped, discarded, replacedIds, keptIds, onReady),
   ]);
   if (!a || !b) return a ?? b;
   return {
@@ -286,8 +299,8 @@ function disambiguateRestoredSessionTitles(node: PaneNode): PaneNode {
       ...current,
       tabs: current.tabs.map((tab) => {
         if (!movableTitle(tab)) return tab;
-        const title = disambiguateLabelAgainst(tab.sessionTitle, usedLabels);
-        usedLabels.push(title);
+        const title = uniqueSessionTitle(tab, tab.sessionTitle, usedLabels);
+        usedLabels.push(terminalDisplayLabel({ ...tab, sessionTitle: title }));
         return title === tab.sessionTitle
           ? tab
           : { ...tab, sessionTitle: title };

@@ -59,16 +59,16 @@ private fun DemoServer.registerRawYamlHandlers() {
             return@register
         }
         val content = world.configText[configKey(project, layer)] ?: defaultConfigText(p, layer)
-        push(
-            mapOf(
-                "t" to "readConfig",
-                "ok" to true,
-                "project" to project,
-                "layer" to layer,
-                "content" to content,
-                "available" to true
-            )
+        val reply = mapOf(
+            "t" to "readConfig",
+            "ok" to true,
+            "project" to project,
+            "layer" to layer,
+            "content" to content,
+            "available" to true
         )
+        val blank = layer == "repo" && content.isBlank()
+        push(if (blank) reply + ("setup" to sharedSetup(p)) else reply)
     }
 
     register("saveConfig") { o ->

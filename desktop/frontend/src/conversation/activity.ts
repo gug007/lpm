@@ -6,6 +6,8 @@ export interface WorkingActivity {
   verb: string;
   subject?: string;
   code?: boolean;
+  /** It's running a command, whose row counts its own time. */
+  command?: true;
 }
 
 /** What the agent is at in its live turn, for the line under its newest entry:
@@ -18,7 +20,7 @@ export function workingActivity(items: ConversationItem[]): WorkingActivity | nu
   if (!step) return null;
   if (step.what === "think") return { verb: "Thinking" };
   if (step.agent) return waitingOnAgents(items, step.subject);
-  return { verb: step.verb, subject: step.subject, code: step.code };
+  return { verb: step.verb, subject: step.subject, code: step.code, ...(step.what === "run" && { command: true }) };
 }
 
 // Claude only waits while its agents work: "Waiting on 3 agents", or on the one.

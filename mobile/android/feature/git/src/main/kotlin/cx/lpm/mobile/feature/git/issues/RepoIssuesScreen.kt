@@ -51,7 +51,6 @@ class RepoIssuesActions(
  * The repository's open issues (iOS `RepoIssuesScreen`), newest first, searchable and
  * pulled down to read again. Picking one starts an agent on it.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun RepoIssuesScreen(
     state: RepoIssuesUiState,
@@ -81,35 +80,45 @@ fun RepoIssuesScreen(
             placeholder = stringResource(R.string.issues_search),
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
         )
-        PullToRefreshBox(
-            isRefreshing = refreshing,
-            onRefresh = actions.refresh,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
+        RepoIssuesList(state, refreshing, actions, Modifier.weight(1f))
+    }
+}
+
+/** The issues the search finds, or what to say in their place. [opens] marks rows that do. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun RepoIssuesList(
+    state: RepoIssuesUiState,
+    refreshing: Boolean,
+    actions: RepoIssuesActions,
+    modifier: Modifier = Modifier,
+    opens: Boolean = true
+) {
+    PullToRefreshBox(
+        isRefreshing = refreshing,
+        onRefresh = actions.refresh,
+        modifier = modifier.fillMaxWidth()
+    ) {
+        val shown = state.shown
+        Column(
+            Modifier
+                .underTabBar()
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(
+                    top = ListDefaults.ContentTopPadding,
+                    bottom = 24.dp + LocalTabBarRoom.current
+                )
         ) {
-            val shown = state.shown
-            Column(
-                Modifier
-                    .underTabBar()
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    .padding(
-                        top = ListDefaults.ContentTopPadding,
-                        bottom =
-                            24.dp + LocalTabBarRoom.current
-                    )
-            ) {
-                if (shown.isNotEmpty()) {
-                    ListSection {
-                        shown.forEach { issue ->
-                            key(issue.number) { RepoIssueRow(issue) { actions.pick(issue) } }
-                        }
+            if (shown.isNotEmpty()) {
+                ListSection {
+                    shown.forEach { issue ->
+                        key(issue.number) { RepoIssueRow(issue, opens) { actions.pick(issue) } }
                     }
                 }
             }
-            if (shown.isEmpty()) IssuesOverlay(state)
         }
+        if (shown.isEmpty()) IssuesOverlay(state)
     }
 }
 
@@ -144,10 +153,10 @@ private fun IssuesOverlay(state: RepoIssuesUiState) {
 
 /** "#431 Payout retries give up too early", and under it its labels and who opened it. */
 @Composable
-private fun RepoIssueRow(issue: RepoIssue, onClick: () -> Unit) {
+private fun RepoIssueRow(issue: RepoIssue, opens: Boolean, onClick: () -> Unit) {
     val colors = LpmTheme.colors
     val byline = issueByline(issue)
-    ListRow(onClick = onClick, trailing = { DisclosureChevron() }) {
+    ListRow(onClick = onClick, trailing = { if (opens) DisclosureChevron() }) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 text = "#${issue.number}",

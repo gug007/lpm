@@ -57,6 +57,60 @@ const agent = (over: Partial<SidebarAgentRow> = {}): SidebarAgentRow => ({
 const lines = () => [...container.querySelectorAll<HTMLButtonElement>("[data-agent-row]")];
 
 describe("SidebarAgentRows", () => {
+  it("says a finished agent will start again, seen or not, in place of its check", () => {
+    act(() => {
+      root.render(
+        <SidebarAgentRows
+          projectName="web"
+          agents={[
+            agent({ state: "done", until: Date.now(), scheduled: true }),
+            agent({ key: "b", terminalId: "%2", state: "done", seenAt: 1, until: Date.now(), scheduled: true }),
+            agent({ key: "c", terminalId: "%3", state: "done", until: Date.now() }),
+          ]}
+          onOpenAgent={() => {}}
+        />,
+      );
+    });
+    const [fresh, seen, done] = lines();
+    for (const line of [fresh, seen]) {
+      expect(line.textContent).toContain("Scheduled4m");
+      expect(line.title).toContain("Starts again by itself. Closing the tab ends that");
+    }
+    expect(done.querySelector("[data-agent-scheduled]")).toBeNull();
+    expect(done.title).not.toContain("Starts again");
+  });
+
+  it("times a paused agent from when its turn stopped", () => {
+    const pause = { since: Date.now() - (2 * 60 + 5) * 1000, shells: ["npm test"], key: "claude_code_a" };
+    act(() => {
+      root.render(<SidebarAgentRows projectName="web" agents={[agent({ state: "working", pause })]} onOpenAgent={() => {}} />);
+    });
+    expect(lines()[0].textContent).toContain("1 shell2m");
+  });
+
+  it("marks a fork by its number in front of its name", () => {
+    act(() => {
+      root.render(
+        <SidebarAgentRows
+          projectName="docs"
+          agents={[
+            agent({ title: "Regenerate" }),
+            agent({ key: "b", terminalId: "%2", title: "Regenerate · fork 2", fork: 2 }),
+            agent({ key: "c", terminalId: "%3", title: "Experiment", fork: 1 }),
+          ]}
+          onOpenAgent={() => {}}
+        />,
+      );
+    });
+    const [original, fork, renamed] = lines();
+    expect(original.querySelector("[data-fork-number]")).toBeNull();
+    expect(fork.querySelector('[aria-label="Fork 2"]')).not.toBeNull();
+    expect(fork.textContent).toContain("Regenerate");
+    expect(fork.textContent).not.toContain("· fork");
+    expect(renamed.querySelector('[aria-label="Fork 1"]')).not.toBeNull();
+    expect(renamed.textContent).toContain("Experiment");
+  });
+
   it("names each task after its tab and times it", () => {
     act(() => {
       root.render(
@@ -96,7 +150,7 @@ describe("SidebarAgentRows", () => {
     expect(rows[3].querySelector("svg")).toBeNull();
   });
 
-  it("shows a paused task still, with the shells it waits on in place of its clock", () => {
+  it("shows a paused task still, with the shells it waits on and for how long", () => {
     // Three minutes and a few seconds into the turn, clear of the minute's edge.
     const stopped = Date.now() - 50_000;
     act(() => {
@@ -124,8 +178,8 @@ describe("SidebarAgentRows", () => {
     });
 
     const rows = lines();
-    expect(rows[0].textContent).toBe("Permissions1 shell");
-    expect(rows[1].textContent).toBe("Run tests2 shells");
+    expect(rows[0].textContent).toMatch(/^Permissions1 shell5\ds$/);
+    expect(rows[1].textContent).toMatch(/^Run tests2 shells5\ds$/);
     expect(rows[2].textContent).toBe("Fix login4m");
     expect(rows[0].querySelector(".sidebar-shimmer")).toBeNull();
     expect(rows[0].querySelector("[data-agent-shells]")).not.toBeNull();
@@ -265,6 +319,7 @@ describe("SidebarAgentRows menu", () => {
   it("offers the tab's actions and hands them back with the row", () => {
     expect(openMenu()).toEqual([
       "Open",
+      "Rename",
       "Copy last answer",
       "Fork session",
       "Share tab…",
@@ -295,6 +350,18 @@ describe("SidebarAgentRows menu", () => {
     expect(openMenu({}, false)).toEqual(["Open", archiveLater, "Agent settings…"]);
   });
 
+  it("stops a working agent, and only one whose turn is running", () => {
+    expect(openMenu({ state: "working" }).slice(0, 3)).toEqual(["Open", "Rename", "Stop"]);
+    act(() => {
+      [...document.querySelectorAll<HTMLButtonElement>(".menu-pop button")].find((b) => b.textContent === "Stop")?.click();
+    });
+    expect(onAgentAction).toHaveBeenCalledWith("crypto-portfolio", expect.anything(), "stop", { x: 40, y: 80 });
+    const pause = { since: 1, shells: ["Run the test suite"], key: "claude_code_a" };
+    expect(openMenu({ state: "working", pause })).not.toContain("Stop");
+    expect(openMenu()).not.toContain("Stop");
+    expect(openMenu({ state: "done" })).not.toContain("Stop");
+  });
+
   it("keeps Archive out of reach until the turn ends", () => {
     openMenu({ state: "working" });
     const archive = [...document.querySelectorAll<HTMLButtonElement>(".menu-pop button")].find((b) =>
@@ -314,7 +381,7 @@ describe("SidebarAgentRows menu", () => {
   it("marks a paused agent finished from its row, and offers it only while paused", () => {
     const pause = { since: 1, shells: ["Run the test suite"], key: "claude_code_a" };
     const labels = openMenu({ state: "working", pause });
-    expect(labels.slice(0, 2)).toEqual(["Open", "Mark as finished"]);
+    expect(labels.slice(0, 3)).toEqual(["Open", "Rename", "Mark as finished"]);
     act(() => {
       [...document.querySelectorAll<HTMLButtonElement>(".menu-pop button")]
         .find((b) => b.textContent === "Mark as finished")

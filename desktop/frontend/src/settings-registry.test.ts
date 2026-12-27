@@ -24,6 +24,10 @@ describe("buildSearchEntries", () => {
     expect(ids(withTTS)).toContain("tts.enable");
   });
 
+  it("finds the terminal's history by what others call it", () => {
+    expect(ids(matchSettings(withTTS, "scrollback"))[0]).toBe("terminal.history");
+  });
+
   it("omits rows backed by macOS-only features elsewhere", () => {
     const pc = ids(buildSearchEntries({ experimentalTTS: true, mac: false }));
     expect(pc).not.toContain("ai.voiceToText");

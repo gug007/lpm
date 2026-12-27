@@ -1,5 +1,6 @@
 import { recapWeekStart } from "../../components/recap/weeklyRecapModel";
 import { normalizeAutoCleanup } from "../../autoCleanup";
+import { GLOBAL_TERMINALS_KEY } from "../../terminals";
 import type { CommandMap } from "../backend";
 import { wait } from "../wait";
 
@@ -52,6 +53,7 @@ export const settingsCommands: CommandMap = {
     await wait(5000);
     return "inFront";
   },
+  banners_kept_off: () => null,
   load_settings: () => ({ ...settings }),
   list_system_sounds: () => [...SYSTEM_SOUNDS],
   save_settings: ({ s }) => {
@@ -68,6 +70,7 @@ export const settingsCommands: CommandMap = {
   set_interface_size: () => 1,
   quick_terminal_cwd: () => "~",
   hide_quick_terminal: () => null,
+  keep_quick_terminal: () => ({ project: GLOBAL_TERMINALS_KEY, folder: null, replays: true }),
   login_item_state: () => loginItem(),
   login_item_set: ({ enabled }) => {
     openAtLogin = enabled === true;

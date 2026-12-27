@@ -40,6 +40,8 @@ export interface RemoteTab {
   switchingTo: string | null;
   switchedFrom: string | null;
   forks: ForkMark[];
+  /** On a fork: its number among the forks of its conversation. */
+  fork: number | null;
 }
 
 export function remoteTabOf(
@@ -50,6 +52,7 @@ export function remoteTabOf(
     label,
     move,
     tabs = [],
+    fork,
   }: {
     localSessions: boolean;
     sessionsReachable: boolean;
@@ -57,6 +60,7 @@ export function remoteTabOf(
     move?: ClaudeSwitch;
     /** The project's other tabs, which its forks are among. */
     tabs?: TerminalInstance[];
+    fork?: number;
   },
 ): RemoteTab {
   const canFork = canForkSession(t.resumeCmd);
@@ -86,6 +90,7 @@ export function remoteTabOf(
     switchingTo: move?.to ?? null,
     switchedFrom: move && move.from !== t.id ? move.from : null,
     forks: forkMarksOf(t, tabs),
+    fork: fork ?? null,
   };
 }
 
@@ -114,6 +119,7 @@ export function sameRemoteTabs(a: RemoteTab[], b: RemoteTab[]): boolean {
         p.closesWhenDone === b[i].closesWhenDone &&
         p.switchingTo === b[i].switchingTo &&
         p.switchedFrom === b[i].switchedFrom &&
+        p.fork === b[i].fork &&
         forkMarksKey(p.forks) === forkMarksKey(b[i].forks),
     )
   );

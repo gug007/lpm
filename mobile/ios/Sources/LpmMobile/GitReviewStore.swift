@@ -7,6 +7,8 @@ import SwiftUI
 @Observable @MainActor
 final class ParsedEntry {
     var parsed: ParsedDiff?
+    /// The same without its whitespace changes; nil when it has none.
+    var quiet: ParsedDiff?
 }
 
 /// The git-review state for every project, plus the operations that drive it.
@@ -98,6 +100,8 @@ final class GitReviewStore {
     var conflictOps: [String: GitConflictOp] = [:]
     var resolvingConflicts: [String: String] = [:]
     var conflictSides: [String: [String: GitConflictSide]] = [:]
+    // Rebases told to go on, with their branch, until a snapshot says how far they got.
+    @ObservationIgnored var rebasesContinued: [String: String] = [:]
     var undoingAutoPull: Set<String> = []
     // Switch-branch sheet state: the loaded branch list + current branch, load/
     // checkout errors (kept separate so they show inside the sheet), the branch
@@ -106,6 +110,8 @@ final class GitReviewStore {
     var currentBranch: [String: String] = [:]
     var branchesLoading: Set<String> = []
     var branchError: [String: String] = [:]
+    // Each project's pull requests by the branch they were made from.
+    var branchPulls: [String: [String: GitBranchPull]] = [:]
     var checkingOut: [String: String] = [:]
     var checkoutTick: [String: Int] = [:]
     // Projects with a new-branch creation in flight (from the switch-branch sheet).
@@ -164,6 +170,14 @@ final class GitReviewStore {
         parsedEntry(project, path: path).parsed
     }
 
+    /// What the review draws of a file's diff: without its whitespace changes when those
+    /// are hidden.
+    func shownDiff(_ project: String, path: String, hidesWhitespace: Bool) -> ParsedDiff? {
+        let entry = parsedEntry(project, path: path)
+        guard hidesWhitespace, entry.parsed != nil else { return entry.parsed }
+        return entry.quiet ?? entry.parsed
+    }
+
     /// Build ParsedDiff (parse + syntax highlight) off the main thread, then publish
     /// it into the file's box — but only if the file's diff hasn't changed underneath
     /// us. Setting the box's `parsed` re-evaluates only that file's section.
@@ -173,9 +187,12 @@ final class GitReviewStore {
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let text = opened.flatMap { DiffExpansion.text(diff, file: $0.file, opened: $0.ranges) }
             let parsed = ParsedDiff(text ?? diff, ext: ext)
+            let quiet = DiffWhitespace.hidden(text ?? diff, opened: text == nil ? [] : opened?.ranges ?? [])
+                .map { ParsedDiff($0, ext: ext) }
             DispatchQueue.main.async {
                 guard let self, self.diffs[key]?.diff == diff else { return }
                 box.parsed = parsed
+                box.quiet = quiet
                 if opened != nil { self.gaps.shown(key, fits: text != nil) }
             }
         }
@@ -526,12 +543,12 @@ final class GitReviewStore {
 
     /// Create a new branch off HEAD and check it out. The switch-branch sheet
     /// dismisses on success (via checkoutTick) once the snapshot refreshes.
-    func createBranch(_ project: String, name: String) {
+    func createBranch(_ project: String, name: String, issue: Int? = nil) {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, !creatingBranch.contains(project) else { return }
         creatingBranch.insert(project)
         branchError[project] = nil
-        client?.gitCreateBranch(project: project, name: trimmed)
+        client?.gitCreateBranch(project: project, name: trimmed, issue: issue)
         armTimeout("createBranch", project, seconds: 30) { [weak self] in
             guard let self, self.creatingBranch.remove(project) != nil else { return }
             self.branchError[project] = "Creating the branch timed out. Try again."
@@ -653,7 +670,9 @@ final class GitReviewStore {
         // A pull that went through but left conflicts says so itself ("Pulled,
         // but…"), so it isn't called a failure and the new state is fetched.
         if let error, error.hasPrefix("Pulled") {
-            opError[project] = GitOpError(title: "Pulled with conflicts", message: error)
+            opError[project] = GitOpError(title: "Pulled with conflicts", message: error, conflicts: .landed)
+        } else if let error, let stopped = GitOpError.pullStopped(error) {
+            opError[project] = stopped
         } else if let error {
             opError[project] = GitOpError(title: "Pull failed", message: error)
         } else if !pushes {
@@ -709,7 +728,16 @@ final class GitReviewStore {
             self.branches[project] = branches
             currentBranch[project] = current
             branchError[project] = nil
+            if client?.hostFeatures.contains(LpmClient.gitBranchPullsFeature) == true {
+                client?.requestGitBranchPulls(project: project)
+            }
         }
+    }
+
+    /// A failed answer keeps the ones shown.
+    func applyBranchPulls(_ project: String, _ pulls: [GitBranchPull]?) {
+        guard let pulls else { return }
+        branchPulls[project] = Dictionary(pulls.map { ($0.branch, $0) }, uniquingKeysWith: { newest, _ in newest })
     }
 
     func finishCheckout(_ project: String, error: String?) {

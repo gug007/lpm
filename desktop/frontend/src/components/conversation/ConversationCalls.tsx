@@ -2,11 +2,12 @@ import { memo, type ReactNode } from "react";
 import { failures } from "../../conversation/failures";
 import { commandsLabel, lookupsLabel, sameItems } from "../../conversation/rows";
 import type { ToolItem } from "../../conversation/types";
+import { useAskedStep } from "../../store/askedStep";
 import { ConversationMark, groupTone } from "./ConversationMark";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { ConversationStep } from "./ConversationStep";
 import { ConversationThought } from "./ConversationThought";
-import { useConversationState, useFold } from "./conversationScope";
+import { useConversationScope, useConversationState, useFold } from "./conversationScope";
 import { useStepTones } from "./stepLine";
 
 // A run of calls as one line that opens to each: reads and searches ("Read 3
@@ -23,13 +24,15 @@ export const ConversationCalls = memo(function ConversationCalls({
   calls: ToolItem[];
   aside?: ReactNode;
 }) {
+  const { terminalId = "" } = useConversationScope();
   const live = useConversationState((state) => state.live);
   const [open, toggle] = useFold(id);
   const tones = useStepTones();
   const steps = calls.filter((call) => call.what !== "think");
   const last = steps.at(-1) ?? calls[0];
   const { failed, fixed, stuck } = failures(steps);
-  const tone = groupTone(failed, steps.length, last, live);
+  const waits = useAskedStep((state) => live && steps.some((step) => step.id === state.asked[terminalId]));
+  const tone = waits ? "waiting" : groupTone(failed, steps.length, last, live);
   return (
     <div>
       <ConversationFoldRow open={open} onToggle={toggle} aside={aside}>
@@ -37,6 +40,7 @@ export const ConversationCalls = memo(function ConversationCalls({
         <span className={`shrink-0 ${tones.lead}`}>
           {kind === "lookups" ? lookupsLabel(calls, live) : commandsLabel(calls)}
         </span>
+        {waits && <span className="shrink-0 text-[var(--accent-amber-text)]">· Waiting for approval</span>}
         {failed > 0 && (
           <span className={`min-w-0 truncate ${stuck ? "text-[var(--accent-red-text)]" : tones.note}`}>· {failed} failed</span>
         )}

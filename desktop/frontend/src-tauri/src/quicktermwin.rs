@@ -38,17 +38,26 @@ pub fn toggle(app: &AppHandle) {
 }
 
 pub fn hide(app: &AppHandle) {
-    let Some(win) = app.get_webview_window(LABEL) else {
-        return;
-    };
+    if let Some(pid) = put_away(app) {
+        activate_app(pid);
+    }
+}
+
+/// Hide it as lpm itself comes forward in its place.
+pub fn give_way(app: &AppHandle) {
+    put_away(app);
+    crate::lifecycle::show_main(app);
+}
+
+/// Hide the window, and say which app had the keyboard before it.
+fn put_away(app: &AppHandle) -> Option<i32> {
+    let win = app.get_webview_window(LABEL)?;
     if !win.is_visible().unwrap_or(false) {
-        return;
+        return None;
     }
     let _ = win.hide();
     let _ = app.emit(EVENT_HIDDEN, ());
-    if let Some(pid) = PREVIOUS_APP.lock().unwrap().take() {
-        activate_app(pid);
-    }
+    PREVIOUS_APP.lock().unwrap().take()
 }
 
 fn show(app: &AppHandle, win: &WebviewWindow) {

@@ -7,11 +7,13 @@ import UIKit
 /// section.
 struct ProjectRunControl: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.openURL) private var openURL
     let project: Project
     let pending: Bool
     let changedCount: Int?
     let onStart: (_ profile: String) -> Void
     let onStop: () -> Void
+    let onRestart: () -> Void
     let onReviewChanges: () -> Void
     // nil hides the item: the Mac can't answer it, or the project is on SSH.
     let onFiles: (() -> Void)?
@@ -102,7 +104,11 @@ struct ProjectRunControl: View {
                 Divider()
             }
             // A YAML the Mac can't read has nothing to start, as on the desktop.
-            if running || project.configError == nil {
+            if running && !project.isUp {
+                // Everything it started has ended, so there is nothing left to stop.
+                Button(action: onRestart) { Label("Restart", systemImage: "arrow.clockwise") }
+                Button(action: onStop) { Label("Stop", systemImage: "stop.fill") }
+            } else if running || project.configError == nil {
                 Button {
                     running ? onStop() : onStart(project.startProfile)
                 } label: {
@@ -200,7 +206,7 @@ struct ProjectRunControl: View {
                     .controlSize(.small)
             } else {
                 Image(systemName: "ellipsis")
-                    .foregroundStyle(running ? .green : .primary)
+                    .foregroundStyle(project.isUp ? .green : .primary)
             }
         }
     }
@@ -234,8 +240,14 @@ struct ProjectRunControl: View {
                 Label("Switch Branch…", systemImage: "arrow.trianglehead.branch")
             }
             if ghCli {
-                Button(action: onCreatePr) {
-                    Label("Create Pull Request…", systemImage: "arrow.triangle.pull")
+                if let pr = model.gitChecks.branchPr(name), let url = URL(string: pr.url) {
+                    Button { openURL(url) } label: {
+                        Label("Open \(pr.noun.capitalized) \(pr.ref)", systemImage: "arrow.triangle.pull")
+                    }
+                } else {
+                    Button(action: onCreatePr) {
+                        Label("Create Pull Request…", systemImage: "arrow.triangle.pull")
+                    }
                 }
             }
             if let onWaitingReview {

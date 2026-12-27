@@ -51,7 +51,7 @@ function screen(rows: string[], bracketedPasteMode: boolean, faint = -1): Delive
           return {
             length: text.length,
             translateToString: () => text,
-            getCell: (x: number) => ({ getWidth: () => 1, getChars: () => text[x], isDim: () => i === faint }),
+            getCell: (x: number) => ({ getWidth: () => 1, getChars: () => text[x], isDim: () => i === faint, isInverse: () => false }),
           };
         },
       },

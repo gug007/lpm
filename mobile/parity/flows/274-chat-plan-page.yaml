@@ -1,0 +1,52 @@
+# A plan waiting for approval is answered from its full-screen page: its question is
+# under it, and a pick closes the page and lets the agent go on.
+appId: cx.lpm.mobile
+name: 274-chat-plan-page
+tags: [demo, terminal, agents, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "New tab"
+- extendedWaitUntil:
+    visible: "Claude Code"
+    timeout: 5000
+- tapOn: "Claude Code"
+- extendedWaitUntil:
+    visible: "Mode(,.*)?"
+    timeout: 5000
+- tapOn:
+    text: "Default"
+    index: 2
+- extendedWaitUntil:
+    visible: "Plan First"
+    timeout: 5000
+- tapOn: "Plan First"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Task for Claude Code \\(optional\\)"
+- inputText: "Rate-limit the login route"
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Proposed plan"
+    timeout: 20000
+- extendedWaitUntil:
+    visible: "Option 1: Yes, and auto-accept edits"
+    timeout: 8000
+- tapOn: "Open Plan"
+- extendedWaitUntil:
+    visible: "Proposed Plan"
+    timeout: 5000
+- assertVisible: "Would you like to proceed\\?"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-page
+- tapOn: "Option 1: Yes, and auto-accept edits"
+- extendedWaitUntil:
+    notVisible: "Would you like to proceed\\?"
+    timeout: 8000
+- extendedWaitUntil:
+    visible: "I'll go by the plan, tests first."
+    timeout: 8000

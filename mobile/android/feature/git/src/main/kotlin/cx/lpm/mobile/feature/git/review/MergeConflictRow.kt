@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitConflictFile
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitConflictSide
+import cx.lpm.mobile.core.model.GitConflictSides
 import cx.lpm.mobile.feature.git.R
 
 /**
@@ -43,7 +44,8 @@ import cx.lpm.mobile.feature.git.R
 @Composable
 internal fun MergeConflictRow(
     file: GitConflictFile,
-    side: GitConflictSide?,
+    sides: GitConflictSides,
+    used: GitConflictSide?,
     busy: Boolean,
     locked: Boolean,
     onOpen: () -> Unit,
@@ -55,13 +57,13 @@ internal fun MergeConflictRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Label(file, side, onOpen, Modifier.weight(1f))
+        Label(file, stateLabel(file, sides, used), onOpen, Modifier.weight(1f))
         when {
             busy -> Box(Modifier.size(32.dp), contentAlignment = Alignment.Center) {
                 ActivityIndicator(size = ActivityIndicatorSize.Small)
             }
 
-            !file.resolved -> Menu(file, locked, onAction)
+            !file.resolved -> Menu(file, sides, locked, onAction)
         }
     }
 }
@@ -69,12 +71,11 @@ internal fun MergeConflictRow(
 @Composable
 private fun Label(
     file: GitConflictFile,
-    side: GitConflictSide?,
+    state: String,
     onOpen: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
-    val state = stateLabel(file, side)
     val spoken = stringResource(R.string.git_conflict_spoken, file.path, state)
     Row(
         modifier
@@ -109,7 +110,12 @@ private fun Label(
 }
 
 @Composable
-private fun Menu(file: GitConflictFile, locked: Boolean, onAction: (GitConflictOp) -> Unit) {
+private fun Menu(
+    file: GitConflictFile,
+    sides: GitConflictSides,
+    locked: Boolean,
+    onAction: (GitConflictOp) -> Unit
+) {
     var open by remember { mutableStateOf(false) }
     Box {
         Box(
@@ -136,12 +142,12 @@ private fun Menu(file: GitConflictFile, locked: Boolean, onAction: (GitConflictO
                 )
             }
             ContextMenuItem(
-                title = stringResource(R.string.git_conflict_use_ours),
-                onClick = { onAction(GitConflictOp.Take(file.path, GitConflictSide.Ours)) }
+                title = stringResource(R.string.git_conflict_keep, sides.keep.short),
+                onClick = { onAction(GitConflictOp.Take(file.path, sides.keep.side)) }
             )
             ContextMenuItem(
-                title = stringResource(R.string.git_conflict_use_theirs),
-                onClick = { onAction(GitConflictOp.Take(file.path, GitConflictSide.Theirs)) }
+                title = stringResource(R.string.git_conflict_take, sides.take.short),
+                onClick = { onAction(GitConflictOp.Take(file.path, sides.take.side)) }
             )
         }
     }
@@ -149,20 +155,30 @@ private fun Menu(file: GitConflictFile, locked: Boolean, onAction: (GitConflictO
 
 /** How the file stands, as the desktop's row says it. */
 @Composable
-private fun stateLabel(file: GitConflictFile, side: GitConflictSide?): String = when {
-    file.resolved && side != null -> stringResource(R.string.git_conflict_used, side.id)
+private fun stateLabel(
+    file: GitConflictFile,
+    sides: GitConflictSides,
+    used: GitConflictSide?
+): String = when {
+    file.resolved -> when (used) {
+        null -> stringResource(R.string.git_conflict_resolved)
+        sides.keep.side -> stringResource(R.string.git_conflict_kept, sides.keep.short)
+        else -> stringResource(R.string.git_conflict_took, sides.take.short)
+    }
 
-    file.resolved -> stringResource(R.string.git_conflict_resolved)
+    file.conflicts == 0 -> when (file.unmarked) {
+        "oursDeleted" ->
+            stringResource(R.string.git_conflict_deleted_in, sides.name(GitConflictSide.Ours))
 
-    file.conflicts == 0 -> stringResource(
-        when (file.unmarked) {
-            "oursDeleted" -> R.string.git_conflict_ours_deleted
-            "theirsDeleted" -> R.string.git_conflict_theirs_deleted
-            "bothDeleted" -> R.string.git_conflict_both_deleted
-            "binary" -> R.string.git_conflict_binary
-            else -> R.string.git_conflict_no_markers
-        }
-    )
+        "theirsDeleted" ->
+            stringResource(R.string.git_conflict_deleted_in, sides.name(GitConflictSide.Theirs))
+
+        "bothDeleted" -> stringResource(R.string.git_conflict_both_deleted)
+
+        "binary" -> stringResource(R.string.git_conflict_binary)
+
+        else -> stringResource(R.string.git_conflict_no_markers)
+    }
 
     else -> pluralStringResource(R.plurals.git_conflict_count, file.conflicts, file.conflicts)
 }

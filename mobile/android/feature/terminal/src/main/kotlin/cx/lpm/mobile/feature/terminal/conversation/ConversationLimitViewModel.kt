@@ -16,12 +16,16 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
+import cx.lpm.mobile.core.data.terminals.cancelContinue
+import cx.lpm.mobile.core.data.terminals.continueAtReset
+import cx.lpm.mobile.core.data.terminals.limitStop
 import cx.lpm.mobile.core.data.terminals.switchTerminalAccount
 import cx.lpm.mobile.core.data.usage.UsageState
 import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ConversationLimit
 import cx.lpm.mobile.core.model.ConversationLimitMove
+import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.agentRow
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -37,11 +41,13 @@ import kotlinx.coroutines.flow.stateIn
 /**
  * Where the conversation's tab can carry on after a usage limit ([move], null when it
  * can't move), and whether the conversation ends, its agent idle, on that limit's error
- * card offering an account ([offered]), so the limit bar would only say it again.
+ * card offering an account ([offered]), so the limit bar would only say it again. [stop]:
+ * the limit as the Mac lists it, and when the conversation could go on by itself.
  */
 data class ConversationLimitState(
     val move: ConversationLimitMove? = null,
-    val offered: Boolean = false
+    val offered: Boolean = false,
+    val stop: LimitStop? = null
 )
 
 /** A usage limit's error card: the account it offers and the move it makes. */
@@ -113,8 +119,17 @@ class ConversationLimitViewModel @AssistedInject constructor(
         val items = conversations.lists[target.terminal]?.items.orEmpty()
         return ConversationLimitState(
             move = move,
-            offered = move?.offer != null && idle && ConversationLimit.endsOnLimit(items)
+            offered = move?.offer != null && idle && ConversationLimit.endsOnLimit(items),
+            stop = term?.let { terminals?.limitStop(t, it) }
         )
+    }
+
+    fun continueAtReset() {
+        terminals?.continueAtReset(state.value.move?.term ?: return)
+    }
+
+    fun cancelContinue(continues: LimitStop.Continues) {
+        terminals?.cancelContinue(continues)
     }
 
     /** Continue the conversation on [offer]'s account; false when nothing was sent. */

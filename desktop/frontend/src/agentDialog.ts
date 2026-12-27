@@ -25,6 +25,7 @@ import {
   ANY_RULE,
   isBlank,
   KEY_HINT,
+  placeInLine,
   readBody,
   readRemarks,
   SOLID_RULE,
@@ -83,6 +84,8 @@ export interface AgentDialog {
    *  question (a command's warning, an MCP tool's description), for a card that
    *  shows the call itself in place of `details`. */
   remarks?: string[];
+  /** Which of the prompts waiting it is, when there are several: "1 of 3". */
+  place?: string;
   options: AgentDialogOption[];
   /** Claude Code draws a preview beside the options: a number only moves to
    *  its option, and Enter answers. */
@@ -313,10 +316,12 @@ function readDialog(lines: string[], cols: number, folded: boolean): AgentDialog
   if (options.length < 2 || !(options.some((option) => option.selected) || submit?.selected)) return null;
   const body = readBody(lines, first, folded);
   const review = submits ? readAskReview(body) : tabs && readReview(body);
+  const place = ask ? undefined : placeInLine(body);
   const remarks = ask || (tabs && tabs.length > 1) ? [] : readRemarks(lines, first, cols);
   return {
     ...(review || (ask ? splitAsked(body, cols) : splitBody(body, cols))),
     ...(remarks.length > 0 && { remarks }),
+    ...(place && { place }),
     options,
     ...(submit && { submit }),
     ...(tabs && tabs.length > 1 && { tabs: review ? tabs.map((t, i) => ({ ...t, current: i === tabs.length - 1 })) : tabs }),

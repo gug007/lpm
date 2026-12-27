@@ -64,8 +64,8 @@ export function AgentSessionTitle(projectName, provider, sessionId) {
 export function AgentAskRead(projectName, terminalId) {
   return invoke("agent_ask_read", { projectName, terminalId });
 }
-export function AgentAskPick(projectName, terminalId, key, ts, dialog, option) {
-  return invoke("agent_ask_pick", { projectName, terminalId, key, ts, dialog, option });
+export function AgentAskPick(projectName, terminalId, key, ts, dialog, option, text) {
+  return invoke("agent_ask_pick", { projectName, terminalId, key, ts, dialog, option, text });
 }
 export function AgentLastAnswer(projectName, provider, sessionId) {
   return invoke("agent_last_answer", { projectName, provider, sessionId });
@@ -109,6 +109,12 @@ export function AgentCheckpoints(projectName, terminalId) {
 export function AgentCheckpointPlan(projectName, terminalId, checkpoint, paths) {
   return invoke("agent_checkpoint_plan", { projectName, terminalId, checkpoint, paths });
 }
+export function AgentCheckpointFilePlan(projectName, terminalId, checkpoint, path) {
+  return invoke("agent_checkpoint_file_plan", { projectName, terminalId, checkpoint, path });
+}
+export function AgentCheckpointFileRestore(projectName, terminalId, checkpoint, path) {
+  return invoke("agent_checkpoint_file_restore", { projectName, terminalId, checkpoint, path });
+}
 export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whole) {
   return invoke("agent_checkpoint_restore", { projectName, terminalId, checkpoint, whole });
 }
@@ -130,8 +136,8 @@ export function AgentConversationPin(projectName, provider, sessionId, item, at,
 export function AgentConversationUnpin(projectName, provider, sessionId, item) {
   return invoke("agent_conversation_unpin", { projectName, provider, sessionId, item });
 }
-export function AgentConversationDetail(projectName, provider, sessionId, item, agent) {
-  return invoke("agent_conversation_detail", { projectName, provider, sessionId, item, agent });
+export function AgentConversationDetail(projectName, provider, sessionId, item, agent, whole) {
+  return invoke("agent_conversation_detail", { projectName, provider, sessionId, item, agent, whole });
 }
 export function AgentConversationImage(projectName, provider, sessionId, item, index, agent) {
   return invoke("agent_conversation_image", { projectName, provider, sessionId, item, index, agent });
@@ -377,8 +383,11 @@ export function MovePaneStatus(project, oldPaneID, newPaneID) {
     newPaneId: newPaneID,
   });
 }
-export function CreateBranch(cwd, name, from) {
-  return invoke("create_branch", { cwd, name, from });
+export function BranchLoss(cwd, name) {
+  return invoke("branch_loss", { cwd, name });
+}
+export function CreateBranch(cwd, name, from, issue) {
+  return invoke("create_branch", { cwd, name, from, issue });
 }
 export function CreateProject(name, root) {
   return invoke("create_project", { name, root });
@@ -690,6 +699,12 @@ export function QuickTerminalCwd() {
 export function HideQuickTerminal() {
   return invoke("hide_quick_terminal");
 }
+export function QuickTerminalProject() {
+  return invoke("quick_terminal_project");
+}
+export function KeepQuickTerminal(id) {
+  return invoke("keep_quick_terminal", { id });
+}
 export function FocusMainWindow(project, view, addProject) {
   return invoke("focus_main_window", { project, view, addProject });
 }
@@ -842,6 +857,9 @@ export function GitShowCommit(cwd, hash) {
 }
 export function GitHistory(cwd, skip, limit) {
   return invoke("git_history", { cwd, skip, limit });
+}
+export function GitHistorySearch(cwd, query) {
+  return invoke("git_history_search", { cwd, query });
 }
 export function ListTerminalLooks() {
   return invoke("list_terminal_looks");
@@ -1013,6 +1031,9 @@ export function TerminalEnding(id) {
 }
 export function UnclaimedTerminals(project) {
   return invoke("unclaimed_terminals", { project });
+}
+export function RunningCommands() {
+  return invoke("running_commands");
 }
 export function TerminalsSurviveQuit() {
   return invoke("terminals_survive_quit");
@@ -1189,6 +1210,9 @@ export function MessageHistoryAdd(message) {
 export function MediaHttpBase() {
   return invoke("media_http_base");
 }
+export function BannersKeptOff() {
+  return invoke("banners_kept_off", {});
+}
 export function TestBanner() {
   return invoke("test_banner", {});
 }
@@ -1237,6 +1261,12 @@ export function SendLaterResumeQueue(historyKey) {
 export function SendLaterReorderQueue(historyKey, ids) {
   return invoke("send_later_reorder_queue", { historyKey, ids });
 }
+export function SendLaterEdit(id, editing) {
+  return invoke("send_later_edit", { id, editing });
+}
+export function SendLaterSave(id, text, images) {
+  return invoke("send_later_save", { id, text, images });
+}
 export function SendLaterSent(id) {
   return invoke("send_later_sent", { id });
 }
@@ -1258,14 +1288,17 @@ export function BackgroundActionRuns(projectName) {
 export function TerminalForegroundCommand(id) {
   return invoke("terminal_foreground_command", { id });
 }
+export function TerminalFolder(id) {
+  return invoke("terminal_folder", { id });
+}
 export function MessageHistorySaveDraft(message) {
   return invoke("message_history_save_draft", { message });
 }
-export function MessageHistoryToggleFavorite(id) {
-  return invoke("message_history_toggle_favorite", { id });
+export function MessageHistoryToggleFavorite(id, scope) {
+  return invoke("message_history_toggle_favorite", { id, scope });
 }
-export function MessageHistoryDelete(id) {
-  return invoke("message_history_delete", { id });
+export function MessageHistoryDelete(id, scope) {
+  return invoke("message_history_delete", { id, scope });
 }
 export function MessageHistoryRestore(message) {
   return invoke("message_history_restore", { message });
@@ -1279,11 +1312,14 @@ export function MessageHistoryFolders() {
 export function MessageHistoryCreateFolder(name) {
   return invoke("message_history_create_folder", { name });
 }
+export function MessageHistoryRenameFolder(id, name) {
+  return invoke("message_history_rename_folder", { id, name });
+}
 export function MessageHistoryDeleteFolder(id) {
   return invoke("message_history_delete_folder", { id });
 }
-export function MessageHistorySetFolder(messageId, folderId) {
-  return invoke("message_history_set_folder", { messageId, folderId });
+export function MessageHistorySetFolder(messageId, folderId, scope) {
+  return invoke("message_history_set_folder", { messageId, folderId, scope });
 }
 export function LoadSettings() {
   return invoke("load_settings");
@@ -1447,6 +1483,9 @@ export function PauseTTS() {
 }
 export function PlaySoundPreview(name, event) {
   return invoke("play_sound_preview", { name, event });
+}
+export function PickFiles() {
+  return invoke("pick_files");
 }
 export function PickAudioFile() {
   return invoke("pick_audio_file");
@@ -1857,8 +1896,8 @@ export function StartTerminalForConfig(projectName, terminalName, fixedAccount, 
 export function StartTerminalForRestore(projectName, terminalName, sessionId, account) {
   return invoke("start_terminal_for_restore", { projectName, terminalName, sessionId, account });
 }
-export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab, keep) {
-  return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab, keep });
+export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell) {
+  return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell });
 }
 export function SetOpenAIKey(key) {
   return invoke("set_openai_key", { key });

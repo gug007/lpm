@@ -52,4 +52,32 @@ describe("PaneMenuButton", () => {
     });
     expect(tooltip()).toBeNull();
   });
+
+  it("holds the toolbar's own actions, first the ones with no place of their own, while they have no room", () => {
+    const onMove = vi.fn();
+    act(() => {
+      root.render(
+        <PaneMenuButton
+          actions={["review", "browser"]}
+          folded={["files"]}
+          lead={() => <button>Split right</button>}
+          isDefault
+          onRun={vi.fn()}
+          onMove={onMove}
+          onReset={vi.fn()}
+        />,
+      );
+    });
+    act(() => host.querySelector<HTMLButtonElement>('button[aria-label="More options"]')!.click());
+    const rows = [...document.querySelectorAll("button")].map((b) => b.textContent ?? "");
+    const at = (label: string) => rows.findIndex((r) => r.startsWith(label));
+    expect([at("Split right"), at("Review changes"), at("Files"), at("Open browser")].every((n, i, all) => n > (all[i - 1] ?? 0))).toBe(true);
+    // Files already has a button of its own, back as soon as it fits.
+    expect(document.querySelectorAll('[aria-label="Show as a button"]')).toHaveLength(2);
+
+    const files = [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Files"))!;
+    act(() => void files.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+    act(() => [...document.querySelectorAll("button")].find((b) => b.textContent === "Show in the menu instead")!.click());
+    expect(onMove).toHaveBeenCalledWith("files", false);
+  });
 });

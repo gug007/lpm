@@ -34,7 +34,8 @@ class WireCoverageTest {
         "serviceLogs", "serviceLogsWatch", "historyQuery", "historySaveDraft",
         "historyToggleFavorite", "historySetFolder", "historyDelete", "historyRestore",
         "historyFolders",
-        "historyCreateFolder", "historyDeleteFolder", "listDirs", "listSshHosts", "machines",
+        "historyCreateFolder", "historyRenameFolder", "historyDeleteFolder", "listDirs",
+        "listSshHosts", "machines",
         "machinePair", "machineStep", "createProject", "createSshProject", "cloneProject",
         "readConfig",
         "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService", "saveProfile",
@@ -49,7 +50,7 @@ class WireCoverageTest {
         "answerAgent", "agentStatus", "liveActivity", "weeklyRecap", "archiveStatus",
         "startCheck", "startFix",
         "markStatusSeen", "markStatusUnread", "finishPaused", "sidebarPin", "gitHistory",
-        "gitChecks",
+        "gitHistorySearch", "gitBranchPulls", "gitChecks",
         "gitChecksRerun", "gitMergePr", "gitCommitChecks", "gitCommitFiles", "ciFixLoop",
         "gitMergePrWhenReady", "gitMergePrCancel",
         "gitCommitPatch", "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
@@ -70,13 +71,14 @@ class WireCoverageTest {
         "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
         "queued", "queuePrompt", "queuedSendNow", "queuedRemove", "queuedResume",
         "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
+        "undoFilePlan", "undoFile", "takeBack",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "tabShares", "shareTab", "shareEdit", "prReviewRequests", "pr"
     )
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(270, iosBuilders.toSet().size)
+        assertEquals(276, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

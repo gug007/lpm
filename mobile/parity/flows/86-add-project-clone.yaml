@@ -17,8 +17,9 @@ tags: [demo, config, projects]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-clone
+# An owner and a repository are GitHub's; the field spells the address out once left.
 - tapOn: "Repository address"
-- inputText: "https://github.com/acme/web-shop.git"
+- inputText: "acme/web-shop"
 - extendedWaitUntil:
     visible: "web-shop"
     timeout: 5000
@@ -35,6 +36,7 @@ tags: [demo, config, projects]
     visible: "/Users/demo/Projects"
     timeout: 5000
 - assertVisible: "Clones into /Users/demo/Projects/web-shop"
+- assertVisible: "https://github.com/acme/web-shop"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-filled

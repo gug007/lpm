@@ -1,9 +1,12 @@
 package cx.lpm.mobile.core.data.di
 
 import android.content.Context
+import cx.lpm.mobile.core.data.agents.AgentProblemStore
+import cx.lpm.mobile.core.data.conversation.AskedStepStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
+import cx.lpm.mobile.core.data.conversation.TakeBackStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.mac.AgentTabSnapshots
 import cx.lpm.mobile.core.data.mac.LastAnswers
@@ -61,5 +64,17 @@ object AgentTabsModule {
 
     @Provides
     @IntoSet
+    fun agentProblemStoreFactory(): SessionStore.Factory = SessionStore.Factory(::AgentProblemStore)
+
+    @Provides
+    @IntoSet
     fun stopAgentStoreFactory(): SessionStore.Factory = SessionStore.Factory(::StopAgentStore)
+
+    @Provides
+    @IntoSet
+    fun takeBackStoreFactory(): SessionStore.Factory = SessionStore.Factory(::TakeBackStore)
+
+    @Provides
+    @IntoSet
+    fun askedStepStoreFactory(): SessionStore.Factory = SessionStore.Factory { AskedStepStore() }
 }

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentConversationSearch } from "../../../bridge/commands";
 import type { ChatHit } from "../../conversation/chatSearch";
+import { EMPTY_LIST } from "../../conversation/list";
 import { ConversationFindBar } from "./ConversationFindBar";
 import type { ConversationActions } from "./conversationScope";
 import type { ConversationFind } from "./useConversationFind";
@@ -41,7 +42,10 @@ const hit = (sessionId: string, title: string, saidBy: ChatHit["saidBy"], after:
   before: "please ",
   found: "retry",
   after,
+  item: `${sessionId}:${saidBy}`,
 });
+
+const feed = { list: { ...EMPTY_LIST, loaded: true }, lookBack: async () => null };
 
 function Harness({ chats }: { chats: ConversationActions["chats"] }) {
   const [query, setQuery] = useState("");
@@ -56,14 +60,14 @@ function Harness({ chats }: { chats: ConversationActions["chats"] }) {
     close,
     search: setQuery,
     step: () => {},
+    aim: () => {},
   };
   return (
     <ConversationFindBar
       find={find}
       focusKey={0}
-      more={false}
-      loadingEarlier={false}
-      onEarlier={() => {}}
+      feed={feed}
+      goFar={() => {}}
       projectName="app"
       sessionId="open"
       chats={chats}
@@ -117,18 +121,37 @@ describe("ConversationFindBar", () => {
       await vi.advanceTimersByTimeAsync(300);
     });
     expect(AgentConversationSearch).toHaveBeenCalledWith("app", "retry", "open");
-    const options = [...container.querySelectorAll('[role="option"]')];
-    expect(options.map((o) => o.querySelector("span")?.textContent)).toEqual(["Fix the queue", "Flaky CI"]);
-    expect(options[0].querySelectorAll("p")[0].textContent).toBe("You: please retry the job");
-    expect(options[0].querySelectorAll("p")[1].textContent).toBe("Claude: please retry works");
-    expect(options[0].querySelector("mark")?.textContent).toBe("retry");
-    expect(options[0].getAttribute("aria-selected")).toBe("true");
+    expect([...container.querySelectorAll('[role="group"]')].map((g) => g.getAttribute("aria-label"))).toEqual(["Fix the queue", "Flaky CI"]);
+    const options = [...container.querySelectorAll<HTMLElement>('[role="option"]')];
+    expect(options.map((o) => o.querySelector("p, span")?.textContent)).toEqual([
+      "Fix the queue",
+      "You: please retry the job",
+      "Claude: please retry works",
+      "Flaky CI",
+      "Claude: please retry twice",
+    ]);
+    expect(options[1].querySelector("mark")?.textContent).toBe("retry");
+    const selected = () => options.filter((o) => o.getAttribute("aria-selected") === "true").map((o) => options.indexOf(o));
+    expect(selected()).toEqual([0]);
 
+    const chat = (sessionId: string) => expect.objectContaining({ provider: "claude", sessionId });
     press("ArrowDown");
-    expect(container.querySelectorAll('[role="option"]')[1].getAttribute("aria-selected")).toBe("true");
+    press("ArrowDown");
+    expect(selected()).toEqual([2]);
+    expect(field().getAttribute("aria-activedescendant")).toBe(options[2].id);
     press("Enter");
     expect(close).toHaveBeenCalled();
-    expect(open).toHaveBeenCalledWith(expect.objectContaining({ provider: "claude", sessionId: "b", title: "Flaky CI" }), "retry");
+    expect(open).toHaveBeenLastCalledWith(chat("a"), "retry", "a:reply");
+    press("ArrowDown");
+    press("Enter");
+    expect(open).toHaveBeenLastCalledWith(chat("b"), "retry", undefined);
+    press("ArrowDown");
+    press("ArrowDown");
+    expect(selected()).toEqual([0]);
+    act(() => options[1].dispatchEvent(new MouseEvent("mousemove", { bubbles: true })));
+    expect(selected()).toEqual([1]);
+    act(() => options[1].click());
+    expect(open).toHaveBeenLastCalledWith(chat("a"), "retry", "a:prompt");
   });
 
   it("says when no other chat has the words, or the search failed", async () => {

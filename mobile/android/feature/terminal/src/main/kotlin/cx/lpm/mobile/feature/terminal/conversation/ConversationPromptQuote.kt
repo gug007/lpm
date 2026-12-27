@@ -19,6 +19,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.rememberClockTime
 import cx.lpm.mobile.feature.terminal.R
 
 /**

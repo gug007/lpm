@@ -4,7 +4,7 @@ use crate::git::{git_out, git_out_env};
 use crate::gitworkstate::LPM_IDENTITY;
 use std::path::Path;
 
-fn setup() -> (tempfile::TempDir, String, Repo) {
+pub(crate) fn setup() -> (tempfile::TempDir, String, Repo) {
     let dir = tempfile::tempdir().unwrap();
     let root = std::fs::canonicalize(dir.path()).unwrap().join("work");
     let root = root.to_string_lossy().replace('\\', "/");
@@ -19,17 +19,17 @@ fn setup() -> (tempfile::TempDir, String, Repo) {
     (dir, root, repo)
 }
 
-fn write(root: &str, file: &str, body: &str) {
+pub(crate) fn write(root: &str, file: &str, body: &str) {
     let path = Path::new(root).join(file);
     std::fs::create_dir_all(path.parent().unwrap()).unwrap();
     std::fs::write(path, body).unwrap();
 }
 
-fn read(root: &str, file: &str) -> Option<String> {
+pub(crate) fn read(root: &str, file: &str) -> Option<String> {
     std::fs::read_to_string(Path::new(root).join(file)).ok()
 }
 
-fn turn(root: &str, repo: &Repo, ago: i64, start: Snap, end: Option<Snap>) -> String {
+pub(crate) fn turn(root: &str, repo: &Repo, ago: i64, start: Snap, end: Option<Snap>) -> String {
     let at = now_millis() - ago;
     let id = store::next_id(at);
     keep(Record {
@@ -47,17 +47,23 @@ fn turn(root: &str, repo: &Repo, ago: i64, start: Snap, end: Option<Snap>) -> St
         ended: None,
         files: Some(1),
         theirs: Vec::new(),
+        taken_back: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
         safety: false,
         undid: Vec::new(),
+        undid_file: None,
     });
     id
 }
 
-fn undone(id: &str) -> bool {
+pub(crate) fn undone(id: &str) -> bool {
     store::find(id).unwrap().undone
+}
+
+fn named(plan: &UndoPlan) -> Vec<&str> {
+    plan.list.iter().map(|file| file.path.as_str()).collect()
 }
 
 #[test]
@@ -74,6 +80,12 @@ fn undoing_a_turn_takes_back_its_changes_alone_and_undo_brings_them_back() {
         plan,
         UndoPlan {
             files: 1,
+            list: vec![Changed {
+                path: "a.txt".into(),
+                added: 1,
+                removed: 1,
+                ..Changed::default()
+            }],
             applies: true,
             later: 0,
             head_moved: false,
@@ -107,6 +119,8 @@ fn a_turn_changed_again_since_only_rewinds_whole() {
     let plan = plan(&first, &[]).unwrap();
     assert!(!plan.applies);
     assert_eq!(plan.later, 1);
+    assert_eq!(named(&plan), vec!["a.txt", "made.txt"]);
+    assert!(plan.list[1].created);
     assert_eq!(undo("pane", &first, false).unwrap_err(), CHANGED_SINCE);
     assert_eq!(read(&root, "a.txt").as_deref(), Some("second turn\n"));
 
@@ -114,6 +128,29 @@ fn a_turn_changed_again_since_only_rewinds_whole() {
     assert_eq!(read(&root, "a.txt").as_deref(), Some("a\n"));
     assert_eq!(read(&root, "made.txt"), None);
     assert!(undone(&first) && undone(&second));
+}
+
+#[test]
+fn a_rewind_names_what_later_turns_changed_too() {
+    let (_d, root, repo) = setup();
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "first turn\n");
+    let end = snapshot(&root, &repo, Some(&start)).unwrap();
+    let first = turn(&root, &repo, 60_000, start, Some(end.clone()));
+    write(&root, "a.txt", "second turn\n");
+    for n in 0..8 {
+        write(&root, &format!("later-{n}.txt"), "later\n");
+    }
+    let end2 = snapshot(&root, &repo, Some(&end)).unwrap();
+    turn(&root, &repo, 30_000, end, Some(end2));
+
+    let plan = plan(&first, &[]).unwrap();
+    assert!(!plan.applies);
+    assert_eq!(plan.files, 9);
+    assert_eq!(plan.list.len(), NAMED);
+    assert_eq!(plan.list[1].path, "later-0.txt");
+    undo("pane", &first, true).unwrap();
+    assert_eq!(read(&root, "later-7.txt"), None);
 }
 
 #[test]
@@ -174,6 +211,7 @@ fn undoing_a_turn_leaves_what_an_agent_beside_it_edited() {
     let plan = plan(&id, &[]).unwrap();
     assert!(plan.applies && plan.others);
     assert_eq!(plan.files, 1);
+    assert_eq!(named(&plan), vec!["a.txt"]);
     undo("pane", &id, false).unwrap();
     assert_eq!(read(&root, "a.txt").as_deref(), Some("a\n"));
     assert_eq!(

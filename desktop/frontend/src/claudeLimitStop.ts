@@ -1,3 +1,4 @@
+import type { AgentLimit } from "./agentLimit";
 import { windowName } from "./claudePoolText";
 import { fmtPct, resetDurationShort, resetText } from "./components/stats/limitsFormat";
 
@@ -80,4 +81,11 @@ export function limitStopDetail(stop: LimitStop, now: number): string {
 // reset, lasts until the Mac says otherwise.
 export function limitStopHolds(stop: LimitStop, now: number): boolean {
   return !stop.resetsAt || stop.resetsAt * 1000 > now;
+}
+
+/** The limit a stop is about, as rows and cards show it; null for an account put on hold,
+ *  which no reset ends. */
+export function limitOfStop(stop: LimitStop | null): AgentLimit | null {
+  if (!stop || stop.kind === "hold") return null;
+  return { headline: limitStopHeadline(stop), resetsAt: stop.resetsAt * 1000 };
 }

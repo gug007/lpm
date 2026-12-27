@@ -24,21 +24,29 @@ data class GitConflictFile(
     }
 }
 
-/** Whose version of a file to keep: this branch's or the incoming one's. */
+/**
+ * Whose version of a file to keep, as Git calls them; [GitConflictSides] has the names
+ * they are shown by.
+ */
 enum class GitConflictSide(val id: String) { Ours("ours"), Theirs("theirs") }
 
 /** What a merge, a pull or a rebase left to work through (`git`'s `merge`). */
 data class GitMergeState(
     /**
-     * A merge is in progress, so it can be continued or aborted; a rebase's or a
-     * stash's conflicts can only be worked through.
+     * A merge or a rebase is in progress, so it can be continued or aborted; a stash's
+     * conflicts can only be worked through.
      */
     val merging: Boolean,
+    /** What is being merged in, or what a rebase goes on top of. */
     val source: String,
     val files: List<GitConflictFile>,
     /** What the AI working through them is doing; null when none is. */
-    val resolving: String?
+    val resolving: String?,
+    val rebasing: Boolean = false,
+    /** The branch being rebased, as nothing is checked out by name meanwhile. */
+    val branch: String = ""
 ) {
+    val open: Boolean get() = merging || rebasing
     val remaining: Int get() = files.count { !it.resolved }
 
     companion object {
@@ -50,7 +58,9 @@ data class GitMergeState(
                 merging = o.bool("merging") ?: false,
                 source = o.string("source").orEmpty(),
                 files = files,
-                resolving = o.obj("resolving")?.let { it.string("line").orEmpty() }
+                resolving = o.obj("resolving")?.let { it.string("line").orEmpty() },
+                rebasing = o.bool("rebasing") ?: false,
+                branch = o.string("branch").orEmpty()
             )
         }
     }
@@ -79,14 +89,17 @@ data class GitMergeRun(
     }
 }
 
+/** What going back to before the conflicts is called; [Pull] is one that stopped on them. */
+enum class GitAbort { Merge, Rebase, Pull }
+
 /** What the phone asked the Mac to do about a project's conflicts. */
 sealed interface GitConflictOp {
     data object Resolve : GitConflictOp
     data object Stop : GitConflictOp
-    data object Abort : GitConflictOp
+    data class Abort(val what: GitAbort) : GitConflictOp
 
-    /** Commits the merge of [source]. */
-    data class Commit(val source: String) : GitConflictOp
+    /** Commits the merge, or goes on with the rebase. */
+    data class Commit(val merge: GitMergeState) : GitConflictOp
     data class Take(val path: String, val side: GitConflictSide) : GitConflictOp
     data class MarkResolved(val path: String) : GitConflictOp
 
@@ -95,7 +108,7 @@ sealed interface GitConflictOp {
         get() = when (this) {
             Resolve -> "gitMergeResolve"
             Stop -> "gitMergeStop"
-            Abort -> "gitMergeAbort"
+            is Abort -> "gitMergeAbort"
             is Commit -> "gitMergeContinue"
             is Take -> "gitConflictTake"
             is MarkResolved -> "gitConflictResolved"

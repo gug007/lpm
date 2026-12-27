@@ -9,6 +9,7 @@ fn prompt_item(id: &str, text: &str) -> Item {
             turn: None,
             origin: None,
             checkpoint: None,
+            undone_files: Vec::new(),
             cut: false,
         },
     )

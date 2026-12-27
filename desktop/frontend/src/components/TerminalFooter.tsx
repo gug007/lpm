@@ -1,11 +1,13 @@
-import { useRef, type MouseEvent } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { useGitStatus } from "../hooks/useGitStatus";
 import { useBranchPullRequest } from "../hooks/useBranchPullRequest";
 import { FooterCompactContext, useIsCompactFooter } from "../hooks/useFooterCompact";
 import { BranchCiPill } from "./BranchCiPill";
+import { BranchCreatePr } from "./BranchCreatePr";
 import { BranchPrLink } from "./BranchPrLink";
 import { BranchSwitcher } from "./BranchSwitcher";
 import { AppTip } from "./AppTip";
+import { PRModal } from "./PRModal";
 import { ReadAloudFooter } from "./ReadAloudFooter";
 import { useFooterReadAloud } from "../store/readAloudDock";
 import { ComposerFooterToggle } from "./ComposerFooterToggle";
@@ -24,7 +26,6 @@ interface TerminalFooterProps {
   onActionContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;
   onRowContextMenu?: (e: MouseEvent<HTMLDivElement>) => void;
-  disabled: boolean;
   // Off screen (another project or detail view in front): the PR lookup pauses,
   // and the branch status recounts on coming back.
   active?: boolean;
@@ -39,7 +40,6 @@ export function TerminalFooter({
   onActionContextMenu,
   onZoneContextMenu,
   onRowContextMenu,
-  disabled,
   active = true,
 }: TerminalFooterProps) {
   const gitState = useGitStatus(projectPath, active);
@@ -53,6 +53,7 @@ export function TerminalFooter({
   const reading = useFooterReadAloud();
   const rowRef = useRef<HTMLDivElement>(null);
   const compact = useIsCompactFooter(rowRef);
+  const [creatingPr, setCreatingPr] = useState(false);
 
   return (
     <div
@@ -72,7 +73,6 @@ export function TerminalFooter({
         items={items}
         layout={layout}
         projectName={projectName}
-        disabled={disabled}
         className={`flex flex-wrap ${alignTop ? "items-start" : "items-center"} justify-end gap-1 ml-auto`}
         onRun={onRunAction}
         onContextMenu={onActionContextMenu}
@@ -86,7 +86,17 @@ export function TerminalFooter({
               branch={branch}
               projectName={projectName}
               projectPath={projectPath}
+              ahead={gitState.status?.ahead ?? 0}
+              behind={gitState.status?.behind ?? 0}
               active={active}
+            />
+          )}
+          {isGitRepo && (
+            <BranchCreatePr
+              projectPath={projectPath}
+              status={gitState.status}
+              active={active}
+              onCreate={() => setCreatingPr(true)}
             />
           )}
           {isGitRepo && commit && (
@@ -106,6 +116,17 @@ export function TerminalFooter({
               gitState={gitState}
               pullRequest={pullRequest}
               active={active}
+              onCreatePr={() => setCreatingPr(true)}
+            />
+          )}
+          {isGitRepo && (
+            <PRModal
+              open={creatingPr}
+              projectName={projectName}
+              projectPath={projectPath}
+              currentBranch={gitState.status?.branch ?? ""}
+              onClose={() => setCreatingPr(false)}
+              onCreated={gitState.refresh}
             />
           )}
         </FooterCompactContext.Provider>

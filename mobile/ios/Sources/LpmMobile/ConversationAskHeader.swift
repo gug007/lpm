@@ -6,6 +6,8 @@ struct ConversationAskHeader: View {
     let agent: String
     /// A question is read off the screen; without one, the agent only needs you.
     let asking: Bool
+    /// "1 of 3", with more like it to come.
+    var place: String? = nil
     /// Millis: when the agent began waiting.
     let since: Int?
     let open: () -> Void
@@ -17,7 +19,13 @@ struct ConversationAskHeader: View {
                 .fontWeight(.semibold)
                 .foregroundStyle(.orange)
                 .lineLimit(1)
-            if let since { ConversationAskWait(since: since) }
+            if let place {
+                Text("· \(place)")
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+                    .fixedSize()
+            }
+            if let since { ConversationAskWait(since: since, short: place != nil) }
             Spacer(minLength: 8)
             Button(action: open) {
                 Label("Terminal", systemImage: "apple.terminal")

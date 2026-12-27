@@ -16,6 +16,7 @@ fn hit(id: &str, said_by: &'static str, found: &str) -> ConversationHit {
         before: "please ".into(),
         found: found.into(),
         after: " it".into(),
+        item: "u1".into(),
     }
 }
 

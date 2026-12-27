@@ -107,5 +107,20 @@ struct AgentAnswer: Equatable {
         option = nil
     }
 
+    /// "continue", to an agent stopped on a problem.
+    init(carryOn row: ProjectAgentRow, project: String, terminal: String, ts: Int) {
+        serverId = nil
+        self.project = project
+        projectLabel = project
+        self.terminal = row.title
+        terminalId = terminal
+        key = row.id
+        self.ts = ts
+        action = .reply
+        text = ConversationNoticeView.carryOn
+        dialog = nil
+        option = nil
+    }
+
     var title: String { projectLabel.isEmpty ? project : projectLabel }
 }

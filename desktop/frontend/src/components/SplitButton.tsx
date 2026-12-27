@@ -9,6 +9,9 @@ import { actionButtonStyle, actionTextColor } from "../actionColors";
 import { isChildId } from "../actionIds";
 import { useActionsActiveId } from "./ActionsDnd";
 import { ActionMenu } from "./ActionMenu";
+import { ActionRunMarkBadge } from "./ActionRunMarkBadge";
+import { actionRunKey } from "../store/actionRunMarks";
+import { useRunOnScreen } from "../store/actionRuns";
 import { SPRING_LOAD_MS, useSpringOver } from "./springLoad";
 import {
   inGroupColor,
@@ -93,7 +96,8 @@ const PANEL_WIDTH = 288;
 
 interface SplitButtonProps {
   action: ActionInfo;
-  disabled: boolean;
+  // Its own run key and its items', for the mark of a run one of them started.
+  runKeys: readonly string[];
   onRunAction: (action: ActionInfo) => void;
   onContextMenu?: (e: MouseEvent) => void;
   onHover?: () => void;
@@ -101,7 +105,7 @@ interface SplitButtonProps {
   scope?: string;
 }
 
-export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHover, size = "default", scope = "global" }: SplitButtonProps) {
+export function SplitButton({ action, runKeys, onRunAction, onContextMenu, onHover, size = "default", scope = "global" }: SplitButtonProps) {
   const [open, setOpen] = useState(false);
   const [remembered, setRemembered] = useState<string | null>(() => loadRememberedChild(scope, action.name));
   useEffect(() => {
@@ -155,6 +159,8 @@ export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHo
 
   const primaryChild = resolvePrimaryChild(action, remembered);
   const isSplit = isSplitButton(action, primaryChild);
+  const runsNow = primaryChild ?? action;
+  const primaryBusy = useRunOnScreen(actionRunKey(scope, runsNow.name));
 
   const runChild = (child: ActionInfo) => {
     const key = noteChildRun(scope, action, child);
@@ -191,7 +197,7 @@ export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHo
     >
       <button
         onClick={runPrimary}
-        disabled={disabled}
+        disabled={primaryBusy}
         style={{ color: actionTextColor(primaryColor) }}
         className={`flex items-center whitespace-nowrap ${s.primaryFill} ${s.roundedL} ${s.padding} font-medium ${s.text} transition-all duration-100 active:scale-[0.97] ${s.hover} disabled:cursor-not-allowed disabled:opacity-40`}
       >
@@ -203,8 +209,8 @@ export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHo
       </button>
       <button
         onClick={() => setOpen((v) => !v)}
-        disabled={disabled}
-        className={`flex items-center ${s.roundedR} ${s.dividerBorder} ${s.chevronPad} transition-all duration-100 active:scale-[0.97] ${s.hover} disabled:cursor-not-allowed disabled:opacity-40 ${open ? s.active : s.text}`}
+        aria-expanded={open}
+        className={`flex items-center ${s.roundedR} ${s.dividerBorder} ${s.chevronPad} transition-all duration-100 active:scale-[0.97] ${s.hover} ${open ? s.active : s.text}`}
       >
         <ChevronDownIcon />
       </button>
@@ -212,9 +218,9 @@ export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHo
   ) : (
     <button
       onClick={() => setOpen((v) => !v)}
-      disabled={disabled}
+      aria-expanded={open}
       style={actionButtonStyle(action.color)}
-      className={`inline-flex items-center gap-1 whitespace-nowrap ${s.fill} ${s.height} ${s.rounded} ${s.border} ${s.padding} font-medium ${s.text} transition-all duration-100 active:scale-[0.97] ${s.hover} disabled:cursor-not-allowed disabled:opacity-40`}
+      className={`inline-flex items-center gap-1 whitespace-nowrap ${s.fill} ${s.height} ${s.rounded} ${s.border} ${s.padding} font-medium ${s.text} transition-all duration-100 active:scale-[0.97] ${s.hover}`}
     >
       <EmojiLabel emoji={action.emoji} label={action.label} />
       <ChevronDownIcon />
@@ -222,8 +228,9 @@ export function SplitButton({ action, disabled, onRunAction, onContextMenu, onHo
   );
 
   return (
-    <div ref={triggerRef} onContextMenu={onContextMenu} onMouseEnter={onHover} className={`${s.wrapper} cursor-grab select-none`}>
+    <div ref={triggerRef} onContextMenu={onContextMenu} onMouseEnter={onHover} className={`relative ${s.wrapper} cursor-grab select-none`}>
       {trigger}
+      <ActionRunMarkBadge runKeys={runKeys} />
       {dropdown}
     </div>
   );

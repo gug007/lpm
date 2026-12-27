@@ -17,6 +17,7 @@ export interface CommandActs {
   board: () => void;
   projectView: (project: string, target: ProjectDetailTarget) => void;
   skillsTab: (project: string, view: SkillsTabView) => void;
+  resumeSession: (project: string) => void;
   duplicate: (project: string, mode: DuplicateMode) => void;
   shareTab: (project: string, terminalId: string, label: string) => void;
   checkUpdates: () => void;
@@ -100,6 +101,12 @@ const PROJECT_COMMANDS: (CommandText & { run: (acts: CommandActs, project: strin
     keywords: "model context protocol tools claude codex",
     run: (a, p) => a.skillsTab(p, "mcp"),
   },
+  {
+    id: "resume-session",
+    title: "Resume session…",
+    keywords: "past history reopen continue conversations chats",
+    run: (a, p) => a.resumeSession(p),
+  },
   { id: "duplicate", title: "Duplicate project…", keywords: "copy clone parallel", run: (a, p) => a.duplicate(p, "copy") },
   {
     id: "worktree",
@@ -110,8 +117,8 @@ const PROJECT_COMMANDS: (CommandText & { run: (acts: CommandActs, project: strin
 ];
 
 // Places and app commands; the project on screen adds its config, notes,
-// memory, skills and MCP servers, its Duplicate and New worktree, and sharing
-// the tab in front.
+// memory, skills and MCP servers, its past sessions, its Duplicate and New
+// worktree, and sharing the tab in front.
 export function commandItems(project: CommandProject | null, acts: CommandActs): PaletteItem[] {
   const items: PaletteItem[] = APP_COMMANDS.map((def) => ({
     id: `command:${def.id}`,

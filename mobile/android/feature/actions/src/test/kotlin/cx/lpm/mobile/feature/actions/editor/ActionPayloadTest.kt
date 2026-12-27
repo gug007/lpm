@@ -159,6 +159,17 @@ class ActionPayloadTest {
                 children = listOf(ChildDraft(label = "x"))
             ).validationError(others)
         )
+        val menu = ActionDraft(
+            name = "a",
+            kind = ActionKind.Menu,
+            children = listOf(ChildDraft(label = "Live", cmd = "x"), ChildDraft())
+        )
+        assertNull(menu.validationError(others))
+        assertEquals(
+            ActionDraftError.ItemCommand,
+            menu.copy(children = menu.children + ChildDraft(label = "Staging"))
+                .validationError(others)
+        )
         assertNull(ActionDraft(name = "a", cmd = "x").validationError(others))
         assertEquals("a-b-c", slugify(" A  b--C! "))
     }

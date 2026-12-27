@@ -17,6 +17,8 @@ enum DemoPictures {
         }
     }
 
+    static var cartIconNow: Data? { Data(base64Encoded: after) }
+
     private static let before = """
     iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAH9ElEQVR4nOyda2wVRRTH/7P3XtqClgIWRVttKS1QaLRQwRJQ8VGD\
     ikGDxkQ/qIWiiahAKcgHwUQJ0PIKapBQwEQ/aPyASkSBBIk8AtIWaOmD0gcUeVPa8urr7jizQL2P7Qvu7Czc+SW3vTu7d5ue/86Z\

@@ -100,7 +100,6 @@ function OverlayBody({
               key={action.name}
               action={action}
               size={zoneButtonSize(display)}
-              disabled={false}
               onRun={noop}
               scope={projectName}
             />
@@ -116,13 +115,12 @@ function OverlayBody({
   const found = group && isZoneGroup(group) ? zoneNamed(model, zoneOfGroup(group)) : null;
   const button = found ? (
     <div style={{ height: zoneButtonHeight(found.zone.rows, found.display) }}>
-      <ActionView action={action} size={zoneButtonSize(found.display)} disabled={false} onRun={noop} scope={projectName} />
+      <ActionView action={action} size={zoneButtonSize(found.display)} onRun={noop} scope={projectName} />
     </div>
   ) : (
     <ActionView
       action={action}
       size={group === "footer" ? "compact" : "default"}
-      disabled={false}
       onRun={noop}
       scope={projectName}
     />

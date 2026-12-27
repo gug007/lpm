@@ -1,6 +1,7 @@
 import { Check, LoaderCircle, Minus, RotateCcw, X } from "lucide-react";
 import { isOut } from "../../conversation/agentsTray";
 import type { ToolItem, ToolState } from "../../conversation/types";
+import { ASK_DOT } from "./conversationScope";
 import { LINE_TONES, useStepLine } from "./stepLine";
 
 const MARKS = {
@@ -15,7 +16,8 @@ const MARKS = {
   stopped: { Icon: Minus, label: "Stopped", tone: "text-[var(--text-muted)]" },
 } as const;
 
-export type MarkTone = keyof typeof MARKS;
+// Waiting is a call that asks to be let run.
+export type MarkTone = keyof typeof MARKS | "waiting";
 
 // A call that was running when its agent stopped will never finish; a failed
 // one a later run of the same step put right was retried.
@@ -43,6 +45,13 @@ export function groupTone(failed: number, steps: number, last: ToolItem, live: b
 // `quiet`, only what's running or failed has a colour.
 export function ConversationMark({ tone, quiet }: { tone: MarkTone; quiet?: boolean }) {
   const line = useStepLine();
+  if (tone === "waiting") {
+    return (
+      <span role="img" aria-label="Waiting for approval" className="flex w-3 shrink-0 justify-center">
+        <span className={ASK_DOT} />
+      </span>
+    );
+  }
   const { Icon, label, tone: own } = MARKS[tone];
   const settled = tone !== "running" && tone !== "failed";
   const color = settled && line ? LINE_TONES.note : settled && quiet ? "text-[var(--text-muted)]" : own;

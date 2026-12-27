@@ -28,4 +28,11 @@ describe("a tab as phones see it", () => {
     expect([review.action, plain.action]).toEqual(["review", ""]);
     expect(sameRemoteTabs([review], [plain])).toBe(false);
   });
+
+  it("is sent with its fork number, and again when that changes", () => {
+    const tab = makeTerminal("t1", "Claude", opts);
+    const seen = (fork?: number) => remoteTabOf(tab, { localSessions: true, sessionsReachable: true, fork });
+    expect([seen().fork, seen(2).fork]).toEqual([null, 2]);
+    expect(sameRemoteTabs([seen(1)], [seen(2)])).toBe(false);
+  });
 });

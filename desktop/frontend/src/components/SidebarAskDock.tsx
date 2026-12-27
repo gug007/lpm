@@ -1,9 +1,8 @@
-import { useRef, type ReactNode, type RefObject } from "react";
-import { useDockScrollPadding } from "../hooks/useDockScrollPadding";
-import { useWheelToList } from "../hooks/useWheelToList";
+import type { ReactNode, RefObject } from "react";
 import type { AskDock } from "../sidebarAskDock";
 import type { SidebarAgentRowsProps } from "./SidebarAgentRows";
 import { SidebarDockedAsk } from "./SidebarDockedAsk";
+import { SidebarDockFrame } from "./SidebarDockFrame";
 
 interface SidebarAskDockProps {
   dock: AskDock;
@@ -16,31 +15,13 @@ interface SidebarAskDockProps {
   onOpenAgent: SidebarAgentRowsProps["onOpenAgent"];
 }
 
-// The list's own insets (`pl-2` and its 8px scrollbar), so a docked question
-// lines up with the row it came from. It stops short of the other end, where a
-// row or two, or the other dock folded, still show.
-const FRAME_CLASS =
-  "sidebar-ask-dock absolute inset-x-0 z-10 flex max-h-[calc(100%-72px)] flex-col border-[var(--border)] bg-[var(--bg-sidebar)] px-2";
-const END_CLASS = {
-  above: "top-0 border-b shadow-[0_8px_16px_-10px_rgba(0,0,0,0.35)]",
-  below: "bottom-0 border-t shadow-[0_-8px_16px_-10px_rgba(0,0,0,0.35)]",
-};
-
-/** One end of the project list, holding a question from past it. It covers the
- *  rows there and takes no room from the list: scrolled to, the question's own
- *  row slides in behind and the dock lets go of it. */
+/** One end of the project list, holding a question from past it. */
 export function SidebarAskDock({ dock, listRef, line, onNext, onFold, onUnfold, onOpenAgent }: SidebarAskDockProps) {
-  const ref = useRef<HTMLDivElement>(null);
-  useDockScrollPadding(listRef, ref, dock.end);
-  const onWheel = useWheelToList(listRef);
   return (
-    <div
-      ref={ref}
-      role="group"
-      aria-label={dock.end === "above" ? "Waiting for you, further up" : "Waiting for you, further down"}
-      data-ask-dock={dock.end}
-      onWheel={onWheel}
-      className={`${FRAME_CLASS} ${END_CLASS[dock.end]}`}
+    <SidebarDockFrame
+      end={dock.end}
+      label={dock.end === "above" ? "Waiting for you, further up" : "Waiting for you, further down"}
+      listRef={listRef}
     >
       <SidebarDockedAsk
         key={dock.ask.id}
@@ -52,6 +33,6 @@ export function SidebarAskDock({ dock, listRef, line, onNext, onFold, onUnfold, 
         onOpenAgent={onOpenAgent}
       />
       {line}
-    </div>
+    </SidebarDockFrame>
   );
 }

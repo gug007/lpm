@@ -14,6 +14,7 @@ import {
   PullBranch,
   RenameBranch,
 } from "../../bridge/commands";
+import { useAppStore } from "../store/app";
 import { getSettings } from "../store/settings";
 import type { PullRequestInfo } from "../types";
 import { useAIPicker } from "../hooks/useAIPicker";
@@ -41,9 +42,13 @@ import { SyncButton } from "./SyncButton";
 import { CommitModal } from "./CommitModal";
 import { LineCounts } from "./LineCounts";
 import { AutoPRModal } from "./AutoPRModal";
+import { isMergeOpen } from "../mergeOpen";
 import { MergeBranchDialog } from "./MergeBranchDialog";
-import { PRModal } from "./PRModal";
+import { MergeOpenButton } from "./MergeOpenButton";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { DeleteBranchDialog } from "./DeleteBranchDialog";
+import { SwitchBusyDialog } from "./SwitchBusyDialog";
+import { useSwitchGuard } from "../hooks/useSwitchGuard";
 import { ChevronDownIcon, UploadIcon } from "./icons";
 import { CommitHistoryModal } from "./history/CommitHistoryModal";
 import { BranchButton } from "./BranchButton";
@@ -70,12 +75,14 @@ export function BranchSwitcher({
   gitState,
   pullRequest = null,
   active = true,
+  onCreatePr,
 }: {
   projectName: string;
   projectPath: string;
   gitState: ReturnType<typeof useGitStatus>;
   pullRequest?: PullRequestInfo | null;
   active?: boolean;
+  onCreatePr: () => void;
 }) {
   const openPr = pullRequest?.state === "OPEN" ? pullRequest : null;
   const { status, branches, diffStat, refresh } = gitState;
@@ -85,7 +92,6 @@ export function BranchSwitcher({
   const [creating, setCreating] = useState(false);
   const [createPrefill, setCreatePrefill] = useState("");
   const [committing, setCommitting] = useState(false);
-  const [creatingPR, setCreatingPR] = useState(false);
   const [merging, setMerging] = useState(false);
   const [showingHistory, setShowingHistory] = useState(false);
   const [historyFrom, setHistoryFrom] = useState<string | null>(null);
@@ -100,6 +106,7 @@ export function BranchSwitcher({
   const [pruning, setPruning] = useState(false);
   const pruningRef = useRef(false);
   const ai = useAIPicker(commitMenuOpen, projectName);
+  const switching = useSwitchGuard(projectName);
   const auto = useFooterAutoCommit({ projectName, projectPath, active, ai, setBusy, refresh });
 
   const branchMenu = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
@@ -135,11 +142,15 @@ export function BranchSwitcher({
 
   if (!status?.isGitRepo) return null;
 
-  const checkout = async (branch: main.Branch) => {
+  const checkout = (branch: main.Branch) => {
     if (busy || branch.name === status.branch) {
       setOpen(false);
       return;
     }
+    switching.guard(branch.name, () => void switchTo(branch));
+  };
+
+  const switchTo = async (branch: main.Branch) => {
     setBusy(true);
     try {
       await CheckoutBranch(projectPath, branch.name, branch.remote ?? "");
@@ -152,11 +163,17 @@ export function BranchSwitcher({
     }
   };
 
-  const create = async (name: string, from?: string) => {
+  const create = (name: string, from?: string, issue?: number) => {
     if (!name || busy) return;
+    const run = () => void createBranch(name, from, issue);
+    if (from && from !== status.branch) switching.guard(name, run);
+    else run();
+  };
+
+  const createBranch = async (name: string, from?: string, issue?: number) => {
     setBusy(true);
     try {
-      await CreateBranch(projectPath, name, from);
+      await CreateBranch(projectPath, name, from, issue);
       await refresh();
       setOpen(false);
       setCreating(false);
@@ -206,6 +223,8 @@ export function BranchSwitcher({
     } catch (err) {
       toastPullError(err, {
         label: "Couldn't pull",
+        projectPath,
+        resolve: () => setMerging(true),
         retry: () => void runPull(cfg),
         retryWithAutostash: () => void runPull({ ...cfg, autostash: true }),
       });
@@ -277,7 +296,13 @@ export function BranchSwitcher({
       if (pulled) {
         toastPushError(err, `Pulled, but couldn't push: ${err}`, { retry, pullAndPush: retry });
       } else {
-        toastPullError(err, { label: "Couldn't sync", retry, retryWithAutostash: () => void runSync(true) });
+        toastPullError(err, {
+          label: "Couldn't sync",
+          projectPath,
+          resolve: () => setMerging(true),
+          retry,
+          retryWithAutostash: () => void runSync(true),
+        });
       }
       await refresh();
     } finally {
@@ -350,6 +375,7 @@ export function BranchSwitcher({
         </button>
       )}
       {sync && <SyncButton action={sync} busy={busy} onClick={() => void runSyncAction(sync.kind)} />}
+      <MergeOpenButton status={status} onClick={() => setMerging(true)} />
       <div ref={branchMenu.triggerRef}>
         <BranchButton
           branch={status.branch}
@@ -384,6 +410,7 @@ export function BranchSwitcher({
                   uncommitted={status.uncommitted}
                   busy={busy}
                   pruning={pruning}
+                  busyAgents={switching.agents}
                   onCheckout={checkout}
                   onCreate={create}
                   onRename={renameBranch}
@@ -447,13 +474,17 @@ export function BranchSwitcher({
                 uncommitted={status.uncommitted}
                 openPr={openPr}
                 showAI={ai.anyAvailable}
+                onReview={() => {
+                  setCommitMenuOpen(false);
+                  useAppStore.getState().openProjectDetailView(projectName, "changes");
+                }}
                 onPull={runPullDefault}
                 onPush={runPushDefault}
                 onFetch={runFetchDefault}
                 onPullRequest={() => {
                   setCommitMenuOpen(false);
                   if (openPr) BrowserOpenURL(openPr.url);
-                  else setCreatingPR(true);
+                  else onCreatePr();
                 }}
                 onMerge={() => {
                   setCommitMenuOpen(false);
@@ -494,7 +525,7 @@ export function BranchSwitcher({
         onCreate={create}
         onSwitch={(branch) => {
           setCreating(false);
-          void checkout(branch);
+          checkout(branch);
         }}
       />
       <CommitModal
@@ -508,14 +539,6 @@ export function BranchSwitcher({
         }}
         onCommitted={refresh}
         lastCommit={canAmendCommit(recentCommits[0], status) ? recentCommits[0] : null}
-      />
-      <PRModal
-        open={creatingPR}
-        projectName={projectName}
-        projectPath={projectPath}
-        currentBranch={status.branch}
-        onClose={() => setCreatingPR(false)}
-        onCreated={refresh}
       />
       <AutoPRModal
         open={auto.pr !== null}
@@ -538,33 +561,25 @@ export function BranchSwitcher({
         projectPath={projectPath}
         currentBranch={status.branch}
         branches={branches}
+        mergeOpen={isMergeOpen(status)}
         onClose={() => setMerging(false)}
         onMerged={refresh}
       />
       <DiscardAllDialog
         open={confirmDiscardAllOpen}
+        projectName={projectName}
         projectPath={projectPath}
         onClose={() => setConfirmDiscardAllOpen(false)}
         onChanged={refresh}
       />
-      <ConfirmDialog
-        open={deletingBranch !== null}
-        title="Delete branch"
-        variant="destructive"
-        confirmLabel="Delete"
-        disabled={busy}
-        body={
-          <>
-            Delete local branch{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {deletingBranch?.name}
-            </span>
-            ? This removes it even if it has unmerged commits.
-          </>
-        }
+      <DeleteBranchDialog
+        projectPath={projectPath}
+        branch={deletingBranch?.name ?? null}
+        busy={busy}
         onCancel={() => setDeletingBranch(null)}
         onConfirm={handleDelete}
       />
+      <SwitchBusyDialog asked={switching.asked} onDismiss={switching.dismiss} />
       <ConfirmDialog
         open={removingRemote !== null}
         title="Remove branch from list"

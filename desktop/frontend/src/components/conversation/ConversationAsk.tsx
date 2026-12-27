@@ -6,9 +6,11 @@ import type { McpFormAction } from "../../agentDialogMcpForm";
 import { stillAnswers } from "../../agentDialogTicks";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
-import { sameQuestion, stepAsked } from "../../conversation/ask";
+import { listsOptions, sameQuestion, stepAsked } from "../../conversation/ask";
 import { forgetOwnAnswers, handBackOwnAnswer } from "../../conversation/ownAnswer";
 import type { ToolItem } from "../../conversation/types";
+import { askDraftKey, draftedChoice } from "../../askDrafts";
+import { endsQuestion } from "../../conversation/endsQuestion";
 import { useAnswerClick } from "../../hooks/useAnswerClick";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
@@ -21,20 +23,18 @@ import { ConversationAskKeys } from "./ConversationAskKeys";
 import { ConversationAskMcpForm } from "./ConversationAskMcpForm";
 import { ConversationAskNote } from "./ConversationAskNote";
 import { ConversationAskOption } from "./ConversationAskOption";
-import { ConversationAskPreview } from "./ConversationAskPreview";
+import { ConversationAskOptions } from "./ConversationAskOptions";
 import { ConversationAskStep } from "./ConversationAskStep";
 import { ConversationAskTabs } from "./ConversationAskTabs";
 import { ConversationAskQuestion } from "./ConversationAskQuestion";
 import { ConversationScreenTail } from "./ConversationScreenTail";
-import { MORE_BELOW, PINNED } from "./askPinned";
-import { ASK_CARD } from "./conversationScope";
+import type { AskApart } from "./askApart";
+import { MORE_BELOW, PINNED, SCROLLING_CARD } from "./askPinned";
 import { useAskHighlight } from "./useAskHighlight";
 import { useAskKeys } from "./useAskKeys";
+import { useNoteAskedStep } from "./useNoteAskedStep";
 
 const NO_STEPS: ToolItem[] = [];
-// Where it's given less room than it takes, what it's about gives way first,
-// then the card scrolls under its answers.
-const CARD = `group/ask @container flex min-h-0 scroll-pb-14 flex-col gap-2.5 overflow-y-auto rounded-[14px] p-[13px] ${ASK_CARD}`;
 // After a form action's keys, before the next is worked out from the screen.
 const SETTLE_MS = 150;
 // A question still up this long after its answer didn't take it, or is the same one
@@ -45,12 +45,6 @@ const STUCK_MS = 2500;
 const UNREAD_MS = 5000;
 // An accepted form still up this long after was refused: a field is missing or wrong.
 const REFUSED_MS = 900;
-
-/** Whether answering `option` of `dialog` ends the question: a ticked box
- *  doesn't, and a form's answers move on to its next question, until Submit's.
- *  "Chat about this" ends it whole. */
-const ends = (dialog: AgentDialog, option: AgentDialogOption) =>
-  !!option.chat || (option.checked === undefined && (!dialog.tabs || dialog.tabs[dialog.tabs.length - 1].current));
 
 // The question the agent asks on its screen, answered here in a click, as a
 // keypress in the terminal would; in a pick-many question a click ticks a box,
@@ -66,6 +60,7 @@ const ends = (dialog: AgentDialog, option: AgentDialogOption) =>
 // or before it reports at all: the question as long as it is still on screen,
 // and nothing once it's gone.
 // With no dialog on screen, `question`, the one its reply ends on, is asked here.
+// `apart`, it shows away from the chat, with no message box to write in.
 export function ConversationAsk({
   terminalId,
   agent,
@@ -76,6 +71,7 @@ export function ConversationAsk({
   folded,
   onFold,
   onAsking,
+  apart,
   onShowTerminal,
 }: {
   terminalId: string;
@@ -91,6 +87,7 @@ export function ConversationAsk({
   onFold?: (folded: boolean) => void;
   /** While `late`: whether there is a question shown. */
   onAsking?: (asking: boolean) => void;
+  apart?: AskApart;
   onShowTerminal: () => void;
 }) {
   const dialog = useAgentDialog(terminalId);
@@ -99,7 +96,7 @@ export function ConversationAsk({
   const [sent, setSent] = useState(false);
   const [changed, setChanged] = useState(false);
   const [noting, setNoting] = useState(false);
-  const [writing, setWriting] = useState<string | null>(null);
+  const [writing, setWriting] = useState(() => (apart && dialog && draftedChoice(terminalId, dialog)?.key) ?? null);
   const [accepting, setAccepting] = useState(false);
   const answered = useRef<AgentDialog | null>(null);
   const formQueue = useRef<Promise<void>>(Promise.resolve());
@@ -118,7 +115,7 @@ export function ConversationAsk({
   useEffect(() => {
     if (seenFromBox.current === fromBox) return;
     seenFromBox.current = fromBox;
-    if (!fromBox || !ends(fromBox.dialog, fromBox.option)) return;
+    if (!fromBox || !endsQuestion(fromBox.dialog, fromBox.option)) return;
     answered.current = dialog;
     setSent(true);
     forgetOwnAnswers(terminalId);
@@ -144,6 +141,8 @@ export function ConversationAsk({
   }, [sent, dialog]);
   useAskHighlight(card, dialog);
   const shown = !!dialog && !sent;
+  const step = shown ? stepAsked(steps, dialog) : undefined;
+  useNoteAskedStep(apart ? null : terminalId, step?.id);
   useLayoutEffect(() => {
     if (!late) return;
     onAsking?.(shown);
@@ -155,7 +154,8 @@ export function ConversationAsk({
   };
   // The question stays answered while the keys sent play out on screen, the
   // highlight moving on the way to the answer.
-  const close = (question: AgentDialog, focus: boolean) => {
+  const close = (question: AgentDialog, focus: boolean, option?: AgentDialogOption) => {
+    if (apart && option) return apart.onAnswered(option);
     answered.current = question;
     setSent(true);
     if (focus) focusComposer(terminalId);
@@ -164,7 +164,7 @@ export function ConversationAsk({
   /** Answers `from`, and says whether that ended the question. */
   const pick = async (option: AgentDialogOption, from: AgentDialog): Promise<boolean> => {
     if (option.input) {
-      setWriting(answerInComposer(terminalId, from, option) ? null : option.key);
+      setWriting(!apart && answerInComposer(terminalId, from, option) ? null : option.key);
       return true;
     }
     setWriting(null);
@@ -178,8 +178,8 @@ export function ConversationAsk({
       failed(err);
       return false;
     }
-    if (!ends(from, option)) return false;
-    close(from, !!option.chat || refuses(option) || !!from.tabs);
+    if (!endsQuestion(from, option)) return false;
+    close(from, !!option.chat || refuses(option) || !!from.tabs, option);
     if (option.chat || cancelsForm(from.tabs, option)) handBackOwnAnswer(terminalId);
     else forgetOwnAnswers(terminalId);
     return true;
@@ -208,7 +208,14 @@ export function ConversationAsk({
   if (late && !shown) return null;
   if (sent) return <p className="text-xs text-[var(--text-muted)]">Sent</p>;
   const header = (
-    <ConversationAskHeader agent={agent} asking={!!dialog} since={since} onShowTerminal={onShowTerminal} />
+    <ConversationAskHeader
+      agent={agent}
+      asking={!!dialog}
+      place={dialog?.place}
+      since={since}
+      actions={apart?.actions}
+      onShowTerminal={onShowTerminal}
+    />
   );
   if (!dialog && question) {
     return (
@@ -226,7 +233,7 @@ export function ConversationAsk({
   }
   if (!dialog) {
     return (
-      <div className={CARD}>
+      <div className={SCROLLING_CARD}>
         {header}
         <ConversationScreenTail terminalId={terminalId} />
       </div>
@@ -240,8 +247,8 @@ export function ConversationAsk({
       .then((result) => {
         if (result === "changed") return setChanged(true);
         setWriting(null);
-        if (!ends(dialog, option)) return refocus();
-        close(dialog, !!dialog.tabs);
+        if (!endsQuestion(dialog, option)) return refocus();
+        close(dialog, !!dialog.tabs, option);
       })
       .catch(failed);
   };
@@ -268,7 +275,7 @@ export function ConversationAsk({
         ref={card}
         tabIndex={-1}
         aria-label={`${agent}'s question`}
-        className={CARD}
+        className={SCROLLING_CARD}
       >
         {header}
         {!!dialog.folded && <ConversationAskFolded rows={dialog.folded} />}
@@ -287,46 +294,30 @@ export function ConversationAsk({
 
   const amends = dialog.options.filter((option) => option.amends).map((option) => amendBox(option, agent));
   const box = [...dialog.options, ...amends].find((option) => option.input && option.key === writing);
-  const inBox = boxed && stillAnswers(dialog, boxed.dialog, boxed.option) ? boxed.option.key : null;
+  const inBox = !apart && boxed && stillAnswers(dialog, boxed.dialog, boxed.option) ? boxed.option.key : null;
   const { submit } = dialog;
-  const listed = !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
-  const options = (
-    <div className={listed ? "flex min-w-0 flex-1 flex-col gap-1.5" : `flex flex-wrap gap-1.5 ${PINNED}`}>
-      {dialog.options.map((option) => (
-        <ConversationAskOption
-          key={option.key}
-          option={inBox && option.checked === undefined ? { ...option, selected: option.key === inBox } : option}
-          listed={listed}
-          onPick={(e) => counts(e, option) && pick(option, dialog)}
-        />
-      ))}
-    </div>
-  );
   return (
     <section
       ref={card}
       tabIndex={-1}
       aria-label={`${agent}'s question`}
-      onKeyDown={onKeyDown}
+      onKeyDown={(e) => !(apart && e.key === "Escape") && onKeyDown(e)}
       onPointerDown={(e) => {
         if (!(e.target instanceof HTMLInputElement)) card.current?.focus({ preventScroll: true });
       }}
-      className={CARD}
+      className={SCROLLING_CARD}
     >
       {header}
       {dialog.tabs && (
         <ConversationAskTabs tabs={dialog.tabs} onPick={(to) => act({ kind: "tab", to })} />
       )}
       {!!dialog.folded && <ConversationAskFolded rows={dialog.folded} />}
-      <ConversationAskStep agent={agent} step={stepAsked(steps, dialog)} dialog={dialog} />
-      {dialog.preview ? (
-        <div className="flex flex-wrap items-start gap-3">
-          <div className="flex min-w-[180px] flex-1">{options}</div>
-          <ConversationAskPreview rows={dialog.preview} />
-        </div>
-      ) : (
-        options
-      )}
+      <ConversationAskStep agent={agent} step={step} dialog={dialog} />
+      <ConversationAskOptions
+        dialog={dialog}
+        inBox={inBox}
+        onPick={(e, option) => counts(e, option) && pick(option, dialog)}
+      />
       {amends.length > 0 && <ConversationAskAmends boxes={amends} onPick={(option) => pick(option, dialog)} />}
       {inBox && (
         <p className="text-xs text-[var(--text-muted)]">Write it in the message box below.</p>
@@ -336,6 +327,7 @@ export function ConversationAsk({
           key={`${dialog.question}\0${box.key}`}
           agent={agent}
           option={box}
+          draftKey={apart && askDraftKey(terminalId, dialog, box)}
           onSend={(text, approve) => write(box, text, approve)}
           onClose={() => {
             setWriting(null);
@@ -366,12 +358,12 @@ export function ConversationAsk({
         />
       )}
       {(dialog.tabs || dialog.preview) && (
-        <ConversationAskKeys dialog={dialog} onAct={act} onNote={() => setNoting(true)} />
+        <ConversationAskKeys dialog={dialog} onAct={act} onNote={() => setNoting(true)} onClose={apart?.onClose} />
       )}
       {changed && (
         <p className="text-xs text-[var(--accent-red-text)]">The question changed on screen. Look again.</p>
       )}
-      {listed && !submit && <div aria-hidden="true" className={MORE_BELOW} />}
+      {!submit && listsOptions(dialog) && <div aria-hidden="true" className={MORE_BELOW} />}
     </section>
   );
 }

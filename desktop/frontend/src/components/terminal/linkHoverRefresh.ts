@@ -12,9 +12,12 @@ import type { IDisposable, Terminal } from "@xterm/xterm";
 // The synthetic moves don't bubble: xterm forwards mouse reports to the
 // running program from listeners on the terminal element, one level above the
 // screen element the linkifier listens on, so the program never sees them.
-export function installLinkHoverRefresh(term: Terminal, host: HTMLElement): IDisposable {
+//
+// A right-click asks again only when it found no link: a path that is looked up
+// on disk answers too late for the menu that click opens.
+export function installLinkHoverRefresh(term: Terminal, host: HTMLElement, onLink: () => boolean): IDisposable {
   const refresh = (e: MouseEvent) => {
-    if (e.button !== 0 || term.rows < 2) return;
+    if (e.button > 2 || e.button === 1 || (e.button === 2 && onLink()) || term.rows < 2) return;
     const screen = term.element?.querySelector<HTMLElement>(".xterm-screen");
     if (!screen) return;
     const rect = screen.getBoundingClientRect();

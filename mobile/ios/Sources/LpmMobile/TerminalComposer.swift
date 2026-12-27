@@ -137,6 +137,9 @@ struct TerminalComposer: View {
     private var videoQuality: VideoQuality { model.videoQuality ?? .normal }
     /// The agent's question this message box writes the answer for (AskAnswer.swift).
     private var askTarget: AskAnswerTarget? { model.agentDialogs.answers.targets[termId] }
+
+    /// The yes and no the message can go with; nil unless it was sent while the agent asks.
+    private var askChoice: AskChoice? { onSend == nil ? model.agentDialogs.answers.choices[termId] : nil }
     /// The sent prompt Send takes the place of; an answer being written comes first.
     private var editing: ComposerEditing? { askTarget == nil ? store.editing : nil }
     /// The desktop's `--accent-violet`, which marks a prompt that comes back as
@@ -384,6 +387,7 @@ struct TerminalComposer: View {
             .animation(.easeOut(duration: 0.15), value: store.transforming)
             .animation(.easeOut(duration: 0.15), value: answerOn)
             .animation(.easeOut(duration: 0.15), value: askTarget != nil)
+            .animation(.easeOut(duration: 0.15), value: askChoice != nil)
             .animation(.easeOut(duration: 0.15), value: editing)
             .animation(.easeOut(duration: 0.2), value: store.waiting)
             .onAppear {
@@ -457,6 +461,7 @@ struct TerminalComposer: View {
                                       onReopen: { store.reopenPrompt($0) }))
             .onChange(of: toast) { _, shown in store.forgetClosed(except: shown?.reopens) }
             .modifier(SlowLinkToast(toast: $toast))
+            .modifier(TakeBackNotice(terminal: termId, toast: $toast))
             .modifier(ComposerAskAnswerWatch(store: store))
             .modifier(ComposerResendPrompt(resend: $resend, rewind: { plan, code in
                 await model.rewind(project: project, terminal: termId, plan: plan, code: code, stop: true)
@@ -538,6 +543,12 @@ struct TerminalComposer: View {
                 ComposerAskBanner(target: askTarget, canSend: canSend,
                                   onApprove: { sendComposed(approve: true) },
                                   onCancel: { model.agentDialogs.answers.clear(termId) })
+                    .padding(.horizontal, 12)
+                    .padding(.top, 8)
+            }
+            if let askChoice {
+                ComposerAskChoice(choice: askChoice, canSend: canSend, onPick: { answer(askChoice, with: $0) },
+                                  onCancel: { model.agentDialogs.answers.putOff(termId) })
                     .padding(.horizontal, 12)
                     .padding(.top, 8)
             }
@@ -945,8 +956,9 @@ struct TerminalComposer: View {
                 .onChange(of: store.focusAsked) { _, _ in focused = true }
                 .hardwareReturnSends(focus: $focused, send: send)
                 .onKeyPress(.escape) {
-                    guard askTarget != nil else { return .ignored }
+                    guard askTarget != nil || askChoice != nil else { return .ignored }
                     model.agentDialogs.answers.clear(termId)
+                    model.agentDialogs.answers.putOff(termId)
                     return .handled
                 }
                 .textInputAutocapitalization(.never)
@@ -1135,7 +1147,23 @@ struct TerminalComposer: View {
             _ = model.agentDialogs.answers.start(target.option, of: target.read, agent: target.agent)
             return deliverAnswer(target, body, approve: false)
         }
+        if way != .whenDone, answerKind == nil, chatCommand(body) == nil, askReply == .wait,
+           let choice = model.askChoice(terminal: termId, project: project) {
+            return model.agentDialogs.answers.offer(choice)
+        }
         deliver(outgoing(body), way)
+    }
+
+    /// Sends what's written as the note of the yes or the no picked, while the question
+    /// is still the one it was held for.
+    private func answer(_ choice: AskChoice, with box: AgentDialogOption) {
+        model.agentDialogs.answers.putOff(termId)
+        guard let (read, agent) = model.asked(terminal: termId, project: project), choice.asks(read),
+              model.agentDialogs.answers.start(box, of: read, agent: agent) else {
+            toast = ComposerToast(text: AskAnswerStore.changed)
+            return
+        }
+        sendComposed()
     }
 
     /// What a message sent now does while the agent waits on a question this

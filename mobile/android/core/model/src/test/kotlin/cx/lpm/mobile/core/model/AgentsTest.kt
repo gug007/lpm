@@ -62,8 +62,8 @@ class AgentsTest {
         assertEquals(AgentPause(940_000, listOf("Run unit tests", "Run the linter")), row.pause)
         assertEquals("Paused", row.stateLabel)
         assertEquals("2 shells", row.pause?.shellsLabel)
-        // The reading holds at how long the turn worked before it stopped.
-        assertEquals("4m", row.elapsed(now))
+        // The reading counts from when the turn stopped.
+        assertEquals("1m", row.elapsed(now))
         val working = rows.first { it.id == "codex_b" }
         assertNull(working.pause)
         assertEquals("Working", working.stateLabel)

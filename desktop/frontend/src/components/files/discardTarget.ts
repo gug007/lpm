@@ -12,6 +12,16 @@ export interface DiscardTarget {
 // A rename's new file goes too, but its old one comes back, so it is no delete.
 const NEW_FILE = new Set(["added", "untracked"]);
 
+export const isNewFile = (file: { status: string }) => NEW_FILE.has(file.status);
+
+/** What a discard of `count` files does to the `added` ones among them. */
+export function newFilesText(count: number, added: number): string {
+  if (added === 0) return "";
+  if (added < count) return `${added} of them ${added === 1 ? "is new and" : "are new and"} will be deleted. `;
+  if (added === 1) return "It is new and will be deleted. ";
+  return `${added === 2 ? "Both" : `All ${added}`} are new and will be deleted. `;
+}
+
 export function discardTarget(
   path: string,
   isDir: boolean,
@@ -21,7 +31,7 @@ export function discardTarget(
     path,
     isDir,
     paths: files.map((f) => f.path),
-    added: files.filter((f) => NEW_FILE.has(f.status)).length,
+    added: files.filter(isNewFile).length,
   };
 }
 

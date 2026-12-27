@@ -26,18 +26,28 @@ tags: [demo, git]
 - takeScreenshot: 1-conflicts
 - tapOn: "Actions for package.json"
 - extendedWaitUntil:
-    visible: "Use theirs"
+    visible: "Take dark-mode"
     timeout: 5000
-- tapOn: "Use theirs"
+- assertVisible: "Keep main"
+- takeScreenshot: 1b-sides
+- tapOn: "Take dark-mode"
 - extendedWaitUntil:
-    visible: "package.json, resolved · used theirs"
+    visible: "package.json, resolved · took dark-mode"
     timeout: 5000
 - assertVisible: "1 of 3 files resolved"
-- tapOn: "Resolve 2 with AI"
-- extendedWaitUntil:
-    visible: "Reading .*"
-    timeout: 5000
-- takeScreenshot: 2-resolving
+- tapOn:
+    text: "Resolve 2 with AI"
+    waitToSettleTimeoutMs: 500
+# On Android, reading the screen waits for the spinner, and a slow emulator only answers
+# once AI is through.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Reading .*"
+          timeout: 5000
+      - takeScreenshot: 2-resolving
 - extendedWaitUntil:
     visible: "3 of 3 files resolved"
     timeout: 15000

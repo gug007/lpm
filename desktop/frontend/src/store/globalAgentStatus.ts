@@ -12,6 +12,8 @@ interface GlobalAgentStatusState {
   entries: StatusEntry[];
   // Finished agents already opened, which only the sidebar lists.
   seen: StatusEntry[];
+  // The terminals whose agent has something scheduled.
+  scheduled: string[];
   refresh: () => Promise<void>;
 }
 
@@ -20,12 +22,18 @@ let refreshSeq = 0;
 export const useGlobalAgentStatus = create<GlobalAgentStatusState>((set) => ({
   entries: [],
   seen: [],
+  scheduled: [],
 
   refresh: async () => {
     const seq = ++refreshSeq;
     try {
       const info: ProjectInfo | null = await GetProject(GLOBAL_TERMINALS_KEY);
-      if (seq === refreshSeq) set({ entries: info?.statusEntries ?? [], seen: info?.seenEntries ?? [] });
+      if (seq !== refreshSeq) return;
+      set({
+        entries: info?.statusEntries ?? [],
+        seen: info?.seenEntries ?? [],
+        scheduled: info?.scheduledPanes ?? [],
+      });
     } catch {
       /* the reserved project always resolves; a failed read keeps the last rows */
     }

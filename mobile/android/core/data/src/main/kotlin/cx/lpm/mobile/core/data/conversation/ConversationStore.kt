@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AnswerVideoDepth
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.Project
@@ -82,6 +83,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     private val pictures = MacRequests<ConversationImageReply>(IMAGE_TIMEOUT_MS)
     private val rewinds = MacRequests<Rewound>(REWIND_TIMEOUT_MS)
 
+    private val wholes = ConversationWholes()
+
     /** Where each tab's reader got to. */
     val seen = ConversationSeen(session.preferences)
 
@@ -132,6 +135,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     override fun reset() {
         mutable.value = ConversationState()
+        wholes.clear()
         failRequests()
     }
 
@@ -403,14 +407,39 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /**
+     * All of what [item] was given and returned, however long, shown in place of the cut
+     * parts with [show]; null when it couldn't be read.
+     */
+    suspend fun loadWhole(
+        terminal: String,
+        project: String,
+        item: ConversationItem,
+        show: Boolean
+    ): List<ConversationPart>? {
+        val client = client ?: return null
+        val whole = requestParts(client, terminal, project, item, whole = true)?.parts
+            ?: return null
+        if (show) {
+            val key = detailKey(terminal, item)
+            val cut = state.value.details[key] as? ConversationDetail.Parts
+            setDetail(key, ConversationDetail.Parts(whole))
+            if (cut != null) {
+                wholes.keep(key, cut)?.let { (old, parts) -> setDetail(old, parts) }
+            }
+        }
+        return whole
+    }
+
     private suspend fun requestParts(
         client: LpmClient,
         terminal: String,
         project: String,
-        item: ConversationItem
+        item: ConversationItem,
+        whole: Boolean = false
     ): ConversationDetailReply? = parts.request {
         val (id, agent) = splitConversationKey(terminal)
-        client.requestConversationDetail(id, project, item.id, it, agent)
+        client.requestConversationDetail(id, project, item.id, it, agent, whole)
     }
 
     /** All the prompt [item] says, to copy or send again; null when it couldn't be read. */
@@ -493,6 +522,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         if (pending.shell) return
         session.scope.launch {
             while (session.store<TerminalsStore>().isSubmitting(terminal)) delay(SUBMITTING_LOOK_MS)
+            noteDelivered(terminal, pending.id)
             do {
                 delay(SENDING_LAPSE_MS)
             } while (isWorking(project, terminal))
@@ -509,6 +539,15 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                     }
                 )
             }
+        }
+    }
+
+    private fun noteDelivered(terminal: String, id: String) {
+        if (state.value.lists[terminal]?.sending.orEmpty().none { it.id == id }) return
+        edit(terminal) { list ->
+            list.copy(
+                sending = list.sending.map { if (it.id == id) it.copy(delivered = true) else it }
+            )
         }
     }
 

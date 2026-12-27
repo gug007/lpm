@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import { Loader2 } from "lucide-react";
 import { CHAT_SEARCH_MIN, type ChatHit, type ChatSearch } from "../../conversation/chatSearch";
 import { ConversationChatHit } from "./ConversationChatHit";
-
-export const chatHitId = (listId: string, index: number) => `${listId}-${index}`;
+import { chatHitId } from "./chatHitId";
 
 // The project's other chats that say what's typed in find, newest first.
 export function ConversationChatHits({
@@ -25,14 +24,16 @@ export function ConversationChatHits({
   result: ChatSearch;
   searching: boolean;
   error: string | null;
+  /** Among each chat's title and then its lines, one after another. */
   selected: number;
   onSelect: (index: number) => void;
-  onOpen: (hit: ChatHit) => void;
+  onOpen: (index: number) => void;
 }) {
   useEffect(() => {
     document.getElementById(chatHitId(listId, selected))?.scrollIntoView({ block: "nearest" });
   }, [listId, selected]);
   const words = query.trim();
+  let next = 0;
   const note = (text: string) => <p className="px-2 py-1.5 text-xs text-[var(--text-muted)]">{text}</p>;
   if (words.length < CHAT_SEARCH_MIN) return note(`Find what was asked and answered in every ${label} chat.`);
   if (error) return <p className="px-2 py-1.5 text-xs text-[var(--accent-red-text)]">Couldn't search the other chats.</p>;
@@ -56,16 +57,21 @@ export function ConversationChatHits({
           aria-busy={searching}
           className={`max-h-[min(360px,50vh)] overflow-y-auto transition-opacity ${searching ? "opacity-60" : ""}`}
         >
-          {groups.map((group, index) => (
-            <ConversationChatHit
-              key={group.sessionId}
-              id={chatHitId(listId, index)}
-              hits={group.hits}
-              selected={index === selected}
-              onHover={() => index !== selected && onSelect(index)}
-              onOpen={() => onOpen(group.hits[0])}
-            />
-          ))}
+          {groups.map((group) => {
+            const first = next;
+            next += group.hits.length + 1;
+            return (
+              <ConversationChatHit
+                key={group.sessionId}
+                listId={listId}
+                first={first}
+                hits={group.hits}
+                selected={selected}
+                onSelect={onSelect}
+                onOpen={onOpen}
+              />
+            );
+          })}
         </div>
       )}
       {result.more && note(`Searched the latest ${result.searched} chats.`)}

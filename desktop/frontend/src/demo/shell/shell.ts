@@ -9,12 +9,17 @@ export interface ShellIO {
 
 export interface ShellContext {
   cwd: string;
-  entries: () => { name: string; isDir: boolean }[];
+  entries: (folder: string) => { name: string; isDir: boolean }[];
+  // The folder `cd` goes to from `folder`, or null for one that isn't in the project.
+  folderAt?: (folder: string, to: string) => string | null;
+  moved?: (folder: string) => void;
   services: () => SeedService[];
   git: () => { branch: string; changes: { path: string; status: string }[] } | null;
   // Starts the agent CLI an input line names, or returns null for anything else.
   launch: (input: string, exit: () => void) => AgentSession | null;
   ran: (input: string) => void;
+  /** The line that holds the terminal, or null once it is back at its prompt. */
+  busy?: (line: string | null) => void;
   serviceLog: (svc: SeedService | null) => SeedLine[];
 }
 
@@ -55,10 +60,12 @@ function gitStatus(git: ReturnType<ShellContext["git"]>): string {
 const PASTE_ON = "\x1b[?2004h";
 const PASTE_START = "\x1b[200~";
 const PASTE_END = "\x1b[201~";
+// What lpm's shell hooks write around a command (shellwrap.rs).
+const startMark = (command: string) => `\x1b]7703;${command}\x07`;
+const endMark = (code: number) => `\x1b]7704;${code}\x07`;
 
 export function createShell(io: ShellIO, ctx: ShellContext): Shell {
-  const dir = ctx.cwd.split("/").pop() || ctx.cwd;
-  const promptText = `${GREEN}${BOLD}➜${RESET}  ${CYAN}${BOLD}${dir}${RESET} `;
+  let folder = ctx.cwd;
   let line = "";
   let agent: AgentSession | null = null;
   let timers: ReturnType<typeof setTimeout>[] = [];
@@ -67,27 +74,35 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
   // there stays in the line rather than running it.
   let pasting = false;
 
-  const prompt = () => io.write(`${PASTE_ON}${promptText}`);
+  const promptText = () => `${GREEN}${BOLD}➜${RESET}  ${CYAN}${BOLD}${folder.split("/").pop() || folder}${RESET} `;
+  const prompt = () => io.write(`${PASTE_ON}${promptText()}`);
   // Read through a call: a line run mid-loop can hand the terminal to an agent.
   const activeAgent = () => agent;
 
   function cancel() {
     timers.forEach(clearTimeout);
     timers = [];
+    if (foreground) ctx.busy?.(null);
     foreground = false;
   }
 
   function runService(input: string) {
     const svc = ctx.services().find((s) => s.cmd === input) ?? null;
     foreground = true;
+    ctx.busy?.(input);
     for (const l of ctx.serviceLog(svc)) timers.push(setTimeout(() => io.write(`${lineText(l)}\r\n`), l.at));
   }
 
   function run(input: string) {
-    if (input) ctx.ran(input);
+    if (input) {
+      ctx.ran(input);
+      io.write(startMark(input.replace(/\s+/g, " ").slice(0, 200)));
+    }
+    let code = 0;
     const [cmd = "", ...rest] = input.split(/\s+/);
     const launched = input ? ctx.launch(input, () => {
       agent = null;
+      io.write(endMark(0));
       prompt();
     }) : null;
     if (launched) {
@@ -97,16 +112,26 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
     if (DEV_CMD.test(input) || ctx.services().some((s) => s.cmd === input)) return runService(input);
     switch (cmd) {
       case "":
-      case "cd":
         break;
+      case "cd": {
+        const next = ctx.folderAt ? ctx.folderAt(folder, rest[0] ?? "") : folder;
+        if (next === null) {
+          code = 1;
+          io.write(lines(`cd: no such file or directory: ${rest[0]}`));
+        } else {
+          folder = next;
+          ctx.moved?.(folder);
+        }
+        break;
+      }
       case "clear":
         io.write(CLEAR);
         break;
       case "ls":
-        io.write(lines(ctx.entries().map((e) => (e.isDir ? `${BLUE}${BOLD}${e.name}${RESET}` : e.name)).join("  ")));
+        io.write(lines(ctx.entries(folder).map((e) => (e.isDir ? `${BLUE}${BOLD}${e.name}${RESET}` : e.name)).join("  ")));
         break;
       case "pwd":
-        io.write(lines(ctx.cwd.replace(/^~/, "/Users/you")));
+        io.write(lines(folder.replace(/^~/, "/Users/you")));
         break;
       case "echo":
         io.write(lines(rest.join(" ")));
@@ -126,8 +151,10 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
       case "exit":
         return io.exit(0);
       default:
+        code = 127;
         io.write(lines(`zsh: command not found: ${cmd}`, HINT));
     }
+    if (input) io.write(endMark(code));
     prompt();
   }
 
@@ -147,9 +174,10 @@ export function createShell(io: ShellIO, ctx: ShellContext): Shell {
         io.write("\r\n");
         if (ch === "\r" && text[i + 1] === "\n") i++;
       } else if (ch === "\x03") {
+        const stopped = foreground;
         cancel();
         line = "";
-        io.write("^C\r\n");
+        io.write(`^C\r\n${stopped ? endMark(130) : ""}`);
         prompt();
       } else if (foreground) {
         continue;

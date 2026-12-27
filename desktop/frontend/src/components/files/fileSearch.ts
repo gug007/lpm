@@ -49,6 +49,13 @@ export function globList(text: string): string[] {
     .filter(Boolean);
 }
 
+// A folder as the glob that takes only what is in it: its own path from the top,
+// with what a glob or the list would read as something else escaped.
+export function folderGlob(path: string): string {
+  const literal = path.replace(/[\\*?[{}]/g, "\\$&").replace(/,/g, "?");
+  return `${path.includes("/") ? "" : "/"}${literal}${literal === path ? "" : "/"}`;
+}
+
 export function matchKey(path: string, match: Pick<LineMatch, "line" | "col">): string {
   return `${path}:${match.line}:${match.col}`;
 }

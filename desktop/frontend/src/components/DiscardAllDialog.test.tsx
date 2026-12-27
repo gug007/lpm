@@ -20,6 +20,8 @@ vi.mock("../gitDiscardUndo", async (original) => ({
   ...(await original<typeof import("../gitDiscardUndo")>()),
   announceDiscard: mocks.announce,
 }));
+const app = vi.hoisted(() => ({ projects: [] as { name: string; label?: string }[] }));
+vi.mock("../store/app", () => ({ useAppStore: (select: (state: unknown) => unknown) => select(app) }));
 vi.mock("../notifications/toast", () => ({ toast: { error: mocks.error } }));
 
 import { DISCARD_KEPT_TEXT } from "../gitDiscardUndo";
@@ -37,6 +39,7 @@ const onChanged = vi.fn();
 
 beforeEach(() => {
   vi.clearAllMocks();
+  app.projects = [];
   mocks.files.mockResolvedValue(FILES);
   mocks.lines.mockResolvedValue([{ path: "src/Checkout.tsx", added: 84, removed: 12 }]);
   container = document.createElement("div");
@@ -51,7 +54,7 @@ afterEach(() => {
 
 const open = () =>
   act(async () =>
-    root.render(<DiscardAllDialog open projectPath="/p/web" onClose={onClose} onChanged={onChanged} />),
+    root.render(<DiscardAllDialog open projectName="web" projectPath="/p/web" onClose={onClose} onChanged={onChanged} />),
   );
 const button = (text: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === text) as HTMLButtonElement;
@@ -60,12 +63,27 @@ describe("DiscardAllDialog", () => {
   it("lists every file with its line counts, and the undo", async () => {
     await open();
     const text = document.body.textContent ?? "";
-    expect(text).toContain("Discard changes to 2 files?");
+    expect(text).toContain("Discard changes to 2 files in web?");
     expect(text).toContain("Checkout.tsx");
     expect(text).toContain("84");
     expect(text).toContain("12");
     expect(text).toContain("notes.md");
     expect(text).toContain(DISCARD_KEPT_TEXT);
+  });
+
+  it("says which files are new and will be deleted", async () => {
+    await open();
+    expect(document.body.textContent).toContain(`1 of them is new and will be deleted. ${DISCARD_KEPT_TEXT}`);
+    const rows = [...document.querySelectorAll("li")];
+    expect(rows.map((row) => row.textContent?.includes("deleted"))).toEqual([false, true]);
+  });
+
+  it("adds only the project's label when no file is new", async () => {
+    mocks.files.mockResolvedValue([FILES[0]]);
+    app.projects = [{ name: "web", label: "Web shop" }];
+    await open();
+    expect(document.body.textContent).toContain("Discard changes to 1 file in Web shop?");
+    expect(document.body.textContent).not.toContain("deleted");
   });
 
   it("discards, then closes with the undo offered", async () => {

@@ -4,6 +4,7 @@ import SwiftUI
 /// and the whole of it full screen. The desktop's ConversationProposalCard.
 struct ConversationProposalCard: View {
     let plan: String
+    let source: AnswerSource
     @State private var shown = false
 
     private var held: Bool { ConversationProposal.held(plan) }
@@ -20,7 +21,7 @@ struct ConversationProposalCard: View {
                     .foregroundStyle(.orange)
                     .lineLimit(1)
                 Spacer(minLength: 8)
-                ConversationProposalActions(plan: plan, state: .waiting)
+                ConversationProposalActions(plan: plan, state: .waiting, source: source)
             }
             .font(.footnote)
             MarkdownText(plan)

@@ -74,6 +74,8 @@ struct PendingPrompt: Identifiable, Equatable {
     /// A "/" command. The conversation may never hold it: some only open a panel in
     /// the terminal, and Codex writes none of them down.
     var command: Bool { text.range(of: #"^/[A-Za-z][^\s/]*(\s|$)"#, options: .regularExpression) != nil }
+    /// All of it is typed into the terminal.
+    var delivered = false
     /// Never showed up in the conversation: it didn't reach the agent.
     var failed = false
     /// A command that never showed up: only the terminal tells what it did.
@@ -81,6 +83,8 @@ struct PendingPrompt: Identifiable, Equatable {
     /// What kept a failed prompt from being sent.
     var heldBy: PromptHold?
     var onItsWay: Bool { !failed && !inTerminal }
+    /// It waits in the agent's queue for its next step.
+    var waits: Bool { queued && onItsWay }
 }
 
 /// An image attached to a prompt, as the phone has it.
@@ -115,6 +119,10 @@ final class ConversationStore {
     /// Each call's parts as last read, by "terminal/entry": a call that moves on shows
     /// these until what it has now is read, rather than loading again.
     private var held: [String: [ConversationPart]] = [:]
+    /// The calls whose parts were read uncut, oldest first, each with what it had before:
+    /// they can be long, so few are kept.
+    @ObservationIgnored private var wholes: [(key: String, cut: [ConversationPart])] = []
+    private static let wholesKept = 8
     /// The terminals on screen, each with how many screens show it.
     @ObservationIgnored private var watched: [String: (source: AnswerSource, screens: Int)] = [:]
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
@@ -345,11 +353,24 @@ final class ConversationStore {
         }
     }
 
-    private func requestParts(_ source: AnswerSource, _ item: ConversationItem) async throws -> [ConversationPart] {
+    func requestParts(_ source: AnswerSource, _ item: ConversationItem,
+                      whole: Bool = false) async throws -> [ConversationPart] {
         try await parts.request { [weak self] reqId in
             self?.client?.requestConversationDetail(id: source.terminal, project: source.project,
-                                                    item: item.id, reqId: reqId, agent: source.agent)
+                                                    item: item.id, whole: whole, reqId: reqId, agent: source.agent)
         }
+    }
+
+    /// Reads a call's parts uncut, and keeps them until a few more are read.
+    func loadWhole(_ source: AnswerSource, _ item: ConversationItem) async throws {
+        let loaded = try await requestParts(source, item, whole: true)
+        let key = key(source, item)
+        guard case .parts(let cut)? = detail(source, item) else { return }
+        details[key] = .parts(loaded)
+        wholes.append((key, cut))
+        guard wholes.count > Self.wholesKept else { return }
+        let oldest = wholes.removeFirst()
+        if case .parts? = details[oldest.key] { details[oldest.key] = .parts(oldest.cut) }
     }
 
     /// All a prompt says, once read: the list has only the start of a long one.
@@ -433,6 +454,9 @@ final class ConversationStore {
         guard !prompt.shell else { return }
         Task { [weak self] in
             while self?.model?.isSubmitting(terminal) == true { try? await Task.sleep(for: Self.submittingLook) }
+            if let at = self?.lists[terminal]?.sending.firstIndex(where: { $0.id == prompt.id }) {
+                self?.lists[terminal]?.sending[at].delivered = true
+            }
             repeat {
                 try? await Task.sleep(for: Self.sendingLapse)
             } while self?.model?.isAgentWorking(source) == true

@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.terminal.composer
 
 import androidx.annotation.StringRes
+import cx.lpm.mobile.core.data.conversation.StayedQueued
 import cx.lpm.mobile.core.data.dictation.DictationFailure
 import cx.lpm.mobile.core.data.dictation.DictationState
 import cx.lpm.mobile.core.data.terminals.TerminalsState
@@ -77,8 +78,12 @@ data class ComposerUiState(
     val videoSubjects: VideoSubjects = VideoSubjects(),
     /** The agent's question the field writes an answer for, in place of a prompt. */
     val ask: ComposerAsk? = null,
+    /** The yes or no a message sent waits to go with, for the reader to say which. */
+    val askChoice: AskChoice? = null,
     /** Why the last answer written here didn't go. */
     val askProblem: AskAnswerProblem? = null,
+    /** Why a message asked back from the agent's queue stayed in it. */
+    val stayed: StayedQueued? = null,
     /** The agent asks before it starts: Return would pick its highlighted answer. */
     val asksBeforeStart: Boolean = false,
     /** The agent whose own chat shows over the tab's, while the chat does. */

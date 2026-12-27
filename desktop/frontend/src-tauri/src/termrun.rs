@@ -185,13 +185,13 @@ fn is_assignment(word: &str) -> bool {
     })
 }
 
-fn is_agent_line(line: &str) -> bool {
+pub(crate) fn is_agent_line(line: &str) -> bool {
     line.split(|c: char| c.is_whitespace() || ";&|'\"".contains(c))
         .filter_map(|token| token.rsplit('/').next())
         .any(|word| AgentKind::ALL.iter().any(|agent| agent.program() == word))
 }
 
-fn runs_agent(app: &AppHandle, id: &str) -> bool {
+pub(crate) fn runs_agent(app: &AppHandle, id: &str) -> bool {
     crate::agentexit::resumes(id) || crate::remote::tell_when::is_agent_tab(app, id)
 }
 

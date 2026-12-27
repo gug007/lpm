@@ -4,7 +4,9 @@ import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.setCopyPorts
 import cx.lpm.mobile.core.model.DuplicateOptions
+import cx.lpm.mobile.core.model.PortClaim
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.StaleService
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.projects.demoSession
@@ -66,6 +68,43 @@ class ServiceEditorViewModelTest {
         assertTrue(vm.uiState.value.saving)
         t.settle()
         assertTrue(vm.uiState.value.done)
+    }
+
+    @Test
+    fun `a port another service has is named, with the next one nobody has`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, "worker")
+        assertNull(vm.uiState.value.portClaim)
+        vm.edit { it.copy(port = "3000") }
+        t.scheduler.runCurrent()
+        assertEquals(PortClaim(3000, "web", "", 3001), vm.uiState.value.portClaim)
+        vm.edit { it.copy(port = "8081") }
+        t.scheduler.runCurrent()
+        assertEquals(PortClaim(8081, "metro", "mobile-app", 8082), vm.uiState.value.portClaim)
+        assertTrue(vm.uiState.value.canSave)
+        vm.edit { it.copy(port = "9999") }
+        t.scheduler.runCurrent()
+        assertNull(vm.uiState.value.portClaim)
+    }
+
+    @Test
+    fun `a running service saved with other settings offers a restart`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, "web")
+        vm.edit { it.copy(cmd = "npm run dev:fast") }
+        t.scheduler.runCurrent()
+        vm.save()
+        t.settle()
+        assertTrue(vm.uiState.value.done)
+        assertEquals(StaleService("web"), vm.uiState.value.stale)
+
+        val same = editor(t, "web")
+        same.edit { it.copy(portConflict = PortConflict.Free) }
+        t.scheduler.runCurrent()
+        same.save()
+        t.settle()
+        assertTrue(same.uiState.value.done)
+        assertNull(same.uiState.value.stale)
     }
 
     @Test

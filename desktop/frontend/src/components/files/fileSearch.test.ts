@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { matchKey, resultSummary, searchRows, type FileMatches } from "./fileSearch";
+import { folderGlob, globList, matchKey, resultSummary, searchRows, type FileMatches } from "./fileSearch";
 
 const hit = (line: number, col: number) => ({ line, col, len: 3, text: "foo", start: 0 });
 const FILES: FileMatches[] = [
@@ -26,6 +26,18 @@ describe("searchRows", () => {
 
   it("keys an occurrence by its file and place", () => {
     expect(matchKey("b.md", { line: 2, col: 3 })).toBe("b.md:2:3");
+  });
+});
+
+describe("folderGlob", () => {
+  it("names a folder from the top of the project", () => {
+    expect(folderGlob("src/lib")).toBe("src/lib");
+    expect(folderGlob("src")).toBe("/src");
+  });
+
+  it("keeps a name that reads as a glob or a list", () => {
+    expect(folderGlob("app/[slug]")).toBe("app/\\[slug]/");
+    expect(globList(folderGlob("a, b/c"))).toEqual(["a? b/c/"]);
   });
 });
 

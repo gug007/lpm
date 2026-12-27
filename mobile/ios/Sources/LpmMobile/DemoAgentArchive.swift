@@ -77,7 +77,8 @@ extension DemoWorld {
     }
 
     /// Agents opened earlier and kept, muted, under their projects: two finished
-    /// turns in mobile-app and a weekly limit in design-system, each in a tab of its own.
+    /// turns in mobile-app, one of them due to start again by itself, and a weekly
+    /// limit in design-system, each in a tab of its own.
     mutating func seedSeenAgents(nowMs: Int) {
         let minute = 60_000
         func tab(_ project: String, _ cli: String, _ label: String, prompt: String, reply: String) -> Terminal {
@@ -142,6 +143,7 @@ extension DemoWorld {
                 seen("codex_demo-mobile-app-codex", "Done", pane: "demo-mobile-app-codex",
                      endedAgo: 41 * minute, took: 95_000, seenAgo: 33 * minute),
             ]
+            projects[idx].scheduled = ["demo-mobile-app-claude"]
         }
         if let idx = projectIndex("design-system") {
             projects[idx].seen = [

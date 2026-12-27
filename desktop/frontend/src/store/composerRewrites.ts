@@ -5,6 +5,7 @@
 // which outlasts the terminal id a rebuilt project view hands the tab.
 
 import { create } from "zustand";
+import { findPart, type PromptPart } from "../composerPart";
 import { rewriteWithAction } from "../composerVariants";
 import { createAIGeneration } from "../hooks/useAIGeneration";
 import type { AIPicker } from "../hooks/useAIPicker";
@@ -26,6 +27,8 @@ export interface ComposerRewrite {
   // The prompt the text came from, and its attachments when it was sent.
   promptId: string;
   images: Record<string, string>;
+  // The words it was asked to rewrite on their own; the answer is only those.
+  part?: PromptPart;
   // Null while the AI is still writing.
   outcome: RewriteOutcome | null;
   // Stops the AI; the outcome then arrives as nothing.
@@ -42,6 +45,8 @@ export interface RewriteRequest {
   terminalId: string;
   promptId: string;
   images: Record<string, string>;
+  // Set when `value` is only part of the prompt.
+  part?: PromptPart;
   // A retry after a Claude limit, on this account.
   account?: string;
 }
@@ -64,9 +69,9 @@ export function composerRewriteOf(tabKey: string): ComposerRewrite | null {
 export function startComposerRewrite(tabKey: string, request: RewriteRequest): void {
   if (composerRewriteOf(tabKey)) return;
   const { action, terminalId: _, promptId, images, ...run } = request;
-  const { projectName } = run;
+  const { projectName, part } = run;
   const gen = createAIGeneration(() => projectName);
-  const rewrite: ComposerRewrite = { label: action.label, promptId, images, outcome: null, stop: gen.cancel };
+  const rewrite: ComposerRewrite = { label: action.label, promptId, images, part, outcome: null, stop: gen.cancel };
   let outcome: RewriteOutcome = { kind: "none" };
   put(tabKey, rewrite);
   void rewriteWithAction({
@@ -96,8 +101,13 @@ function rewriteAgain(tabKey: string, request: RewriteRequest, account?: string)
     toast("Nothing to rewrite", { description: "That prompt was sent or cleared." });
     return;
   }
+  const part = request.part && findPart(prompt.text, request.part);
+  if (part === null) {
+    toast("Nothing to rewrite", { description: "Those words are no longer in the prompt." });
+    return;
+  }
   const images = Object.fromEntries(prompt.imagePaths);
-  startComposerRewrite(tabKey, { ...request, value: prompt.text, images, account });
+  startComposerRewrite(tabKey, { ...request, value: part?.text ?? prompt.text, part, images, account });
 }
 
 // Takes the rewrite off the tab and hands it back, stopping the AI if it is

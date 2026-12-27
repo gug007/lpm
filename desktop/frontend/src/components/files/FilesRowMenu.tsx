@@ -19,6 +19,8 @@ interface FilesRowMenuProps {
   absPath: string;
   projectName: string;
   onOpen: () => void;
+  // Searches inside the folder; left out where there is no search.
+  onSearch?: () => void;
   // Left out where the tree can't be changed, as in the commit review.
   edits?: TreeEdits;
   // Given only when the row holds uncommitted changes.
@@ -35,6 +37,7 @@ export function FilesRowMenu({
   absPath,
   projectName,
   onOpen,
+  onSearch,
   edits,
   onDiscard,
   onDownload,
@@ -50,6 +53,14 @@ export function FilesRowMenu({
   return (
     <ContextMenuShell x={target.x} y={target.y} minWidth={200} onClose={onClose}>
       <ContextMenuItem label={target.isDir ? "Open folder" : "Open"} onClick={run(onOpen)} />
+      {target.isDir && onSearch && (
+        <ContextMenuItem
+          label="Search in this folder…"
+          disabled={ignored}
+          title={ignored ? "Search leaves out files Git ignores" : undefined}
+          onClick={run(onSearch)}
+        />
+      )}
       {!target.isDir && <FilesOpenWithSubmenu absPath={absPath} onClose={onClose} />}
       <ContextMenuItem
         label="Mention in agent"

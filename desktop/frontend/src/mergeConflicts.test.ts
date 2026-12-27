@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { conflictSides } from "./conflictSides";
 import {
   fileStateLabel,
   mergeTitle,
@@ -23,6 +24,8 @@ const state = (files: ConflictFile[], merging = true): MergeState => ({
   files,
 });
 
+const SIDES = conflictSides({ source: "main" }, "feat/billing-flow");
+
 describe("merge conflicts", () => {
   it("counts the files resolved so far", () => {
     const s = state([file("a", 3), file("b", 0, true), file("c", 1)]);
@@ -32,27 +35,32 @@ describe("merge conflicts", () => {
   });
 
   it("says how a file stands", () => {
-    expect(fileStateLabel(file("a", 3))).toBe("3 conflicts");
-    expect(fileStateLabel(file("a", 1))).toBe("1 conflict");
-    expect(fileStateLabel(file("a", 0))).toBe("no markers left");
-    expect(fileStateLabel({ ...file("a", 0), unmarked: "theirsDeleted" })).toBe("deleted in theirs");
-    expect(fileStateLabel({ ...file("a", 0), unmarked: "binary" })).toBe("binary file");
-    expect(fileStateLabel(file("a", 0, true))).toBe("resolved");
-    expect(fileStateLabel(file("a", 0, true), "theirs")).toBe("resolved · used theirs");
-    expect(fileStateLabel(file("a", 3), undefined, true)).toBe("");
+    expect(fileStateLabel(file("a", 3), SIDES)).toBe("3 conflicts");
+    expect(fileStateLabel(file("a", 1), SIDES)).toBe("1 conflict");
+    expect(fileStateLabel(file("a", 0), SIDES)).toBe("no markers left");
+    expect(fileStateLabel({ ...file("a", 0), unmarked: "theirsDeleted" }, SIDES)).toBe("deleted in main");
+    expect(fileStateLabel({ ...file("a", 0), unmarked: "oursDeleted" }, SIDES)).toBe("deleted in billing-flow");
+    expect(fileStateLabel({ ...file("a", 0), unmarked: "binary" }, SIDES)).toBe("binary file");
+    expect(fileStateLabel(file("a", 0, true), SIDES)).toBe("resolved");
+    expect(fileStateLabel(file("a", 0, true), SIDES, "theirs")).toBe("resolved · took main");
+    expect(fileStateLabel(file("a", 0, true), SIDES, "ours")).toBe("resolved · kept billing-flow");
+    expect(fileStateLabel(file("a", 3), SIDES, undefined, true)).toBe("");
   });
 
   it("stays up for a merge that only needs committing", () => {
     expect(needsResolving(state([file("a", 0, true)]))).toBe(true);
     expect(needsResolving(state([file("a", 0, true)], false))).toBe(false);
     expect(needsResolving(state([file("a", 2)], false))).toBe(true);
-    expect(needsResolving(state([]))).toBe(false);
+    expect(needsResolving(state([]))).toBe(true);
+    expect(needsResolving(state([], false))).toBe(false);
   });
 
   it("names both branches when it knows them", () => {
     expect(mergeTitle(state([]), "main")).toBe("Merging feature into main");
     expect(mergeTitle({ ...state([]), source: "" }, "main")).toBe("Merge conflicts");
     expect(mergeTitle(state([]), "")).toBe("Merging feature");
+    const rebase = { ...state([], false), rebasing: true, branch: "feat", source: "origin/feat" };
+    expect(mergeTitle(rebase, "")).toBe("Rebasing feat onto origin/feat");
   });
 
   it("turns an older Mac's path list into unresolved files", () => {

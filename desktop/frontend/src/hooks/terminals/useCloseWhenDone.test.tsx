@@ -70,7 +70,7 @@ function Harness() {
   const [getPane] = useState(() => (id: string) => (treeRef.current ? findPane(treeRef.current, id) : null));
   const tabs = useTabClose({ projectName: "web", treeRef, focusedRef, applyTree, forward, getPane });
   waits = useCloseWhenDone({ projectName: "web", tree, treeRef, applyTree, forward, ...tabs });
-  guarded = useCloseGuardedTabs({ projectName: "web", treeRef, ...tabs, ...waits });
+  guarded = useCloseGuardedTabs({ projectName: "web", treeRef, toggleTabPinned: pinT1, ...tabs, ...waits });
   return null;
 }
 
@@ -85,6 +85,9 @@ function status(byPane: Record<string, string>, over: Record<string, unknown> = 
   act(() => useAppStore.setState({ projects: [{ name: "web", statusEntries, ...over }] } as never));
 }
 
+const pinT1 = () => apply(setPinned(treeRef.current!, "t1", !collectTerminals(treeRef.current!).find((t) => t.id === "t1")!.pinned));
+const setPinned = (tree: PaneNode, id: string, pinned: boolean) =>
+  mapPane(tree, "p1", (p) => ({ ...p, tabs: p.tabs.map((t) => (t.id === id ? { ...t, pinned } : t)) }));
 const ids = () => (treeRef.current ? collectPanes(treeRef.current).map((p) => p.tabs.map((t) => t.id)) : []);
 const asking = () => useCloseGuard.getState().asking;
 const tick = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
@@ -268,6 +271,38 @@ describe("closing a tab", () => {
   });
 });
 
+describe("closing a pinned tab all the same", () => {
+  beforeEach(() => run(pinT1));
+
+  it("closes it behind the usual Undo, which brings it back pinned", () => {
+    run(() => guarded.requestCloseTab("p1", 0));
+    expect(ids()[0]).toEqual(["t1", "t2", "t3"]);
+    run(() => guarded.requestUnpinAndClose("t1"));
+    expect(ids()[0]).toEqual(["t2", "t3"]);
+    run(() => toast.show.mock.lastCall![0].onUndo());
+    expect(collectTerminals(treeRef.current!)[0]).toMatchObject({ id: "t1", pinned: true });
+  });
+
+  it("asks first about an agent mid-task, and keeps the pin on Cancel", () => {
+    status({ t1: STATUS_RUNNING });
+    run(() => guarded.requestUnpinAndClose("t1"));
+    expect(asking()).toMatchObject({ what: "tab", agents: [{ key: "t1" }] });
+    expect(collectTerminals(treeRef.current!)[0].pinned).toBe(true);
+    run(() => answerClose((q) => q.closeNow));
+    expect(ids()[0]).toEqual(["t2", "t3"]);
+  });
+
+  it("unpins it to wait for its agent", async () => {
+    status({ t1: STATUS_RUNNING });
+    run(() => guarded.requestUnpinAndClose("t1"));
+    run(() => answerClose((q) => q.closeWhenDone));
+    expect(collectTerminals(treeRef.current!)[0]).toMatchObject({ id: "t1", pinned: false, closeWhenDone: "tab" });
+    status({ t1: STATUS_DONE });
+    await tick(3_000);
+    expect(ids()[0]).toEqual(["t2", "t3"]);
+  });
+});
+
 describe("closing the other tabs", () => {
   it("asks only when one of them has an agent mid-task", () => {
     status({ t1: STATUS_RUNNING });
@@ -294,6 +329,26 @@ describe("closing the other tabs", () => {
     run(() => guarded.requestCloseOthers("p1", 2));
     run(() => answerClose((q) => q.closeNow));
     expect(ids()[0]).toEqual(["t3"]);
+  });
+
+  it("closes only those to the right, behind one undo", () => {
+    status({ t1: STATUS_RUNNING });
+    run(() => guarded.requestCloseOthers("p1", 0, "right"));
+    expect(asking()).toBeNull();
+    expect(ids()[0]).toEqual(["t1"]);
+    expect(toast.show).toHaveBeenCalledTimes(1);
+    run(() => toast.show.mock.lastCall![0].onUndo());
+    expect(ids()[0]).toEqual(["t1", "t2", "t3"]);
+  });
+
+  it("asks about an agent mid-task to the right, and keeps the tab in view when it stays", () => {
+    act(() => apply(mapPane(treeRef.current!, "p1", (p) => ({ ...p, activeTabIdx: 0 }))));
+    status({ t3: STATUS_RUNNING });
+    run(() => guarded.requestCloseOthers("p1", 1, "right"));
+    expect(asking()).toMatchObject({ what: "right", agents: [{ key: "t3" }] });
+    run(() => answerClose((q) => q.closeNow));
+    expect(ids()[0]).toEqual(["t1", "t2"]);
+    expect(findPane(treeRef.current!, "p1")!.activeTabIdx).toBe(0);
   });
 
   it("reads what the agents do before a phone's request closes the idle ones", async () => {

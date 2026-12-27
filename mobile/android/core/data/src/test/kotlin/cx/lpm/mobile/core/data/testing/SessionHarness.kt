@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.actions.ActionPopupStore
 import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.agents.AgentProblemStore
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
 import cx.lpm.mobile.core.data.client.ClientEnvironment
@@ -16,6 +17,7 @@ import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
+import cx.lpm.mobile.core.data.conversation.TakeBackStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
 import cx.lpm.mobile.core.data.files.ProjectFilesStore
@@ -162,10 +164,12 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::MachineImporter),
             SessionStore.Factory(::AgentLaunchStore),
             SessionStore.Factory(::AgentDialogStore),
+            SessionStore.Factory(::AgentProblemStore),
             SessionStore.Factory(::ConversationStore),
             SessionStore.Factory(::ChatCommandsStore),
             SessionStore.Factory(::UndoTurnStore),
             SessionStore.Factory(::StopAgentStore),
+            SessionStore.Factory(::TakeBackStore),
             SessionStore.Factory(::McpServersStore),
             SessionStore.Factory(::ProjectFilesStore),
             SessionStore.Factory { PushStore(it, registrar, answers) },

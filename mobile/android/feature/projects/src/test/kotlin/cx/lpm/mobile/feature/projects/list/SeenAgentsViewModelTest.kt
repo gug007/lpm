@@ -49,7 +49,29 @@ class SeenAgentsViewModelTest {
         assertEquals("Fix flaky snapshot test", design.title)
         assertEquals(AgentState.Error, design.state)
         assertTrue(design.seen)
+        assertTrue("it will start again by itself", mobile.agents.first().scheduled)
+        assertFalse(mobile.agents.last().scheduled)
+        assertEquals("Main login hit its weekly limit", design.limit?.headline)
+        assertTrue("seen, it's nobody's problem", vm.entry("design-system").problems.isEmpty())
     }
+
+    @Test
+    fun `an unread agent at its limit offers its ways on, and its tab renames from the list`() =
+        runTest {
+            val t = demoSession()
+            val vm = subscribed(t)
+            val design = vm.entry("design-system")
+            vm.markAgentUnread(design.project, design.agents.single())
+            t.settle()
+            val problem = vm.entry("design-system").problems.values.single()
+            assertEquals("Main login hit its weekly limit", problem.text)
+            assertTrue(problem.tellable)
+            assertEquals("Work", problem.stop?.offer?.label)
+
+            vm.tabActions.rename(problem.tab!!, "Snapshots")
+            t.settle()
+            assertEquals(listOf("Snapshots"), vm.titles("design-system"))
+        }
 
     @Test
     fun `an archive hides the row behind Undo, then reaches the Mac`() = runTest {

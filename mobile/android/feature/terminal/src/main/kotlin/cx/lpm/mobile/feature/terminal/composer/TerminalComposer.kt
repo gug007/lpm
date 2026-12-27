@@ -29,6 +29,7 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
@@ -72,6 +73,9 @@ internal class ComposerCallbacks(
     val onApproveAsk: () -> Unit = {},
     /** The answer to the agent's question put away, from its banner. */
     val onCancelAsk: () -> Unit = {},
+    /** A message held for a yes or a no goes with the one picked, or stays. */
+    val onSendWithAnswer: (AgentDialogOption) -> Unit = {},
+    val onCancelAskChoice: () -> Unit = {},
     /** Back from an agent's own chat to the tab's, from its banner. */
     val onBackToMain: () -> Unit = {},
     /** The edit of a sent prompt made a new message, from its banner. */
@@ -169,6 +173,15 @@ internal fun TerminalComposer(
                 canSend = state.canSend,
                 onApprove = callbacks.onApproveAsk,
                 onCancel = callbacks.onCancelAsk,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
+            )
+        }
+        state.askChoice?.takeIf { state.ask == null }?.let {
+            ComposerAskChoice(
+                choice = it,
+                canSend = state.canSend,
+                onPick = callbacks.onSendWithAnswer,
+                onCancel = callbacks.onCancelAskChoice,
                 modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp)
             )
         }

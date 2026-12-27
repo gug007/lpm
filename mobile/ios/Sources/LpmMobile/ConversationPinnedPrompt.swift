@@ -10,6 +10,8 @@ struct ConversationPinnedPrompt: View {
     let pins: ConversationPinsChip?
     let seesEnd: Bool
     let onShow: (String) -> Void
+    /// Lists the prompts.
+    let onList: () -> Void
     /// To the prompt before, or the next one.
     let onStep: (_ next: Bool) -> Void
 
@@ -46,8 +48,9 @@ struct ConversationPinnedPrompt: View {
             if let line, line.several {
                 HStack(spacing: 0) {
                     Divider().frame(height: 18)
-                    step("chevron.up", "Previous Prompt", next: false, enabled: line.before != nil)
-                    step("chevron.down", "Next Prompt", next: true, enabled: line.after != nil && !seesEnd)
+                    button("list.bullet", "List Your Prompts", action: onList)
+                    button("chevron.up", "Previous Prompt", enabled: line.before != nil) { onStep(false) }
+                    button("chevron.down", "Next Prompt", enabled: line.after != nil && !seesEnd) { onStep(true) }
                 }
             }
         }
@@ -62,8 +65,9 @@ struct ConversationPinnedPrompt: View {
         .overlay(alignment: .bottom) { Divider() }
     }
 
-    private func step(_ symbol: String, _ label: String, next: Bool, enabled: Bool) -> some View {
-        Button { onStep(next) } label: {
+    private func button(_ symbol: String, _ label: String, enabled: Bool = true,
+                        action: @escaping () -> Void) -> some View {
+        Button(action: action) {
             Image(systemName: symbol)
                 .imageScale(.small)
                 .fontWeight(.semibold)
@@ -94,7 +98,9 @@ struct ConversationPinnedPrompt: View {
             .filter { !$0.trimmingCharacters(in: .whitespaces).hasPrefix(">") }
             .joined(separator: " ")
         let words = own.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? text : own
-        return words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        let line = words.replacingOccurrences(of: "\\[Image #\\d+\\]", with: " ", options: .regularExpression)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return line.isEmpty ? "Image" : line
     }
 }
 
@@ -131,6 +137,7 @@ struct ConversationPinnedPromptOver: View {
     let seesEnd: Bool
     var pins: ConversationPinsChip?
     let onShow: (String) -> Void
+    @State private var listing = false
 
     /// How far a prompt's row, with the space over it, goes up before its words start to.
     private static let passed: CGFloat = 24
@@ -138,7 +145,12 @@ struct ConversationPinnedPromptOver: View {
     var body: some View {
         let line = ConversationPromptLine.of(rows, top: top.row, always: pins != nil)
         if line != nil || pins != nil {
-            ConversationPinnedPrompt(line: line, pins: pins, seesEnd: seesEnd, onShow: onShow, onStep: step)
+            ConversationPinnedPrompt(line: line, pins: pins, seesEnd: seesEnd, onShow: onShow,
+                                     onList: { listing = true }, onStep: step)
+                .sheet(isPresented: $listing) {
+                    ConversationPromptsSheet(prompts: ConversationPromptLine.all(rows), reading: line?.prompt.row,
+                                             onGo: onShow)
+                }
         }
     }
 

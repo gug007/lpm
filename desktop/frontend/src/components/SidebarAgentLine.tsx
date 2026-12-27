@@ -1,15 +1,19 @@
 import { Archive, Pin, PinOff, Settings2 } from "lucide-react";
 import { useRef, type KeyboardEvent, type MouseEvent } from "react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
+import { LIMIT_LABEL } from "../agentLimit";
+import { limitNote } from "../agentLimitNote";
 import { pauseTooltip } from "../agentPause";
 import { AGENT_STATE_LABEL } from "../agentStatus";
 import { chordLabel } from "../keys";
-import { agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
+import { SCHEDULED_NOTE } from "../openAgentLines";
+import { agentMarkTone, agentName, agentNameTone, PINNED_QUIET, type SidebarAgentRow } from "../sidebarAgents";
 import { endsWithVideo } from "../sidebarVideo";
 import { useTabVideos } from "../store/makingVideos";
 import { useIsReading } from "../tts/readingTab";
 import { archiveBlocked } from "../sidebarSeenAgents";
 import { MARK_SLOT } from "./AgentStateIcon";
+import { ForkNumber } from "./ForkNumber";
 import { SidebarAgentEnd } from "./SidebarAgentEnd";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingLead } from "./SidebarReadingLead";
@@ -97,10 +101,12 @@ export function SidebarAgentLine({
   const videos = useTabVideos(agent.terminalId);
   const hasEnd = showsArchive || reading;
   const givesWay = hasEnd ? GIVES_WAY : undefined;
-  const state = `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
+  const limit = agent.state === "error" ? agent.limit : undefined;
+  const state = limit ? LIMIT_LABEL : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
+  const note = limit ? limitNote(limit, Date.now()) : agent.scheduled ? SCHEDULED_NOTE : "";
   const title = agent.pause
     ? pauseTooltip(agent.pause, agent.since, `${agent.provider} in ${where}`, agent.provider)
-    : `${quiet ? quiet.title : state} — ${agent.provider} in ${where}`;
+    : `${quiet ? quiet.title : state} — ${agent.provider} in ${where}${note && `\n${note}`}`;
   const onKeyDown = (e: KeyboardEvent) => {
     if (!onArchive || (e.key !== "Delete" && e.key !== "Backspace")) return;
     e.preventDefault();
@@ -134,10 +140,9 @@ export function SidebarAgentLine({
             same way the tab it runs in does. Only this row shimmers — the
             project name above leaves the working state to it. Paused, it holds
             still. Once seen, it reads as the rest of the list does. */}
-        <span
-          className={`min-w-0 flex-1 truncate ${reading ? READING_NAME_CLASS : ""} ${agentNameTone(agent)}`}
-        >
-          {agent.title}
+        <span className={`flex min-w-0 flex-1 items-center gap-[5px] ${reading ? READING_NAME_CLASS : ""}`}>
+          {agent.fork && <ForkNumber n={agent.fork} className={agentMarkTone(agent)} />}
+          <span className={`min-w-0 truncate ${agentNameTone(agent)}`}>{agentName(agent)}</span>
         </span>
         {/* A tab running more than one agent says so rather than quietly
             showing the loudest of them: the line is the tab, and this is how

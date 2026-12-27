@@ -176,6 +176,7 @@ private fun ShowLines(hidden: Int?, expanded: Boolean, onToggle: () -> Unit) {
 @Composable
 private fun Attached(images: Int, attached: PromptImages?) {
     if (attached != null && attached.actions.showsImages) {
+        var opened by remember { mutableStateOf<Int?>(null) }
         Row(
             Modifier.horizontalScroll(rememberScrollState()),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -185,9 +186,13 @@ private fun Attached(images: Int, attached: PromptImages?) {
                 ConversationImageThumb(
                     state = attached.actions.image(attached.item, index),
                     index = index,
-                    onLoad = { attached.actions.onLoadImage(attached.item, index) }
+                    onLoad = { attached.actions.onLoadImage(attached.item, index) },
+                    onOpen = { opened = index }
                 )
             }
+        }
+        opened?.let { index ->
+            ConversationImageViewer(attached, images, index, onDismiss = { opened = null })
         }
     } else {
         Row(

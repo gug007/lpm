@@ -131,6 +131,9 @@ sealed interface FileNote {
 
     data object Empty : FileNote
 
+    /** Hide Whitespace left nothing of its changes. */
+    data object OnlyWhitespace : FileNote
+
     data object Loading : FileNote
 
     data class Failed(val message: String) : FileNote
@@ -142,6 +145,8 @@ internal class ReviewFile(
     val result: GitDiffResult?,
     val error: String?,
     val parsed: ParsedDiff?,
+    /** [parsed] as it's drawn: without its whitespace changes while those are hidden. */
+    val shown: ParsedDiff? = parsed,
     val selected: Boolean,
     val viewed: Boolean,
     val collapsed: Boolean,
@@ -202,13 +207,14 @@ private fun MutableList<ReviewRow>.addFile(f: ReviewFile, committable: Boolean =
         result.binary -> FileNote.Binary
         result.diff.isBlank() -> FileNote.Empty
         f.parsed == null -> FileNote.Loading
+        f.shown?.blocks.isNullOrEmpty() && f.shown != f.parsed -> FileNote.OnlyWhitespace
         else -> null
     }
     if (note != null) {
         add(ReviewRow.Note(f.file, note))
         return
     }
-    val parsed = f.parsed ?: return
+    val parsed = f.shown ?: return
     val blocks = shownBlocks(parsed, f.expanded)
     val placed = blocks.map { block ->
         if (f.comments.isEmpty()) {

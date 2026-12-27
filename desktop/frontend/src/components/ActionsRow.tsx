@@ -10,7 +10,6 @@ interface ActionsRowProps {
   items: RowItem[];
   layout: ActionsLayout;
   projectName: string;
-  disabled: boolean;
   onRun: (action: ActionInfo) => void;
   onContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;
@@ -26,7 +25,6 @@ export function ActionsRow({
   items,
   layout,
   projectName,
-  disabled,
   onRun,
   onContextMenu,
   onZoneContextMenu,
@@ -48,7 +46,6 @@ export function ActionsRow({
           display={display}
           movedByResize={movedByResize}
           projectName={projectName}
-          disabled={disabled}
           onRun={onRun}
           onContextMenu={onContextMenu}
           onZoneContextMenu={onZoneContextMenu}

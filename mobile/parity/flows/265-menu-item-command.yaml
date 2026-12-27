@@ -1,0 +1,69 @@
+# A menu item left with a name and no command says so, and holds Save back.
+appId: cx.lpm.mobile
+name: 265-menu-item-command
+tags: [demo, actions, config]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "blog"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Review Changes.*"
+          timeout: 5000
+      - runFlow: subflows/scroll-project-menu.yaml
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - swipe:
+                start: 64%, 60%
+                end: 64%, 25%
+                duration: 400
+            - waitForAnimationToEnd:
+                timeout: 3000
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- scrollUntilVisible:
+    element: "Add Action"
+    centerElement: true
+- tapOn: "Add Action"
+- extendedWaitUntil:
+    visible: "Command button"
+    timeout: 5000
+- tapOn: "Name"
+- inputText: "deploy"
+- tapOn: "Command button"
+- tapOn: "Menu of sub-actions"
+- scrollUntilVisible:
+    element: "Add item"
+    centerElement: true
+- tapOn: "Add item"
+- extendedWaitUntil:
+    visible: "Label"
+    timeout: 5000
+- tapOn: "Label"
+- inputText: "Staging"
+- assertNotVisible: "Say what Staging runs, or remove it"
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - pressKey: Enter
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard
+- extendedWaitUntil:
+    visible: "Say what Staging runs, or remove it"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-needs-a-command

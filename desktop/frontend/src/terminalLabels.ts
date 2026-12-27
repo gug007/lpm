@@ -2,6 +2,7 @@ import {
   collectTerminals,
   terminalDisplayLabel,
   type PaneNode,
+  type TerminalInstance,
 } from "./paneTree";
 
 export function disambiguateLabelAgainst(
@@ -13,6 +14,21 @@ export function disambiguateLabelAgainst(
   let n = 2;
   while (used.has(`${base} ${n}`)) n++;
   return `${base} ${n}`;
+}
+
+// `title` for `tab`, numbered only when another tab already goes by the same
+// name with its fork mark. A fork shares its conversation's title, so the mark is
+// what sets it apart from the original.
+export function uniqueSessionTitle(
+  tab: TerminalInstance,
+  title: string,
+  usedLabels: Iterable<string>,
+): string {
+  const used = new Set(usedLabels);
+  const labelOf = (sessionTitle: string) => terminalDisplayLabel({ ...tab, sessionTitle });
+  let candidate = title;
+  for (let n = 2; used.has(labelOf(candidate)); n++) candidate = `${title} ${n}`;
+  return candidate;
 }
 
 // The smallest "Terminal N" not already used, so labels don't collide after

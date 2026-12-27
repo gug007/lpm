@@ -8,7 +8,6 @@ import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem
-import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.feature.terminal.R
 
 /**
@@ -25,12 +24,14 @@ internal fun ConversationChangedFileEdit(
     LaunchedEffect(item.id) { actions.onLoadDetail(item) }
     when (val detail = actions.detail(item)) {
         is ConversationDetail.Parts -> {
-            val part = (
-                detail.parts.firstOrNull { it.style == ConversationPart.Style.Diff }
-                    ?: detail.parts.firstOrNull { it.label == "Contents" }
-                )?.copy(label = "")
-            if (part != null) {
-                ConversationPartView(part, path.substringAfterLast('.', ""), modifier)
+            val change = detail.parts.changeIndex()
+            if (change != null) {
+                ConversationPartView(
+                    detail.parts[change].copy(label = ""),
+                    path.substringAfterLast('.', ""),
+                    modifier,
+                    rest = actions.rest(item, change)
+                )
             } else {
                 Note(stringResource(R.string.conversation_edit_no_diff), modifier)
             }

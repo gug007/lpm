@@ -9,9 +9,12 @@ struct ProjectTerminalRow: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            Text(row.title)
-                .lineLimit(1)
-                .agentTone(row)
+            HStack(spacing: 4) {
+                if let fork = row.fork { ForkNumber(n: fork) }
+                Text(row.name)
+                    .lineLimit(1)
+            }
+            .agentTone(row)
             if !row.shared.isEmpty {
                 Text("+\(row.shared.count)")
                     .font(.caption2)
@@ -37,7 +40,7 @@ struct ProjectTerminalRow: View {
     /// The agent is named when the tab was renamed away from it.
     private var accessibilityText: String {
         [row.title, row.stateLabel, row.seen ? "Seen" : nil,
-         row.pause?.shellsLabel ?? row.elapsed(now: Int(Date().timeIntervalSince1970 * 1000)),
+         row.reading(now: Int(Date().timeIntervalSince1970 * 1000)),
          row.title == row.provider ? nil : row.provider]
             .compactMap { $0 }
             .joined(separator: ", ")

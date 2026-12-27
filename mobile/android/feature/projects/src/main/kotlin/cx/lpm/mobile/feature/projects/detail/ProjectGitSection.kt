@@ -64,10 +64,25 @@ internal fun ProjectGitSection(state: ProjectDetailUiState, actions: ProjectDeta
     ) {
         BranchRow(git, actions.openBranch)
         ChangesRow(git, actions.openChanges)
+        if (state.readyForPr) CreatePrRow(git.ownCommits ?: 0, actions.createPullRequest)
         state.review?.let { ReviewRow(it, actions.openReview) }
         state.waiting?.let { WaitingRow(it.size, actions.openWaiting) }
         checks?.let { ChecksRow(it, actions.openChecks) }
         state.issues?.let { IssuesRow(it.size, actions.openIssues) }
+    }
+}
+
+/** "Create Pull Request · 3 commits", on a branch that is ready for one. */
+@Composable
+private fun CreatePrRow(count: Int, onClick: () -> Unit) {
+    val commits = pluralStringResource(R.plurals.detail_git_commits, count, count)
+    GitSectionRow(
+        title = stringResource(R.string.detail_git_create_pr),
+        trailingSpoken = commits,
+        onOpen = onClick,
+        leading = { RowIcon(DesignR.drawable.ic_merge) }
+    ) {
+        TrailingText(commits)
     }
 }
 

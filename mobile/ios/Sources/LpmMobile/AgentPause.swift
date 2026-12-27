@@ -27,40 +27,30 @@ extension StatusEntry {
 }
 
 extension ProjectAgentRow {
-    /// The state's word, which a paused turn replaces.
-    var stateLabel: String { pause == nil ? state.label : AgentPause.label }
+    /// The state's word, which a paused turn or a plan's limit replaces.
+    var stateLabel: String { pause != nil ? AgentPause.label : limit != nil ? AgentLimit.label : state.label }
 }
 
 extension View {
-    /// `agentTone` for a row: held still in violet while its turn is paused.
+    /// `agentTone` for a row: held still in violet while its turn is paused, and
+    /// amber where only its plan ran out.
     @ViewBuilder
     func agentTone(_ agent: ProjectAgentRow?) -> some View {
         if let agent, agent.pause != nil, !agent.seen {
             foregroundStyle(AgentPause.tint)
+        } else if let agent, agent.limit != nil, !agent.seen {
+            foregroundStyle(AgentLimit.tint)
         } else {
             agentTone(agent?.state, seen: agent?.seen ?? false)
         }
     }
 }
 
-/// "1 shell" — what a paused agent waits on, where a mark and a clock would
-/// otherwise end its row.
+/// "1 shell" — what a paused agent waits on, in place of its row's mark.
 struct AgentShellChip: View {
     let pause: AgentPause
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: "pause.fill")
-                .imageScale(.small)
-            Text(pause.shellsLabel)
-        }
-        .font(.caption.weight(.medium))
-        .foregroundStyle(AgentPause.tint)
-        .lineLimit(1)
-        .padding(.horizontal, 7)
-        .padding(.vertical, 2)
-        .background(AgentPause.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 6))
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(pause.shellsLabel)
+        AgentRowChip(symbol: "pause.fill", text: pause.shellsLabel, tint: AgentPause.tint)
     }
 }

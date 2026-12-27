@@ -12,6 +12,7 @@ vi.mock("../agentDialogScreen", () => ({
   useAgentDialog: (id: string | null) => (id && screen.dialogs[id]) || null,
   answerAgentDialog: screen.answer,
 }));
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../notifications/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 import { useAskDockFold } from "../askDockFold";
@@ -43,13 +44,18 @@ const askOf = (project: string, since: number): SidebarAsk => {
   return { id: `${project}\na`, project, label: project, agent };
 };
 
+const problemOf = (project: string, since: number): SidebarAsk => {
+  const ask = askOf(project, since);
+  return { ...ask, agent: { ...ask.agent, state: "error", holdsError: true } };
+};
+
 let container: HTMLElement;
 let root: Root;
 let now: number;
 const onOpenAgent = vi.fn();
 const tops: Record<string, number> = {};
 
-function List({ asks }: { asks: SidebarAsk[] }) {
+function List({ asks, problems }: { asks: SidebarAsk[]; problems: SidebarAsk[] }) {
   const ref = useRef<HTMLElement>(null);
   return (
     <div>
@@ -63,7 +69,7 @@ function List({ asks }: { asks: SidebarAsk[] }) {
         ))}
         <button data-edge-agent="working" data-project="busy" />
       </nav>
-      <SidebarAgentEdges listRef={ref} asks={asks} onOpenAgent={onOpenAgent} />
+      <SidebarAgentEdges listRef={ref} asks={asks} problems={problems} onOpenAgent={onOpenAgent} />
     </div>
   );
 }
@@ -81,9 +87,9 @@ async function scrollTo(at: Record<string, number>) {
   await nextFrame();
 }
 
-async function mount(asks: SidebarAsk[], at: Record<string, number>) {
+async function mount(asks: SidebarAsk[], at: Record<string, number>, problems: SidebarAsk[] = []) {
   Object.assign(tops, at);
-  act(() => root.render(<List asks={asks} />));
+  act(() => root.render(<List asks={asks} problems={problems} />));
   await nextFrame();
 }
 
@@ -182,7 +188,7 @@ describe("the docked question", () => {
     await click("Fold to one line");
     expect(dock("below")?.textContent).toContain("Run the migration?");
     expect(dock("below")?.querySelector('[role="group"]')).toBeNull();
-    act(() => root.render(<List asks={[web]} />));
+    act(() => root.render(<List asks={[web]} problems={[]} />));
     await nextFrame();
     expect(dock("below")?.textContent).toContain("Which layout?");
     expect(dock("below")?.querySelector('[role="group"]')).toBeNull();
@@ -220,5 +226,40 @@ describe("the docked question", () => {
     const runs = [...dock("below")!.querySelectorAll(".sidebar-edge-run")].map((run) => run.className);
     expect(runs).toEqual(["sidebar-edge-run sidebar-edge-working"]);
     expect(container.querySelectorAll(".sidebar-edge")).toHaveLength(1);
+  });
+
+  it("keeps the place over a problem past the same end, and counts it", async () => {
+    await mount([api], { api: 500, web: 600, busy: 200 }, [problemOf("web", 3000)]);
+    expect(dock("below")?.textContent).toContain("Run the migration?");
+    expect(dock("below")?.querySelector('[title="1 agent stopped on a problem further down"]')?.textContent).toBe("1");
+    await click("Fold to one line");
+    expect(dock("below")?.textContent).toContain("+1");
+  });
+});
+
+describe("a problem out of view", () => {
+  const web = problemOf("web", Date.now() - 3 * 60_000 - 5000);
+
+  it("names the agent, where it is and how long ago it stopped", async () => {
+    await mount([], { api: 200, web: 500, busy: 200 }, [web]);
+    expect(dock("above")).toBeNull();
+    expect(dock("below")?.textContent).toBe("web taskproblemin web3m");
+    await scrollTo({ web: 250 });
+    expect(dock("below")).toBeNull();
+  });
+
+  it("opens the agent and scrolls its row into view", async () => {
+    const scrolled = vi.fn();
+    HTMLElement.prototype.scrollIntoView = scrolled;
+    await mount([], { api: 200, web: 0, busy: 200 }, [web]);
+    await act(async () => dock("above")!.querySelector("button")!.click());
+    expect(onOpenAgent).toHaveBeenCalledWith("web", web.agent);
+    expect(scrolled.mock.contexts[0]).toBe(container.querySelector('[data-agent-rows="web"] [data-agent-block]'));
+  });
+
+  it("says a used-up plan is a limit, and counts the rest", async () => {
+    const limited = { ...web, agent: { ...web.agent, limit: { headline: "Claude hit its 5-hour limit", resetsAt: 0 } } };
+    await mount([], { api: 500, web: 600, busy: 200 }, [limited, problemOf("api", Date.now())]);
+    expect(dock("below")?.textContent).toBe("web taskin web+1Limit");
   });
 });

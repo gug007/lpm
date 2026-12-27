@@ -35,10 +35,7 @@ interface TerminalPaneProps {
   paneStatus: PaneStatus;
   footerItems: RowItem[];
   layout: ActionsLayout;
-  disabled: boolean;
   onTerminalCountChange: (n: number) => void;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
   onRunAction: (action: ActionInfo, opts?: RunActionOpts) => void;
   onActionContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;
@@ -72,10 +69,7 @@ export function TerminalPane({
   paneStatus,
   footerItems,
   layout,
-  disabled,
   onTerminalCountChange,
-  onZoomIn,
-  onZoomOut,
   onRunAction,
   onActionContextMenu,
   onZoneContextMenu,
@@ -105,8 +99,6 @@ export function TerminalPane({
           terminalTheme={terminalTheme}
           onTerminalCountChange={onTerminalCountChange}
           fontSize={fontSize}
-          onZoomIn={onZoomIn}
-          onZoomOut={onZoomOut}
           paneStatus={paneStatus}
           visible={visible && active && !showEmptyState}
           onScreen={visible && active}
@@ -147,7 +139,6 @@ export function TerminalPane({
         onActionContextMenu={onActionContextMenu}
         onZoneContextMenu={onZoneContextMenu}
         onRowContextMenu={onFooterContextMenu}
-        disabled={disabled}
       />
     </div>
   );

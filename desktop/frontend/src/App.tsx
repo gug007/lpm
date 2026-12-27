@@ -122,6 +122,8 @@ import { startScreenAskRequests } from "./conversation/screenAskRequests";
 import { startTabHistory } from "./tabHistoryRecorder";
 import { ClaudeAccountDialogs } from "./components/ClaudeAccountDialogs";
 import { SharedTabView } from "./components/share/SharedTabView";
+import { AgentProblemReaders } from "./components/AgentProblemReaders";
+import { RenameTabDialog } from "./components/RenameTabDialog";
 import { TabShareHosts } from "./components/share/TabShareHosts";
 import { IgnoredSyncHost } from "./components/ignored/IgnoredSyncHost";
 import { MuteProjectHost } from "./components/MuteProjectHost";
@@ -490,6 +492,8 @@ export default function App() {
       <PairRequestDialog />
       <FirstSyncPrompt peers={peerState.peers} />
       <TabShareHosts />
+      <RenameTabDialog />
+      <AgentProblemReaders />
       <FileViewerHost />
       <InstructionsDialogHost />
       <VideoSettingsModal />

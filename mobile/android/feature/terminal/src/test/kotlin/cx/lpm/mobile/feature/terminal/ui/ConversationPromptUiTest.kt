@@ -2,13 +2,19 @@ package cx.lpm.mobile.feature.terminal.ui
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem
@@ -17,9 +23,11 @@ import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.PromptOrigin
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.feature.terminal.conversation.ConversationActions
+import cx.lpm.mobile.feature.terminal.conversation.ConversationImageViewer
 import cx.lpm.mobile.feature.terminal.conversation.ConversationQuoteSource
 import cx.lpm.mobile.feature.terminal.conversation.ConversationScreen
 import cx.lpm.mobile.feature.terminal.conversation.ConversationUiState
+import cx.lpm.mobile.feature.terminal.conversation.PromptImages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Rule
@@ -41,7 +49,7 @@ class ConversationPromptUiTest {
         loaded = true
     )
 
-    private fun show(state: ConversationUiState) = compose.setContent {
+    private fun show(state: ConversationUiState, takingBack: Boolean = false) = compose.setContent {
         LpmTheme(darkTheme = true) {
             ConversationScreen(
                 state = state,
@@ -56,7 +64,9 @@ class ConversationPromptUiTest {
                         ConversationQuoteSource.find(quote, prompt, state.items, "Claude")
                     },
                     onShowItem = { events += "show $it" },
-                    onDismissSending = { events += "dismiss $it" }
+                    onDismissSending = { events += "dismiss $it" },
+                    onTakeBack = { events += "back ${it.id}" },
+                    takingBack = { takingBack }
                 )
             )
         }
@@ -81,6 +91,72 @@ class ConversationPromptUiTest {
             listOf("send ship it", "dismiss s1", "compose ship it", "dismiss s1", "dismiss s1"),
             events
         )
+    }
+
+    private val waiting = PendingPrompt("s1", "ship it", queued = true, delivered = true)
+
+    @Test
+    fun `a prompt Claude hasn't read yet can come back to be changed`() {
+        show(items().copy(sending = listOf(waiting)))
+        compose.onNodeWithText("Edit").assertIsEnabled().performClick()
+        assertEquals(listOf("back s1"), events)
+    }
+
+    @Test
+    fun `one at a time, and not before it's in the terminal`() {
+        show(
+            items().copy(
+                sending = listOf(waiting, waiting.copy(id = "s2", delivered = false))
+            ),
+            takingBack = true
+        )
+        compose.onNodeWithText("Edit").assertIsNotEnabled()
+    }
+
+    private fun viewer(count: Int, first: Int, failed: Int? = null) = compose.setContent {
+        LpmTheme(darkTheme = true) {
+            ConversationImageViewer(
+                PromptImages(
+                    "p",
+                    ConversationActions(
+                        image = { _, index ->
+                            if (index == failed) {
+                                ConversationImage.Failed("gone")
+                            } else {
+                                ConversationImage.Loading
+                            }
+                        }
+                    )
+                ),
+                count = count,
+                first = first,
+                onDismiss = { events += "dismiss" }
+            )
+        }
+    }
+
+    @Test
+    fun `a prompt's pictures open in one viewer, at the one tapped, and swipe`() {
+        viewer(count = 3, first = 1)
+        compose.onNodeWithText("2 of 3").assertExists()
+        compose.onNode(hasScrollToIndexAction()).performTouchInput { swipeLeft() }
+        compose.onNodeWithText("3 of 3").assertExists()
+        compose.onNodeWithText("Done").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf("dismiss"), events)
+    }
+
+    @Test
+    fun `one that couldn't be read has no page`() {
+        viewer(count = 3, first = 1, failed = 0)
+        compose.onNodeWithText("1 of 2").assertExists()
+    }
+
+    @Test
+    fun `one alone has no count`() {
+        viewer(count = 1, first = 0)
+        compose.onNodeWithText("Done").assertExists()
+        compose.onNodeWithText("1 of 1").assertDoesNotExist()
     }
 
     @Test

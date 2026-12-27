@@ -26,6 +26,9 @@ struct GitMergeSection: View {
     var body: some View {
         if store.canMerge, store.merged[project] == nil, let pr = checks.pr, let status = checks.mergeStatus {
             Section {
+                if let git = model.git.snapshots[project], git.ahead > 0 {
+                    PrUnpushedRow(project: project, ahead: git.ahead, behind: git.behind)
+                }
                 if let watch = armed(pr) {
                     ArmedMergeRow(text: watch.armedText(base: baseName, site: pr.site, fixer: fixer)
                                   + (closable ? " You can close this sheet." : ""))

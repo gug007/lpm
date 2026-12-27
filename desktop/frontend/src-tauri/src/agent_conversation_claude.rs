@@ -11,6 +11,7 @@ use crate::agent_conversation::{
 use crate::agent_conversation_artifact::Artifacts;
 use crate::agent_conversation_background::{self as background, HandedBack};
 use crate::agent_conversation_plan::PlanFile;
+use crate::agent_conversation_ran as ran;
 use crate::agent_conversation_sidechain as sidechain;
 use crate::agent_conversation_teammate as teammate;
 use crate::agent_conversation_thought as thought;
@@ -101,6 +102,9 @@ impl ClaudeParser {
         if flag(&record, "isSidechain") && !self.sidechain {
             return;
         }
+        if str_of(&record, "type") == CALL_STARTED {
+            return self.call_began(&record);
+        }
         self.read += 1;
         let quiet = self.quiet.take();
         let unknown = self.unknown.take();
@@ -124,6 +128,21 @@ impl ClaudeParser {
         }
         // A queued prompt carries the time it was typed, before what it waited for.
         self.last_at = timestamp_millis(&record).max(self.last_at);
+    }
+
+    /// Claude started a call, which it does once it may and the ones before it
+    /// are over.
+    fn call_began(&mut self, record: &Value) {
+        let Some(item) = self
+            .calls
+            .get(str_of(record, "toolUseId"))
+            .and_then(|at| self.items.get_mut(*at))
+        else {
+            return;
+        };
+        if let Body::Tool(call) = &mut item.body {
+            ran::began(call, item.at, timestamp_millis(record));
+        }
     }
 
     /// A record that shows nothing can still be what the next prompt follows.
@@ -356,14 +375,7 @@ impl ClaudeParser {
         }
         self.turn.claude_reply(record, message);
         self.turn.write(&mut self.items);
-        let uuid = str_of(record, "uuid");
-        let id = |n: usize| {
-            if n == 0 {
-                uuid.to_string()
-            } else {
-                format!("{uuid}:{n}")
-            }
-        };
+        let id = |n: usize| block_id(record, n);
         for (n, block) in blocks.iter().enumerate() {
             match str_of(block, "type") {
                 "text" => {
@@ -434,12 +446,14 @@ impl ClaudeParser {
         let detail = record.get("toolUseResult");
         let id = str_of(result, "tool_use_id");
         self.todos.settled(id, detail);
+        let called = self.calls.get(id).and_then(|at| self.items.get(*at)?.at);
         if let Some(call) = call_mut(&self.calls, &mut self.items, id) {
             if tools::cut_short(record) {
                 tools::stopped(call);
             } else {
                 tools::finished(call, result, detail);
             }
+            ran::ended(call, called, timestamp_millis(record));
             if let Some(name) = detail
                 .filter(|detail| tools::teammate_started(detail))
                 .map(|detail| str_of(detail, "name"))
@@ -554,6 +568,15 @@ impl ClaudeParser {
     }
 }
 
+/// The entry the `n`th part of a reply is.
+pub(crate) fn block_id(record: &Value, n: usize) -> String {
+    let uuid = str_of(record, "uuid");
+    match n {
+        0 => uuid.to_string(),
+        _ => format!("{uuid}:{n}"),
+    }
+}
+
 pub(crate) fn opens_turn(item: &Item) -> bool {
     matches!(
         item.body,
@@ -591,8 +614,10 @@ fn matters(line: &str) -> bool {
         || line.contains("\"local_command\"")
         || line.contains("\"informational\"")
         || line.contains("\"planFilePath\"")
+        || line.contains("\"type\":\"call-started\"")
 }
 
+const CALL_STARTED: &str = "call-started";
 const UNKNOWN_COMMAND: &str = "Unknown command: ";
 const UNKNOWN_ARGS: &str = "Args from unknown skill: ";
 const LIMIT_RESET: [&str; 2] = ["Usage limit reset", "Usage limit available again"];

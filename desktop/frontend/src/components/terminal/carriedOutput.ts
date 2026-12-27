@@ -1,10 +1,11 @@
 import type { Terminal } from "@xterm/xterm";
 import type { SerializeAddon } from "@xterm/addon-serialize";
 
-// What a dropped SSH terminal had on screen, for the terminal that takes over its
-// tab: the replacement is a new pty with a new id, so it starts on a blank screen.
+// What a terminal had on screen, for the blank screen that takes over from it: a
+// dropped SSH terminal's replacement, a new pty with a new id, or the tab a quick
+// terminal is kept as, in another window.
 
-interface CarriedOutput {
+export interface CarriedOutput {
   data: string;
   cols: number;
   rows: number;
@@ -12,10 +13,12 @@ interface CarriedOutput {
 
 const carried = new Map<string, CarriedOutput>();
 
-export function carryOutput(
-  toId: string,
-  from: { term: Terminal; serialize: SerializeAddon | null },
-): void {
+interface Screen {
+  term: Terminal;
+  serialize: SerializeAddon | null;
+}
+
+export function carryOutput(toId: string, from: Screen): void {
   const data = from.serialize?.serialize({ excludeModes: true, excludeAltBuffer: true });
   if (!data) return;
   const midLine = from.term.buffer.normal.cursorX > 0;
@@ -24,6 +27,16 @@ export function carryOutput(
     cols: from.term.cols,
     rows: from.term.rows,
   });
+}
+
+/** The screen of a terminal that goes on running, modes and cursor included. */
+export function outputOf({ term, serialize }: Screen): CarriedOutput | undefined {
+  const data = serialize?.serialize();
+  return data ? { data, cols: term.cols, rows: term.rows } : undefined;
+}
+
+export function takeOutput(id: string, output: CarriedOutput): void {
+  carried.set(id, output);
 }
 
 /** At the size it was drawn at, so its wrapped lines rewrap once the pane is fitted. */

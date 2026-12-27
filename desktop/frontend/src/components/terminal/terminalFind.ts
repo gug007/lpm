@@ -16,6 +16,8 @@ export interface FindOptions {
 export interface FindResults {
   index: number;
   count: number;
+  /** There are more than were counted. */
+  capped?: boolean;
 }
 
 export type FindOutcome = "found" | "none" | "invalid";
@@ -90,9 +92,9 @@ export function watchFindResults(
   return () => subscription.dispose();
 }
 
-export function findResultsLabel({ index, count }: FindResults): string {
+export function findResultsLabel({ index, count, capped = count >= FIND_RESULT_LIMIT }: FindResults): string {
   if (count === 0) return "No matches";
-  const total = count >= FIND_RESULT_LIMIT ? `${FIND_RESULT_LIMIT}+` : String(count);
+  const total = capped ? `${count}+` : String(count);
   if (index >= 0) return `${index + 1} of ${total}`;
   return `${total} ${count === 1 ? "match" : "matches"}`;
 }

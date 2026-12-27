@@ -3,10 +3,14 @@ package cx.lpm.mobile.feature.git.branch
 import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitState
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
+import cx.lpm.mobile.core.model.workingAgentNames
 import cx.lpm.mobile.core.navigation.GitBranchKey
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -35,7 +39,13 @@ data class GitBranchUiState(
     val loading: Boolean = false,
     val creating: Boolean = false,
     /** A switch went through: the sheet closes. */
-    val switched: Boolean = false
+    val switched: Boolean = false,
+    /** The pull request made from each branch that has one. */
+    val pulls: Map<String, GitBranchPull> = emptyMap(),
+    /** The agents a switch would change the files under. */
+    val working: List<String> = emptyList(),
+    /** The Mac names a new branch's issue ("From Issue…"). */
+    val canBranchFromIssue: Boolean = false
 ) {
     val local: List<GitBranch> get() = branches.orEmpty().filterNot { it.isRemote }
     val remote: List<GitBranch> get() = branches.orEmpty().filter { it.isRemote }
@@ -59,13 +69,17 @@ class GitBranchViewModel @AssistedInject constructor(
     }
 
     private val project = key.project
-    private val git: GitStore? = sessions[key.session]?.store()
+    private val session = sessions[key.session]
+    private val git: GitStore? = session?.store()
     private val switched = MutableStateFlow(false)
 
     val uiState: StateFlow<GitBranchUiState> = combine(
         git?.state ?: flowOf(GitState()),
-        switched
-    ) { g, done ->
+        switched,
+        session?.store<ProjectsStore>()?.state
+            ?.map { it.project(project)?.workingAgentNames.orEmpty() }
+            ?.distinctUntilChanged() ?: flowOf(emptyList())
+    ) { g, done, working ->
         GitBranchUiState(
             branches = g.branches[project],
             current = g.currentBranch[project] ?: g.snapshots[project]?.branch.orEmpty(),
@@ -73,7 +87,10 @@ class GitBranchViewModel @AssistedInject constructor(
             checkingOut = g.checkingOut[project],
             loading = project in g.branchesLoading,
             creating = project in g.creatingBranch,
-            switched = done
+            switched = done,
+            pulls = g.branchPulls[project].orEmpty(),
+            working = working,
+            canBranchFromIssue = session?.store<GitExtrasStore>()?.canBranchFromIssue == true
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GitBranchUiState())
 
@@ -95,8 +112,9 @@ class GitBranchViewModel @AssistedInject constructor(
         git?.checkout(project, branch.name, branch.remote)
     }
 
-    fun createBranch(name: String) {
-        git?.createBranch(project, name)
+    /** [issue] is the one the branch is for, which its pull request then closes. */
+    fun createBranch(name: String, issue: Int? = null) {
+        git?.createBranch(project, name, issue)
     }
 
     fun dismissError() {

@@ -3,7 +3,8 @@ import SwiftUI
 /// What a tool call was given or returned, under its line: words, code or output,
 /// or a diff, under the file it's of when that's `file`. A long one stops at
 /// `foldedLines`, fading out, and opens full screen; with `tail`, a command's
-/// output, it shows its last lines instead, where it says how it went.
+/// output, it shows its last lines instead, where it says how it went. One that's cut
+/// says how much is missing, and `rest` reads it.
 struct ConversationPartView: View {
     let part: ConversationPart
     /// The file's extension, for the full screen diff's syntax colours.
@@ -11,7 +12,7 @@ struct ConversationPartView: View {
     /// An edit's file, heading its change with its name and the way to it.
     var file: ConversationDiffFile?
     var onOpenPath: (String) -> Void = { _ in }
-    private let lines: [String]
+    var rest: ConversationPartRest?
     @Environment(\.colorScheme) private var scheme
     /// The diff parsed for the full screen, with the text it's of.
     @State private var parsed: (text: String, diff: ParsedDiff)?
@@ -24,23 +25,26 @@ struct ConversationPartView: View {
 
     /// How many lines of `part` it leaves out until they're asked for.
     static func foldedAway(_ part: ConversationPart) -> Int {
-        part.style == .markdown ? 0 : max(0, part.text.components(separatedBy: "\n").count - fold)
+        part.style == .markdown ? 0 : max(0, part.lines.count - fold)
     }
 
     init(part: ConversationPart, ext: String = "", fold: Int = Self.fold, tail: Bool = false,
-         file: ConversationDiffFile? = nil, onOpenPath: @escaping (String) -> Void = { _ in }) {
+         file: ConversationDiffFile? = nil, rest: ConversationPartRest? = nil,
+         onOpenPath: @escaping (String) -> Void = { _ in }) {
         self.part = part
+        self.rest = rest
         self.ext = ext
         self.file = file
         self.onOpenPath = onOpenPath
         foldedLines = fold
         self.tail = tail
-        lines = part.text.components(separatedBy: "\n")
     }
 
+    private var held: String { part.held }
+    private var lines: [String] { part.lines }
     private var folds: Bool { part.style != .markdown && lines.count > foldedLines }
     private var shown: String {
-        guard folds else { return part.text }
+        guard folds else { return held }
         return (tail ? lines.suffix(foldedLines) : lines.prefix(foldedLines)).joined(separator: "\n")
     }
 
@@ -53,35 +57,55 @@ struct ConversationPartView: View {
                         .foregroundStyle(.secondary)
                     Spacer(minLength: 8)
                     if part.style != .markdown {
-                        CopyIconButton(text: part.text, label: "Copy \(part.label)",
-                                       size: CGSize(width: 28, height: 28), font: .caption)
-                            .padding(.vertical, -6)
+                        HStack(spacing: 0) {
+                            if file == nil, part.offersWrap { CodeWrapButton() }
+                            ConversationPartCopy(part: part, read: rest?.read)
+                        }
+                        .padding(.vertical, -6)
                     }
                 }
             }
+            if part.earlier > 0 { cut }
             if folds, tail { showAll }
             if part.style == .markdown {
-                MarkdownText(part.text)
+                MarkdownText(held)
             } else {
                 box
             }
             if folds, !tail { showAll }
+            if part.earlier == 0 { cut }
         }
         // Parsed only for the full screen it feeds, once that opens.
-        .task(id: full && part.style == .diff ? part.text : nil) {
-            guard full, part.style == .diff, parsed?.text != part.text else { return }
-            let text = part.text
+        .task(id: full && part.style == .diff ? held : nil) {
+            guard full, part.style == .diff, parsed?.text != held else { return }
+            let text = held
             let diff = await ParsedDiff.load(text, ext: ext)
             parsed = (text, diff)
         }
         .sheet(isPresented: $full) {
-            ConversationOutputSheet(part: part, lines: lines, diff: diff, tail: tail)
+            ConversationOutputSheet(part: part, lines: lines, diff: diff, tail: tail, rest: rest)
         }
+    }
+
+    @ViewBuilder
+    private var cut: some View {
+        if let missing = part.missing {
+            ConversationPartCut(missing: missing, load: rest?.show) {
+                if part.style != .markdown { full = true }
+            }
+        }
+    }
+
+    /// What's asked for is only the lines the phone has, when it's cut.
+    private var showAllWords: String {
+        guard part.isCut else { return "Show All \(lines.count) Lines" }
+        let hidden = lines.count - foldedLines
+        return "Show \(hidden) \(tail ? "Earlier" : "More") \(hidden == 1 ? "Line" : "Lines")"
     }
 
     private var showAll: some View {
         Button { full = true } label: {
-            Label("Show All \(lines.count) Lines", systemImage: "arrow.up.left.and.arrow.down.right")
+            Label(showAllWords, systemImage: "arrow.up.left.and.arrow.down.right")
         }
         .font(.footnote.weight(.semibold))
         .foregroundStyle(.secondary)
@@ -89,14 +113,14 @@ struct ConversationPartView: View {
     }
 
     private var diff: ParsedDiff? {
-        guard let parsed, parsed.text == part.text, !parsed.diff.blocks.isEmpty else { return nil }
+        guard let parsed, parsed.text == held, !parsed.diff.blocks.isEmpty else { return nil }
         return parsed.diff
     }
 
     private var box: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let file {
-                ConversationDiffHeader(file: file, onOpenPath: onOpenPath)
+                ConversationDiffHeader(file: file, wraps: part.offersWrap, onOpenPath: onOpenPath)
                 ConversationHairline()
             }
             if part.style == .diff {

@@ -198,6 +198,7 @@ private fun Rows(
         onHold = { scope.launch { follow.held() } }
     )
     ConversationReveals(reveal, viewed, follow, ::listIndexOf)
+    ConversationReplyLands(viewed, follow, ::listIndexOf)
     // Room taken by the keyboard or a question, or given back, keeps the end in view.
     LaunchedEffect(follow) {
         snapshotFlow { list.layoutInfo.viewportSize }.drop(1).collect {
@@ -331,7 +332,9 @@ private fun Rows(
                         actions.onDismissSending(prompt.id)
                     },
                     onShowTerminal = actions.onShowTerminal,
-                    onDismiss = { actions.onDismissSending(prompt.id) }
+                    onDismiss = { actions.onDismissSending(prompt.id) },
+                    onTakeBack = actions.onTakeBack?.let { take -> { take(prompt) } },
+                    takingBack = actions.takingBack()
                 )
             }
             if (state.marksReadAlone) {
@@ -342,7 +345,13 @@ private fun Rows(
                 }
             }
             state.plan?.let { todos ->
-                item(key = "plan") { ConversationPlanCard(todos, Modifier.readable()) }
+                item(key = "plan") {
+                    ConversationPlanCard(
+                        todos,
+                        Modifier.readable(),
+                        turn = state.liveTurn.orEmpty()
+                    )
+                }
             }
             val rows = viewed.drawn
             itemsIndexed(

@@ -5,7 +5,8 @@ import Foundation
 /// an answer written in its text box (`"input"`). The storefront Claude tab ends
 /// its sample run asking whether to update the cart badge; answered here, it
 /// replies in the terminal as it does to a typed prompt, or on a yes asks its
-/// form of questions about the badge first.
+/// form of questions about the badge first. An agent that needs a yes to go on asks
+/// as DemoApprovals.swift has it.
 extension DemoServer {
     private static let dialogTerminal = "demo-storefront-claude"
 
@@ -59,6 +60,10 @@ extension DemoServer {
                 self.endDemoForm(terminal, outcome)
                 return reply
             }
+            if let approval = self.world.approvals[terminal] {
+                self.demoApprove(terminal, approval, option: option)
+                return reply
+            }
             self.world.answeredDialogs.insert(terminal)
             let typed = shown.dialog?.options.first { $0.key == option }?.typed ?? false
             if option == "1" {
@@ -85,6 +90,11 @@ extension DemoServer {
         pushAfter(0.3) { [weak self] in
             guard let self else { return nil }
             guard reply["ok"] as? Bool == true else { return reply }
+            if let approval = self.world.approvals[terminal] {
+                self.demoApprove(terminal, approval, option: o["option"] as? String ?? "", said: text,
+                                 approve: o["approve"] as? Bool ?? false)
+                return reply
+            }
             self.world.answeredDialogs.insert(terminal)
             self.claudeRespond(terminal, said: "Got it — I'll update the cart badge your way: \(text)")
             return reply
@@ -163,7 +173,9 @@ extension DemoServer {
     }
 
     private func demoDialog(terminal: String, key: String) -> AgentDialog? {
-        guard terminal == Self.dialogTerminal, key.hasPrefix("claude_code_") else { return nil }
+        guard key.hasPrefix("claude_code_") else { return nil }
+        if let approval = world.approvals[terminal] { return Self.approvalDialog(approval) }
+        guard terminal == Self.dialogTerminal else { return nil }
         if let form = world.askForms[terminal] { return form.dialog }
         return world.answeredDialogs.contains(terminal) ? nil : Self.cartBadge
     }
@@ -189,6 +201,7 @@ extension DemoServer {
         }
         if let preview = dialog.preview { o["preview"] = preview }
         if let note = dialog.note { o["note"] = note }
+        if let place = dialog.place { o["place"] = place }
         return o
     }
 }

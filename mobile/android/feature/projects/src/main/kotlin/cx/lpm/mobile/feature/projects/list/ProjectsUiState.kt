@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.projects.listedAgentRows
 import cx.lpm.mobile.core.data.projects.pinnedProjects
 import cx.lpm.mobile.core.data.projects.sidebarItems
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.AgentTabFacts
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
@@ -25,10 +26,12 @@ import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.core.model.foldSeenAgents
 import cx.lpm.mobile.core.model.projectAgentList
 import cx.lpm.mobile.core.model.projectAgentRows
+import cx.lpm.mobile.core.model.withTabFacts
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
 import java.time.Instant
@@ -156,7 +159,11 @@ sealed interface ProjectsListRow {
          * The question each waiting agent asks, once the Mac has read one, by status key;
          * null when the live Mac doesn't read waiting agents' dialogs.
          */
-        val asks: Map<String, AgentAsk>? = null
+        val asks: Map<String, AgentAsk>? = null,
+        /** The project's tabs, once the live Mac has listed them. */
+        val tabs: List<TerminalInfo> = emptyList(),
+        /** What stands under each stopped agent, by status key. */
+        val problems: Map<String, AgentProblem> = emptyMap()
     ) : ProjectsListRow {
         override val key: String get() = (if (pinLink) "pin:" else "p:") + project.name
 
@@ -173,7 +180,7 @@ sealed interface ProjectsListRow {
         val count: Int,
         val expanded: Boolean,
         /** The agents its members hold while it is shut, for the list's end lines. */
-        val foldedAgents: List<AgentState> = emptyList(),
+        val foldedAgents: List<EdgeTone> = emptyList(),
         override val waiting: List<ProjectAsk> = emptyList()
     ) : ProjectsListRow {
         override val key: String get() = "g:" + folder.id
@@ -192,7 +199,7 @@ sealed interface ProjectsListRow {
         val canOpen: Boolean,
         val expanded: Boolean,
         /** The agents its projects hold while it is shut, for the list's end lines. */
-        val foldedAgents: List<AgentState> = emptyList(),
+        val foldedAgents: List<EdgeTone> = emptyList(),
         override val waiting: List<ProjectAsk> = emptyList(),
         /** Why it isn't answering, or only slowly; takes [detail]'s place. */
         val trouble: MachineTroubleEntry? = null,
@@ -273,6 +280,10 @@ sealed interface MachineDetail {
 /** What the list rows are built from besides the projects themselves. */
 data class RowInputs(
     val terminalTitles: Map<String, Map<String, String>> = emptyMap(),
+    /** Each project's tabs, and what they say of the agents on them. */
+    val tabs: Map<String, List<TerminalInfo>> = emptyMap(),
+    val tabFacts: Map<String, AgentTabFacts> = emptyMap(),
+    val problems: ProblemInputs = ProblemInputs(),
     val queued: List<QueuedAction> = emptyList(),
     val stale: Boolean = false,
     /**
@@ -334,8 +345,11 @@ fun ProjectsState.listRows(inputs: RowInputs): List<ProjectsListRow> {
 }
 
 /** The agents a shut folder or machine speaks for at the ends of the list. */
-internal fun List<SidebarRow>.foldedAgents(inputs: RowInputs): List<AgentState> = flatMap { row ->
-    projectAgentRows(row.project, inputs.now, emptyMap()).flatMap { it.edgeStates }
+internal fun List<SidebarRow>.foldedAgents(inputs: RowInputs): List<EdgeTone> = flatMap { row ->
+    val limits = inputs.tabFacts[row.project.name]?.limits.orEmpty()
+    projectAgentRows(row.project, inputs.now, emptyMap())
+        .withTabFacts(emptyList(), AgentTabFacts(limits = limits))
+        .flatMap { it.edgeStates }
 }
 
 /** This folder's rows with its [members] under it, or shut, standing for those waiting in them. */
@@ -360,7 +374,9 @@ private fun ProjectsState.projectEntry(
     val name = row.project.name
     val titles = inputs.terminalTitles[name].orEmpty()
     val expanded = inputs.expanded["s:$name"] == true
-    val listed = listedAgentRows(row.project, inputs.now, titles, inputs.archivable)
+    val tabs = inputs.tabs[name].orEmpty()
+    val facts = inputs.tabFacts[name] ?: AgentTabFacts.None
+    val listed = listedAgentRows(row.project, inputs.now, titles, inputs.archivable, facts)
     val agents = if (inputs.archivable) {
         foldSeenAgents(listed, seenAgentsShown, expanded)
     } else {
@@ -380,7 +396,9 @@ private fun ProjectsState.projectEntry(
         keepsFinished = inputs.archivable && keepFinishedAgents,
         finishesPaused = inputs.finishesPaused,
         pinned = if (inputs.canPin) name in pins else null,
-        asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput) }
+        asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput) },
+        tabs = tabs,
+        problems = agents.rows.problems(tabs, inputs.problems)
     )
 }
 

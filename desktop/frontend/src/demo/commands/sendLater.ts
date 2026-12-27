@@ -97,6 +97,7 @@ export const sendLaterCommands: CommandMap = {
     item.state = "due";
     item.force = true;
     item.paused = false;
+    item.editing = false;
     arm(item);
     changed();
     return null;
@@ -112,6 +113,22 @@ export const sendLaterCommands: CommandMap = {
     return null;
   },
   send_later_remove: (args) => take(args.id),
+  send_later_edit: (args) => {
+    if (args.editing) find(args.id);
+    const item = items.find((found) => found.id === args.id);
+    if (item) item.editing = args.editing === true;
+    changed();
+    return null;
+  },
+  send_later_save: (args) => {
+    if (!str(args.text).trim()) throw new Error("There's nothing to send.");
+    const item = find(args.id);
+    item.text = str(args.text);
+    item.images = (args.images ?? {}) as Record<string, string>;
+    item.editing = false;
+    changed();
+    return structuredClone(item);
+  },
   send_later_pause_queue: (args) => {
     for (const item of queuedIn(items, str(args.historyKey))) item.paused = !item.force;
     changed();

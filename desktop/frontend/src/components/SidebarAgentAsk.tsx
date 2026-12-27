@@ -1,8 +1,11 @@
 import { useAgentDialog } from "../agentDialogScreen";
 import { useAgentAnswer } from "../hooks/useAgentAnswer";
+import type { SidebarAgentRow } from "../sidebarAgents";
 import { SidebarAgentAskCard } from "./SidebarAgentAskCard";
 
 interface SidebarAgentAskProps {
+  projectName: string;
+  agent: Pick<SidebarAgentRow, "key" | "title" | "since">;
   terminalId: string;
   lead: string;
   onOpen: () => void;
@@ -11,18 +14,21 @@ interface SidebarAgentAskProps {
 /** Under a task waiting on the user: what its agent asks, read off its
  *  terminal, with the agent's own choices to answer from here — in a pick-many
  *  question, boxes to tick and the Submit that moves on. */
-export function SidebarAgentAsk({ terminalId, lead, onOpen }: SidebarAgentAskProps) {
+export function SidebarAgentAsk({ projectName, agent, terminalId, lead, onOpen }: SidebarAgentAskProps) {
   const dialog = useAgentDialog(terminalId);
-  const { answer, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen);
+  const { answer, write, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen);
 
   if (!dialog || dialog.mcpForm) return null;
   return (
     <SidebarAgentAskCard
+      projectName={projectName}
+      agent={{ ...agent, terminalId }}
       dialog={dialog}
       lead={lead}
       waiting={waiting}
       stuck={stuck}
       onPick={(option) => void answer(option)}
+      onWrite={(option, text) => void write(option, text)}
       onOpen={onOpen}
     />
   );

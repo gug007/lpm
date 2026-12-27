@@ -21,7 +21,12 @@ export function isPaneActionId(value: unknown): value is PaneActionId {
  *  distinct from one that was never touched. */
 export function normalizePaneToolbar(raw: unknown): PaneActionId[] | undefined {
   if (!Array.isArray(raw)) return undefined;
-  return PANE_ACTION_IDS.filter((id) => raw.includes(id));
+  return inPaneActionOrder(raw);
+}
+
+/** The known ids in `ids`, once each, in canonical order. */
+export function inPaneActionOrder(ids: readonly unknown[]): PaneActionId[] {
+  return PANE_ACTION_IDS.filter((id) => ids.includes(id));
 }
 
 /** The list with `id` moved onto the toolbar or back into the menu. */

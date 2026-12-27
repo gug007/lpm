@@ -32,8 +32,10 @@ extension AppModel {
     /// A project's agents as the projects list shows them: with its seen ones from a
     /// Mac that archives agents, less those an archive waiting on its undo hides.
     func listedAgentRows(_ project: Project, now: Int, tabTitles: [String: String]) -> [ProjectAgentRow] {
-        guard canArchiveAgents else { return projectAgentRows(project, now: now, tabTitles: tabTitles) }
-        return projectAgentList(project, now: now, tabTitles: tabTitles, hiding: archivingAgentKeys(project.name))
+        let rows = canArchiveAgents
+            ? projectAgentList(project, now: now, tabTitles: tabTitles, hiding: archivingAgentKeys(project.name))
+            : projectAgentRows(project, now: now, tabTitles: tabTitles)
+        return withTabFacts(rows, project)
     }
 
     /// The status keys of `project` an archive waiting on its undo hides.

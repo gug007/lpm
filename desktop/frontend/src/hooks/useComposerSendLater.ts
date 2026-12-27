@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "../notifications/toast";
 import { queueWhenDone, registerComposerHost, scheduleWithUndo, type InputPrompt } from "../sendLater/actions";
 import { choiceAt, DEFAULT_CHOICE, loadLastChoice, saveLastChoice, type LastChoice } from "../sendLater/lastChoice";
+import { keepChangesFresh } from "../sendLater/freshChanges";
 import { whenDoneCopy } from "../sendLater/status";
 import { shortWhenLabel } from "../sendLater/time";
 import { withRepeat } from "../sendLater/repeat";
@@ -17,6 +18,7 @@ export interface ComposerPrompt extends PromptTies {
 
 interface Options {
   projectName: string;
+  terminalId: string;
   historyKey: string;
   targetLabel: string;
   // The agent running in the terminal, empty for a plain shell.
@@ -53,6 +55,7 @@ function rememberedTimes(now: number): { lastUsedAt: number | null; suggestedAt:
 
 export function useComposerSendLater({
   projectName,
+  terminalId,
   historyKey,
   targetLabel,
   agent,
@@ -132,14 +135,15 @@ export function useComposerSendLater({
       const prompt = readPrompt();
       if (!prompt || !claim(prompt.id)) return false;
       try {
-        const { text, images, todoId, draftId } = prompt;
+        const { images, todoId, draftId } = prompt;
+        const text = keepChangesFresh(prompt.text, terminalId);
         const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images, todoId, draftId };
         return await put(input, () => retire(prompt.id), prompt.edited);
       } finally {
         release(prompt.id);
       }
     },
-    [readPrompt, claim, release, retire, projectName, historyKey, targetLabel, agent],
+    [readPrompt, claim, release, retire, projectName, terminalId, historyKey, targetLabel, agent],
   );
 
   const pick = useCallback(

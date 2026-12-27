@@ -132,6 +132,14 @@ private fun DemoServer.demoAgentTab(
             "$TEXT_DOT $reply\r\n\r\n"
         demoConversationPrompt(id, task)
         demoConversationText(id, reply)
+        if (agent == "claude" && mode == "plan" && videoReply(task) == null) {
+            demoSetAgentStatus(
+                project,
+                listOf(statusEntry(id, "Running", 10)),
+                keepingOthers = true
+            )
+            demoPutUpPlan(id, task, after = 3.0)
+        }
     }
     buffer += "$BOLD>$RESET "
     val term = agentTab(id, label, project, agent, buffer)

@@ -274,10 +274,7 @@ private fun DemoServer.demoCommitAll(project: String): String? {
 }
 
 private fun DemoServer.demoPushed(project: String) {
-    val repo = world.git[project] ?: return
-    repo.ahead = 0
-    repo.hasUpstream = true
-    repo.aheadByBranch += repo.branch to 0
+    world.git[project]?.markPushed()
 }
 
 private fun DemoServer.demoCreateBranch(project: String, name: String) {

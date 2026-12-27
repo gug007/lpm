@@ -23,6 +23,7 @@ internal fun DemoServer.demoStopTurn(id: String) {
         it.queuedSubmit = false
     }
     world.askForms = world.askForms - id
+    world.approvals -= id
     world.answeredDialogs = world.answeredDialogs + id
     emit(id, "\r\n  $DIM⎿  Interrupted by user$RESET\r\n\r\n$BOLD>$RESET ")
     demoSetAgentStatus(project = project, entries = listOf(statusEntry(id, "Waiting", 30)))

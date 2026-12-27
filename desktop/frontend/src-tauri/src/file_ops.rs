@@ -41,6 +41,79 @@ fn entry_path(root: &Path, rel: &str) -> Result<(PathBuf, String), String> {
     Ok((parent.join(name), name.to_string()))
 }
 
+/// Where a new or moved entry goes.
+struct Place {
+    path: PathBuf,
+    name: String,
+    /// The folders on the way that aren't there yet, the outermost first.
+    new_dirs: Vec<PathBuf>,
+}
+
+fn new_place(root: &Path, rel: &str) -> Result<Place, String> {
+    let rel = checked_rel(rel)?;
+    let mut there = rel.rsplit_once('/').map_or("", |(dir, _)| dir);
+    let mut missing = Vec::new();
+    while !there.is_empty()
+        && std::fs::symlink_metadata(root.join(there))
+            .is_err_and(|e| e.kind() == ErrorKind::NotFound)
+    {
+        let (above, name) = there.rsplit_once('/').unwrap_or(("", there));
+        checked_name(name)?;
+        missing.push(name);
+        there = above;
+    }
+    // The part that exists goes through the same checks as any other entry.
+    let Some(first) = missing.pop() else {
+        let (path, name) = entry_path(root, &rel)?;
+        checked_name(&name)?;
+        return Ok(Place {
+            path,
+            name,
+            new_dirs: Vec::new(),
+        });
+    };
+    if rel.split('/').any(|part| HIDDEN_DIRS.contains(&part)) {
+        return Err(format!(
+            "{rel} is part of version control and stays as it is"
+        ));
+    }
+    let top = if there.is_empty() {
+        first.to_string()
+    } else {
+        format!("{there}/{first}")
+    };
+    let mut dir = entry_path(root, &top)?.0;
+    let mut new_dirs = vec![dir.clone()];
+    for part in missing.into_iter().rev() {
+        dir = dir.join(part);
+        new_dirs.push(dir.clone());
+    }
+    let name = rel.rsplit('/').next().unwrap_or(&rel).to_string();
+    checked_name(&name)?;
+    Ok(Place {
+        path: dir.join(&name),
+        name,
+        new_dirs,
+    })
+}
+
+/// Makes the folders `place` needs, then does `act`. If either fails, the
+/// folders just made go again.
+fn with_folders<T>(place: &Place, act: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
+    let mut made = Vec::new();
+    let done = place
+        .new_dirs
+        .iter()
+        .try_for_each(|dir| std::fs::create_dir(dir).map(|()| made.push(dir)))
+        .and_then(|()| act());
+    if done.is_err() {
+        for dir in made.into_iter().rev() {
+            let _ = std::fs::remove_dir(dir);
+        }
+    }
+    done
+}
+
 fn checked_name(name: &str) -> Result<(), String> {
     if name.trim().is_empty() {
         return Err("Enter a name".into());
@@ -116,45 +189,48 @@ fn taken(target: &Path, source: &Path) -> bool {
         .unwrap_or(true)
 }
 
-/// A new empty file, or folder, at `rel`. Whatever is already there stays.
+/// A new empty file, or folder, at `rel`, with the folders it needs. Whatever
+/// is already there stays.
 #[tauri::command(async)]
 pub fn create_project_entry(root: String, rel: String, is_dir: bool) -> Result<(), String> {
     let base = canonical_root(&root)?;
-    let (path, name) = entry_path(&base, &rel)?;
-    checked_name(&name)?;
-    let made = if is_dir {
-        std::fs::create_dir(&path)
-    } else {
-        std::fs::OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&path)
-            .map(drop)
-    };
-    made.map_err(|e| io_message(&name, e))?;
+    let place = new_place(&base, &rel)?;
+    with_folders(&place, || {
+        if is_dir {
+            std::fs::create_dir(&place.path)
+        } else {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(&place.path)
+                .map(drop)
+        }
+    })
+    .map_err(|e| io_message(&place.name, e))?;
     crate::gitmoved::announce(&root);
     Ok(())
 }
 
-/// Rename `from` to `to`, or move it to another folder of the project. An
-/// entry already at `to` is never replaced.
+/// Rename `from` to `to`, or move it to another folder of the project, made if
+/// it isn't there. An entry already at `to` is never replaced.
 #[tauri::command(async)]
 pub fn rename_project_entry(root: String, from: String, to: String) -> Result<(), String> {
     let base = canonical_root(&root)?;
     let (source, old) = entry_path(&base, &from)?;
-    let (target, new) = entry_path(&base, &to)?;
-    checked_name(&new)?;
+    let place = new_place(&base, &to)?;
+    let (target, new) = (&place.path, &place.name);
     std::fs::symlink_metadata(&source).map_err(|_| format!("{old} no longer exists"))?;
-    if source == target {
+    if source == *target {
         return Ok(());
     }
     if target.starts_with(&source) {
         return Err(format!("Can't move {old} into itself"));
     }
-    if taken(&target, &source) {
+    if taken(target, &source) {
         return Err(format!("{new} already exists"));
     }
-    std::fs::rename(&source, &target).map_err(|e| format!("Couldn't rename {old}: {e}"))?;
+    with_folders(&place, || std::fs::rename(&source, target))
+        .map_err(|e| format!("Couldn't rename {old}: {e}"))?;
     crate::gitmoved::announce(&root);
     Ok(())
 }
@@ -172,113 +248,5 @@ pub fn trash_project_entry(root: String, rel: String) -> Result<(), String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn project() -> (tempfile::TempDir, String) {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().to_string_lossy().into_owned();
-        (dir, root)
-    }
-
-    #[test]
-    fn creates_files_and_folders_without_replacing_anything() {
-        let (dir, root) = project();
-        create_project_entry(root.clone(), "src".into(), true).unwrap();
-        create_project_entry(root.clone(), "src/main.rs".into(), false).unwrap();
-        assert!(dir.path().join("src").is_dir());
-        std::fs::write(dir.path().join("src/main.rs"), "fn main() {}").unwrap();
-        let again = create_project_entry(root.clone(), "src/main.rs".into(), false);
-        assert_eq!(again.unwrap_err(), "main.rs already exists");
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("src/main.rs")).unwrap(),
-            "fn main() {}"
-        );
-        assert!(create_project_entry(root.clone(), "src".into(), true).is_err());
-        assert!(create_project_entry(root, "missing/a.txt".into(), false).is_err());
-    }
-
-    #[test]
-    fn refuses_paths_that_leave_the_project() {
-        let (_dir, root) = project();
-        for rel in ["", "../x", "src/../../x", "/etc/x", ".git/config", "a/.git"] {
-            assert!(
-                create_project_entry(root.clone(), rel.into(), false).is_err(),
-                "{rel} was allowed"
-            );
-            assert!(trash_project_entry(root.clone(), rel.into()).is_err());
-        }
-        assert!(create_project_entry(String::new(), "a".into(), false).is_err());
-    }
-
-    #[cfg(unix)]
-    #[test]
-    fn refuses_a_symlinked_folder_that_points_outside() {
-        let (dir, root) = project();
-        let outside = tempfile::tempdir().unwrap();
-        std::os::unix::fs::symlink(outside.path(), dir.path().join("out")).unwrap();
-        let err = create_project_entry(root.clone(), "out/x.txt".into(), false).unwrap_err();
-        assert!(err.contains("outside the project"), "{err}");
-        assert!(!outside.path().join("x.txt").exists());
-        std::fs::write(dir.path().join("a.txt"), "").unwrap();
-        assert!(rename_project_entry(root.clone(), "a.txt".into(), "out/a.txt".into()).is_err());
-        assert!(trash_project_entry(root, "out/anything".into()).is_err());
-    }
-
-    #[test]
-    fn renames_and_moves_without_clobbering() {
-        let (dir, root) = project();
-        std::fs::create_dir(dir.path().join("src")).unwrap();
-        std::fs::write(dir.path().join("a.txt"), "a").unwrap();
-        std::fs::write(dir.path().join("b.txt"), "b").unwrap();
-        let err = rename_project_entry(root.clone(), "a.txt".into(), "b.txt".into()).unwrap_err();
-        assert_eq!(err, "b.txt already exists");
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("b.txt")).unwrap(),
-            "b"
-        );
-        rename_project_entry(root.clone(), "a.txt".into(), "src/c.txt".into()).unwrap();
-        assert_eq!(
-            std::fs::read_to_string(dir.path().join("src/c.txt")).unwrap(),
-            "a"
-        );
-        assert!(rename_project_entry(root.clone(), "src".into(), "src/inner".into()).is_err());
-        assert!(rename_project_entry(root.clone(), "gone.txt".into(), "x.txt".into()).is_err());
-        assert!(rename_project_entry(root, "b.txt".into(), "../b.txt".into()).is_err());
-    }
-
-    #[test]
-    fn a_new_spelling_of_the_same_name_is_a_rename() {
-        let (dir, root) = project();
-        std::fs::write(dir.path().join("readme.md"), "r").unwrap();
-        rename_project_entry(root, "readme.md".into(), "README.md".into()).unwrap();
-        let names: Vec<String> = std::fs::read_dir(dir.path())
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        assert_eq!(names, vec!["README.md".to_string()]);
-    }
-
-    #[test]
-    fn names_are_one_segment_the_disk_takes() {
-        assert!(checked_name("main.rs").is_ok());
-        assert!(checked_name(".env").is_ok());
-        for bad in ["", "  ", ".", "..", "a\\b", "a/b", "tab\there"] {
-            assert!(checked_name(bad).is_err(), "{bad:?} was allowed");
-        }
-        assert!(windows_name_problem("notes.md").is_none());
-        assert!(windows_name_problem("COM10").is_none());
-        for bad in [
-            "a:b",
-            "what?",
-            "trailing.",
-            "trailing ",
-            "CON",
-            "nul.txt",
-            "com1",
-            "LPT9.log",
-        ] {
-            assert!(windows_name_problem(bad).is_some(), "{bad:?} was allowed");
-        }
-    }
-}
+#[path = "file_ops_tests.rs"]
+mod tests;

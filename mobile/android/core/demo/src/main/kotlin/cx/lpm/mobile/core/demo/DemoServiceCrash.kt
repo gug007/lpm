@@ -67,7 +67,9 @@ private fun DemoServer.comeBack(project: String, service: String, crashed: DemoW
     }
 }
 
-internal fun DemoServer.registerStopRestarting() {
+internal fun DemoServer.registerServiceRestarts() {
+    register("restartService") { o -> settleService("restartService", o, running = true) }
+    register("stopService") { o -> settleService("stopService", o, running = false) }
     register("stopRestarting") { o ->
         val name = o.string("name") ?: return@register
         val service = o.string("service") ?: return@register
@@ -75,6 +77,25 @@ internal fun DemoServer.registerStopRestarting() {
         s.restartAt = null
         pushAfter(0.1, mapOf("t" to "stopRestarting", "ok" to true))
         pushAfter(0.2, mapOf("t" to "projects-changed"))
+    }
+}
+
+/** Starts [o]'s service again, or leaves it down, whatever it was doing. */
+private fun DemoServer.settleService(verb: String, o: Dict, running: Boolean) {
+    val name = o.string("name") ?: return
+    val service = o.string("service") ?: return
+    demoService(name, service) ?: return
+    pushAfter(0.8, mapOf("t" to verb, "ok" to true))
+    pushAfter(0.9) {
+        val s = demoService(name, service) ?: return@pushAfter null
+        if (running) {
+            s.start()
+            crashSoon(name, service)
+        } else {
+            s.stop()
+        }
+        world.project(name)?.let { p -> p.running = p.services.any { it.running } }
+        mapOf("t" to "projects-changed")
     }
 }
 

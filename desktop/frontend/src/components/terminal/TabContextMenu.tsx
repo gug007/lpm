@@ -9,6 +9,7 @@ import { chordLabel } from "../../keys";
 import { miniViewChordLabel } from "../../miniViewChord";
 import { SplitDownIcon, SplitRightIcon } from "./icons";
 import type { PaneEdge } from "../../paneMoves";
+import type { CloseReach } from "../../paneTree";
 
 interface TabContextMenuProps {
   x: number;
@@ -16,7 +17,9 @@ interface TabContextMenuProps {
   pinned: boolean;
   canFork: boolean;
   canForkCopy: boolean;
-  canCloseOthers: boolean;
+  // How many unpinned tabs there are besides this one, and to its right.
+  others: number;
+  toTheRight: number;
   canRestoreSessionTitle: boolean;
   canShare: boolean;
   onShare: () => void;
@@ -52,7 +55,7 @@ interface TabContextMenuProps {
   // Set on a tab waiting for its agent before it closes: takes that back.
   onKeepOpen?: () => void;
   onCloseTab: () => void;
-  onCloseOthers: () => void;
+  onCloseAround: (reach: CloseReach) => void;
   onClose: () => void;
 }
 
@@ -62,7 +65,8 @@ export function TabContextMenu({
   pinned,
   canFork,
   canForkCopy,
-  canCloseOthers,
+  others,
+  toTheRight,
   canRestoreSessionTitle,
   canShare,
   onShare,
@@ -85,7 +89,7 @@ export function TabContextMenu({
   miniViewKept = false,
   onKeepOpen,
   onCloseTab,
-  onCloseOthers,
+  onCloseAround,
   onClose,
 }: TabContextMenuProps) {
   const close = (fn: () => void) => () => {
@@ -201,12 +205,22 @@ export function TabContextMenu({
         onClick={close(onCloseTab)}
       />
       <ContextMenuItem
-        label="Close Other Tabs"
+        label="Close tabs to the right"
         icon={<XIcon />}
+        shortcut={toTheRight ? String(toTheRight) : undefined}
         destructive
-        disabled={!canCloseOthers}
-        title={canCloseOthers ? undefined : "No other unpinned tabs"}
-        onClick={close(onCloseOthers)}
+        disabled={toTheRight === 0}
+        title={toTheRight ? undefined : "No unpinned tabs to the right"}
+        onClick={close(() => onCloseAround("right"))}
+      />
+      <ContextMenuItem
+        label="Close other tabs"
+        icon={<XIcon />}
+        shortcut={others ? String(others) : undefined}
+        destructive
+        disabled={others === 0}
+        title={others ? undefined : "No other unpinned tabs"}
+        onClick={close(() => onCloseAround("others"))}
       />
     </ContextMenuShell>
   );

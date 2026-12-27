@@ -55,6 +55,10 @@ internal class GitIssues(
         get() = canRead &&
             client?.hostFeatures?.contains(LpmClient.START_FROM_ISSUE_FEATURE) == true
 
+    val canBranch: Boolean
+        get() = canRead &&
+            client?.hostFeatures?.contains(LpmClient.GIT_BRANCH_ISSUE_FEATURE) == true
+
     /** Asks again at most once a minute; the Mac keeps its own answer for two. */
     fun load(project: String) {
         if (!canRead) return

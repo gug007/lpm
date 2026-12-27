@@ -53,7 +53,7 @@ internal fun ConversationTurnEndView(
                 )
             }
         }
-        end.changes?.let { ConversationChangesCard(it, actions) }
+        end.changes?.let { ConversationChangesCard(it, actions, undo = end.undo, held = held) }
         end.undo?.let { ConversationUndoTurnButton(it, actions, held) }
     }
 }

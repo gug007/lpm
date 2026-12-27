@@ -24,13 +24,14 @@ import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.composer.SheetHeader
 
 /**
- * A proposed plan whole, full screen, to read at length: iOS `ConversationProposalSheet`,
- * the desktop's ConversationProposalDocument.
+ * A proposed plan whole, full screen, to read at length, and to answer under it while the
+ * agent waits: iOS `ConversationProposalSheet`, the desktop's ConversationProposalDocument.
  */
 @Composable
 internal fun ConversationProposalSheet(
     plan: String,
     state: ConversationProposal.State,
+    actions: ConversationActions,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -62,6 +63,17 @@ internal fun ConversationProposalSheet(
                 color = LpmTheme.colors.secondaryLabel
             )
             MarkdownText(plan)
+        }
+        if (state == ConversationProposal.State.Waiting) {
+            ConversationProposalAnswers(
+                actions,
+                onClose = { writing ->
+                    sheet.dismiss {
+                        onDismiss()
+                        if (writing) actions.onFocusComposer()
+                    }
+                }
+            )
         }
     }
 }

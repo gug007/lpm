@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentOnScreen, projectAgentRows, sidebarProjectAlert, type SidebarAgentRow } from "./sidebarAgents";
+import { agentName, agentNameTone, agentOnScreen, projectAgentRows, sidebarProjectAlert, withTabFacts, type SidebarAgentRow } from "./sidebarAgents";
 import {
   STATUS_DONE,
   STATUS_ERROR,
@@ -246,5 +246,42 @@ describe("agentOnScreen", () => {
     expect(agentOnScreen(rows, "t2")).toBe(false);
     expect(agentOnScreen(rows, null)).toBe(false);
     expect(agentOnScreen(rows, undefined)).toBe(false);
+  });
+});
+
+describe("withTabFacts", () => {
+  const rows = projectAgentRows(
+    project({ statusEntries: [entry("a", STATUS_DONE), entry("b", STATUS_RUNNING), entry("c", STATUS_DONE)] }),
+    NOW,
+    { "%a": "Fix login", "%b": "Fix login · fork 2", "%c": "Watch deploy" },
+  );
+
+  it("says which rows are forks and which finished ones will start again", () => {
+    const told = withTabFacts(rows, { "%b": 2 }, ["%b", "%c"]);
+    expect(told.map((r) => [r.fork, r.scheduled])).toEqual([
+      [undefined, undefined],
+      [2, undefined],
+      [undefined, true],
+    ]);
+    expect(told.map(agentName)).toEqual(["Fix login", "Fix login", "Watch deploy"]);
+  });
+
+  it("hands back the same rows when nothing is known of their tabs", () => {
+    expect(withTabFacts(rows, undefined, [])).toBe(rows);
+  });
+
+  it("tells a used-up plan from a problem, which speaks for the project first", () => {
+    const stopped = projectAgentRows(
+      project({ statusEntries: [entry("a", STATUS_ERROR), entry("b", STATUS_ERROR), entry("c", STATUS_DONE)] }),
+      NOW,
+      { "%a": "Invoice docs", "%b": "Deploy", "%c": "Watch deploy" },
+    );
+    const limit = { headline: "Claude hit its 5-hour limit", resetsAt: NOW + 6_060_000 };
+    const told = withTabFacts(stopped, undefined, undefined, { "%a": { text: null, limit }, "%c": { limit } });
+    expect(told.map((r) => r.limit)).toEqual([limit, undefined, undefined]);
+    expect(agentNameTone(told[0])).toContain("amber");
+    expect(agentNameTone(told[1])).toContain("red");
+    expect(sidebarProjectAlert(told)?.key).toBe("b");
+    expect(sidebarProjectAlert([told[0], told[2]])?.limit).toBe(limit);
   });
 });

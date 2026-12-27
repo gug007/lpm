@@ -14,6 +14,7 @@ const item: PromptItem = {
 };
 const onShow = vi.fn();
 const onStep = vi.fn();
+const onGo = vi.fn();
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -30,7 +31,7 @@ afterEach(() => {
 });
 
 const show = (props: Partial<ComponentProps<typeof ConversationPinnedPrompt>> = {}) =>
-  act(() => root.render(<ConversationPinnedPrompt item={item} zoom={1} onShow={onShow} onStep={onStep} {...props} />));
+  act(() => root.render(<ConversationPinnedPrompt item={item} zoom={1} prompts={[]} onShow={onShow} onStep={onStep} onGo={onGo} {...props} />));
 const step = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 
 it("names the turn's prompt in its own words on one line, and goes back to it", () => {

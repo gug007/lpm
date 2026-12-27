@@ -61,7 +61,7 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
                 }
             }
         }
-        c.onReadConfig = { _, _, content, available, error ->
+        c.onReadConfig = { _, _, content, available, shared, error ->
             timeout.cancel(READ_CONFIG)
             mutable.update {
                 if (error != null) {
@@ -71,6 +71,7 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
                         configTextLoading = false,
                         configText = content,
                         configAvailable = available,
+                        configShared = shared,
                         configTextError = null
                     )
                 }
@@ -157,6 +158,7 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
             it.copy(
                 configText = null,
                 configAvailable = true,
+                configShared = null,
                 configTextLoading = true,
                 configTextError = null
             )

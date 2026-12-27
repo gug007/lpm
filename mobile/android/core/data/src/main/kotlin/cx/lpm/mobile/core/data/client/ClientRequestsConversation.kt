@@ -62,8 +62,17 @@ fun LpmClient.requestConversationDetail(
     project: String,
     item: String,
     reqId: String,
-    agent: String? = null
-) = sendLive(Wire.conversationDetail(id, project, item, reqId, agent))
+    agent: String? = null,
+    whole: Boolean = false
+) = sendLive(Wire.conversationDetail(id, project, item, reqId, agent, whole))
+
+fun LpmClient.takeBack(
+    project: String,
+    terminalId: String,
+    queued: List<String>,
+    at: Int,
+    reqId: String
+) = sendLive(Wire.takeBack(project, terminalId, queued, at, reqId))
 
 fun LpmClient.requestConversationImage(
     id: String,

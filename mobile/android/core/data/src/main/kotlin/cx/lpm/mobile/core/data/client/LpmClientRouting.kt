@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.protocol.SecretScanReply
 import cx.lpm.mobile.core.protocol.StartCheckReply
 import cx.lpm.mobile.core.protocol.StartFixReply
 import cx.lpm.mobile.core.protocol.TabShareInbound
+import cx.lpm.mobile.core.protocol.TakeBackReply
 import cx.lpm.mobile.core.protocol.TalkPlanReply
 import cx.lpm.mobile.core.protocol.TalkRunReply
 import cx.lpm.mobile.core.protocol.TellWhenAnswer
@@ -109,7 +110,8 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
 
         is Inbound.History -> onHistory?.invoke(frame.project, frame.rows)
 
-        is Inbound.Status -> onStatus?.invoke(frame.project, frame.entries, frame.seen)
+        is Inbound.Status ->
+            onStatus?.invoke(frame.project, frame.entries, frame.seen, frame.scheduled)
 
         is Inbound.Jobs ->
             onJobs?.invoke(frame.jobs, frame.machines, frame.defaultAgent, frame.error)
@@ -300,6 +302,11 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.GitChanged -> onGitChanged?.invoke(frame.project)
 
+        is Inbound.GitBranchPulls -> onGitBranchPulls?.invoke(frame.project, frame.pulls)
+
+        is Inbound.GitHistorySearch ->
+            onGitHistorySearch?.invoke(frame.project, frame.query, frame.page, frame.error)
+
         is Inbound.GitHistory ->
             onGitHistory?.invoke(frame.project, frame.skip, frame.page, frame.error)
 
@@ -376,6 +383,8 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
         is StartFixReply -> onStartFix?.invoke(frame)
 
         is Inbound.StopAgent -> onStopAgent?.invoke(frame.reqId, frame.back)
+
+        is TakeBackReply -> onTakeBack?.invoke(frame)
 
         is Inbound.AgentMode -> onAgentMode?.invoke(frame)
 
@@ -467,6 +476,7 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
                 frame.layer,
                 frame.content,
                 frame.available,
+                frame.shared,
                 frame.error
             )
 

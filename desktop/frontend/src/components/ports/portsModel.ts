@@ -1,3 +1,5 @@
+import { plural } from "../../projectArchive";
+
 export const LOCAL_MACHINE = "local";
 
 export interface ListeningPort {
@@ -47,15 +49,32 @@ export function projectPortCount(ports: readonly ListeningPort[]): number {
   return ports.filter((p) => p.machine === LOCAL_MACHINE && p.project).length;
 }
 
-export function uptimeLabel(startedAt: number, nowMs: number): string {
-  if (startedAt <= 0) return "";
+interface Uptime {
+  n: number;
+  unit: "minute" | "hour" | "day";
+}
+
+function uptimeOf(startedAt: number, nowMs: number): Uptime | "now" | null {
+  if (startedAt <= 0) return null;
   const secs = Math.max(0, Math.floor(nowMs / 1000) - startedAt);
   if (secs < 60) return "now";
   const mins = Math.floor(secs / 60);
-  if (mins < 60) return `${mins}m`;
+  if (mins < 60) return { n: mins, unit: "minute" };
   const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h`;
-  return `${Math.floor(hours / 24)}d`;
+  return hours < 24 ? { n: hours, unit: "hour" } : { n: Math.floor(hours / 24), unit: "day" };
+}
+
+export function uptimeLabel(startedAt: number, nowMs: number): string {
+  const up = uptimeOf(startedAt, nowMs);
+  if (!up || up === "now") return up ?? "";
+  return `${up.n}${up.unit[0]}`;
+}
+
+// The same in words, for a sentence: "up 1 day".
+export function uptimeText(startedAt: number, nowMs: number): string {
+  const up = uptimeOf(startedAt, nowMs);
+  if (!up) return "";
+  return up === "now" ? "just started" : `up ${plural(up.n, up.unit)}`;
 }
 
 // What the row says holds the port: the service, the terminal tab, or the

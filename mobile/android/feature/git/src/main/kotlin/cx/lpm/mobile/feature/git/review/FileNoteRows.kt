@@ -35,33 +35,17 @@ internal val PlainRowInset = ListDefaults.RowPadding
 internal fun FileNoteRow(note: FileNote, onRetry: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
     val footnote = LpmTheme.typography.footnote
+    val plain = note !is FileNote.Loading && note !is FileNote.Failed
     Row(
         modifier = modifier
             .fillMaxWidth()
             .heightIn(min = ListDefaults.RowMinHeight)
-            .padding(
-                horizontal = 16.dp,
-                vertical = if (note is FileNote.Binary ||
-                    note is FileNote.Empty
-                ) {
-                    10.dp
-                } else {
-                    12.dp
-                }
-            ),
-        horizontalArrangement = Arrangement.spacedBy(
-            if (note is FileNote.Binary ||
-                note is FileNote.Empty
-            ) {
-                8.dp
-            } else {
-                10.dp
-            }
-        ),
+            .padding(horizontal = 16.dp, vertical = if (plain) 10.dp else 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (plain) 8.dp else 10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         when (note) {
-            FileNote.Binary, FileNote.Empty -> {
+            FileNote.Binary, FileNote.Empty, FileNote.OnlyWhitespace -> {
                 Icon(
                     painter = painterResource(
                         if (note ==
@@ -78,12 +62,10 @@ internal fun FileNoteRow(note: FileNote, onRetry: () -> Unit, modifier: Modifier
                 )
                 Text(
                     text = stringResource(
-                        if (note ==
-                            FileNote.Binary
-                        ) {
-                            R.string.git_file_binary
-                        } else {
-                            R.string.git_file_no_changes
+                        when (note) {
+                            FileNote.Binary -> R.string.git_file_binary
+                            FileNote.OnlyWhitespace -> R.string.git_file_only_whitespace
+                            else -> R.string.git_file_no_changes
                         }
                     ),
                     style = footnote,

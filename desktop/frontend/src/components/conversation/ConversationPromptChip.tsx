@@ -1,49 +1,14 @@
 import { useRef, useState, type CSSProperties } from "react";
-import {
-  AlignLeft,
-  Bot,
-  CircleDot,
-  Copy,
-  File,
-  Folder,
-  FolderGit2,
-  GitBranch,
-  GitCommitHorizontal,
-  GitCompare,
-  GitPullRequest,
-  Monitor,
-  ScrollText,
-  SquareTerminal,
-  TextQuote,
-  type LucideIcon,
-} from "lucide-react";
-import { CHIP_KINDS, chipFailed, type ChipKind, type ChipSpec } from "../composerChips";
+import { CHIP_ICONS } from "../chipIcons";
+import { CHIP_KINDS, chipFailed, type ChipSpec } from "../composerChips";
 import { ConversationPromptChipCard } from "./ConversationPromptChipCard";
-
-const ICONS: Record<ChipKind, LucideIcon> = {
-  project: FolderGit2,
-  duplicate: Copy,
-  computer: Monitor,
-  agent: Bot,
-  terminal: SquareTerminal,
-  service: ScrollText,
-  diff: GitCompare,
-  commit: GitCommitHorizontal,
-  pr: GitPullRequest,
-  issue: CircleDot,
-  paste: AlignLeft,
-  quote: TextQuote,
-  file: File,
-  dir: Folder,
-  branch: GitBranch,
-};
 
 // A mention in a sent prompt, drawn as the composer drew it. A click shows
 // what it stood for.
 export function ConversationPromptChip({ text, spec }: { text: string; spec: ChipSpec }) {
   const [anchor, setAnchor] = useState<DOMRect | null>(null);
   const button = useRef<HTMLButtonElement>(null);
-  const Icon = ICONS[spec.kind];
+  const Icon = CHIP_ICONS[spec.kind];
   const hue = CHIP_KINDS[spec.kind].hue;
   return (
     <>

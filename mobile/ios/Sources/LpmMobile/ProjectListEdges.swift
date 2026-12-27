@@ -6,7 +6,7 @@ import SwiftUI
 struct ListEdgeRow: Equatable {
     let id: String
     /// One state for each agent worth raising, on an agent's line or a folded header.
-    var states: [AgentState] = []
+    var states: [EdgeTone] = []
     /// The agents among them that wait on you, for the docks at the ends of the list.
     var asks: [ProjectAsk] = []
 
@@ -59,24 +59,36 @@ struct ListEdgeRow: Equatable {
     }
 }
 
-extension AgentState {
-    /// What the ends of the list speak up about, most urgent first.
-    fileprivate static let edgeTones: [AgentState] = [.needsYou, .error, .working]
+/// What the ends of the list speak up about, most urgent first. An agent its plan's
+/// limit stopped is told apart from one that failed.
+enum EdgeTone: Int, CaseIterable {
+    case needsYou, error, limit, working
+
+    init?(_ state: AgentState) {
+        switch state {
+        case .needsYou: self = .needsYou
+        case .error: self = .error
+        case .working: self = .working
+        case .done, .idle: return nil
+        }
+    }
 }
 
 extension [ProjectAgentRow] {
     /// One state for each agent still going or waiting on someone, a tab's other
     /// agents included. Finished agents stay out, as they do from a folded folder
     /// on the desktop, and so does a row already looked at, however it ended.
-    var edgeStates: [AgentState] {
-        filter { !$0.seen }.flatMap { [$0.state] + $0.shared }.filter(AgentState.edgeTones.contains)
+    var edgeStates: [EdgeTone] {
+        filter { !$0.seen }.flatMap { row in
+            [row.limit == nil ? EdgeTone(row.state) : .limit].compactMap { $0 } + row.shared.compactMap(EdgeTone.init)
+        }
     }
 }
 
 /// Each agent past an end of the list, most urgent first.
 struct AgentsOutOfView: Equatable {
-    var above: [AgentState] = []
-    var below: [AgentState] = []
+    var above: [EdgeTone] = []
+    var below: [EdgeTone] = []
 
     init(rows: [ListEdgeRow], inView: Set<String>) {
         guard let shown = ListEdgeRow.shown(rows, inView: inView) else { return }
@@ -84,8 +96,8 @@ struct AgentsOutOfView: Equatable {
         below = Self.agents(rows[(shown.last + 1)...])
     }
 
-    private static func agents(_ rows: ArraySlice<ListEdgeRow>) -> [AgentState] {
-        rows.flatMap(\.states).sorted { $0.rank < $1.rank }
+    private static func agents(_ rows: ArraySlice<ListEdgeRow>) -> [EdgeTone] {
+        rows.flatMap(\.states).sorted { $0.rawValue < $1.rawValue }
     }
 }
 
@@ -223,7 +235,7 @@ private struct ListAgentEdges: View {
     }
 
     /// The dock at an end speaks for those waiting past it.
-    private func line(_ states: [AgentState], docked: Bool) -> [AgentState] {
+    private func line(_ states: [EdgeTone], docked: Bool) -> [EdgeTone] {
         docked ? states.filter { $0 != .needsYou } : states
     }
 }
@@ -231,23 +243,33 @@ private struct ListAgentEdges: View {
 /// A piece per agent, each state's pieces drawn as one shape so they sweep and
 /// pulse together.
 private struct ListEdgeLine: View {
-    let states: [AgentState]
+    let states: [EdgeTone]
 
     var body: some View {
         ZStack {
-            ForEach(AgentState.edgeTones.filter(states.contains), id: \.self) { tone in
-                EdgePieces(states: states, tone: tone).agentTone(tone).transition(.opacity)
+            ForEach(EdgeTone.allCases.filter(states.contains), id: \.self) { tone in
+                run(EdgePieces(states: states, tone: tone), tone).transition(.opacity)
             }
         }
         .frame(height: 2)
         .animation(.easeOut(duration: 0.16), value: states)
     }
+
+    @ViewBuilder
+    private func run(_ pieces: EdgePieces, _ tone: EdgeTone) -> some View {
+        switch tone {
+        case .needsYou: pieces.agentTone(.needsYou)
+        case .error: pieces.agentTone(.error)
+        case .limit: pieces.foregroundStyle(AgentLimit.tint)
+        case .working: pieces.agentTone(.working)
+        }
+    }
 }
 
 /// `tone`'s pieces of a line split for each agent in `states`.
 private struct EdgePieces: Shape {
-    let states: [AgentState]
-    let tone: AgentState
+    let states: [EdgeTone]
+    let tone: EdgeTone
 
     func path(in rect: CGRect) -> Path {
         var path = Path()

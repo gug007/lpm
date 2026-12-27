@@ -13,7 +13,7 @@ vi.mock("../terminal/fileIndex", () => ({ loadFileIndex: async () => ({ byName: 
 vi.mock("./useStepParts", () => ({
   useStepParts: (item: { id: string }) => {
     read.details.push(item.id);
-    return { parts: [{ style: "diff", text: "@@ -1 +1 @@\n-old\n+new line" }], error: null };
+    return { parts: [{ style: "diff", text: "@@ -1 +1 @@\n-old\n+new line" }], error: null, rest: () => undefined };
   },
 }));
 vi.mock("../../conversation/useConversationFeed", () => ({

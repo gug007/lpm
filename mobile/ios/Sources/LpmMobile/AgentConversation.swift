@@ -27,6 +27,8 @@ struct ConversationItem: Identifiable, Equatable {
     /// On a prompt: lpm's copy of the files from as its turn started, which undoing
     /// the turn names. Nil when lpm has none, once the turn is undone, or from older Macs.
     let checkpoint: String?
+    /// On a prompt: the files of its turn undone one by one, as its edits name them.
+    let undoneFiles: [String]
     /// On a failed request a plan's limit stopped: the agent went on by itself once it reset.
     let resumed: Bool
     /// On a prompt too long for the list: its text is only the start, ending in "…".
@@ -41,6 +43,11 @@ struct ConversationItem: Identifiable, Equatable {
 
     var isPrompt: Bool {
         if case .prompt = kind { return true }
+        return false
+    }
+
+    var isText: Bool {
+        if case .text = kind { return true }
         return false
     }
 
@@ -82,6 +89,7 @@ struct ConversationItem: Identifiable, Equatable {
         turn = (o["turn"] as? [String: Any]).map(ConversationTurnStats.init)
         origin = PromptOrigin(o["origin"] as? [String: Any])
         checkpoint = (o["checkpoint"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        undoneFiles = o["undoneFiles"] as? [String] ?? []
         resumed = o["resumed"] as? Bool ?? false
         cut = o["cut"] as? Bool ?? false
         let text = o["text"] as? String ?? ""
@@ -170,6 +178,10 @@ struct ConversationTool: Equatable {
     /// On a command still running whose subject is what the agent said it's for: the
     /// command, on one line.
     let command: String
+    /// On a command that's over: how long it ran, in seconds.
+    let took: Int?
+    /// On a command still running: when it began to, after a wait for its approval.
+    let began: Date?
     /// On a thought ("Thought for 31s"): its words, when the transcript kept them.
     let thinking: String
     /// The web page it made or changed, to open: an artifact Claude published.
@@ -205,6 +217,8 @@ struct ConversationTool: Equatable {
         agent = (o["agent"] as? [String: Any]).map(ConversationAgentRun.init)
         tail = o["tail"] as? [String]
         command = o["command"] as? String ?? ""
+        took = (o["took"] as? NSNumber)?.intValue
+        began = (o["began"] as? Double).map { Date(timeIntervalSince1970: $0 / 1000) }
         thinking = o["thinking"] as? String ?? ""
         link = o["link"] as? String ?? ""
         plan = o["plan"] as? String
@@ -237,6 +251,8 @@ struct ConversationAgentRun: Equatable {
     let took: TimeInterval?
     let steps: Int?
     let report: String
+    /// The report in a line, for its row.
+    let gist: String
     let now: String
     /// How big its context is: what its newest turn read and wrote.
     let tokens: Int?
@@ -248,6 +264,7 @@ struct ConversationAgentRun: Equatable {
         took = (o["took"] as? NSNumber)?.doubleValue
         steps = (o["steps"] as? NSNumber)?.intValue
         report = o["report"] as? String ?? ""
+        gist = ReportGist.firstSentence(report)
         now = o["now"] as? String ?? ""
         tokens = (o["tokens"] as? NSNumber)?.intValue
         ended = o["ended"] as? Bool ?? false
@@ -281,42 +298,6 @@ extension ConversationTool {
         if let steps = agent?.steps { parts.append(conversationCount(steps, "step", "steps")) }
         return parts.joined(separator: " · ")
     }
-}
-
-/// What a tool call was given or what came back, under its opened line.
-struct ConversationPart: Equatable {
-    enum Style: String { case code, diff, markdown }
-
-    let label: String
-    let style: Style
-    let text: String
-
-    init(label: String = "", style: Style, text: String) {
-        self.label = label
-        self.style = style
-        self.text = text
-    }
-
-    init(_ o: [String: Any]) {
-        self.init(label: o["label"] as? String ?? "", style: Style(rawValue: o["style"] as? String ?? "") ?? .code,
-                  text: o["text"] as? String ?? "")
-    }
-
-    /// The part without its label, where the line above says what it is.
-    var unlabeled: ConversationPart { ConversationPart(style: style, text: text) }
-}
-
-extension [ConversationPart] {
-    /// A subagent started to work on its own reports after its call is over.
-    func reporting(_ report: String) -> [ConversationPart] {
-        guard !report.isEmpty, !contains(where: { $0.label == "Output" }) else { return self }
-        return self + [ConversationPart(label: "Report", style: .markdown, text: report)]
-    }
-}
-
-extension [ConversationPart] {
-    /// The part an edit's file heads: its diff, or what a new file holds.
-    var changeIndex: Int? { firstIndex { $0.style == .diff } ?? firstIndex { $0.label == "Contents" } }
 }
 
 /// What the Mac pushes of a watched conversation.
@@ -407,9 +388,12 @@ extension Wire {
     static func conversationUnpin(id: String, project: String, item: String, reqId: String) -> String {
         named(["t": "conversationUnpin", "id": id, "project": project, "item": item, "reqId": reqId], nil)
     }
-    static func conversationDetail(id: String, project: String, item: String, reqId: String,
+    /// `whole` asks for every part uncut.
+    static func conversationDetail(id: String, project: String, item: String, whole: Bool = false, reqId: String,
                                    agent: String? = nil) -> String {
-        named(["t": "conversationDetail", "id": id, "project": project, "item": item, "reqId": reqId], agent)
+        var o: [String: Any] = ["t": "conversationDetail", "id": id, "project": project, "item": item, "reqId": reqId]
+        if whole { o["whole"] = true }
+        return named(o, agent)
     }
     static func conversationImage(id: String, project: String, item: String, index: Int, reqId: String,
                                   agent: String? = nil) -> String {

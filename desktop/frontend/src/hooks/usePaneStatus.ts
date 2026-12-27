@@ -34,6 +34,8 @@ export interface PaneStatus {
   // The status keys of each tab's finished agents the user already opened, so
   // the tab can be marked unread. A tab with something newer to show has none.
   seen: Map<string, string[]>;
+  // How those finished turns read, for a list that still names them.
+  finished: Map<string, PaneAgentStatus>;
 }
 
 // Precedence when one pane carries several statuses: the most urgent one wins,
@@ -111,11 +113,14 @@ export function derivePaneStatus(
   }
   const livePanes = new Set((entries ?? []).map((e) => e.paneID).filter(Boolean));
   const seen = new Map<string, string[]>();
+  const finished = new Map<string, PaneAgentStatus>();
   for (const e of seenEntries) {
     if (!e.paneID || livePanes.has(e.paneID)) continue;
     seen.set(e.paneID, [...(seen.get(e.paneID) ?? []), e.key]);
+    const status = agentStatusOf(e, now);
+    if (status && (status.until ?? 0) >= (finished.get(e.paneID)?.until ?? 0)) finished.set(e.paneID, status);
   }
-  return { running, done, waiting, error, agents, providers, seen };
+  return { running, done, waiting, error, agents, providers, seen, finished };
 }
 
 /** The one status a terminal shows — null when the agent reports nothing (no

@@ -74,7 +74,8 @@ export interface TerminalThemeColors {
   headerHover: string;
   headerActive: string;
   tabActive: string;
-  // Unset, the shared palette, which is tuned for a dark background.
+  // Black to bright white, in that order. Unset, the shared palette, which is
+  // tuned for a dark background.
   ansi?: AnsiPalette;
 }
 
@@ -85,36 +86,81 @@ const palettes: Readonly<Record<BuiltInTheme, TerminalThemeColors>> = {
     appearance: "dark", ...DARK_HOVER,
     bg: "#282c34", fg: "#abb2bf", selection: "#3e4451", cursor: "#528bff",
     header: "#21252b", headerText: "#636d83", tabActive: "#abb2bf",
+    ansi: {
+      black: "#21252b", red: "#e06c75", green: "#98c379", yellow: "#e5c07b",
+      blue: "#61afef", magenta: "#c678dd", cyan: "#56b6c2", white: "#abb2bf",
+      brightBlack: "#767676", brightRed: "#e06c75", brightGreen: "#98c379", brightYellow: "#e5c07b",
+      brightBlue: "#61afef", brightMagenta: "#c678dd", brightCyan: "#56b6c2", brightWhite: "#d7dae0",
+    },
   },
   monokai: {
     appearance: "dark", ...DARK_HOVER,
     bg: "#272822", fg: "#f8f8f2", selection: "#49483e", cursor: "#f8f8f0",
     header: "#1e1f1c", headerText: "#75715e", tabActive: "#f8f8f2",
+    ansi: {
+      black: "#272822", red: "#f92672", green: "#a6e22e", yellow: "#f4bf75",
+      blue: "#66d9ef", magenta: "#ae81ff", cyan: "#a1efe4", white: "#f8f8f2",
+      brightBlack: "#75715e", brightRed: "#f92672", brightGreen: "#a6e22e", brightYellow: "#f4bf75",
+      brightBlue: "#66d9ef", brightMagenta: "#ae81ff", brightCyan: "#a1efe4", brightWhite: "#f9f8f5",
+    },
   },
   dracula: {
     appearance: "dark", ...DARK_HOVER,
     bg: "#282a36", fg: "#f8f8f2", selection: "#44475a", cursor: "#f8f8f2",
     header: "#21222c", headerText: "#6272a4", tabActive: "#f8f8f2",
+    ansi: {
+      black: "#21222c", red: "#ff5555", green: "#50fa7b", yellow: "#f1fa8c",
+      blue: "#bd93f9", magenta: "#ff79c6", cyan: "#8be9fd", white: "#f8f8f2",
+      brightBlack: "#6272a4", brightRed: "#ff6e6e", brightGreen: "#69ff94", brightYellow: "#ffffa5",
+      brightBlue: "#d6acff", brightMagenta: "#ff92df", brightCyan: "#a4ffff", brightWhite: "#ffffff",
+    },
   },
+  // Nord's comment gray stands in for its bright black, which barely shows on its
+  // background.
   nord: {
     appearance: "dark", ...DARK_HOVER,
     bg: "#2e3440", fg: "#d8dee9", selection: "#434c5e", cursor: "#d8dee9",
     header: "#272c36", headerText: "#616e88", tabActive: "#d8dee9",
+    ansi: {
+      black: "#3b4252", red: "#bf616a", green: "#a3be8c", yellow: "#ebcb8b",
+      blue: "#81a1c1", magenta: "#b48ead", cyan: "#88c0d0", white: "#e5e9f0",
+      brightBlack: "#616e88", brightRed: "#bf616a", brightGreen: "#a3be8c", brightYellow: "#ebcb8b",
+      brightBlue: "#81a1c1", brightMagenta: "#b48ead", brightCyan: "#8fbcbb", brightWhite: "#eceff4",
+    },
   },
+  // Solarized's bright black is this background, so it takes the comment tone.
   "solarized-dark": {
     appearance: "dark", ...DARK_HOVER,
     bg: "#002b36", fg: "#839496", selection: "#073642", cursor: "#839496",
     header: "#001f27", headerText: "#586e75", tabActive: "#93a1a1",
+    ansi: {
+      black: "#073642", red: "#dc322f", green: "#859900", yellow: "#b58900",
+      blue: "#268bd2", magenta: "#d33682", cyan: "#2aa198", white: "#eee8d5",
+      brightBlack: "#586e75", brightRed: "#cb4b16", brightGreen: "#586e75", brightYellow: "#657b83",
+      brightBlue: "#839496", brightMagenta: "#6c71c4", brightCyan: "#93a1a1", brightWhite: "#fdf6e3",
+    },
   },
   "github-dark": {
     appearance: "dark", ...DARK_HOVER,
     bg: "#0d1117", fg: "#c9d1d9", selection: "#1f2937", cursor: "#c9d1d9",
     header: "#161b22", headerText: "#484f58", tabActive: "#c9d1d9",
+    ansi: {
+      black: "#484f58", red: "#ff7b72", green: "#3fb950", yellow: "#d29922",
+      blue: "#58a6ff", magenta: "#bc8cff", cyan: "#39c5cf", white: "#b1bac4",
+      brightBlack: "#6e7681", brightRed: "#ffa198", brightGreen: "#56d364", brightYellow: "#e3b341",
+      brightBlue: "#79c0ff", brightMagenta: "#d2a8ff", brightCyan: "#56d4dd", brightWhite: "#ffffff",
+    },
   },
   "claude-dark": {
     appearance: "dark", ...DARK_HOVER,
     bg: "#2b2b2b", fg: "#c8c8c8", selection: "#484848", cursor: "#c8c8c8",
     header: "#252525", headerText: "#8a8a8a", tabActive: "#d4d4d4",
+    ansi: {
+      black: "#1f1f1f", red: "#e0796f", green: "#93b77e", yellow: "#d6b26a",
+      blue: "#8ab4d8", magenta: "#c79bd1", cyan: "#7fbfb8", white: "#c8c8c8",
+      brightBlack: "#8a8a8a", brightRed: "#f09a8c", brightGreen: "#b0d29b", brightYellow: "#ecca86",
+      brightBlue: "#a9cdec", brightMagenta: "#ddb7e5", brightCyan: "#9dd8d1", brightWhite: "#f5f4ef",
+    },
   },
   "github-light": {
     appearance: "light", ...LIGHT_HOVER,
@@ -192,7 +238,9 @@ export function terminalXtermTheme(colors: TerminalThemeColors): ITheme {
 export function terminalThemeCssVars(colors: TerminalThemeColors): Record<string, string> {
   const light = colors.appearance === "light";
   const muted = mutedShare(colors.fg, colors.bg);
+  const ansi = Object.values(terminalAnsiColors(colors)).map((color, i) => [`--terminal-ansi-${i}`, color]);
   return {
+    ...Object.fromEntries(ansi),
     "--terminal-bg": colors.bg,
     "--terminal-fg": colors.fg,
     "--terminal-faint": `color-mix(in srgb, ${colors.fg} ${faintShare(colors.fg, colors.bg)}%, ${colors.bg})`,

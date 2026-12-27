@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.web
 
 import androidx.compose.ui.graphics.Color
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TerminalThemeTest {
@@ -30,6 +31,18 @@ class TerminalThemeTest {
             ),
             rows
         )
+    }
+
+    @Test
+    fun eachThemePrintsInItsOwnSixteenColors() {
+        val palettes = TerminalTheme.entries.map { it.ansi }
+        assertEquals(palettes.size, palettes.toSet().size)
+        for (palette in palettes) {
+            val colors = palette.split(" ")
+            assertEquals(16, colors.size)
+            assertTrue(colors.all { Regex("#[0-9a-f]{6}").matches(it) })
+        }
+        assertEquals("#50fa7b", TerminalTheme.Dracula.ansi.split(" ")[2])
     }
 
     @Test

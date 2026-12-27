@@ -81,14 +81,27 @@ export function scoreText(
   return { score, ranges };
 }
 
+const LEAD_BOOST = 80;
+// Short enough to type, long enough that "s" still finds Settings first.
+const LEAD_MIN = 3;
+
+const hasWordFrom = (text: string, tokens: readonly string[], min = 1) =>
+  tokens.some((token) => token.length >= min && wordStartAt(text.toLowerCase(), token) !== -1);
+
 export function scoreItem(item: PaletteItem, tokens: readonly string[]): Scored | null {
+  if (item.needs?.some((text) => !hasWordFrom(text, tokens))) return null;
   const title = item.title.toLowerCase();
   const rest = `${item.detail ?? ""} ${item.status ?? ""} ${item.keywords ?? ""}`.toLowerCase();
-  const hit = scoreText(title, rest, tokens);
+  const alias = item.alias?.toLowerCase();
+  const hit =
+    alias && tokens.length === 1 && tokens[0] === alias
+      ? { score: 100, ranges: [] }
+      : scoreText(alias ? `${title} ${alias}` : title, rest, tokens);
   if (!hit) return null;
   // Lowercasing can change a string's length, which would shift every range.
   const markable = title.length === item.title.length;
-  return { item, score: hit.score + (item.boost ?? 0), ranges: markable ? mergeRanges(hit.ranges) : [] };
+  const lead = item.leads && hasWordFrom(item.leads, tokens, LEAD_MIN) ? LEAD_BOOST : 0;
+  return { item, score: hit.score + (item.boost ?? 0) + lead, ranges: markable ? mergeRanges(hit.ranges.filter(([start]) => start < title.length)) : [] };
 }
 
 export function mergeRanges(ranges: Range[]): Range[] {

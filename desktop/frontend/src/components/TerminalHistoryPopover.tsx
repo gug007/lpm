@@ -14,6 +14,7 @@ import {
   clearHistory,
   deleteFolder,
   listFolders,
+  toggleFavorite,
   COLLECTION_ALL,
   COLLECTION_SCHEDULED,
   FOLDERS_KEY,
@@ -23,7 +24,11 @@ import {
   type HistoryScope,
 } from "../store/messageHistory";
 import type { PromptTies } from "../store/composerDrafts";
+import { useConfirmFlashFor } from "../hooks/useConfirmFlash";
 import { deleteMessageWithUndo } from "../messageDelete";
+import { openTab, useTabStays } from "../openLinks";
+import { useAppStore } from "../store/app";
+import { copyPrompt } from "./copyPrompt";
 import { SearchIcon, TrashIcon } from "./icons";
 import { HistoryCollectionBar } from "./messageHistory/HistoryCollectionBar";
 import { HistoryKeyHints } from "./messageHistory/HistoryKeyHints";
@@ -35,7 +40,9 @@ import { HistoryScopeTab } from "./messageHistory/HistoryScopeTab";
 import { useHistoryCursor } from "./messageHistory/useHistoryCursor";
 import { useHistoryKeys } from "./messageHistory/useHistoryKeys";
 import { useHistoryPages } from "./messageHistory/useHistoryPages";
+import { useHistoryReading } from "./messageHistory/useHistoryReading";
 import { MessageFolderMenu } from "./MessageFolderMenu";
+import { tabHomeName } from "./ProjectNameDisplay";
 import { ScheduledPromptList } from "./ScheduledPromptList";
 import { useCommandsOpen } from "../store/commandsOpen";
 import { useSendLater } from "../store/sendLater";
@@ -110,6 +117,9 @@ export function TerminalHistoryPopover({
 
   const { query, items } = useHistoryPages(filter, collection !== COLLECTION_SCHEDULED);
   const cursor = useHistoryCursor(items, filter);
+  const reading = useHistoryReading(cursor.message);
+  const tabStays = useTabStays(cursor.message?.projectName ?? "", cursor.message?.terminalId ?? "");
+  const [copiedId, flashCopied] = useConfirmFlashFor<string>();
   const { fetchNextPage } = query;
   const loadMore = useCallback(() => void fetchNextPage(), [fetchNextPage]);
 
@@ -136,17 +146,38 @@ export function TerminalHistoryPopover({
     () => onSend && ((message: HistoryMessage) => onSend(message.text, message.images, tiesTo(message))),
     [onSend],
   );
-  const remove = useCallback((message: HistoryMessage) => {
-    void deleteMessageWithUndo(message);
-    searchRef.current?.focus();
-  }, []);
+  const remove = useCallback(
+    (message: HistoryMessage) => {
+      void deleteMessageWithUndo(message, scope);
+      searchRef.current?.focus();
+    },
+    [scope],
+  );
+  const star = useCallback((message: HistoryMessage) => toggleFavorite(message, scope), [scope]);
+  const copy = useCallback(
+    async (message: HistoryMessage) => {
+      if (await copyPrompt(message)) flashCopied(message.id);
+    },
+    [flashCopied],
+  );
+  const showTab = useCallback(
+    ({ projectName, terminalId }: HistoryMessage) => {
+      onClose?.();
+      openTab(projectName, tabHomeName(projectName, useAppStore.getState().projects), terminalId);
+    },
+    [onClose],
+  );
+  const onShowTab = tabStays ? showTab : undefined;
 
   const onKeyDown = useHistoryKeys({
     searchRef,
     cursor,
+    reading,
     settled: searchInput.trim() === filter.search && !query.isLoading,
     searchNow: () => setSearch(searchInput),
     onPick: pick,
+    onCopy: copy,
+    onShowTab,
     disabled: folderMenu !== null || confirmingClear || confirmingFolderDelete !== null,
   });
 
@@ -236,6 +267,7 @@ export function TerminalHistoryPopover({
           folders={folders}
           onSelect={selectCollection}
           onDeleteFolder={setConfirmingFolderDelete}
+          onFolderRenamed={() => searchRef.current?.focus()}
         />
 
         <div className="min-w-0 flex-1" />
@@ -283,6 +315,8 @@ export function TerminalHistoryPopover({
             scrollRef={scrollRef}
             items={items}
             cursor={cursor}
+            open={reading.open}
+            copiedId={copiedId}
             hasMore={query.hasNextPage}
             loadingMore={query.isFetchingNextPage}
             onMore={loadMore}
@@ -291,18 +325,24 @@ export function TerminalHistoryPopover({
             onPoint={cursor.point}
             onPick={pick}
             onSend={send}
+            onCopy={copy}
             onOpenFolderMenu={openFolderMenu}
             onSaveAsCommand={saveAsCommand}
+            onToggleFavorite={star}
             onDelete={remove}
+            onShowTab={onShowTab}
+            onShowWhole={reading.show}
+            onCut={reading.report}
           />
         )}
       </div>
-      {roomy && <HistoryKeyHints picks={listed} />}
+      {roomy && <HistoryKeyHints picks={listed} reading={reading} tab={tabStays} />}
 
       {folderMenu && (
         <MessageFolderMenu
           anchor={folderMenu.anchor}
           message={folderMenu.message}
+          scope={scope}
           folders={folders}
           onClose={() => setFolderMenu(null)}
         />

@@ -1,0 +1,104 @@
+# What Git says before work is lost or left out: switching branches under a working
+# agent, discarding every change by name, and merging with commits not pushed yet.
+appId: cx.lpm.mobile
+name: 279-git-asks-first
+tags: [demo, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: ".*Claude.*"
+    timeout: 5000
+# Opening the tab sets its agent to work.
+- tapOn: ".*Claude.*"
+- extendedWaitUntil:
+    visible: "Add Apple Pay.*"
+    timeout: 15000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/open-git-menu.yaml
+- tapOn:
+    text: "Switch Branch…"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "fix/cart-badge"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "fix/cart-badge"
+- extendedWaitUntil:
+    visible: "Switch while Claude Code is working\\?"
+    timeout: 5000
+- assertVisible: "The files here become those of fix/cart-badge, and its next edits land there\\."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-agent-working
+- tapOn:
+    text: "Cancel"
+    below: "The files here become those of.*"
+- extendedWaitUntil:
+    notVisible: "Switch while Claude Code is working\\?"
+    timeout: 5000
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "Cancel"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/open-git-menu.yaml
+# The last row, out of sight until the menu scrolls to its end.
+- repeat:
+    times: 2
+    commands:
+      - swipe:
+          start: "70%, 58%"
+          end: "70%, 20%"
+          duration: 1000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Discard All Changes…"
+- extendedWaitUntil:
+    visible: "Discard changes to 4 files in storefront\\?"
+    timeout: 5000
+- assertVisible: "(?s).*CheckoutForm\\.tsx.*README\\.md.*1 of them is new and will be deleted\\. lpm keeps a copy on the Mac for 7 days, so you can undo it\\."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-discard
+- tapOn: "Discard 4 files"
+- extendedWaitUntil:
+    visible: "Undo"
+    timeout: 5000
+- tapOn: "Undo"
+- extendedWaitUntil:
+    notVisible: "Undo"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "CI on #42.*"
+- extendedWaitUntil:
+    visible: "Re-run failed jobs"
+    timeout: 5000
+- tapOn: "Re-run failed jobs"
+- extendedWaitUntil:
+    visible: "2 commits not pushed yet won't be merged"
+    timeout: 70000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-unpushed
+- tapOn: "Push"
+- extendedWaitUntil:
+    notVisible: "2 commits not pushed yet won't be merged"
+    timeout: 10000

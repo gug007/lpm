@@ -22,11 +22,13 @@ function wraps(source: string): boolean {
 }
 
 /** A document's text, laid out the way the `source` it was read from is: an
- *  edit to one entry shouldn't rewrite the lines of the others. */
-export function yamlText(doc: Doc, source: string): string {
+ *  edit to one entry shouldn't rewrite the lines of the others. What came into
+ *  it from the text `also` keeps the layout it had there. */
+export function yamlText(doc: Doc, source: string, also = ""): string {
+  const style = `${source}\n${also}`;
   return doc.toString({
     lineWidth: wraps(source) ? 80 : 0,
-    indentSeq: !/^( *)[^\s#-][^\n]*:[ \t]*\n\1- /m.test(source),
-    flowCollectionPadding: !/(?:: |- )[[{][^\s\]}]/.test(source),
+    indentSeq: !/^( *)[^\s#-][^\n]*:[ \t]*\n\1- /m.test(style),
+    flowCollectionPadding: !/(?:: |- )[[{][^\s\]}]/.test(style),
   });
 }

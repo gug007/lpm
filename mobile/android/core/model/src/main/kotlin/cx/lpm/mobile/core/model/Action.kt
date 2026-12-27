@@ -33,7 +33,9 @@ data class Action(
     // The card a long press shows, when the action has one.
     val popup: ActionPopupInfo? = null,
     // The page a tap opens in place of running `cmd`.
-    val app: ActionAppInfo? = null
+    val app: ActionAppInfo? = null,
+    /** The ports it listens on. */
+    val ports: List<Int> = emptyList()
 ) {
     val id: String get() = name
     val isRunnable: Boolean get() = children.isEmpty()
@@ -97,7 +99,8 @@ data class Action(
                 children = o.list("children", Action::parse),
                 prompt = o.string("prompt").orEmpty(),
                 popup = ActionPopupInfo.parse(o.obj("popup")),
-                app = ActionAppInfo.parse(o.obj("app"))
+                app = ActionAppInfo.parse(o.obj("app")),
+                ports = o.ints("port").orEmpty()
             )
         }
     }

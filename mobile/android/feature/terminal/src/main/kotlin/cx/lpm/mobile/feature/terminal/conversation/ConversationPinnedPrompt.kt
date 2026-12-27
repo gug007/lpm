@@ -25,7 +25,10 @@ import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -46,19 +49,21 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.VideoRequest
 import cx.lpm.mobile.core.ui.agentPausedTint
+import cx.lpm.mobile.core.ui.rememberClockTime
 import cx.lpm.mobile.feature.terminal.R
 
 /**
  * One line across the top of the conversation: the prompt of the turn being read, which a
- * tap goes back to, the chat's [pins], and the way to the prompts around it. [line] is
- * null in a chat with pins and no prompt. iOS `ConversationPinnedPrompt`, the desktop's
- * ConversationPinnedPrompt.
+ * tap goes back to, the chat's [pins], the list of its prompts and the way to those around
+ * it. [line] is null in a chat with pins and no prompt. iOS `ConversationPinnedPrompt`, the
+ * desktop's ConversationPinnedPrompt.
  */
 @Composable
 internal fun ConversationPinnedPrompt(
     line: ConversationPromptLine?,
     seesEnd: Boolean,
     onShow: (String) -> Unit,
+    onList: () -> Unit,
     onStep: (next: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     pins: (@Composable () -> Unit)? = null
@@ -90,6 +95,12 @@ internal fun ConversationPinnedPrompt(
             if (line != null && steps) {
                 VerticalDivider(Modifier.height(18.dp), color = colors.separator)
                 Row {
+                    Step(
+                        DesignR.drawable.ic_format_list_bulleted,
+                        R.string.conversation_list_prompts,
+                        enabled = true,
+                        onClick = onList
+                    )
                     Step(
                         DesignR.drawable.ic_keyboard_arrow_up,
                         R.string.conversation_previous_prompt,
@@ -225,10 +236,20 @@ internal fun ConversationPinnedPromptOver(
         ConversationPromptLine.of(rows, PinnedPrompt.readRow(rows, top), always)
     }
     if (line == null && pins == null) return
+    var listing by rememberSaveable { mutableStateOf(false) }
+    if (listing) {
+        ConversationPromptsSheet(
+            prompts = remember(rows) { ConversationPromptLine.all(rows) },
+            reading = line?.prompt?.row,
+            onGo = onShow,
+            onDismiss = { listing = false }
+        )
+    }
     ConversationPinnedPrompt(
         line,
         seesEnd,
         onShow = onShow,
+        onList = { listing = true },
         onStep = { next ->
             val slack = with(density) { PinnedPrompt.PASSED.roundToPx() }
             val passed = topRow()?.let {
@@ -271,14 +292,18 @@ internal object PinnedPrompt {
     fun readRow(rows: List<ConversationRow>, top: String?): String? =
         if (top in UNDER_ROWS) rows.lastOrNull()?.id else top
 
+    private val picture = Regex("\\[Image #\\d+]")
+    private val spaces = Regex("\\s+")
+
     /**
-     * A prompt's own words on one line, without the lines it quotes or the command that
-     * asks for a video.
+     * A prompt's own words on one line, without the lines it quotes, its pictures' marks or
+     * the command that asks for a video.
      */
     fun said(text: String): String {
         VideoRequest.read(text)?.let { return if (it.about.isEmpty()) "Video" else said(it.about) }
         val own = text.split("\n").filterNot { it.trim().startsWith(">") }.joinToString(" ")
         val words = own.ifBlank { text }
-        return words.split(Regex("\\s+")).filter { it.isNotEmpty() }.joinToString(" ")
+        return words.replace(picture, " ").split(spaces).filter { it.isNotEmpty() }
+            .joinToString(" ").ifEmpty { "Image" }
     }
 }

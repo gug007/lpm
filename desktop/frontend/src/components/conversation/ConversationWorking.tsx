@@ -2,13 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { WorkingActivity } from "../../conversation/activity";
 import { tokensLabel } from "../../conversation/replyMeta";
 import { useAgentHeld } from "../../conversation/useAgentHeld";
-import { formatDuration } from "../../jobsFormat";
 import { PAUSED_LABEL, PAUSED_TONE, shellsLabel } from "../../agentPause";
 import type { AgentSessionProvider } from "../../agentSession";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
-import { useNow } from "../../hooks/useNow";
 import { AgentGlyph } from "../terminal/AgentGlyph";
 import { ConversationRetrying } from "./ConversationRetrying";
+import { ConversationStepClock } from "./ConversationStepClock";
 import { MONO } from "./conversationScope";
 
 // When the first letter lights: its peak meets the mark's full breath.
@@ -16,7 +15,8 @@ const WAVE_START_S = 0.65;
 const WAVE_STEP_S = 0.06;
 
 // The agent at work under its newest entry: what it's at ("Reading page.tsx"),
-// for how long and what it has written so far, as the terminal's line says.
+// for how long and what it has written so far, as the terminal's line says. A
+// command has a time of its own on its row, so the turn's says that it's that.
 // Its mark breathes while it works, a wave runs through the verb's letters each
 // time the mark reaches full size, and both stand still while it's paused.
 export function ConversationWorking({
@@ -38,8 +38,6 @@ export function ConversationWorking({
 }) {
   const waiting = !activity || activity.verb === "Thinking";
   const held = useAgentHeld(terminalId, agent === "claude" && waiting && !status.pause);
-  const now = useNow(status.since !== null, 1000);
-  const elapsed = status.since !== null ? formatDuration(Math.floor((now - status.since) / 1000)) : null;
   const verb = activity?.verb ?? "Working";
   const paused = Boolean(status.pause);
   const [line, setLine] = useState<HTMLParagraphElement | null>(null);
@@ -112,11 +110,17 @@ export function ConversationWorking({
           {activity.subject}
         </span>
       )}
-      {elapsed && (
-        <span className="shrink-0 tabular-nums text-[var(--text-muted)]">
-          <span aria-hidden="true">· </span>
-          {elapsed}
-        </span>
+      {status.since !== null && (
+        <ConversationStepClock
+          since={status.since}
+          covered={covered}
+          lead={
+            <>
+              <span aria-hidden="true">· </span>
+              {activity?.command && "turn "}
+            </>
+          }
+        />
       )}
       {tokens !== undefined && (
         <span className="shrink-0 tabular-nums text-[var(--text-muted)]">

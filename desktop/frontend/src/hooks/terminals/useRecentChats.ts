@@ -19,6 +19,7 @@ export function useRecentChats(deps: RecentChatsDeps): RecentChats {
   return useMemo<RecentChats>(
     () => ({
       tabOf: (sessionId) => latest.current.liveAgentSessions().get(sessionId),
+      openCount: () => latest.current.liveAgentSessions().size,
       resume: (row: SessionRow) => {
         const { liveAgentSessions, focusTerminalById, resumeFromHistory } = latest.current;
         const open = row.sessionId ? liveAgentSessions().get(row.sessionId) : undefined;

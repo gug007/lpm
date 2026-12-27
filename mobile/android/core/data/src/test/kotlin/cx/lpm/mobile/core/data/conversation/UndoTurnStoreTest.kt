@@ -224,6 +224,66 @@ class UndoTurnStoreTest {
     }
 
     @Test
+    fun oneFileIsUndoneAloneAndNamedInWhatItSays() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(
+            features = listOf(LpmClient.UNDO_TURN_FEATURE, LpmClient.UNDO_FILE_FEATURE)
+        )
+        val store: UndoTurnStore = h.session.store()
+        assertTrue(store.canUndoFile)
+        val file = UndoTarget.File("/work/api/src/a.ts", "a.ts", "src/a.ts")
+        val one = target.copy(file = file)
+        store.start(one)
+        settle()
+        val asked = live.sentOf("undoFilePlan").single()
+        assertEquals("t-1", asked.string("terminalId"))
+        assertEquals("cp-1", asked.string("checkpoint"))
+        assertEquals("/work/api/src/a.ts", asked.string("path"))
+        live.receive(
+            """{"t":"undoFilePlan","ok":true,"reqId":"${asked.string("reqId")}",""" +
+                """"plan":{"files":1,"applies":true,"covered":true,""" +
+                """"list":[{"path":"src/a.ts","added":6,"removed":2}]}}"""
+        )
+        settle()
+        store.answer(store.state.value.ask!!, go = true)
+        settle()
+        val undoing = store.state.value.toast!!
+        assertEquals(TurnToast.Says.Undoing to file, undoing.says to undoing.file)
+        val undo = live.sentOf("undoFile").single()
+        assertEquals("/work/api/src/a.ts", undo.string("path"))
+        assertTrue(live.sentOf("undoTurn").isEmpty())
+        live.receive(
+            """{"t":"undoFile","ok":true,"reqId":"${undo.string("reqId")}","undo":"u-3"}"""
+        )
+        settle()
+        val done = store.state.value.toast!!
+        assertEquals(TurnToast.Says.Undone to file, done.says to done.file)
+        assertEquals("u-3", done.undo)
+
+        store.start(one)
+        settle()
+        live.receive(
+            """{"t":"undoFilePlan","ok":false,"error":"Changed since.",""" +
+                """"reqId":"${live.sentOf("undoFilePlan").last().string("reqId")}"}"""
+        )
+        settle()
+        val failed = store.state.value.toast!!
+        assertEquals("Changed since." to file, failed.error to failed.file)
+    }
+
+    @Test
+    fun anOlderMacUndoesOnlyWholeTurns() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        val store: UndoTurnStore = h.session.store()
+        assertFalse(store.canUndoFile)
+        store.start(target.copy(file = UndoTarget.File("a.ts", "a.ts", "a.ts")))
+        settle()
+        assertTrue(live.sentOf("undoFilePlan").isEmpty())
+        assertTrue(live.sentOf("undoTurnPlan").isEmpty())
+    }
+
+    @Test
     fun aRewindFromAnOlderMacAsksNothing() = runTest {
         val h = SessionHarness(this)
         val live = h.connectReady(features = listOf(LpmClient.REWIND_AGENT_FEATURE))

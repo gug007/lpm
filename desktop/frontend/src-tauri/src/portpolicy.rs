@@ -94,6 +94,8 @@ mod tests {
             lpm_project: String::new(),
             description: "node (PID 52643)".into(),
             port_conflict: policy.into(),
+            folder: String::new(),
+            started_at: 0,
         }
     }
 

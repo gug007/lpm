@@ -24,50 +24,6 @@ private enum ActionKind: String, CaseIterable, Identifiable {
     var title: String { self == .command ? "Command button" : "Menu of sub-actions" }
 }
 
-/// Where an action runs. Maps to the YAML `type` field (a plain pop-up run omits
-/// it, matching the backend default).
-private enum ActionRunIn: String, CaseIterable, Identifiable {
-    case popup, terminal, command, background
-    var id: String { rawValue }
-
-    var typeValue: String? {
-        switch self {
-        case .popup: return nil
-        case .terminal: return "terminal"
-        case .command: return "command"
-        case .background: return "background"
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .popup: return "Pop-up window"
-        case .terminal: return "New terminal tab"
-        case .command: return "Current terminal"
-        case .background: return "In the background"
-        }
-    }
-
-    static func from(_ type: String?) -> ActionRunIn {
-        switch type {
-        case "terminal": return .terminal
-        case "command": return .command
-        case "background": return .background
-        default: return .popup
-        }
-    }
-}
-
-private struct ChildDraft: Identifiable, Equatable {
-    let id = UUID()
-    /// The item's YAML key on disk, kept so `primary` and saved choices still
-    /// point at it after its label changes. Empty for a new item.
-    var key = ""
-    var label = ""
-    var cmd = ""
-    var runIn: ActionRunIn = .terminal
-}
-
 /// What tapping a menu action's button does: open the menu, or run one item
 /// (the last one used, or a chosen one) with the rest behind a chevron.
 private enum PrimaryChoice: Hashable {
@@ -144,6 +100,8 @@ struct ActionEditorSheet: View {
             if !draft.children.contains(where: { !$0.cmd.trimmed.isEmpty }) {
                 return "Add at least one item with a command."
             }
+            // A save would drop it.
+            if let open = draft.children.first(where: \.lacksCommand) { return open.missingCommand }
         }
         return nil
     }
@@ -285,21 +243,8 @@ struct ActionEditorSheet: View {
     private var childrenSection: some View {
         Group {
             ForEach($draft.children) { $child in
-                Section {
-                    TextField("Label", text: $child.label)
-                    TextField("Command", text: $child.cmd, axis: .vertical)
-                        .lineLimit(1...4)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.never)
-                        .font(.system(.callout, design: .monospaced))
-                    Picker("Runs in", selection: $child.runIn) {
-                        ForEach(ActionRunIn.allCases) { Text($0.title).tag($0) }
-                    }
-                    Button("Remove item", role: .destructive) {
-                        draft.children.removeAll { $0.id == child.id }
-                    }
-                } header: {
-                    Text(child.label.trimmed.isEmpty ? "Menu item" : child.label.trimmed)
+                ActionMenuItemSection(item: $child) {
+                    draft.children.removeAll { $0.id == child.id }
                 }
             }
             Section {
@@ -320,7 +265,7 @@ struct ActionEditorSheet: View {
                 Text("Nothing, opens the menu").tag(PrimaryChoice.menu)
                 Text("Last used item").tag(PrimaryChoice.lastUsed)
                 ForEach(draft.children.filter { !$0.cmd.trimmed.isEmpty }) { child in
-                    Text(child.label.trimmed.isEmpty ? "Menu item" : child.label.trimmed)
+                    Text(child.title)
                         .tag(PrimaryChoice.child(child.id))
                 }
             }
@@ -445,6 +390,7 @@ struct ActionEditorSheet: View {
             child.label = v["label"] as? String ?? name
             child.cmd = v["cmd"] as? String ?? ""
             child.runIn = ActionRunIn.from(v["type"] as? String)
+            child.fileOnly = child.cmd.isEmpty
             return child
         }
         .sorted { $0.label.localizedCaseInsensitiveCompare($1.label) == .orderedAscending }

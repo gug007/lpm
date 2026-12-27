@@ -1,17 +1,20 @@
 import {
+  Archive,
   ArrowRight,
   CircleCheck,
   Folder,
   GitBranch,
+  GitPullRequest,
   MessageSquare,
   Play,
+  Plus,
   Server,
   Settings,
   Slash,
   SquareTerminal,
   type LucideIcon,
 } from "lucide-react";
-import type { PaletteKind } from "../../palette/types";
+import type { PaletteItem, PaletteKind } from "../../palette/types";
 
 const ICONS: Record<PaletteKind, LucideIcon> = {
   tab: SquareTerminal,
@@ -26,7 +29,13 @@ const ICONS: Record<PaletteKind, LucideIcon> = {
   chat: MessageSquare,
 };
 
-export function PaletteKindIcon({ kind }: { kind: PaletteKind }) {
-  const Icon = ICONS[kind];
+const OWN: Record<NonNullable<PaletteItem["icon"]>, LucideIcon> = {
+  add: Plus,
+  archive: Archive,
+  pull: GitPullRequest,
+};
+
+export function PaletteKindIcon({ kind, icon }: { kind: PaletteKind; icon?: PaletteItem["icon"] }) {
+  const Icon = icon ? OWN[icon] : ICONS[kind];
   return <Icon size={14} strokeWidth={1.75} aria-hidden="true" />;
 }

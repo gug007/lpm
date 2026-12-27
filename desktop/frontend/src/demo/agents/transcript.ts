@@ -4,7 +4,7 @@ import { unifiedDiff } from "./editDiff";
 import { formatDuration } from "../../jobsFormat";
 import { basename, DIFF, type ToolStep } from "./tools";
 import { contextOf, withStep } from "./turnTokens";
-import { noteTurnEdit } from "./turnFiles";
+import { noteTurnEdit, turnFiles } from "./turnFiles";
 
 // What each demo agent session said and did, as the Mac would read it from the
 // CLI's transcript, so a demo tab's Conversation view shows what its terminal
@@ -67,25 +67,33 @@ export function recordStep(sessionId: string, step: AgentStep, at = Date.now()):
   into.steps.set(entry, step);
   const line = toolLine(step);
   into.items.push({ id: entry, at, ...line });
-  if (line.what === "edit" && line.path) checkpointTurn(sessionId, into, line.path);
+  if (line.what === "edit" && line.path) checkpointTurn(sessionId, into, line.path, line);
 }
 
 // A turn that edits files can be undone, from lpm's checkpoint of it.
-function checkpointTurn(sessionId: string, into: Recorded, path: string): void {
+function checkpointTurn(
+  sessionId: string,
+  into: Recorded,
+  path: string,
+  { added = 0, removed = 0, verb }: Pick<ToolItem, "added" | "removed" | "verb">,
+): void {
   const prompt = into.items.findLast((item) => item.kind === "prompt");
   if (prompt?.kind !== "prompt") return;
-  const turn = noteTurnEdit(sessionId, prompt.id, prompt.at ?? 0, path);
+  const turn = noteTurnEdit(sessionId, prompt.id, prompt.at ?? 0, path, { added, removed, created: verb === "Created" });
   if (!turn.undone) setCheckpoint(sessionId, prompt.id, turn.id);
 }
 
-/** A prompt's checkpoint set, or taken away as an undo of its turn does. */
+/** A prompt's checkpoint set, or taken away as an undo of its turn does, with the
+ *  files of it undone by themselves. */
 export function setCheckpoint(sessionId: string, promptId: string, checkpoint: string | undefined): void {
   const into = sessions.get(sessionId);
   const at = into?.items.findIndex((item) => item.id === promptId) ?? -1;
   const prompt = into?.items[at];
-  if (!into || prompt?.kind !== "prompt" || prompt.checkpoint === checkpoint) return;
-  const { checkpoint: _, ...rest } = prompt;
-  into.items[at] = checkpoint ? { ...rest, checkpoint } : rest;
+  if (!into || prompt?.kind !== "prompt") return;
+  const undoneFiles = [...(turnFiles(`cp-${promptId}`)?.takenBack ?? [])];
+  if (prompt.checkpoint === checkpoint && (prompt.undoneFiles?.length ?? 0) === undoneFiles.length) return;
+  const { checkpoint: _, undoneFiles: __, ...rest } = prompt;
+  into.items[at] = { ...rest, ...(checkpoint && { checkpoint }), ...(undoneFiles.length > 0 && { undoneFiles }) };
   into.edits.set(promptId, ++edited);
 }
 

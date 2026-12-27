@@ -47,10 +47,13 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.ProjectAgentRow
+import cx.lpm.mobile.core.model.name
+import cx.lpm.mobile.core.model.reading
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.AskListRoom
+import cx.lpm.mobile.core.ui.ForkNumber
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
@@ -65,7 +68,8 @@ import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
  * finished agents), and the [folded] seen rows past the Mac's limit fold into one
  * line that expands in place. From a Mac that marks a paused agent finished, a paused
  * row's long-press menu offers that. On the live Mac ([asking] set), a waiting agent's row
- * carries the question it waits on, to answer from here.
+ * carries the question it waits on, to answer from here, and one stopped on a problem
+ * ([problems] set) what went wrong, with the ways on.
  */
 @Composable
 fun ProjectTerminalDeck(
@@ -81,7 +85,8 @@ fun ProjectTerminalDeck(
     expanded: Boolean = false,
     onToggleFold: () -> Unit = {},
     actions: AgentRowActions? = null,
-    asking: DeckAsking? = null
+    asking: DeckAsking? = null,
+    problems: DeckProblems? = null
 ) {
     val shape = RoundedCornerShape(10.dp)
     Column(
@@ -105,12 +110,15 @@ fun ProjectTerminalDeck(
                             actions = actions
                         )
                     } else {
-                        DeckAgentRow(
-                            row = row,
-                            onOpen = { onOpen(row) },
-                            enabled = enabled && row.terminalId != null,
-                            actions = actions
-                        )
+                        Column {
+                            DeckAgentRow(
+                                row = row,
+                                onOpen = { onOpen(row) },
+                                enabled = enabled && row.terminalId != null,
+                                actions = actions
+                            )
+                            problems?.let { StoppedAgentProblem(row, it) }
+                        }
                     }
                 }
             }
@@ -271,7 +279,7 @@ fun ProjectTerminalRow(
         row.title,
         row.stateLabel,
         stringResource(ProjectsR.string.agent_seen).takeIf { row.seen },
-        row.pause?.shellsLabel ?: row.elapsed(System.currentTimeMillis()),
+        row.reading(System.currentTimeMillis()),
         row.provider.takeIf { it != row.title }
     ).joinToString(", ")
     val archiveLabel = stringResource(ProjectsR.string.agent_archive)
@@ -304,14 +312,21 @@ fun ProjectTerminalRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            AgentToneText(
-                text = row.title,
-                state = row.state,
-                style = LpmTheme.typography.subheadline,
+            Row(
                 modifier = Modifier.weight(1f, fill = false),
-                seen = row.seen,
-                paused = row.pause != null
-            )
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                row.fork?.let { ForkNumber(it, row) }
+                AgentToneText(
+                    text = row.name,
+                    state = row.state,
+                    style = LpmTheme.typography.subheadline,
+                    seen = row.seen,
+                    paused = row.pause != null,
+                    limited = row.limit != null
+                )
+            }
             if (row.shared.isNotEmpty()) {
                 Text(
                     text = "+${row.shared.size}",

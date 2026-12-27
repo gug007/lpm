@@ -15,6 +15,7 @@ const acts = (): CommandActs => ({
   board: vi.fn(),
   projectView: vi.fn(),
   skillsTab: vi.fn(),
+  resumeSession: vi.fn(),
   duplicate: vi.fn(),
   shareTab: vi.fn(),
   checkUpdates: vi.fn(),
@@ -37,6 +38,19 @@ describe("commandItems", () => {
     items.find((i) => i.id === "command:memory")!.open.run();
     expect(a.projectView).toHaveBeenNthCalledWith(1, "web", "config");
     expect(a.projectView).toHaveBeenNthCalledWith(2, "web", "memory");
+  });
+
+  it("finds the project's past sessions by any word for them", () => {
+    const a = acts();
+    const items = commandItems({ name: "web", label: "Web" }, a);
+    for (const word of ["resume", "past", "history", "reopen", "continue"]) {
+      expect(rankItems(items, queryTokens(word)).map((r) => r.item.id)).toContain("command:resume-session");
+    }
+    const row = items.find((i) => i.id === "command:resume-session")!;
+    expect(row).toMatchObject({ title: "Resume session…", detail: "Web" });
+    row.open.run();
+    expect(a.resumeSession).toHaveBeenCalledWith("web");
+    expect(commandItems(null, a).map((i) => i.id)).not.toContain("command:resume-session");
   });
 
   it("leaves project places out with no project on screen", () => {

@@ -51,12 +51,12 @@ const type = (text: string) => {
   });
 };
 
-async function show(merged: boolean) {
+async function show(merged: boolean, projects = copies) {
   await act(async () =>
     root.render(
       <BatchDeleteDialog
         open
-        projects={copies}
+        projects={projects}
         projectByName={new Map()}
         merged={merged}
         onCancel={onCancel}
@@ -163,5 +163,16 @@ describe("any other copies", () => {
     await settle();
     expect(phrase()).not.toBeNull();
     expect(document.body.textContent).not.toContain("unsaved work");
+  });
+
+  it("says Remove all the way when every folder stays", async () => {
+    await show(false, ["shop", "blog"].map((name) => ({ name, label: name, root: `/${name}` }) as ProjectInfo));
+    expect(document.querySelector("h3")!.textContent).toBe("Remove 2 projects from lpm?");
+    expect(document.body.textContent).toContain("Both folders stay on disk.");
+    expect(phrase()!.placeholder).toBe("remove 2");
+    expect(document.body.textContent).not.toMatch(/delete/i);
+    type("remove 2");
+    act(() => button("Remove 2").click());
+    expect(onConfirm).toHaveBeenCalledOnce();
   });
 });

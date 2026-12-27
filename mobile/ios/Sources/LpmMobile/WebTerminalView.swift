@@ -428,7 +428,7 @@ struct WebTerminalView: UIViewRepresentable {
             guard ready, theme.rawValue != lastAppliedThemeKey else { return }
             lastAppliedThemeKey = theme.rawValue
             web?.evaluateJavaScript(
-                "window.lpmSetTheme('\(theme.background)','\(theme.foreground)','\(theme.cursor)','\(theme.selection)')"
+                "window.lpmSetTheme('\(theme.background)','\(theme.foreground)','\(theme.cursor)','\(theme.selection)','\(theme.ansi)')"
             )
         }
 

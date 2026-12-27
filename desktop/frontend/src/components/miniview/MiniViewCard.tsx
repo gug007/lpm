@@ -5,15 +5,18 @@ import { useMiniViewResize } from "../../hooks/useMiniViewResize";
 import { useMiniViewScreen } from "../../hooks/useMiniViewScreen";
 import { MINI_VIEW_DEFAULT_SIZE, miniViewRows } from "../../miniViewSize";
 import { projectAgentRows } from "../../sidebarAgents";
+import { useAgentProblems } from "../../store/agentProblems";
 import { useAppStore } from "../../store/app";
 import { useMiniViews, type MiniView } from "../../store/miniViews";
 import { useTerminalTitles } from "../../store/terminalTitles";
 import type { AICLI } from "../../types";
+import { AgentLimitChip } from "../AgentLimitChip";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
 import { TerminalIcon, XIcon } from "../icons";
 import { SidebarAgentElapsed } from "../SidebarAgentElapsed";
 import { AgentGlyph } from "../terminal/AgentGlyph";
+import { MiniViewAsk } from "./MiniViewAsk";
 import { MiniViewReply } from "./MiniViewReply";
 import { MiniViewResizeEdges } from "./MiniViewResizeEdges";
 
@@ -23,7 +26,8 @@ const BORDER = {
 } as const;
 
 /** One kept tab: its name, state and time, its last lines of output, and a way
- *  to answer its agent. A click opens the tab itself. */
+ *  to answer its agent, whose question takes the output's place. A click opens
+ *  the tab itself. */
 export function MiniViewCard({ view }: { view: MiniView }) {
   const project = useAppStore((s) => s.projects.find((p) => p.name === view.project));
   const title = useTerminalTitles((s) => s.byProject[view.project]?.[view.termId]) || view.label;
@@ -49,7 +53,10 @@ export function MiniViewCard({ view }: { view: MiniView }) {
   const agent = status !== "unknown" ? (status as AICLI) : (view.agent ?? null);
   const agentName = agent ? providerMeta(agent).short : "the agent";
   const state = row?.state ?? "idle";
-  const tone = state === "needs-you" || state === "error" ? BORDER[state] : "border-[var(--border)]";
+  const limit = useAgentProblems((s) => (state === "error" ? s.byTerminal[view.termId]?.limit : undefined));
+  const failed = state === "error" && !limit;
+  const waits = state === "needs-you" || limit;
+  const tone = failed ? BORDER.error : waits ? BORDER["needs-you"] : "border-[var(--border)]";
   const open = () => useAppStore.getState().focusProjectTerminal(view.project, view.termId);
 
   return (
@@ -79,7 +86,12 @@ export function MiniViewCard({ view }: { view: MiniView }) {
           </span>
         </button>
         {row?.pause ? (
-          <AgentShellChip pause={row.pause} />
+          <span className="flex shrink-0 items-center gap-1.5 text-[var(--text-secondary)]">
+            <AgentShellChip pause={row.pause} />
+            <SidebarAgentElapsed agent={row} />
+          </span>
+        ) : limit ? (
+          <AgentLimitChip limit={limit} />
         ) : (
           row && (
             <span className="flex shrink-0 items-center gap-1 text-[var(--text-secondary)]">
@@ -101,22 +113,23 @@ export function MiniViewCard({ view }: { view: MiniView }) {
           <XIcon />
         </button>
       </div>
-      <div
-        style={{ height: size.height }}
-        className="flex max-h-[calc(100vh-240px)] flex-col justify-end overflow-hidden bg-[var(--terminal-bg)] px-2.5 py-1.5 font-mono text-[10.5px] leading-[15px] text-[var(--text-secondary)]"
-      >
-        {lines.map((line, i) => (
-          <div key={i} className="shrink-0 whitespace-pre-wrap break-words">
-            {line || " "}
+      {dialog && dialog.options.length > 0 ? (
+        <MiniViewAsk terminalId={view.termId} dialog={dialog} height={size.height} onOpen={open} />
+      ) : (
+        <>
+          <div
+            style={{ height: size.height }}
+            className="flex max-h-[calc(100vh-240px)] flex-col justify-end overflow-hidden bg-[var(--terminal-bg)] px-2.5 py-1.5 font-mono text-[10.5px] leading-[15px] text-[var(--text-secondary)]"
+          >
+            {lines.map((line, i) => (
+              <div key={i} className="shrink-0 whitespace-pre-wrap break-words">
+                {line || " "}
+              </div>
+            ))}
           </div>
-        ))}
-      </div>
-      <MiniViewReply
-        terminalId={view.termId}
-        agentName={agentName}
-        dialog={dialog}
-        waiting={state === "needs-you"}
-      />
+          {state === "needs-you" && <MiniViewReply terminalId={view.termId} agentName={agentName} />}
+        </>
+      )}
     </div>
   );
 }

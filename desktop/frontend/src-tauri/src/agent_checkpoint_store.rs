@@ -22,6 +22,15 @@ const SKEW_MS: i64 = 5_000;
 /// A turn's start is reported as its prompt goes in, not long before it.
 const EARLY_MS: i64 = 60_000;
 
+/// A file put back to how it was before a turn, on its own.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub(crate) struct TakenBack {
+    /// From the worktree's top, as git names it.
+    pub(crate) file: String,
+    /// As the agent's transcript names it.
+    pub(crate) path: String,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Record {
@@ -53,6 +62,9 @@ pub(crate) struct Record {
     /// top (agent_checkpoint_whose.rs): undoing it leaves them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) theirs: Vec<String>,
+    /// Files it changed that were put back by themselves: undoing it leaves them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) taken_back: Vec<TakenBack>,
     /// It ended where a stop left it, which the agent's own word on its end moves.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) stopped: bool,
@@ -68,11 +80,21 @@ pub(crate) struct Record {
     /// On a safety copy: the turns that undo took back.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) undid: Vec<String>,
+    /// On a safety copy from before a single file went back: that file, and the
+    /// turn it went back to before.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) undid_file: Option<(String, String)>,
 }
 
 impl Record {
     pub(crate) fn offered(&self) -> bool {
         !self.safety && !self.undone && self.files != Some(0)
+    }
+
+    /// The files its copies hold changes to that undoing it leaves.
+    pub(crate) fn left(&self) -> Vec<String> {
+        let taken = self.taken_back.iter().map(|taken| &taken.file);
+        self.theirs.iter().chain(taken).cloned().collect()
     }
 }
 
@@ -235,16 +257,22 @@ pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
         return;
     }
     turns.sort_by_key(|r| r.at);
-    for (at, id) in matched(&turns, items) {
-        if let Body::Prompt { checkpoint, .. } = &mut items[at].body {
-            *checkpoint = Some(id);
+    for (at, turn) in paired(&turns, items) {
+        if let Body::Prompt {
+            checkpoint,
+            undone_files,
+            ..
+        } = &mut items[at].body
+        {
+            *checkpoint = turn.offered().then(|| turn.id.clone());
+            *undone_files = turn.taken_back.iter().map(|t| t.path.clone()).collect();
         }
     }
 }
 
-/// (prompt index, record id) for each prompt in `items` that a turn in `turns`
-/// (oldest first) started at.
-pub(crate) fn matched(turns: &[Record], items: &[Item]) -> Vec<(usize, String)> {
+/// Each prompt in `items` that a turn in `turns` (oldest first) started at, with
+/// that turn, when its copies say what it changed.
+pub(crate) fn paired<'a>(turns: &'a [Record], items: &[Item]) -> Vec<(usize, &'a Record)> {
     let prompts: Vec<(usize, i64)> = items
         .iter()
         .enumerate()
@@ -277,8 +305,8 @@ pub(crate) fn matched(turns: &[Record], items: &[Item]) -> Vec<(usize, String)> 
         // How a turn left the files is saved a moment after it ends: one that only
         // talked has nothing to undo meanwhile.
         let talked = turn.files.is_none() && !acted(did);
-        if turn.offered() && !talked && !acted_before(did, turn.taken) {
-            out.push((index, turn.id.clone()));
+        if !talked && !acted_before(did, turn.taken) {
+            out.push((index, turn));
         }
     }
     out

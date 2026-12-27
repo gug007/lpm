@@ -84,7 +84,8 @@ struct ConversationPrompt: View {
                 .padding(.trailing, 6)
             }
         }
-        .accessibilityElement(children: .combine)
+        // Its pictures are buttons of their own.
+        .accessibilityElement(children: image != nil && images > 0 ? .contain : .combine)
     }
 
     private func whole(_ go: @escaping (String) -> Void) {
@@ -179,7 +180,7 @@ struct ConversationPromptBubble: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(alignment: .bottom, spacing: 6) {
                     ForEach(0..<images, id: \.self) { index in
-                        ConversationImageThumb(source: image.source, item: image.item, index: index)
+                        ConversationImageThumb(source: image.source, item: image.item, index: index, count: images)
                     }
                 }
             }

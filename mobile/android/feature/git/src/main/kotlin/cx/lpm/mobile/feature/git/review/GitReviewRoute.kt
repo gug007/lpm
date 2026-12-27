@@ -18,6 +18,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
@@ -106,6 +107,7 @@ fun GitReviewRoute(
             },
             showAll = viewModel::showAll,
             toggleWrap = viewModel::toggleWrap,
+            toggleWhitespace = viewModel::toggleWhitespace,
             ask = { asking = viewModel.askContext(it) },
             openCommit = {
                 committing = true
@@ -133,9 +135,10 @@ fun GitReviewRoute(
             setScope = viewModel::setScope,
             openPullRequest = { uriHandler.openUri(it) },
             runConflictOp = viewModel::runConflictOp,
-            abortMerge = {
-                confirmRisky.confirm("Abort the merge in ${viewModel.projectLabel}") {
-                    viewModel.runConflictOp(GitConflictOp.Abort)
+            abortMerge = { what ->
+                val verb = if (what == GitAbort.Rebase) "rebase" else "merge"
+                confirmRisky.confirm("Abort the $verb in ${viewModel.projectLabel}") {
+                    viewModel.runConflictOp(GitConflictOp.Abort(what))
                 }
             },
             openConflict = {
@@ -196,6 +199,11 @@ fun GitReviewRoute(
         )
     }
     state.opError?.takeUnless { covered }?.let {
-        GitOpErrorAlert(it, viewModel::pushAgain, viewModel::dismissOpError)
+        GitOpErrorAlert(
+            error = it,
+            onPushAgain = viewModel::pushAgain,
+            onUndoPull = viewModel.undoPull,
+            onDismiss = viewModel::dismissOpError
+        )
     }
 }

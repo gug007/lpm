@@ -1,3 +1,4 @@
+import { chordLabel } from "../../keys";
 import { titleParts, type Scored } from "../../palette/match";
 import type { PaletteTone } from "../../palette/types";
 import { PaletteKindIcon } from "./PaletteKindIcon";
@@ -7,6 +8,7 @@ const TONE_DOT: Record<PaletteTone, string> = {
   amber: "bg-[var(--accent-amber)]",
   red: "bg-[var(--accent-red)]",
   blue: "bg-[var(--accent-blue)]",
+  violet: "bg-[var(--accent-violet)]",
   muted: "bg-[var(--text-muted)]/50",
 };
 
@@ -15,6 +17,7 @@ const TONE_TEXT: Record<PaletteTone, string> = {
   amber: "text-[var(--accent-amber)]",
   red: "text-[var(--accent-red)]",
   blue: "text-[var(--accent-blue)]",
+  violet: "text-[var(--accent-violet-text)]",
   muted: "text-[var(--text-muted)]",
 };
 
@@ -32,6 +35,7 @@ export function PaletteRow({
   onHover: () => void;
 }) {
   const { item } = row;
+  const statusTone = item.statusTone ?? item.tone ?? "muted";
   return (
     <div
       id={id}
@@ -50,7 +54,7 @@ export function PaletteRow({
         ) : item.emoji ? (
           <span className="text-[13px] leading-none">{item.emoji}</span>
         ) : (
-          <PaletteKindIcon kind={item.kind} />
+          <PaletteKindIcon kind={item.kind} icon={item.icon} />
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
@@ -77,12 +81,17 @@ export function PaletteRow({
         )}
       </span>
       {item.status && (
-        <span className={`shrink-0 text-xs ${item.tone ? TONE_TEXT[item.tone] : "text-[var(--text-muted)]"}`}>
+        <span className={`shrink-0 text-xs tabular-nums ${TONE_TEXT[statusTone]}`}>
           {item.status}
         </span>
       )}
       {item.shortcut && (
         <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">{item.shortcut}</span>
+      )}
+      {active && item.alt && item.altOnRow && (
+        <span className="shrink-0 text-[11px] text-[var(--text-muted)]">
+          {chordLabel({ key: "Enter", meta: true })} {item.alt.label}
+        </span>
       )}
       {active && (
         <span className="shrink-0 text-[11px] text-[var(--text-muted)]">{item.open.label}</span>

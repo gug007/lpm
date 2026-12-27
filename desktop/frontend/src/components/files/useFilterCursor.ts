@@ -14,6 +14,8 @@ interface FilterCursorOptions {
   items: TreeRow[];
   // Enter in the filter box goes to a typed path instead of the matches.
   pathTyped: boolean;
+  // The line typed after the name, 0 without one.
+  openLine: number;
   ensureVisible: (index: number) => boolean;
 }
 
@@ -28,11 +30,12 @@ export function useFilterCursor({
   results,
   items,
   pathTyped,
+  openLine,
   ensureVisible,
 }: FilterCursorOptions) {
   useEffect(() => {
-    cursorStore.setState({ filtering: filtering && !naming, pathTyped });
-  }, [cursorStore, filtering, naming, pathTyped]);
+    cursorStore.setState({ filtering: filtering && !naming, pathTyped, enterLine: openLine });
+  }, [cursorStore, filtering, naming, pathTyped, openLine]);
 
   const placedFor = useRef<string | null>(null);
   useEffect(() => {

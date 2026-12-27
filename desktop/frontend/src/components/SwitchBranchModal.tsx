@@ -4,25 +4,30 @@ import { Modal } from "./ui/Modal";
 import { CheckoutBranch } from "../../bridge/commands";
 import { main } from "../../bridge/models";
 import type { useGitStatus } from "../hooks/useGitStatus";
+import { useSwitchGuard } from "../hooks/useSwitchGuard";
 import { useBranchSearch } from "../hooks/useBranchSearch";
 import { branchKey, orderBranches, RemoteBadge } from "./branchUtils";
+import { SwitchBusyDialog } from "./SwitchBusyDialog";
+import { SwitchBusyNote } from "./SwitchBusyNote";
 import { BranchIcon, CheckIcon, CloudBranchIcon, XIcon } from "./icons";
 import { relativeTime } from "../relativeTime";
 
 interface SwitchBranchModalProps {
   open: boolean;
+  projectName: string;
   projectPath: string;
   gitState: ReturnType<typeof useGitStatus>;
   onClose: () => void;
 }
 
-export function SwitchBranchModal({ open, projectPath, gitState, onClose }: SwitchBranchModalProps) {
+export function SwitchBranchModal({ open, projectName, projectPath, gitState, onClose }: SwitchBranchModalProps) {
   const { status, branches, refresh } = gitState;
   const [query, setQuery] = useState("");
   const [busy, setBusy] = useState(false);
   const searchResults = useBranchSearch(projectPath, query, open);
   const searchRef = useRef<HTMLInputElement>(null);
   const current = status?.branch ?? "";
+  const switching = useSwitchGuard(projectName);
 
   // The host (ProjectGitModals) re-runs useGitStatus on every open — its path
   // transitions ""→path each time the modal opens — so the branch list is
@@ -39,12 +44,16 @@ export function SwitchBranchModal({ open, projectPath, gitState, onClose }: Swit
     [branches, query, searchResults, current],
   );
 
-  const checkout = async (b: main.Branch) => {
+  const checkout = (b: main.Branch) => {
     if (busy) return;
     if (b.name === current && !b.remote) {
       onClose();
       return;
     }
+    switching.guard(b.name, () => void switchTo(b));
+  };
+
+  const switchTo = async (b: main.Branch) => {
     setBusy(true);
     try {
       await CheckoutBranch(projectPath, b.name, b.remote ?? "");
@@ -91,6 +100,7 @@ export function SwitchBranchModal({ open, projectPath, gitState, onClose }: Swit
           className="w-full rounded-lg bg-transparent px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
       </div>
+      <SwitchBusyNote agents={switching.agents} />
       <div className="max-h-[360px] overflow-y-auto py-1.5">
         {filtered.length === 0 && (
           <div className="px-4 py-3 text-[13px] text-[var(--text-muted)]">No matches</div>
@@ -119,6 +129,7 @@ export function SwitchBranchModal({ open, projectPath, gitState, onClose }: Swit
           );
         })}
       </div>
+      <SwitchBusyDialog asked={switching.asked} onDismiss={switching.dismiss} />
     </Modal>
   );
 }

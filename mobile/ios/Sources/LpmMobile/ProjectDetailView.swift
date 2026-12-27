@@ -44,7 +44,7 @@ struct ProjectDetail: View {
     // one that ended keeps its place there until restarted or stopped.
     private var runningServices: Set<String> { live.liveServiceNames }
     private var agentRows: [ProjectAgentRow] {
-        projectAgentRows(live, now: Int(Date().timeIntervalSince1970 * 1000), tabTitles: [:])
+        model.withTabFacts(projectAgentRows(live, now: Int(Date().timeIntervalSince1970 * 1000), tabTitles: [:]), live)
     }
     private var agentByTerminal: [String: ProjectAgentRow] { agentRowsByTerminal(agentRows) }
     /// The person-set status leads the name, as it does in the projects list.

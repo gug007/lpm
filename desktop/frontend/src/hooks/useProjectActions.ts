@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore, type RefObject } from "react";
+import { useRef, useState, type RefObject } from "react";
 import { toast } from "../notifications/toast";
 import { CheckActionPortConflict, RunAction, StopCommand } from "../../bridge/commands";
 import type { TerminalViewHandle } from "../components/TerminalView";
@@ -9,9 +9,9 @@ import { confirmCommand } from "../components/project-detail/confirmCommand";
 import { promptTextToSeed } from "../composerValue";
 import { useAppStore } from "../store/app";
 import type { ModelPick } from "../agentModelSwitch";
-import { captureActionRun, frozenRun, type ActionRunCapture } from "./actionRunCapture";
-import { actionRunKey, clearActionRun, markActionRun, setActionRunReopen } from "../store/actionRunMarks";
-import { runState } from "../components/project-detail/runCardPlacement";
+import { captureActionRun, type ActionRunCapture } from "./actionRunCapture";
+import { useQuickRuns, type ShownRun } from "./useQuickRuns";
+import { actionRunKey, clearActionRun } from "../store/actionRunMarks";
 import { appTabSeed } from "../popup/appTab";
 import { givenInputs, whenRunEnds, type PageRunResult } from "../popup/pageRun";
 import type { OpenedTab } from "../tabClose/openedTab";
@@ -28,18 +28,6 @@ export interface ActionModalConfig<T> {
   action: ActionInfo | null;
   onCancel: () => void;
   onConfirm: T;
-}
-
-// A quick action's run, shown in its result card until closed.
-export interface ShownRun {
-  id: string;
-  action: ActionInfo;
-  run: ActionRunCapture;
-  startedAt: number;
-  runKey: string;
-  // The answers it ran with, for running its failed tests with the same ones.
-  inputValues: Record<string, string>;
-  failedOnly?: string;
 }
 
 export interface ProjectActionsModals {
@@ -94,13 +82,9 @@ export interface RunActionOpts {
 }
 
 export interface UseProjectActionsResult {
-  // The quick action still running, if any. Its card can stay up after it ends.
-  runningAction: ActionInfo | null;
   handleRunAction: (action: ActionInfo, opts?: RunActionOpts) => void;
   modals: ProjectActionsModals;
 }
-
-const noSubscribe = () => () => {};
 
 // `onDone` heard at most once, however the run ends.
 function once(opts: RunActionOpts | undefined): RunActionOpts {
@@ -117,23 +101,14 @@ function once(opts: RunActionOpts | undefined): RunActionOpts {
   };
 }
 
-function failedRun(shown: ShownRun): boolean {
-  return runState(shown.run.snapshot().done) === "failed";
-}
-
 export function useProjectActions({
   projectName,
   terminalViewRef,
   onSwitchToTerminal,
   onCloseRunning,
 }: UseProjectActionsOptions): UseProjectActionsResult {
-  const [shown, setShown] = useState<ShownRun | null>(null);
-  const shownRef = useRef<ShownRun | null>(null);
-  shownRef.current = shown;
-  const captureRef = useRef<ActionRunCapture | null>(null);
-  // Failed runs whose cards were closed, by run key, so their buttons' marks
-  // can bring the output back until the action runs again.
-  const keptRef = useRef(new Map<string, ShownRun>());
+  const runs = useQuickRuns();
+  const { shown } = runs;
   const [confirmAction, setConfirmAction] = useState<ActionInfo | null>(null);
   const [inputsAction, setInputsAction] = useState<ActionInfo | null>(null);
   const [inputsInitial, setInputsInitial] = useState<Record<string, string> | null>(null);
@@ -141,64 +116,6 @@ export function useProjectActions({
   // What the run was asked with (its prompt above all), kept while its inputs
   // or confirmation are up.
   const pendingOptsRef = useRef<RunActionOpts>({});
-
-  const mountedRef = useRef(true);
-
-  useEffect(() => {
-    mountedRef.current = true;
-    const kept = keptRef.current;
-    return () => {
-      mountedRef.current = false;
-      captureRef.current?.dispose();
-      captureRef.current = null;
-      for (const runKey of kept.keys()) setActionRunReopen(runKey, undefined);
-      kept.clear();
-    };
-  }, []);
-
-  // Actions stay disabled while a run is going, not for as long as its card is
-  // up, and the button keeps how the run ended once the card has closed.
-  const done = useSyncExternalStore(
-    shown ? shown.run.subscribe : noSubscribe,
-    () => shown?.run.snapshot().done ?? null,
-  );
-  useEffect(() => {
-    if (!shown || !done || runState(done) === "stopped") return;
-    markActionRun(shown.runKey, done.success, shown.run.snapshot().endedAt);
-  }, [shown, done]);
-
-  // A run that resolves after the view is gone has no card to feed.
-  const showRun = (next: ShownRun | null) => {
-    captureRef.current?.dispose();
-    captureRef.current = null;
-    if (!mountedRef.current) {
-      next?.run.dispose();
-      return;
-    }
-    captureRef.current = next?.run ?? null;
-    setShown(next);
-  };
-
-  const forgetKept = (runKey: string) => {
-    if (keptRef.current.delete(runKey)) setActionRunReopen(runKey, undefined);
-  };
-
-  // The card on screen is going away: a failure is kept for its mark to reopen.
-  const putAwayShown = () => {
-    const current = shownRef.current;
-    if (!current || !failedRun(current) || captureRef.current !== current.run) return;
-    captureRef.current = null;
-    keptRef.current.set(current.runKey, { ...current, run: frozenRun(current.run) });
-    setActionRunReopen(current.runKey, () => reopenKept(current.runKey));
-  };
-
-  const reopenKept = (runKey: string) => {
-    const kept = keptRef.current.get(runKey);
-    if (!kept) return;
-    forgetKept(runKey);
-    putAwayShown();
-    showRun(kept);
-  };
 
   const ensurePortFree = async (action: ActionInfo): Promise<boolean> => {
     if (!action.port?.length) return true;
@@ -308,9 +225,7 @@ export function useProjectActions({
       capture = await captureActionRun(runId);
       if (done) pageCapture = await captureActionRun(runId);
       await RunAction(projectName, action.name, inputValues, runId, opts.failedOnly);
-      putAwayShown();
-      forgetKept(runKey);
-      showRun({ id: runId, action, run: capture, startedAt, runKey, inputValues, failedOnly: opts.failedOnly });
+      runs.begin({ id: runId, action, run: capture, startedAt, runKey, inputValues, failedOnly: opts.failedOnly });
       if (pageCapture && done) whenRunEnds(pageCapture, done);
     } catch (err) {
       capture?.dispose();
@@ -329,6 +244,12 @@ export function useProjectActions({
 
   const handleRunAction = (action: ActionInfo, asked?: RunActionOpts) => {
     const opts = once(asked);
+    // A click on an action that still runs shows that run, not a second one.
+    const clicked = !opts.onDone && !opts.skipPrompts && !opts.failedOnly;
+    if (clicked && runs.showRunning(actionRunKey(projectName, action.name))) {
+      opts.onTab?.({});
+      return;
+    }
     if (opts.skipPrompts) {
       // Mobile already collected inputs + confirmed; run straight through.
       executeAction(action, opts.inputValues ?? {}, opts);
@@ -371,7 +292,6 @@ export function useProjectActions({
   };
 
   return {
-    runningAction: shown && !done ? shown.action : null,
     handleRunAction,
     modals: {
       confirm: {
@@ -400,8 +320,7 @@ export function useProjectActions({
       running: {
         shown,
         onClose: () => {
-          putAwayShown();
-          showRun(null);
+          runs.close();
           onCloseRunning?.();
         },
         onRunAgain: () => {

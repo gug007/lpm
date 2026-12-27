@@ -145,7 +145,8 @@ fn prompts_and_unknown_hosts_get_a_clear_message() {
     let prompt = map_clone_error(
         "fatal: could not read Username for 'https://github.com': terminal prompts disabled",
     );
-    assert!(prompt.contains("sign-in"), "{prompt}");
+    // The clone dialog offers its ways on by these words (src/clone/cloneSignIn.ts).
+    assert!(prompt.contains("asked for a sign-in"), "{prompt}");
     let host = map_clone_error(
         "Host key verification failed.\nfatal: Could not read from remote repository.",
     );

@@ -16,10 +16,12 @@ internal object DemoPictures {
         if (path != CART_ICON) return null
         return when (git.string("commit") to git.string("side")) {
             ADDED to "new", REDRAWN to "old" -> Base64.getDecoder().decode(BEFORE)
-            REDRAWN to "new" -> Base64.getDecoder().decode(AFTER)
+            REDRAWN to "new" -> cartIconNow
             else -> null
         }
     }
+
+    val cartIconNow: ByteArray get() = Base64.getDecoder().decode(AFTER)
 
     private const val BEFORE =
         "iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAH9ElEQVR4nOyda2wVRRTH/7P3XtqC" +

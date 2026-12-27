@@ -21,7 +21,7 @@ data class ConversationTurnEnd(
 data class ConversationChanges(val files: List<File>) {
     /**
      * [created]: the turn made it. [edits]: the turn's edits of it, oldest first, whose
-     * diffs open under its row.
+     * diffs open under its row. [undone]: what the turn did to it was undone.
      */
     data class File(
         val path: String,
@@ -29,7 +29,8 @@ data class ConversationChanges(val files: List<File>) {
         val added: Int,
         val removed: Int,
         val created: Boolean = false,
-        val edits: List<ConversationItem> = emptyList()
+        val edits: List<ConversationItem> = emptyList(),
+        val undone: Boolean = false
     )
 
     val added: Int get() = files.sumOf { it.added }
@@ -48,6 +49,7 @@ data class ConversationChanges(val files: List<File>) {
                 }?.let { item to it }
             }
             if (edits.size < least) return null
+            val undone = items.first().undoneFiles
             val files = edits.groupBy { it.second.path }.map { (path, same) ->
                 val tools = same.map { it.second }
                 File(
@@ -56,7 +58,8 @@ data class ConversationChanges(val files: List<File>) {
                     added = tools.sumOf { it.added ?: 0 },
                     removed = tools.sumOf { it.removed ?: 0 },
                     created = tools.first().verb == "Created",
-                    edits = same.map { it.first }
+                    edits = same.map { it.first },
+                    undone = path in undone
                 )
             }
             return ConversationChanges(files)

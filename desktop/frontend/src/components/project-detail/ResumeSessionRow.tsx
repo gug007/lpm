@@ -1,5 +1,6 @@
 import { memo } from "react";
-import { BranchIcon, TrashIcon } from "../icons";
+import { EyeOff } from "lucide-react";
+import { BranchIcon } from "../icons";
 import { providerMeta } from "../../agentStatus";
 import { accountLabel, MAIN_LOGIN } from "../../claudePoolText";
 import { relativeTime, shortStamp } from "../../relativeTime";
@@ -7,6 +8,7 @@ import { echoesTitle } from "../../sessionText";
 import type { SessionRow } from "../../agentSessions";
 import { codexAccountLabel } from "../../store/codexAccounts";
 import type { CodexAccount } from "../../types";
+import { Tooltip } from "../ui/Tooltip";
 
 interface ResumeSessionRowProps {
   row: SessionRow;
@@ -16,8 +18,16 @@ interface ResumeSessionRowProps {
   domId: string;
   onHover: (key: string) => void;
   onPick: (row: SessionRow) => void;
-  onForget?: (row: SessionRow) => void;
+  onHide?: (row: SessionRow) => void;
 }
+
+const HIDE_TOOLTIP_DELAY_MS = 300;
+const HIDE_TOOLTIP = (
+  <span className="flex flex-col">
+    Hide from this list
+    <span className="text-[var(--text-muted)]">The conversation is kept</span>
+  </span>
+);
 
 // The opening prompt, dropped when it only restates the title — agents name a
 // session after its first prompt, so the two are often the same words.
@@ -33,7 +43,7 @@ function accountOf(row: SessionRow, codexAccounts?: CodexAccount[]): string | un
 }
 
 // One conversation. The whole row is the button; the age gives up its slot to
-// the remove control on hover, so nothing shifts and no text sits underneath.
+// the hide control on hover, so nothing shifts and no text sits underneath.
 export const ResumeSessionRow = memo(function ResumeSessionRow({
   row,
   codexAccounts,
@@ -41,7 +51,7 @@ export const ResumeSessionRow = memo(function ResumeSessionRow({
   domId,
   onHover,
   onPick,
-  onForget,
+  onHide,
 }: ResumeSessionRowProps) {
   const meta = providerMeta(row.provider ?? "unknown");
   const openInTab = row.openInTerminalId !== undefined;
@@ -115,25 +125,30 @@ export const ResumeSessionRow = memo(function ResumeSessionRow({
       <time
         dateTime={dated ? new Date(row.updatedAt).toISOString() : undefined}
         className={`w-9 shrink-0 text-right text-[10px] tabular-nums text-[var(--text-muted)] transition-opacity ${
-          onForget ? (active ? "opacity-0" : "group-hover:opacity-0") : ""
+          onHide ? (active ? "opacity-0" : "group-hover:opacity-0") : ""
         }`}
       >
         {dated ? relativeTime(Math.floor(row.updatedAt / 1000)) : "—"}
       </time>
 
-      {onForget && (
-        <button
-          type="button"
-          tabIndex={-1}
-          onClick={() => onForget(row)}
-          aria-label={`Remove ${row.title} from this list`}
-          title="Remove from list"
-          className={`absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-[var(--text-muted)] transition hover:bg-[var(--accent-red)]/10 hover:text-[var(--accent-red)] group-hover:pointer-events-auto group-hover:opacity-100 ${
+      {onHide && (
+        <span
+          className={`absolute right-2.5 top-1/2 flex -translate-y-1/2 transition group-hover:pointer-events-auto group-hover:opacity-100 ${
             active ? "opacity-100" : "pointer-events-none opacity-0"
           }`}
         >
-          <TrashIcon size={12} />
-        </button>
+          <Tooltip content={HIDE_TOOLTIP} side="bottom" align="end" flip delay={HIDE_TOOLTIP_DELAY_MS}>
+            <button
+              type="button"
+              tabIndex={-1}
+              onClick={() => onHide(row)}
+              aria-label={`Hide ${row.title} from this list`}
+              className="flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <EyeOff size={13} aria-hidden="true" />
+            </button>
+          </Tooltip>
+        </span>
       )}
     </div>
   );

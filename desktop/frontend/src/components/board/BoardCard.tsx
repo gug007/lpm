@@ -1,17 +1,20 @@
 import { memo, useRef } from "react";
 import { Eye, EyeOff } from "lucide-react";
+import { LIMIT_LABEL, LIMIT_TONE } from "../../agentLimit";
 import { PAUSED_TONE } from "../../agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../../agentStatus";
 import type { CardView } from "../../boardCardLayout";
 import type { BoardLane } from "../../boardLanes";
 import { openBoardChat } from "../../boardChat";
 import { previewShown, type BoardCard as Card } from "../../boardModel";
-import { PINNED_QUIET } from "../../sidebarAgents";
+import { agentMarkTone, agentName, PINNED_QUIET } from "../../sidebarAgents";
 import { useNearView } from "../../hooks/useNearView";
 import { useUnopenedSession } from "../../boardCardSession";
 import { useBoard } from "../../store/board";
 import { useOriginStatus } from "../../store/originStatus";
 import { useTerminalTargets } from "../../store/terminalTargets";
+import { ForkNumber } from "../ForkNumber";
+import { AgentLimitChip } from "../AgentLimitChip";
 import { AgentShellChip } from "../AgentShellChip";
 import { AgentStateIcon } from "../AgentStateIcon";
 import { SidebarAgentElapsed } from "../SidebarAgentElapsed";
@@ -63,7 +66,7 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
   const ref = useRef<HTMLDivElement>(null);
   const visible = useNearView(ref, scroller);
   const byProject = view.title === "project";
-  const title = byProject ? projectLabel : agent.title;
+  const title = byProject ? projectLabel : agentName(agent);
   const shown = useBoard((s) => previewShown(card, s.hidden, s.overrides));
   const setPreview = useBoard((s) => s.setPreview);
   // Absent for a tab this window never opened.
@@ -84,10 +87,11 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
   const held = lane === "needs-you" && group !== "needs-you" && group !== "error";
   const conflict = useOriginStatus((s) => held && !!s.entries[card.project.root]?.status.conflicted);
   const { onContextMenu, menu } = useBoardCardMenu(card, ref);
-  const stateTone = seen || idle ? undefined : agent.pause ? PAUSED_TONE : TITLE_TONE[agent.state];
+  const limit = agent.state === "error" ? agent.limit : undefined;
+  const stateTone = seen || idle ? undefined : agent.pause ? PAUSED_TONE : limit ? LIMIT_TONE : TITLE_TONE[agent.state];
   const plain = idle ? "text-[var(--text-secondary)]" : "text-[var(--text-primary)]";
   const tone = (!byProject && stateTone) || plain;
-  const state = agent.quiet ? PINNED_QUIET[agent.quiet].state : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
+  const state = agent.quiet ? PINNED_QUIET[agent.quiet].state : limit ? LIMIT_LABEL : `${AGENT_STATE_LABEL[agent.state]}${seen ? ", seen" : ""}`;
   return (
     <>
       <div
@@ -97,10 +101,11 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
         onClick={() => void openBoardChat(card)}
         onContextMenu={onContextMenu}
         className={`group/card flex min-w-0 cursor-pointer flex-col overflow-hidden rounded-xl border bg-[var(--bg-secondary)] transition hover:border-[var(--text-muted)] data-[linked]:border-[var(--text-muted)] ${
-          BORDER[group] ?? (held ? WAITING_BORDER : "border-[var(--border)]")
+          (limit ? WAITING_BORDER : BORDER[group]) ?? (held ? WAITING_BORDER : "border-[var(--border)]")
         } ${idle ? "opacity-60 focus-within:opacity-100 hover:opacity-100 data-[linked]:opacity-100" : ""}`}
       >
         <div className="flex min-w-0 items-center gap-1.5 px-3 pb-0.5 pt-2.5">
+          {!byProject && agent.fork && <ForkNumber n={agent.fork} className={agentMarkTone(agent) ? tone : plain} />}
           <button
             type="button"
             title={`${state} — ${title}`}
@@ -125,19 +130,32 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
             <span className="shrink-0 text-[10px] tabular-nums text-[var(--text-muted)]">+{agent.shared.length}</span>
           )}
           {agent.pause ? (
-            <AgentShellChip pause={agent.pause} />
+            <span className="flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--text-muted)]">
+              <AgentShellChip pause={agent.pause} />
+              <SidebarAgentElapsed agent={agent} />
+            </span>
           ) : (
             <BoardCardRead projectName={card.project.name} agent={agent} session={chat ?? saved}>
-              <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
-                <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
-                <SidebarAgentElapsed agent={agent} />
-              </span>
+              {limit ? (
+                <AgentLimitChip limit={limit} />
+              ) : (
+                <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
+                  <AgentStateIcon state={idle ? "idle" : agent.state} muted={seen} />
+                  <SidebarAgentElapsed agent={agent} />
+                </span>
+              )}
             </BoardCardRead>
           )}
         </div>
         <BoardCardLines
           project={card.project}
-          names={{ task: agent.title, project: projectLabel, agent: agent.provider, taskTone: stateTone }}
+          names={{
+            task: agentName(agent),
+            fork: agent.fork,
+            project: projectLabel,
+            agent: agent.provider,
+            taskTone: stateTone,
+          }}
           view={view}
         />
         {chat && target && (failed || chatShown) ? (

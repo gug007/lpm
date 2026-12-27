@@ -11,6 +11,7 @@ import { sendTerminalInput } from "../../terminal-io";
 import { setBrowserStartUrl } from "../../browserStartUrls";
 import { logDiagnostic } from "../../diagnostics";
 import { terminalStartFailed } from "./terminalStartFailed";
+import { nextFork } from "../../forkNumbers";
 import { buildForkLaunch, canForkSession, claudeSessionIdOf } from "../../forkSession";
 import { accountSessionId, codexSourceSessionId, resumableSessionOf } from "../../agentSession";
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
@@ -60,8 +61,11 @@ import {
 } from "../../terminalLabels";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 import { noteOpenedByOtherMac } from "../../peer/openedByOtherMac";
-import { nextId, appendTerminal, configLaunchCmds, foldAgentPrompt, reuseLaunch } from "./util";
-import { type StartedTab, type TerminalStartOpts } from "./types";
+import { isPeerName } from "../../peer/markers";
+import { notePlacedTab } from "../../peer/placedTabs";
+import { forkPlace } from "./forkPlace";
+import { nextId, appendTerminal, insertTerminal, configLaunchCmds, foldAgentPrompt, reuseLaunch } from "./util";
+import { type ForkedTab, type StartedTab, type TerminalStartOpts } from "./types";
 import { pinLaunchMode } from "../../agentLaunchMode";
 import { pinLaunchCommand } from "../../agentLaunchModel";
 import { agentFolderRoots, withAgentFolders } from "../../agentFolders";
@@ -99,9 +103,10 @@ export function useTabCreation({
   scheduleTypedInject,
 }: UseTabCreationProps) {
   // Central path for adding a terminal: either to an explicit pane, the
-  // focused pane, or a fresh root pane if the tree is empty.
+  // focused pane, or a fresh root pane if the tree is empty. At the end of the
+  // strip, or beside the tab it forks (`forks`).
   const addTerminal = useCallback(
-    (term: TerminalInstance, targetPaneId?: string, background = false) => {
+    (term: TerminalInstance, targetPaneId?: string, background = false, forks?: string) => {
       const current = treeRef.current;
       // Suffix duplicate PTY-tab labels ("Ultracode 2", "Ultracode 3") at the
       // one path every add funnels through, so no caller can reintroduce a
@@ -117,7 +122,10 @@ export function useTabCreation({
       }
       const target = targetPaneId && findPane(current, targetPaneId) ? targetPaneId : undefined;
       const paneId = target ?? focusedRef.current ?? firstPaneId(current);
-      const next = mapPane(current, paneId, (p) => appendTerminal(p, labeled, background));
+      const next = mapPane(current, paneId, (p) => {
+        const at = forks === undefined ? null : forkPlace(p.tabs, forks);
+        return at === null ? appendTerminal(p, labeled, background) : insertTerminal(p, labeled, at);
+      });
       if (background) applyTree(next);
       else applyTree(next, paneId);
     },
@@ -172,8 +180,9 @@ export function useTabCreation({
     [addTerminal],
   );
 
-  // A tab moved here from another project (tabMove.ts): the same tab, its pty
-  // still running, added behind the one on screen. It keeps the folder it
+  // A tab moved here from another project (tabMove.ts), or the quick terminal kept
+  // as one, which has no name yet: the same tab, its pty still running, added
+  // behind the one on screen. It keeps the folder it
   // started in unless that is this project's own.
   const takeInTerminal = useCallback(
     async (tab: TerminalInstance, root: string) => {
@@ -181,7 +190,7 @@ export function useTabCreation({
       await restoreSettled.current;
       const current = treeRef.current;
       if (current && collectTerminals(current).some((t) => t.id === tab.id)) return;
-      const { cwd, ...rest } = tab;
+      const { cwd, ...rest } = { ...tab, label: tab.label || pickTerminalLabel(current) };
       addTerminal(cwd && cwd !== root ? { ...rest, cwd } : rest, undefined, true);
     },
     [addTerminal],
@@ -364,16 +373,22 @@ export function useTabCreation({
   // the tab's conversation (Claude --fork-session / Codex resume) while the
   // original keeps running. From the Claude conversation entry `at`, the fork
   // holds the conversation up to the end of that entry's turn. `draft` waits in
-  // the fork's input. Id-addressed so
-  // a mirror-forwarded fork can't hit the wrong tab after a concurrent
+  // the fork's input, and a `prompt` is the first thing it is asked. Null when it
+  // couldn't start. Id-addressed so a mirror-forwarded fork can't hit the wrong tab after a concurrent
   // reorder/close.
   const forkTerminal = useCallback(
-    async (paneId: string, termId: string, at?: string, draft?: string) => {
-      if (IS_MIRROR_WINDOW) return forward("forkTerminal", paneId, termId, at, draft);
+    async (
+      paneId: string,
+      termId: string,
+      at?: string,
+      draft?: string,
+      prompt?: string | string[],
+    ): Promise<ForkedTab | null | void> => {
+      if (IS_MIRROR_WINDOW) return forward("forkTerminal", paneId, termId, at, draft, prompt);
       const current = treeRef.current;
-      if (!current) return;
+      if (!current) return null;
       const tab = findPane(current, paneId)?.tabs.find((t) => t.id === termId);
-      if (!tab?.resumeCmd || !isTerminalTab(tab) || !canForkSession(tab.resumeCmd)) return;
+      if (!tab?.resumeCmd || !isTerminalTab(tab) || !canForkSession(tab.resumeCmd)) return null;
       let id: string;
       let written: string | undefined;
       // The fork starts on the account this project's new sessions use, so
@@ -392,14 +407,16 @@ export function useTabCreation({
           : await StartTerminal(projectName, codexSource);
       } catch (err) {
         toast.error(`Couldn't fork the session: ${String(err)}`);
-        return;
+        return null;
       }
       const launch = buildForkLaunch(tab.resumeCmd, written)!;
       const from = resumableSessionOf(tab)?.sessionId;
       const historyKey = crypto.randomUUID();
       if (draft) startComposerDraft(historyKey, draft);
+      const { n, root } = nextFork(tab, collectTerminals(treeRef.current ?? current));
+      const label = forkLabel(tab.label, n);
       addTerminal(
-        makeTerminal(id, forkLabel(tab.label), {
+        makeTerminal(id, label, {
           historyKey,
           startCmd: launch.startCmd ?? tab.startCmd,
           resumeCmd: launch.resumeCmd,
@@ -411,13 +428,21 @@ export function useTabCreation({
           forkOf: {
             label: terminalDisplayLabel(tab),
             at: Date.now(),
+            ...(tab.historyKey ? { tab: tab.historyKey } : {}),
             ...(from ? { from } : {}),
             ...(written && at ? { cut: at } : {}),
+            n,
+            root,
           },
         }),
         paneId,
+        false,
+        termId,
       );
-      scheduleCmdInject(id, launch.cmd);
+      if (isPeerName(id)) notePlacedTab(id);
+      const started = foldAgentPrompt(launch.cmd, prompt);
+      scheduleCmdInject(id, started.cmd, started.prompt);
+      return { id, label, historyKey };
     },
     [projectName, addTerminal, scheduleCmdInject, forward],
   );

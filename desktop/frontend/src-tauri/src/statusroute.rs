@@ -73,7 +73,16 @@ fn tell(app: &AppHandle, project: &str, entry: &StatusEntry) {
         })
         .clone()
     };
-    deliver(app, event, project, &entry.pane_id, &entry.value, &news);
+    let ran_ms = entry.turn_elapsed_ms(now_millis());
+    deliver(
+        app,
+        event,
+        project,
+        &entry.pane_id,
+        &entry.value,
+        ran_ms,
+        &news,
+    );
 }
 
 /// News already worded — a turn still paused (pausedturn.rs) — told the way a
@@ -83,7 +92,7 @@ pub fn announce_news(app: &AppHandle, project: &str, pane_id: &str, news: &Statu
     let Some(event) = NotificationEvent::of_news(&news.value) else {
         return;
     };
-    deliver(app, event, project, pane_id, STATUS_RUNNING, &|| {
+    deliver(app, event, project, pane_id, STATUS_RUNNING, None, &|| {
         news.clone()
     });
 }
@@ -94,6 +103,7 @@ fn deliver(
     project: &str,
     pane_id: &str,
     stands_while: &str,
+    ran_ms: Option<u64>,
     news: &dyn Fn() -> StatusSound,
 ) {
     // A Mac this is handed to quiets the project under its own settings.
@@ -117,6 +127,7 @@ fn deliver(
         &settings,
         policy.sound.as_deref(),
         Standing::of(project, pane_id, stands_while),
+        ran_ms,
         &addressed,
     );
     crate::statusnotify::notify_status(app, event, &settings, project, pane_id, stands_while, news);
@@ -140,7 +151,16 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
         return;
     }
     let standing = Standing::on_paired(&project, &news.pane_id, &news.value);
-    crate::sound::play_event_sound(event, &settings, policy.sound.as_deref(), standing.clone());
+    let ran_ms = (news.value != crate::sound::PAUSED_NEWS)
+        .then_some(news.elapsed_ms)
+        .flatten();
+    crate::sound::play_event_sound(
+        event,
+        &settings,
+        policy.sound.as_deref(),
+        standing.clone(),
+        ran_ms,
+    );
     crate::statusnotify::notify_status_named(app, news, &settings, standing);
 }
 

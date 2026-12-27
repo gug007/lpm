@@ -5,7 +5,9 @@ import { prLook } from "../../prLook";
 import { openCommentsLabel, pullChecks, type ProjectPull } from "../../pulls";
 import { fullStamp, relativeTime } from "../../relativeTime";
 import { usePulls } from "../../store/pulls";
+import { plural } from "../../projectArchive";
 import { checkStateIcon } from "../ChecksButton";
+import { LineCounts } from "../LineCounts";
 import { PullAction } from "./PullAction";
 import { PullStackPlace } from "./PullStackPlace";
 
@@ -95,6 +97,13 @@ export function PullRow({ pull, depth, projectName, canCheckOut, onRead }: PullR
               {openCommentsLabel(pull.openComments)}
             </span>
           )}
+          {pull.changedFiles ? (
+            <span className={`${FACT} tabular-nums`}>
+              <LineCounts added={pull.additions ?? 0} removed={pull.deletions ?? 0} className="shrink-0" />
+              {(pull.additions ?? 0) + (pull.deletions ?? 0) > 0 && "in "}
+              {plural(pull.changedFiles, "file")}
+            </span>
+          ) : null}
           <span className={FACT} title={`Opened ${fullStamp(pull.createdAt)}`}>
             <Clock size={12} />
             {relativeTime(pull.createdAt)}

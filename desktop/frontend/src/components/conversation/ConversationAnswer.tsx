@@ -19,7 +19,7 @@ import { copyAction } from "./copyAction";
 import { MediaMade } from "./media/MediaMade";
 import { MediaShots } from "./media/MediaShots";
 import { useMediaViewer } from "./media/useMediaViewer";
-import { useConversationScope } from "./conversationScope";
+import { TABLE_ROOM, useConversationScope } from "./conversationScope";
 import { createNextStepsFound, NextStepsContext } from "./nextStepsFound";
 import { useConversationMenu } from "./useConversationMenu";
 import { useFooterPanel } from "./useFooterPanel";
@@ -129,7 +129,7 @@ export function ConversationAnswer({
       className={`group/entry relative min-w-0 text-[var(--text-primary)] ${compact ? "leading-normal" : "leading-[1.55]"}`}
     >
       <ConversationPinMark pin={pin} />
-      <div ref={shown} data-answer className={lead ? "flex flex-col gap-2.5" : undefined}>
+      <div ref={shown} data-answer className={`${TABLE_ROOM} ${lead ? "flex flex-col gap-2.5" : ""}`}>
         {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} answer />)}
         <NextStepsContext.Provider value={latest ? nextSteps : null}>
           <ConversationMarkdown text={text} answer followUps={reply} />
@@ -165,7 +165,7 @@ export function ConversationAnswer({
       </div>
       {files && filesOpen && (
         <div className="mt-2">
-          <ConversationChangedFiles id={`allFiles:${id}`} files={files} />
+          <ConversationChangedFiles id={`allFiles:${id}`} files={files} undo={meta?.undo} />
         </div>
       )}
       {video.figure}

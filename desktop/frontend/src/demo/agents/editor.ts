@@ -81,7 +81,8 @@ export function createEditor(): LineEditor {
       while (i < text.length && !/\s/.test(text[i])) i++;
       cursor = i;
     },
-    killStart: () => splice(lineStart(), cursor),
+    // From the start of a line, the break before it.
+    killStart: () => splice(cursor === lineStart() ? Math.max(0, cursor - 1) : lineStart(), cursor),
     killEnd: () => splice(cursor, lineEnd()),
     killWord: () => splice(wordStart(), cursor),
     up: () => {

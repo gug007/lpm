@@ -62,8 +62,10 @@ extension DemoServer {
             }
             let content = self.world.configText[self.configKey(project, layer)]
                 ?? self.defaultConfigText(p, layer: layer)
-            self.push(["t": "readConfig", "ok": true, "project": project, "layer": layer,
-                       "content": content, "available": true])
+            var reply: [String: Any] = ["t": "readConfig", "ok": true, "project": project, "layer": layer,
+                                        "content": content, "available": true]
+            if layer == "repo", content.allSatisfy(\.isWhitespace) { reply["setup"] = self.sharedSetup(p) }
+            self.push(reply)
         }
 
         register("saveConfig") { [weak self] o in
@@ -421,7 +423,25 @@ extension DemoServer {
         }
     }
 
-    private func projectYaml(_ p: DemoWorld.Project) -> String {
+    /// What the project's own config would put into its empty shared file, as the
+    /// Mac works it out: no values of variables, and nothing but what a team shares.
+    private func sharedSetup(_ p: DemoWorld.Project) -> Any {
+        var shared = p
+        shared.zones = []
+        let leftOut = p.services.compactMap { s -> [String: Any]? in
+            let names = plainValues(serviceExtras(p.name, s.name)["env"]).keys.sorted()
+            return names.isEmpty ? nil : ["owner": s.name, "names": names]
+        }
+        let yaml = projectYaml(shared, withValues: false)
+        return yaml.isEmpty ? NSNull() : ["yaml": yaml, "leftOut": leftOut]
+    }
+
+    /// The variables that hold their value, not where a secret is kept.
+    private func plainValues(_ env: Any?) -> [String: Any] {
+        (env as? [String: Any] ?? [:]).filter { ($0.value as? String).flatMap { EnvSecret($0) } == nil }
+    }
+
+    private func projectYaml(_ p: DemoWorld.Project, withValues: Bool = true) -> String {
         var out = ""
         if !p.services.isEmpty {
             out += "services:\n"
@@ -429,6 +449,11 @@ extension DemoServer {
                 var body: [String: Any] = ["cmd": s.cmd]
                 if s.port > 0 { body["port"] = s.port }
                 for (k, v) in serviceExtras(p.name, s.name) { body[k] = v }
+                if !withValues, let env = body["env"] as? [String: Any] {
+                    let plain = plainValues(env)
+                    let kept = env.filter { plain[$0.key] == nil }
+                    body["env"] = kept.isEmpty ? nil : kept
+                }
                 out += "  \(s.name):\n" + yamlLines(body, indent: 4, order: serviceKeyOrder)
             }
         }

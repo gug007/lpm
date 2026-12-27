@@ -93,7 +93,10 @@ data class GitSnapshot(
     // Conflicts a merge, a pull or a rebase left; null when there are none.
     val merge: GitMergeState? = null,
     // Git failed on a folder that has a repository, sent with `isRepo` false.
-    val unreadable: Boolean = false
+    val unreadable: Boolean = false,
+    // Commits the branch has that the default branch lacks, pushed or not, sent for one
+    // with an upstream; null from a Mac that doesn't count them.
+    val ownCommits: Int? = null
 ) {
     companion object {
         fun parse(o: JsonObject): GitSnapshot = GitSnapshot(
@@ -114,7 +117,8 @@ data class GitSnapshot(
             linesRemoved = o.int("linesRemoved"),
             issue = o.int("issue"),
             merge = GitMergeState.parse(o.obj("merge")),
-            unreadable = o.bool("unreadable") ?: false
+            unreadable = o.bool("unreadable") ?: false,
+            ownCommits = o.int("ownCommits")
         )
     }
 }

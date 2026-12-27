@@ -21,14 +21,14 @@ struct GitConflictFile: Identifiable, Equatable {
         unmarked = o["unmarked"] as? String
     }
 
-    /// How the file stands, as the desktop's row says it. `side` is the one it was
+    /// How the file stands, as the desktop's row says it. `used` is the side it was
     /// resolved with from here.
-    func label(side: GitConflictSide?) -> String {
-        if resolved { return side.map { "resolved · used \($0.rawValue)" } ?? "resolved" }
+    func label(_ sides: GitConflictSides, used: GitConflictSide?) -> String {
+        if resolved { return used.map { "resolved · \(sides.label($0))" } ?? "resolved" }
         if conflicts == 0 {
             return switch unmarked {
-            case "oursDeleted": "deleted in ours"
-            case "theirsDeleted": "deleted in theirs"
+            case "oursDeleted": "deleted in \(sides.name(.ours))"
+            case "theirsDeleted": "deleted in \(sides.name(.theirs))"
             case "bothDeleted": "deleted in both"
             case "binary": "binary file"
             default: "no markers left"
@@ -38,17 +38,22 @@ struct GitConflictFile: Identifiable, Equatable {
     }
 }
 
-/// Whose version of a file to keep: this branch's or the incoming one's.
+/// Whose version of a file to keep, as Git calls them; `GitConflictSides` has the names
+/// they are shown by.
 enum GitConflictSide: String {
     case ours, theirs
 }
 
 /// What a merge, a pull or a rebase left to work through (`git`'s `merge`).
 struct GitMergeState: Equatable {
-    /// A merge is in progress, so it can be continued or aborted; a rebase's or a
-    /// stash's conflicts can only be worked through.
+    /// A merge or a rebase is in progress, so it can be continued or aborted; a stash's
+    /// conflicts can only be worked through.
     let merging: Bool
+    let rebasing: Bool
+    /// What is being merged in, or what a rebase goes on top of.
     let source: String
+    /// The branch being rebased, as nothing is checked out by name meanwhile.
+    let branch: String
     let files: [GitConflictFile]
     /// What the AI working through them is doing; nil when none is.
     let resolving: String?
@@ -56,11 +61,17 @@ struct GitMergeState: Equatable {
     init?(_ value: Any?) {
         guard let o = value as? [String: Any] else { return nil }
         merging = o["merging"] as? Bool ?? false
+        rebasing = o["rebasing"] as? Bool ?? false
         source = o["source"] as? String ?? ""
+        branch = o["branch"] as? String ?? ""
         files = (o["files"] as? [[String: Any]] ?? []).map(GitConflictFile.init)
         resolving = (o["resolving"] as? [String: Any]).map { $0["line"] as? String ?? "" }
         if files.isEmpty { return nil }
     }
+
+    var open: Bool { merging || rebasing }
+    /// What is in progress: "merge" or "rebase".
+    var verb: String { rebasing ? "rebase" : "merge" }
 
     var remaining: Int { files.filter { !$0.resolved }.count }
 
@@ -68,9 +79,13 @@ struct GitMergeState: Equatable {
         "\(files.count - remaining) of \(files.count) file\(files.count == 1 ? "" : "s") resolved"
     }
 
-    func title(into branch: String) -> String {
+    func title(into target: String) -> String {
+        if rebasing {
+            if branch.isEmpty { return "Rebase conflicts" }
+            return source.isEmpty ? "Rebasing \(branch)" : "Rebasing \(branch) onto \(source)"
+        }
         if source.isEmpty { return "Merge conflicts" }
-        return branch.isEmpty ? "Merging \(source)" : "Merging \(source) into \(branch)"
+        return target.isEmpty ? "Merging \(source)" : "Merging \(source) into \(target)"
     }
 }
 
@@ -95,11 +110,35 @@ struct GitMergeRun {
     }
 }
 
+/// What going back to before the conflicts is called.
+enum GitAbort: Equatable {
+    case merge, rebase
+    /// A pull that stopped on them.
+    case pull
+
+    var failure: String {
+        switch self {
+        case .merge: "Couldn't abort the merge"
+        case .rebase: "Couldn't abort the rebase"
+        case .pull: "Couldn't undo the pull"
+        }
+    }
+
+    var done: String {
+        switch self {
+        case .merge: "Merge aborted"
+        case .rebase: "Rebase aborted"
+        case .pull: "Pull undone"
+        }
+    }
+}
+
 /// What the phone asked the Mac to do about a project's conflicts.
 enum GitConflictOp: Equatable {
-    case resolve, stop, abort
-    /// Commits the merge of this source.
-    case commit(String)
+    case resolve, stop
+    case abort(GitAbort)
+    /// Commits the merge, or goes on with the rebase.
+    case commit(GitMergeState)
     case take(path: String, side: GitConflictSide)
     case markResolved(path: String)
 
@@ -128,9 +167,9 @@ enum GitConflictOp: Equatable {
         switch self {
         case .resolve: "Couldn't resolve the conflicts"
         case .stop: "Couldn't stop"
-        case .abort: "Couldn't abort the merge"
-        case .commit: "Couldn't continue the merge"
-        case .take(_, let side): "Couldn't use \(side.rawValue)"
+        case .abort(let what): what.failure
+        case .commit(let merge): "Couldn't continue the \(merge.verb)"
+        case .take(let path, _): "Couldn't resolve \((path as NSString).lastPathComponent)"
         case .markResolved: "Couldn't mark it resolved"
         }
     }

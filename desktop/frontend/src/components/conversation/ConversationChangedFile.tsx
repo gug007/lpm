@@ -2,17 +2,26 @@ import { ChevronRight, FileText } from "lucide-react";
 import type { ChangedFile } from "../../conversation/rows";
 import { LineCounts } from "../LineCounts";
 import { ConversationChangedFileEdit } from "./ConversationChangedFileEdit";
-import { LINK_BUTTON, MONO, ROW_HOVER, useConversationScope } from "./conversationScope";
+import { ConversationUndoFile } from "./ConversationUndoFile";
+import { ICON_BUTTON, LINK_BUTTON, MONO, ROW_HOVER, useConversationScope } from "./conversationScope";
 import { useKept } from "./useKept";
 
-const ICON_BUTTON =
-  "flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]";
+const TAG = "shrink-0 rounded px-1.5 py-px text-[10.5px] font-semibold";
 
 // One file a turn changed: its folder before its name, cut from the left when
 // the row runs out of room, so two files of one name tell apart. The row opens
 // what the turn's edits did to it right under it, read only then; the file
-// itself is the icon at its end.
-export function ConversationChangedFile({ id, file }: { id: string; file: ChangedFile }) {
+// itself is the icon at its end, and `undo` beside it takes back what the turn did
+// to this file alone.
+export function ConversationChangedFile({
+  id,
+  file,
+  undo,
+}: {
+  id: string;
+  file: ChangedFile;
+  undo?: { checking: boolean; start: (file: ChangedFile) => void };
+}) {
   const { openFile, openDiff, relative } = useConversationScope();
   const [open, setOpen] = useKept(`${id}:${file.path}`);
   const path = relative(file.path);
@@ -22,7 +31,7 @@ export function ConversationChangedFile({ id, file }: { id: string; file: Change
   const folds = edits.length > 0;
   return (
     <div className="border-t border-[var(--border)]">
-      <div className={`flex h-8 items-center gap-1 pr-1.5 ${ROW_HOVER}`}>
+      <div className={`group/file flex h-8 items-center gap-1 pr-1.5 ${ROW_HOVER}`}>
         <button
           type="button"
           title={`What changed in ${path}`}
@@ -45,18 +54,27 @@ export function ConversationChangedFile({ id, file }: { id: string; file: Change
             )}
             <span className="shrink-0 text-[var(--text-primary)]">{file.name}</span>
           </span>
-          {file.created && (
-            <span className="shrink-0 rounded px-1.5 py-px text-[10.5px] font-semibold text-[var(--accent-green-text)] bg-[color-mix(in_srgb,var(--accent-green)_14%,transparent)]">
-              New
+          {file.undone ? (
+            <span className={`${TAG} bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] text-[var(--text-secondary)]`}>
+              Undone
             </span>
+          ) : (
+            file.created && (
+              <span className={`${TAG} bg-[color-mix(in_srgb,var(--accent-green)_14%,transparent)] text-[var(--accent-green-text)]`}>
+                New
+              </span>
+            )
           )}
           <LineCounts
             added={file.added ?? 0}
             removed={file.removed ?? 0}
-            className="shrink-0 font-mono text-xs font-semibold"
+            className={`shrink-0 font-mono text-xs font-semibold ${file.undone ? "opacity-50" : ""}`}
           />
         </button>
-        <button type="button" title="Open file" aria-label={`Open ${path}`} onClick={() => openFile(file.path)} className={ICON_BUTTON}>
+        {undo && !file.undone && (
+          <ConversationUndoFile path={path} checking={undo.checking} onUndo={() => undo.start(file)} />
+        )}
+        <button type="button" title="Open file" aria-label={`Open ${path}`} onClick={() => openFile(file.path)} className={`flex ${ICON_BUTTON}`}>
           <FileText size={13} aria-hidden="true" />
         </button>
       </div>

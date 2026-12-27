@@ -7,6 +7,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictFile
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitConflictSide
@@ -36,7 +37,7 @@ class MergeConflictsCardTest {
                 row,
                 ReviewActions(
                     runConflictOp = { events += it },
-                    abortMerge = { events += "abort" },
+                    abortMerge = { events += it },
                     openConflict = { events += "open ${it.path}:${it.firstLine}" }
                 )
             )
@@ -50,7 +51,7 @@ class MergeConflictsCardTest {
         compose.onNodeWithText("Merging feat into main").assertExists()
         compose.onNodeWithText("1 of 3 files resolved").assertExists()
         compose.onNodeWithContentDescription("b.ts, no markers left").assertExists()
-        compose.onNodeWithContentDescription("c.ts, resolved · used ours").assertExists()
+        compose.onNodeWithContentDescription("c.ts, resolved · kept main").assertExists()
         compose.onNodeWithContentDescription("src/a.ts, 2 conflicts").performClick()
         assertEquals(listOf<Any>("open src/a.ts:9"), events)
     }
@@ -74,7 +75,7 @@ class MergeConflictsCardTest {
                 unmarked = "binary"
             )
         show(ReviewRow.MergeConflicts(merge(gone, icon), "main"))
-        compose.onNodeWithContentDescription("gone.ts, deleted in theirs").assertExists()
+        compose.onNodeWithContentDescription("gone.ts, deleted in feat").assertExists()
         compose.onNodeWithContentDescription("icon.png, binary file").assertExists()
     }
 
@@ -83,7 +84,7 @@ class MergeConflictsCardTest {
         show(ReviewRow.MergeConflicts(merge(open, clean), "main"))
         compose.onNodeWithContentDescription("Actions for a.ts").performClick()
         compose.onNodeWithText("Mark resolved").assertDoesNotExist()
-        compose.onNodeWithText("Use theirs").performClick()
+        compose.onNodeWithText("Take feat").performClick()
         compose.onNodeWithContentDescription("Actions for b.ts").performClick()
         compose.onNodeWithText("Mark resolved").performClick()
         assertEquals(
@@ -100,7 +101,7 @@ class MergeConflictsCardTest {
         show(ReviewRow.MergeConflicts(merge(done), "main"))
         compose.onNodeWithText("Resolve 0 with AI").assertDoesNotExist()
         compose.onNodeWithText("Continue merge").assertIsEnabled().performClick()
-        assertEquals(listOf<Any>(GitConflictOp.Commit("feat")), events)
+        assertEquals(listOf<Any>(GitConflictOp.Commit(merge(done))), events)
     }
 
     @Test
@@ -110,7 +111,34 @@ class MergeConflictsCardTest {
         compose.onNodeWithText("Abort merge").performClick()
         assertEquals(emptyList<Any>(), events)
         compose.onNodeWithText("Abort Merge").performClick()
-        assertEquals(listOf<Any>("abort"), events)
+        assertEquals(listOf<Any>(GitAbort.Merge), events)
+    }
+
+    @Test
+    fun `a rebase is continued and aborted by its own name, its sides swapped`() {
+        val stopped = GitMergeState(
+            false,
+            "main",
+            listOf(open),
+            null,
+            rebasing = true,
+            branch = "feat/billing"
+        )
+        show(ReviewRow.MergeConflicts(stopped, "HEAD"))
+        compose.onNodeWithText("Rebasing feat/billing onto main").assertExists()
+        compose.onNodeWithText("Continue rebase").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Actions for a.ts").performClick()
+        compose.onNodeWithText("Take main").assertExists()
+        compose.onNodeWithText("Keep billing").performClick()
+        compose.onNodeWithText("Abort rebase").performClick()
+        compose.onNodeWithText("Abort Rebase").performClick()
+        assertEquals(
+            listOf<Any>(
+                GitConflictOp.Take("src/a.ts", GitConflictSide.Theirs),
+                GitAbort.Rebase
+            ),
+            events
+        )
     }
 
     @Test

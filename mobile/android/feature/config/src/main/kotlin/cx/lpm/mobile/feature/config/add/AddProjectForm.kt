@@ -6,6 +6,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
@@ -131,13 +135,22 @@ private fun LocalSection(draft: AddProjectDraft, actions: AddProjectActions) {
 
 @Composable
 private fun CloneSection(draft: AddProjectDraft, actions: AddProjectActions) {
-    ListSection(footer = stringResource(R.string.config_clone_footer)) {
+    var typing by remember { mutableStateOf(false) }
+    // Said once the address has been left, not while it's typed.
+    val wrong = !typing && draft.notARepository
+    ListSection(
+        footer = stringResource(
+            if (wrong) R.string.config_not_a_repository else R.string.config_clone_footer
+        ),
+        footerColor = if (wrong) LpmTheme.colors.orange else LpmTheme.colors.secondaryLabel
+    ) {
         TextFieldRow(
             value = draft.cloneUrl,
             onValueChange = actions.onCloneUrl,
             placeholder = stringResource(R.string.config_repo_address),
             keyboardOptions = UrlKeyboard,
             fieldModifier = Modifier.onFocusChanged {
+                typing = it.isFocused
                 if (!it.isFocused) actions.onLeaveCloneUrl()
             }
         )

@@ -61,4 +61,12 @@ describe("opening a page of a project's server", () => {
     expect(focus).not.toHaveBeenCalled();
     expect(add).toHaveBeenCalledWith("p1", "http://localhost:3000/", "web");
   });
+
+  it("shows a page asked for by its whole address, not another one of that server", async () => {
+    useBrowserUrls.setState({ urls: { b1: "http://localhost:53000/cart" } });
+    await open("http://localhost:3000/emails?id=1", undefined, "p1", true);
+    expect(add).toHaveBeenCalledWith("p1", "http://localhost:3000/emails?id=1", undefined);
+    await open("http://localhost:3000/cart", undefined, "p1", true);
+    expect(focus).toHaveBeenCalledWith("p1", 1);
+  });
 });

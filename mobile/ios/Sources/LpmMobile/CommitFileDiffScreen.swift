@@ -8,6 +8,7 @@ struct CommitFileDiffScreen: View {
     let file: CommitFile
 
     @AppStorage("gitReview.wrap") private var wrap = true
+    @AppStorage(DiffWhitespace.hiddenKey) private var hidesWhitespace = false
 
     private var patch: GitHistoryStore.Patch { model.gitHistory.patch(project, commit.hash, file.path) }
 
@@ -30,6 +31,9 @@ struct CommitFileDiffScreen: View {
             ToolbarItem(placement: .topBarTrailing) {
                 TogglePill(label: "Wrap", tint: .accentColor, on: wrap) { wrap.toggle() }
             }
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu { HideWhitespaceToggle() } label: { Label("More", systemImage: "ellipsis") }
+            }
         }
         .task(id: model.connection == .ready) {
             guard model.connection == .ready, file.added != nil,
@@ -45,9 +49,13 @@ struct CommitFileDiffScreen: View {
                 BinaryFileRow(picture: ChangedPicture(project: project, path: file.path, status: file.status,
                                                       oldPath: file.oldPath, review: .commit(commit.hash)))
             }
-        } else if let parsed = patch.parsed {
+        } else if let whole = patch.parsed {
+            let parsed = hidesWhitespace ? patch.quiet ?? whole : whole
             if parsed.blocks.isEmpty {
-                row { InlineNote(icon: "doc.plaintext", text: "No changes to show") }
+                row {
+                    InlineNote(icon: "doc.plaintext",
+                               text: whole.blocks.isEmpty ? "No changes to show" : DiffWhitespace.onlyWhitespace)
+                }
             }
             ForEach(parsed.blocks) { block in
                 if block.kind == .hunk {

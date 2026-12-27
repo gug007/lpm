@@ -4,19 +4,19 @@ import { useViewerArrows } from "../../../hooks/useViewerArrows";
 import { revealLabel } from "../../../machineWords";
 import { basename } from "../../../path";
 import { isPeerMarked, stripMarker } from "../../../peer/markers";
-import type { ReplyMedia } from "../../../conversation/types";
 import { copyAbsolutePath, revealInFinder } from "../../files/fileActions";
 import { Modal } from "../../ui/Modal";
 import { ConversationMenu, type ConversationMenuItem } from "../ConversationMenu";
 import { copyImage } from "./copyImage";
 import { MediaViewerStage } from "./MediaViewerStage";
+import type { ViewedMedia } from "./useMediaViewer";
 
 // Dark whatever the theme, like a photo app's.
 const ICON =
   "flex h-9 w-9 items-center justify-center rounded-full text-[#bdbdbd] transition-colors hover:bg-white/10 hover:text-white disabled:invisible";
 
-// A reply's pictures and videos, one at a time over the whole window, stepped
-// through with the arrows.
+// A reply's pictures and videos, or a prompt's pictures, one at a time over the
+// whole window, stepped through with the arrows.
 export function MediaViewer({
   items,
   index,
@@ -25,7 +25,7 @@ export function MediaViewer({
   onStep,
   onClose,
 }: {
-  items: ReplyMedia[];
+  items: ViewedMedia[];
   index: number;
   startAt?: number;
   src: (path: string) => string | null;
@@ -43,8 +43,8 @@ export function MediaViewer({
   const shown = src(item.path);
   const actions: ConversationMenuItem[] = [
     ...(item.kind === "image" && shown ? [{ label: "Copy image", onClick: () => void copyImage(shown).catch(() => {}) }] : []),
-    { label: "Copy path", onClick: () => void copyAbsolutePath(item.path) },
-    ...(isPeerMarked(item.path) ? [] : [{ label: revealLabel(), onClick: () => void revealInFinder(item.path) }]),
+    ...(item.name ? [] : [{ label: "Copy path", onClick: () => void copyAbsolutePath(item.path) }]),
+    ...(item.name || isPeerMarked(item.path) ? [] : [{ label: revealLabel(), onClick: () => void revealInFinder(item.path) }]),
   ];
 
   return (
@@ -56,13 +56,11 @@ export function MediaViewer({
       contentClassName="flex h-full w-full overflow-hidden"
     >
       <div className="flex min-w-0 flex-1 flex-col bg-[#0e0e0e] text-[#f1f1f1]">
-        <div className="flex h-[60px] shrink-0 items-center pl-6 pr-4">
-          {items.length > 1 && (
-            <span className="text-[13px] tabular-nums text-[#a3a3a3]">
-              {index + 1} / {items.length}
-            </span>
-          )}
-          <div className="ml-auto flex gap-1">
+        <div className="grid h-[60px] shrink-0 grid-cols-[1fr_auto_1fr] items-center pr-4">
+          <span className="col-start-2 text-[13px] tabular-nums text-[#a3a3a3]">
+            {items.length > 1 && `${index + 1} / ${items.length}`}
+          </span>
+          <div className="flex justify-end gap-1">
             <button
               type="button"
               aria-label="More"
@@ -97,8 +95,8 @@ export function MediaViewer({
           </button>
         </div>
         <div className="flex h-16 shrink-0 items-center justify-center px-6">
-          <span className="truncate text-[12.5px] text-[#a3a3a3]" title={stripMarker(item.path)}>
-            {basename(item.path)}
+          <span className="truncate text-[12.5px] text-[#a3a3a3]" title={item.name ? undefined : stripMarker(item.path)}>
+            {item.name ?? basename(item.path)}
           </span>
         </div>
       </div>

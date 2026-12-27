@@ -106,7 +106,7 @@ enum ConversationAsk {
 
     /// The lines a proposed diff adds and removes.
     static func counts(_ parts: [ConversationPart]) -> (added: Int, removed: Int)? {
-        guard let diff = parts.first(where: { $0.style == .diff }) else { return nil }
+        guard let diff = parts.first(where: { $0.style == .diff }), diff.later == 0 else { return nil }
         let lines = diff.text.split(separator: "\n", omittingEmptySubsequences: false)
         return (lines.filter { $0.hasPrefix("+") }.count, lines.filter { $0.hasPrefix("-") }.count)
     }

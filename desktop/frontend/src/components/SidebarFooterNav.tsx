@@ -8,7 +8,9 @@ import { useGalleryNavEntry } from "../hooks/useGalleryNavEntry";
 import { useLessonsNavEntry } from "../hooks/useLessonsNavEntry";
 import { usePhonePaired } from "../hooks/usePhonePaired";
 import { hiddenKeys, useArchivingAgents } from "../agentArchive";
-import { sidebarProjectAlert } from "../sidebarAgents";
+import { useAtPlanLimit } from "../hooks/useAtPlanLimit";
+import { useAgentProblems } from "../store/agentProblems";
+import { sidebarProjectAlert, withTabFacts } from "../sidebarAgents";
 import { sidebarAgentRows } from "../sidebarSeenAgents";
 import { useCollapsedAgents } from "../sidebarCollapsed";
 import {
@@ -33,6 +35,7 @@ import { projectPortCount } from "./ports/portsModel";
 import { openPortsView } from "./ports/portsActions";
 import { PORTS_CHORD } from "./ports/usePortsWiring";
 import { useTerminalTitles } from "../store/terminalTitles";
+import { useTabForks } from "../store/tabForks";
 import { useSavedTabTitles } from "../store/savedTabTitles";
 import { pastTabNamesFor } from "../pastTabNames";
 import type { PeerClient } from "../peer/usePeerState";
@@ -138,26 +141,38 @@ export function SidebarFooterNav({
   // speaks for its own: its label wears their state and lists them underneath.
   const terminalEntries = useGlobalAgentStatus((s) => s.entries);
   const terminalSeen = useGlobalAgentStatus((s) => s.seen);
+  const terminalScheduled = useGlobalAgentStatus((s) => s.scheduled);
   const archiving = useArchivingAgents((s) => s.hidden);
   const liveTitles = useTerminalTitles((s) => s.byProject[GLOBAL_TERMINALS_KEY]);
   const savedTitles = useSavedTabTitles((s) => s.byProject[GLOBAL_TERMINALS_KEY]);
   const terminalTitles = liveTitles ?? savedTitles;
+  const terminalForks = useTabForks((s) => s.byProject[GLOBAL_TERMINALS_KEY]);
   const focusedTerminal = useTerminalTitles(
     (s) => s.focusedByProject[GLOBAL_TERMINALS_KEY] ?? null,
   );
   const collapsedAgents = useCollapsedAgents((s) => s.collapsed);
   const toggleAgents = useCollapsedAgents((s) => s.toggle);
-  const terminalStatus = useMemo(() => computeProjectStatus(terminalEntries), [terminalEntries]);
+  const atPlanLimit = useAtPlanLimit();
+  const problems = useAgentProblems((s) => s.byTerminal);
+  const terminalStatus = useMemo(
+    () => computeProjectStatus(terminalEntries, atPlanLimit),
+    [terminalEntries, atPlanLimit],
+  );
   const terminalAgents = useMemo(
     () =>
-      sidebarAgentRows(
-        { statusEntries: terminalEntries, seenEntries: terminalSeen },
-        Date.now(),
-        terminalTitles,
-        hiddenKeys(archiving, GLOBAL_TERMINALS_KEY),
-        liveTitles ? undefined : pastTabNamesFor(GLOBAL_TERMINALS_KEY, terminalEntries, terminalSeen),
+      withTabFacts(
+        sidebarAgentRows(
+          { statusEntries: terminalEntries, seenEntries: terminalSeen },
+          Date.now(),
+          terminalTitles,
+          hiddenKeys(archiving, GLOBAL_TERMINALS_KEY),
+          liveTitles ? undefined : pastTabNamesFor(GLOBAL_TERMINALS_KEY, terminalEntries, terminalSeen),
+        ),
+        terminalForks,
+        terminalScheduled,
+        problems,
       ),
-    [terminalEntries, terminalSeen, terminalTitles, liveTitles, archiving],
+    [terminalEntries, terminalSeen, terminalTitles, terminalForks, terminalScheduled, problems, liveTitles, archiving],
   );
   const terminalAlert = sidebarProjectAlert(terminalAgents);
 

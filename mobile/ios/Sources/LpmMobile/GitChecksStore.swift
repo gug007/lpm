@@ -43,6 +43,22 @@ final class GitChecksStore {
                           snapshot: model?.git.snapshots[project])
     }
 
+    /// Another branch is checked out: what the Mac said was about the last one.
+    func forgetAnswer(_ project: String) { answered.remove(project) }
+
+    /// The checked-out branch's open pull request, not the one of the branch before it.
+    func branchPr(_ project: String) -> GitChecks.PullRequest? {
+        guard available, let checks = results[project],
+              checks.branch.isEmpty || checks.branch == model?.git.snapshots[project]?.branch else { return nil }
+        return checks.pr
+    }
+
+    /// Ready for a pull request, as far as the Mac has said.
+    func readyForPr(_ project: String) -> Bool {
+        guard available, let snapshot = model?.git.snapshots[project] else { return false }
+        return GitNextStep.readyForPr(checks: results[project], known: answered.contains(project), snapshot: snapshot)
+    }
+
     func load(_ project: String) {
         guard available else { return }
         client?.requestGitChecks(project: project)

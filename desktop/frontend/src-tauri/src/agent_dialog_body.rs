@@ -14,7 +14,9 @@ static REPORT_HINT: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)\s{2,}ctrl\+\S+(?: \S)? to report\b.*$"));
 
 // Where a prompt is among the several waiting, at the end of its top row: "2 of 3".
-static COUNT_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{3,}\d+ of \d+\s*$"));
+static COUNT_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{3,}(\d+ of \d+)\s*$"));
+/// Claude Code's title over a command it wants to run.
+static SHELL_TITLE: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:Bash|PowerShell) command$"));
 // How far up a dialog goes that has nothing drawn over it.
 const MAX_BODY_LINES: usize = 24;
 static LISTED: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:[-*•]|\d{1,2}[.)])\s"));
@@ -203,6 +205,35 @@ fn question_rows(body: &[String], cols: usize) -> Option<(usize, usize)> {
     Some((start, end))
 }
 
+/// What a command is for, on one row under its title again where the CLI wrapped it.
+fn join_purpose(rows: Vec<String>, cols: usize) -> Vec<String> {
+    let filled = |i: usize| rows.get(i).is_some_and(|row| !row.is_empty());
+    let Some(title) = (0..rows.len()).find(|&i| filled(i)) else {
+        return rows;
+    };
+    let first = title + 1;
+    if !SHELL_TITLE.is_match(rows[title].trim()) || !filled(first) {
+        return rows;
+    }
+    let mut purpose = rows[first].trim().to_string();
+    let mut end = first;
+    while filled(end + 1) && wrapped(&rows[end], &rows[end + 1], cols) {
+        join_wrapped(&mut purpose, &rows[end], &rows[end + 1], cols);
+        end += 1;
+    }
+    let mut joined = rows[..first].to_vec();
+    joined.push(purpose);
+    joined.extend_from_slice(&rows[end + 1..]);
+    joined
+}
+
+/// Which of several prompts waiting this is, as its top row says: "1 of 3".
+pub(super) fn place_in_line(body: &[String]) -> Option<String> {
+    let top = body.iter().find(|row| !row.is_empty())?;
+    let top = REPORT_HINT.replace(top, "");
+    COUNT_HINT.captures(&top).map(|c| c[1].to_string())
+}
+
 /// The question, then what it is about: the first `MAX_DETAILS` lines, and the rest.
 pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, Vec<String>) {
     let span = question_rows(body, cols);
@@ -210,15 +241,22 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, 
     let question = span
         .map(|(start, end)| join_lines(&body[start..=end], cols))
         .unwrap_or_default();
-    let mut details: Vec<String> = body
+    let about = body
         .iter()
         .enumerate()
-        .filter(|(i, row)| !row.is_empty() && !in_question(*i))
-        .map(|(_, row)| {
+        .map(|(i, row)| {
+            if in_question(i) {
+                return String::new();
+            }
             let row = REPORT_HINT.replace(row, "");
             let row = COUNT_HINT.replace(&row, "");
-            GUTTER.replace(&row, "").trim().to_string()
+            GUTTER.replace(&row, "").trim_end().to_string()
         })
+        .collect();
+    let mut details: Vec<String> = join_purpose(about, cols)
+        .iter()
+        .map(|row| row.trim().to_string())
+        .filter(|row| !row.is_empty())
         .collect();
     let more = details.split_off(details.len().min(MAX_DETAILS));
     (question, details, more)

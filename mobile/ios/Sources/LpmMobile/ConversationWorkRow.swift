@@ -13,6 +13,8 @@ struct ConversationWorkRow: View {
     let id: String
     let work: ConversationWork
     var edits: ConversationEditsSum?
+    /// It holds the step the question on screen asks to approve.
+    var waits = false
     let live: Bool
     let actions: ConversationRowActions
 
@@ -27,6 +29,7 @@ struct ConversationWorkRow: View {
     /// line wraps between parts and never inside one.
     private var line: Text {
         var pieces: [Text] = []
+        if waits { pieces.append(Text(ConversationMark.Tone.waiting.word).foregroundStyle(.orange)) }
         if let worked { pieces.append(Text(worked).foregroundStyle(.secondary)) }
         for part in work.parts {
             let text = part.text.replacingOccurrences(of: " ", with: "\u{00A0}")
@@ -56,7 +59,7 @@ struct ConversationWorkRow: View {
             guard part.kind == .edited, let edits else { return part.text }
             return "\(part.text), \(edits.added) added, \(edits.removed) removed"
         }
-        return ([worked].compactMap { $0 } + parts + [work.failures.fixedLabel, work.failures.failedLabel].compactMap { $0 })
+        return ([waits ? ConversationMark.Tone.waiting.word : nil, worked].compactMap { $0 } + parts + [work.failures.fixedLabel, work.failures.failedLabel].compactMap { $0 })
             .joined(separator: ", ")
     }
 
@@ -64,7 +67,7 @@ struct ConversationWorkRow: View {
         VStack(alignment: .leading, spacing: 14) {
             Button(action: toggle) {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
-                    ConversationMark(state: work.allFailed ? .failed : .done, running: false)
+                    ConversationMark(tone: waits ? .waiting : work.allFailed ? .failed : .done)
                         .environment(\.plainSteps, true)
                     // Two lines on a phone, where one would hide most of what the work did.
                     line

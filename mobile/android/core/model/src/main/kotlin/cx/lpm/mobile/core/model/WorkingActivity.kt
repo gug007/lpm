@@ -5,7 +5,13 @@ package cx.lpm.mobile.core.model
  * (conversation/activity.ts): thinking while its newest entry is a thought, else its
  * newest call still running ("Running npm test"). Null when neither says.
  */
-data class WorkingActivity(val verb: String, val subject: String = "", val code: Boolean = false) {
+data class WorkingActivity(
+    val verb: String,
+    val subject: String = "",
+    val code: Boolean = false,
+    /** It's a command, whose own row says how long it has run. */
+    val command: Boolean = false
+) {
     companion object {
         private val Thinking = WorkingActivity("Thinking")
 
@@ -14,7 +20,7 @@ data class WorkingActivity(val verb: String, val subject: String = "", val code:
             val tool = ConversationAsk.waitingStep(items)?.tool ?: return null
             if (tool.isThought) return Thinking
             if (tool.agent != null) return waitingOnAgents(items, tool.subject)
-            return WorkingActivity(tool.verb, tool.subject, tool.code)
+            return WorkingActivity(tool.verb, tool.subject, tool.code, tool.what == "run")
         }
 
         /** Claude only waits while its agents work: "Waiting on 3 agents", or on the one. */

@@ -16,6 +16,7 @@ interface CloseBusyAgentsDialogProps {
 const CLOSING = {
   tab: "Closing this tab",
   others: "Closing the other tabs",
+  right: "Closing the tabs to the right",
   pane: "Closing this pane",
 };
 

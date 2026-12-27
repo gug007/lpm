@@ -91,6 +91,7 @@ describe("computeProjectStatus", () => {
       isDone: false,
       isWaiting: false,
       isError: false,
+      isAtLimit: false,
       className: null,
     });
   });
@@ -105,6 +106,7 @@ describe("computeProjectStatus", () => {
       isDone: false,
       isWaiting: false,
       isError: false,
+      isAtLimit: false,
       className: "sidebar-shimmer",
     });
   });
@@ -143,6 +145,7 @@ describe("computeProjectStatus", () => {
       isDone: true,
       isWaiting: true,
       isError: true,
+      isAtLimit: false,
       className: "sidebar-waiting",
     });
   });
@@ -163,6 +166,21 @@ describe("computeProjectStatus", () => {
     expect(status.className).toBe("sidebar-shimmer");
   });
 
+  it("tells a tab that ran out of its plan from one with a problem", () => {
+    const limited = (id: string) => id === "%3";
+    const alone = computeProjectStatus([{ ...entry("claude_code_a", STATUS_ERROR), paneID: "%3" }], limited);
+    expect(alone).toMatchObject({ isError: false, isAtLimit: true });
+    expect(rowNameClass(alone, true)).toContain("amber");
+    const both = computeProjectStatus(
+      [
+        { ...entry("claude_code_a", STATUS_ERROR), paneID: "%3" },
+        { ...entry("codex_b", STATUS_ERROR), paneID: "%4" },
+      ],
+      limited,
+    );
+    expect(rowNameClass(both, true)).toContain("red");
+  });
+
   it("ignores unknown status values", () => {
     const status = computeProjectStatus([
       entry("build", "Compiling"),
@@ -172,6 +190,7 @@ describe("computeProjectStatus", () => {
       isDone: false,
       isWaiting: false,
       isError: false,
+      isAtLimit: false,
       className: null,
     });
   });

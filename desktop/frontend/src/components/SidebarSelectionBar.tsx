@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Columns2 } from "lucide-react";
+import { Archive, Columns2 } from "lucide-react";
 import type { ClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import { MAX_SIDE_BY_SIDE } from "../sideBySide";
 import type { ProjectGroup } from "../types";
@@ -23,6 +23,10 @@ interface SidebarSelectionBarProps {
     onCreateGroupWith: () => void;
   } | null;
   claude: ClaudeAccountMenu;
+  // Absent while one of them can't be archived (it's being copied).
+  onArchive?: () => void;
+  // "Delete" when folders go from disk, else "Remove".
+  removeVerb: "Delete" | "Remove";
   onRemove: () => void;
   onDone: () => void;
   // The sidebar leaves select mode on Escape only while no menu is open.
@@ -39,6 +43,8 @@ export function SidebarSelectionBar({
   onSideBySide,
   folders,
   claude,
+  onArchive,
+  removeVerb,
   onRemove,
   onDone,
   onMenuOpenChange,
@@ -93,15 +99,28 @@ export function SidebarSelectionBar({
           className={`${BUTTON} text-[var(--text-primary)]`}
           onOpen={(button) => toggleMenu("claude", button)}
         />
-        <button
-          type="button"
-          onClick={onRemove}
-          disabled={none}
-          className={`${BUTTON} text-[var(--accent-red-text)]`}
-        >
-          <TrashIcon />
-          Remove {count}…
-        </button>
+        <div className="grid grid-cols-2 gap-1.5">
+          <button
+            type="button"
+            onClick={onArchive}
+            disabled={none || !onArchive}
+            className={`${BUTTON} text-[var(--text-primary)]`}
+          >
+            <Archive />
+            <span className="truncate">Archive {count}…</span>
+          </button>
+          <button
+            type="button"
+            onClick={onRemove}
+            disabled={none}
+            className={`${BUTTON} text-[var(--accent-red-text)]`}
+          >
+            <TrashIcon />
+            <span className="truncate">
+              {removeVerb} {count}…
+            </span>
+          </button>
+        </div>
       </div>
       {menu?.kind === "folder" && folders && (
         <ContextMenuShell anchor={menu.button} minWidth={180} onClose={() => showMenu(null)}>

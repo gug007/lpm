@@ -16,3 +16,5 @@ export function enterHint(mods: Mods = {}, glyph = "↵", mac: boolean = isMac):
 export function primaryHint(key: string, mac: boolean = isMac): string {
   return mac ? `⌘${keyName(key, true)}` : `Ctrl+${keyName(key, false)}`;
 }
+
+export const tabHint = (mac: boolean = isMac): string => keyName("tab", mac);

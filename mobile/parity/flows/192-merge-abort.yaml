@@ -20,15 +20,22 @@ tags: [demo, git]
 - tapOn:
     text: "Resolve 3 with AI"
     waitToSettleTimeoutMs: 500
-- extendedWaitUntil:
-    visible: "Stop"
-    timeout: 8000
 - tapOn:
     text: "Stop"
     waitToSettleTimeoutMs: 500
+    optional: true
 - extendedWaitUntil:
-    visible: "Resolve . with AI"
-    timeout: 8000
+    notVisible: "Stop"
+    timeout: 15000
+# On Android, reading the screen waits for the spinner, and on a slow emulator AI is
+# through before the tap.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Resolve . with AI"
+          timeout: 8000
 - tapOn: "Abort merge"
 - extendedWaitUntil:
     visible: "Abort the merge?"

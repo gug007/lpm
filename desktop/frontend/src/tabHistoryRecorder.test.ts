@@ -65,4 +65,15 @@ describe("tab history", () => {
     s = await load();
     expect(s.useTabHistory.getState().visits).toEqual([{ project: "bowen", key: "a", label: "Fix login" }]);
   });
+
+  it("keeps each tab's icon, for a project that isn't open yet", async () => {
+    const { useTabHistory, useTerminalTargets, useTerminalTitles, startTabHistory } = await load();
+    const stop = startTabHistory();
+    const claude = { ...tab("t1", "a", "Claude"), emoji: "agent:claude", color: "claude" };
+    useTerminalTargets.getState().setProjectTargets("bowen", [claude]);
+    useTerminalTitles.getState().setProjectFocus("bowen", "t1", true);
+    useTerminalTargets.getState().setProjectTargets("bowen", [{ ...claude, color: "teal" }]);
+    stop();
+    expect(useTabHistory.getState().visits[0]).toMatchObject({ emoji: "agent:claude", color: "teal" });
+  });
 });

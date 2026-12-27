@@ -18,5 +18,17 @@ val AgentDialog.about: AgentDialogAbout
             lines.firstOrNull()?.matches(shellTitle) == true -> minOf(2, lines.size - 1)
             else -> 0
         }
-        return AgentDialogAbout(lines.take(at), lines.drop(at))
+        return AgentDialogAbout(lines.take(at).filterNot(shellTitle::matches), lines.drop(at))
+    }
+
+private val reason = Regex("^Reason:\\s+")
+
+/** What the agent says a command it wants to run is for; null when it doesn't. */
+val AgentDialog.commandPurpose: String?
+    get() {
+        val why = about.why
+        val at = why.indexOfFirst(reason::containsMatchIn)
+        if (at >= 0) return why.drop(at).joinToString(" ").replaceFirst(reason, "")
+        val titled = details.firstOrNull()?.matches(shellTitle) == true
+        return if (titled && why.isNotEmpty()) why.joinToString(" ") else null
     }

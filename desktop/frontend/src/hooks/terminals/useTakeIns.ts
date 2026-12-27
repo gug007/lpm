@@ -12,8 +12,17 @@ export function useTakeIns(
   const waiting = useAppStore((s) => s.pendingTakeIns.some((p) => p.projectName === projectName));
   useEffect(() => {
     if (!waiting || IS_MIRROR_WINDOW) return;
-    const { projects, takeTakeIns } = useAppStore.getState();
-    const root = projects.find((p) => p.name === projectName)?.root ?? "";
-    for (const tab of takeTakeIns(projectName)) void takeInTerminal(tab, root);
+    // A project opened to hold them mounts, cleans up and mounts again under
+    // StrictMode; its restore would write over a tab the first mount took in.
+    let gone = false;
+    void Promise.resolve().then(() => {
+      if (gone) return;
+      const { projects, takeTakeIns } = useAppStore.getState();
+      const root = projects.find((p) => p.name === projectName)?.root ?? "";
+      for (const tab of takeTakeIns(projectName)) void takeInTerminal(tab, root);
+    });
+    return () => {
+      gone = true;
+    };
   }, [waiting, projectName, takeInTerminal]);
 }

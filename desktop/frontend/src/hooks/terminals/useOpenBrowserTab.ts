@@ -4,10 +4,13 @@ import { projectAddress } from "../../peer/projectPorts";
 import { useBrowserUrls } from "../../store/browserUrls";
 import { browserStartUrl, urlOrigin } from "../../browserStartUrls";
 
+const pageOf = (url: string) => (URL.canParse(url) ? new URL(url).href : null);
+
 // Show a page of one of the project's servers: focus the Browser tab already on
 // that server, wherever it is in the layout, or open one at the page in `paneId`
 // (the focused pane when that one is gone). Waits for the mount restore first,
-// like the Automations tab: a tab added before it would be replaced.
+// like the Automations tab: a tab added before it would be replaced. With `exact`
+// the page itself was asked for, so a tab elsewhere on that server won't do.
 export function useOpenBrowserTab(
   projectName: string,
   treeRef: RefObject<PaneNode | null>,
@@ -16,12 +19,13 @@ export function useOpenBrowserTab(
   addBrowserToPane: (paneId?: string, url?: string, label?: string) => void,
 ) {
   return useCallback(
-    async (url: string, label?: string, paneId?: string) => {
+    async (url: string, label?: string, paneId?: string, exact = false) => {
       await restoreSettled.current;
       // Open tabs hold the address this Mac reaches, a paired machine's through
       // its tunnel, so that is what they are matched on.
       const local = await projectAddress(projectName, url).catch(() => url);
-      const origin = urlOrigin(local);
+      const place = exact ? pageOf : urlOrigin;
+      const wanted = place(local);
       const urls = useBrowserUrls.getState().urls;
       const panes = treeRef.current ? collectPanes(treeRef.current) : [];
       for (const pane of panes) {
@@ -29,8 +33,8 @@ export function useOpenBrowserTab(
         const tabIdx = pane.tabs.findIndex(
           (t) =>
             t.kind === "browser" &&
-            origin !== null &&
-            (urlOrigin(urls[t.id] ?? "") === origin || urlOrigin(browserStartUrl(t.id) ?? "") === urlOrigin(url)),
+            wanted !== null &&
+            (place(urls[t.id] ?? "") === wanted || place(browserStartUrl(t.id) ?? "") === place(url)),
         );
         if (tabIdx >= 0) return focusTerminal(pane.id, tabIdx);
       }

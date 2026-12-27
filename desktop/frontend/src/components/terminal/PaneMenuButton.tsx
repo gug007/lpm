@@ -1,6 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Pin } from "lucide-react";
-import type { PaneActionId } from "../../paneActions";
+import { inPaneActionOrder, type PaneActionId } from "../../paneActions";
 import { MoreHorizontalIcon, UndoIcon } from "../icons";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
@@ -12,11 +12,15 @@ import { PANE_ACTION_META } from "./paneActionMeta";
 
 interface PaneMenuButtonProps {
   actions: PaneActionId[];
+  /** The toolbar's own actions, while the header has no room for their buttons. */
+  folded?: PaneActionId[];
+  /** Rows above the actions. */
+  lead?: (close: () => void) => ReactNode;
   /** What waits behind an action, shown at its row's end. */
   badges?: Partial<Record<PaneActionId, ReactNode>>;
   isDefault: boolean;
   onRun: (id: PaneActionId) => void;
-  onMove: (id: PaneActionId) => void;
+  onMove: (id: PaneActionId, toToolbar: boolean) => void;
   onReset: () => void;
 }
 
@@ -29,7 +33,16 @@ interface RowMenu {
 // The pane's "more" menu: the actions not given a toolbar button. It sits in
 // the header's right-hand group, so the menu hangs from its right edge. Each
 // row's pin (or a right-click on it) gives the action a button of its own.
-export function PaneMenuButton({ actions, badges, isDefault, onRun, onMove, onReset }: PaneMenuButtonProps) {
+export function PaneMenuButton({
+  actions,
+  folded = [],
+  lead,
+  badges,
+  isDefault,
+  onRun,
+  onMove,
+  onReset,
+}: PaneMenuButtonProps) {
   const ref = useRef<HTMLSpanElement>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
@@ -59,7 +72,9 @@ export function PaneMenuButton({ actions, badges, isDefault, onRun, onMove, onRe
       </Tooltip>
       {menu && (
         <ContextMenuShell x={menu.x} y={menu.y} align="end" minWidth={180} onClose={() => setMenu(null)}>
-          {actions.map((id) => (
+          {lead?.(() => setMenu(null))}
+          {lead && <ContextMenuSeparator />}
+          {inPaneActionOrder([...actions, ...folded]).map((id) => (
             <div
               key={id}
               onContextMenu={(e) => {
@@ -74,11 +89,15 @@ export function PaneMenuButton({ actions, badges, isDefault, onRun, onMove, onRe
                 shortcut={PANE_ACTION_META[id].shortcut}
                 trailing={badges?.[id]}
                 onClick={pick(() => onRun(id))}
-                trailingAction={{
-                  label: "Show as a button",
-                  icon: <Pin size={12} strokeWidth={1.75} />,
-                  onClick: pick(() => onMove(id)),
-                }}
+                trailingAction={
+                  folded.includes(id)
+                    ? undefined
+                    : {
+                        label: "Show as a button",
+                        icon: <Pin size={12} strokeWidth={1.75} />,
+                        onClick: pick(() => onMove(id, true)),
+                      }
+                }
               />
             </div>
           ))}
@@ -100,9 +119,9 @@ export function PaneMenuButton({ actions, badges, isDefault, onRun, onMove, onRe
           x={rowMenu.x}
           y={rowMenu.y}
           label={PANE_ACTION_META[rowMenu.id].label}
-          onToolbar={false}
+          onToolbar={folded.includes(rowMenu.id)}
           isDefault={isDefault}
-          onMove={() => onMove(rowMenu.id)}
+          onMove={() => onMove(rowMenu.id, !folded.includes(rowMenu.id))}
           onReset={onReset}
           onClose={() => setRowMenu(null)}
         />

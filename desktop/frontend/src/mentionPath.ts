@@ -20,16 +20,33 @@ export function mentionForms(path: string): string[] {
   return [mentionPath(path), mentionPath(path, "gemini")];
 }
 
+// "@path" with a place in the file, in the form each agent takes: Claude Code
+// attaches just those lines for `#L40-60`, Gemini CLI reads up to the space as
+// the file's name, and the rest know the `:40` editors and compilers write.
+function mentionAt(path: string, lines: string, agent?: string | null): string {
+  if (agent === "claude") return `@${mentionPath(`${path}#L${lines}`, agent)}`;
+  if (agent === "gemini") return `@${mentionPath(path, agent)} (${lines.includes("-") ? "lines" : "line"} ${lines})`;
+  return `@${mentionPath(`${path}:${lines}`, agent)}`;
+}
+
+export interface FilePlace {
+  // "40" or "40-60".
+  lines?: string;
+  // The other project the file is in, by name and root; `path` is then absolute.
+  from?: string;
+  root?: string;
+}
+
 // "@path" for a file, with the chip it shows as.
-export function fileMention(path: string, agent?: string | null): Captured {
+export function fileMention(path: string, agent?: string | null, { lines, from, root }: FilePlace = {}): Captured {
   const slash = path.lastIndexOf("/");
   return {
-    text: `@${mentionPath(path, agent)}`,
+    text: lines ? mentionAt(path, lines, agent) : `@${mentionPath(path, agent)}`,
     spec: {
       kind: "file",
-      label: basename(path),
-      detail: slash > 0 ? path.slice(0, slash) : undefined,
-      source: { path },
+      label: lines ? `${basename(path)}:${lines}` : basename(path),
+      detail: from ?? (slash > 0 ? path.slice(0, slash) : undefined),
+      source: { path, ...(root && { root }), ...(lines && { line: Number.parseInt(lines, 10) }) },
     },
   };
 }

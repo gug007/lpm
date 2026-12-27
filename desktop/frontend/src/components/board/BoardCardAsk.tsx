@@ -1,6 +1,7 @@
 import type { AgentDialog } from "../../agentDialog";
 import { useAgentAnswer } from "../../hooks/useAgentAnswer";
 import { AgentAskOptions } from "../AgentAskOptions";
+import { AgentAskStep } from "../AgentAskStep";
 import { choiceClass } from "./boardChoice";
 
 interface BoardCardAskProps {
@@ -16,6 +17,7 @@ export function BoardCardAsk({ terminalId, dialog, onOpen }: BoardCardAskProps) 
   const { answer, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen);
   return (
     <div className="flex flex-col gap-1.5 border-t border-[var(--border)] px-3 py-2">
+      <AgentAskStep tabs={dialog.tabs} />
       {dialog.question && (
         <div className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words text-[11.5px] font-medium leading-snug text-[var(--text-primary)]">
           {dialog.question}
@@ -37,6 +39,7 @@ export function BoardCardAsk({ terminalId, dialog, onOpen }: BoardCardAskProps) 
           </button>
         )}
         <AgentAskOptions
+          terminalId={terminalId}
           dialog={dialog}
           disabled={waiting}
           onPick={(option) => void answer(option)}

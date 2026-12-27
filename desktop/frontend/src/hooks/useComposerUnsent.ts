@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { hasComposerText } from "../store/composerDrafts";
+import { hasDraftText } from "../store/composerDrafts";
 import { useComposerWriting } from "../store/composerWriting";
 import { terminalTarget, useTerminalTargets } from "../store/terminalTargets";
 
@@ -9,7 +9,7 @@ export function useComposerUnsent(terminalId: string | null): boolean {
   const writing = useComposerWriting(terminalId ?? "");
   const historyKey = useTerminalTargets(() => (terminalId ? terminalTarget(terminalId)?.historyKey : undefined));
   return useMemo(
-    () => terminalId !== null && (writing || hasComposerText(terminalId, historyKey)),
+    () => terminalId !== null && (writing || hasDraftText(terminalId, historyKey)),
     [terminalId, writing, historyKey],
   );
 }

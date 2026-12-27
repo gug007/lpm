@@ -109,6 +109,7 @@ struct GitCommitSheet: View {
                     } label: {
                         LabeledContent("Files") { filesSummary }
                     }
+                    LabeledContent("Project", value: model.projectLabel(project))
                     if let branch {
                         LabeledContent("Branch", value: "\(branch) → origin")
                     }

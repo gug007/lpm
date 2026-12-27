@@ -32,6 +32,8 @@ final class GitHistoryStore {
     struct Patch {
         var result: GitDiffResult?
         var parsed: ParsedDiff?
+        /// The same without its whitespace changes; nil when it has none.
+        var quiet: ParsedDiff?
         var error: String?
     }
 
@@ -57,11 +59,14 @@ final class GitHistoryStore {
     var commitChecks: [String: [String: CiCheck.State]] = [:]
     var files: [CommitKey: Files] = [:]
     var patches: [PatchKey: Patch] = [:]
+    /// What each project's History is searched for, and what that found.
+    var searches: [String: GitHistorySearch] = [:]
 
+    @ObservationIgnored let searchTimeout = GenerationTimeout<String>()
     @ObservationIgnored private let timeout = GenerationTimeout<Pending>()
     @ObservationIgnored private var asked: [PatchKey: CommitFile] = [:]
 
-    private static let lateAnswer = "The Mac didn't answer in time."
+    static let lateAnswer = "The Mac didn't answer in time."
 
     func log(_ project: String) -> Log { logs[project] ?? Log() }
 
@@ -171,8 +176,10 @@ final class GitHistoryStore {
         let ext = (path as NSString).pathExtension
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let parsed = ParsedDiff(result.diff, ext: ext)
+            let quiet = DiffWhitespace.hidden(result.diff).map { ParsedDiff($0, ext: ext) }
             DispatchQueue.main.async {
                 guard let self, self.patches[k]?.result?.diff == result.diff else { return }
+                self.patches[k]?.quiet = quiet
                 self.patches[k]?.parsed = parsed
             }
         }
@@ -182,6 +189,9 @@ final class GitHistoryStore {
     func handleConnectionReset() {
         for (project, log) in logs where log.loading {
             request(project, skip: log.asking)
+        }
+        for (project, asked) in searches where asked.searching {
+            search(project, asked.query)
         }
         for (k, entry) in files where entry.files == nil && entry.error == nil {
             loadFiles(k.project, hash: k.hash)
@@ -201,6 +211,9 @@ extension AppModel {
     func wireGitHistory(_ c: LpmClient) {
         c.onGitHistory = { [weak self] project, skip, page, error in
             self?.gitHistory.applyHistory(project, skip: skip, page: page, error: error)
+        }
+        c.onGitHistorySearch = { [weak self] project, query, page, error in
+            self?.gitHistory.applySearch(project, query: query, page: page, error: error)
         }
         c.onGitCommitChecks = { [weak self] project, states in
             self?.gitHistory.commitChecks[project] = states

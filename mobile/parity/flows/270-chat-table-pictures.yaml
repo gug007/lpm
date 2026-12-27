@@ -1,0 +1,52 @@
+# A chat's older turn: a prompt's pictures open in one viewer, a swipe goes to the next,
+# and an answer's table copies on its own.
+appId: cx.lpm.mobile
+name: 270-chat-table-pictures
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "Rate limiting.*"
+- extendedWaitUntil:
+    visible: "Rate limit the search endpoint.*"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "Copy Table"
+    direction: UP
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-table
+- tapOn: "Copy Table"
+- extendedWaitUntil:
+    visible: "Copied"
+    timeout: 1500
+- scrollUntilVisible:
+    element: "Image 1"
+    direction: UP
+    centerElement: true
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Image 1"
+- extendedWaitUntil:
+    visible: "1 of 3"
+    timeout: 5000
+- swipe:
+    start: "85%,50%"
+    end: "15%,50%"
+    duration: 300
+- extendedWaitUntil:
+    visible: "2 of 3"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-pictures
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "2 of 3"
+    timeout: 5000

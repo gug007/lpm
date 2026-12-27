@@ -237,6 +237,10 @@ class WireAutomationsGitTest {
             Wire.gitHistory("a", skip = 100, limit = 100)
         )
         assertFrame(
+            """{ "t": "gitHistorySearch", "project": "a", "query": "cart badge" }""",
+            Wire.gitHistorySearch("a", "cart badge")
+        )
+        assertFrame(
             """{ "t": "gitCommitFiles", "project": "a", "hash": "abc" }""",
             Wire.gitCommitFiles("a", "abc")
         )
@@ -261,6 +265,11 @@ class WireAutomationsGitTest {
             """{ "t": "gitCreateBranch", "project": "a", "name": "feat" }""",
             Wire.gitCreateBranch("a", "feat")
         )
+        assertFrame(
+            """{ "t": "gitCreateBranch", "project": "a", "name": "45-ship", "issue": 45 }""",
+            Wire.gitCreateBranch("a", "45-ship", issue = 45)
+        )
+        assertFrame("""{ "t": "gitBranchPulls", "project": "a" }""", Wire.gitBranchPulls("a"))
         assertFrame(
             """{ "t": "gitAuto", "project": "a", "kind": "commitPush", "nonce": "N-1" }""",
             Wire.gitAuto("a", "commitPush", "N-1")

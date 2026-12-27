@@ -30,7 +30,7 @@ const button = (label: string) =>
 
 describe("SidebarSelectionBar", () => {
   const render = (props: Partial<Parameters<typeof SidebarSelectionBar>[0]> = {}) => {
-    const handlers = { onRemove: vi.fn(), onDone: vi.fn(), onMenuOpenChange: vi.fn(), onMoveToGroup: vi.fn(), onPick: vi.fn() };
+    const handlers = { onRemove: vi.fn(), onArchive: vi.fn(), onDone: vi.fn(), onMenuOpenChange: vi.fn(), onMoveToGroup: vi.fn(), onPick: vi.fn() };
     act(() => {
       root.render(
         <SidebarSelectionBar
@@ -53,6 +53,8 @@ describe("SidebarSelectionBar", () => {
               onManage: vi.fn(),
             },
           }}
+          onArchive={handlers.onArchive}
+          removeVerb="Remove"
           onRemove={handlers.onRemove}
           onDone={handlers.onDone}
           onMenuOpenChange={handlers.onMenuOpenChange}
@@ -62,6 +64,22 @@ describe("SidebarSelectionBar", () => {
     });
     return handlers;
   };
+
+  it("archives the selection, but not an empty one or one being copied", () => {
+    const h = render();
+    act(() => button("Archive 2…").click());
+    expect(h.onArchive).toHaveBeenCalledOnce();
+    render({ count: 0 });
+    expect(button("Archive 0…").disabled).toBe(true);
+    render({ onArchive: undefined });
+    expect(button("Archive 2…").disabled).toBe(true);
+  });
+
+  it("says Delete once folders go too", () => {
+    render({ removeVerb: "Delete" });
+    expect(button("Delete 2…")).toBeTruthy();
+    expect(button("Remove")).toBeUndefined();
+  });
 
   it("lays out the selection's actions", () => {
     const h = render({ onSideBySide: vi.fn() });

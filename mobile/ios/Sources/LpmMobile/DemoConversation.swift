@@ -33,6 +33,7 @@ extension DemoServer {
         }
         registerPinHandlers()
         registerAnswerVideoHandlers()
+        registerConversationImageHandler()
         register("rewindAgent") { [weak self] o in
             guard let self else { return }
             var reply: [String: Any] = ["t": "rewindAgent", "reqId": o["reqId"] ?? ""]
@@ -51,7 +52,9 @@ extension DemoServer {
             var reply: [String: Any] = ["t": "conversationDetail", "id": id, "item": item, "reqId": o["reqId"] ?? ""]
             if self.world.conversations[id]?.contains(where: { $0["id"] as? String == item }) == true {
                 reply["ok"] = true
-                reply["parts"] = Self.stepParts[item.split(separator: "/").last.map(String.init) ?? ""] ?? []
+                let name = item.split(separator: "/").last.map(String.init) ?? ""
+                reply["parts"] = Self.stepParts[name] ?? Self.approvalParts[name]
+                    ?? Self.atWorkParts(name, whole: o["whole"] as? Bool ?? false)
             } else {
                 reply["ok"] = false
                 reply["error"] = "This isn't in the conversation any more."
@@ -132,7 +135,19 @@ extension DemoServer {
         push(conversationFrame(id, reset: false, items: finished))
     }
 
-    private func demoConversationAdd(_ id: String, _ fields: [String: Any], name: String? = nil) {
+    /// The entry `name` of `id`'s conversation with `fields` in it, pushed as the Mac
+    /// sends one that changed. An edit that went through is in its turn's checkpoint.
+    func demoConversationChange(_ id: String, _ name: String, _ fields: [String: Any]) {
+        guard let at = world.conversations[id]?.firstIndex(where: { $0["id"] as? String == "\(id)/\(name)" }),
+              var item = world.conversations[id]?[at] else { return }
+        item.merge(fields) { _, new in new }
+        world.conversations[id]?[at] = item
+        let prompt = item["state"] as? String == "done" ? demoCheckpointTurn(id, item) : nil
+        guard world.conversationWatches.contains(id) else { return }
+        push(conversationFrame(id, reset: false, items: (prompt.map { [$0] } ?? []) + [item]))
+    }
+
+    func demoConversationAdd(_ id: String, _ fields: [String: Any], name: String? = nil) {
         var item = fields
         item["id"] = "\(id)/\(name ?? String((world.conversations[id] ?? []).count))"
         item["at"] = Int(Date().timeIntervalSince1970 * 1000)

@@ -48,7 +48,8 @@ internal fun ColumnScope.YamlConfigEditor(
     onSave: () -> Unit,
     onSelectLayer: (ConfigLayer) -> Unit,
     onEdit: (String) -> Unit,
-    onRetry: () -> Unit
+    onRetry: () -> Unit,
+    shared: SharedStartActions
 ) {
     val haptics = LocalHapticFeedback.current
     val syntax = rememberSyntaxColors()
@@ -94,6 +95,15 @@ internal fun ColumnScope.YamlConfigEditor(
                 message = stringResource(R.string.config_yaml_unavailable_message)
             )
 
+            state.startingShared -> SharedConfigEmpty(
+                start = state.shared,
+                onCopy = {
+                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    shared.copySetup(it)
+                },
+                onStartEmpty = shared.startEmpty
+            )
+
             else -> Column(Modifier.fillMaxSize().imePadding()) {
                 if (state.dirty) {
                     Text(
@@ -102,6 +112,9 @@ internal fun ColumnScope.YamlConfigEditor(
                         color = LpmTheme.colors.secondaryLabel,
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp)
                     )
+                }
+                if (state.leftOut.isNotEmpty()) {
+                    SharedLeftOutNote(state.leftOut, shared.dismissLeftOut)
                 }
                 CodeEditor(
                     text = state.text,

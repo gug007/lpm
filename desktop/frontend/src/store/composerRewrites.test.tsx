@@ -143,6 +143,26 @@ describe("a rewrite with no composer holding it", () => {
     expect(toast).toHaveBeenCalledWith("Nothing to rewrite", expect.anything());
   });
 
+  it("tries selected words again where they are now, or says they are gone", async () => {
+    const part = { before: "Please ", text: "fix teh bug", after: " today" };
+    transformText.mockRejectedValueOnce(new Error("network down"));
+    startComposerRewrite(tab, request({ part }));
+    await settle();
+    expect(transformText.mock.calls[0][6]).toContain("Please <part>fix teh bug</part> today");
+    endComposerRewrite(tab);
+    park("Now fix teh bug today");
+    transformText.mockResolvedValueOnce("fix the bug");
+    toast.error.mock.calls[0][1].retry();
+    await settle();
+    expect(transformText.mock.calls[1][7]).toBe("fix teh bug");
+    expect(composerRewriteOf(tab)?.part?.before).toBe("Now ");
+    endComposerRewrite(tab);
+    park("Something else");
+    toast.error.mock.calls[0][1].retry();
+    expect(transformText).toHaveBeenCalledTimes(2);
+    expect(toast).toHaveBeenCalledWith("Nothing to rewrite", expect.anything());
+  });
+
   it("applies the answer of a run that moved to the account with room by itself", async () => {
     settings.aiOnLimit = "switch";
     transformText

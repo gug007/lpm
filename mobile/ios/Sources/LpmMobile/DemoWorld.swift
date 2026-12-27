@@ -80,6 +80,8 @@ struct DemoWorld {
         var status: [Status] = []
         // Finished agents already opened, kept until archived.
         var seen: [Status] = []
+        // Terminals whose agent has something scheduled.
+        var scheduled: [String] = []
     }
 
     var projects: [Project] = []
@@ -221,6 +223,10 @@ struct DemoWorld {
         var mode = "default"
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: [[String: Any]] = []
+        // On a fork: its number among the forks of its conversation, and the tab that
+        // conversation began in.
+        var fork: Int?
+        var forkRoot: String?
         // Waits for its agent, then closes.
         var closesWhenDone = false
     }
@@ -308,6 +314,8 @@ struct DemoWorld {
         var watched: Bool = false
         // Per-branch ahead counts so a checkout restores the branch it left.
         var aheadByBranch: [String: Int] = [:]
+        // The commits of its own each branch has pushed.
+        var pushedByBranch: [String: Int] = [:]
         // The issue each branch was started from.
         var issueByBranch: [String: Int] = [:]
         // The last auto pull, as the raw wire dict, while it can be undone.
@@ -337,6 +345,8 @@ struct DemoWorld {
     var turnFiles: [String: TurnFiles] = [:]
     var turnUndos: [String: TurnUndone] = [:]
     var turnUndoNextId = 1
+    // What each tab's agent waits for a yes to (DemoApprovals.swift).
+    var approvals: [String: Approval] = [:]
     var mcpGlobal = DemoWorld.mcpGlobalSeed
     var mcpProjects: [String: [McpServer]] = [:]
     // Claude Code servers switched off, by project.
@@ -903,6 +913,7 @@ extension DemoWorld {
             "worktree": p.worktree,
             "statusEntries": p.status.map(statusDict),
             "seenEntries": p.seen.map(statusDict),
+            "scheduledPanes": p.scheduled,
             "services": p.services.filter(\.running).map { startedServiceDict($0, in: p) },
             "allServices": p.services.map { serviceDict($0, in: p) },
             "profiles": p.profiles.map { ["name": $0.name, "services": $0.services] },
@@ -955,7 +966,8 @@ extension DemoWorld {
     func statusPayload(_ project: String) -> [String: Any] {
         let p = self.project(named: project)
         return ["t": "status", "project": project, "status": (p?.status ?? []).map(statusDict),
-                "seen": (p?.seen ?? []).map(statusDict)]
+                "seen": (p?.seen ?? []).map(statusDict),
+                "scheduledPanes": p?.scheduled ?? []]
     }
 
     func terminalDict(_ t: Terminal) -> [String: Any] {
@@ -975,6 +987,7 @@ extension DemoWorld {
         if let to = t.switchingTo { d["switchingTo"] = to }
         if let from = t.switchedFrom { d["switchedFrom"] = from }
         if let stop = t.limitStop { d["limitStop"] = stop }
+        if let fork = t.fork { d["fork"] = fork }
         return d
     }
 
@@ -1024,6 +1037,9 @@ extension DemoWorld {
         if let issue = r.issueByBranch[r.branch] { d["issue"] = issue }
         if let merge = r.merge { d["merge"] = gitMergeDict(merge) }
         if let onlyHere = onlyHere(project, r) { d["onlyHere"] = onlyHere }
+        if r.hasUpstream, !r.detached, r.branch != r.defaultBranch {
+            d["ownCommits"] = (r.pushedByBranch[r.branch] ?? 0) + r.ahead
+        }
         return d
     }
 

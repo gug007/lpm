@@ -14,6 +14,8 @@ export interface DiffRowState {
   tooLarge: boolean;
   // Both sides hold the same text: only renamed, or only its permissions changed.
   sameText: boolean;
+  // They differ in nothing but the spaces around their lines.
+  onlyWhitespace: boolean;
   // Disk content of a file that changed under unsaved edits.
   theirs?: string;
   // Why the diff couldn't be read, and whether it is being read again.
@@ -27,6 +29,7 @@ export const EMPTY_ROW: DiffRowState = {
   binary: false,
   tooLarge: false,
   sameText: false,
+  onlyWhitespace: false,
 };
 
 interface DiffRowsState {

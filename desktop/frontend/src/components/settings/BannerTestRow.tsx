@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { OpenNotificationSettings, TestBanner } from "../../../bridge/commands";
-import { bannerTestWords, hasNotificationSettings, type BannerTest } from "../../bannerTest";
+import { TestBanner } from "../../../bridge/commands";
+import { bannerTestWords, hasNotificationSettings, openNotificationSettings, type BannerTest } from "../../bannerTest";
 import { toast } from "../../notifications/toast";
 import { rowProps } from "../../settings-registry";
 import { SettingsRow } from "../SettingsRow";
@@ -31,10 +31,6 @@ export function BannerTestRow() {
       if (shown.current) setWaiting(false);
     }
   };
-  const openSettings = () =>
-    OpenNotificationSettings().catch((err: unknown) =>
-      toast.error("Couldn't open the notification settings", { description: String(err) }),
-    );
 
   return (
     <SettingsRow
@@ -47,7 +43,7 @@ export function BannerTestRow() {
     >
       <div className="flex flex-wrap items-center gap-2">
         {hasNotificationSettings() && (
-          <button type="button" onClick={() => void openSettings()} className={BTN_SECONDARY}>
+          <button type="button" onClick={() => void openNotificationSettings()} className={BTN_SECONDARY}>
             System settings
           </button>
         )}

@@ -5,7 +5,7 @@ package cx.lpm.mobile.core.demo
 // its text box (`"input"`). The storefront Claude tab ends its sample run asking whether
 // to update the cart badge; answered here, it replies in the terminal as it does to a
 // typed prompt, or on a yes asks its form of questions about the badge first
-// (DemoAskForm.kt).
+// (DemoAskForm.kt). An agent that needs a yes to go on asks as DemoApprovals.kt has it.
 
 internal const val DIALOG_TERMINAL = "demo-storefront-claude"
 
@@ -32,7 +32,8 @@ internal data class DemoDialog(
     val options: List<DemoDialogOption>,
     val tabs: List<DemoDialogTab>? = null,
     val preview: List<String>? = null,
-    val note: String? = null
+    val note: String? = null,
+    val place: String? = null
 )
 
 private val cartBadge = DemoDialog(
@@ -93,6 +94,10 @@ internal fun DemoServer.answerDemoDialog(o: Dict) {
             endDemoForm(terminal, outcome)
             return@pushAfter reply
         }
+        world.approvals[terminal]?.let { approval ->
+            demoApprove(terminal, approval, DemoYes(option))
+            return@pushAfter reply
+        }
         world.answeredDialogs = world.answeredDialogs + terminal
         val typed = shown?.options?.firstOrNull { it.key == option }?.typed ?: false
         if (option == "1") {
@@ -122,6 +127,11 @@ internal fun DemoServer.answerDemoInput(o: Dict) {
     }
     pushAfter(0.3) {
         if (reply["ok"] != true) return@pushAfter reply
+        world.approvals[terminal]?.let { approval ->
+            val option = o.string("option").orEmpty()
+            demoApprove(terminal, approval, DemoYes(option, text, o.bool("approve") == true))
+            return@pushAfter reply
+        }
         world.answeredDialogs = world.answeredDialogs + terminal
         claudeRespond(terminal, said = "Got it — I'll update the cart badge your way: $text")
         reply
@@ -201,7 +211,9 @@ private fun DemoServer.waitingStatus(project: String, terminal: String): DemoWor
 }
 
 private fun DemoServer.demoDialog(terminal: String, key: String): DemoDialog? {
-    if (terminal != DIALOG_TERMINAL || !key.startsWith("claude_code_")) return null
+    if (!key.startsWith("claude_code_")) return null
+    world.approvals[terminal]?.let { return approvalDialog(it) }
+    if (terminal != DIALOG_TERMINAL) return null
     world.askForms[terminal]?.let { return it.dialog }
     return if (terminal in world.answeredDialogs) null else cartBadge
 }
@@ -236,4 +248,5 @@ private fun DemoDialog.json(): Dict = buildMap {
     }
     preview?.let { put("preview", it) }
     note?.let { put("note", it) }
+    place?.let { put("place", it) }
 }

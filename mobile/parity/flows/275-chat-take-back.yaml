@@ -1,0 +1,28 @@
+# A message Claude hasn't read yet comes back to the composer.
+appId: cx.lpm.mobile
+name: 275-chat-take-back
+tags: [demo, terminal, conversation, composer]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+# The sample agent is at its run, and the tab's draft is in the field.
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Sent · Claude reads it at its next step"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 1500
+- takeScreenshot: 1-waiting
+- tapOn: "Edit"
+- extendedWaitUntil:
+    notVisible: "Sent · Claude reads it at its next step"
+    timeout: 8000
+- assertVisible: "Add Apple Pay as a payment option.*"
+- takeScreenshot: 2-back

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { AgentDialogOption } from "../../agentDialog";
+import { askDraft, keepAskDraft } from "../../askDrafts";
 import { isImeComposing } from "../../imeComposing";
 import { askAnswerPlaceholder, askAnswerWhat } from "../../store/askAnswer";
 
@@ -17,20 +18,30 @@ const QUIET = `${BUTTON} text-[var(--text-secondary)] hover:bg-[var(--bg-hover)]
 export function ConversationAskInput({
   agent,
   option,
+  draftKey,
   onSend,
   onClose,
 }: {
   agent: string;
   option: AgentDialogOption;
+  /** What's typed is kept under it, until it's sent or put away. */
+  draftKey?: string;
   onSend: (text: string, approve: boolean) => void;
   onClose: () => void;
 }) {
-  const [text, setText] = useState(option.text ?? "");
+  const [text, setText] = useState(() => (draftKey && askDraft(draftKey)) || (option.text ?? ""));
+  const keep = (draft: string) => draftKey && keepAskDraft(draftKey, draft);
   const plan = !!option.approves;
   const ticks = option.checked !== undefined;
   const ready = text.trim() !== "" || (ticks && !!option.text);
   const send = (approve: boolean) => {
-    if (ready) onSend(text, approve);
+    if (!ready) return;
+    keep("");
+    onSend(text, approve);
+  };
+  const close = () => {
+    keep("");
+    onClose();
   };
   return (
     <div className="flex flex-col gap-1.5">
@@ -40,7 +51,10 @@ export function ConversationAskInput({
         maxLength={1000}
         value={text}
         placeholder={askAnswerPlaceholder(agent, option).replace(/…$/, "")}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => {
+          setText(e.target.value);
+          keep(e.target.value);
+        }}
         onKeyDown={(e) => {
           if (isImeComposing(e)) return;
           if (e.key === "Enter") {
@@ -49,7 +63,7 @@ export function ConversationAskInput({
           } else if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
-            onClose();
+            close();
           }
         }}
         className={FIELD}
@@ -63,7 +77,7 @@ export function ConversationAskInput({
             Approve with this feedback
           </button>
         )}
-        <button type="button" onClick={onClose} className={QUIET}>
+        <button type="button" onClick={close} className={QUIET}>
           Cancel
         </button>
       </div>

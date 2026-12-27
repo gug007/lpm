@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationForkMark
+import cx.lpm.mobile.core.ui.rememberClockTime
 import cx.lpm.mobile.feature.terminal.R
 import java.time.Instant
 import java.time.LocalDate

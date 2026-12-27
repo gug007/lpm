@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SidebarAsk } from "../sidebarAskDock";
 
 vi.mock("../agentDialogScreen", () => ({ useAgentDialog: () => null, answerAgentDialog: vi.fn() }));
+vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
 import { SidebarAgentEdges } from "./SidebarAgentEdges";
 
@@ -21,7 +22,7 @@ function List() {
       <nav ref={ref}>
         <button data-edge-agent="working" />
       </nav>
-      <SidebarAgentEdges listRef={ref} asks={NO_ASKS} onOpenAgent={() => {}} />
+      <SidebarAgentEdges listRef={ref} asks={NO_ASKS} problems={NO_ASKS} onOpenAgent={() => {}} />
     </div>
   );
 }

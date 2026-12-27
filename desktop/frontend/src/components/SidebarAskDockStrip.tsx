@@ -1,7 +1,7 @@
-import { ArrowDown, ArrowUp } from "lucide-react";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE } from "../agentStatus";
-import type { AskDock } from "../sidebarAskDock";
+import { problemsText, type AskDock } from "../sidebarAskDock";
 import { SidebarAgentElapsed } from "./SidebarAgentElapsed";
+import { SidebarEdgeStrip } from "./SidebarEdgeStrip";
 
 interface SidebarAskDockStripProps {
   dock: AskDock;
@@ -12,16 +12,11 @@ interface SidebarAskDockStripProps {
 /** A docked question folded away: who waits and on what, a click from the whole
  *  of it. */
 export function SidebarAskDockStrip({ dock, question, onUnfold }: SidebarAskDockStripProps) {
-  const { ask, end, count } = dock;
-  const Arrow = end === "above" ? ArrowUp : ArrowDown;
+  const { ask, end, count, problems = 0 } = dock;
+  const rest = count - 1 + problems;
+  const restText = [count > 1 && `${count - 1} more waiting`, problems > 0 && problemsText(problems, end)];
   return (
-    <button
-      type="button"
-      onClick={onUnfold}
-      title={question}
-      className="my-1 flex w-full shrink-0 items-center gap-[9px] rounded-md py-1 pl-[9px] pr-3 text-left text-[12px] leading-[17px] text-[var(--text-muted)] outline-none transition-colors hover:bg-[var(--bg-hover)] focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60"
-    >
-      <Arrow size={14} aria-hidden="true" className="shrink-0 text-[var(--accent-amber-text)]" />
+    <SidebarEdgeStrip end={end} tone="text-[var(--accent-amber-text)]" title={question} onClick={onUnfold}>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 gap-1">
           <span className="truncate font-medium text-[var(--text-primary)]">{ask.label}</span>
@@ -31,13 +26,13 @@ export function SidebarAskDockStrip({ dock, question, onUnfold }: SidebarAskDock
         </span>
         {question && <span className="truncate text-[11.5px] text-[var(--text-secondary)]">{question}</span>}
       </span>
-      {count > 1 ? (
-        <span className="shrink-0 text-[11px] tabular-nums" title={`${count - 1} more waiting`}>
-          +{count - 1}
+      {rest > 0 ? (
+        <span className="shrink-0 text-[11px] tabular-nums" title={restText.filter(Boolean).join("\n")}>
+          +{rest}
         </span>
       ) : (
         <SidebarAgentElapsed agent={ask.agent} />
       )}
-    </button>
+    </SidebarEdgeStrip>
   );
 }

@@ -161,7 +161,9 @@ fun ProjectsRoute(
                     viewModel.followDialog(project.name, terminal, key)
                 },
                 pickDialog = viewModel::pickDialog,
-                writeDialog = viewModel::writeDialog
+                writeDialog = viewModel::writeDialog,
+                renameTab = { dialog = ProjectsDialog.RenameTab(it) },
+                tabs = viewModel.tabActions
             ),
             folderActions = FolderActions(
                 toggle = viewModel::toggleFolder,
@@ -232,7 +234,8 @@ fun ProjectsRoute(
                 setWorkStatus = viewModel::setWorkStatus,
                 setAbout = if (state.canEditAbout) viewModel::setAbout else null,
                 setCopyPorts = if (state.canSetCopyPorts) viewModel::setCopyPorts else null,
-                copyScripts = viewModel.copyScriptsActions.takeIf { state.canSetCopyScripts }
+                copyScripts = viewModel.copyScriptsActions.takeIf { state.canSetCopyScripts },
+                renameTab = viewModel.tabActions.rename
             ),
             projects = state.projects,
             copyScripts = state.copyScripts,

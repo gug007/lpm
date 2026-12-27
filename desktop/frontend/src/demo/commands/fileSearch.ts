@@ -25,8 +25,10 @@ function pattern(query: string, options: Options): RegExp {
 // without a slash matches at any depth.
 function globTest(glob: string): RegExp {
   const body = glob
-    .split(/(\*\*\/|\*\*|\*|\?|\{[^}]*\})/)
+    .replace(/^\//, "")
+    .split(/(\\.|\*\*\/|\*\*|\*|\?|\{[^}]*\})/)
     .map((part) => {
+      if (part.startsWith("\\")) return escape(part.slice(1));
       if (part === "**/") return "(?:.*/)?";
       if (part === "**") return ".*";
       if (part === "*") return "[^/]*";

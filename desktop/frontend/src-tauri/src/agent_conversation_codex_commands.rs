@@ -2,6 +2,7 @@
 use crate::agent_conversation::{list, str_of, ToolCall, ToolState, What};
 use crate::agent_conversation_codex::settle;
 use crate::agent_conversation_outcome::test_summary;
+use crate::agent_conversation_ran as ran;
 use crate::agent_conversation_tools::{exited, files, one_line, short_command};
 use serde_json::Value;
 
@@ -48,6 +49,9 @@ pub(crate) fn command_run(item: &Value) -> ToolCall {
         }
     } else if str_of(item, "status") == "declined" {
         call.note = "denied".into();
+    }
+    if let Some(ms) = ran::codex_ms(item) {
+        ran::took(&mut call, ms);
     }
     call
 }

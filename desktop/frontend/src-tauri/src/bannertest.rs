@@ -54,6 +54,18 @@ pub async fn test_banner(app: AppHandle) -> Result<BannerTest, String> {
     .map_err(|e| e.to_string())
 }
 
+/// What the system's settings do to lpm's banners, asked as the test asks it but
+/// sending none. None while nothing is known to be in their way.
+#[tauri::command]
+pub async fn banners_kept_off(app: AppHandle) -> Option<BannerTest> {
+    tauri::async_runtime::spawn_blocking(move || {
+        kept_off(&app.config().identifier).filter(|how| *how != BannerTest::NoDesktop)
+    })
+    .await
+    .ok()
+    .flatten()
+}
+
 /// The system's page for lpm's notifications. Every Linux desktop has its own,
 /// so there's none to open there.
 #[tauri::command(async)]

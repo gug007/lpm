@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AIRetry
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.ReviewComment
@@ -144,7 +145,11 @@ class GitReviewViewModel @AssistedInject constructor(
         prefs
     )
     private val wraps: Boolean get() = prefs.bool(PreferenceKeys.GIT_REVIEW_WRAP) ?: true
-    private val wrap = prefs.data.map { wraps }.distinctUntilChanged()
+    private val hidesWhitespace: Boolean
+        get() = prefs.bool(PreferenceKeys.GIT_REVIEW_HIDE_WHITESPACE) ?: false
+
+    // Whether long lines wrap, and whether whitespace changes are hidden.
+    private val diffLook = prefs.data.map { wraps to hidesWhitespace }.distinctUntilChanged()
 
     private val away = session?.state?.map { it.away }?.distinctUntilChanged() ?: flowOf(false)
 
@@ -164,10 +169,19 @@ class GitReviewViewModel @AssistedInject constructor(
                 ?.distinctUntilChanged() ?: flowOf(null)
         ) { t, pr -> t to pr },
         combine(local, comments.view, gaps?.state ?: flowOf(DiffGapsState()), ::Triple),
-        combine(parses.map { (scope, each) -> each.parsed.map { scope to it } }) { it.toMap() },
-        combine(wrap, away, ::Pair)
-    ) { (g, d, e), (t, pr), (l, c, gaps), p, (w, away) ->
-        build(g, d, e, t, pr, l, c, ReviewAdditions(c.state.byKey, gaps), p, w, away)
+        combine(
+            parses.map { (scope, each) ->
+                combine(each.parsed, each.quiet) { parsed, quiet -> scope to (parsed to quiet) }
+            }
+        ) { it.toMap() },
+        combine(diffLook, away, ::Pair)
+    ) { (g, d, e), (t, pr), (l, c, gaps), p, (look, away) ->
+        val (wrap, hides) = look
+        val parsed = p.mapValues { it.value.first }
+        val quiet = if (hides) p[l.scope]?.second.orEmpty() else emptyMap()
+        val additions = ReviewAdditions(c.state.byKey, gaps, quiet)
+        build(g, d, e, t, pr, l, c, additions, parsed, wrap, away)
+            .copy(hidesWhitespace = hides)
     }
         .stateIn(
             viewModelScope,
@@ -317,7 +331,8 @@ class GitReviewViewModel @AssistedInject constructor(
             branchBase = branch?.base.orEmpty(),
             openPr = openPr,
             comments = comments.bar(c.state, t),
-            commentHint = !c.commented
+            commentHint = !c.commented,
+            projectLabel = projectLabel
         )
         val folds = l.foldsIn(l.scope)
         val shown = parsed[l.scope].orEmpty()
@@ -458,6 +473,10 @@ class GitReviewViewModel @AssistedInject constructor(
     /** "Wrap" in any file's bar: long lines wrap, or scroll sideways, in every file. */
     fun toggleWrap() = prefs.setBool(PreferenceKeys.GIT_REVIEW_WRAP, !wraps)
 
+    /** "Hide Whitespace": lines that only moved sideways show as unchanged, in every diff. */
+    fun toggleWhitespace() =
+        prefs.setBool(PreferenceKeys.GIT_REVIEW_HIDE_WHITESPACE, !hidesWhitespace)
+
     fun setMessage(message: String) {
         drafts?.updateDraft(project) { it.copy(message = message) }
     }
@@ -524,6 +543,14 @@ class GitReviewViewModel @AssistedInject constructor(
     fun runConflictOp(op: GitConflictOp) {
         git?.runConflictOp(project, op)
     }
+
+    /** Out of a pull that stopped on conflicts; null on a Mac that can't. */
+    val undoPull: (() -> Unit)?
+        get() = if (git?.canResolveConflicts == true) {
+            { runConflictOp(GitConflictOp.Abort(GitAbort.Pull)) }
+        } else {
+            null
+        }
 
     /** Undo on a discard's notice: [id] names the copy the Mac kept. */
     fun restoreDiscarded(id: String) {

@@ -25,10 +25,19 @@ function shell(overrides: Partial<ShellContext> = {}) {
 }
 
 describe("demo shell", () => {
+  it("goes into a folder of the project, and says where it is", () => {
+    const moved = vi.fn();
+    const { sh, output } = shell({ folderAt: (from, to) => (to === "src" ? `${from}/src` : null), moved });
+    sh.input("cd src\rpwd\rcd nope\r");
+    expect(moved.mock.calls).toEqual([["~/Projects/saas-app/src"]]);
+    expect(output()).toContain("/Users/you/Projects/saas-app/src");
+    expect(output()).toContain("cd: no such file or directory: nope");
+  });
+
   it("edits the line and runs it on Enter", () => {
     const { sh, output, ctx } = shell();
     sh.input("lsx\x7f\r");
-    expect(output()).toContain("lsx\b \b\r\nsrc  package.json\r\n");
+    expect(output()).toContain("lsx\b \b\r\n\x1b]7703;ls\x07src  package.json\r\n\x1b]7704;0\x07");
     expect(ctx.ran).toHaveBeenCalledWith("ls");
   });
 

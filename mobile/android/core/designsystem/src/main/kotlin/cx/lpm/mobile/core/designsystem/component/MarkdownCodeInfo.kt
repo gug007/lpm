@@ -23,6 +23,11 @@ data class MarkdownCodeInfo(val language: String, val file: CodeFile?) {
          */
         fun offersWrap(code: String): Boolean = code.split('\n').any { it.length > WRAP_FROM }
 
+        private val diffSign = Regex("^(@@.*|[-+ ])", RegexOption.MULTILINE)
+
+        /** The same for a diff, by what its lines say without their signs. */
+        fun diffOffersWrap(diff: String): Boolean = offersWrap(diff.replace(diffSign, ""))
+
         fun of(opening: String): MarkdownCodeInfo {
             val info = opening.dropWhile { it == '`' || it == '~' }.trim()
             val named = info.substringBefore(' ')

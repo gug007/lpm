@@ -21,6 +21,7 @@ import { AILimitStrip } from "./AILimitStrip";
 import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
 import { AIRetryNoteLine } from "./AIRetryNoteLine";
 import { useBranchIssue } from "../hooks/useBranchIssue";
+import { usePrDraft } from "../hooks/usePrDraft";
 import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
 import { saveSettings, useSettingsStore } from "../store/settings";
 import { rememberCreatedPr } from "../store/branchPr";
@@ -29,6 +30,7 @@ import { Tooltip } from "./ui/Tooltip";
 import { PRCreatedView } from "./PRCreatedView";
 import { BranchPicker } from "./BranchPicker";
 import { CloseIssueToggle } from "./CloseIssueToggle";
+import { CommitDraftNote } from "./CommitDraftNote";
 import { CommitModal } from "./CommitModal";
 import { CreatePRSplitButton } from "./CreatePRSplitButton";
 import { InstructionsChip } from "./InstructionsChip";
@@ -60,8 +62,8 @@ export function PRModal({
   onClose,
   onCreated,
 }: PRModalProps) {
-  const [title, setTitle] = useState("");
-  const [description, setDescription] = useState("");
+  const written = usePrDraft(projectPath, currentBranch);
+  const { title, description, restore } = written;
   const [base, setBase] = useState("");
   const [commits, setCommits] = useState<BranchCommit[]>([]);
   const [busy, setBusy] = useState(false);
@@ -89,12 +91,13 @@ export function PRModal({
 
   const titleRef = useRef<HTMLTextAreaElement>(null);
   const descRef = useRef<HTMLTextAreaElement>(null);
+  const autoGenTriggered = useRef(false);
 
   useEffect(() => {
     if (!open) return;
     let cancelled = false;
-    setTitle("");
-    setDescription("");
+    // Text left here last time isn't written over by Auto-generate.
+    autoGenTriggered.current = restore();
     limit.begin();
     stopped.current.clear();
     setBase("");
@@ -136,25 +139,19 @@ export function PRModal({
     return () => {
       cancelled = true;
     };
-  }, [open, projectPath, projectName, currentBranch]);
-
-  const autoGenTriggered = useRef(false);
+  }, [open, projectPath, projectName, currentBranch, restore]);
 
   const generatingTitle = titleGen.generating;
   const generatingDesc = descGen.generating;
   const generating = generatingTitle || generatingDesc;
 
   useEffect(() => {
-    if (!open) {
-      autoGenTriggered.current = false;
-      return;
-    }
-    if (autoGenTriggered.current || !autoGenerate) return;
+    if (!open || autoGenTriggered.current || !autoGenerate) return;
     if (loading || commits.length === 0 || !base) return;
     if (!ai.anyAvailable) return;
     autoGenTriggered.current = true;
-    generateTitle();
-    generateDesc();
+    void generatePart("title", undefined, false);
+    void generatePart("desc", undefined, false);
   }, [open, loading, commits, base, ai.anyAvailable, autoGenerate]);
 
   useEffect(() => {
@@ -170,6 +167,11 @@ export function PRModal({
     el.style.height = "auto";
     el.style.height = el.scrollHeight + "px";
   }, [description]);
+
+  const clearDraft = () => {
+    written.clear();
+    titleRef.current?.focus();
+  };
 
   const changeBase = async (newBase: string) => {
     setBase(newBase);
@@ -205,8 +207,8 @@ export function PRModal({
   };
 
   // `retry` is a run after a limit: on another account, or with another agent
-  // or model.
-  const generatePart = async (part: "title" | "desc", retry?: AIRetry) => {
+  // or model. What Auto-generate writes isn't kept as a draft (`keep` false).
+  const generatePart = async (part: "title" | "desc", retry?: AIRetry, keep = true) => {
     const isTitle = part === "title";
     const gen = isTitle ? titleGen : descGen;
     if ((isTitle ? generatingTitle : generatingDesc) || !base) return;
@@ -221,7 +223,7 @@ export function PRModal({
       const result = await gen.run((genId) =>
         generate(projectName, projectPath, pick.cli, pick.model, pick.effort, pick.fast, base, genId),
       );
-      if (result) (isTitle ? setTitle : setDescription)(result);
+      if (result) written.write(isTitle ? { title: result } : { description: result }, keep);
       else toast.error(`AI sent back no ${isTitle ? "title" : "description"}. Try again.`);
       limit.done();
     } catch (err) {
@@ -285,6 +287,7 @@ export function PRModal({
         asDraft,
         closeIssue,
       );
+      written.forget();
       setPrURL(url);
       rememberCreatedPr(projectPath, currentBranch, url, title.trim(), asDraft);
       onCreated();
@@ -394,7 +397,7 @@ export function PRModal({
                   <textarea
                     ref={titleRef}
                     value={title}
-                    onChange={(e) => setTitle(e.target.value)}
+                    onChange={(e) => written.write({ title: e.target.value })}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
                     }}
@@ -409,7 +412,7 @@ export function PRModal({
                   <textarea
                     ref={descRef}
                     value={description}
-                    onChange={(e) => setDescription(e.target.value)}
+                    onChange={(e) => written.write({ description: e.target.value })}
                     onKeyDown={(e) => {
                       if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
                     }}
@@ -504,6 +507,10 @@ export function PRModal({
                   )}
                 </div>
               </div>
+
+              {written.savedAt !== null && (
+                <CommitDraftNote savedAt={written.savedAt} disabled={busy || generating} onClear={clearDraft} />
+              )}
 
               <div className="flex flex-col gap-1.5">
                 <div className="flex items-center gap-2">

@@ -3,23 +3,25 @@ import type { AgentSessionSummary } from "../agentSessions";
 import type { PaletteScope } from "../palette/types";
 
 // Whether the ⌘K palette is up, and what it asked a project to put on screen
-// that the project's terminal view has to do itself: a service's output, or a
-// conversation its chat search found. The project's view takes the request
+// that the project's own view has to do itself: a service's output, a new
+// terminal, its past sessions, or a conversation its chat search found. The project's view takes the request
 // once it is the one on screen (components/palette/usePaletteRequests.ts).
-
-export type PaletteRequest =
-  | { kind: "service"; project: string; service: string; nonce: number }
-  | { kind: "chat"; project: string; session: AgentSessionSummary; query: string; nonce: number };
 
 type RequestBody =
   | { kind: "service"; project: string; service: string }
+  | { kind: "terminal"; project: string }
+  | { kind: "resume"; project: string }
   | { kind: "chat"; project: string; session: AgentSessionSummary; query: string };
+
+export type PaletteRequest = RequestBody & { nonce: number };
 
 interface PaletteState {
   open: boolean;
   scope: PaletteScope;
+  // What it opens with typed in.
+  query: string;
   request: PaletteRequest | null;
-  show: (scope?: PaletteScope) => void;
+  show: (scope?: PaletteScope, query?: string) => void;
   hide: () => void;
   setScope: (scope: PaletteScope) => void;
   ask: (request: RequestBody) => void;
@@ -31,11 +33,12 @@ let nonce = 0;
 export const usePalette = create<PaletteState>((set, get) => ({
   open: false,
   scope: "all",
+  query: "",
   request: null,
-  show: (scope = "all") => set({ open: true, scope }),
+  show: (scope = "all", query = "") => set({ open: true, scope, query }),
   hide: () => set({ open: false }),
   setScope: (scope) => set({ scope }),
-  ask: (request) => set({ request: { ...request, nonce: ++nonce } as PaletteRequest }),
+  ask: (request) => set({ request: { ...request, nonce: ++nonce } }),
   takeRequest: (project) => {
     const request = get().request;
     if (!request || request.project !== project) return null;

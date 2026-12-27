@@ -3,6 +3,7 @@ import {
   disambiguateLabel,
   disambiguateLabelAgainst,
   pickTerminalLabel,
+  uniqueSessionTitle,
 } from "./terminalLabels";
 import {
   makePaneLeaf,
@@ -128,5 +129,19 @@ describe("pickTerminalLabel", () => {
       }),
     ]);
     expect(pickTerminalLabel(tree)).toBe("Terminal 2");
+  });
+});
+
+describe("uniqueSessionTitle", () => {
+  const fork = (n: number) => makeTerminal(`f${n}`, "Claude", { forkOf: { label: "Claude", at: n, n } });
+
+  it("leaves a fork its conversation's title, which its number sets apart", () => {
+    expect(uniqueSessionTitle(fork(1), "Fix login", ["Fix login"])).toBe("Fix login");
+    expect(uniqueSessionTitle(fork(2), "Fix login", ["Fix login", "Fix login · fork"])).toBe("Fix login");
+  });
+
+  it("numbers the title of another conversation called the same", () => {
+    expect(uniqueSessionTitle(makeTerminal("t", "Claude"), "Fix login", ["Fix login"])).toBe("Fix login 2");
+    expect(uniqueSessionTitle(fork(1), "Fix login", ["Fix login", "Fix login · fork"])).toBe("Fix login 2");
   });
 });

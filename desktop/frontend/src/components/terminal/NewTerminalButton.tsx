@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { LaunchpadProject, LaunchpadTargets } from "../../hooks/useLaunchpad";
 import { useSettingsStore } from "../../store/settings";
+import type { RecentChats } from "../conversation/conversationScope";
 import { NewTabPopup } from "./NewTabPopup";
 
 const noop = () => {};
@@ -10,6 +11,7 @@ interface NewTerminalButtonProps extends LaunchpadTargets {
   children: ReactNode;
   project: LaunchpadProject;
   onResumeSession?: () => void;
+  recent: RecentChats;
   // ⌘T asked for the popup here, with the keyboard in it.
   openRequested?: boolean;
   onOpenRequestHandled?: () => void;
@@ -22,6 +24,7 @@ export function NewTerminalButton({
   children,
   project,
   onResumeSession,
+  recent,
   openRequested = false,
   onOpenRequestHandled = noop,
   ...targets
@@ -55,6 +58,7 @@ export function NewTerminalButton({
           onPin={noop}
           onClose={() => setFocusRequest(0)}
           onResumeSession={onResumeSession}
+          recent={recent}
           {...targets}
         />
       )}

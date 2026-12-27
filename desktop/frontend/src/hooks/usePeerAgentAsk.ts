@@ -24,6 +24,7 @@ export function usePeerAgentAsk(
   onOpen: () => void,
 ) {
   const [ask, setAsk] = useState<PeerAsk | null>(null);
+  const [writing, setWriting] = useState(false);
   const live = useRef(true);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
 
@@ -57,23 +58,33 @@ export function usePeerAgentAsk(
 
   const { markSent, waiting, stuck } = useSentAnswer(dialog?.id ?? null, sameId);
 
-  const answer = async (option: AgentDialogOption) => {
-    if (terminalId === null || !dialog || !ask?.key) return;
+  const deliver = async (option: AgentDialogOption, text?: string): Promise<boolean> => {
+    if (terminalId === null || !dialog || !ask?.key) return false;
     try {
-      const movedOn = await AgentAskPick(projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id, option.key);
+      const movedOn = await AgentAskPick(projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id, option.key, text);
       if (movedOn) {
         toast(movedOn);
         void read();
-        return;
+        return false;
       }
     } catch (err) {
       toast.error(`Couldn't answer: ${errorText(err)}`);
-      return;
+      return false;
     }
     markSent(dialog.id);
-    if (option.typed) onOpen();
     for (const ms of REREAD_MS) later(ms, () => void read());
+    return true;
   };
 
-  return { dialog, answer, waiting, stuck };
+  const answer = async (option: AgentDialogOption) => {
+    if ((await deliver(option)) && option.typed) onOpen();
+  };
+
+  const write = async (option: AgentDialogOption, text: string) => {
+    setWriting(true);
+    await deliver(option, text);
+    if (live.current) setWriting(false);
+  };
+
+  return { dialog, answer, write: ask?.takesText ? write : undefined, waiting: waiting || writing, stuck };
 }

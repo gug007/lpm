@@ -13,7 +13,6 @@ interface HeaderActionsProps {
   // Top-aligned once a zone can make the row taller than one button.
   alignTop: boolean;
   projectName: string;
-  disabled: boolean;
   onRun: (action: ActionInfo) => void;
   onContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;

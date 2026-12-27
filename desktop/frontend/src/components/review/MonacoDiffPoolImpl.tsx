@@ -50,6 +50,7 @@ import { followCaret } from "./followCaret";
 import { panSidewaysOnWheel } from "./sidewaysWheel";
 import { StackLayout } from "./stackLayout";
 import { heldRowsAnchor, useHeldStack } from "./useHeldStack";
+import { onlyWhitespaceChanged, useDiffWhitespace } from "./diffWhitespace";
 import { showWholeFileChange, wholeFileChange } from "./wholeFileChange";
 
 type Monaco = typeof monacoNs;
@@ -379,7 +380,12 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           stale: false,
         };
         entriesRef.current.set(path, entry);
-        patchRow(path, { binary, tooLarge, sameText: !noEditor && original === modified });
+        patchRow(path, {
+          binary,
+          tooLarge,
+          sameText: !noEditor && original === modified,
+          onlyWhitespace: !noEditor && onlyWhitespaceChanged(original, modified),
+        });
         failures.loaded(path);
         restore(path, entry);
         return entry;
@@ -796,7 +802,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         renderSideBySide: true,
         renderSideBySideInlineBreakpoint: SPLIT_MIN_WIDTH,
         ...wrapOptions(wordWrapRef.current),
-        ignoreTrimWhitespace: false,
+        ignoreTrimWhitespace: useDiffWhitespace.getState().hidden,
         hideUnchangedRegions: { enabled: true },
         minimap: { enabled: false },
         scrollBeyondLastLine: false,
@@ -1105,7 +1111,7 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
           });
         }
         if (original !== entry.original || disk !== entry.diskBaseline) holdLineOnScreen(path);
-        patchRow(path, { sameText: original === disk });
+        patchRow(path, { sameText: original === disk, onlyWhitespace: onlyWhitespaceChanged(original, disk) });
         if (original !== entry.original) {
           entry.original = original;
           suppressRef.current = true;
@@ -1203,6 +1209,18 @@ export const MonacoDiffPool = forwardRef<MonacoDiffPoolHandle, MonacoDiffPoolPro
         if (slot.path) scheduleLayout(slot);
       }
     }, [wordWrap, scheduleLayout]);
+
+    // So does leaving out the lines that only moved sideways.
+    useEffect(
+      () =>
+        useDiffWhitespace.subscribe(({ hidden }) => {
+          for (const slot of slotsRef.current) {
+            slot.editor.updateOptions({ ignoreTrimWhitespace: hidden });
+            if (slot.path) scheduleLayout(slot);
+          }
+        }),
+      [scheduleLayout],
+    );
 
     useEffect(() => {
       if (!onDirtyPathsChange) return;

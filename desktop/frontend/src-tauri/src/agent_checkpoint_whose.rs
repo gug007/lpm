@@ -108,7 +108,7 @@ fn others_alone(
 }
 
 /// `path` from the worktree's top, as git names it.
-fn inside(top: &str, dir: &str, path: &str) -> Option<String> {
+pub(crate) fn inside(top: &str, dir: &str, path: &str) -> Option<String> {
     let top = format!("{}/", top.replace('\\', "/").trim_end_matches('/'));
     let path = absolute(path, dir).replace('\\', "/");
     path.strip_prefix(&top)

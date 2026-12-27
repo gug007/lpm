@@ -20,8 +20,14 @@ describe("typedLines", () => {
     expect(agentInput(typedLines(term, 0, 4))).toBeNull();
   });
 
+  it("leaves out the hint's first letter under Claude's cursor", async () => {
+    const term = await terminal(box(`\x1b[7mP\x1b[0;2mress up to edit queued messages\x1b[0m`));
+    expect(agentInput(typedLines(term, 0, 4))).toBeNull();
+  });
+
   it("keeps what was typed, a paste's stand-in included", async () => {
     expect(agentInput(typedLines(await terminal(box("/status")), 0, 4))).toBe("/status");
+    expect(agentInput(typedLines(await terminal(box("\x1b[7m/\x1b[0mstatus")), 0, 4))).toBe("/status");
     expect(agentInput(typedLines(await terminal(box("[Pasted text #1 +30 lines]")), 0, 4))).toBe(
       "[Pasted text #1 +30 lines]",
     );

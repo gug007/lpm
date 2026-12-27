@@ -33,6 +33,7 @@ import cx.lpm.mobile.feature.git.R
 import cx.lpm.mobile.feature.git.review.DiffLoadFailed
 import cx.lpm.mobile.feature.git.review.FileNote
 import cx.lpm.mobile.feature.git.review.FileNoteRow
+import cx.lpm.mobile.feature.git.ui.DiffMoreMenu
 
 /** One file's patch in a commit (iOS `CommitFileDiffScreen`), drawn the way Review Changes draws a diff. */
 @Composable
@@ -41,6 +42,7 @@ fun CommitFileDiffScreen(
     modifier: Modifier = Modifier,
     onBack: () -> Unit = {},
     onToggleWrap: () -> Unit = {},
+    onToggleWhitespace: () -> Unit = {},
     onRetry: () -> Unit = {},
     picture: ChangedPicture? = null,
     pictures: ChangedPictures? = null
@@ -68,6 +70,7 @@ fun CommitFileDiffScreen(
                     tint = LpmTheme.colors.tint,
                     role = Role.Switch
                 )
+                DiffMoreMenu(state.hidesWhitespace, onToggleWhitespace)
             }
         )
         LazyColumn(
@@ -97,7 +100,7 @@ private fun LazyListScope.patchRows(
     picture: ChangedPicture?,
     pictures: ChangedPictures?
 ) {
-    val parsed = state.parsed
+    val parsed = state.shown
     val error = state.patch.error
     when {
         state.file.isBinary -> item(key = "note") {
@@ -110,7 +113,8 @@ private fun LazyListScope.patchRows(
 
         parsed != null -> {
             if (parsed.blocks.isEmpty()) {
-                item(key = "note") { FileNoteRow(FileNote.Empty, onRetry) }
+                val note = if (parsed == state.parsed) FileNote.Empty else FileNote.OnlyWhitespace
+                item(key = "note") { FileNoteRow(note, onRetry) }
             }
             parsed.blocks.forEach { block ->
                 item(key = block.id, contentType = block.kind) {

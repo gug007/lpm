@@ -2,7 +2,8 @@ import SwiftUI
 
 /// One subagent among those sent off together: what it was asked, its kind, and while
 /// it works the step it's on, once it's back how many it took, with its time at the
-/// end. It opens to what it was asked and what it found.
+/// end and the first thing it reports under it. It opens to what it was asked and what
+/// it found.
 struct ConversationAgentRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let source: AnswerSource
@@ -58,6 +59,16 @@ struct ConversationAgentRow: View {
                 .buttonStyle(.plain)
             }
             ConversationToolDetail(source: source, item: item, tool: tool, onOpenPath: onOpenPath)
+        } folded: {
+            let found = running ? "" : run?.gist ?? ""
+            if !found.isEmpty {
+                Text(found)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                    .padding(.leading, 19)
+                    .padding(.top, -6)
+            }
         }
     }
 }

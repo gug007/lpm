@@ -5,6 +5,7 @@ import { useComposerStore } from "../store/composer";
 import { deliverPromptDraft, type PromptTies } from "../store/composerDrafts";
 import { saveDraft, unsaveDraft, type SavedDraftRow } from "../store/messageHistory";
 import {
+  holdForEdit,
   isWhenDone,
   removePrompt,
   schedulePrompt,
@@ -309,9 +310,16 @@ export function sendScheduledNow(item: ScheduledPrompt): void {
   if (!sayWait(item, true) && missed) sayWaitOnceTried(item, opens ? OPENING_WAIT_MS : HOLD_WATCH_MS);
 }
 
-// Take a prompt off the schedule into the input to change it.
+// Put a prompt in its input to change it. One set for a time stays on the
+// schedule, held until the change is saved or canceled; one queued behind its
+// agent, or whose time was missed, comes off to be sent or timed again.
 export async function editScheduled(item: ScheduledPrompt): Promise<void> {
   if (!canPutBack(item)) return toDrafts(item);
+  if (!isWhenDone(item) && item.state !== "missed") {
+    const held = await holdForEdit(item.id, true).then(() => true, () => false);
+    if (held) putBack(item, { editing: item.id });
+    return;
+  }
   const removed = await removePrompt(item.id).catch(() => null);
   if (removed) putBackToEdit(removed);
 }

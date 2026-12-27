@@ -127,6 +127,33 @@ class ComposerAskBannerTest {
     }
 
     @Test
+    fun aMessageForAYesOrANoOffersToGoWithEither() {
+        val dialog =
+            AgentDialog("d-1", "Proceed?", emptyList(), listOf(asks("1", "Yes"), asks("2", "No")))
+        val choice = AskChoice(AgentDialogRead("web", "t1", "k", 1, dialog), dialog, "Claude")
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                ComposerAskChoice(
+                    choice,
+                    canSend = true,
+                    onPick = { events += "pick ${it.key}" },
+                    onCancel = { events += "cancel" }
+                )
+            }
+        }
+        compose.onNodeWithText(
+            "Claude waits for a yes or no · Your message goes with the answer"
+        ).assertExists()
+        compose.onNodeWithText("Send with Yes").performClick()
+        compose.onNodeWithText("Send with No").performClick()
+        compose.onNodeWithContentDescription("Don't send it now").performClick()
+        assertEquals(listOf("pick 1", "pick 2", "cancel"), events)
+    }
+
+    private fun asks(key: String, label: String) =
+        AgentDialogOption(key, label, "", typed = false, amends = true)
+
+    @Test
     fun theMessageBoxSaysWhatItWrites() {
         compose.setContent {
             LpmTheme {
@@ -163,6 +190,7 @@ class ComposerAskBannerTest {
                         onDismissRestore = {},
                         onDismissSlowLink = {},
                         onDismissAskProblem = { events += "dismiss" },
+                        onDismissStayed = {},
                         onForgetClosed = {},
                         onReopenClosed = {},
                         onOpenDrafts = {},

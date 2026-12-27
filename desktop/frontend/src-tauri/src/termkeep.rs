@@ -88,6 +88,11 @@ fn adopt_all(app: &AppHandle) -> HashSet<String> {
         let Ok(meta) = serde_json::from_value::<Meta>(info.meta.clone()) else {
             continue;
         };
+        // Left by an lpm that didn't get to end it: no window shows it any more.
+        if meta.quick {
+            let _ = crate::termclient::query(&crate::termproto::Request::Kill { id: info.id });
+            continue;
+        }
         let ssh = meta
             .remote
             .then(|| crate::config::spawn_info(&meta.project).ok())
@@ -160,7 +165,7 @@ pub fn unclaimed_terminals(state: State<'_, PtyState>, project: String) -> Vec<S
 #[tauri::command]
 pub fn terminals_survive_quit(app: AppHandle) -> bool {
     let state = app.state::<PtyState>();
-    let all_hosted = state.sessions.lock().unwrap().values().all(|s| s.hosted);
+    let all_hosted = state.sessions.lock().unwrap().values().all(|s| s.outlives_app());
     hosting() && all_hosted
 }
 

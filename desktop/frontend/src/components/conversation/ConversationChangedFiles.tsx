@@ -1,6 +1,9 @@
 import { GitCompare } from "lucide-react";
 import { count } from "../../count";
 import { filesTotal, type ChangedFile } from "../../conversation/rows";
+import { UndoTurnDialog } from "../../undoTurn/UndoTurnDialog";
+import type { TurnUndo } from "../../undoTurn/undoTurn";
+import { useUndoTurn } from "../../undoTurn/useUndoTurn";
 import { LineCounts } from "../LineCounts";
 import { ConversationChangedFile } from "./ConversationChangedFile";
 import { LINK_BUTTON, PILL_BUTTON, SURFACE, useConversationScope } from "./conversationScope";
@@ -10,8 +13,18 @@ const FOLD_FILES = 5;
 
 // The files a turn changed, each opening what changed in it under its row, the
 // first few shown until the reader asks for all, with Review changes for the lot.
-export function ConversationChangedFiles({ id, files }: { id: string; files: ChangedFile[] }) {
-  const { reviewChanges } = useConversationScope();
+// `undo` when lpm saved the files before the turn, so each can be undone alone.
+export function ConversationChangedFiles({ id, files, undo }: { id: string; files: ChangedFile[]; undo?: TurnUndo }) {
+  const { reviewChanges, projectName, terminalId, edit, relative } = useConversationScope();
+  const { ask, checking, start, answer } = useUndoTurn(edit);
+  const undoFile =
+    undo && terminalId
+      ? {
+          checking,
+          start: ({ path, name }: ChangedFile) =>
+            void start({ projectName, terminalId, ...undo, file: { path, name, from: relative(path) } }),
+        }
+      : undefined;
   const [all, setAll] = useKept(id);
   const shown = all ? files : files.slice(0, FOLD_FILES);
   return (
@@ -25,7 +38,7 @@ export function ConversationChangedFiles({ id, files }: { id: string; files: Cha
         />
       </div>
       {shown.map((file) => (
-        <ConversationChangedFile key={file.path} id={id} file={file} />
+        <ConversationChangedFile key={file.path} id={id} file={file} undo={undoFile} />
       ))}
       <div className="flex items-center gap-3 border-t border-[var(--border)] px-3 py-2">
         <button type="button" onClick={reviewChanges} className={PILL_BUTTON}>
@@ -38,6 +51,7 @@ export function ConversationChangedFiles({ id, files }: { id: string; files: Cha
           </button>
         )}
       </div>
+      <UndoTurnDialog ask={ask} onAnswer={answer} />
     </div>
   );
 }

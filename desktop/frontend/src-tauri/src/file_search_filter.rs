@@ -178,6 +178,18 @@ mod tests {
         );
     }
 
+    // What "Search in this folder" puts in the field (folderGlob in fileSearch.ts).
+    #[test]
+    fn a_folder_from_the_top_is_that_one_only() {
+        assert_eq!(
+            kept(&filters(&["/src"], &[]), PATHS),
+            ["src/cart.ts", "src/cart.test.ts", "src/cart/index.ts"]
+        );
+        let odd = ["app/[slug]/page.tsx", "app/s/page.tsx", "a, b/c.ts"];
+        assert_eq!(kept(&filters(&["app/\\[slug]/"], &[]), &odd), [odd[0]]);
+        assert_eq!(kept(&filters(&["/a? b/"], &[]), &odd), [odd[2]]);
+    }
+
     #[test]
     fn nothing_typed_filters_nothing() {
         let none = compiled(&filters(&[" "], &[""]));

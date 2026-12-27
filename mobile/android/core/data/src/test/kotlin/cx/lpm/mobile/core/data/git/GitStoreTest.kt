@@ -102,7 +102,7 @@ class GitStoreTest {
         socket.receive("""{"t":"gitPull","ok":false,"project":"storefront","error":"$error"}""")
         settle()
         assertEquals(
-            GitOpError("Pulled with conflicts", error),
+            GitOpError("Pulled with conflicts", error, conflicts = GitOpError.Conflicts.Landed),
             git.state.value.opError["storefront"]
         )
         assertNull(git.state.value.notice["storefront"])

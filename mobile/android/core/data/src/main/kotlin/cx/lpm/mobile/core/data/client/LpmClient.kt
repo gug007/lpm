@@ -426,6 +426,12 @@ class LpmClient internal constructor(
         // The Mac undoes an agent's turn from the files lpm saved as it started.
         const val UNDO_TURN_FEATURE = "undoTurn"
 
+        // `undoFilePlan` and `undoFile`: only what a turn did to one of its files.
+        const val UNDO_FILE_FEATURE = "undoFile"
+
+        // `takeBack`: a message Claude hasn't read, out of its queue again.
+        const val TAKE_BACK_FEATURE = "takeBack"
+
         // The Mac lists and edits the MCP servers Claude Code and Codex start.
         const val MCP_SERVERS_FEATURE = "mcpServers"
 
@@ -490,6 +496,9 @@ class LpmClient internal constructor(
 
         // `gitHistory`, `gitCommitFiles` and `gitCommitPatch`.
         const val GIT_HISTORY_FEATURE = "gitHistory"
+
+        // `gitHistorySearch`: the branch's commits that match what's typed.
+        const val GIT_HISTORY_SEARCH_FEATURE = "gitHistorySearch"
 
         // `gitChecks` and `gitChecksRerun`, and the `ci` notify switch.
         const val GIT_CHECKS_FEATURE = "gitChecks"
@@ -566,6 +575,12 @@ class LpmClient internal constructor(
 
         // `git`'s `merge`: a stopped merge's conflicts, and working through them.
         const val GIT_CONFLICTS_FEATURE = "gitConflicts"
+
+        // `gitBranchPulls`: each branch's pull request, for the Switch Branch sheet.
+        const val GIT_BRANCH_PULLS_FEATURE = "gitBranchPulls"
+
+        // `gitCreateBranch`'s `issue`: the one the branch's pull request closes.
+        const val GIT_BRANCH_ISSUE_FEATURE = "gitBranchIssue"
 
         // `actionPopup`: an action's popup card, opened from a long press.
         const val ACTION_POPUP_FEATURE = "actionPopup"
@@ -658,6 +673,9 @@ class LpmClient internal constructor(
         // prompts sent, saved and queued: Undo for a deleted message, and a draft that is
         // sent once.
         const val HISTORY_RESTORE_FEATURE = "historyRestore"
+
+        // `historyRenameFolder`: a new name for a folder of prompts.
+        const val HISTORY_RENAME_FOLDER_FEATURE = "historyRenameFolder"
 
         // `setProjectAbout` and a duplicate's `abouts`.
         const val PROJECT_ABOUT_FEATURE = "projectAbout"

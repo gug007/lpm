@@ -1,4 +1,4 @@
-import type { MouseEvent, ReactElement } from "react";
+import { useMemo, type MouseEvent, type ReactElement } from "react";
 import { ActionButton } from "./ActionButton";
 import { SplitButton, type ActionSize } from "./SplitButton";
 import { Tooltip } from "./ui/Tooltip";
@@ -11,7 +11,10 @@ import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
 import { refreshLabelOnHover } from "../labelHover";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { actionRunKey } from "../store/actionRunMarks";
+import { useRunBehind, useRunOnScreen } from "../store/actionRuns";
+import { forEachAction } from "../actionTree";
 import { ActionRunMarkBadge } from "./ActionRunMarkBadge";
+import { RunBehindHint } from "./RunBehindHint";
 import { ActionPopupHover } from "../popup/ActionPopupHover";
 import { appRunOf, runsOnClick } from "../popup/appTab";
 import { ActionFace } from "./ActionFace";
@@ -35,13 +38,12 @@ const FLAT_SIZE_CLASSES: Record<Exclude<ActionSize, "default">, string> = {
 interface ActionViewProps {
   action: ActionInfo;
   size: ActionSize;
-  disabled: boolean;
   onRun: (action: ActionInfo) => void;
   onContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   scope?: string;
 }
 
-export function ActionView({ action, size, disabled, onRun, onContextMenu, scope }: ActionViewProps) {
+export function ActionView({ action, size, onRun, onContextMenu, scope }: ActionViewProps) {
   const handleContextMenu = onContextMenu ? (e: MouseEvent) => onContextMenu(e, action) : undefined;
   const project = scope ?? GLOBAL_TERMINALS_KEY;
   // A button waiting to run opens its menu on a click, which says what it waits
@@ -54,34 +56,58 @@ export function ActionView({ action, size, disabled, onRun, onContextMenu, scope
     const r = e.currentTarget.getBoundingClientRect();
     handleContextMenu({ ...e, clientX: r.left, clientY: r.top, preventDefault: () => e.preventDefault() });
   };
+  const runKey = actionRunKey(project, action.name);
+  const runKeys = useMemo(() => {
+    const keys: string[] = [];
+    forEachAction([action], (a) => keys.push(actionRunKey(project, a.name)));
+    return keys;
+  }, [project, action]);
+  const behind = useRunBehind(runKeys);
+  // Only while its own card is up: the rest stay usable during a run.
+  const disabled = useRunOnScreen(runKey);
   const handleHover = () => refreshLabelOnHover(project, action);
   const zoneFit = size === "zone" || size === "footerZone";
   const parsedShortcut =
     runsOnClick(action) && action.shortcut ? parseShortcut(action.shortcut) : null;
   const shortcutLabel = parsedShortcut ? formatShortcut(parsedShortcut) : null;
+  const triggerClassName = zoneFit ? "flex h-full w-full" : "inline-flex";
   // An action with a popup shows its card on hover in place of a tooltip, with
-  // the shortcut beside the card's title.
-  const withPopup = (button: ReactElement) =>
-    action.popup ? (
-      <ActionPopupHover
-        project={project}
-        action={action}
-        popup={action.popup}
-        triggerClassName={zoneFit ? "flex h-full w-full" : "inline-flex"}
-        extra={shortcutLabel ? <Combo label={shortcutLabel} /> : undefined}
-        onOpenTab={disabled ? undefined : () => onRun(appRunOf(action))}
+  // the shortcut beside the card's title. While it runs behind its button, the
+  // hover says so instead.
+  const withHover = (button: ReactElement, tip?: ReactElement) => {
+    if (action.popup && !behind) {
+      return (
+        <ActionPopupHover
+          project={project}
+          action={action}
+          popup={action.popup}
+          triggerClassName={triggerClassName}
+          extra={shortcutLabel ? <Combo label={shortcutLabel} /> : undefined}
+          onOpenTab={disabled ? undefined : () => onRun(appRunOf(action))}
+        >
+          {button}
+        </ActionPopupHover>
+      );
+    }
+    return (
+      <Tooltip
+        content={behind ? <RunBehindHint run={behind.run} item={behind.key !== runKey} /> : tip}
+        disabled={!behind && !tip}
+        side="top"
+        flip={!!behind}
+        delay={behind ? 200 : COMPOSER_TOOLTIP_DELAY_MS}
+        triggerClassName={triggerClassName}
       >
         {button}
-      </ActionPopupHover>
-    ) : (
-      button
+      </Tooltip>
     );
+  };
 
   if (action.children?.length) {
-    return withPopup(
+    return withHover(
       <SplitButton
         action={action}
-        disabled={disabled}
+        runKeys={runKeys}
         onRunAction={onRun}
         onContextMenu={handleContextMenu}
         onHover={handleHover}
@@ -90,7 +116,6 @@ export function ActionView({ action, size, disabled, onRun, onContextMenu, scope
       />,
     );
   }
-  const runKey = actionRunKey(project, action.name);
   const displayLabel = withEmoji(action.emoji, action.label);
   const face = (
     <ActionFace
@@ -101,23 +126,23 @@ export function ActionView({ action, size, disabled, onRun, onContextMenu, scope
   );
   const title = shortcutLabel ? `${displayLabel}  ·  ${shortcutLabel}` : displayLabel;
   if (size !== "default") {
-    return withPopup(
+    return withHover(
       <button
         onClick={click}
         onContextMenu={handleContextMenu}
         onMouseEnter={handleHover}
         disabled={disabled}
-        title={action.popup ? undefined : title}
+        title={action.popup || behind ? undefined : title}
         style={actionButtonStyle(action.color)}
         data-action-run={runKey}
         className={FLAT_SIZE_CLASSES[size]}
       >
         {face}
-        <ActionRunMarkBadge runKey={runKey} />
+        <ActionRunMarkBadge runKeys={runKeys} />
       </button>,
     );
   }
-  const button = (
+  return withHover(
     <ActionButton
       onClick={click}
       onContextMenu={handleContextMenu}
@@ -127,22 +152,12 @@ export function ActionView({ action, size, disabled, onRun, onContextMenu, scope
       label={face}
       color={action.color}
       runKey={runKey}
-    />
-  );
-  if (action.popup) return withPopup(button);
-  if (!shortcutLabel) return button;
-  return (
-    <Tooltip
-      content={
-        <span className="flex items-center gap-2">
-          {face}
-          <Combo label={shortcutLabel} />
-        </span>
-      }
-      side="top"
-      delay={COMPOSER_TOOLTIP_DELAY_MS}
-    >
-      {button}
-    </Tooltip>
+    />,
+    shortcutLabel ? (
+      <span className="flex items-center gap-2">
+        {face}
+        <Combo label={shortcutLabel} />
+      </span>
+    ) : undefined,
   );
 }

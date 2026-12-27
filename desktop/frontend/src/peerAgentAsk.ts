@@ -7,6 +7,8 @@ export interface PeerAsk {
   dialog: (AgentDialog & { id: string }) | null;
   key?: string;
   ts?: number;
+  /** It takes an answer written here for one of the question's text boxes. */
+  takesText?: boolean;
 }
 
 // What the paired computer says when the question moved on before the answer

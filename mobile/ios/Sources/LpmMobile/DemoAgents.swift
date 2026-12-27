@@ -82,6 +82,10 @@ extension DemoServer {
                 + "\(textDot) \(reply)\r\n\r\n"
             demoConversationPrompt(id, prompt)
             demoConversationText(id, reply)
+            if agent == "claude", mode == "plan", Self.videoReply(prompt) == nil {
+                demoSetAgentStatus(project: project, entries: [statusEntry(id, "Running", 10)], keepingOthers: true)
+                demoPutUpPlan(id, prompt: prompt, after: 3)
+            }
         }
         buffer += "\(bold)>\(reset) "
         var term = agentTab(id: id, label: label, project: project, cli: agent, buffer: buffer)

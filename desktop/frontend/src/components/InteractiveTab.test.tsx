@@ -40,6 +40,7 @@ function render(covered: boolean) {
         themeOverride={null}
         cwd=""
         sshRoot=""
+          pages={{ outside: () => {} }}
         paneRef={() => {}}
       />,
     );

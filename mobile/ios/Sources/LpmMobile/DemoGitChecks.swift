@@ -80,7 +80,8 @@ extension DemoServer {
 
     /// The pull request the phone just opened, its checks only starting; its address.
     func demoOpenPr(_ project: String, title: String) -> String {
-        let url = "https://github.com/demo/\(project)/pull/42"
+        // storefront's 42 is its feature branch's.
+        let url = "https://github.com/demo/\(project)/pull/\(project == "storefront" ? 43 : 42)"
         world.ciCreated[project] = DemoCreatedPr(url: url, title: title, branch: world.git[project]?.branch ?? "")
         world.ciRerunAt[project] = Date().addingTimeInterval(Self.createdSeconds - Self.rerunSeconds)
         world.ciMerged.remove(project)
@@ -139,11 +140,15 @@ extension DemoServer {
         return ran(from: world.ciRerunAt[project], took: state == "fail" ? 9 : Self.rerunSeconds, usual: 10, running: running)
     }
 
+    /// storefront's branch with the pull request the demo starts with.
+    static func isFeature(_ repo: DemoWorld.GitRepo?) -> Bool { repo?.branch == "feat/checkout-redesign" }
+
     func demoChecksReply(_ project: String) -> [String: Any] {
         var reply: [String: Any] = ["t": "gitChecks", "project": project, "ok": true,
                                     "branch": world.git[project]?.branch ?? "", "pr": NSNull(), "commit": NSNull()]
+        let created = world.ciCreated[project].flatMap { $0.branch == world.git[project]?.branch ? $0 : nil }
         switch project {
-        case "storefront" where !world.ciMerged.contains(project):
+        case "storefront" where created == nil && Self.isFeature(world.git[project]) && !world.ciMerged.contains(project):
             let rerun = world.ciRerunAt[project].map { Date().timeIntervalSince($0) }
             let loop = world.ciFixLoops[project].map { $0.step(at: Date()).state }
             let testState = loop == "passed" ? "pass" : loop == "watching" ? "pending"
@@ -191,8 +196,7 @@ extension DemoServer {
         default:
             break
         }
-        if project != "storefront", let pr = world.ciCreated[project], !world.ciMerged.contains(project),
-           pr.branch == world.git[project]?.branch {
+        if let pr = created, !world.ciMerged.contains(project) {
             let running = world.ciRerunAt[project].map { Date().timeIntervalSince($0) < Self.rerunSeconds } ?? false
             let opened = world.ciRerunAt[project]?.addingTimeInterval(Self.rerunSeconds - Self.createdSeconds)
             let checks: [[String: Any]] = ["test", "lint"].enumerated().map { index, name in
@@ -201,7 +205,7 @@ extension DemoServer {
                     .merging(ran(from: opened, took: Self.createdSeconds, usual: 15, running: running)) { $1 }
             }
             reply["commit"] = NSNull()
-            reply["pr"] = ["number": 42, "url": pr.url, "title": pr.title, "isDraft": false, "checks": checks,
+            reply["pr"] = ["number": pullRequestNumber(pr.url) ?? 42, "url": pr.url, "title": pr.title, "isDraft": false, "checks": checks,
                            "merge": ["mergeable": "MERGEABLE", "state": running ? "UNSTABLE" : "CLEAN", "review": "",
                                      "head": "5d1f0a7c3e9b2d4f6a8c0e1b3d5f7a9c2e4b6d80", "base": "main",
                                      "methods": ["merge", "squash", "rebase"], "deletesBranch": false]]

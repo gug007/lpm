@@ -35,6 +35,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     var start: String?
     /// A view to bring to the top now, each time it's set again.
     var reveal: ConversationReveal?
+    /// A row at the end to bring to the top for a reader who's at the end, each time it
+    /// changes. One that fits under the bar leaves the end in view.
+    var landing: String?
     /// Room left over a row brought to the top, for a bar drawn across it.
     var above: CGFloat = 0
     /// Changes when all that's listed is drawn another way: the end stays in view with
@@ -123,7 +126,15 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     // Only the reader going back up leaves the end: the screen getting
                     // taller or shorter moves the content too, and so does a scroll of
                     // this view's own while the rows it passes learn their heights.
-                    if end { atEnd = true } else if frame.minY > old.minY, !ownScroll { atEnd = false }
+                    if end {
+                        // Hiding the keyboard brings the end back only nearly.
+                        if !atEnd, !readerScrolls {
+                            DispatchQueue.main.async { if follows, !readerScrolls { pin(proxy, animated: false) } }
+                        }
+                        atEnd = true
+                    } else if frame.minY > old.minY, !ownScroll {
+                        atEnd = false
+                    }
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
@@ -148,6 +159,11 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
             }
             .onChange(of: reveal) { _, asked in
                 if let asked { open(at: asked.id, within: asked.within, down: asked.at, proxy) }
+            }
+            .onChange(of: landing) { _, row in
+                guard let row, follows, !readerScrolls else { return }
+                let top = ConversationReveal.top(of: row)
+                open(at: top.id, within: top.within, proxy)
             }
             .onChange(of: drawnAs) { _, _ in
                 redrawnAt = .now

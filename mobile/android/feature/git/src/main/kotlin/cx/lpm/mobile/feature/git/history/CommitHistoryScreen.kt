@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -20,6 +21,7 @@ import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
+import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.component.plainListSeparator
 import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -35,6 +37,8 @@ class HistoryActions(
     val refresh: () -> Unit = {},
     val retry: () -> Unit = {},
     val loadMore: () -> Unit = {},
+    val search: (String) -> Unit = {},
+    val retrySearch: () -> Unit = {},
     val open: (HistoryCommit) -> Unit = {}
 )
 
@@ -65,6 +69,14 @@ fun CommitHistoryScreen(
                 )
             }
         ) { HistoryTitle(state.branch, state.unpushed, state.unpushedMore) }
+        if (state.canSearch) {
+            SearchField(
+                query = state.query,
+                onQueryChange = actions.search,
+                placeholder = stringResource(R.string.git_history_search),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+            )
+        }
         PullToRefreshBox(
             isRefreshing = refreshing,
             onRefresh = actions.refresh,
@@ -80,6 +92,10 @@ fun CommitHistoryScreen(
                         24.dp + LocalTabBarRoom.current
                 )
             ) {
+                state.search?.let {
+                    commitSearchRows(state, it, actions.open, actions.retrySearch)
+                    return@LazyColumn
+                }
                 if (state.commits.isEmpty()) emptyState(state, actions.retry)
                 commitRows(state, actions.open)
                 if (state.hasMore) {

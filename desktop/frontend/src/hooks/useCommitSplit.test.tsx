@@ -30,6 +30,7 @@ vi.mock("../../bridge/commands", () => ({
 vi.mock("../notifications/toast", () => ({
   toast: Object.assign(bridge.toast, { success: bridge.success, error: bridge.error, loading: bridge.loading }),
 }));
+vi.mock("../pullConflict", () => ({ openConflicts: vi.fn(), undoPullAction: vi.fn() }));
 vi.mock("../pushNextSteps", () => ({ announcePush: bridge.success }));
 vi.mock("../store/settings", () => ({ getSettings: () => ({}) }));
 vi.mock("../ciFix", () => ({
@@ -115,7 +116,7 @@ describe("useCommitSplit", () => {
       bridge.file.mockResolvedValue(file("1:2"));
       await planned();
       expect(bridge.split.mock.calls[0].slice(6)).toEqual([["b.json", "c.ts"], "", "gen-1", picked("1:2")]);
-      expect(split.partial).toEqual(new Set(["a.ts"]));
+      expect([...split.picks.keys()]).toEqual(["a.ts"]);
       await commitAll(false);
       expect(bridge.parts.mock.calls).toEqual([["/p/api", "feat: a", ["c.ts"], picked("1:2"), null, false]]);
       expect(bridge.commit.mock.calls).toEqual([["/p/api", "chore: b", ["b.json"], null, false]]);

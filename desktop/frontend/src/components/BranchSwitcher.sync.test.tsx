@@ -48,7 +48,7 @@ beforeEach(async () => {
   document.body.appendChild(container);
   root = createRoot(container);
   await act(async () =>
-    root.render(<BranchSwitcher projectName="web" projectPath="/web" gitState={gitState} active />),
+    root.render(<BranchSwitcher projectName="web" projectPath="/web" gitState={gitState} active onCreatePr={() => {}} />),
   );
 });
 

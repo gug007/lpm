@@ -16,6 +16,26 @@ struct ConversationPromptLine: Equatable {
     /// There are prompts to step between.
     var several = false
 
+    private static func prompts(_ rows: [ConversationRow]) -> [(index: Int, prompt: Prompt)] {
+        rows.enumerated().compactMap { index, row in
+            guard case .item(let item) = row, case .prompt(let text, _) = item.kind else { return nil }
+            return (index, Prompt(row: row.id, text: text, at: item.at))
+        }
+    }
+
+    /// Every prompt in the chat, in its order.
+    static func all(_ rows: [ConversationRow]) -> [Prompt] { prompts(rows).map(\.prompt) }
+
+    /// The prompts holding every word of `query`, in their order.
+    static func having(_ query: String, in prompts: [Prompt]) -> [Prompt] {
+        let words = MemorySearch.words(query)
+        guard !words.isEmpty else { return prompts }
+        return prompts.filter { prompt in
+            let text = prompt.text.lowercased()
+            return words.allSatisfy { text.contains($0) }
+        }
+    }
+
     /// For the turn the row `top` at the top of the screen is in. It stays while that
     /// turn's prompt shows, so stepping from one to the next never takes the buttons from
     /// under the finger. Only at the chat's start, with the first prompt still the top
@@ -24,10 +44,7 @@ struct ConversationPromptLine: Equatable {
     /// Next at the chat's start leads past a first prompt with only its day over it.
     static func of(_ rows: [ConversationRow], top: String?, always: Bool = false,
                    passed: Bool = false) -> ConversationPromptLine? {
-        let prompts = rows.enumerated().compactMap { index, row -> (index: Int, prompt: Prompt)? in
-            guard case .item(let item) = row, case .prompt(let text, _) = item.kind else { return nil }
-            return (index, Prompt(row: row.id, text: text, at: item.at))
-        }
+        let prompts = prompts(rows)
         guard let first = prompts.first else { return nil }
         guard let at = top.flatMap({ top in rows.firstIndex { $0.id == top } }),
               let found = prompts.lastIndex(where: { $0.index <= at }) else {

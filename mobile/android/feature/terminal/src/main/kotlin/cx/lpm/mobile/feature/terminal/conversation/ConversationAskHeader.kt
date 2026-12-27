@@ -21,6 +21,7 @@ import cx.lpm.mobile.feature.terminal.R
  * Who is waiting and for how long, in the one amber the card keeps, with the way to
  * the terminal for a question the card can't answer: iOS `ConversationAskHeader`.
  * [asking] says a question was read off the screen; without one, the agent only needs you.
+ * [place]: which of several it asks, "1 of 3".
  */
 @Composable
 internal fun ConversationAskHeader(
@@ -28,7 +29,8 @@ internal fun ConversationAskHeader(
     asking: Boolean,
     since: Long?,
     onShowTerminal: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    place: String? = null
 ) {
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.footnote
@@ -52,7 +54,10 @@ internal fun ConversationAskHeader(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (since != null) ConversationAskWait(since)
+            if (place != null) {
+                Text(text = "· $place", style = style, color = colors.secondaryLabel, maxLines = 1)
+            }
+            if (since != null) ConversationAskWait(since, short = place != null)
         }
         LinkButton(
             text = stringResource(R.string.conversation_ask_terminal),

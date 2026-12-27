@@ -133,7 +133,9 @@ data class PendingPrompt(
     /** What kept a [failed] prompt from being sent. */
     val heldBy: PromptHold? = null,
     /** Sent without scrolling: the reader stays where they are. */
-    val stay: Boolean = false
+    val stay: Boolean = false,
+    /** All of it is typed into the terminal. */
+    val delivered: Boolean = false
 ) {
     /** A "!" command, which the conversation holds only once it has run. */
     val shell: Boolean get() = text.startsWith("!")
@@ -145,6 +147,9 @@ data class PendingPrompt(
     val command: Boolean get() = COMMAND.containsMatchIn(text)
 
     val onItsWay: Boolean get() = !failed && !inTerminal
+
+    /** It waits in the agent's queue for its next step. */
+    val waits: Boolean get() = queued && onItsWay
 
     private companion object {
         val COMMAND = Regex("""^/[A-Za-z][^\s/]*(\s|$)""")

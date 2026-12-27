@@ -20,7 +20,7 @@ import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.core.ui.providerMeta
 
 /**
- * The question a waiting agent asks, with the [step] it waits on shown whole — its
+ * The question a waiting agent asks, with the step it waits on ([asked]) shown whole — its
  * command, or the diff of its edit — so approving it is approving what it does: the
  * desktop's ConversationAsk. Saying no focuses the composer, for what to do instead, as
  * do "Chat about this" and ending a form of several questions, by its Submit or by
@@ -30,7 +30,7 @@ import cx.lpm.mobile.core.ui.providerMeta
 internal fun ConversationAskCard(
     agent: ProjectAgentRow,
     ask: AgentAsk,
-    steps: List<ConversationItem>,
+    asked: ConversationItem?,
     actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
@@ -53,12 +53,11 @@ internal fun ConversationAskCard(
         )
         return
     }
-    val asked = ask.read.dialog?.let { ConversationAsk.stepAsked(steps, it) }
     val tool = asked?.tool
     if (asked != null) LaunchedEffect(asked.id, tool?.state) { actions.onLoadDetail(asked) }
     val title = ConversationAsk.title(name, tool)
     val loaded = (asked?.let(actions.detail) as? ConversationDetail.Parts)?.parts.orEmpty()
-    val parts = loaded.filterNot { title != null && it.label == "File" }
+    val parts = loaded.withIndex().filterNot { title != null && it.value.label == "File" }
     val ext = remember(tool?.path) { extension(tool?.path.orEmpty()) }
     AgentAskCard(
         ask = ask,
@@ -96,20 +95,24 @@ internal fun ConversationAskCard(
                 agent = name,
                 asking = true,
                 since = agent.since,
-                onShowTerminal = actions.onShowTerminal
+                onShowTerminal = actions.onShowTerminal,
+                place = ask.read.dialog?.place
             )
         },
         title = title,
+        purpose = ask.read.dialog?.let { ConversationAsk.purpose(tool, it) },
         counts = ConversationAsk.counts(loaded),
-        step = if (parts.isEmpty()) {
+        step = if (asked == null || parts.isEmpty()) {
             null
         } else {
             {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    parts.forEach { ConversationPartView(it, ext) }
+                    parts.forEach { (index, part) ->
+                        ConversationPartView(part, ext, rest = actions.rest(asked, index))
+                    }
                 }
             }
         },
-        stepFolded = parts.sumOf(::foldedAway)
+        stepFolded = parts.sumOf { foldedAway(it.value) }
     )
 }

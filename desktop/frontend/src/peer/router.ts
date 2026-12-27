@@ -88,6 +88,8 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "send_later_pause_queue",
   "send_later_resume_queue",
   "send_later_reorder_queue",
+  "send_later_edit",
+  "send_later_save",
   // So do the actions waiting to run after something: this Mac watches for it
   // and runs the action, a paired machine's project's too.
   "run_after_list",

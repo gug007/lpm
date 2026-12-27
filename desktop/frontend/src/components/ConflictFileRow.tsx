@@ -1,12 +1,15 @@
 import { CircleAlert, CircleCheck } from "lucide-react";
-import { fileStateLabel, type ConflictFile, type ConflictSide } from "../mergeConflicts";
+import type { ConflictSides } from "../conflictSides";
+import { fileStateLabel, sideTooltip, type ConflictFile, type ConflictSide } from "../mergeConflicts";
 
 const ACTION =
   "shrink-0 rounded-md border border-[var(--border)] px-2 py-0.5 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:cursor-not-allowed disabled:opacity-40";
 
 interface ConflictFileRowProps {
   file: ConflictFile;
-  side?: ConflictSide;
+  sides: ConflictSides;
+  // The one it was resolved with here.
+  used?: ConflictSide;
   legacy: boolean;
   disabled: boolean;
   onOpen: () => void;
@@ -16,7 +19,8 @@ interface ConflictFileRowProps {
 
 export function ConflictFileRow({
   file,
-  side,
+  sides,
+  used,
   legacy,
   disabled,
   onOpen,
@@ -24,7 +28,8 @@ export function ConflictFileRow({
   onMarkResolved,
 }: ConflictFileRowProps) {
   const { resolved } = file;
-  const label = fileStateLabel(file, side, legacy);
+  const { keep, take } = sides;
+  const label = fileStateLabel(file, sides, used, legacy);
   return (
     <li className="flex items-center gap-2 px-4 py-1.5">
       {resolved ? (
@@ -57,20 +62,20 @@ export function ConflictFileRow({
             </button>
           )}
           <button
-            onClick={() => onTakeSide("ours")}
+            onClick={() => onTakeSide(keep.side)}
             disabled={disabled}
-            title="Keep this branch's version"
+            title={sideTooltip(file, keep, take)}
             className={ACTION}
           >
-            Use ours
+            Keep {keep.short}
           </button>
           <button
-            onClick={() => onTakeSide("theirs")}
+            onClick={() => onTakeSide(take.side)}
             disabled={disabled}
-            title="Take the incoming branch's version"
+            title={sideTooltip(file, take, keep)}
             className={ACTION}
           >
-            Use theirs
+            Take {take.short}
           </button>
         </>
       )}

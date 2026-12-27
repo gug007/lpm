@@ -1,6 +1,6 @@
 import { CheckoutBranch, PullBranch } from "../bridge/commands";
 import { DEFAULT_PULL_CONFIG, pullFlags } from "./gitOptions";
-import { pullErrorText } from "./gitPullErrors";
+import { toastPullError } from "./gitPullErrors";
 import { toast } from "./notifications/toast";
 import type { ToastId } from "./notifications/types";
 import { usePrMergeWatch } from "./store/prMergeWatch";
@@ -25,7 +25,7 @@ export async function switchToBase(projectPath: string, base: string, id?: Toast
       toast.success(done, { ...where[0], description: `lpm still merges #${waiting.number} once its checks pass.` });
     } else toast.success(done, ...where);
   } catch (err) {
-    toast.error(pullErrorText(err, `Switched to ${base}, but pull failed`), ...where);
+    toastPullError(err, { label: `Switched to ${base}, but pull failed`, projectPath, id });
   }
   return true;
 }

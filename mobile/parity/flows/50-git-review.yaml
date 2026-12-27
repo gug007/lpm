@@ -37,6 +37,21 @@ tags: [demo, git]
     timeout: 3000
 - assertVisible: "lib/payments.ts"
 - takeScreenshot: 3-jumped
+# A file's menu hides the lines that only moved sideways, in every diff.
+- tapOn:
+    text: "More"
+    index: 0
+- extendedWaitUntil:
+    visible: "Hide Whitespace"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3b-file-menu
+- tapOn: "Hide Whitespace"
+- extendedWaitUntil:
+    notVisible: "Copy Path"
+    timeout: 5000
+- assertVisible: "lib/payments.ts"
 # The pinned commit button opens the commit sheet, which drafts the message from
 # the diff right away when there's none yet.
 - tapOn: "Commit 4 files"

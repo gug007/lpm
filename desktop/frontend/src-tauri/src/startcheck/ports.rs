@@ -68,12 +68,17 @@ fn item(c: &PortConflictInfo, shared_with: Option<&str>) -> StartItem {
             )
         })
         .unwrap_or_default();
+    let place = if c.folder.is_empty() {
+        String::new()
+    } else {
+        format!(" It runs in {}.", c.folder)
+    };
     StartItem {
         id: format!("port:{}:{}", c.service, c.port),
         kind: "port",
         title: format!("Port {} is in use by {}", c.port, c.description),
         detail: format!(
-            "{} can't start on it. Stop that {holder} first{own_ports}.",
+            "{} can't start on it. Stop that {holder} first{own_ports}.{place}",
             c.service
         ),
         action: None,
@@ -95,6 +100,8 @@ mod tests {
             lpm_project: lpm_project.into(),
             description: description.into(),
             port_conflict: String::new(),
+            folder: String::new(),
+            started_at: 0,
         }
     }
 
@@ -123,6 +130,12 @@ mod tests {
         assert_eq!(
             process.detail,
             "api can't start on it. Stop that process first."
+        );
+        let mut placed = held_by("", "node (PID 52643)");
+        placed.folder = "~/code/old-blog".into();
+        assert_eq!(
+            item(&placed, None).detail,
+            "api can't start on it. Stop that process first. It runs in ~/code/old-blog."
         );
     }
 }

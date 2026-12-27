@@ -1,5 +1,6 @@
 import { Copy, FileText } from "lucide-react";
 import { copyToClipboard } from "../../copyToClipboard";
+import { CodeWrapButton } from "../CodeWrapButton";
 import { LineCounts } from "../LineCounts";
 import { Tooltip } from "../ui/Tooltip";
 import { HAIRLINE, MONO, useConversationScope } from "./conversationScope";
@@ -14,8 +15,9 @@ const ICON_BUTTON =
   "flex h-6 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11.5px] text-[var(--text-muted)] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]";
 
 // The file an edit changed, over its diff: its name, the folder it's in, how
-// many lines went in and out, and the way to the file and its path.
-export function ConversationDiffHeader({ file }: { file: DiffFile }) {
+// many lines went in and out, Wrap when a line may be too long, and the way to
+// the file and its path.
+export function ConversationDiffHeader({ file, wraps = false }: { file: DiffFile; wraps?: boolean }) {
   const { openFile, relative } = useConversationScope();
   const path = relative(file.path);
   const cut = path.lastIndexOf("/");
@@ -38,6 +40,7 @@ export function ConversationDiffHeader({ file }: { file: DiffFile }) {
           className="shrink-0 font-mono text-xs font-semibold"
         />
       )}
+      {wraps && <CodeWrapButton />}
       <button type="button" onClick={() => openFile(file.path)} className={ICON_BUTTON}>
         <FileText size={12} aria-hidden="true" />
         Open

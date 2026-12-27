@@ -45,7 +45,8 @@ internal class ConversationLimitInstead(val label: String, val run: () -> Unit)
  * A failed request's next steps, as the desktop's error card offers them (iOS
  * `ConversationLimitActions`): [instead] and Show Terminal. Where it stopped at a usage
  * limit and the tab can [move], Continue on the account with the most room comes in place
- * of [instead], or beside it with [always], with the Mac's other accounts.
+ * of [instead], or beside it with [always], with the Mac's other accounts. With [resets] it
+ * can go on by itself at the reset too, which the limit bar offers when no account has room.
  */
 @Composable
 internal fun ConversationLimitActions(
@@ -53,7 +54,8 @@ internal fun ConversationLimitActions(
     actions: ConversationActions,
     instead: ConversationLimitInstead,
     modifier: Modifier = Modifier,
-    always: Boolean = false
+    always: Boolean = false,
+    resets: Boolean = false
 ) {
     val haptics = LocalHapticFeedback.current
     val secondary = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
@@ -73,6 +75,11 @@ internal fun ConversationLimitActions(
                     }
                 }
             )
+        }
+        if (resets && offer != null) {
+            actions.limitStop()?.let {
+                ConversationLimitReset(it, actions.onContinueAtReset, actions.onCancelContinue)
+            }
         }
         if (offer == null || always) {
             CapsuleButton(text = instead.label, onClick = instead.run)

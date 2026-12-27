@@ -1,10 +1,13 @@
-import { AGENT_STATE_RANK, agentStateOf, type AgentState } from "./agentStatus";
+import { agentStateOf, type AgentState } from "./agentStatus";
 import type { SidebarAgentRow } from "./sidebarAgents";
 import type { ProjectInfo } from "./types";
 
 /** What the ends of the project list speak up about. Finished agents stay out,
- *  as they do from a folded folder's rollup: nothing is waiting on them. */
-export type EdgeAgentState = Extract<AgentState, "needs-you" | "error" | "working">;
+ *  as they do from a folded folder's rollup: nothing is waiting on them. One
+ *  its plan's limit stopped is told apart from one that failed. */
+export type EdgeAgentState = Extract<AgentState, "needs-you" | "error" | "working"> | "limit";
+
+const URGENCY: EdgeAgentState[] = ["needs-you", "error", "limit", "working"];
 
 /** Each agent past an end of the list, most urgent first, and how wide the
  *  lines along those ends are. */
@@ -19,27 +22,31 @@ export const EDGE_AGENT_ATTR = "data-edge-agent";
 /** `EDGE_AGENT_ATTR`'s value: one state for each agent a row stands for. */
 export type EdgeAgents = string & { readonly __edgeAgents: true };
 
-function isEdgeAgentState(state: AgentState): state is EdgeAgentState {
-  return state === "needs-you" || state === "error" || state === "working";
-}
-
-function edgeAgentAttr(states: AgentState[]): EdgeAgents | undefined {
-  return (states.filter(isEdgeAgentState).join(" ") || undefined) as EdgeAgents | undefined;
+function edgeAgentAttr(states: (AgentState | "limit")[]): EdgeAgents | undefined {
+  const spoken = states.filter((state) => (URGENCY as string[]).includes(state));
+  return (spoken.join(" ") || undefined) as EdgeAgents | undefined;
 }
 
 /** What an agent's own line says, for its tab's other agents too. A row already
  *  looked at waits on nobody, however it ended. */
 export function edgeAgentsOfRow(
-  agent: Pick<SidebarAgentRow, "state" | "shared" | "seenAt">,
+  agent: Pick<SidebarAgentRow, "state" | "shared" | "seenAt" | "limit">,
 ): EdgeAgents | undefined {
-  return agent.seenAt === undefined ? edgeAgentAttr([agent.state, ...agent.shared]) : undefined;
+  if (agent.seenAt !== undefined) return undefined;
+  return edgeAgentAttr([agent.limit && agent.state === "error" ? "limit" : agent.state, ...agent.shared]);
 }
 
 /** What a row says for projects it folds away, whose agents have no lines of
  *  their own to measure. */
-export function edgeAgentsOf(projects: Pick<ProjectInfo, "statusEntries">[]): EdgeAgents | undefined {
+export function edgeAgentsOf(
+  projects: Pick<ProjectInfo, "statusEntries">[],
+  atPlanLimit: (terminalId: string) => boolean = () => false,
+): EdgeAgents | undefined {
   const states = projects.flatMap((project) =>
-    (project.statusEntries ?? []).map((entry) => agentStateOf(entry.value)),
+    (project.statusEntries ?? []).map((entry) => {
+      const state = agentStateOf(entry.value);
+      return state === "error" && entry.paneID && atPlanLimit(entry.paneID) ? "limit" : state;
+    }),
   );
   return edgeAgentAttr(states);
 }
@@ -70,7 +77,7 @@ export function agentsOutOfView(list: HTMLElement): AgentsOutOfView {
     if (middle < top) above.push(...states);
     else if (middle > bottom) below.push(...states);
   }
-  const byUrgency = (a: EdgeAgentState, b: EdgeAgentState) => AGENT_STATE_RANK[a] - AGENT_STATE_RANK[b];
+  const byUrgency = (a: EdgeAgentState, b: EdgeAgentState) => URGENCY.indexOf(a) - URGENCY.indexOf(b);
   return { above: above.sort(byUrgency), below: below.sort(byUrgency), width: Math.round(width) };
 }
 

@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.model.ClosingQuestion
-import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.ui.AskRoom
 import cx.lpm.mobile.core.ui.LocalAskRoom
@@ -49,6 +48,8 @@ internal fun ConversationAskDock(
     question: ClosingQuestion? = rememberClosingQuestion(state)
 ) {
     var foldedOn by rememberSaveable { mutableStateOf<String?>(null) }
+    val asked = rememberAskedStep(state)
+    AskedStepWatch(asked?.id, actions)
     if (!asks(state, question)) return
     val waiting = state.agent?.takeIf { state.needsYou }
     val start = state.start?.takeIf { state.items.isNotEmpty() }
@@ -65,8 +66,7 @@ internal fun ConversationAskDock(
     ) {
         CompositionLocalProvider(LocalAskRoom provides room) {
             if (waiting != null && ask != null) {
-                val steps = remember(state.items) { ConversationAsk.askedSteps(state.items) }
-                ConversationAskCard(waiting, ask, steps, actions, Modifier.readable())
+                ConversationAskCard(waiting, ask, asked, actions, Modifier.readable())
             } else if (waiting != null && question == null) {
                 Column(
                     Modifier

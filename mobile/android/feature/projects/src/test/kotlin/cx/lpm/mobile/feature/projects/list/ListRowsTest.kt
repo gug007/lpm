@@ -7,7 +7,6 @@ import cx.lpm.mobile.core.data.machines.MachineImportStatus
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.machineRows
 import cx.lpm.mobile.core.data.projects.ProjectsState
-import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
@@ -75,11 +74,11 @@ class ListRowsTest {
         fun header(inputs: RowInputs) =
             state.listRows(inputs).filterIsInstance<ProjectsListRow.FolderEntry>().single()
         assertEquals(
-            listOf(AgentState.NeedsYou, AgentState.Working),
+            listOf(EdgeTone.NeedsYou, EdgeTone.Working),
             header(RowInputs()).foldedAgents
         )
         assertEquals(
-            emptyList<AgentState>(),
+            emptyList<EdgeTone>(),
             header(RowInputs(expanded = mapOf("g1" to true))).foldedAgents
         )
     }

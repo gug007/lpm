@@ -22,6 +22,16 @@ export function actionRunKey(scope: string, name: string): string {
   return `${scope}/${name}`;
 }
 
+/** The newest mark among a button's own action and its menu's items. */
+export function latestRunMark(marks: Record<string, ActionRunMark>, keys: readonly string[]): ActionRunMark | undefined {
+  let latest: ActionRunMark | undefined;
+  for (const key of keys) {
+    const mark = marks[key];
+    if (mark && (!latest || mark.at > latest.at)) latest = mark;
+  }
+  return latest;
+}
+
 export function markActionRun(key: string, ok: boolean, at = Date.now()) {
   useActionRunMarks.setState((s) => ({ marks: { ...s.marks, [key]: { ok, at } } }));
   if (!ok) return;

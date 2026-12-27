@@ -71,9 +71,7 @@ internal fun DemoServer.registerGitHandlers() {
         val project = o.string("project") ?: return@register
         pushAfter(1.2) {
             val repo = world.git[project] ?: return@pushAfter notARepo("gitPush", project)
-            repo.ahead = 0
-            repo.hasUpstream = true
-            repo.aheadByBranch += repo.branch to 0
+            repo.markPushed()
             mapOf("t" to "gitPush", "project" to project, "ok" to true)
         }
     }
@@ -168,6 +166,7 @@ private fun DemoServer.registerGitBranchHandlers() {
             repo.ahead = 0
             repo.behind = 0
             repo.hasUpstream = false
+            o.int("issue")?.let { repo.issueByBranch += trimmed to it }
             pushGitChanged(project)
             mapOf("t" to "gitCreateBranch", "project" to project, "ok" to true)
         }
@@ -217,9 +216,7 @@ private fun DemoServer.registerGitDraftHandlers() {
         val project = o.string("project") ?: return@register
         pushAfter(1.5) {
             val repo = world.git[project] ?: return@pushAfter notARepo("gitCreatePr", project)
-            repo.ahead = 0
-            repo.hasUpstream = true
-            repo.aheadByBranch += repo.branch to 0
+            repo.markPushed()
             val title = o.string("title")?.takeIf { it.isNotEmpty() } ?: demoPrDraft(repo).first
             mapOf(
                 "t" to "gitCreatePr",

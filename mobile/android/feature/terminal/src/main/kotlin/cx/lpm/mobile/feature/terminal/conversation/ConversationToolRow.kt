@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.model.ConversationFailures
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.model.showsDiff
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.terminal.R
@@ -46,19 +47,26 @@ internal fun ConversationToolRow(
     previews: Boolean = false,
     aside: (@Composable () -> Unit)? = null
 ) {
-    val opens = detailedChat() && tool.showsDiff
+    val asking = askedStep(live && tool.isRunning)
+    val waits = asking.step == item.id
+    // An edit still to approve shows whole on the card that asks, and only there.
+    val unapproved = asking.step != null
+    val opens = detailedChat() && tool.showsDiff && !unapproved
     val (picked, pick) = rememberPicked()
     val expanded = picked ?: opens
     var menuOpen by remember { mutableStateOf(false) }
     val added = tool.added
     val removed = tool.removed
-    val tone = MarkTone.of(tool.state, running = live && tool.isRunning, retried = tool.retried)
-    val stopped = tone == MarkTone.Stopped
+    val tone = if (waits) {
+        MarkTone.Waiting
+    } else {
+        MarkTone.of(tool.state, running = live && tool.isRunning, retried = tool.retried)
+    }
     val folder = if (tool.sharesName) sharedFolder(tool, actions.projectPath) else ""
-    val spoken = spoken(tool, stopped, folder)
+    val said = said(tool, tone, folder)
     // A command the agent is still running, timed and followed under its line.
-    val command = live && tool.isRunning && tool.what == "run"
-    val since = item.at
+    val command = tone == MarkTone.Running && tool.what == "run"
+    val since = asking.since(item, tool)
     // Once more when the call ends: it has more to show then.
     if (expanded) {
         LaunchedEffect(item.id, tool.state) {
@@ -77,7 +85,7 @@ internal fun ConversationToolRow(
                 expanded = menuOpen,
                 onDismiss = { menuOpen = false },
                 tool = tool,
-                spoken = spoken,
+                spoken = said,
                 detail = actions.detail(item),
                 onOpenPath = actions.onOpenPath
             )
@@ -85,21 +93,20 @@ internal fun ConversationToolRow(
     ) {
         StepLine(
             expanded = expanded,
-            spoken = spoken,
+            spoken = tool.took?.let {
+                "$said, ${stringResource(R.string.conversation_took, formatDuration(it))}"
+            } ?: said,
             onClick = { pick(!expanded) },
             onLongClick = { menuOpen = true },
             picked = picked == true,
             tone = tone,
+            trailing = { tool.took?.let { ConversationStepTook(it) } },
             aside = withLink(tool, aside)
         ) {
             Text(
-                text = words(tool, stopped),
+                text = words(tool, tone),
                 // The folder gives way to the name, so it's what takes the room left.
-                modifier = if (folder.isEmpty()) {
-                    Modifier.weight(1f, fill = command)
-                } else {
-                    Modifier
-                },
+                modifier = if (folder.isEmpty()) Modifier.weight(1f, fill = false) else Modifier,
                 style = LpmTheme.typography.subheadline,
                 color = LpmTheme.colors.label,
                 maxLines = if (expanded) Int.MAX_VALUE else stepLineLimit(),
@@ -116,7 +123,7 @@ internal fun ConversationToolRow(
                 )
             }
             if (added != null && removed != null) DiffStat(added, removed)
-            if (command && since != null) ConversationStepClock(since)
+            if (command && since != null) ConversationStepRunning(since)
         }
         if (command) {
             ConversationStepTail(
@@ -132,9 +139,10 @@ internal fun ConversationToolRow(
                 actions.onOpenPath,
                 file = ConversationDiffFile.of(tool, actions.projectPath),
                 command = tool.what == "run",
-                room = if (opens) diffRoom(tool) else 0.dp
+                room = if (opens) diffRoom(tool) else 0.dp,
+                rest = actions.rememberRest(item)
             )
-        } else if (previews) {
+        } else if (previews && !unapproved) {
             ConversationEditPreview(item, tool.path, actions, Modifier.padding(start = 14.dp))
         }
     }
@@ -157,6 +165,8 @@ internal fun ConversationCalls(
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     val steps = run.items.mapNotNull { it.tool?.takeIf { tool -> !tool.isThought } }
+    val asked = askedStep(live && steps.any { it.isRunning }).step
+    val waits = asked != null && run.items.any { it.id == asked }
     val (failed, retried, stuck) = ConversationFailures.of(steps)
     val running = steps.lastOrNull()?.takeIf { it.isRunning }
     // Failed only when none worked; a failure among calls that did shows in the count.
@@ -189,6 +199,7 @@ internal fun ConversationCalls(
             onClick = { expanded = !expanded },
             onLongClick = null,
             tone = when {
+                waits -> MarkTone.Waiting
                 allFailed -> MarkTone.Failed
                 running == null -> MarkTone.Done
                 live -> MarkTone.Running
@@ -203,6 +214,7 @@ internal fun ConversationCalls(
                 maxLines = stepLineLimit(),
                 overflow = TextOverflow.Ellipsis
             )
+            if (waits) ConversationStepsWaiting()
         }
         if (expanded) {
             run.items.forEach { item ->
@@ -238,20 +250,21 @@ private fun withLink(
 }
 
 @Composable
-private fun words(tool: ConversationTool, stopped: Boolean): AnnotatedString = stepWords(
-    verb(tool, stopped),
-    note = note(tool, stopped),
+private fun words(tool: ConversationTool, tone: MarkTone): AnnotatedString = stepWords(
+    verb(tool, tone),
+    note = note(tool, tone),
     subject = tool.subject,
     code = tool.code,
-    retried = tool.retried
+    retried = tool.retried,
+    waits = tone == MarkTone.Waiting
 )
 
 /**
  * A step line's words: what was done, what on, and how it went, in red only when it's
  * [stuck] on a failure nothing worked after, then [tried], how many failures were put
  * right. A [retried] line, a failure a later run of the same step put right, recedes: all
- * but its subject tertiary. The line sits right among the agent's words, so all of it is
- * quieter than they are.
+ * but its subject tertiary. One that [waits] on the reader's yes says so in amber. The line
+ * sits right among the agent's words, so all of it is quieter than they are.
  */
 @Composable
 internal fun stepWords(
@@ -261,12 +274,13 @@ internal fun stepWords(
     code: Boolean = false,
     stuck: Boolean = false,
     retried: Boolean = false,
-    tried: String = ""
+    tried: String = "",
+    waits: Boolean = false
 ): AnnotatedString {
     val colors = LpmTheme.colors
     val muted = if (retried) colors.tertiaryLabel else colors.secondaryLabel
     return buildAnnotatedString {
-        withStyle(SpanStyle(color = muted)) { append(lead) }
+        withStyle(SpanStyle(color = if (waits) colors.orange else muted)) { append(lead) }
         if (subject.isNotEmpty()) {
             append(" ")
             withStyle(
@@ -294,19 +308,23 @@ private fun sharedFolder(tool: ConversationTool, projectPath: (String) -> String
 }
 
 /** Left running by an agent no longer at it, a call reads as over. */
-private fun verb(tool: ConversationTool, stopped: Boolean): String =
-    if (stopped && tool.past.isNotEmpty()) tool.past else tool.verb
+@Composable
+private fun verb(tool: ConversationTool, tone: MarkTone): String = when {
+    tone == MarkTone.Waiting -> stringResource(tone.word)
+    tone == MarkTone.Stopped && tool.past.isNotEmpty() -> tool.past
+    else -> tool.verb
+}
 
 @Composable
-private fun note(tool: ConversationTool, stopped: Boolean): String {
-    if (!stopped) return tool.note
+private fun note(tool: ConversationTool, tone: MarkTone): String {
+    if (tone != MarkTone.Stopped) return tool.note
     return listOf(tool.note, stringResource(R.string.conversation_step_stopped))
         .filter { it.isNotEmpty() }
         .joinToString(" · ")
 }
 
 @Composable
-private fun spoken(tool: ConversationTool, stopped: Boolean, folder: String): String {
+private fun said(tool: ConversationTool, tone: MarkTone, folder: String): String {
     val added = tool.added
     val removed = tool.removed
     val changes = if (added != null && removed != null) {
@@ -314,10 +332,12 @@ private fun spoken(tool: ConversationTool, stopped: Boolean, folder: String): St
     } else {
         null
     }
+    // The mark says it already.
+    val verb = if (tone == MarkTone.Waiting) "" else verb(tool, tone)
     return listOfNotNull(
-        listOf(verb(tool, stopped), tool.subject).filter { it.isNotEmpty() }.joinToString(" "),
+        listOf(verb, tool.subject).filter { it.isNotEmpty() }.joinToString(" "),
         folder.ifEmpty { null }?.let { stringResource(R.string.conversation_in_folder, it) },
-        note(tool, stopped).ifEmpty { null },
+        note(tool, tone).ifEmpty { null },
         changes
     ).joinToString(", ")
 }

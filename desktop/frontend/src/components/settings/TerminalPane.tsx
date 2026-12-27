@@ -12,6 +12,7 @@ import {
   terminalFontSizeOf,
 } from "../../hooks/useTerminalFontSize";
 import { rowProps } from "../../settings-registry";
+import { TERMINAL_HISTORY_LINES, terminalHistoryOf } from "../../terminalHistory";
 import type { TerminalThemeName } from "../../terminal-themes";
 import {
   resolveTerminalTheme,
@@ -142,6 +143,19 @@ export function TerminalPane() {
             onDecrease={() => stepLineHeight(-0.1)}
             onIncrease={() => stepLineHeight(0.1)}
           />
+        </SettingsRow>
+        <SettingsRow {...rowProps("terminal.history")}>
+          <SettingsSelect
+            value={terminalHistoryOf(settings.terminalHistoryLines)}
+            onChange={(e) => void update({ terminalHistoryLines: Number(e.target.value) })}
+            aria-label="Terminal history"
+          >
+            {TERMINAL_HISTORY_LINES.map((lines) => (
+              <option key={lines} value={lines}>
+                {lines.toLocaleString()} lines
+              </option>
+            ))}
+          </SettingsSelect>
         </SettingsRow>
       </SettingsSection>
 

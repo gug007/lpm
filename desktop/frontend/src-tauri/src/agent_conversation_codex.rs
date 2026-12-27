@@ -309,6 +309,11 @@ fn matters(line: &str, typed: bool) -> bool {
         || (!typed && line.contains("\"type\":\"message\""))
 }
 
+/// Of the messages written at `timestamp`, before Codex had typed records.
+pub(crate) fn first_untyped_id(timestamp: &str) -> String {
+    format!("{timestamp}:0")
+}
+
 /// An item is numbered within its turn.
 pub(crate) fn item_id(payload: &Value, item: &Value) -> String {
     format!("{}:{}", str_of(payload, "turn_id"), str_of(item, "id"))

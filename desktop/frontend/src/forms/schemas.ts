@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { NOT_A_REPOSITORY, isCloneUrl, typedClone } from "../clone/typedClone";
 import { slugify } from "../slugify";
 
 /** Project name: any input that slugifies to a non-empty string. */
@@ -14,11 +15,12 @@ export const newBranchNameSchema = z
     "Enter a branch name.",
   );
 
-/** Git remote URL. Backend re-validates the format. */
-export const gitUrlSchema = z
+/** What the clone dialog clones: a Git URL, owner/repo or a git clone command. */
+export const cloneSourceSchema = z
   .string()
   .trim()
-  .min(1, "Enter a repository URL.");
+  .min(1, "Enter a repository.")
+  .refine((text) => !text || isCloneUrl(typedClone(text).url), NOT_A_REPOSITORY);
 
 export const sshHostSchema = z.string().trim().min(1, "Enter a host.");
 

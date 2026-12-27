@@ -37,6 +37,7 @@ import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.about
 import cx.lpm.mobile.core.model.amendBoxes
+import cx.lpm.mobile.core.model.step
 
 /** A waiting agent's question as its row shows it: what the Mac read, and how a pick went. */
 @Immutable
@@ -98,8 +99,9 @@ private data class Writing(val key: String, val since: String?)
  * from the row under the options, answered as a text box is.
  *
  * In a conversation the card shows the step the agent waits on whole, as the desktop's
- * ConversationAsk does: [title] says what it wants, [counts] what its edit adds and
- * removes, and [step] draws its command or diff in place of the dialog's details,
+ * ConversationAsk does: [title] says what it wants, [purpose] what a command is for,
+ * [counts] what its edit adds and removes, and [step] draws its command or diff in place of
+ * the dialog's details,
  * [stepFolded] lines of it folded away, with what Claude says about it under the step (its
  * remarks). Its [header] says who asks and for how long, over a plain card whose answers
  * read as the conversation words them ([ConversationAsk.optionText]), the one Enter would
@@ -119,6 +121,7 @@ fun AgentAskCard(
     onForm: ((AgentFormAction) -> Unit)? = null,
     header: (@Composable () -> Unit)? = null,
     title: String? = null,
+    purpose: String? = null,
     counts: Pair<Int, Int>? = null,
     step: (@Composable () -> Unit)? = null,
     stepFolded: Int = 0
@@ -154,9 +157,10 @@ fun AgentAskCard(
         if (onForm != null && tabs != null) {
             AgentAskTabs(tabs, enabled = enabled, onPick = { onForm(AgentFormAction.Tab(it)) })
         }
+        if (!inConversation) dialog.step?.let { AgentAskStep(it) }
         if (dialog.folded > 0) AgentAskFolded(dialog.folded)
         val heading = title ?: dialog.question
-        if (heading.isNotEmpty()) {
+        val headed = @Composable {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = heading,
@@ -184,6 +188,14 @@ fun AgentAskCard(
                 }
             }
         }
+        if (purpose != null) {
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                headed()
+                Text(purpose, style = typography.footnote, color = colors.secondaryLabel)
+            }
+        } else if (heading.isNotEmpty()) {
+            headed()
+        }
         val about = remember(dialog) { dialog.about }
         if (step != null) {
             AskCardSubject(spacing, stepFolded) { step() }
@@ -197,7 +209,7 @@ fun AgentAskCard(
         } else if (about.what.isNotEmpty()) {
             val mono = typography.footnote.copy(fontFamily = FontFamily.Monospace)
             AskCardSubject(6.dp) {
-                if (about.why.isNotEmpty()) {
+                if (about.why.isNotEmpty() && purpose == null) {
                     Text(about.why.joinToString("\n"), color = colors.secondaryLabel, style = mono)
                 }
                 Text(about.what.joinToString("\n"), color = colors.label, style = mono)

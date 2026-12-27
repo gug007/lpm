@@ -14,9 +14,12 @@ import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useProjectActions } from "../hooks/useProjectActions";
 import { useActionsByDisplay } from "../hooks/useActionsByDisplay";
 import { useOverflowWrap } from "../hooks/useOverflowWrap";
+import { useResumeSession } from "../hooks/useResumeSession";
 import type { LaunchpadProject } from "../hooks/useLaunchpad";
 import { useGlobalTerminalStatus } from "../hooks/useGlobalTerminalStatus";
 import { ActionInputsModal } from "./project-detail/ActionInputsModal";
+import type { RecentChats } from "./conversation/conversationScope";
+import { ResumeSessionModal } from "./project-detail/ResumeSessionModal";
 import { ActionRunCard } from "./project-detail/ActionRunCard";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { TerminalIcon } from "./icons";
@@ -32,6 +35,7 @@ import { chordLabel } from "../keys";
 import type { RemoteAgentLaunch } from "../remoteAgentTabs";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
 import { useRemoteTerminalOps } from "../hooks/terminals/useRemoteTerminalOps";
+import { usePaletteRequests } from "./palette/usePaletteRequests";
 
 interface GlobalTerminalsViewProps {
   visible?: boolean;
@@ -52,7 +56,7 @@ export function GlobalTerminalsView({
 
   const terminalRef = useRef<TerminalViewHandle>(null);
   const { theme: terminalTheme, themeStyle } = useTerminalTheme();
-  const { fontSize, zoomIn, zoomOut } = useTerminalFontSize();
+  const { fontSize } = useTerminalFontSize();
   const paneStatus = useGlobalTerminalStatus();
 
   // The sidebar asked to put one of these tabs on screen. The store switched to
@@ -75,7 +79,14 @@ export function GlobalTerminalsView({
     terminalRef.current?.focusTerminalById(terminalId);
   }, [visible, pendingFocusTerminal, clearPendingFocusTerminal]);
 
+  const sessions = useResumeSession(GLOBAL_TERMINALS_KEY, terminalRef, terminalCount, noop);
+  // With no tabs, nothing is open.
+  const recent = useMemo<RecentChats>(
+    () => ({ resume: sessions.resume, tabOf: () => undefined, openCount: () => 0 }),
+    [sessions.resume],
+  );
   useRemoteTerminalOps(GLOBAL_TERMINALS_KEY, terminalRef);
+  usePaletteRequests(GLOBAL_TERMINALS_KEY, visible, terminalRef, noop, sessions.open);
 
   const [{ actions, zones }, setConfig] = useState(NO_ACTIONS);
   useEffect(() => {
@@ -113,7 +124,7 @@ export function GlobalTerminalsView({
   );
   useKeyboardShortcut({ key: "t", meta: true }, handleNewTab, visible);
 
-  const { handleRunAction, runningAction, modals } = useProjectActions({
+  const { handleRunAction, modals } = useProjectActions({
     projectName: GLOBAL_TERMINALS_KEY,
     terminalViewRef: terminalRef,
     onSwitchToTerminal: noop,
@@ -128,7 +139,6 @@ export function GlobalTerminalsView({
       wrapped={wrapped}
       alignTop={hasZones}
       projectName={GLOBAL_TERMINALS_KEY}
-      disabled={runningAction !== null}
       onRun={handleRunAction}
     />
   );
@@ -167,6 +177,8 @@ export function GlobalTerminalsView({
                   onRunCommand={runCommand}
                   onOpenAgent={openAgent}
                   onRunAction={handleRunAction}
+                  onResumeSession={sessions.open}
+                  recent={recent}
                   openRequested={newTabAsked}
                   onOpenRequestHandled={clearNewTabAsked}
                   className="flex items-center gap-2 rounded-lg bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-primary)] transition-all hover:opacity-85"
@@ -189,11 +201,10 @@ export function GlobalTerminalsView({
               terminalTheme={terminalTheme}
               onTerminalCountChange={setTerminalCount}
               fontSize={fontSize}
-              onZoomIn={zoomIn}
-              onZoomOut={zoomOut}
               paneStatus={paneStatus}
               visible={visible && !showEmptyState}
               onScreen={visible}
+              onResumeSession={sessions.open}
               actions={actions}
               onRunAction={handleRunAction}
             />
@@ -204,7 +215,6 @@ export function GlobalTerminalsView({
             items={footerItems}
             layout={layout}
             onRunAction={handleRunAction}
-            disabled={runningAction !== null}
           />
         </div>
 
@@ -228,6 +238,7 @@ export function GlobalTerminalsView({
             onSubmit={modals.inputs.onSubmit}
           />
         )}
+        {sessions.list && <ResumeSessionModal {...sessions.list} />}
         {modals.running.shown && (
           <ActionRunCard
             key={modals.running.shown.id}

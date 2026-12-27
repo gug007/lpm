@@ -1,0 +1,47 @@
+# Agents sent off together each say what they found under their line, and an edit's diff
+# with a long line offers Wrap in its header, for every diff and code block at once.
+appId: cx.lpm.mobile
+name: 278-chat-agents-diff
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: ".*The card is charged inline in components/CheckoutForm.tsx.*"
+    timeout: 30000
+- takeScreenshot: 1-found
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 90000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
+- scrollUntilVisible:
+    element: "edited 4, .*ran 1"
+    direction: UP
+    centerElement: true
+    timeout: 60000
+- tapOn: "edited 4, .*ran 1"
+- scrollUntilVisible:
+    element: "(.*, )?Edited CheckoutForm.tsx.*"
+    direction: UP
+    centerElement: true
+- tapOn: "(.*, )?Edited CheckoutForm.tsx.*"
+- extendedWaitUntil:
+    visible: "Wrap"
+    timeout: 5000
+- swipe:
+    start: 50%, 55%
+    end: 50%, 32%
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-diff
+- tapOn: "Wrap"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-wrapped

@@ -11,7 +11,7 @@ struct GitBranchSheet: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var creatingBranch = false
-    @State private var newBranchName = ""
+    @State private var asked: BusySwitch?
 
     private var name: String { project.name }
     private var branches: [GitBranch]? { model.git.branches[name] }
@@ -44,7 +44,7 @@ struct GitBranchSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button { newBranchName = ""; creatingBranch = true } label: {
+                    Button { creatingBranch = true } label: {
                         if creating { ProgressView().controlSize(.small) }
                         else { Image(systemName: "plus") }
                     }
@@ -52,19 +52,20 @@ struct GitBranchSheet: View {
                     .accessibilityLabel("New branch")
                 }
             }
-            .alert("New branch", isPresented: $creatingBranch) {
-                TextField("branch-name", text: $newBranchName)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
+            .sheet(isPresented: $creatingBranch) {
+                NewBranchSheet(project: name).environment(model)
+            }
+            .alert(asked?.title ?? "", isPresented: Binding(get: { asked != nil }, set: { if !$0 { asked = nil } }),
+                   presenting: asked) { asked in
                 Button("Cancel", role: .cancel) {}
-                Button("Create") { model.git.createBranch(name, name: newBranchName) }
-            } message: {
-                Text("Creates a new branch off the current HEAD and checks it out.")
+                Button("Switch") { checkout(asked.branch) }
+            } message: { asked in
+                Text(asked.message)
             }
             .alert(
                 "Couldn't switch branch",
                 isPresented: Binding(
-                    get: { branches != nil && model.git.branchError[name] != nil },
+                    get: { branches != nil && !creatingBranch && model.git.branchError[name] != nil },
                     set: { if !$0 { model.git.branchError[name] = nil } }
                 )
             ) {
@@ -94,16 +95,24 @@ struct GitBranchSheet: View {
 
     private func branchRow(_ branch: GitBranch) -> some View {
         let isCurrent = !branch.isRemote && branch.name == current
-        return Button {
-            model.git.checkout(name, branch: branch.name, remote: branch.remote)
-        } label: {
-            GitBranchRow(branch: branch, checked: isCurrent, busy: checkingOut == branch.name)
+        return HStack(spacing: 8) {
+            Button {
+                asked = BusySwitch(branch, in: model.projects.first { $0.name == name })
+                if asked == nil { checkout(branch) }
+            } label: {
+                GitBranchRow(branch: branch, checked: isCurrent, busy: checkingOut == branch.name)
+            }
+            .buttonStyle(.plain)
+            // Until the refresh lands the check mark can be on the branch it was
+            // the last time the sheet opened.
+            .disabled(isCurrent || checkingOut != nil || loading)
+            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            if let pull = model.git.branchPulls[name]?[branch.name] { GitBranchPullPill(pull: pull) }
         }
-        .buttonStyle(.plain)
-        // Until the refresh lands the check mark can be on the branch it was
-        // the last time the sheet opened.
-        .disabled(isCurrent || checkingOut != nil || loading)
-        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    }
+
+    private func checkout(_ branch: GitBranch) {
+        model.git.checkout(name, branch: branch.name, remote: branch.remote)
     }
 
     private var loadingState: some View {

@@ -1,9 +1,9 @@
 import type { RefObject } from "react";
 import type { AgentDialogOption } from "../agentDialog";
-import { prefersReducedMotion } from "../hooks/usePrefersReducedMotion";
 import { useRowAsk } from "../hooks/useRowAsk";
 import { useSettled } from "../hooks/useSettled";
-import { askRow, type AskDock } from "../sidebarAskDock";
+import { showAskRow } from "../showAskRow";
+import type { AskDock } from "../sidebarAskDock";
 import type { SidebarAgentRowsProps } from "./SidebarAgentRows";
 import { SidebarAgentAskCard } from "./SidebarAgentAskCard";
 import { SidebarAskDockHeader } from "./SidebarAskDockHeader";
@@ -23,7 +23,7 @@ interface SidebarDockedAskProps {
 export function SidebarDockedAsk({ dock, listRef, onNext, onFold, onUnfold, onOpenAgent }: SidebarDockedAskProps) {
   const { project, agent } = dock.ask;
   const open = () => onOpenAgent(project, agent);
-  const { dialog, answer, waiting, stuck } = useRowAsk(project, agent, open);
+  const { dialog, answer, write, waiting, stuck } = useRowAsk(project, agent, open);
   // It can turn up, unfold or give way to the next one right under a click.
   const settled = useSettled(`${dock.open} ${dialog?.question ?? ""}`);
   const pick = (option: AgentDialogOption) => {
@@ -31,10 +31,8 @@ export function SidebarDockedAsk({ dock, listRef, onNext, onFold, onUnfold, onOp
   };
 
   const reveal = (viaKeyboard: boolean) => {
-    const row = listRef.current && askRow(listRef.current, dock.ask);
-    if (!row) return;
-    row.scrollIntoView({ block: "center", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-    if (viaKeyboard) row.querySelector<HTMLElement>("[data-agent-row]")?.focus({ preventScroll: true });
+    const row = showAskRow(listRef.current, dock.ask);
+    if (viaKeyboard) row?.querySelector<HTMLElement>("[data-agent-row]")?.focus({ preventScroll: true });
   };
 
   if (!dock.open) return <SidebarAskDockStrip dock={dock} question={dialog?.question} onUnfold={onUnfold} />;
@@ -44,11 +42,14 @@ export function SidebarDockedAsk({ dock, listRef, onNext, onFold, onUnfold, onOp
       {dialog && (
         <div className="min-h-0 overflow-y-auto">
           <SidebarAgentAskCard
+            projectName={project}
+            agent={agent}
             dialog={dialog}
             lead="pl-2.5"
             waiting={waiting}
             stuck={stuck}
             onPick={pick}
+            onWrite={write && ((option, text) => void write(option, text))}
             onOpen={open}
           />
         </div>

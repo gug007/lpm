@@ -11,10 +11,13 @@ export function ConversationAskKeys({
   dialog,
   onAct,
   onNote,
+  onClose,
 }: {
   dialog: AgentDialog;
   onAct: (action: FormAction) => void;
   onNote: () => void;
+  /** Esc closes the card instead of the questions. */
+  onClose?: () => void;
 }) {
   const cap = (label: string, title: string, run: () => void) => (
     <button key={label} type="button" title={title} aria-label={title} onClick={run} className={CAP}>
@@ -48,7 +51,9 @@ export function ConversationAskKeys({
           "preview",
         )}
       {dialog.note !== undefined && group([cap("n", "Write a note", onNote)], "note")}
-      {group([cap("Esc", "Cancel the questions", () => onAct({ kind: "cancel" }))], "cancel")}
+      {onClose
+        ? group([cap("Esc", "Close", onClose)], "close")
+        : group([cap("Esc", "Cancel the questions", () => onAct({ kind: "cancel" }))], "cancel")}
     </div>
   );
 }

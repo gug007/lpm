@@ -1,0 +1,47 @@
+# A turn stopped by a usage limit says which limit and when it resets, on an amber card
+# with the ways on.
+appId: cx.lpm.mobile
+name: 277-chat-limit-card
+tags: [demo, terminal, conversation, claude]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "design-system"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Dark theme tokens.*"
+- extendedWaitUntil:
+    visible: "Opus limit reached"
+    timeout: 8000
+- assertVisible: "Resets .*, in .*\\. Claude stopped before it was done\\."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-limit
+# The other tab's says no time, but its Mac knows when to go on by itself.
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Fix flaky snapshot test.*"
+- extendedWaitUntil:
+    visible: "Weekly limit reached"
+    timeout: 8000
+- assertVisible: "Continue on Work"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-weekly
+- tapOn: "Continue (at|tomorrow|[A-Z]).*[AP]M"
+- extendedWaitUntil:
+    visible: "Continues .*"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-continues
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Continues .*"
+    timeout: 8000

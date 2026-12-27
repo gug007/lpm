@@ -7,12 +7,16 @@ struct TurnToast: Equatable, Identifiable {
     let id = UUID()
     let terminal: String
     let text: String
+    /// Why not, under it.
+    var detail: String?
     /// Still going: no buttons yet, and it stays up.
     var busy = false
     /// The copy that puts the files back, for its Undo.
     var undo: String?
-    /// The turn's prompt, for its "Tell the agent".
+    /// What its "Tell the agent" writes in the composer.
     var tell: String?
+
+    var spoken: String { [text, detail].compactMap { $0 }.joined(separator: ". ") }
 
     /// One that offers Undo stays long enough to reach it, as the desktop's does.
     var visibleFor: Duration { undo == nil ? .seconds(6) : .seconds(10) }

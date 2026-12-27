@@ -18,10 +18,13 @@ struct TabRow: View {
     var body: some View {
         Button(action: onOpen) {
             HStack(spacing: 8) {
-                EmojiLabel(emoji: term.emoji, label: term.label, markSide: markSide) {
-                    Text($0)
-                        .lineLimit(1)
-                        .agentTone(agent)
+                EmojiLabel(emoji: term.emoji, label: term.name, markSide: markSide) { name in
+                    HStack(spacing: 4) {
+                        if let fork = term.fork { ForkNumber(n: fork) }
+                        Text(name)
+                            .lineLimit(1)
+                    }
+                    .agentTone(agent)
                 }
                 if let agent, !agent.shared.isEmpty {
                     Text("+\(agent.shared.count)")
@@ -69,7 +72,7 @@ struct TabRow: View {
         let shared = share.map { $0.waiting.isEmpty ? "shared" : "shared, \($0.waiting.count) waiting" }
         guard let agent else { return [term.label, shared].compactMap { $0 }.joined(separator: ", ") }
         return [term.label, shared, agent.stateLabel,
-                agent.pause?.shellsLabel ?? agent.elapsed(now: Int(Date().timeIntervalSince1970 * 1000)),
+                agent.reading(now: Int(Date().timeIntervalSince1970 * 1000)),
                 term.closesWhenDone ? "closes when done" : nil]
             .compactMap { $0 }
             .joined(separator: ", ")

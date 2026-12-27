@@ -122,6 +122,31 @@ class UndoTurnTest {
     }
 
     @Test
+    fun `files are named alone, but where two have the same name`() {
+        fun names(vararg paths: String) = UndoFile.names(paths.map { UndoFile(it) })
+        assertEquals(listOf("a.ts", "b.ts"), names("src/a.ts", "lib/b.ts"))
+        assertEquals(
+            listOf("src/index.ts", "lib/index.ts", "b.ts"),
+            names("src/index.ts", "lib/index.ts", "b.ts")
+        )
+    }
+
+    @Test
+    fun `counts the files a plan's list leaves out, when it has one`() {
+        assertEquals(3, UndoPlan(files = 5, list = listOf(UndoFile("a"), UndoFile("b"))).unlisted)
+        assertEquals(0, UndoPlan(files = 1, list = listOf(UndoFile("a"))).unlisted)
+        assertEquals("an older Mac", 0, UndoPlan(files = 5).unlisted)
+    }
+
+    @Test
+    fun `a file taken back stays on the turn's list as undone`() {
+        val prompt = prompt("p", checkpoint = "cp-p").copy(undoneFiles = listOf("a.ts"))
+        val turn = listOf(prompt, edit("a"), edit("b"))
+        val changes = (rows(turn).last() as ConversationRow.TurnEnd).end.changes!!
+        assertEquals(listOf(true, false), changes.files.map { it.undone })
+    }
+
+    @Test
     fun `a toast that offers Undo stays ten seconds`() {
         val undone = TurnToast(1, "t", TurnToast.Says.Undone, undo = "u")
         assertEquals(10_000L, undone.visibleForMs)

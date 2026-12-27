@@ -35,6 +35,7 @@ enum Kind {
         max: f64,
     },
     OneOf(&'static [&'static str]),
+    OneOfNumbers(&'static [u64]),
     /// Hotkey id to key combo.
     Shortcuts,
     /// Notification event to channel to on/off (notifychannels.rs).
@@ -137,6 +138,10 @@ const SHARED: &[(&str, Kind)] = &[
         ]),
     ),
     ("doneSound", Kind::Path),
+    (
+        crate::sound::DONE_AFTER_KEY,
+        Kind::OneOfNumbers(crate::sound::DONE_AFTER),
+    ),
     ("waitingSound", Kind::Path),
     ("errorSound", Kind::Path),
     ("terminalFontFamily", Kind::Name),
@@ -148,6 +153,10 @@ const SHARED: &[(&str, Kind)] = &[
         },
     ),
     ("terminalLineHeight", Kind::Number { min: 1.0, max: 2.0 }),
+    (
+        "terminalHistoryLines",
+        Kind::OneOfNumbers(&[10_000, 50_000, 100_000]),
+    ),
     ("terminalTheme", Kind::Name),
     ("terminalThemeMode", Kind::OneOf(&["single", "follow"])),
     ("terminalThemeDark", Kind::Name),
@@ -297,6 +306,17 @@ fn checked(key: &str, value: &Value) -> Result<Option<Value>, String> {
             value.as_str().is_some_and(|s| choices.contains(&s)),
             format!("one of {}", choices.join(", ")),
         ),
+        Kind::OneOfNumbers(choices) => (
+            is_one_of_numbers(value, choices),
+            format!(
+                "one of {}",
+                choices
+                    .iter()
+                    .map(u64::to_string)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ),
+        ),
         Kind::Shortcuts => (
             is_shortcuts(value),
             "a map of shortcut names to keys".to_string(),
@@ -340,6 +360,10 @@ fn is_text(value: &Value, max_len: usize) -> bool {
         .is_some_and(|s| s.len() <= max_len && !s.contains('\0'))
 }
 
+fn is_one_of_numbers(value: &Value, choices: &[u64]) -> bool {
+    value.as_u64().is_some_and(|n| choices.contains(&n))
+}
+
 fn is_shortcuts(value: &Value) -> bool {
     value.as_object().is_some_and(|map| {
         map.len() <= MAX_SHORTCUTS
@@ -367,9 +391,7 @@ fn is_fields(value: &Value, fields: &[(&str, Field)]) -> bool {
                     Field::Flag => v.is_boolean(),
                     Field::OneOf(choices) => v.as_str().is_some_and(|s| choices.contains(&s)),
                     Field::Time => v.as_str().is_some_and(crate::quiethours::is_time),
-                    Field::OneOfNumbers(choices) => {
-                        v.as_u64().is_some_and(|n| choices.contains(&n))
-                    }
+                    Field::OneOfNumbers(choices) => is_one_of_numbers(v, choices),
                 })
         })
     })
@@ -480,6 +502,7 @@ mod tests {
             "terminalFontFamily": "JetBrains Mono",
             "terminalFontSize": 14,
             "terminalLineHeight": 1.2,
+            "terminalHistoryLines": 50000,
             "terminalThemeMode": "follow",
             "terminalThemeDark": "dracula",
             "terminalThemeLight": "github-light",
@@ -522,6 +545,7 @@ mod tests {
             json!({ "theme": "sepia" }),
             json!({ "terminalFontSize": 99 }),
             json!({ "terminalLineHeight": "tall" }),
+            json!({ "terminalHistoryLines": 20000 }),
             json!({ "terminalThemeMode": "auto" }),
             json!({ "hotkeys": { "renameProject": 1 } }),
             json!({ "hotkeys": "cmd+r" }),

@@ -3,10 +3,8 @@ import { useLimitSwitchOffer } from "../../hooks/useLimitSwitchOffer";
 import { ChevronDownIcon } from "../icons";
 import { TabClaudeAccountList } from "../terminal/TabClaudeAccountList";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
-import { LINK_BUTTON, PILL_BUTTON, useConversationScope, type AccountMove } from "./conversationScope";
-
-const QUIET_BUTTON =
-  "flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
+import { ConversationLimitReset } from "./ConversationLimitReset";
+import { LINK_BUTTON, PILL_BUTTON, QUIET_BUTTON, useConversationScope, type AccountMove } from "./conversationScope";
 
 interface ConversationLimitActionsProps {
   accounts: AccountMove;
@@ -14,14 +12,18 @@ interface ConversationLimitActionsProps {
   instead: { label: string; run: () => void };
   /** It's offered beside an account with room too, and not only without one. */
   always?: boolean;
+  /** When the limit resets, to go on by itself then: null where the agent didn't say, absent where it waits by itself. */
+  resetsAt?: number | null;
 }
 
 // Under a turn the account's plan limit stopped: carry the conversation on on
-// the account with the most room, or pick another. Trying again on the same
-// account only fails again, so it's offered only when no account has room.
-export function ConversationLimitActions({ accounts, instead, always }: ConversationLimitActionsProps) {
+// the account with the most room, or pick another, or let it go on by itself at
+// the reset. Trying again on the same account only fails again, so it's offered
+// only when no account has room.
+export function ConversationLimitActions({ accounts, instead, always, resetsAt }: ConversationLimitActionsProps) {
   const { projectName, showTerminal } = useConversationScope();
   const offer = useLimitSwitchOffer(projectName, accounts.terminalId);
+  const waitable = !!resetsAt && resetsAt > Date.now();
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
 
   return (
@@ -31,8 +33,9 @@ export function ConversationLimitActions({ accounts, instead, always }: Conversa
           Continue on {offer.label}
         </button>
       )}
+      {resetsAt !== undefined && <ConversationLimitReset terminalId={accounts.terminalId} resetsAt={resetsAt} />}
       {(!offer || always) && (
-        <button type="button" onClick={instead.run} className={offer ? QUIET_BUTTON : PILL_BUTTON}>
+        <button type="button" onClick={instead.run} className={offer || waitable ? QUIET_BUTTON : PILL_BUTTON}>
           {instead.label}
         </button>
       )}

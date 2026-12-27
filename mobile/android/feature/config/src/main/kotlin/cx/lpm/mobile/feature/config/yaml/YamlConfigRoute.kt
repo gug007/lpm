@@ -49,6 +49,7 @@ fun YamlConfigRoute(
         onEdit = viewModel::edit,
         onRetry = viewModel::load,
         onDismissError = { viewModel.dismissMutationError() },
+        shared = viewModel.sharedStart,
         modifier = modifier
     )
 }
@@ -94,7 +95,8 @@ private fun YamlConfigSheetContent(
             onSelectLayer = viewModel::selectLayer,
             onEdit = viewModel::edit,
             onRetry = viewModel::load,
-            onDismissError = { viewModel.dismissMutationError() }
+            onDismissError = { viewModel.dismissMutationError() },
+            shared = viewModel.sharedStart
         )
     }
 }
@@ -121,6 +123,7 @@ private fun YamlConfigContent(
     onEdit: (String) -> Unit,
     onRetry: () -> Unit,
     onDismissError: () -> Unit,
+    shared: SharedStartActions,
     modifier: Modifier = Modifier
 ) {
     val guard = rememberDiscardGuard(state.dirty, state.saving, onBack = onCancel)
@@ -137,7 +140,8 @@ private fun YamlConfigContent(
                 if (next != state.layer) guard { onSelectLayer(next) }
             },
             onEdit = onEdit,
-            onRetry = onRetry
+            onRetry = onRetry,
+            shared = shared
         )
     }
     YamlSaveErrorAlert(state.mutationError, onDismissError)

@@ -1,0 +1,63 @@
+# A project's own setup copied into its first shared file leaves the variables with
+# values out and says which, keeping the ones that only say where a secret is.
+appId: cx.lpm.mobile
+name: 267-shared-config-left-out
+tags: [demo, projects, config]
+---
+- runFlow: subflows/enter-demo.yaml
+- longPressOn: "storefront"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Create 1 copy"
+    timeout: 5000
+- tapOn: "Create 1 copy"
+- extendedWaitUntil:
+    visible: "storefront-2"
+    timeout: 8000
+- tapOn: "storefront-2"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Review Changes.*"
+          timeout: 5000
+      - runFlow: subflows/scroll-project-menu.yaml
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - swipe:
+                start: 64%, 60%
+                end: 64%, 25%
+                duration: 400
+            - waitForAnimationToEnd:
+                timeout: 3000
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- scrollUntilVisible:
+    element: "Edit Configuration File"
+    centerElement: true
+- tapOn: "Edit Configuration File"
+- extendedWaitUntil:
+    visible: "This Project"
+    timeout: 5000
+- tapOn: "Shared"
+- extendedWaitUntil:
+    visible: "Copy my setup"
+    timeout: 5000
+- tapOn: "Copy my setup"
+- extendedWaitUntil:
+    visible: ".*NODE_ENV.*api.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-left-out

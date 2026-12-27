@@ -7,7 +7,7 @@
 // behind a Mutex, opened lazily on first use (mirrors notes_store).
 use crate::rt::AppHandle;
 use rusqlite::types::Value as SqlValue;
-use rusqlite::{params, params_from_iter, Connection, OptionalExtension, Row};
+use rusqlite::{params, params_from_iter, Connection, Row};
 use serde::{Deserialize, Serialize};
 use std::sync::Mutex;
 use tauri::State;
@@ -15,7 +15,9 @@ use tauri::State;
 use crate::config;
 use crate::message_history_drafts::{self, SavedDraft};
 use crate::message_history_original::{original_of, scope_clause};
-use crate::message_history_undo::{self, KeptMessage};
+use crate::message_history_repeats::{self, images_json, scope_or_project};
+use crate::message_history_search;
+use crate::message_history_undo::KeptMessage;
 
 const MAX_PAGE: i64 = 500;
 
@@ -91,7 +93,8 @@ pub(crate) fn prepare(conn: &Connection) -> Result<(), String> {
     conn.execute_batch("CREATE INDEX IF NOT EXISTS idx_mh_folder ON message_history(folder_id);")
         .map_err(|e| e.to_string())?;
     let _ = crate::message_history_original::migrate(conn);
-    Ok(())
+    conn.execute_batch(message_history_repeats::INDEX)
+        .map_err(|e| e.to_string())
 }
 
 pub(crate) fn now_millis() -> i64 {
@@ -100,6 +103,14 @@ pub(crate) fn now_millis() -> i64 {
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis() as i64)
         .unwrap_or(0)
+}
+
+fn once() -> i64 {
+    1
+}
+
+fn is_once(sends: &i64) -> bool {
+    *sends == 1
 }
 
 #[derive(Serialize, Deserialize)]
@@ -119,6 +130,9 @@ pub struct HistoryRow {
     // Map of "[Image #N]" token index -> resolved file path, so recall can
     // rebuild image chips instead of pasting the raw path.
     pub images: serde_json::Value,
+    // How often it was sent, in the scope listed; absent for once.
+    #[serde(default = "once", skip_serializing_if = "is_once")]
+    pub sends: i64,
     // The paired computer a row was typed on (its slug) and its name; absent for
     // this computer's own rows.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -165,14 +179,9 @@ pub struct QueryInput {
     // The computer the cursor row came from (None = this one).
     #[serde(default)]
     pub cursor_machine: Option<String>,
-}
-
-#[derive(Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct Folder {
-    pub id: String,
-    pub name: String,
-    pub count: i64,
+    // A row for every send, for what goes by the tab each was sent in.
+    #[serde(default)]
+    pub every_send: bool,
 }
 
 pub(crate) fn read_row(r: &Row) -> rusqlite::Result<HistoryRow> {
@@ -189,16 +198,10 @@ pub(crate) fn read_row(r: &Row) -> rusqlite::Result<HistoryRow> {
         is_draft: r.get::<_, i64>(9)? != 0,
         images: serde_json::from_str(&r.get::<_, String>(10)?)
             .unwrap_or_else(|_| serde_json::json!({})),
+        sends: 1,
         machine: None,
         machine_name: None,
     })
-}
-
-// Escape LIKE wildcards so a literal % or _ in the query matches itself.
-fn escape_like(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_")
 }
 
 #[tauri::command(async)]
@@ -221,7 +224,7 @@ pub(crate) fn query_local(
 }
 
 pub(crate) fn query_with(conn: &Connection, input: &QueryInput) -> Result<Vec<HistoryRow>, String> {
-    let mut sql = format!("SELECT {COLUMNS} FROM message_history WHERE 1 = 1");
+    let mut sql = format!("SELECT {COLUMNS} FROM message_history m WHERE 1 = 1");
     let mut args: Vec<SqlValue> = Vec::new();
 
     sql.push_str(scope_clause(
@@ -230,24 +233,21 @@ pub(crate) fn query_with(conn: &Connection, input: &QueryInput) -> Result<Vec<Hi
         &input.original_project,
         &mut args,
     ));
+    let any_send = |condition| message_history_repeats::any_send(&input.scope, condition);
     if input.collection == "favorites" {
-        sql.push_str(" AND favorite = 1");
+        sql.push_str(&format!(" AND {}", any_send(" AND n.favorite = 1")));
     } else if input.collection == "drafts" {
         sql.push_str(" AND is_draft = 1");
     } else if !input.collection.is_empty() && input.collection != "all" {
-        sql.push_str(" AND folder_id = ?");
+        sql.push_str(&format!(" AND {}", any_send(" AND n.folder_id = ?")));
         args.push(input.collection.clone().into());
     }
-    let q = input.search.trim();
-    if !q.is_empty() {
-        sql.push_str(
-            " AND (text LIKE ? ESCAPE '\\' OR project_name LIKE ? ESCAPE '\\' \
-             OR terminal_label LIKE ? ESCAPE '\\')",
-        );
-        let like = format!("%{}%", escape_like(q));
-        args.push(like.clone().into());
-        args.push(like.clone().into());
-        args.push(like.into());
+    let terms = message_history_search::terms(&input.search);
+    sql.push_str(&message_history_search::clause(&terms, "m", &mut args));
+    if !input.every_send {
+        let found = message_history_search::clause(&terms, "n", &mut args);
+        let last = message_history_repeats::last_send(&input.scope, &found);
+        sql.push_str(&format!(" AND {last}"));
     }
     if let (Some(at), Some(seq)) = (input.cursor_at, input.cursor_seq) {
         sql.push_str(" AND (at < ? OR (at = ? AND seq < ?))");
@@ -259,14 +259,14 @@ pub(crate) fn query_with(conn: &Connection, input: &QueryInput) -> Result<Vec<Hi
     args.push(input.limit.clamp(1, MAX_PAGE).into());
 
     let mut stmt = conn.prepare(&sql).map_err(|e| e.to_string())?;
-    let rows = stmt
+    let mut rows = stmt
         .query_map(params_from_iter(args), read_row)
+        .and_then(Iterator::collect::<rusqlite::Result<Vec<_>>>)
         .map_err(|e| e.to_string())?;
-    let mut out = Vec::new();
-    for row in rows {
-        out.push(row.map_err(|e| e.to_string())?);
+    if !input.every_send {
+        message_history_repeats::gather(conn, &mut rows, &input.scope)?;
     }
-    Ok(out)
+    Ok(rows)
 }
 
 // Shared INSERT for a sent message or a draft — identical except the is_draft
@@ -277,7 +277,6 @@ pub(crate) fn insert_message(
     is_draft: bool,
 ) -> Result<String, String> {
     let id = uuid::Uuid::new_v4().to_string();
-    let images = serde_json::to_string(&message.images).unwrap_or_else(|_| "{}".into());
     conn.execute(
         "INSERT INTO message_history \
          (id, text, project_name, terminal_id, terminal_label, at, favorite, images, is_draft, original_project) \
@@ -289,7 +288,7 @@ pub(crate) fn insert_message(
             message.terminal_id,
             message.terminal_label,
             now_millis(),
-            images,
+            images_json(&message.images),
             is_draft as i64,
             original_of(&message.project_name, &message.original_project),
         ],
@@ -307,27 +306,7 @@ pub fn message_history_add(
     if message_history_drafts::settle(&app, &state, &message, false)?.is_some() {
         return Ok(());
     }
-    state.with_conn(|conn| {
-        // Skip an immediate repeat: same text on the same terminal as the newest
-        // sent row (matches the composer's ↑/↓ recall de-duping). Drafts are
-        // excluded so sending a prompt right after saving it as a draft still
-        // records the send.
-        let is_repeat = conn
-            .query_row(
-                "SELECT terminal_id, text FROM message_history WHERE is_draft = 0 \
-                 ORDER BY at DESC, seq DESC LIMIT 1",
-                [],
-                |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)),
-            )
-            .optional()
-            .map_err(|e| e.to_string())?
-            .map(|(tid, text)| tid == message.terminal_id && text == message.text)
-            .unwrap_or(false);
-        if is_repeat {
-            return Ok(());
-        }
-        insert_message(conn, &message, false).map(|_| ())
-    })
+    state.with_conn(|conn| insert_message(conn, &message, false).map(drop))
 }
 
 // Save the composer's current prompt as an unsent draft. Unlike a send this
@@ -347,19 +326,22 @@ pub fn message_history_save_draft(
     Ok(SavedDraft { id, before: None })
 }
 
-// Answers with the message as it was, which message_history_restore puts back.
+// Deletes every send of the message in `scope`, the one it was listed in.
+// Answers with it as it was, which message_history_restore puts back.
 #[tauri::command(async)]
 pub fn message_history_delete(
     app: AppHandle,
     state: State<MessageHistoryState>,
     id: String,
+    scope: Option<String>,
 ) -> Result<Option<KeptMessage>, String> {
+    let scope = scope_or_project(scope);
     if let Some(sent) =
-        crate::message_history_machines::forward(&app, "message_history_delete", &id)
+        crate::message_history_machines::forward_scoped(&app, "message_history_delete", &id, &scope)
     {
-        return sent.map(|answer| message_history_undo::taken_there(&id, answer));
+        return sent.map(|answer| crate::message_history_undo::taken_there(&id, answer));
     }
-    state.with_conn(|conn| message_history_undo::take(conn, &id))
+    state.with_conn(|conn| message_history_repeats::take_all(conn, &id, &scope))
 }
 
 #[tauri::command(async)]
@@ -367,34 +349,25 @@ pub fn message_history_toggle_favorite(
     app: AppHandle,
     state: State<MessageHistoryState>,
     id: String,
+    scope: Option<String>,
 ) -> Result<(), String> {
-    if let Some(sent) =
-        crate::message_history_machines::forward(&app, "message_history_toggle_favorite", &id)
-    {
-        return sent.map(|_| ());
-    }
-    toggle_favorite_state(&state, &id).map(|_| ())
+    toggle_favorite(&app, &state, &id, &scope_or_project(scope)).map(drop)
 }
 
-// Toggle a message's favorite flag and return the resulting state, so a caller
-// (the mobile remote) can ack with the new value without a second round-trip.
-pub fn toggle_favorite_state(state: &MessageHistoryState, id: &str) -> Result<bool, String> {
-    state.with_conn(|conn| {
-        conn.execute(
-            "UPDATE message_history SET favorite = 1 - favorite WHERE id = ?1",
-            params![id],
-        )
-        .map_err(|e| e.to_string())?;
-        let fav: Option<i64> = conn
-            .query_row(
-                "SELECT favorite FROM message_history WHERE id = ?1",
-                params![id],
-                |r| r.get(0),
-            )
-            .optional()
-            .map_err(|e| e.to_string())?;
-        Ok(fav.unwrap_or(0) != 0)
-    })
+// Toggle a message's star, on the computer that holds it, and return the
+// resulting state, so a caller (the mobile remote) can ack with the new value
+// without a second round-trip.
+pub fn toggle_favorite(
+    app: &AppHandle,
+    state: &MessageHistoryState,
+    id: &str,
+    scope: &str,
+) -> Result<bool, String> {
+    const CMD: &str = "message_history_toggle_favorite";
+    match crate::message_history_machines::forward_scoped(app, CMD, id, scope) {
+        Some(sent) => sent.map(|starred| starred.as_bool().unwrap_or(false)),
+        None => state.with_conn(|conn| message_history_repeats::toggle_favorite(conn, id, scope)),
+    }
 }
 
 // Clear keeps favorited, foldered, and draft messages, so curated saves survive
@@ -411,104 +384,25 @@ pub fn message_history_clear(
     // Sent by every caller, but the project alone scopes a clear.
     let _ = (terminal_id, terminal_label);
     let original_project = original_project.unwrap_or_default();
-    state.with_conn(|conn| {
-        let mut sql = String::from(
-            "DELETE FROM message_history WHERE favorite = 0 AND folder_id IS NULL AND is_draft = 0",
-        );
-        let mut args: Vec<SqlValue> = Vec::new();
-        sql.push_str(scope_clause(
-            &scope,
-            &project_name,
-            &original_project,
-            &mut args,
-        ));
-        conn.execute(&sql, params_from_iter(args))
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    })
+    state.with_conn(|conn| clear(conn, &scope, &project_name, &original_project))
 }
 
-#[tauri::command(async)]
-pub fn message_history_folders(state: State<MessageHistoryState>) -> Result<Vec<Folder>, String> {
-    state.with_conn(|conn| {
-        let mut stmt = conn
-            .prepare(
-                "SELECT f.id, f.name, COUNT(m.seq) \
-                 FROM message_folders f \
-                 LEFT JOIN message_history m ON m.folder_id = f.id \
-                 GROUP BY f.id, f.name \
-                 ORDER BY f.name COLLATE NOCASE",
-            )
-            .map_err(|e| e.to_string())?;
-        let rows = stmt
-            .query_map([], |r| {
-                Ok(Folder {
-                    id: r.get(0)?,
-                    name: r.get(1)?,
-                    count: r.get(2)?,
-                })
-            })
-            .map_err(|e| e.to_string())?;
-        let mut out = Vec::new();
-        for row in rows {
-            out.push(row.map_err(|e| e.to_string())?);
-        }
-        Ok(out)
-    })
-}
-
-#[tauri::command(async)]
-pub fn message_history_create_folder(
-    state: State<MessageHistoryState>,
-    name: String,
-) -> Result<Folder, String> {
-    let name = name.trim().to_string();
-    if name.is_empty() {
-        return Err("Folder name cannot be empty".into());
-    }
-    state.with_conn(|conn| {
-        let id = uuid::Uuid::new_v4().to_string();
-        conn.execute(
-            "INSERT INTO message_folders (id, name, created_at) VALUES (?1, ?2, ?3)",
-            params![id, name, now_millis()],
-        )
-        .map_err(|e| e.to_string())?;
-        Ok(Folder { id, name, count: 0 })
-    })
-}
-
-// Deleting a folder un-files its messages (they stay in history) rather than
-// deleting them.
-#[tauri::command(async)]
-pub fn message_history_delete_folder(
-    state: State<MessageHistoryState>,
-    id: String,
+pub(crate) fn clear(
+    conn: &Connection,
+    scope: &str,
+    project_name: &str,
+    original_project: &str,
 ) -> Result<(), String> {
-    state.with_conn(|conn| {
-        conn.execute(
-            "UPDATE message_history SET folder_id = NULL WHERE folder_id = ?1",
-            params![id],
-        )
-        .map_err(|e| e.to_string())?;
-        conn.execute("DELETE FROM message_folders WHERE id = ?1", params![id])
-            .map_err(|e| e.to_string())?;
-        Ok(())
-    })
-}
-
-// Move a message into a folder, or pass null to remove it from its folder.
-#[tauri::command(async)]
-pub fn message_history_set_folder(
-    state: State<MessageHistoryState>,
-    message_id: String,
-    folder_id: Option<String>,
-) -> Result<(), String> {
-    state.with_conn(|conn| {
-        conn.execute(
-            "UPDATE message_history SET folder_id = ?1 WHERE id = ?2",
-            params![folder_id, message_id],
-        )
-        .map_err(|e| e.to_string())?;
-        Ok(())
-    })
+    let mut args: Vec<SqlValue> = Vec::new();
+    let kept = message_history_repeats::any_send(
+        scope,
+        " AND (n.favorite = 1 OR n.folder_id IS NOT NULL)",
+    );
+    let within = scope_clause(scope, project_name, original_project, &mut args);
+    conn.execute(
+        &format!("DELETE FROM message_history AS m WHERE is_draft = 0 AND NOT {kept}{within}"),
+        params_from_iter(args),
+    )
+    .map(drop)
+    .map_err(|e| e.to_string())
 }

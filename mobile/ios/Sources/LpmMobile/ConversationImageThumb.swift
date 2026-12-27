@@ -1,19 +1,22 @@
 import SwiftUI
 
 /// An image attached to a prompt, small in its bubble, whole and in its own shape,
-/// fetched from the Mac as it shows; tapped, it opens full size.
+/// fetched from the Mac as it shows; tapped, it opens full size, the prompt's other
+/// images a swipe away.
 struct ConversationImageThumb: View {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
     let item: String
     let index: Int
-    @State private var opened: OpenedImage?
+    /// How many the prompt has.
+    let count: Int
+    @State private var opened = false
 
     var body: some View {
         let state = model.conversations.image(source, item: item, index: index)
         let size = Self.frame(state)
         Button {
-            if case .loaded(_, let full) = state { opened = OpenedImage(image: full) }
+            if case .loaded = state { opened = true }
         } label: {
             ZStack {
                 Color.primary.opacity(0.08)
@@ -32,7 +35,9 @@ struct ConversationImageThumb: View {
         .buttonStyle(.plain)
         .accessibilityLabel("Image \(index + 1)")
         .task { await model.conversations.loadImage(source, item: item, index: index) }
-        .sheet(item: $opened) { ConversationImageViewer(image: $0.image) }
+        .sheet(isPresented: $opened) {
+            ConversationImageViewer(source: source, item: item, count: count, index: index)
+        }
     }
 
     /// The image in its own shape, at most 240×220 points and at least 48 on a side,
@@ -46,10 +51,5 @@ struct ConversationImageThumb: View {
     private static func frame(_ state: ConversationImage?) -> CGSize {
         if case .loaded(_, let full) = state { return frame(full.size) }
         return frame(.zero)
-    }
-
-    private struct OpenedImage: Identifiable {
-        let image: UIImage
-        var id: ObjectIdentifier { ObjectIdentifier(image) }
     }
 }

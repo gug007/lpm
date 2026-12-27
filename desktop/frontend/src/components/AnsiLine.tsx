@@ -1,9 +1,9 @@
 import { useMemo } from "react";
 import { ansiColors } from "./terminal-colors";
 
-// ANSI SGR renderer for the status line preview. It renders with the SAME palette
-// lpm's built-in terminal (xterm) uses — `ansiColors` from terminal-utils — so
-// the preview matches Claude Code running in the real terminal. Supports reset(0),
+// ANSI SGR renderer for run output and the status line preview. It renders with the
+// SAME palette lpm's built-in terminal (xterm) uses, so both match what a real
+// terminal shows. Supports reset(0),
 // bold(1), dim(2), italic(3), underline(4), the 8/16 foreground colors
 // (30–37 / 90–97), 256-color foreground (38;5;n / 38;2;r;g;b), and default fg(39).
 // Unknown codes are ignored so unusual output still renders as plain text.
@@ -21,25 +21,9 @@ interface Run {
   style: RunStyle;
 }
 
-// The 16 base colors, in ANSI index order, straight from the terminal's palette.
-const ANSI16: string[] = [
-  ansiColors.black,
-  ansiColors.red,
-  ansiColors.green,
-  ansiColors.yellow,
-  ansiColors.blue,
-  ansiColors.magenta,
-  ansiColors.cyan,
-  ansiColors.white,
-  ansiColors.brightBlack,
-  ansiColors.brightRed,
-  ansiColors.brightGreen,
-  ansiColors.brightYellow,
-  ansiColors.brightBlue,
-  ansiColors.brightMagenta,
-  ansiColors.brightCyan,
-  ansiColors.brightWhite,
-];
+// The 16 base colors, in ANSI index order: the terminal theme's, where the line
+// sits in one, else the shared palette.
+const ANSI16 = Object.values(ansiColors).map((color, i) => `var(--terminal-ansi-${i}, ${color})`);
 
 // xterm.js dims by halving the color's alpha (DIM_OPACITY = 0.5).
 const DIM_OPACITY = 0.5;

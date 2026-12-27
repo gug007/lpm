@@ -5,6 +5,8 @@ import type { SidebarRowLayout } from "./sidebarRowLayout";
 /** The names only a card has. */
 export interface CardNames {
   task: string;
+  // The number of a forked session, marked in front of its task.
+  fork?: number;
   project: string;
   agent: string;
   // The colour of the agent's state, which the task takes under a card named

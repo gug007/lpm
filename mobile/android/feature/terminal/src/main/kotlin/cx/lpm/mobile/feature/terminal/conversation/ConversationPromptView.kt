@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.PromptOrigin
+import cx.lpm.mobile.core.ui.rememberClockTime
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.launch
 

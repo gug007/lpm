@@ -69,7 +69,13 @@ describe("isDefaultComposerToolbar", () => {
 
 describe("withNewComposerTools", () => {
   it("seats a tool added after an old layout was saved", () => {
-    expect(withNewComposerTools(["mic", "history", "model"], undefined)).toEqual(["mic", "history", "video", "model"]);
+    expect(withNewComposerTools(["mic", "history", "model"], undefined)).toEqual([
+      "mic",
+      "attach",
+      "history",
+      "video",
+      "model",
+    ]);
   });
 
   it("leaves a tool where the user put it once the layout has seen it", () => {

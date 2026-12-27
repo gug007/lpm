@@ -52,7 +52,8 @@ fun PlainTextField(
         keyboardActions = keyboardActions,
         visualTransformation = visualTransformation,
         decorationBox = { field ->
-            Box {
+            // The typed text is as wide as the field too, so it can align to its end.
+            Box(propagateMinConstraints = true) {
                 if (typed.shown.text.isEmpty()) {
                     // As wide as the field, so a trailing-aligned placeholder sits at its end.
                     Text(

@@ -1,9 +1,11 @@
-import { AGENT_STATE_LABEL, providerMeta, type AgentState } from "../../agentStatus";
+import { AGENT_STATE_LABEL, providerMeta } from "../../agentStatus";
 import { tabHomeName } from "../../components/ProjectNameDisplay";
-import { projectAgentRows, type SidebarAgentRow } from "../../sidebarAgents";
+import { projectAgentRows, withTabFacts } from "../../sidebarAgents";
+import type { AgentProblem } from "../../store/agentProblems";
 import type { TerminalTargetInfo } from "../../store/terminalTargets";
 import type { ProjectInfo, StatusEntry } from "../../types";
-import type { PaletteItem, PaletteTone } from "../types";
+import type { PaletteItem } from "../types";
+import { agentStateFields } from "./agentState";
 import { whereDetail, type Machines } from "./where";
 
 export interface TabSources {
@@ -15,6 +17,9 @@ export interface TabSources {
   // The Terminals' own agents, filed under GLOBAL_TERMINALS_KEY.
   global: { key: string; entries: StatusEntry[] };
   now: number;
+  // The tab the user is in.
+  current?: string | null;
+  problems?: Readonly<Record<string, AgentProblem>>;
   machines?: Machines;
 }
 
@@ -23,51 +28,45 @@ export interface TabActs {
   openProject: (project: string) => void;
 }
 
-const TONE: Record<AgentState, PaletteTone | undefined> = {
-  "needs-you": "amber",
-  error: "red",
-  working: "green",
-  done: "blue",
-  idle: undefined,
-};
-
-const URGENCY: Record<AgentState, number> = { "needs-you": 8, error: 6, working: 4, done: 2, idle: 0 };
-
-function stateFields(row: SidebarAgentRow | undefined) {
-  if (!row) return {};
-  return {
-    status: AGENT_STATE_LABEL[row.state],
-    tone: TONE[row.state],
-    boost: URGENCY[row.state],
-    featured: row.state !== "idle",
-  };
-}
+// Behind every other tab: going where you already are gets you nothing.
+const HERE: Partial<PaletteItem> = { status: "This tab", statusTone: "muted", boost: -1 };
 
 // Every open tab, with what its agent is doing, and the agents of projects
 // this window hasn't opened yet, which have no tab here to name. Before
-// anything is typed the agents at work, waiting or done show, most urgent first.
+// anything is typed the agents at work, waiting or done show, most urgent first
+// and the longest waiting before the rest.
 export function tabItems(src: TabSources, acts: TabActs): PaletteItem[] {
   const items: PaletteItem[] = [];
   const statuses = new Map<string, StatusEntry[]>(src.projects.map((p) => [p.name, p.statusEntries ?? []]));
   statuses.set(src.global.key, src.global.entries);
   for (const [project, entries] of statuses) {
     const titles = src.titles[project] ?? {};
-    const rows = projectAgentRows({ statusEntries: entries }, src.now, titles);
+    const rows = withTabFacts(
+      projectAgentRows({ statusEntries: entries }, src.now, titles),
+      undefined,
+      undefined,
+      src.problems,
+    );
     const byTab = new Map(rows.filter((r) => r.terminalId).map((r) => [r.terminalId as string, r]));
     const home = whereDetail(tabHomeName(project, src.projects), project, src.machines ?? {});
     const targets = src.targets[project] ?? [];
     for (const tab of targets) {
       const row = byTab.get(tab.id);
       byTab.delete(tab.id);
+      const here = tab.id === src.current;
+      const agent = tab.agent ? providerMeta(tab.agent).label : "terminal";
+      const said = here && row ? AGENT_STATE_LABEL[row.state] : "";
+      const keywords = [agent, row?.provider, said].filter(Boolean).join(" ");
       items.push({
         id: `tab:${project}:${tab.id}`,
         kind: "tab",
         title: titles[tab.id] || tab.label,
         emoji: tab.emoji || undefined,
         detail: home,
-        keywords: `${tab.agent ? providerMeta(tab.agent).label : "terminal"} ${row ? row.provider : ""}`,
-        ...stateFields(row),
+        ...agentStateFields(row, src.now),
         ...(tab.ended && !row ? { status: "Agent exited" } : {}),
+        ...(here ? HERE : {}),
+        keywords,
         open: { label: "Show", run: () => acts.reveal(project, tab.id) },
       });
     }
@@ -79,7 +78,7 @@ export function tabItems(src: TabSources, acts: TabActs): PaletteItem[] {
         title: row.title,
         detail: home,
         keywords: row.provider,
-        ...stateFields(row),
+        ...agentStateFields(row, src.now),
         open: row.terminalId
           ? { label: "Show", run: () => acts.reveal(project, row.terminalId as string) }
           : { label: "Open", run: () => acts.openProject(project) },

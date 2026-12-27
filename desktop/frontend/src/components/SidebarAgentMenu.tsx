@@ -1,4 +1,4 @@
-import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pin, PinOff, Settings2, Users } from "lucide-react";
+import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pencil, Pin, PinOff, Settings2, Square, Users } from "lucide-react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
 import { isMovableAgent, movesByMemory } from "../agentMovePlan";
 import { moveAgent } from "../agentMoves";
@@ -15,7 +15,7 @@ import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
-export type AgentTabAction = "copyAnswer" | "fork" | "share" | "pin" | "close";
+export type AgentTabAction = "rename" | "stop" | "copyAnswer" | "fork" | "share" | "pin" | "close";
 
 interface SidebarAgentMenuProps {
   x: number;
@@ -29,6 +29,8 @@ interface SidebarAgentMenuProps {
   onArchive?: () => void;
   onMarkSeen?: () => void;
   onMarkUnread?: () => void;
+  // Whether its turn can be stopped from here.
+  canStop?: boolean;
   // Present while the row is paused: says its work is over.
   onFinishPause?: () => void;
   onSettings?: () => void;
@@ -47,6 +49,7 @@ export function SidebarAgentMenu({
   onArchive,
   onMarkSeen,
   onMarkUnread,
+  canStop,
   onFinishPause,
   onSettings,
   onClose,
@@ -65,6 +68,8 @@ export function SidebarAgentMenu({
         {seen && " · Seen"}
       </div>
       <ContextMenuItem label="Open" icon={<ArrowUpRight size={12} />} onClick={close(onOpen)} />
+      {act && <ContextMenuItem label="Rename" icon={<Pencil size={12} />} onClick={act("rename")} />}
+      {act && canStop && <ContextMenuItem label="Stop" icon={<Square size={12} />} onClick={act("stop")} />}
       {onFinishPause && (
         <ContextMenuItem
           label={FINISH_PAUSED_LABEL}

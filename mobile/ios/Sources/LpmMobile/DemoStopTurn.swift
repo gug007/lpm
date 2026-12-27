@@ -26,6 +26,7 @@ extension DemoServer {
             t.queuedSubmit = false
         }
         world.askForms[id] = nil
+        world.approvals[id] = nil
         world.answeredDialogs.insert(id)
         emit(id, "\r\n  \(dim)⎿  Interrupted by user\(reset)\r\n\r\n\(bold)>\(reset) ")
         demoSetAgentStatus(project: term.project, entries: [statusEntry(id, "Waiting", 30)])

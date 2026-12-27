@@ -73,3 +73,8 @@ export async function projectAddress(projectName: string, url: string): Promise<
   const here = projectPortBehind(projectName, Number(port)) !== null;
   return `${scheme}${name}:${here ? port : await projectLocalPort(projectName, Number(port))}${rest}`;
 }
+
+/** Opens an address a project's terminal printed in the default browser. */
+export async function openPageOutside(projectName: string, url: string): Promise<void> {
+  BrowserOpenURL(await projectAddress(projectName, url).catch(() => url));
+}

@@ -60,5 +60,12 @@ internal fun GitCommitSheetHost(
             onDismiss = { onShow(false) }
         )
     }
-    state.opError?.let { GitOpErrorAlert(it, viewModel::pushAgain, viewModel::dismissOpError) }
+    state.opError?.let {
+        GitOpErrorAlert(
+            error = it,
+            onPushAgain = viewModel::pushAgain,
+            onUndoPull = viewModel.undoPull,
+            onDismiss = viewModel::dismissOpError
+        )
+    }
 }

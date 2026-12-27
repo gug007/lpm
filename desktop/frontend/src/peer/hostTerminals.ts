@@ -12,6 +12,8 @@ export interface HostTerminal {
   emoji?: string;
   cli?: string;
   agentSession?: AgentSessionRef;
+  // Its number, for a fork.
+  fork?: number;
 }
 
 // Peer terminals this Mac has had a tab for. A sync never opens one of these
@@ -66,6 +68,7 @@ function parseHostTerminal(value: unknown): HostTerminal | null {
     emoji?: unknown;
     cli?: unknown;
     agentSession?: unknown;
+    fork?: unknown;
   };
   if (typeof t.id !== "string" || !isPeerName(t.id)) return null;
   // A host with no name for a tab reports its pty id instead.
@@ -74,7 +77,8 @@ function parseHostTerminal(value: unknown): HostTerminal | null {
   const emoji = typeof t.emoji === "string" && t.emoji ? t.emoji : undefined;
   const cli = typeof t.cli === "string" && t.cli ? t.cli : undefined;
   const agentSession = parseAgentSession(t.agentSession);
-  return { id: t.id, label, pinned: t.pinned === true, emoji, cli, agentSession };
+  const fork = typeof t.fork === "number" && t.fork > 0 ? t.fork : undefined;
+  return { id: t.id, label, pinned: t.pinned === true, emoji, cli, agentSession, ...(fork && { fork }) };
 }
 
 // The host's terminals that should open as tabs here: everything it lists that

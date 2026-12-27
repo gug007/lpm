@@ -1,14 +1,9 @@
 import { useMemo, useState } from "react";
 import { AlertCircle } from "lucide-react";
-import {
-  describeLoss,
-  holdsConfig,
-  lineDiffStats,
-  lostActionCount,
-  lostEntries,
-  withKeptActions,
-} from "../configReview";
+import { configLosses, withKept } from "../configLosses";
+import { holdsConfig, lineDiffStats } from "../configReview";
 import { validateYaml } from "../yamlValidation";
+import { ConfigLossNote } from "./ConfigLossNote";
 import { FilesDiffEditor } from "./files/FilesDiffEditor";
 import { LineCounts } from "./LineCounts";
 
@@ -26,18 +21,20 @@ const noop = () => {};
 // editor: both side by side, and a warning naming what the user wrote that the
 // new one leaves out.
 export function AIConfigReview({ current, generated, onDiscard, onApply }: AIConfigReviewProps) {
-  const [keepActions, setKeepActions] = useState(false);
-  const initialLost = useMemo(() => lostEntries(current, generated), [current, generated]);
-  const canKeep = initialLost !== null && lostActionCount(initialLost) > 0;
+  const [keep, setKeep] = useState(false);
+  const dropped = useMemo(() => configLosses(current, generated), [current, generated]);
+  const canKeep = dropped !== null && dropped.length > 0;
   const result = useMemo(
-    () => (keepActions && canKeep ? withKeptActions(generated, current) : generated),
-    [keepActions, canKeep, generated, current],
+    () => (keep && dropped?.length ? withKept(generated, current, dropped) : generated),
+    [keep, dropped, generated, current],
   );
-  const lost = useMemo(() => lostEntries(current, result), [current, result]);
+  const losses = useMemo(
+    () => (result === generated ? dropped : configLosses(current, result)),
+    [current, result, generated, dropped],
+  );
   const stats = useMemo(() => lineDiffStats(current, result), [current, result]);
   const invalid = useMemo(() => validateYaml(result), [result]);
   const replacing = holdsConfig(current);
-  const loss = lost ? describeLoss(lost) : null;
 
   return (
     <div className="flex min-h-0 flex-col">
@@ -49,17 +46,17 @@ export function AIConfigReview({ current, generated, onDiscard, onApply }: AICon
       {replacing && (
         <div className="mt-4 flex items-start gap-2 rounded-lg border border-[var(--accent-amber)]/30 bg-[var(--accent-amber)]/10 px-3 py-2 text-[12px] leading-snug text-[var(--accent-amber-text)]">
           <AlertCircle size={15} className="mt-px shrink-0 text-[var(--accent-amber)]" />
-          <span className="min-w-0 flex-1">
-            {loss ? `Replaces your current config: ${loss}` : "Replaces your current config."}
+          <span className="min-w-0 flex-1 break-words">
+            <ConfigLossNote losses={losses} />
           </span>
           {canKeep && (
             <label className="flex shrink-0 cursor-pointer items-center gap-1.5 font-medium">
               <input
                 type="checkbox"
-                checked={keepActions}
-                onChange={(e) => setKeepActions(e.target.checked)}
+                checked={keep}
+                onChange={(e) => setKeep(e.target.checked)}
               />
-              Keep my actions too
+              Keep what I had
             </label>
           )}
         </div>

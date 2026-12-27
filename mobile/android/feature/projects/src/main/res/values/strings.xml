@@ -94,6 +94,12 @@
     <string name="agent_mark_unread">Mark as Unread</string>
     <string name="agent_archive">Archive</string>
     <string name="agent_mark_finished">Mark as finished</string>
+    <string name="agent_stop">Stop</string>
+    <string name="agent_problem_unsaid">The turn stopped on an error</string>
+    <string name="agent_try_again">Try Again</string>
+    <string name="agent_limit_continue_when">Continue %1$s</string>
+    <string name="agent_limit_switch_to">Switch to %1$s</string>
+    <string name="agent_limit_continue_on">Continue on %1$s</string>
     <string name="menu_undo_last_turn">Undo last turn…</string>
     <plurals name="agents_more_seen">
         <item quantity="one">%1$d more seen</item>
@@ -409,6 +415,10 @@
     <string name="git_fetch">Fetch</string>
     <string name="git_switch_branch">Switch Branch…</string>
     <string name="git_create_pr">Create Pull Request…</string>
+    <string name="git_open_pr">Open Pull Request %1$s</string>
+    <string name="git_open_mr">Open Merge Request %1$s</string>
+    <string name="git_op_resolve">Resolve Conflicts…</string>
+    <string name="git_op_undo_pull">Undo the Pull</string>
     <string name="git_history">History</string>
     <string name="git_auto_running">Running… tap to view</string>
     <string name="git_copy_branch">Copy Branch Name</string>
@@ -446,6 +456,16 @@
     <string name="detail_git_ci_on">CI on #%1$d</string>
     <string name="detail_git_to_push">%1$d to push</string>
     <string name="detail_git_to_pull">%1$d to pull</string>
+    <string name="detail_git_create_pr">Create Pull Request</string>
+    <plurals name="detail_git_commits">
+        <item quantity="one">%1$d commit</item>
+        <item quantity="other">%1$d commits</item>
+    </plurals>
+    <string name="ci_unpushed_sync">Sync</string>
+    <plurals name="ci_unpushed">
+        <item quantity="one">%1$d commit not pushed yet won\'t be merged</item>
+        <item quantity="other">%1$d commits not pushed yet won\'t be merged</item>
+    </plurals>
     <plurals name="detail_git_files">
         <item quantity="one">%1$d file</item>
         <item quantity="other">%1$d files</item>
@@ -542,6 +562,10 @@
     <string name="service_loading">Loading service…</string>
     <string name="service_save_failed">Couldn\'t save service</string>
     <string name="service_load_failed">Couldn\'t load service</string>
+    <string name="service_updated">Service updated</string>
+    <string name="service_updated_stale">%1$s still runs with its old settings.</string>
+    <string name="service_updated_renamed">%1$s still runs with its old settings. Stop and start the project to run %2$s.</string>
+    <string name="service_updated_later">Not Now</string>
     <string name="service_delete">Delete service</string>
     <string name="service_name">Name</string>
     <string name="service_name_footer">Lowercase letters, digits, and dashes.</string>
@@ -549,7 +573,11 @@
     <string name="service_advanced">Advanced</string>
     <string name="service_cwd">Working directory</string>
     <string name="service_port">Port</string>
-    <string name="service_port_moved">The port this service listens on. This copy runs it on %1$s.</string>
+    <string name="service_port_moved">This copy runs it on %1$s.</string>
+    <string name="service_port_footer">Optional. Lets lpm warn you when it is taken, and give each duplicate its own.</string>
+    <string name="service_port_claimed">%1$s already uses port %2$s, so they can\'t run together.</string>
+    <string name="service_port_claimed_elsewhere">%1$s in %2$s already uses port %3$s, so they can\'t run together.</string>
+    <string name="service_port_use">Use %1$s</string>
     <string name="service_port_busy">When the port is busy</string>
     <string name="service_port_ask">Ask</string>
     <string name="service_port_free">Free it</string>

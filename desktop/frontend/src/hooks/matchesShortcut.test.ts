@@ -39,6 +39,14 @@ describe("matchesShortcut on macOS", () => {
 });
 
 describe("matchesShortcut on Linux and Windows", () => {
+  it("finds a shifted key by its place when Shift changes its character", () => {
+    const run = { key: ".", code: "Period", meta: true, shift: true, alt: false };
+    expect(pc(press(">", { ctrl: true, shift: true }, "Period"), run)).toBe(true);
+    expect(pc(press(".", { ctrl: true, shift: true }, "Comma"), run)).toBe(true);
+    expect(pc(press(".", { ctrl: true }, "Period"), run)).toBe(false);
+    expect(pc(press(":", { ctrl: true, shift: true }, "Semicolon"), run)).toBe(false);
+  });
+
   it("matches a ⌘+letter chord only on Ctrl+Shift+letter, never plain Ctrl", () => {
     const t = { key: "t", meta: true, shift: false, alt: false };
     expect(pc(press("T", { ctrl: true, shift: true }), t)).toBe(true);

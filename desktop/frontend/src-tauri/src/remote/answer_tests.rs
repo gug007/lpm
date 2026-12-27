@@ -168,6 +168,8 @@ fn a_reply_needs_the_agent_still_in_the_tab() {
     assert!(agent_still_there(Some(true), &done, &reply).is_err());
 
     assert!(agent_still_there(None, &done, &reply).is_ok());
+    let stopped = [entry("claude_code_s1", STATUS_ERROR)];
+    assert!(agent_still_there(None, &stopped, &reply).is_ok());
     assert!(agent_still_there(None, &[], &reply).is_err());
     let mut later = entry("claude_code_s1", STATUS_DONE);
     later.timestamp = 200;

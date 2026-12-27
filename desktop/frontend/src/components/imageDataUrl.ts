@@ -32,7 +32,7 @@ function cacheSet(key: string, url: string) {
 // forwards the read there; unmarked, the host path would be looked up on THIS
 // machine, which has nothing at it. The marker also keeps two hosts' identically
 // named temp files apart in the cache. `slug` is absent for a local file.
-function readKey(path: string, slug?: string | null): string {
+export function readKey(path: string, slug?: string | null): string {
   return slug && (path.startsWith("/") || isWindowsHostPath(path)) ? prefixRoot(slug, path) : path;
 }
 

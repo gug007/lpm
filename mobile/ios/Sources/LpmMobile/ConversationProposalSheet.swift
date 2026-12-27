@@ -5,6 +5,9 @@ import SwiftUI
 struct ConversationProposalSheet: View {
     let plan: String
     let state: ConversationProposal.State
+    let source: AnswerSource
+    /// An answer picked under it closes it, the message box then to write in when `writing`.
+    let onAnswered: (_ writing: Bool) -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
 
@@ -21,6 +24,9 @@ struct ConversationProposalSheet: View {
                 .frame(maxWidth: .infinity)
                 .padding(16)
                 .textSelection(.enabled)
+            }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                if state == .waiting { ConversationProposalAnswers(source: source, onClose: onAnswered) }
             }
             .navigationTitle("Proposed Plan")
             .navigationBarTitleDisplayMode(.inline)

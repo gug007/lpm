@@ -87,7 +87,7 @@ export async function pullAndPush(projectPath: string, branch = "", autostash = 
   try {
     await PullBranch(projectPath, pull.strategy, pullFlags(pull));
   } catch (err) {
-    toastPullError(err, { label: "Couldn't pull", id, retry: again(), retryWithAutostash: again(true) });
+    toastPullError(err, { label: "Couldn't pull", projectPath, id, retry: again(), retryWithAutostash: again(true) });
     return;
   }
   try {

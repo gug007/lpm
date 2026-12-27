@@ -18,7 +18,7 @@ const MAX_UNPUSHED: &str = "1000";
 const FIELD: char = '\u{0}';
 const RECORD: char = '\u{1e}';
 const TRAILER_SEP: char = '\u{1f}';
-const LOG_FORMAT: &str =
+pub(crate) const LOG_FORMAT: &str =
     "--format=%H%x00%h%x00%s%x00%an%x00%ae%x00%at%x00%P%x00%D%x00%(trailers:key=Co-authored-by,valueonly,separator=%x1f)%x00%b%x1e";
 const FIELDS: usize = 10;
 
@@ -71,7 +71,7 @@ fn parse_refs(raw: &str) -> Vec<String> {
         .collect()
 }
 
-fn parse_log(raw: &str, unpushed: &HashSet<String>) -> Vec<HistoryCommit> {
+pub(crate) fn parse_log(raw: &str, unpushed: &HashSet<String>) -> Vec<HistoryCommit> {
     raw.split(RECORD)
         .filter_map(|record| {
             let record = record.trim_start_matches('\n');
@@ -103,6 +103,26 @@ fn parse_log(raw: &str, unpushed: &HashSet<String>) -> Vec<HistoryCommit> {
         .collect()
 }
 
+/// The branch's commits no remote has yet.
+pub(crate) fn unpushed_commits(cwd: &str) -> HashSet<String> {
+    if !git_out(cwd, &["remote"]).is_ok_and(|r| !r.is_empty()) {
+        return HashSet::new();
+    }
+    let args = [
+        "rev-list",
+        "--max-count",
+        MAX_UNPUSHED,
+        "HEAD",
+        "--not",
+        "--remotes",
+    ];
+    git_out(cwd, &args)
+        .unwrap_or_default()
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
 #[tauri::command(async)]
 pub fn git_history(cwd: String, skip: usize, limit: usize) -> Result<GitHistory, String> {
     if git_out(&cwd, &["rev-parse", "--verify", "-q", "HEAD"]).is_err() {
@@ -129,27 +149,7 @@ pub fn git_history(cwd: String, skip: usize, limit: usize) -> Result<GitHistory,
             "HEAD",
         ],
     )?;
-    let has_remote = git_out(&cwd, &["remote"]).is_ok_and(|r| !r.is_empty());
-    let unpushed: HashSet<String> = if has_remote {
-        git_out(
-            &cwd,
-            &[
-                "rev-list",
-                "--max-count",
-                MAX_UNPUSHED,
-                "HEAD",
-                "--not",
-                "--remotes",
-            ],
-        )
-        .unwrap_or_default()
-        .lines()
-        .map(str::to_string)
-        .collect()
-    } else {
-        HashSet::new()
-    };
-    let mut commits = parse_log(&raw, &unpushed);
+    let mut commits = parse_log(&raw, &unpushed_commits(&cwd));
     let has_more = commits.len() > limit;
     commits.truncate(limit);
     Ok(GitHistory { commits, has_more })

@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.TopBarTitle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictFile
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitFile
@@ -65,6 +66,7 @@ class ReviewActions(
     val toggleViewed: (String) -> Unit = {},
     val showAll: (String) -> Unit = {},
     val toggleWrap: () -> Unit = {},
+    val toggleWhitespace: () -> Unit = {},
     val ask: (String) -> Unit = {},
     val openCommit: () -> Unit = {},
     val createPullRequest: () -> Unit = {},
@@ -83,8 +85,8 @@ class ReviewActions(
     val openPullRequest: (String) -> Unit = {},
     /** The merge-conflicts panel's buttons, and a file's in its "…". */
     val runConflictOp: (GitConflictOp) -> Unit = {},
-    /** "Abort merge", confirmed. */
-    val abortMerge: () -> Unit = {},
+    /** "Abort merge" or "Abort rebase", confirmed. */
+    val abortMerge: (GitAbort) -> Unit = {},
     /** A conflicted file, opened at its first conflict. */
     val openConflict: (GitConflictFile) -> Unit = {},
     /** The unchanged lines left out at a gap, shown. */
@@ -290,6 +292,7 @@ private fun ReviewList(
                         state.wrap,
                         actions,
                         onViewedToggle = { onViewedToggle(row) },
+                        hidesWhitespace = state.hidesWhitespace,
                         canDiscard = state.canDiscardFiles,
                         discarding = state.discarding
                     )

@@ -5,9 +5,11 @@ import cx.lpm.mobile.core.data.client.gitConflict
 import cx.lpm.mobile.core.data.review.noteWin
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitMergeRun
 import cx.lpm.mobile.core.model.GitMergeState
+import cx.lpm.mobile.core.model.lastPathComponent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -27,6 +29,9 @@ internal class GitConflicts(
     private val refresh: (project: String) -> Unit
 ) {
     private val client: LpmClient? get() = session.client
+
+    // Rebases told to continue, by project, until a snapshot says how far they got.
+    private val continued = mutableMapOf<String, String>()
 
     /** The Mac lists a stopped merge's conflicts and works through them. */
     val available: Boolean
@@ -69,22 +74,22 @@ internal class GitConflicts(
                 it.copy(conflictSides = it.conflictSides + (project to sides))
             }
 
+            // Its next commit can stop it too, which the snapshot on its way says.
+            is GitConflictOp.Commit if op.merge.rebasing -> continued[project] = op.merge.branch
+
             is GitConflictOp.Commit -> {
                 val branch = state.value.snapshots[project]?.branch.orEmpty()
-                notices.show(
-                    project,
-                    GitNotice(
-                        if (op.source.isEmpty()) {
-                            "Merge committed"
-                        } else {
-                            "Merged ${op.source} into $branch"
-                        }
-                    )
-                )
+                val source = op.merge.source
+                val text = if (source.isEmpty()) {
+                    "Merge committed"
+                } else {
+                    "Merged $source into $branch"
+                }
+                notices.show(project, GitNotice(text))
                 session.noteWin()
             }
 
-            GitConflictOp.Abort -> notices.show(project, GitNotice("Merge aborted"))
+            is GitConflictOp.Abort -> notices.show(project, GitNotice(op.what.done))
 
             is GitConflictOp.MarkResolved, GitConflictOp.Resolve, GitConflictOp.Stop -> Unit
         }
@@ -122,32 +127,52 @@ internal class GitConflicts(
                 )
             )
 
-            left == 0 -> notices.show(
-                project,
-                GitNotice(
-                    if (run.merging) {
-                        "Conflicts resolved. Continue the merge."
-                    } else {
-                        "Conflicts resolved"
-                    }
+            left == 0 -> {
+                val rebasing = state.value.snapshots[project]?.merge?.rebasing == true
+                notices.show(
+                    project,
+                    GitNotice(
+                        when {
+                            run.merging -> "Conflicts resolved. Continue the merge."
+                            rebasing -> "Conflicts resolved. Continue the rebase."
+                            else -> "Conflicts resolved"
+                        }
+                    )
                 )
-            )
+            }
         }
     }
 
     /** A snapshot says whether a run still goes on, for a phone that missed its end. */
-    fun applySnapshot(project: String, merge: GitMergeState?) = state.update {
-        val line = merge?.resolving
-        val shown = it.resolvingConflicts[project]
-        it.copy(
-            resolvingConflicts = when {
-                line == null -> it.resolvingConflicts - project
-                shown == null || line.isNotEmpty() -> it.resolvingConflicts + (project to line)
-                else -> it.resolvingConflicts
-            },
-            conflictSides = if (merge == null) it.conflictSides - project else it.conflictSides
-        )
+    fun applySnapshot(project: String, merge: GitMergeState?) {
+        val rebased = continued.remove(project)
+        state.update {
+            val line = merge?.resolving
+            val shown = it.resolvingConflicts[project]
+            it.copy(
+                resolvingConflicts = when {
+                    line == null -> it.resolvingConflicts - project
+                    shown == null || line.isNotEmpty() -> it.resolvingConflicts + (project to line)
+                    else -> it.resolvingConflicts
+                },
+                conflictSides = if (merge == null || rebased != null) {
+                    it.conflictSides - project
+                } else {
+                    it.conflictSides
+                }
+            )
+        }
+        if (rebased == null) return
+        if (merge?.rebasing == true) {
+            notices.show(project, GitNotice("The next commit has conflicts too"))
+            return
+        }
+        val text = if (rebased.isEmpty()) "Rebase finished" else "Rebased $rebased"
+        notices.show(project, GitNotice(text))
+        session.noteWin()
     }
+
+    fun reset() = continued.clear()
 
     /** The socket was replaced: a reply on its way went with it, and a run may have ended. */
     fun onConnectionReset() {
@@ -174,9 +199,26 @@ internal class GitConflicts(
 private val GitConflictOp.failed: String
     get() = when (this) {
         GitConflictOp.Resolve -> "Couldn't resolve the conflicts"
+
         GitConflictOp.Stop -> "Couldn't stop"
-        GitConflictOp.Abort -> "Couldn't abort the merge"
-        is GitConflictOp.Commit -> "Couldn't continue the merge"
-        is GitConflictOp.Take -> "Couldn't use ${side.id}"
+
+        is GitConflictOp.Abort -> when (what) {
+            GitAbort.Merge -> "Couldn't abort the merge"
+            GitAbort.Rebase -> "Couldn't abort the rebase"
+            GitAbort.Pull -> "Couldn't undo the pull"
+        }
+
+        is GitConflictOp.Commit ->
+            "Couldn't continue the ${if (merge.rebasing) "rebase" else "merge"}"
+
+        is GitConflictOp.Take -> "Couldn't resolve ${lastPathComponent(path)}"
+
         is GitConflictOp.MarkResolved -> "Couldn't mark it resolved"
+    }
+
+private val GitAbort.done: String
+    get() = when (this) {
+        GitAbort.Merge -> "Merge aborted"
+        GitAbort.Rebase -> "Rebase aborted"
+        GitAbort.Pull -> "Pull undone"
     }

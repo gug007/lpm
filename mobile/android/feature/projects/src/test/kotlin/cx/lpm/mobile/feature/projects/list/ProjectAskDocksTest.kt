@@ -89,7 +89,7 @@ class ProjectAskDocksTest {
                         .onPlaced { rows.content = it }
                 ) {
                     for (ask in asks) {
-                        AgentEdgeRow(rows, ask.row, listOf(AgentState.NeedsYou)) {
+                        AgentEdgeRow(rows, ask.row, listOf(EdgeTone.NeedsYou)) {
                             Box(Modifier.fillMaxWidth().height(100.dp))
                         }
                     }

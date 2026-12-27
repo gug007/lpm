@@ -1,15 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { CreateProjectEntry, RenameProjectEntry } from "../../../bridge/commands";
 import { basename } from "../../path";
 import { useAppStore } from "../../store/app";
-import { entryNameProblem } from "./entryName";
+import { planEntry } from "./entryPlan";
 import type { NameEditView } from "./FilesNameInput";
 import { trashLater, usePendingTrashPaths } from "./trashQueue";
 import {
   DRAFT_PATH,
   isUnder,
-  nameTarget,
-  namesIn,
   renamedPath,
   type NameEdit,
 } from "./treeEdits";
@@ -70,11 +68,15 @@ export function useTreeEdits({
 
   const folder = edit ? (edit.kind === "create" ? edit.dir : parentPath(edit.path)) : "";
   const current = edit?.kind === "rename" ? basename(edit.path) : null;
-  const siblings = useMemo(() => namesIn(listings, folder), [listings, folder]);
-  const problemOf = useCallback(
-    (typed: string) => entryNameProblem(typed.trim(), siblings, current),
-    [siblings, current],
-  );
+  const plan = useMemo(() => (edit ? planEntry(name, edit, listings) : null), [name, edit, listings]);
+
+  // A folder in the typed path is listed before the note can say it is new, or
+  // that the name is taken there.
+  const look = plan && !plan.problem ? plan.look : null;
+  const unlisted = look !== null && !listings.has(look);
+  useEffect(() => {
+    if (unlisted) void load(look!);
+  }, [unlisted, look, load]);
 
   const begin = useCallback((next: NameEdit, initial: string) => {
     setEdit(next);
@@ -111,18 +113,25 @@ export function useTreeEdits({
       if (!target || busyRef.current) return;
       const clean = typed.trim();
       if (clean === "" || clean === current) return cancel();
-      if (problemOf(clean)) return;
+      const { path, problem, goesTo, unfinished } = planEntry(clean, target, listings);
+      if (problem) return;
+      if (unfinished && target.kind === "create") return setFailure("Enter a name");
+      if (target.kind === "rename" && path === target.path) return cancel();
       if (target.kind === "rename" && [...dirtyPaths].some((p) => isUnder(p, target.path))) {
         setFailure("Save or discard the unsaved edits first");
         return;
       }
-      const path = nameTarget(target, clean);
       busyRef.current = true;
       setBusy(true);
       try {
         if (target.kind === "create") await CreateProjectEntry(root, path, target.isDir);
         else await RenameProjectEntry(root, target.path, path);
-        await load(folder);
+        // A folder just made shows in the one that was already there.
+        const dirs = goesTo ? ancestorsOf(path) : [];
+        const made = goesTo?.newFolders ?? 0;
+        const above = made > 0 ? (dirs[dirs.length - made - 1] ?? "") : (goesTo?.dir ?? folder);
+        await Promise.all([...new Set([folder, above])].map((dir) => load(dir)));
+        if (dirs.length > 0) expandDirs(dirs);
       } catch (err: unknown) {
         setFailure(String(err));
         return;
@@ -135,17 +144,18 @@ export function useTreeEdits({
       const moved = target.kind === "rename" && selectedPath ? renamedPath(selectedPath, target.path, path) : null;
       if (moved) openFile(moved);
     },
-    [root, current, folder, problemOf, dirtyPaths, load, openFile, selectedPath, cancel],
+    [root, current, folder, listings, dirtyPaths, load, expandDirs, openFile, selectedPath, cancel],
   );
 
-  // Clicking away keeps a good name and drops a blank or broken one.
+  // Clicking away keeps a good name and drops a blank, broken or unfinished one.
   const blur = useCallback(
     (typed: string) => {
       if (!editRef.current || busyRef.current) return;
-      if (typed.trim() === "" || problemOf(typed)) cancel();
+      const { problem, unfinished } = planEntry(typed, editRef.current, listings);
+      if (typed.trim() === "" || problem || unfinished) cancel();
       else void commit(typed);
     },
-    [problemOf, commit, cancel],
+    [listings, commit, cancel],
   );
 
   const trash = useCallback(
@@ -161,7 +171,8 @@ export function useTreeEdits({
       path: edit.kind === "create" ? DRAFT_PATH : edit.path,
       initial: edit.kind === "rename" ? basename(edit.path) : "",
       isDir: edit.isDir,
-      problem: failure ?? (name.trim() === "" ? null : problemOf(name)),
+      problem: failure ?? (name.trim() === "" ? null : (plan?.problem ?? null)),
+      goesTo: plan?.goesTo ?? null,
       busy,
       onChange: (next) => {
         setName(next);
@@ -171,7 +182,7 @@ export function useTreeEdits({
       onBlur: blur,
       onCancel: cancel,
     };
-  }, [edit, failure, name, problemOf, busy, commit, blur, cancel]);
+  }, [edit, failure, name, plan, busy, commit, blur, cancel]);
 
   return { edit, view, pending, blocked, create, rename, trash };
 }

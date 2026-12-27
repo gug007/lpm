@@ -29,11 +29,13 @@ fn note(root: &str, repo: &Repo, turn: Turn) {
         ended: None,
         files: turn.files,
         theirs: Vec::new(),
+        taken_back: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
         safety: false,
         undid: Vec::new(),
+        undid_file: None,
     });
 }
 

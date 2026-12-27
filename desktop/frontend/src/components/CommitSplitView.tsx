@@ -1,14 +1,19 @@
 import { Fragment, useState } from "react";
+import { COMMIT_HINT, COMMIT_PUSH_HINT } from "../commitKeys";
 import { readyToCommit } from "../commitSplit";
 import { count } from "../count";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import type { CommitSplit } from "../hooks/useCommitSplit";
+import { CommitMenuRow } from "./CommitMenuRow";
+import { CommitPlace } from "./CommitPlace";
+import type { CommitSplitFiles } from "./CommitSplitFileRow";
 import { CommitSplitGroup } from "./CommitSplitGroup";
 import { CommitSplitHookPanel } from "./CommitSplitHookPanel";
 import { ChevronDownIcon, XIcon } from "./icons";
 
-interface CommitSplitViewProps {
+interface CommitSplitViewProps extends CommitSplitFiles {
   split: CommitSplit;
+  projectName: string;
   projectPath: string;
   onBack: () => void;
   onClose: () => void;
@@ -20,7 +25,17 @@ interface CommitSplitViewProps {
 /** The commit dialog once the changes are split: each commit's message,
  *  editable, and its files, which can move between commits. They are made in
  *  the order listed. */
-export function CommitSplitView({ split, projectPath, onBack, onClose, onDone, onStopped }: CommitSplitViewProps) {
+export function CommitSplitView({
+  split,
+  projectName,
+  projectPath,
+  changes,
+  lineCounts,
+  onBack,
+  onClose,
+  onDone,
+  onStopped,
+}: CommitSplitViewProps) {
   const groups = split.groups ?? [];
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useOutsideClick<HTMLDivElement>(() => setMenuOpen(false), menuOpen);
@@ -38,13 +53,14 @@ export function CommitSplitView({ split, projectPath, onBack, onClose, onDone, o
 
   return (
     <>
-      <div data-modal-drag-handle className="flex items-center justify-between px-5 pb-3 pt-5">
-        <h3 className="text-base font-semibold text-[var(--text-primary)]">Commit in Parts</h3>
+      <div data-modal-drag-handle className="flex items-center gap-3 px-5 pb-3 pt-5">
+        <h3 className="shrink-0 text-base font-semibold text-[var(--text-primary)]">Commit in Parts</h3>
+        <CommitPlace projectName={projectName} projectPath={projectPath} />
         <button
           onClick={onClose}
           disabled={busy}
           aria-label="Close"
-          className="rounded-md p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+          className="ml-auto shrink-0 rounded-md p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
         >
           <XIcon />
         </button>
@@ -58,7 +74,13 @@ export function CommitSplitView({ split, projectPath, onBack, onClose, onDone, o
         </p>
         {groups.map((_, i) => (
           <Fragment key={i}>
-            <CommitSplitGroup split={split} index={i} />
+            <CommitSplitGroup
+              split={split}
+              index={i}
+              changes={changes}
+              lineCounts={lineCounts}
+              onCommit={(andPush) => void commit(andPush)}
+            />
             {i === 0 && (
               <CommitSplitHookPanel split={split} projectPath={projectPath} onRetry={(push, skip) => void commit(push, skip)} />
             )}
@@ -90,20 +112,14 @@ export function CommitSplitView({ split, projectPath, onBack, onClose, onDone, o
             <ChevronDownIcon />
           </button>
           {menuOpen && (
-            <div className="absolute bottom-full right-0 z-10 mb-1 w-48 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] py-1 shadow-lg">
+            <div className="absolute bottom-full right-0 z-10 mb-1 min-w-48 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] py-1 shadow-lg">
               {(
                 [
-                  { text: label, push: false },
-                  { text: `${label} and push`, push: true },
+                  { text: label, hint: COMMIT_HINT, push: false },
+                  { text: `${label} and push`, hint: COMMIT_PUSH_HINT, push: true },
                 ] as const
               ).map((opt) => (
-                <button
-                  key={opt.text}
-                  onClick={() => void commit(opt.push)}
-                  className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                >
-                  {opt.text}
-                </button>
+                <CommitMenuRow key={opt.text} label={opt.text} hint={opt.hint} onClick={() => void commit(opt.push)} />
               ))}
             </div>
           )}

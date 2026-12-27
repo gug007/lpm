@@ -20,6 +20,7 @@ export async function pullBranch(
   } catch (err) {
     toastPullError(err, {
       label: `Couldn't pull ${name}`,
+      projectPath,
       id,
       retry: again(cfg),
       retryWithAutostash: again({ ...cfg, autostash: true }),

@@ -14,8 +14,11 @@ struct SwitchableAgent: Identifiable, Equatable {
         self.project == project && terminalId == terminal
     }
 
-    /// The project, then how long the agent has been at it, as its row in the list reads.
+    /// The project, then how long the agent has been at it, as its row in the list
+    /// reads: what a paused one waits on, or when a limit resets, instead.
     func detail(now: Int) -> String {
+        if let pause = row.pause { return "\(projectLabel) · \(AgentPause.label) · \(pause.shellsLabel)" }
+        if let limit = row.limit { return "\(projectLabel) · \(limit.words(now: Double(now)))" }
         guard let elapsed = row.elapsed(now: now) else { return projectLabel }
         return "\(projectLabel) · \(elapsed)"
     }

@@ -155,11 +155,17 @@ enum PromptPieces {
         if let m = line.firstMatch(of: #/terminal output$/#) {
             return (m.range.lowerBound, chip(.terminal, "terminal", plural(lineCount(body), "line")))
         }
+        if let m = line.firstMatch(of: #/Last terminal command \(exit code (-?\d+)\)$/#) {
+            return (m.range.lowerBound, commandChip(body, exitCode: String(m.output.1)))
+        }
         if let m = line.firstMatch(of: #/(\S+) service logs$/#) {
             return (m.range.lowerBound, chip(.service, String(m.output.1), "logs · \(plural(lineCount(body), "line"))"))
         }
         if let m = line.firstMatch(of: #/Uncommitted changes \((\d+) files?\)$/#) {
             return (m.range.lowerBound, chip(.diff, "Uncommitted changes", plural(Int(m.output.1) ?? 0, "file")))
+        }
+        if let m = line.firstMatch(of: #/Changes on this branch since \S+ \((\d+) files?\)$/#) {
+            return (m.range.lowerBound, chip(.diff, "Changes on this branch", plural(Int(m.output.1) ?? 0, "file")))
         }
         if let m = line.firstMatch(of: #/Commit ([0-9a-f]{7,40})$/#) {
             return (m.range.lowerBound, chip(.commit, String(m.output.1.prefix(7)), commitSubject(body)))
@@ -262,6 +268,17 @@ enum PromptPieces {
 
     private static func plural(_ n: Int, _ noun: String) -> String {
         n == 1 ? "1 \(noun)" : "\(n) \(noun)s"
+    }
+
+    /// A command's block opens with the command itself, as a prompt shows it. Ctrl-C ends one
+    /// with 130.
+    private static func commandChip(_ body: String, exitCode: String) -> PromptChip {
+        let line = body.components(separatedBy: "\n")[0]
+        let command = line.hasPrefix("$ ") ? String(line.dropFirst(2)) : line
+        let outcome = exitCode == "0" ? "" : exitCode == "130" ? "stopped" : "failed"
+        return PromptChip(kind: .terminal, label: command.count > 48 ? command.prefix(47) + "…" : command,
+                          detail: [outcome, plural(lineCount(body), "line")].filter { !$0.isEmpty }.joined(separator: " · "),
+                          sent: "")
     }
 
     /// GitShowCommit's "commit <sha>\nAuthor: …\nDate: …\n\n<message>…", its message's first line.

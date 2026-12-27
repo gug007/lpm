@@ -42,7 +42,7 @@ final class UndoTurnTests: XCTestCase {
         XCTAssertEqual(UndoTurnText.title(alone), "Undo this turn?")
         XCTAssertEqual(UndoTurnText.confirm(alone), "Undo turn")
         XCTAssertEqual(UndoTurnText.text(alone, prompt: "Fix it"), [
-            "Files go back to how they were before “Fix it”. lpm keeps a copy, so you can bring it back.",
+            "2 files go back to how they were before “Fix it”. lpm keeps a copy, so you can bring it back.",
             "Another agent has worked in this folder since. Its changes stay.",
             "Commits made since stay on the branch.",
         ])
@@ -65,6 +65,45 @@ final class UndoTurnTests: XCTestCase {
         XCTAssertEqual(UndoTurnText.turnLabel(TurnCheckpoint(id: "a", at: now, files: nil)), "Still working")
         XCTAssertEqual(UndoTurnText.turnLabel(TurnCheckpoint(id: "a", at: now, files: 1)), "1 file")
         XCTAssertEqual(UndoTurnText.turnLabel(TurnCheckpoint(id: "a", at: now, files: 4)), "4 files")
+    }
+
+    func testCountsTheFilesThatGoBack() {
+        XCTAssertEqual(UndoTurnText.text(UndoPlan(files: 1), prompt: nil),
+                       ["1 file goes back to how it was before this turn. lpm keeps a copy, so you can bring it back."])
+    }
+
+    func testAsksAboutOneFileByItsName() {
+        let file = UndoTarget.File(path: "/work/src/a.ts", name: "a.ts", from: "src/a.ts")
+        let plan = UndoPlan(files: 1, list: [UndoFile(path: "src/a.ts", added: 1)])
+        XCTAssertEqual(UndoTurnText.title(plan, file: file), "Undo this file?")
+        XCTAssertEqual(UndoTurnText.confirm(plan, file: file), "Undo file")
+        XCTAssertEqual(UndoTurnText.text(plan, prompt: "Fix it", file: file), [
+            "a.ts goes back to how it was before “Fix it”. The turn's other files stay as they are. "
+                + "lpm keeps a copy, so you can bring it back.",
+        ])
+        let made = UndoPlan(files: 1, list: [UndoFile(path: "src/a.ts", created: true)])
+        XCTAssertEqual(UndoTurnText.text(made, prompt: nil, file: file), [
+            "a.ts wasn't there before this turn, so it's deleted. lpm keeps a copy, so you can bring it back.",
+        ])
+        XCTAssertEqual(UndoTurnText.busy(plan, file: file), "Undoing a.ts…")
+        XCTAssertEqual(UndoTurnText.done(plan, file: file), "a.ts undone")
+        XCTAssertEqual(UndoTurnText.failed(file), "Couldn't undo a.ts")
+        XCTAssertEqual(UndoTurnText.tellAgent("Fix it", file: file.from),
+                       "I undid the changes to src/a.ts from the turn starting “Fix it”.")
+    }
+
+    /// The desktop's undoTurn/UndoTurnFiles.test.tsx.
+    func testTellsFilesOfOneNameApartByTheirFolders() {
+        XCTAssertEqual(UndoFile.names(["a/index.ts", "b/index.ts", "b/other.ts"].map { UndoFile(path: $0) }),
+                       ["a/index.ts", "b/index.ts", "other.ts"])
+    }
+
+    func testAFileUndoneByItselfSaysSoOnTheTurnsList() {
+        let prompt = item(["id": "p", "kind": "prompt", "text": "p", "checkpoint": "cp-p", "undoneFiles": ["b.ts"]])
+        let changes = ConversationChanges([prompt, edit("a"), edit("b")][...])
+        XCTAssertEqual(changes?.files.map(\.undone), [false, true])
+        XCTAssertEqual(ConversationChanges([self.prompt("p"), edit("a"), edit("b")][...])?.files.map(\.undone),
+                       [false, false])
     }
 
     func testAPromptCarriesLpmsCheckpointOnlyWhenItHasOne() {
@@ -106,6 +145,13 @@ final class UndoTurnTests: XCTestCase {
             #"{"t":"undoTurnPlan","ok":true,"reqId":"r","plan":{"files":2,"applies":false,"covered":true}}"#
         ) else { return XCTFail("not read as a plan") }
         XCTAssertEqual(read, UndoPlan(files: 2, applies: false, covered: true))
+        guard case let .undoTurnPlan(_, one, _) = Wire.Inbound.parse(
+            #"{"t":"undoFilePlan","ok":true,"reqId":"r","plan":{"files":1,"applies":true,"covered":true,"list":[{"path":"a.ts","added":2,"removed":1,"created":true}]}}"#
+        ) else { return XCTFail("not read as a file's plan") }
+        XCTAssertEqual(one?.list, [UndoFile(path: "a.ts", added: 2, removed: 1, created: true)])
+        let file = try frame(Wire.undoFile(terminalId: "t-1", checkpoint: "cp-1", path: "a.ts", reqId: "r"))
+        XCTAssertEqual(file["t"] as? String, "undoFile")
+        XCTAssertEqual(file["path"] as? String, "a.ts")
         guard case let .undoTurnPlan(_, none, error) = Wire.Inbound.parse(#"{"t":"undoTurnPlan","reqId":"r"}"#) else {
             return XCTFail("not read as a plan")
         }
@@ -171,10 +217,12 @@ final class UndoTurnTests: XCTestCase {
         let before = server.world.git["storefront"]?.files.map(\.path) ?? []
         server.world.conversations[tab] = [["id": "\(tab)/p", "kind": "prompt", "text": "Split checkout", "at": 1000]]
         server.world.conversationWatches.insert(tab)
-        let added = server.demoCheckpointTurn(tab, ["kind": "tool", "what": "edit", "path": "lib/payments.ts"])
+        let edit: [String: Any] = ["kind": "tool", "what": "edit", "path": "lib/payments.ts"]
+        XCTAssertNil(server.demoCheckpointTurn(tab, edit.merging(["state": "running"]) { $1 }), "not made yet")
+        let added = server.demoCheckpointTurn(tab, edit.merging(["state": "done"]) { $1 })
         XCTAssertEqual(added?["checkpoint"] as? String, "cp-\(tab)/p")
-        XCTAssertNil(server.demoCheckpointTurn(tab, ["kind": "tool", "what": "edit", "path": "README.md"]))
-        XCTAssertNil(server.demoCheckpointTurn(tab, ["kind": "tool", "what": "run", "path": "x"]))
+        XCTAssertNil(server.demoCheckpointTurn(tab, ["kind": "tool", "what": "edit", "path": "README.md", "state": "done"]))
+        XCTAssertNil(server.demoCheckpointTurn(tab, ["kind": "tool", "what": "run", "path": "x", "state": "done"]))
 
         server.receive(Wire.undoTurns(terminalId: tab, reqId: "r1"))
         let lists = await reply("undoTurns")

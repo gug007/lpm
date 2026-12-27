@@ -1,4 +1,4 @@
-import { useEffect, type Dispatch, type SetStateAction, type RefObject } from "react";
+import { useEffect, useState, type Dispatch, type SetStateAction, type RefObject } from "react";
 import { StopTerminal } from "../../../bridge/commands";
 import { interfaceDown } from "../../interfaceDown";
 import {
@@ -14,7 +14,6 @@ import {
   isTerminalTab,
   paneAtPath,
 } from "../../paneTree";
-import { withPageTabs } from "../../pageTabs";
 import {
   IS_MIRROR_WINDOW,
   onMirrorTree,
@@ -27,7 +26,8 @@ import {
   queueRelaunchNotice,
   relaunchNoticeFor,
 } from "../../peer/relaunchNotices";
-import { reifyTreeWithFreshPtys, legacyEntriesToTree } from "./persistedTree";
+import { reifyTreeWithFreshPtys } from "./persistedTree";
+import { restoringTabsOf, savedTreeOf, withTabReady, type RestoringTabs } from "./restoringTabs";
 import { stopLeftoverPtys } from "./leftoverPtys";
 import { claimUnclaimedTerminals, keptIdsOf, withTabsFor } from "./keptTerminals";
 
@@ -62,7 +62,12 @@ export function useSessionRestore({
   persist,
   holdPersistedPanes,
   scheduleCmdInject,
-}: UseSessionRestoreProps) {
+}: UseSessionRestoreProps): RestoringTabs | null {
+  // Read in the first render, so a project with saved tabs never shows as empty.
+  const [restoring, setRestoring] = useState(() =>
+    restoringTabsOf(savedTreeOf(projectName), getProjectTerminals(projectName).focusedPanePath),
+  );
+
   // Restore saved tree on mount. Each leaf's terminals are taken back from the
   // terminal host when it kept them running, else re-launched with fresh PTY
   // ids; restore commands are re-injected (resumeCmd takes
@@ -77,6 +82,7 @@ export function useSessionRestore({
       let gotTree = false;
       const off = onMirrorTree(projectName, (payload) => {
         gotTree = true;
+        setRestoring(null);
         setTree(payload.tree);
         setFocusedPaneId(payload.focusedPaneId);
         onCountRef.current?.(payload.tree ? collectTerminals(payload.tree).length : 0);
@@ -86,7 +92,10 @@ export function useSessionRestore({
         if (gotTree) clearInterval(retry);
         else requestMirrorTree(projectName);
       }, 500);
-      const stopRetry = setTimeout(() => clearInterval(retry), 10000);
+      const stopRetry = setTimeout(() => {
+        clearInterval(retry);
+        setRestoring(null);
+      }, 10000);
       // Self-heal on activation: if this mirror's tree went stale for any
       // reason (owner remounted and lost its armed state, retries expired,
       // a broadcast was missed), re-syncing costs one request+answer.
@@ -101,10 +110,9 @@ export function useSessionRestore({
     }
 
     const saved = getProjectTerminals(projectName);
-    const persistedTree = withPageTabs(
-      projectName,
-      saved.panes ?? legacyEntriesToTree(saved.terminals),
-    );
+    const persistedTree = savedTreeOf(projectName);
+    const savedTabs = collectPersistedTabs(persistedTree ?? undefined);
+    setRestoring(restoringTabsOf(persistedTree, saved.focusedPanePath));
     stopLeftoverPtys(projectName, keptIdsOf(persistedTree));
     if (!persistedTree) {
       let gone = false;
@@ -151,6 +159,9 @@ export function useSessionRestore({
         discarded,
         replacedIds,
         keptIds,
+        (tab) => {
+          if (!cancelled) setRestoring((current) => withTabReady(current, savedTabs.indexOf(tab)));
+        },
       );
       const unclaimed = cancelled ? [] : await claimUnclaimedTerminals(projectName, reified);
       keptIds.push(...unclaimed);
@@ -158,6 +169,7 @@ export function useSessionRestore({
       if (cancelled || !restored) {
         [...allStartedIds, ...keptIds].forEach((id) => StopTerminal(id).catch(() => {}));
         if (!cancelled) {
+          setRestoring(null);
           // Nothing came back. When every tab was a peer tab the host brings back
           // itself, that's a clean outcome, not a failure: write the empty tree so
           // the dead entries stop coming back on every mount. Otherwise hold the
@@ -185,6 +197,7 @@ export function useSessionRestore({
       all.forEach((t) => {
         if (replaced.has(t.id)) queueRelaunchNotice(t.id, relaunchNoticeFor(t));
       });
+      setRestoring(null);
       setTree(restored);
       // Sync the ref now: a create awaiting `restoreSettled` resumes in a
       // microtask, before the re-render updates treeRef, and must append to
@@ -240,4 +253,5 @@ export function useSessionRestore({
     };
   }, [projectName, scheduleCmdInject]);
 
+  return restoring;
 }

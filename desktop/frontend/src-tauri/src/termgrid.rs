@@ -72,7 +72,7 @@ impl Row {
         let end = end.min(self.used).min(self.cells.len());
         let mut out = String::with_capacity(end);
         for (col, ch) in self.cells[..end].iter().enumerate() {
-            let faint = blank_faint && self.faint.get(col) == Some(&true);
+            let faint = blank_faint && (self.is_faint(col) || self.is_cursor_on_faint(col));
             if *ch != WIDE_CONTINUATION {
                 out.push(if faint { ' ' } else { *ch });
             }
@@ -81,6 +81,18 @@ impl Row {
             }
         }
         out
+    }
+
+    fn is_faint(&self, col: usize) -> bool {
+        self.faint.get(col) == Some(&true)
+    }
+
+    /// The first letter of what's drawn faint, where Claude draws its cursor on it.
+    fn is_cursor_on_faint(&self, col: usize) -> bool {
+        self.is_faint(col + 1)
+            && self.cells[col + 1] != ' '
+            && self.lit.contains(&col)
+            && !col.checked_sub(1).is_some_and(|left| self.lit.contains(&left))
     }
 
     /// Attach a combining mark to a cell, bounded so a stream of marks aimed at

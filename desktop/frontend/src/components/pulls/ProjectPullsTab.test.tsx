@@ -111,6 +111,21 @@ describe("ProjectPullsTab", () => {
     expect(container.textContent).toContain("Fork");
   });
 
+  it("says how much each one changes, and nothing when that isn't known", async () => {
+    mocks.read.mockResolvedValue(
+      listOf([
+        pull(57, { changedFiles: 3, additions: 1240, deletions: 2 }),
+        pull(58, { changedFiles: 1, additions: 0, deletions: 0 }),
+        pull(59),
+      ]),
+    );
+    await show();
+    const rows = [...container.querySelectorAll("section li")].map((li) => li.textContent!);
+    expect(rows[0]).toContain("+1240−2in 3 files");
+    expect(rows[1]).toContain("Checks passed1 file");
+    expect(rows[2]).not.toContain("file");
+  });
+
   it("shows one built on another under it, with the place of each", async () => {
     mocks.read.mockResolvedValue(
       listOf([

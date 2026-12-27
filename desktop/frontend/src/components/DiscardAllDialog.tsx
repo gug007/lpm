@@ -4,8 +4,11 @@ import type { main } from "../../bridge/models";
 import { count } from "../count";
 import { DISCARD_KEPT_TEXT, announceDiscard } from "../gitDiscardUndo";
 import { toast } from "../notifications/toast";
+import { useAppStore } from "../store/app";
 import type { FileLines } from "../todoResult";
 import { DiscardFileRow } from "./DiscardFileRow";
+import { isNewFile, newFilesText } from "./files/discardTarget";
+import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 // Past this many the list stops helping, and drawing it starts to cost.
@@ -13,6 +16,7 @@ const LISTED = 200;
 
 interface DiscardAllDialogProps {
   open: boolean;
+  projectName: string;
   projectPath: string;
   onClose: () => void;
   /** After a discard, and after its undo. */
@@ -20,7 +24,8 @@ interface DiscardAllDialogProps {
 }
 
 /** Asks before throwing away a project's uncommitted changes, file by file. */
-export function DiscardAllDialog({ open, projectPath, onClose, onChanged }: DiscardAllDialogProps) {
+export function DiscardAllDialog({ open, projectName, projectPath, onClose, onChanged }: DiscardAllDialogProps) {
+  const project = useAppStore((s) => displayNameForProjectName(projectName, s.projects));
   const [files, setFiles] = useState<main.ChangedFile[] | null>(null);
   const [lines, setLines] = useState<Map<string, FileLines>>(new Map());
   const [discarding, setDiscarding] = useState(false);
@@ -62,7 +67,7 @@ export function DiscardAllDialog({ open, projectPath, onClose, onChanged }: Disc
   return (
     <ConfirmDialog
       open={open}
-      title={known ? `Discard changes to ${what}?` : "Discard all changes?"}
+      title={known ? `Discard changes to ${what} in ${project}?` : `Discard all changes in ${project}?`}
       variant="destructive"
       confirmLabel={known ? `Discard ${what}` : "Discard all"}
       disabled={discarding}
@@ -86,7 +91,14 @@ export function DiscardAllDialog({ open, projectPath, onClose, onChanged }: Disc
               )}
             </ul>
           )}
-          {files?.length === 0 ? "There are no changes to discard." : DISCARD_KEPT_TEXT}
+          {files?.length === 0 ? (
+            "There are no changes to discard."
+          ) : (
+            <>
+              {files && newFilesText(files.length, files.filter(isNewFile).length)}
+              {DISCARD_KEPT_TEXT}
+            </>
+          )}
         </>
       }
       onCancel={onClose}

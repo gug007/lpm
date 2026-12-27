@@ -43,6 +43,14 @@ at(650, 'gitHistory', project='storefront', skip=20, limit=100)
 at(650, 'gitHistory', project='storefront'); at(650, 'gitHistory', project='storefront', limit=0)
 at(650, 'gitHistory', project='blog', skip=0, limit=100); at(650, 'gitHistory', project='nope', skip=0, limit=100)
 at(650, 'gitHistory', skip=0)
+# searching it: words of the message, an author, a path, a hash, nothing found, not a repository
+for q in ['cart badge', 'ALEX', 'components/', 'a1f3', 'a1f', 'no such commit', '']:
+    at(655, 'gitHistorySearch', project='storefront', query=q)
+at(655, 'gitHistorySearch', project='nope', query='cart'); at(655, 'gitHistorySearch', query='cart')
+# the pull requests behind the branches
+at(600, 'gitBranchPulls', project='storefront'); at(600, 'gitBranchPulls', project='blog')
+at(600, 'gitBranchPulls', project='nope'); at(600, 'gitBranchPulls')
+at(9600, 'gitBranchPulls', project='storefront')
 at(660, 'gitChecks', project='storefront'); at(660, 'gitChecks', project='api-gateway')
 at(660, 'gitChecks', project='blog'); at(660, 'gitChecks', project='nope')
 at(660, 'gitCommitChecks', project='storefront'); at(660, 'gitCommitChecks', project='api-gateway')
@@ -112,6 +120,7 @@ at(2000, 'notesAttachment', project='storefront', hash='nope')
 at(2100, 'stats', days=7); at(2100, 'stats', days=0); at(2100, 'stats', days=30)
 at(2200, 'limits')
 at(2300, 'claudeAccounts'); at(2300, 'codexAccounts'); at(2300, 'historyQuery'); at(2300, 'historyQuery', project='storefront', search='Checkout')
+at(2300, 'historyQuery', search='  BUTTON checkout'); at(2300, 'historyQuery', search='"on mobile"'); at(2300, 'historyQuery', search='storefront payment')
 at(2300, 'historyFolders'); at(2300, 'history', project='storefront', q=''); at(2300, 'history', project='storefront', q='CHECKOUT')
 at(2400, 'composerActions'); at(2400, 'slash', id='demo-storefront-claude', project='storefront')
 at(2400, 'slash', id='demo-storefront-1', project='storefront')
@@ -328,6 +337,7 @@ at(48000, 'gitCheckout', project='storefront', branch='main', remote='')
 at(48000, 'gitCheckout', project='storefront', branch='fix/cart-badge', remote='')
 at(49000, 'gitCreateBranch', project='storefront', name=' feat/new thing ')
 at(49000, 'gitCreateBranch', project='storefront', name='')
+at(49900, 'git', project='storefront')
 at(49000, 'gitCreateBranch', project='storefront', name='main')
 at(50000, 'gitBranches', project='storefront')
 at(50000, 'gitAutoPullUndo', project='api-gateway'); at(50000, 'gitAutoPullUndo', project='blog')
@@ -450,10 +460,12 @@ at(64000, 'historyToggleFavorite', id='hm-1'); at(64000, 'historyToggleFavorite'
 at(64000, 'historySetFolder', id='hm-2', folder='folder-1'); at(64000, 'historySetFolder', id='nope', folder='')
 at(64000, 'historyCreateFolder', name=' Bugs '); at(64000, 'historyCreateFolder', name='checkout')
 at(64000, 'historyCreateFolder', name=''); at(64000, 'historyCreateFolder', name='alpha')
+at(64000, 'historyRenameFolder', id='folder-1', name=' Cart '); at(64000, 'historyRenameFolder', id='folder-1', name=' ')
 at(64000, 'historyFolders')
 at(64000, 'historyDeleteFolder', name='Bugs'); at(64000, 'historyDeleteFolder', id='folder-1')
 at(64000, 'historyDelete', id='hm-3'); at(64000, 'historyAdd', project='storefront', text='Sent text')
 at(64000, 'historyDelete', id='hm-3')
+at(64000, 'historyDelete', id='hm-40', scope='all'); at(64000, 'historyToggleFavorite', id='hm-39', scope='project'); at(64000, 'historyQuery', favoritesOnly=True)
 at(64000, 'historyRestore', message={'id': 'hm-3', 'text': 'Back again', 'images': {}, 'timestamp': 1790033400123, 'favorite': True, 'folder': 'folder-1', 'kind': 'draft', 'project': 'blog', 'at': 1790033400123, 'seq': 3})
 at(64000, 'historyRestore', message={})
 at(64000, 'historySaveDraft', project='blog', message='Saved again', draft='hm-3')
@@ -545,6 +557,13 @@ at(69000, 'gitAutoSwitchBase', project='storefront', base='main')
 at(69000, 'gitCommit', project='nope', files=[])
 at(71000, 'gitUnwatch', project='storefront'); at(71000, 'git', project='storefront')
 at(71000, 'gitHistory', project='storefront', skip=0, limit=100)
+# a branch for an issue, pushed, then its pull request
+at(75000, 'gitCreateBranch', project='design-system', name='45-dark-mode', issue=45)
+at(75500, 'git', project='design-system'); at(75600, 'gitPush', project='design-system')
+at(77000, 'git', project='design-system'); at(77000, 'gitChecks', project='design-system')
+at(77500, 'gitCreatePr', project='design-system', title='Dark mode')
+at(79500, 'gitChecks', project='design-system'); at(79500, 'gitBranchPulls', project='design-system')
+at(79500, 'gitChecks', project='storefront'); at(79500, 'gitBranchPulls', project='storefront')
 at(71000, 'renameProject', project='storefront', name='Store'); at(71000, 'renameProject', project='blog', name='')
 at(71200, 'setProjectAbout', project='storefront', about=' Checkout\nhttps://github.com/acme/storefront/pull/9 ')
 at(71200, 'setProjectAbout', project='mobile-app', about='')
@@ -1124,6 +1143,14 @@ at(41800, 'undoTurnRedo', terminalId='demo-storefront-claude', undo='demo-undo-1
 at(41800, 'undoTurnRedo', terminalId='demo-storefront-claude', undo='demo-undo-1', reqId='u8')
 at(41800, 'undoTurn', terminalId='demo-storefront-claude', checkpoint='nope', whole=True, reqId='u9')
 at(41900, 'git', project='storefront')
+# One of its files, undone, asked about again and brought back
+for path in ['components/CheckoutForm.tsx', 'nope.ts']:
+    at(42450, 'undoFilePlan', checkpoint=cp, path=path, reqId='u10')
+at(42450, 'undoFile', terminalId='demo-storefront-claude', checkpoint=cp, path='components/CheckoutForm.tsx', reqId='u11')
+at(42460, 'undoFilePlan', checkpoint=cp, path='components/CheckoutForm.tsx', reqId='u12')
+at(42460, 'undoFile', terminalId='demo-storefront-claude', checkpoint='nope', path='README.md', reqId='u13')
+at(42470, 'undoTurnPlan', checkpoint=cp, reqId='u14'); at(42470, 'undoTurns', terminalId='demo-storefront-claude', reqId='u15')
+at(42480, 'undoTurnRedo', terminalId='demo-storefront-claude', undo='demo-undo-2', reqId='u16')
 # MCP servers: the lists in a project, outside one and for no such project, two forms and
 # a gone one, the switches, saves that keep a value, go stale, add, or are refused, a
 # remove, and a global one with a secret written in it, read from another project
@@ -1218,6 +1245,11 @@ at(105600, 'shareEdit', share='demo-share-1', op='stop')
 at(105700, 'shareEdit', share='demo-share-1', op='stop')
 at(105800, 'tabShares')
 at(109500, 'projects')
+# a service started again and stopped outright, one that runs and one that doesn't
+at(109500, 'restartService', name='storefront', service='web')
+at(109500, 'stopService', name='storefront', service='api')
+at(109500, 'restartService', name='storefront', service='nope')
+at(110600, 'services', project='storefront')
 # an agent started in a mode, and the mode its chat says
 at(109700, 'newTerminal', project='blog', agent='claude', model='', effort='', mode='plan', prompt='Plan the archive page')
 at(109700, 'newTerminal', project='blog', agent='gemini', model='', effort='', mode='acceptEdits', prompt='')
@@ -1229,7 +1261,45 @@ at(2200, 'machines'); at(2200, 'machines')
 at(2300, 'machineStep', slug='demo-mini', step='reconnect'); at(2300, 'machineStep', slug='nope', step='wake')
 at(2300, 'machineStep', slug='demo-mini', step='wake'); at(2400, 'machineStep', slug='demo-mini', step='wake')
 at(8500, 'machines')
-steps.append({'at': 110000})
+# the agent at work in api-gateway: its pictures, a step cut and whole, its first message,
+# the two approvals it stops for, and the file its turn changed undone
+work = 'demo-api-gateway-claude'
+base = 1792089000123
+at(110700, 'conversationWatch', id=work, project='api-gateway'); at(110700, 'sub', id=work)
+for index in range(4):
+    at(110700, 'conversationImage', id=work, item=work + '/traffic', index=index, reqId='i%d' % index)
+at(110700, 'conversationImage', id=work, item=work + '/limit', index=0, reqId='i4')
+for step, whole in [('race', False), ('race', True), ('bucket', False), ('go-test', False), ('todos', False)]:
+    at(110700, 'conversationDetail', id=work, item=work + '/' + step, whole=whole)
+at(113000, 'in', id=work, d='Go on with the table and the route\r')
+at(114200, 'status', project='api-gateway')
+at(114200, 'agentDialog', project='api-gateway', terminalId=work)
+for step in ['vet', 'migrate', 'route']:
+    at(114200, 'conversationDetail', id=work, item=work + '/' + step)
+at(114500, 'answerAgent', project='api-gateway', terminalId=work, action='pick', key='claude_code_' + work,
+   ts=base + 114100, dialog='demo-approve-migrate', option='1', reqId='y1')
+at(115800, 'agentDialog', project='api-gateway', terminalId=work)
+at(115900, 'answerAgent', project='api-gateway', terminalId=work, action='input', key='claude_code_' + work,
+   ts=base + 115700, dialog='demo-approve-route', option='1', text='And log it', reqId='y2')
+at(119500, 'agentAnswers', id=work, project='api-gateway'); at(119500, 'terminals', project='api-gateway')
+at(119500, 'undoFilePlan', checkpoint='cp-' + work + '/8', path='internal/routes.go', reqId='y3')
+at(119500, 'undoFile', terminalId=work, checkpoint='cp-' + work + '/8', path='internal/routes.go', reqId='y4')
+at(119600, 'undoTurnRedo', terminalId=work, undo='demo-undo-3', reqId='y5')
+# two messages waiting in its queue, the first taken back, then one it has read
+at(121000, 'in', id=work, d='One more thing\r')
+at(121200, 'in', id=work, d='first\r'); at(121300, 'in', id=work, d='second\r')
+at(121400, 'takeBack', project='api-gateway', terminalId=work, queued=['first', 'second'], at=0, reqId='k1')
+at(125000, 'takeBack', project='api-gateway', terminalId=work, queued=['second'], at=0, reqId='k2')
+at(125000, 'takeBack', project='api-gateway', terminalId='nope', queued=['x'], at=3, reqId='k3')
+# the plan a new Claude tab was started for, sent back with words, then approved
+at(112800, 'agentDialog', project='blog', terminalId='demo-blog-5')
+at(113000, 'answerAgent', project='blog', terminalId='demo-blog-5', action='input', key='claude_code_demo-blog-5',
+   ts=base + 112700, dialog='demo-approve-plan-1', option='3', text='Keep the old links', reqId='p1')
+at(115000, 'agentDialog', project='blog', terminalId='demo-blog-5')
+at(115200, 'answerAgent', project='blog', terminalId='demo-blog-5', action='pick', key='claude_code_demo-blog-5',
+   ts=base + 114800, dialog='demo-approve-plan-2', option='2', reqId='p2')
+at(118000, 'terminals', project='blog')
+steps.append({'at': 128000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:
     print(json.dumps(s))

@@ -19,6 +19,8 @@ services:
       API: https://api.test
     reuse: true
   worker: pnpm worker
+profiles:
+  full: [web, worker]
 actions:
   deploy:
     cmd: ./deploy.sh
@@ -33,17 +35,20 @@ let container: HTMLDivElement;
 let root: Root;
 let file: string;
 let setFile: (yaml: string) => void;
+let save: () => void;
 let writes: number;
 
 function Editor() {
   const [content, setContent] = useState(FILE);
+  const [saved, setSaved] = useState(FILE);
+  save = () => setSaved(content);
   file = content;
   setFile = setContent;
   const onChange = (yaml: string) => {
     writes += 1;
     setContent(yaml);
   };
-  return <VisualConfigEditor projectName="shop" content={content} onChange={onChange} onEditYaml={() => {}} />;
+  return <VisualConfigEditor projectName="shop" content={content} saved={saved} onChange={onChange} onEditYaml={() => {}} />;
 }
 
 const config = () => YAML.parse(file);
@@ -155,5 +160,40 @@ describe("other named rows in the Config form", () => {
     expect(Object.keys(config().services)).toEqual(["site", "worker"]);
     expect(config().services.worker).toBe("pnpm worker");
     expect(config().services.site.reuse).toBe(true);
+  });
+});
+
+describe("a removed row in the Config form", () => {
+  const remove = (name: string) => click(container.querySelector<HTMLElement>(`[aria-label="Remove ${name}"]`)!);
+  const lines = () => [...container.querySelectorAll('[role="status"]')].map((l) => l.textContent);
+  const undo = (name: string) => click(container.querySelector<HTMLElement>(`[aria-label="Undo removing ${name}"]`)!);
+
+  it("leaves a line that puts it back, with the other edits untouched", async () => {
+    await remove("web");
+    expect(lines()).toEqual(["webremoved, also from the profile full"]);
+    expect(config().profiles).toEqual({ full: ["worker"] });
+    await click(button("worker"));
+    await change(inputs("npm run dev")[0], "pnpm worker --watch");
+    await undo("web");
+    expect(lines()).toEqual([]);
+    expect(inputs("npm run dev").map((i) => i.value)).toEqual(["pnpm worker --watch"]);
+    expect(config().profiles).toEqual({ full: ["web", "worker"] });
+    expect(config().services).toEqual({ ...YAML.parse(FILE).services, worker: "pnpm worker --watch" });
+    expect(Object.keys(config().services)).toEqual(["web", "worker"]);
+  });
+
+  it("stays where the only row of a section was, until the file is saved", async () => {
+    await remove("deploy");
+    expect(lines()).toEqual(["deployremoved"]);
+    expect(config().actions).toBeUndefined();
+    await act(async () => save());
+    expect(lines()).toEqual([]);
+    expect(button("Add action")).toBeUndefined();
+  });
+
+  it("goes when the edits are discarded", async () => {
+    await remove("full");
+    await act(async () => setFile(FILE));
+    expect(lines()).toEqual([]);
   });
 });

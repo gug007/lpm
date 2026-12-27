@@ -36,6 +36,18 @@ class ConversationNoticesTest {
     }
 
     @Test
+    fun `a failure is the last turn's alone`() {
+        val failed = listOf(
+            ConversationItem("p", Kind.Prompt("Go", 0)),
+            ConversationItem("e", Kind.Notice("API Error: 529", ConversationNoticeKind.Error))
+        )
+        assertEquals("API Error: 529", ConversationNotices.failure(failed))
+        assertNull(
+            ConversationNotices.failure(failed + ConversationItem("q", Kind.Prompt(CARRY_ON, 0)))
+        )
+    }
+
+    @Test
     fun `only a Codex turn that failed last has died`() {
         val prompt = ConversationItem("p", Kind.Prompt("p", 0))
         val error =

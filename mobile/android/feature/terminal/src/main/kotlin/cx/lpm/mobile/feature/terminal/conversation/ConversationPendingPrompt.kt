@@ -33,7 +33,8 @@ import cx.lpm.mobile.feature.terminal.R
  * the turn under way for the agent to take at its next step, or, when it never showed
  * up, a failure that can go again. A shell command runs in the terminal until then, and
  * what a "/" command did may show only there.
- * [agent] names the agent on that line.
+ * [agent] names the agent on that line. One Claude hasn't read can come back to be changed
+ * with [onTakeBack], which waits while [takingBack] says another one is on its way.
  */
 @Composable
 internal fun ConversationPendingPrompt(
@@ -45,7 +46,9 @@ internal fun ConversationPendingPrompt(
     onCloseAndSend: () -> Unit = {},
     onEdit: () -> Unit = {},
     onShowTerminal: () -> Unit = {},
-    onDismiss: () -> Unit = {}
+    onDismiss: () -> Unit = {},
+    onTakeBack: (() -> Unit)? = null,
+    takingBack: Boolean = false
 ) {
     val colors = LpmTheme.colors
     val caption = LpmTheme.typography.caption1
@@ -144,41 +147,54 @@ internal fun ConversationPendingPrompt(
                 }
             }
         } else {
-            Row(
+            FlowRow(
                 Modifier.padding(end = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically
+                horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically
             ) {
-                if (prompt.queued && !prompt.shell) {
-                    Icon(
-                        painter = painterResource(DesignR.drawable.ic_schedule),
-                        contentDescription = null,
-                        tint = colors.secondaryLabel,
-                        modifier = Modifier.size(14.dp)
-                    )
-                } else {
-                    ActivityIndicator(size = ActivityIndicatorSize.Mini)
-                }
-                Text(
-                    text = when {
-                        prompt.shell -> stringResource(R.string.conversation_running)
-
-                        prompt.queued -> stringResource(
-                            R.string.conversation_queued,
-                            agent ?: stringResource(R.string.conversation_the_agent)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (prompt.queued && !prompt.shell) {
+                        Icon(
+                            painter = painterResource(DesignR.drawable.ic_schedule),
+                            contentDescription = null,
+                            tint = colors.secondaryLabel,
+                            modifier = Modifier.size(14.dp)
                         )
+                    } else {
+                        ActivityIndicator(size = ActivityIndicatorSize.Mini)
+                    }
+                    Text(
+                        text = when {
+                            prompt.shell -> stringResource(R.string.conversation_running)
 
-                        else -> stringResource(R.string.conversation_sending)
-                    },
-                    style = caption,
-                    color = colors.secondaryLabel
-                )
+                            prompt.queued -> stringResource(
+                                R.string.conversation_queued,
+                                agent ?: stringResource(R.string.conversation_the_agent)
+                            )
+
+                            else -> stringResource(R.string.conversation_sending)
+                        },
+                        style = caption,
+                        color = colors.secondaryLabel
+                    )
+                }
                 if (prompt.shell) {
                     LinkButton(
                         text = stringResource(R.string.conversation_dismiss),
                         onClick = onDismiss,
-                        modifier = Modifier.padding(start = 8.dp),
                         textStyle = caption
+                    )
+                }
+                if (onTakeBack != null && prompt.waits && prompt.delivered) {
+                    Choice(
+                        R.string.conversation_edit,
+                        DesignR.drawable.ic_edit,
+                        onTakeBack,
+                        enabled = !takingBack
                     )
                 }
             }
@@ -191,11 +207,13 @@ private fun Choice(
     @StringRes label: Int,
     @DrawableRes icon: Int,
     onClick: () -> Unit,
-    color: Color = LpmTheme.colors.tint
+    color: Color = LpmTheme.colors.tint,
+    enabled: Boolean = true
 ) {
     LinkButton(
         text = stringResource(label),
         onClick = onClick,
+        enabled = enabled,
         icon = painterResource(icon),
         iconSize = 14.dp,
         color = color,

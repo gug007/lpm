@@ -29,7 +29,8 @@ import type { RowTarget } from "./FilesRow";
 import { FilesRowMenu } from "./FilesRowMenu";
 import { underIgnored } from "./gitDecorations";
 import { FilesTree, type ActivateOptions, type CursorRequest } from "./FilesTree";
-import { rankFiles, type IndexEntry } from "./filesFilter";
+import type { IndexEntry } from "./filesFilter";
+import { FilesConflictCompare } from "./FilesConflictCompare";
 import { FilesContentSearch } from "./FilesContentSearch";
 import { FilesSearch } from "./FilesSearch";
 import { FilesViewSwitch } from "./FilesViewSwitch";
@@ -47,6 +48,7 @@ import {
 } from "./treeModel";
 import { useChangesView } from "./useChangesView";
 import { useCommitReview, type CommitReview } from "./useCommitReview";
+import { useConflictCompare } from "./useConflictCompare";
 import { useDirListings } from "./useDirListings";
 import { reviewScopeCounts } from "./reviewScopeCounts";
 import { useFileBuffer } from "./useFileBuffer";
@@ -57,6 +59,7 @@ import { useFilesPaneRequests } from "./useFilesPaneRequests";
 import { useFilesChords } from "./useFilesChords";
 import { CHANGES_ZOOM_KEY } from "./useDiffLayout";
 import { useFilesSearch } from "./useFilesSearch";
+import { useRankedFiles } from "./useRankedFiles";
 import { useTreeEdits } from "./useTreeEdits";
 import { useTreeExpansion } from "./useTreeExpansion";
 import { useTypedPathRow } from "./useTypedPathRow";
@@ -118,6 +121,7 @@ export function FilesPane({
   const fileView = useFileView(selectedPath, git.diff, active && focused);
   const { showSource } = fileView;
   const fileWrap = useFileWrap(buffer.file, fileView.view, !!git.diff.diff?.deleted);
+  const compare = useConflictCompare(buffer.conflict, buffer.value);
   const images = useMemo(
     () => headImages(projectRoot, git.files, selectedPath, fileView.view),
     [projectRoot, git.files, selectedPath, fileView.view],
@@ -150,11 +154,7 @@ export function FilesPane({
   const reviewStackRef = useRef<MonacoDiffPoolHandle>(null);
   const [reviewStackPath, setReviewStackPath] = useState<string | null>(null);
   const index = useFileIndex(projectRoot, filtering && !changesOnly, active);
-  const ranked = useMemo(() => {
-    if (!filtering) return null;
-    const source = changesOnly ? git.items : index;
-    return source ? rankFiles(source, query) : null;
-  }, [filtering, changesOnly, git.items, index, query]);
+  const { ranked, place } = useRankedFiles(filtering ? (changesOnly ? git.items : index) : null, query);
   // Apart, so a folder listing refreshing under the git view leaves its rows be.
   const changeRows = useMemo(() => buildMatchTree(git.items ?? NO_ITEMS, collapsed), [git.items, collapsed]);
   const folderRows = useMemo(() => flattenTree(listings, expanded), [listings, expanded]);
@@ -283,22 +283,25 @@ export function FilesPane({
         else toggleDir(item.path);
         return;
       }
-      openFile(item.path);
+      const line = filtering ? (place?.line ?? 0) : 0;
+      openFile(item.path, line > 0);
+      if (line > 0) setJump({ path: item.path, line, col: place!.col, focus: !!opts?.focusEditor });
       if (!opts?.focusEditor) return;
       const shown = shownRef.current;
       if (shown?.path === item.path && !shown.loading) focusEditor();
       else editorFocusPending.current = true;
     },
-    [git.readOnlyScope, filtering, openFile, revealDir, toggleDir, focusEditor],
+    [git.readOnlyScope, filtering, place, openFile, revealDir, toggleDir, focusEditor],
   );
 
   const typed = useTypedPathRow({
     root: projectRoot,
-    query,
+    query: place?.name ?? query,
+    place,
     onQuery: setQuery,
     enabled: !changesOnly && !review,
     hasMatches: !!ranked && ranked.total > 0,
-    holdsQuery: !!ranked?.entries[0]?.lower.includes(query.trim().toLowerCase()),
+    holdsQuery: !!ranked?.entries[0]?.lower.includes((place?.name ?? query.trim()).toLowerCase()),
     onActivate: activate,
   });
   const absPath = selectedPath ? joinAbs(projectRoot, selectedPath) : null;
@@ -389,6 +392,7 @@ export function FilesPane({
           onQueryChange={setQuery}
           results={ranked?.entries ?? null}
           resultsTotal={ranked?.total}
+          openLine={git.readOnlyScope ? 0 : place?.line}
           noMatches={
             review ? undefined : (
               <FilesContentSearch query={query} headline={typed.headline} onSearch={showSearch} />
@@ -455,6 +459,7 @@ export function FilesPane({
           onOverwrite={() => void buffer.resolveConflict("overwrite")}
           onUseTheirs={() => void buffer.resolveConflict("theirs")}
           onDismiss={() => void buffer.resolveConflict("dismiss")}
+          compare={compare}
         />
       )}
       <div className="flex min-h-0 flex-1">
@@ -510,27 +515,37 @@ export function FilesPane({
               onShow={git.showScope}
             />
           )}
-          {!git.allChanges && !startShown && !allCommitted && !git.readOnlyScope && (
-            <FilesEditor
-              focused={active && focused}
-              file={buffer.file}
-              value={buffer.value}
-              absPath={absPath ?? ""}
-              host={host?.file ?? null}
-              diff={git.diff.diff}
-              images={images}
-              markdown={
-                fileView.previewing
-                  ? { zoom: fileView.zoom, projectRoot, onOpenFile: openFile }
-                  : null
-              }
-              onChange={buffer.setDraft}
-              onSave={() => void buffer.save()}
+          {compare.on && !stackShown && (
+            <FilesConflictCompare
+              path={selectedPath ?? ""}
+              theirs={compare.theirs}
+              mine={buffer.value}
               wordWrap={fileWrap.on}
-              onFind={findOpenFile}
-              onClose={buffer.close}
-              jump={jump}
             />
+          )}
+          {!git.allChanges && !startShown && !allCommitted && !git.readOnlyScope && (
+            <div className={compare.on ? "hidden" : "h-full"}>
+              <FilesEditor
+                focused={active && focused}
+                file={buffer.file}
+                value={buffer.value}
+                absPath={absPath ?? ""}
+                host={host?.file ?? null}
+                diff={git.diff.diff}
+                images={images}
+                markdown={
+                  fileView.previewing
+                    ? { zoom: fileView.zoom, projectRoot, onOpenFile: openFile }
+                    : null
+                }
+                onChange={buffer.setDraft}
+                onSave={() => void buffer.save()}
+                wordWrap={fileWrap.on}
+                onFind={findOpenFile}
+                onClose={buffer.close}
+                jump={jump}
+              />
+            </div>
           )}
           {!review && stackShown && <ReviewCommentsBar project={projectName} />}
         </div>
@@ -542,6 +557,7 @@ export function FilesPane({
           absPath={joinAbs(projectRoot, menu.path)}
           projectName={projectName}
           onOpen={() => activate(menu)}
+          onSearch={review ? undefined : () => search.showIn(menu.path)}
           edits={review ? undefined : edits}
           onDiscard={decorations.has(menu.path) && !git.readOnlyScope ? () => git.discard.request(menu) : undefined}
           onDownload={downloads && !menu.isDir ? () => void downloadFile(projectRoot, menu.path) : undefined}

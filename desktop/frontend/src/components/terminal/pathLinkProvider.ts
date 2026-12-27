@@ -15,12 +15,13 @@ import {
   toSlash,
   windowsRules,
 } from "../../path";
-import { isPeerMarked, windowsRootMarker } from "../../peer/markers";
+import { isPeerMarked, stripMarker, windowsRootMarker } from "../../peer/markers";
 import { isWindows } from "../../platform";
 import { getSettings } from "../../store/settings";
 import { openFileViewer } from "../../store/fileViewer";
 import { candidatesFor, fileExists, hostFilesExist, loadFileIndex } from "./fileIndex";
 import { openHostPath } from "./hostPath";
+import { opensMenu } from "../terminal-utils";
 import { type LineWindow, readLineWindow } from "./lineWindow";
 import { msysMounts } from "./msysMounts";
 import { openInDefaultApp } from "./openInDefaultApp";
@@ -235,6 +236,8 @@ export interface PathLinkProviderOptions {
   // The folder of the SSH project the terminal is in, whose host its output's
   // paths are on. Empty for any other terminal.
   getSshRoot: () => string;
+  onHover?: (path: PrintedPath) => void;
+  onLeave?: () => void;
 }
 
 // A terminal on a paired Windows host prints Windows paths wherever it is
@@ -300,6 +303,13 @@ async function projectFiles(cwd: string, sshRoot: string, raw: string): Promise<
   return fresh && fresh !== cached ? candidatesFor(fresh, printed) : [];
 }
 
+/** The file a printed path opens, as the computer it is on spells it. */
+export async function printedFile(m: PrintedPath, cwd: string, sshRoot: string): Promise<string> {
+  const [file] = await projectFiles(cwd, sshRoot, m.raw);
+  if (sshRoot) return joinAbs(cwd, file ?? m.raw, false);
+  return stripMarker(file ? joinAbs(cwd, file) : resolvePrinted(cwd, m.raw, isWindows, await msysMounts()));
+}
+
 export async function openPrinted(m: PrintedPath, cwd: string, sshRoot: string): Promise<void> {
   const files = (await projectFiles(cwd, sshRoot, m.raw)).map((rel) => joinAbs(cwd, rel));
   if (sshRoot) {
@@ -343,7 +353,11 @@ export function registerPathLinkProvider(
       const link = (m: PathMatch): ILink => ({
         range: m.range,
         text: m.text,
-        activate: () => void openPrinted(m, cwd, sshRoot),
+        activate: (e) => {
+          if (!opensMenu(e)) void openPrinted(m, cwd, sshRoot);
+        },
+        hover: () => opts.onHover?.(m),
+        leave: () => opts.onLeave?.(),
       });
       // Tilde and absolute matches don't need a cwd; relative ones do — drop
       // them when we have nothing to resolve against.

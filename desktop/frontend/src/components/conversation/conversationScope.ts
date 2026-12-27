@@ -18,7 +18,7 @@ import { useKept } from "./useKept";
 // changes, hand text to the tab's composer, or fork the session.
 export interface ConversationActions {
   /** The project's other conversations, to find words in and open at them; absent where they can't be read. */
-  chats?: { label: string; open: (session: AgentSessionSummary, query: string) => void };
+  chats?: { label: string; open: (session: AgentSessionSummary, query: string, item?: string) => void };
   openFile: (path: string) => void;
   /** What changed in a file, on the viewer's diff. */
   openDiff: (path: string) => void;
@@ -61,6 +61,8 @@ export interface RecentChats {
   resume: (row: SessionRow) => void;
   /** The tab a conversation is open in, if any. */
   tabOf: (sessionId: string) => string | undefined;
+  /** How many conversations the project's tabs have open. */
+  openCount: () => number;
 }
 
 // A Claude tab carrying its conversation on on another of the machine's accounts.
@@ -189,6 +191,11 @@ export function useFold(key: string, first = false): [boolean, () => void] {
 // Soft fills of the text colour, so a surface reads on any theme.
 /** The conversation's column: as wide as a reader takes in, centered. */
 export const COLUMN = "mx-auto w-full max-w-[760px] px-8";
+/** How far right of the column a wide table may go: to its padding from the
+ *  pane's edge, the pane being the rows' container, whose units grow with the
+ *  reader's zoom. */
+export const TABLE_ROOM =
+  "[--pane:calc(100cqw/var(--zoom,1))] [--table-room:calc((var(--pane)-min(var(--pane),760px))/2)]";
 export const SURFACE = "bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)]";
 export const BUBBLE = "bg-[color-mix(in_srgb,var(--text-primary)_10%,transparent)]";
 export const ROW_HOVER = "hover:bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)]";
@@ -202,6 +209,11 @@ export const HAIRLINE_DIVIDE = "divide-[color-mix(in_srgb,var(--text-primary)_9%
 export const FAILED_TINT = "bg-[color-mix(in_srgb,var(--accent-red)_6%,transparent)]";
 export const FAILED_RING = "shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-red)_35%,transparent)]";
 export const PILL_BUTTON = `flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-[var(--text-primary)] ${BUBBLE} hover:bg-[color-mix(in_srgb,var(--text-primary)_16%,transparent)]`;
+/** A row's own icon at its end; it needs a display of its own. */
+export const ICON_BUTTON =
+  "h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]";
+export const QUIET_BUTTON =
+  "flex items-center gap-1 text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)]";
 /** A pill floating over the conversation, centered across it, and its usual surface. */
 export const FLOATING_PILL =
   "absolute left-1/2 flex -translate-x-1/2 items-center rounded-full border text-xs font-medium shadow-lg";

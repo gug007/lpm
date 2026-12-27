@@ -73,6 +73,14 @@ it("suggests another search when nothing matches anywhere", async () => {
   expect(container.querySelector("button")).toBeNull();
 });
 
+it("says every word has to be there when there are several", async () => {
+  queryHistory.mockResolvedValue([]);
+  await show({ search: "webhook retry" });
+  expect(container.textContent).toContain("Nothing has all of these words. Try fewer of them.");
+  await show({ search: '"webhook retry"' });
+  expect(container.textContent).toContain("Try a different search.");
+});
+
 it("asks for nothing more when every project was searched already", async () => {
   await show({ scope: "all" });
   expect(queryHistory).not.toHaveBeenCalled();

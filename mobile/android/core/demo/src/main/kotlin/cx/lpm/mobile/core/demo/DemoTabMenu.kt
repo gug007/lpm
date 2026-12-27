@@ -1,6 +1,22 @@
 package cx.lpm.mobile.core.demo
 
 /**
+ * Right of the tab it came from, past the forks of it already there and after the pinned
+ * tabs, where the desktop opens one.
+ */
+private fun forkPlace(tabs: List<DemoWorld.Terminal>, source: String): Int {
+    val index = tabs.indexOfFirst { it.id == source }
+    if (index < 0) return tabs.size
+    val family = mutableSetOf(source)
+    var at = maxOf(index + 1, tabs.count { it.pinned })
+    while (at < tabs.size && tabs[at].forks.any { it["kind"] == "from" && it["tab"] in family }) {
+        family += tabs[at].id
+        at += 1
+    }
+    return at
+}
+
+/**
  * Demo handlers for the tab menu's fork / fork into copy / continue in another agent /
  * conversation title / close others, answered as the Mac answers them: an ack, then the
  * tabs again.
@@ -12,6 +28,10 @@ internal fun DemoServer.registerTabMenuHandlers() {
         push(mapOf("t" to "forkTerminal", "ok" to true))
         val source = forkableTerminal(project, id) ?: return@register
         val made = fork(source, project)
+        val root = source.forkRoot ?: source.id
+        made.forkRoot = root
+        val forked = world.terminals[project].orEmpty().filter { it.forkRoot == root }
+        made.fork = 1 + (forked.maxOfOrNull { it.fork ?: 0 } ?: 0)
         val now = nowMillis()
         made.forks = listOf(
             mapOf(
@@ -32,7 +52,8 @@ internal fun DemoServer.registerTabMenuHandlers() {
         }
         source.forks = source.forks + into
         world.conversations[made.id] = forkedConversation(source.id, o.string("at")).toMutableList()
-        world.terminals.getOrPut(project) { mutableListOf() }.add(made)
+        val tabs = world.terminals.getOrPut(project) { mutableListOf() }
+        tabs.add(forkPlace(tabs, source.id), made)
         push(world.terminalsPayload(project))
     }
     // A copy of the project, made the way Duplicate makes one, with the conversation

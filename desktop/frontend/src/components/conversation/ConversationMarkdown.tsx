@@ -19,6 +19,7 @@ import { ConversationTableCell } from "./ConversationTableCell";
 import { CalloutRoomContext } from "./calloutRoom";
 import { ConversationScopeContext, useConversationState } from "./conversationScope";
 import { remarkFollowUps } from "./remarkFollowUps";
+import { TableContext } from "./tableContext";
 
 type Plugins = Options["remarkPlugins"];
 
@@ -91,6 +92,7 @@ export function ConversationMarkdown({
     () => (openPath ? (file: CodeFile) => openPath({ ...file, bare: false }) : null),
     [openPath],
   );
+  const table = useMemo(() => ({ source: text, room: !!answer }), [text, answer]);
   const plugins = answer ? (followUps ? ANSWER_WITH_FOLLOW_UPS : ANSWER) : WORDS;
   return (
     <CodeRunContext.Provider value={run}>
@@ -98,7 +100,9 @@ export function ConversationMarkdown({
         <CodePathsContext.Provider value={openPath ? codeBlockPaths : null}>
           <CodeRevealContext.Provider value={revealed}>
             <CalloutHangContext.Provider value={!!answer && room}>
-              <MessageMarkdown text={text} components={COMPONENTS} remarkPlugins={plugins} />
+              <TableContext.Provider value={table}>
+                <MessageMarkdown text={text} components={COMPONENTS} remarkPlugins={plugins} />
+              </TableContext.Provider>
             </CalloutHangContext.Provider>
           </CodeRevealContext.Provider>
         </CodePathsContext.Provider>

@@ -1,4 +1,5 @@
 import { sameDialog, type AgentDialog, type AgentDialogOption } from "../agentDialog";
+import { commandPurpose } from "../agentDialogAbout";
 import { startsTurn } from "./teammates";
 import type { ConversationItem, ConversationPart, ToolItem } from "./types";
 
@@ -96,6 +97,11 @@ export function stepAsked(steps: ToolItem[], dialog: AgentDialog): ToolItem | un
   return only && only.verb !== QUESTION_VERB && only.what !== "run" && !aboutFile && !dialog.folded ? only : undefined;
 }
 
+/** What the agent says the command `step` is for, under the card's title. */
+export function askPurpose(step: ToolItem | undefined, dialog: AgentDialog): string | null {
+  return step?.what === "run" ? commandPurpose(dialog) : null;
+}
+
 /** "Claude wants to edit deploy.yml", or null when the step's verb doesn't say
  *  what it wants approved. */
 export function askTitle(agent: string, step: ToolItem | undefined): string | null {
@@ -105,6 +111,10 @@ export function askTitle(agent: string, step: ToolItem | undefined): string | nu
   if (!wants) return null;
   return step.subject ? `${agent} wants to ${wants} ${step.subject}` : null;
 }
+
+/** Its options read better one under another than as a row of buttons. */
+export const listsOptions = (dialog: AgentDialog): boolean =>
+  !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
 
 export const RECOMMENDED = /\s*\(recommended\)\s*$/i;
 const TYPE_SOMETHING = /^type something\.?$/i;
@@ -120,7 +130,7 @@ export function optionText(option: AgentDialogOption): { label: string; recommen
 /** The lines a proposed diff adds and removes. */
 export function diffCounts(parts: ConversationPart[]): { added: number; removed: number } | null {
   const diff = parts.find((part) => part.style === "diff");
-  if (!diff) return null;
+  if (!diff || diff.later) return null;
   let added = 0;
   let removed = 0;
   for (const line of diff.text.split("\n")) {

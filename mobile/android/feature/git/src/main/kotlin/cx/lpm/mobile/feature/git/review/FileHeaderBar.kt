@@ -57,6 +57,7 @@ import cx.lpm.mobile.core.ui.GitStatusBadge
 import cx.lpm.mobile.core.ui.TogglePill
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.git.R
+import cx.lpm.mobile.feature.git.ui.HideWhitespaceItem
 import java.time.Instant
 import kotlinx.coroutines.launch
 
@@ -64,8 +65,8 @@ import kotlinx.coroutines.launch
  * A file's bar, pinned over its diff while the diff scrolls (GitHub "Files changed"
  * style): the collapse chevron, status letter, name over folder with +N −M, the
  * "Wrap" and "Viewed" toggles, and "…" with "Ask agent…", include or exclude, "Copy
- * Path" and, when the Mac can ([canDiscard]), "Discard Changes…" — also on a long
- * press.
+ * Path", "Hide Whitespace" and, when the Mac can ([canDiscard]), "Discard Changes…" —
+ * also on a long press.
  */
 @Composable
 internal fun FileHeaderBar(
@@ -74,6 +75,7 @@ internal fun FileHeaderBar(
     actions: ReviewActions,
     onViewedToggle: () -> Unit,
     modifier: Modifier = Modifier,
+    hidesWhitespace: Boolean = false,
     canDiscard: Boolean = false,
     discarding: Boolean = false
 ) {
@@ -198,6 +200,7 @@ internal fun FileHeaderBar(
                 },
                 icon = painterResource(DesignR.drawable.ic_content_copy)
             )
+            HideWhitespaceItem(hidesWhitespace, actions.toggleWhitespace)
             if (canDiscard) {
                 ContextMenuDivider()
                 ContextMenuItem(

@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 
 export type ToastId = string | number;
@@ -37,11 +38,14 @@ export interface ToastOptions {
   description?: ReactNode;
   /** Raw output, folded away under Details. */
   details?: string;
-  /** What Copy error copies, when that isn't the words the toast shows. */
-  copy?: string;
+  /** What Copy error copies, when that isn't the words the toast shows; null
+   *  for an error with nothing worth copying. */
+  copy?: string | null;
   duration?: number;
   action?: ToastAction;
   cancel?: ToastAction;
+  /** Puts a lone action on a row of its own, for a title that needs the width. */
+  actionBelow?: boolean;
   /** More buttons after `action`, for toasts that offer several ways on. */
   actions?: ToastAction[];
   retry?: () => void;
@@ -49,6 +53,8 @@ export interface ToastOptions {
   quote?: string;
   /** A short label beside the title, like the project a run belongs to. */
   tag?: string;
+  /** In place of the kind's own icon, where the news has one people know it by. */
+  icon?: LucideIcon;
   progress?: ToastProgress;
   /** Rows of its own under the text, for toasts that list several things. */
   content?: ReactNode;
@@ -77,12 +83,14 @@ export interface ToastModel {
   /** Raw output (git's stderr, a stack) folded under Details. */
   details?: string;
   detailsOpen?: boolean;
-  copy?: string;
+  copy?: string | null;
   quote?: string;
   tag?: string;
+  icon?: LucideIcon;
   progress?: ToastProgress;
   content?: ReactNode;
   actions: ToastAction[];
+  actionBelow?: boolean;
   cancel?: ToastAction;
   retry?: () => void;
   event?: NotificationEvent;

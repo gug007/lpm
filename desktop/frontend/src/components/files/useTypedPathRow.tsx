@@ -4,6 +4,7 @@ import { useSshHostName } from "../../hooks/useSshRoot";
 import { folderAbove, joinAbs, windowsRules } from "../../path";
 import { stripMarker } from "../../peer/markers";
 import { openFileViewer } from "../../store/fileViewer";
+import type { FilePlace } from "./filePlace";
 import { FilesPathRow } from "./FilesPathRow";
 import type { ActivateOptions } from "./FilesTree";
 import type { Item, TreeRow } from "./treeModel";
@@ -17,6 +18,8 @@ const NO_ROWS: TreeRow[] = [];
 interface TypedPathRowOptions {
   root: string;
   query: string;
+  // Where in the file the path goes, when a line was typed after it.
+  place?: FilePlace | null;
   onQuery: (query: string) => void;
   enabled: boolean;
   // The filter's own matches, which a path that leads nowhere leaves as they are.
@@ -49,6 +52,7 @@ interface TypedPathRow {
 export function useTypedPathRow({
   root,
   query,
+  place = null,
   onQuery,
   enabled,
   hasMatches,
@@ -95,9 +99,11 @@ export function useTypedPathRow({
   );
 
   const openOutside = useCallback(
-    (path: string) =>
-      openFileViewer({ absPath: joinAbs(root, path), line: 0, col: 0, projectRoot: root, onHost: onSsh }),
-    [root, onSsh],
+    (path: string) => {
+      const at = place?.line ? { line: place.line, col: place.col } : { line: 0, col: 0 };
+      openFileViewer({ absPath: joinAbs(root, path), ...at, projectRoot: root, onHost: onSsh });
+    },
+    [root, onSsh, place],
   );
 
   const onUp = useCallback(() => {
@@ -173,7 +179,13 @@ export function useTypedPathRow({
   return {
     row:
       at || (typed?.status === "looking" && !hasMatches) ? (
-        <FilesPathRow at={at} hostName={hostName} listed={folder !== null} onOpen={() => at && open(at)} />
+        <FilesPathRow
+          at={at}
+          hostName={hostName}
+          listed={folder !== null}
+          line={place?.line}
+          onOpen={() => at && open(at)}
+        />
       ) : null,
     headline:
       typed?.status === "missing"

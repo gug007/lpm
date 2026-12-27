@@ -29,7 +29,6 @@ struct ProjectMenuHost: ViewModifier {
     @State private var showNotes = false
     @State private var showAutomations = false
     @State private var showHistory = false
-    @State private var showPrSheet = false
     @State private var reviewersFor: PrKey?
     @State private var showAutoSheet = false
     @State private var confirmingDiscard = false
@@ -56,13 +55,13 @@ struct ProjectMenuHost: ViewModifier {
         return s.files.count
     }
     private var discardPrompt: DiscardPrompt {
-        DiscardPrompt(paths: (model.git.snapshots[project.name]?.files ?? []).map(\.path))
+        DiscardPrompt(files: model.git.snapshots[project.name]?.files ?? [], project: project.label)
     }
     private var pending: Bool { model.pendingRun[project.name] != nil }
     /// One of the sheets below is up.
     private var covered: Bool {
         let git = sharedGit ?? ownGit
-        return git.branch || git.review || git.checks || showPrSheet || showAutoSheet || reviewersFor != nil
+        return git.branch || git.review || git.checks || git.createPr || showAutoSheet || reviewersFor != nil
             || showResume || showActions || showTerminalSettings || showingConfig || editingAbout
             || gauntlet.asksInputs || activeBgRun != nil || appAction != nil
     }
@@ -103,7 +102,7 @@ struct ProjectMenuHost: ViewModifier {
             .sheet(isPresented: $git.branch) {
                 GitBranchSheet(project: project).environment(model)
             }
-            .sheet(isPresented: $showPrSheet) {
+            .sheet(isPresented: $git.createPr) {
                 GitPrSheet(project: project, onSpawnedTerminal: onSpawnedTerminal).environment(model)
             }
             .sheet(isPresented: $showAutoSheet) {
@@ -141,19 +140,19 @@ struct ProjectMenuHost: ViewModifier {
             .alert(
                 model.git.opError[project.name]?.title ?? "",
                 isPresented: Binding(
-                    get: { isVisible && !git.changes && !git.checks && !showPrSheet && !showAutoSheet
+                    get: { isVisible && !git.changes && !git.checks && !git.createPr && !showAutoSheet
                         && model.git.opError[project.name] != nil },
                     set: { if !$0 { model.git.opError[project.name] = nil } }
                 )
             ) {
-                GitOpErrorButtons(git: model.git, project: project.name)
+                GitOpErrorButtons(git: model.git, project: project.name, onResolve: { git.changes = true })
             } message: {
                 Text(model.git.opError[project.name]?.message ?? "")
             }
             .gitNotice(project: project.name, isActive: isVisible && !git.changes) { step in
                 switch step {
                 case .checks: git.checks = true
-                case .createPr: showPrSheet = true
+                case .createPr: git.createPr = true
                 }
             }
             .actionRunGauntlet($gauntlet) { action, values in
@@ -202,6 +201,7 @@ struct ProjectMenuHost: ViewModifier {
                                       changedCount: changedCount,
                                       onStart: { model.startProject(project, profile: $0) },
                                       onStop: { model.confirmStop(project) },
+                                      onRestart: { model.restartProject(project) },
                                       onReviewChanges: { git.changes = true },
                                       onFiles: model.canBrowseFiles(project) ? { showFiles = true } : nil,
                                       onResumeSession: model.canResumeSessions(project) ? { showResume = true } : nil,
@@ -210,7 +210,7 @@ struct ProjectMenuHost: ViewModifier {
                                       onNotes: { showNotes = true },
                                       onAutomations: { showAutomations = true },
                                       onSwitchBranch: { git.branch = true },
-                                      onCreatePr: { showPrSheet = true },
+                                      onCreatePr: { git.createPr = true },
                                       onHistory: model.canShowHistory(project) ? { showHistory = true } : nil,
                                       onAuto: { kind in
                                           model.gitAuto.start(project.name, kind: kind)
@@ -320,6 +320,8 @@ final class ProjectGitScreens {
     var branch = false
     var checks = false
     var review = false
+    /// Writing the branch's pull request.
+    var createPr = false
     /// The pull requests waiting on your review.
     var waiting = false
     var issues = false

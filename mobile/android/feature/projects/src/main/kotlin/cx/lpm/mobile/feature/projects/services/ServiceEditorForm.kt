@@ -31,7 +31,6 @@ import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
-import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.PlainTextField
 import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
@@ -39,7 +38,6 @@ import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.ui.PlainKeyboard
 
@@ -74,12 +72,10 @@ fun ServiceForm(
             maxLines = 4
         )
     }
+    ServicePortSection(draft, state.portClaim, state.runsOn, onEdit)
     ListSection(
         header = stringResource(ProjectsR.string.service_advanced),
-        headerStyle = ListHeaderStyle.Title,
-        footer = state.runsOn?.let {
-            stringResource(ProjectsR.string.service_port_moved, it.toString())
-        }
+        headerStyle = ListHeaderStyle.Title
     ) {
         LabeledField(
             title = stringResource(ProjectsR.string.service_cwd),
@@ -88,15 +84,7 @@ fun ServiceForm(
             placeholder = "apps/api",
             style = LpmTheme.typography.callout.copy(fontFamily = FontFamily.Monospace)
         )
-        LabeledField(
-            title = stringResource(ProjectsR.string.service_port),
-            value = draft.port,
-            onValueChange = { v -> onEdit { it.copy(port = v) } },
-            placeholder = "3000",
-            keyboardType = KeyboardType.Number
-        )
     }
-    if (draft.port.trimmingWhitespace().isNotEmpty()) PortConflictSection(draft, onEdit)
     if (state.otherServices.isNotEmpty()) DependsOnSection(draft, state.otherServices, onEdit)
     if (state.restartsNow != null) RestartSection(draft, onEdit)
     EnvSection(draft, onEdit, project, secrets)
@@ -109,32 +97,6 @@ fun ServiceForm(
                 enabled = !state.saving
             )
         }
-    }
-}
-
-@Composable
-private fun PortConflictSection(
-    draft: ServiceDraft,
-    onEdit: ((ServiceDraft) -> ServiceDraft) -> Unit
-) {
-    val labels = mapOf(
-        PortConflict.Ask to stringResource(ProjectsR.string.service_port_ask),
-        PortConflict.Free to stringResource(ProjectsR.string.service_port_free),
-        PortConflict.Fail to stringResource(ProjectsR.string.service_port_fail)
-    )
-    val hint = when (draft.portConflict) {
-        PortConflict.Free -> ProjectsR.string.service_port_free_hint
-        PortConflict.Fail -> ProjectsR.string.service_port_fail_hint
-        PortConflict.Ask -> ProjectsR.string.service_port_ask_hint
-    }
-    ListSection(footer = stringResource(hint)) {
-        PickerRow(
-            title = stringResource(ProjectsR.string.service_port_busy),
-            options = PortConflict.entries,
-            selected = draft.portConflict,
-            onSelect = { v -> onEdit { it.copy(portConflict = v) } },
-            optionLabel = { labels.getValue(it) }
-        )
     }
 }
 
@@ -255,7 +217,7 @@ private fun EnvSection(
 
 /** A row's title with its value typed in at the trailing edge (`LabeledContent`). */
 @Composable
-private fun LabeledField(
+internal fun LabeledField(
     title: String,
     value: String,
     onValueChange: (String) -> Unit,

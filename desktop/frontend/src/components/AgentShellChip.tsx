@@ -1,4 +1,5 @@
 import { shellsLabel, type AgentPause } from "../agentPause";
+import { AGENT_CHIP } from "./agentChip";
 import { PauseIcon } from "./icons";
 
 /** "1 shell" — what a paused agent waits on, where a mark and a clock would
@@ -15,7 +16,7 @@ export function AgentShellChip({
   return (
     <span
       data-agent-shells={pause.shells.length}
-      className={`flex h-4 shrink-0 items-center gap-1 whitespace-nowrap rounded-[5px] bg-[color-mix(in_srgb,var(--accent-violet)_18%,transparent)] px-1.5 text-[10.5px] font-medium leading-none text-[var(--accent-violet-text)] ${className}`}
+      className={`${AGENT_CHIP} bg-[color-mix(in_srgb,var(--accent-violet)_18%,transparent)] text-[var(--accent-violet-text)] ${className}`}
     >
       {glyph && <PauseIcon />}
       {shellsLabel(pause)}

@@ -615,9 +615,10 @@ pub(crate) fn detail(
     session: Option<AgentSession>,
     agent: Option<&str>,
     item: &str,
+    room: usize,
 ) -> Result<Value, String> {
     let transcript = found(project, session, agent, NOT_THERE)?;
-    let parts = crate::agent_conversation_detail::read(&transcript, item)
+    let parts = crate::agent_conversation_detail::read(&transcript, item, room)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| NOT_THERE.to_string())?;
     Ok(json!({ "ok": true, "item": item, "parts": parts }))

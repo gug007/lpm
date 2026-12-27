@@ -1,5 +1,6 @@
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { LAYOUT_OPTIONS, NARROW_LAYOUT_OPTIONS } from "./diffSplit";
+import { WhitespaceToggle } from "./WhitespaceToggle";
 import { WrapToggle } from "./WrapToggle";
 
 interface DiffStackControlsProps {
@@ -21,6 +22,7 @@ export function DiffStackControls({ sideBySide, canSplit, onSideBySide, wordWrap
         variant="subtle"
         ariaLabel="Diff layout"
       />
+      <WhitespaceToggle />
       <WrapToggle on={wordWrap} onChange={onWordWrap} />
     </>
   );

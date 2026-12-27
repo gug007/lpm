@@ -1,5 +1,6 @@
 import type { AgentSessionRef } from "./agentSession";
 import type { TerminalMemoryRef } from "./terminalMemory";
+import { evenRunAround, evenRunAt, mapAt, nodeAt } from "./paneRuns";
 
 export type SplitDirection = "row" | "col";
 
@@ -14,10 +15,17 @@ export type SessionTitleSource = "vendor" | "manual";
 export interface TabFork {
   label: string;
   at: number;
+  /** The tab it was forked from, by its history key. */
+  tab?: string;
   /** The session it branched from. */
   from?: string;
   /** The entry of that session whose turn the fork ends with; absent for a whole fork. */
   cut?: string;
+  /** Its number among the forks of that conversation (forkNumbers.ts). Absent on
+   *  one made before forks were numbered. */
+  n?: number;
+  /** The conversation the number counts for. */
+  root?: string;
 }
 
 const FORK_SUFFIX = " · fork";
@@ -95,6 +103,8 @@ export interface TerminalInstance {
   // Set on a tab forked from another one. The fork keeps reading as one after
   // the agent's conversation title, which the fork shares, takes over the label.
   forkOf?: TabFork;
+  // The number a peer host shows on a fork, whose `forkOf` stays there.
+  hostFork?: number;
   // Absent == terminal; the other kinds render in-pane views without a PTY.
   kind?: "terminal" | "browser" | "memory" | "toolkit" | "files" | "automations" | "commands" | "todos" | "notes" | "pulls" | "pull" | "app";
   // The pull request a "pull" tab shows the changes of.
@@ -185,6 +195,7 @@ export function makeTerminal(
     peerAdopted?: boolean;
     fromHost?: boolean;
     hostCli?: string;
+    hostFork?: number;
     restoreHere?: boolean;
     forkOf?: TabFork;
   },
@@ -213,6 +224,7 @@ export function makeTerminal(
     ...(opts?.peerAdopted ? { peerAdopted: true } : {}),
     ...(opts?.fromHost ? { fromHost: true } : {}),
     ...(opts?.hostCli ? { hostCli: opts.hostCli } : {}),
+    ...(opts?.hostFork ? { hostFork: opts.hostFork } : {}),
     ...(opts?.restoreHere ? { restoreHere: true } : {}),
     ...(opts?.forkOf ? { forkOf: opts.forkOf } : {}),
   };
@@ -221,15 +233,25 @@ export function makeTerminal(
 export function terminalDisplayLabel(t: TerminalInstance): string {
   if (!followsAgentTitle(t)) return t.label;
   if (!t.sessionTitle) return t.label;
-  return t.forkOf ? `${t.sessionTitle}${FORK_SUFFIX}` : t.sessionTitle;
+  return t.forkOf ? `${t.sessionTitle}${forkSuffix(t.forkOf.n)}` : t.sessionTitle;
 }
 
 // The name a fork launches under: its source's name, marked as a fork once.
-export function forkLabel(label: string): string {
-  return `${withoutForkSuffix(label)}${FORK_SUFFIX}`;
+export function forkLabel(label: string, n?: number): string {
+  return `${withoutForkSuffix(label)}${forkSuffix(n)}`;
 }
 
-function withoutForkSuffix(label: string): string {
+function forkSuffix(n = 1): string {
+  return n > 1 ? `${FORK_SUFFIX} ${n}` : FORK_SUFFIX;
+}
+
+// What renaming a tab starts from. A fork's mark stays whatever it is called.
+export function tabNameToEdit(t: TerminalInstance): string {
+  return t.forkOf ? withoutForkSuffix(terminalDisplayLabel(t)) : terminalDisplayLabel(t);
+}
+
+// The name on its own, for where the fork's mark stands in front of it.
+export function withoutForkSuffix(label: string): string {
   const at = label.lastIndexOf(FORK_SUFFIX);
   return at >= 0 && /^( \d+)?$/.test(label.slice(at + FORK_SUFFIX.length)) ? label.slice(0, at) : label;
 }
@@ -261,7 +283,7 @@ export function applyManualTerminalRename(
   // there would silently opt it out of every later title with no way back.
   // undefined emoji => caller isn't editing it; "" clears it.
   const emojiPatch = emoji !== undefined ? { emoji: emoji || undefined } : {};
-  if (label === terminalDisplayLabel(terminal)) {
+  if (label === terminalDisplayLabel(terminal) || label === tabNameToEdit(terminal)) {
     return { ...terminal, ...emojiPatch };
   }
   return {
@@ -453,40 +475,43 @@ export function replacePane(node: PaneNode, paneId: string, replacement: PaneNod
 /**
  * Remove a pane from the tree. Returns the new root, or null if the removed
  * pane was the only one. When removing one side of a split, the sibling
- * takes the split's place (the split node is collapsed).
+ * takes the split's place (the split node is collapsed). The panes left of an
+ * even row or column stay even.
  */
 export function removePane(node: PaneNode, paneId: string): PaneNode | null {
+  const next = dropPane(node, paneId);
+  const path = panePath(node, paneId);
+  const parent = path?.length ? nodeAt(node, path.slice(0, -1)) : null;
+  if (!next || parent?.kind !== "split") return next;
+  const run = evenRunAround(node, path, parent.direction);
+  return run ? evenRunAt(next, run, parent.direction) : next;
+}
+
+function dropPane(node: PaneNode, paneId: string): PaneNode | null {
   if (node.kind === "leaf") return node.id === paneId ? null : node;
   if (node.a.kind === "leaf" && node.a.id === paneId) return node.b;
   if (node.b.kind === "leaf" && node.b.id === paneId) return node.a;
-  const a = removePane(node.a, paneId);
+  const a = dropPane(node.a, paneId);
   if (a === null) return node.b;
-  const b = removePane(node.b, paneId);
+  const b = dropPane(node.b, paneId);
   if (b === null) return node.a;
   if (a === node.a && b === node.b) return node;
   return { ...node, a, b };
 }
 
 export function setRatioAtPath(node: PaneNode, path: number[], ratio: number): PaneNode {
-  if (path.length === 0) {
-    if (node.kind !== "split") return node;
+  return mapAt(node, path, (at) => {
+    if (at.kind !== "split") return at;
     const clamped = Math.max(0.05, Math.min(0.95, ratio));
-    return clamped === node.ratio ? node : { ...node, ratio: clamped };
-  }
-  if (node.kind !== "split") return node;
-  const [head, ...rest] = path;
-  if (head === 0) {
-    const a = setRatioAtPath(node.a, rest, ratio);
-    return a === node.a ? node : { ...node, a };
-  }
-  const b = setRatioAtPath(node.b, rest, ratio);
-  return b === node.b ? node : { ...node, b };
+    return clamped === at.ratio ? at : { ...at, ratio: clamped };
+  });
 }
 
 /**
  * Split a pane: the original pane becomes child `a`, a new pane (with the
  * given terminal list) becomes child `b`, or `a` with `before`. Returns the
- * new root tree.
+ * new root tree. A row or column whose dividers were never dragged takes the
+ * new pane in evenly; otherwise only the split pane gives up half its space.
  */
 export function splitAtPane(
   node: PaneNode,
@@ -497,13 +522,15 @@ export function splitAtPane(
 ): PaneNode {
   const existing = findPane(node, paneId);
   if (!existing) return node;
-  return replacePane(node, paneId, {
+  const run = evenRunAround(node, panePath(node, paneId), direction);
+  const next = replacePane(node, paneId, {
     kind: "split",
     direction,
     ratio: 0.5,
     a: before ? newPane : existing,
     b: before ? existing : newPane,
   });
+  return run ? evenRunAt(next, run, direction) : next;
 }
 
 /**
@@ -515,9 +542,19 @@ export function isTabPinned(pane: PaneLeaf, idx: number): boolean {
   return pane.tabs[idx]?.pinned === true;
 }
 
-// What closing the tabs around `keptId` takes along.
-export function otherClosableTabs(tabs: readonly TerminalInstance[], keptId: string): TerminalInstance[] {
-  return tabs.filter((t) => t.id !== keptId && t.pinned !== true);
+// Which tabs around one go with it closing: every other, or those to its right.
+export type CloseReach = "others" | "right";
+
+// What closing the tabs around `keptId` takes along. Every unpinned tab sits to
+// the right of a pinned one.
+export function otherClosableTabs(
+  tabs: readonly TerminalInstance[],
+  keptId: string,
+  reach: CloseReach = "others",
+): TerminalInstance[] {
+  const at = tabs.findIndex((t) => t.id === keptId);
+  const from = reach === "right" && at >= 0 && !tabs[at].pinned ? at : 0;
+  return tabs.filter((t, i) => i >= from && t.id !== keptId && t.pinned !== true);
 }
 
 // A phone lists the project's terminals, not one pane's, so its "Close Other
@@ -540,13 +577,14 @@ export type PaneHeaderItem =
   | { kind: "tab"; idx: number };
 
 // The header entries in the left-to-right order PaneView renders them: the
-// "All" aggregate (only with more than one service), then each service, then
-// each tab.
+// pinned tabs, the "All" aggregate (only with more than one service), each
+// service, then every other tab.
 export function paneHeaderItems(pane: PaneLeaf, serviceNames: string[]): PaneHeaderItem[] {
   const items: PaneHeaderItem[] = [];
+  pane.tabs.forEach((t, idx) => t.pinned && items.push({ kind: "tab", idx }));
   if (serviceNames.length > 1) items.push({ kind: "service", name: ALL_SERVICES });
   for (const name of serviceNames) items.push({ kind: "service", name });
-  pane.tabs.forEach((_, idx) => items.push({ kind: "tab", idx }));
+  pane.tabs.forEach((t, idx) => t.pinned || items.push({ kind: "tab", idx }));
   return items;
 }
 

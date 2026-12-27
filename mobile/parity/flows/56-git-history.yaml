@@ -42,6 +42,28 @@ tags: [demo, git]
     timeout: 5000
 - assertVisible: "CI passed"
 - takeScreenshot: 1-history
+# Looking for a commit: the words of its message, in any order.
+- tapOn: "Search commits"
+- inputText: "badge cart"
+- extendedWaitUntil:
+    visible: "2 commits"
+    timeout: 10000
+- assertVisible: ".*Fix cart badge count.*"
+- assertNotVisible: ".*Add payment intent API.*"
+- takeScreenshot: 1b-search
+- eraseText
+- extendedWaitUntil:
+    visible: ".*Add payment intent API.*"
+    timeout: 10000
+# On iOS hiding it taps the screen, and with that the commit under the finger.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - hideKeyboard:
+          optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
 # A commit: its message, who wrote it and the files it changed.
 - tapOn: ".*Two-step checkout flow.*"
 - extendedWaitUntil:

@@ -121,6 +121,7 @@ private fun DemoServer.registerTerminalLifecycleHandlers() {
     register("pinTerminal") { o ->
         val id = o.string("id") ?: return@register
         updateTerminal(id) { it.pinned = !it.pinned }
+        putPinnedFirst()
         push(mapOf("t" to "pinTerminal", "ok" to true))
     }
     register("reorderTerminals") { o ->
@@ -129,7 +130,13 @@ private fun DemoServer.registerTerminalLifecycleHandlers() {
         world.terminals[project]?.sortBy { t ->
             order.indexOf(t.id).takeIf { it >= 0 } ?: Int.MAX_VALUE
         }
+        putPinnedFirst()
     }
+}
+
+/** Pinned tabs stand together at the front, as on the desktop. */
+private fun DemoServer.putPinnedFirst() {
+    world.terminals.values.forEach { tabs -> tabs.sortBy { !it.pinned } }
 }
 
 /**

@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   DRAFT_PATH,
   folderFor,
-  nameTarget,
   namesIn,
   renamedPath,
   withDraftRow,
@@ -78,12 +77,6 @@ describe("namesIn", () => {
 });
 
 describe("renames", () => {
-  it("names the new entry beside the old one, or in the folder it is made in", () => {
-    expect(nameTarget({ kind: "rename", path: "src/a.ts", isDir: false }, "b.ts")).toBe("src/b.ts");
-    expect(nameTarget({ kind: "create", dir: "src", isDir: true }, "lib2")).toBe("src/lib2");
-    expect(nameTarget({ kind: "create", dir: "", isDir: false }, "x.md")).toBe("x.md");
-  });
-
   it("follows a path through its folder's rename", () => {
     expect(renamedPath("src/a.ts", "src", "app")).toBe("app/a.ts");
     expect(renamedPath("src/a.ts", "src/a.ts", "src/b.ts")).toBe("src/b.ts");

@@ -91,14 +91,23 @@ sealed interface WireComposer {
         if (draft != null) put("draft", draft)
     }
 
-    fun historyToggleFavorite(id: String): String = frame("historyToggleFavorite") { put("id", id) }
-
-    fun historySetFolder(id: String, folder: String?): String = frame("historySetFolder") {
+    /** [scope] says which sends of the prompt it's for: "project", or "all" of them. */
+    fun historyToggleFavorite(id: String, scope: String): String = frame("historyToggleFavorite") {
         put("id", id)
-        putNonEmpty("folder", folder)
+        put("scope", scope)
     }
 
-    fun historyDelete(id: String): String = frame("historyDelete") { put("id", id) }
+    fun historySetFolder(id: String, folder: String?, scope: String): String =
+        frame("historySetFolder") {
+            put("id", id)
+            put("scope", scope)
+            putNonEmpty("folder", folder)
+        }
+
+    fun historyDelete(id: String, scope: String): String = frame("historyDelete") {
+        put("id", id)
+        put("scope", scope)
+    }
 
     /** Undo of a delete: [message] is its answer's `deleted`, unchanged. */
     fun historyRestore(message: JsonObject): String = frame("historyRestore") {
@@ -108,6 +117,11 @@ sealed interface WireComposer {
     fun historyFolders(): String = frame("historyFolders")
 
     fun historyCreateFolder(name: String): String = frame("historyCreateFolder") {
+        put("name", name)
+    }
+
+    fun historyRenameFolder(id: String, name: String): String = frame("historyRenameFolder") {
+        put("id", id)
         put("name", name)
     }
 

@@ -88,4 +88,30 @@ class ConversationPinnedPromptTest {
         )
         assertEquals("> Only a quote", PinnedPrompt.said("> Only a quote"))
     }
+
+    @Test
+    fun `leaves out the marks of a prompt's pictures`() {
+        assertEquals("Match this", PinnedPrompt.said("[Image #1] Match\n[Image #2] this"))
+        assertEquals("Image", PinnedPrompt.said("[Image #1]"))
+    }
+
+    @Test
+    fun `lists every prompt, and those that hold every word asked for`() {
+        fun words(id: String, text: String) =
+            ConversationRow.Entry(ConversationItem(id, Kind.Prompt(text, 0), at = 5))
+        val rows = listOf(
+            words("a", "Test the Queue"),
+            reply("r1"),
+            words("b", "Rename the queue"),
+            words("c", "Add a test")
+        )
+        val all = ConversationPromptLine.all(rows)
+        assertEquals(listOf("a", "b", "c"), all.map { it.row })
+        assertEquals(5L, all[0].at)
+        fun having(query: String) = ConversationPromptLine.having(query, all).map { it.row }
+        assertEquals(listOf("a"), having("queue  test"))
+        assertEquals(listOf("a", "b"), having("QUEUE"))
+        assertEquals(listOf("a", "b", "c"), having(" "))
+        assertEquals(emptyList<String>(), having("billing"))
+    }
 }

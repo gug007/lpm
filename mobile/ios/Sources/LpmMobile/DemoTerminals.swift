@@ -116,6 +116,7 @@ extension DemoServer {
         register("pinTerminal") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }
             self.updateTerminal(id) { $0.pinned.toggle() }
+            self.putPinnedFirst()
             self.push(["t": "pinTerminal", "ok": true])
         }
         register("reorderTerminals") { [weak self] o in
@@ -124,6 +125,7 @@ extension DemoServer {
             if var list = self.world.terminals[project] {
                 list.sort { a, b in (order.firstIndex(of: a.id) ?? .max) < (order.firstIndex(of: b.id) ?? .max) }
                 self.world.terminals[project] = list
+                self.putPinnedFirst()
             }
         }
 
@@ -664,7 +666,7 @@ extension DemoServer {
         handleClaudeInput(id, text.replacingOccurrences(of: "\n", with: " ") + "\r")
     }
 
-    private func queueClaudeInput(_ id: String, _ d: String) {
+    func queueClaudeInput(_ id: String, _ d: String) {
         guard let term = demoTerminal(id) else { return }
         if d == "\u{1B}", demoBusy(id) { return demoStopTurn(id) }
         var queued = term.queuedInput
@@ -689,7 +691,7 @@ extension DemoServer {
         updateTerminal(id) { $0.queuedInput = queued; $0.queuedSubmit = submit }
     }
 
-    private func flushQueuedClaude(_ id: String) {
+    func flushQueuedClaude(_ id: String) {
         guard let term = demoTerminal(id) else { return }
         guard !term.queuedInput.isEmpty || term.queuedSubmit else { return deliverQueued(id) }
         let queued = term.queuedInput
@@ -719,7 +721,7 @@ extension DemoServer {
     /// what it `said` in place of its next ack, then the `form` of questions it
     /// waits on, if any. A form on screen goes, as Claude moves on.
     func claudeRespond(_ id: String, prompt: String = "", said custom: String? = nil, asking form: DemoAskForm? = nil) {
-        guard let term = demoTerminal(id) else { return }
+        guard let term = demoTerminal(id), !demoAsksApproval(id, prompt) else { return }
         let project = term.project
         let said = custom ?? Self.videoReply(prompt) ?? claudeAcks[term.ackCount % claudeAcks.count]
         let ack = drawnAck(said)
@@ -971,6 +973,11 @@ extension DemoServer {
         var n = (world.terminals[project]?.count ?? 0) + 1
         while demoTerminal("demo-\(project)-\(n)") != nil { n += 1 }
         return (n, "demo-\(project)-\(n)")
+    }
+
+    /// Pinned tabs stand together at the front, as on the desktop.
+    private func putPinnedFirst() {
+        world.terminals = world.terminals.mapValues { list in list.filter(\.pinned) + list.filter { !$0.pinned } }
     }
 
     func updateTerminal(_ id: String, _ mutate: (inout DemoWorld.Terminal) -> Void) {

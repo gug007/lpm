@@ -6,7 +6,7 @@ import { toast } from "./notifications/toast";
 import { useAppStore } from "./store/app";
 import { seedLaunchpad } from "./store/launchpadSeed";
 import { useTerminalTargets, type TerminalTargetInfo } from "./store/terminalTargets";
-import { GLOBAL_TERMINALS_KEY } from "./terminals";
+import { collectPersistedTabs, getProjectTerminals, GLOBAL_TERMINALS_KEY } from "./terminals";
 
 // What an `lpm://` link asks for, as openlink.rs parses it.
 export interface OpenLink {
@@ -67,6 +67,17 @@ export function showTab(
     finish();
     onMissing?.();
   }, TAB_WAIT_MS);
+}
+
+/** Whether a tab is still there to show: open now, or among those its project
+ *  brings back when it opens, the ones open on a connected computer included. */
+export function useTabStays(projectName: string, historyKey: string): boolean {
+  const live = useTerminalTargets((s) => s.byProject[projectName]?.some((tab) => tab.historyKey === historyKey));
+  const project = useAppStore((s) => s.projects.find((p) => p.name === projectName));
+  if (!historyKey || !(project || projectName === GLOBAL_TERMINALS_KEY)) return false;
+  if (live !== undefined) return live;
+  if (project?.tabs?.some((tab) => tab.key === historyKey)) return true;
+  return collectPersistedTabs(getProjectTerminals(projectName).panes).some((tab) => tab.historyKey === historyKey);
 }
 
 export function openTab(projectName: string, label: string, historyKey: string): void {

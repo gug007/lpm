@@ -14,12 +14,16 @@ import { useAILimit } from "../hooks/useAILimit";
 import type { AIRetry } from "../aiLimit";
 import { AILimitStrip } from "./AILimitStrip";
 import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
+import { useOpenIssues } from "../hooks/useOpenIssues";
+import type { OpenIssue } from "../issues";
 import { useBranchSearch } from "../hooks/useBranchSearch";
 import { isCanceledError, useAIGeneration } from "../hooks/useAIGeneration";
 import { newBranchNameSchema } from "../forms/schemas";
 import { branchSlug, existingBranch, uncommittedNote, upstreamNote } from "../newBranchHints";
 import { branchKey } from "./branchUtils";
+import { BranchIssuePick } from "./BranchIssuePick";
 import { BranchPicker } from "./BranchPicker";
+import { IssueList } from "./IssueList";
 import { InstructionsChip } from "./InstructionsChip";
 import { NewBranchNameHint } from "./NewBranchNameHint";
 
@@ -33,8 +37,9 @@ interface CreateBranchModalProps {
   // Prefills the name, e.g. with what was typed into the branch search.
   initialName?: string;
   onClose: () => void;
-  // `from` is the branch to start at; undefined starts at HEAD.
-  onCreate: (name: string, from?: string) => Promise<void> | void;
+  // `from` is the branch to start at; undefined starts at HEAD. Its pull request
+  // closes `issue`.
+  onCreate: (name: string, from?: string, issue?: number) => Promise<void> | void;
   onSwitch: (branch: main.Branch) => void;
 }
 
@@ -63,6 +68,10 @@ export function CreateBranchModal({
   // The branch to start from; null is the current checkout.
   const [from, setFrom] = useState<main.Branch | null>(null);
 
+  const { issues } = useOpenIssues(projectPath, open);
+  const [issue, setIssue] = useState<OpenIssue | null>(null);
+  const [listing, setListing] = useState(false);
+
   const {
     register,
     handleSubmit,
@@ -82,6 +91,8 @@ export function CreateBranchModal({
     if (!open) return;
     reset({ name: "" });
     setFrom(null);
+    setIssue(null);
+    setListing(false);
     limit.begin();
     const initial = branchSlug(initialNameRef.current);
     if (initial) setValue("name", initial, { shouldValidate: true, shouldDirty: true });
@@ -128,8 +139,21 @@ export function CreateBranchModal({
   const onSubmit = handleSubmit(async (values) => {
     const cleaned = branchSlug(values.name);
     if (!cleaned || existing) return;
-    await onCreate(cleaned, from ? branchKey(from) : undefined);
+    await onCreate(cleaned, from ? branchKey(from) : undefined, issue?.number);
   });
+
+  const pickIssue = (picked: OpenIssue) => {
+    setListing(false);
+    setIssue(picked);
+    setValue("name", picked.branch, { shouldValidate: true, shouldDirty: true });
+    setFocus("name");
+  };
+
+  const clearIssue = () => {
+    setIssue(null);
+    if (issue && watch("name") === issue.branch) setValue("name", "", { shouldValidate: true });
+    setFocus("name");
+  };
 
   const pickFrom = (b: main.Branch) => setFrom(isCurrentCheckout(b) ? null : b);
 
@@ -190,9 +214,33 @@ export function CreateBranchModal({
         </div>
 
         <div className="mt-4">
-          <label className="mb-2 block text-xs font-medium text-[var(--text-secondary)]">
-            Branch name
-          </label>
+          <div className="mb-2 flex min-h-7 items-center justify-between gap-3">
+            <label htmlFor="new-branch-name" className="shrink-0 text-xs font-medium text-[var(--text-secondary)]">
+              Branch name
+            </label>
+            {(issue || (issues && issues.length > 0)) && (
+              <BranchIssuePick
+                issue={issue}
+                listing={listing}
+                disabled={busy || generating}
+                onList={() => setListing(!listing)}
+                onClear={clearIssue}
+              />
+            )}
+          </div>
+          {listing && issues && (
+            <div className="mb-2 overflow-hidden rounded-lg border border-[var(--border)] [&>*]:border-t-0">
+              <IssueList
+                root={projectPath}
+                loaded={issues}
+                onPick={pickIssue}
+                onClose={() => {
+                  setListing(false);
+                  setFocus("name");
+                }}
+              />
+            </div>
+          )}
           <div
             className={`relative rounded-lg transition-all ${
               generating
@@ -202,6 +250,7 @@ export function CreateBranchModal({
           >
             <div className="flex flex-col rounded-[calc(0.5rem-1px)] bg-[var(--bg-secondary)]">
               <input
+                id="new-branch-name"
                 placeholder="new-branch"
                 disabled={busy || generating}
                 autoComplete="off"
@@ -261,6 +310,9 @@ export function CreateBranchModal({
             current={onCurrent}
             onSwitch={() => existing && onSwitch(existing)}
           />
+          {issue && (
+            <p className="mt-1 text-[11px] text-[var(--text-muted)]">Its pull request closes #{issue.number}.</p>
+          )}
           {carried && <p className="mt-1 text-[11px] text-[var(--text-muted)]">{carried}</p>}
         </div>
 

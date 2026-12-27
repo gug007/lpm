@@ -40,6 +40,7 @@ import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.HistoryItem
 import cx.lpm.mobile.feature.terminal.R
+import cx.lpm.mobile.feature.terminal.conversation.rememberCopy
 
 /** What a history row's tap, send arrow and long-press menu do. */
 internal class HistoryRowActions(
@@ -128,7 +129,12 @@ private fun HistoryRowText(
                         .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             }
-            val source = listOfNotNull(item.machineName, project)
+            val sends = if (item.sends > 1) {
+                stringResource(R.string.history_sends, item.sends.toString())
+            } else {
+                null
+            }
+            val source = listOfNotNull(item.machineName, project, sends)
                 .filter { it.isNotEmpty() }
             if (source.isNotEmpty()) {
                 Text(
@@ -186,6 +192,7 @@ private fun HistoryRowMenu(
     expanded: Boolean,
     onDismiss: () -> Unit
 ) {
+    val copy = rememberCopy()
     ContextMenu(expanded = expanded, onDismissRequest = onDismiss) {
         ContextMenuItem(
             title = stringResource(R.string.history_send_now),
@@ -196,6 +203,11 @@ private fun HistoryRowMenu(
             title = stringResource(R.string.history_load),
             icon = painterResource(DesignR.drawable.ic_edit_square),
             onClick = { actions.onLoad(item) }
+        )
+        ContextMenuItem(
+            title = stringResource(R.string.history_copy),
+            icon = painterResource(DesignR.drawable.ic_content_copy),
+            onClick = { copy(item.displayText()) }
         )
         ContextMenuItem(
             title = stringResource(

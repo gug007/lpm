@@ -1,13 +1,22 @@
-import { busyPlaceState, quitTitle } from "../busyPlaceState";
+import { busyAgentsText, quitPlaceState, quitTitle } from "../busyPlaceState";
+import type { AskingAgent } from "../quitAsking";
+import type { LongCommand } from "../quitCommands";
+import { quitText } from "../quitText";
 import { busyTotal, type BusyAgentPlace } from "../updateBusyAgents";
+import { AnswerAgentButton } from "./AnswerAgentButton";
 import { BusyAgentPlaceList } from "./BusyAgentPlaceList";
+import { LongCommandRow } from "./LongCommandRow";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 
 interface QuitBusyAgentsDialogProps {
   places: BusyAgentPlace[] | null;
+  /** The agents of those places that wait for an answer. */
+  questions: AskingAgent[];
+  commands: LongCommand[];
   /** Their terminals can keep running with lpm closed, which quitting now does. */
   canKeep: boolean;
   onCancel: () => void;
+  onAnswer: (agent: AskingAgent) => void;
   onQuitNow: () => void;
   onQuitWhenDone: () => void;
   onStopEverything: () => void;
@@ -15,18 +24,23 @@ interface QuitBusyAgentsDialogProps {
 
 export function QuitBusyAgentsDialog({
   places,
+  questions,
+  commands,
   canKeep,
   onCancel,
+  onAnswer,
   onQuitNow,
   onQuitWhenDone,
   onStopEverything,
 }: QuitBusyAgentsDialogProps) {
-  const total = places ? busyTotal(places) : 0;
-  const one = total === 1;
+  const one = (places ? busyTotal(places) : 0) + commands.length === 1;
+  const agentsOnly = commands.length === 0;
+  const now = Date.now();
+  const questionIn = (place: BusyAgentPlace) => questions.find((agent) => agent.project === place.key);
   return (
     <ConfirmDialog
       open={places !== null}
-      title={quitTitle(total)}
+      title={quitTitle(places ?? [], commands)}
       widthClassName="w-[484px] max-w-[calc(100vw-32px)]"
       secondaryLabel="Stop all and quit"
       secondaryVariant="destructive"
@@ -34,12 +48,19 @@ export function QuitBusyAgentsDialog({
       confirmLabel={canKeep ? `Quit, keep ${one ? "it" : "them"} running` : "Quit when done"}
       body={
         <>
-          {canKeep
-            ? `${one ? "It can keep" : "They can keep"} working with lpm closed, and ${
-                one ? "its tab picks" : "their tabs pick"
-              } up where ${one ? "it is" : "they are"} when you open lpm again:`
-            : `Quitting now ends ${one ? "it" : "them"} mid-task:`}
-          <BusyAgentPlaceList places={places} detail={busyPlaceState} />
+          {quitText(places ?? [], commands, canKeep)}
+          <BusyAgentPlaceList
+            places={places}
+            detail={(place) => (agentsOnly ? quitPlaceState(place, questionIn(place), now) : busyAgentsText(place))}
+            action={(place) => {
+              const agent = questionIn(place);
+              return agent && <AnswerAgentButton agent={agent} onAnswer={onAnswer} />;
+            }}
+          >
+            {commands.map((command) => (
+              <LongCommandRow key={command.id} command={command} />
+            ))}
+          </BusyAgentPlaceList>
         </>
       }
       onCancel={onCancel}

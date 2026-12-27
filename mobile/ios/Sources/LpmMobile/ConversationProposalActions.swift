@@ -4,7 +4,11 @@ import SwiftUI
 struct ConversationProposalActions: View {
     let plan: String
     let state: ConversationProposal.State
+    let source: AnswerSource
+    @Environment(AppModel.self) private var model
     @State private var document = false
+    /// The answer picked in the document goes on in the message box.
+    @State private var writing = false
 
     var body: some View {
         HStack(spacing: 6) {
@@ -15,6 +19,17 @@ struct ConversationProposalActions: View {
         }
         .buttonStyle(.borderless)
         .tint(.secondary)
-        .sheet(isPresented: $document) { ConversationProposalSheet(plan: plan, state: state) }
+        .sheet(isPresented: $document, onDismiss: focus) {
+            ConversationProposalSheet(plan: plan, state: state, source: source) {
+                writing = $0
+                document = false
+            }
+        }
+    }
+
+    private func focus() {
+        guard writing else { return }
+        writing = false
+        model.focusComposer(source)
     }
 }

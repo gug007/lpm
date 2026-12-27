@@ -76,6 +76,7 @@ export const gitCommands: CommandMap = {
     };
   },
   git_default_branch: () => "main",
+  git_host_info: () => ({ kind: "github", host: "github.com", cliFound: true }),
   copy_only_here: ({ cwd }) => {
     const p = repo(cwd);
     if (!p?.parentName) return null;
@@ -132,12 +133,19 @@ export const gitCommands: CommandMap = {
     gitChanged(p);
     return null;
   },
-  create_branch: ({ cwd, name }) => {
+  branch_loss: ({ cwd, name }) => {
+    const branch = repo(cwd)?.git.branches.find((b) => b.name === name && !b.remote);
+    const only = branch?.onlyHere;
+    if (!branch || !only) return { count: 0, newestSubject: "", newestDate: 0, alsoOn: "main" };
+    const newestDate = Math.floor((now() - branch.ageMs) / 1000);
+    return { count: only.count, newestSubject: only.newest, newestDate, alsoOn: "" };
+  },
+  create_branch: ({ cwd, name, issue }) => {
     const p = repo(cwd);
     if (!p) return null;
     const branch = String(name);
     p.git.branches.unshift({ name: branch, ageMs: 0 });
-    p.git = { ...p.git, branch, upstream: false, ahead: 0, behind: 0, pr: undefined };
+    p.git = { ...p.git, branch, upstream: false, ahead: 0, behind: 0, pr: undefined, issue: issue as number | undefined };
     gitChanged(p);
     return null;
   },

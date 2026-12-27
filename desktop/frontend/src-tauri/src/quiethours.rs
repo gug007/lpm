@@ -70,15 +70,21 @@ pub fn start(app: &AppHandle) {
     recheck();
 }
 
-/// Holds a banner if it is quiet. `standing` is the agent status it reports.
-/// False when it should show now.
-pub fn keep_banner(title: &str, body: &str, standing: Option<Standing>) -> bool {
+/// Holds a banner if it is quiet. `standing` is the agent status it reports,
+/// and `project` that agent's. False when it should show now.
+pub fn keep_banner(
+    title: &str,
+    body: &str,
+    standing: Option<Standing>,
+    project: Option<&str>,
+) -> bool {
     keep(Held {
         news: News::Banner {
             title: title.to_string(),
             body: body.to_string(),
         },
         standing,
+        project: project.map(str::to_string),
     })
 }
 
@@ -90,6 +96,7 @@ pub fn keep_sound(spec: &str, event: &str, standing: Option<Standing>) -> bool {
             event: event.to_string(),
         },
         standing,
+        project: None,
     })
 }
 
@@ -158,6 +165,7 @@ fn tell(app: &AppHandle, release: Release) {
         title,
         lines,
         standing,
+        mut items,
     }) = release.banner
     else {
         return;
@@ -166,7 +174,14 @@ fn tell(app: &AppHandle, release: Release) {
         .get_window("main")
         .is_some_and(|w| w.is_visible().unwrap_or(false) && w.is_focused().unwrap_or(false));
     if in_front {
-        let _ = app.emit(OVER_EVENT, json!({ "title": title, "lines": lines }));
+        let store = app.state::<Arc<crate::status::StatusStore>>();
+        for item in items.iter_mut().filter(|item| !item.elsewhere) {
+            item.pane = item.pane.as_deref().map(|pane| store.current_pane(pane));
+        }
+        let _ = app.emit(
+            OVER_EVENT,
+            json!({ "title": title, "lines": lines, "items": items }),
+        );
         return;
     }
     let banner = Banner {

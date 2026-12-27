@@ -60,6 +60,28 @@ pub struct Held {
     pub news: News,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub standing: Option<Standing>,
+    /// The project of an agent's banner, as this computer names it. It outlives
+    /// `standing`, which a restart ends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+}
+
+/// One held banner as the main window lists it.
+#[derive(Serialize, Clone, PartialEq, Debug)]
+pub struct Item {
+    pub title: String,
+    pub text: String,
+    /// Absent on news that isn't an agent's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    /// The agent's tab; absent once it can't be told from another's.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pane: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub value: Option<String>,
+    /// The tab is on a paired computer, with an id of its own there.
+    #[serde(skip)]
+    pub elsewhere: bool,
 }
 
 impl Held {
@@ -121,6 +143,9 @@ pub struct Summary {
     /// The status a banner on its own reports, so it is taken back like any
     /// other once that is over.
     pub standing: Option<Standing>,
+    /// Every banner on its own, those that need you first, then those that
+    /// failed, then the rest, the latest first in each.
+    pub items: Vec<Item>,
 }
 
 /// Puts what was held into one release, leaving out agent news `over` says has
@@ -135,7 +160,13 @@ pub fn release(held: Vec<Held>, over: impl Fn(&Standing) -> bool) -> Release {
         }
         let needs_you = item.needs_you();
         match item.news {
-            News::Banner { title, body } => banners.push((needs_you, title, body, item.standing)),
+            News::Banner { title, body } => banners.push(HeldBanner {
+                needs_you,
+                title,
+                body,
+                standing: item.standing,
+                project: item.project,
+            }),
             News::Sound { spec, event } => {
                 if sound
                     .as_ref()
@@ -146,28 +177,62 @@ pub fn release(held: Vec<Held>, over: impl Fn(&Standing) -> bool) -> Release {
             }
         }
     }
-    banners.sort_by_key(|(needs_you, ..)| !needs_you);
+    banners.sort_by_key(|banner| !banner.needs_you);
     Release {
         banner: summary(banners),
         sound,
     }
 }
 
-type Banner = (bool, String, String, Option<Standing>);
+struct HeldBanner {
+    needs_you: bool,
+    title: String,
+    body: String,
+    standing: Option<Standing>,
+    project: Option<String>,
+}
 
-fn summary(mut banners: Vec<Banner>) -> Option<Summary> {
+impl HeldBanner {
+    fn item(&self) -> Item {
+        let standing = self.standing.as_ref();
+        Item {
+            title: self.title.clone(),
+            text: happened(&self.body)
+                .map(|line| line.trim_end_matches('.').to_string())
+                .unwrap_or_default(),
+            project: self.project.clone(),
+            pane: standing.map(|s| s.pane.clone()),
+            value: standing.map(|s| s.value.clone()),
+            elsewhere: standing.is_some_and(|s| s.elsewhere),
+        }
+    }
+}
+
+/// What a banner says happened: its body's first line.
+fn happened(body: &str) -> Option<&str> {
+    body.lines().map(str::trim).find(|line| !line.is_empty())
+}
+
+fn summary(mut banners: Vec<HeldBanner>) -> Option<Summary> {
+    let mut items: Vec<Item> = banners.iter().map(HeldBanner::item).collect();
+    items.sort_by_key(|item| match item.value.as_deref() {
+        Some(crate::status::STATUS_WAITING) => 0,
+        Some(crate::status::STATUS_ERROR) => 1,
+        _ => 2,
+    });
     if banners.len() < 2 {
-        let (_, title, body, standing) = banners.pop()?;
+        let banner = banners.pop()?;
         return Some(Summary {
-            title,
-            lines: body.lines().map(str::to_string).collect(),
-            standing,
+            title: banner.title,
+            lines: banner.body.lines().map(str::to_string).collect(),
+            standing: banner.standing,
+            items,
         });
     }
     let mut lines: Vec<String> = banners
         .iter()
         .take(NAMED)
-        .map(|(_, title, body, _)| named(title, body))
+        .map(|banner| named(&banner.title, &banner.body))
         .collect();
     if banners.len() > NAMED {
         lines.push(format!("and {} more", banners.len() - NAMED));
@@ -176,11 +241,12 @@ fn summary(mut banners: Vec<Banner>) -> Option<Summary> {
         title: format!("{} notifications from quiet hours", banners.len()),
         lines,
         standing: None,
+        items,
     })
 }
 
 fn named(title: &str, body: &str) -> String {
-    let line = match body.lines().map(str::trim).find(|l| !l.is_empty()) {
+    let line = match happened(body) {
         Some(line) => format!("{title}: {line}"),
         None => title.to_string(),
     };

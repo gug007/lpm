@@ -14,6 +14,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.actions.zone
 import org.junit.Assert.assertEquals
@@ -85,5 +86,17 @@ class ActionFormTest {
         compose.onNodeWithText(
             "In the Checks zone of the top bar."
         ).performScrollTo().assertExists()
+    }
+
+    @Test
+    fun aMenuItemLeftWithoutACommandSaysSo() {
+        val note = "Say what Staging runs, or remove it"
+        show(ActionDraft(name = "deploy", kind = ActionKind.Menu, children = listOf(ChildDraft())))
+        compose.onNodeWithText("Label").performScrollTo().performTextInput("Staging")
+        compose.onNodeWithText(note).assertDoesNotExist()
+        compose.onNodeWithText("Emoji (optional)").performScrollTo().performClick()
+        compose.onNodeWithText(note).assertExists()
+        compose.onNodeWithText("Command").performScrollTo().performTextInput("./deploy")
+        compose.onNodeWithText(note).assertDoesNotExist()
     }
 }

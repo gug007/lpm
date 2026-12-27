@@ -60,9 +60,7 @@ extension DemoServer {
                     return ["t": "gitPush", "project": project, "ok": false,
                             "error": "Not a git repository."]
                 }
-                repo.ahead = 0
-                repo.hasUpstream = true
-                repo.aheadByBranch[repo.branch] = 0
+                repo.markPushed()
                 self.world.git[project] = repo
                 return ["t": "gitPush", "project": project, "ok": true]
             }
@@ -147,6 +145,7 @@ extension DemoServer {
                 repo.ahead = 0
                 repo.behind = 0
                 repo.hasUpstream = false
+                if let issue = o["issue"] as? Int { repo.issueByBranch[trimmed] = issue }
                 self.world.git[project] = repo
                 self.pushGitChanged(project)
                 return ["t": "gitCreateBranch", "project": project, "ok": true]
@@ -187,9 +186,7 @@ extension DemoServer {
                     return ["t": "gitCreatePr", "project": project, "ok": false,
                             "error": "Not a git repository."]
                 }
-                repo.ahead = 0
-                repo.hasUpstream = true
-                repo.aheadByBranch[repo.branch] = 0
+                repo.markPushed()
                 self.world.git[project] = repo
                 let title = (o["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? self.demoPrDraft(repo).title
                 return ["t": "gitCreatePr", "project": project, "ok": true,

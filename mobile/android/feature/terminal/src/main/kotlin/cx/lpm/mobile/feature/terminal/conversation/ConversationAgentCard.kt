@@ -182,7 +182,8 @@ private fun Details(
                 actions.detail(item),
                 tool.path,
                 actions.onOpenPath,
-                report = row.run.report
+                report = row.run.report,
+                rest = actions.rememberRest(item)
             )
         }
     }

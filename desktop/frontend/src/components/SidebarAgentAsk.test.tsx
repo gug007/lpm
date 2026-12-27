@@ -7,12 +7,14 @@ import type { AgentDialog } from "../agentDialog";
 const screen = vi.hoisted(() => ({
   dialog: null as AgentDialog | null,
   answer: vi.fn<(id: string, shown: AgentDialog, option: { key: string }) => Promise<"sent" | "changed">>(),
+  write: vi.fn<(id: string, shown: AgentDialog, option: { key: string }, text: string) => Promise<"sent" | "changed">>(),
   toast: vi.fn(),
 }));
 
 vi.mock("../agentDialogScreen", () => ({
   useAgentDialog: () => screen.dialog,
   answerAgentDialog: screen.answer,
+  writeAgentDialog: screen.write,
 }));
 vi.mock("../notifications/toast", () => ({ toast: Object.assign(screen.toast, { error: vi.fn() }) }));
 
@@ -33,8 +35,20 @@ let root: Root;
 let onOpen: ReturnType<typeof vi.fn<() => void>>;
 
 function render() {
-  act(() => root.render(<SidebarAgentAsk terminalId="%7" lead="pl-2.5" onOpen={onOpen} />));
+  act(() =>
+    root.render(
+      <SidebarAgentAsk
+        projectName="web"
+        agent={{ key: "claude_code_a", title: "Train", since: null }}
+        terminalId="%7"
+        lead="pl-2.5"
+        onOpen={onOpen}
+      />,
+    ),
+  );
 }
+
+const answers = () => [...container.querySelectorAll('[role="group"] button')] as HTMLButtonElement[];
 
 const buttonByText = (text: string) =>
   [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
@@ -48,6 +62,8 @@ beforeEach(() => {
   screen.dialog = BASH;
   screen.answer.mockReset();
   screen.answer.mockResolvedValue("sent");
+  screen.write.mockReset();
+  screen.write.mockResolvedValue("sent");
   screen.toast.mockReset();
 });
 
@@ -62,7 +78,7 @@ describe("SidebarAgentAsk", () => {
     render();
     expect(container.textContent).toContain("Do you want to proceed?");
     expect(container.textContent).toContain("make train EPOCHS=3");
-    expect([...container.querySelectorAll("button")].map((b) => b.textContent)).toEqual([
+    expect(answers().map((b) => b.textContent)).toEqual([
       "1Yes",
       "2Yes, and don't ask again for: make train *",
       "3No",
@@ -81,7 +97,7 @@ describe("SidebarAgentAsk", () => {
     };
     screen.dialog = many;
     render();
-    const buttons = [...container.querySelectorAll("button")];
+    const buttons = answers();
     expect(buttons.map((b) => [b.textContent, b.getAttribute("aria-pressed")])).toEqual([
       ["1Red", "false"],
       ["2Green", "true"],
@@ -103,7 +119,7 @@ describe("SidebarAgentAsk", () => {
     render();
     const about = container.querySelector(".whitespace-pre-wrap.font-mono")!;
     expect([...about.children].map((part) => part.textContent)).toEqual([
-      "Bash command\nPublishes the docs",
+      "Publishes the docs",
       `${long}\necho done`,
     ]);
     expect(container.innerHTML).not.toContain("truncate");
@@ -149,5 +165,115 @@ describe("SidebarAgentAsk", () => {
     await act(async () => buttonByText("Type something.")!.click());
     expect(screen.answer.mock.calls[0][2].key).toBe("2");
     expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it("explains a choice under its name, and leaves a plain yes or no as it was", () => {
+    screen.dialog = {
+      ...BASH,
+      options: [{ ...BASH.options[0], label: "Soft delete", description: "Support can bring them back." }, BASH.options[2]],
+    };
+    render();
+    const [soft, no] = answers();
+    expect(soft.querySelector(".line-clamp-2")!.textContent).toBe("Support can bring them back.");
+    expect(soft.title).toBe("Soft delete\nSupport can bring them back.");
+    expect(no.textContent).toBe("3No");
+    expect(no.querySelector(".line-clamp-2")).toBeNull();
+  });
+});
+
+describe("an answer in one's own words", () => {
+  const OWN: AgentDialog = {
+    question: "How often should a failed webhook retry?",
+    details: [],
+    options: [
+      { key: "1", label: "Every minute", description: "", selected: true, typed: false },
+      { key: "2", label: "Type something.", description: "", selected: false, typed: true, input: true, text: "" },
+    ],
+  };
+  const field = () => container.querySelector("input")!;
+  const type = (text: string) =>
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field(), text);
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const press = (key: string) =>
+    act(async () => void field().dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
+
+  beforeEach(() => {
+    screen.dialog = OWN;
+    render();
+  });
+  afterEach(() => press("Escape"));
+
+  it("is written in a field with the choice's number and sent with Return, without opening the tab", async () => {
+    expect(field().closest(".flex.min-w-0")!.parentElement!.textContent).toContain("2");
+    await press("Enter");
+    expect(screen.write).not.toHaveBeenCalled();
+    type("Ten times in one day");
+    await press("Enter");
+    expect(screen.write).toHaveBeenCalledWith("%7", OWN, OWN.options[1], "Ten times in one day");
+    expect(onOpen).not.toHaveBeenCalled();
+    await press("Enter");
+    expect(screen.write).toHaveBeenCalledTimes(1);
+  });
+
+  it("is cleared by Escape, which leaves the question open", async () => {
+    type("Ten times");
+    await press("Escape");
+    expect(field().value).toBe("");
+    expect(container.textContent).toContain(OWN.question);
+    expect(screen.answer).not.toHaveBeenCalled();
+  });
+
+  it("stays written when it didn't reach the agent", async () => {
+    type("Ten times");
+    await press("Enter");
+    await act(async () => {
+      vi.advanceTimersByTime(2500);
+    });
+    expect(container.textContent).toContain("That didn't reach the agent.");
+    expect(field().value).toBe("Ten times");
+  });
+
+  it("goes along when the question moves to the dock and back", () => {
+    type("Ten ti");
+    act(() => root.unmount());
+    root = createRoot(container);
+    render();
+    expect(field().value).toBe("Ten ti");
+  });
+});
+
+describe("one of several questions", () => {
+  const step = (current: number) => ({
+    ...BASH,
+    question: current === 3 ? "Review your answers" : "Which channels?",
+    tabs: ["Layout", "Channels", "Retention", "Submit"].map((label, i) => ({
+      label,
+      done: false,
+      current: i === current,
+    })),
+  });
+
+  it("says which it is, how many there are and its short name", () => {
+    screen.dialog = step(1);
+    render();
+    expect(container.textContent).toContain("Question 2 of 3Channels");
+  });
+
+  it("gives no number to the last step or to a question of its own", () => {
+    screen.dialog = step(3);
+    render();
+    expect(container.textContent).toContain("Review your answers");
+    expect(container.textContent).not.toContain("Question ");
+    screen.dialog = {
+      ...BASH,
+      tabs: [
+        { label: "Retries", done: false, current: true },
+        { label: "Submit", done: true, current: false },
+      ],
+    };
+    render();
+    expect(container.textContent).not.toContain("Question ");
   });
 });

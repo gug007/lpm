@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -36,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.component.MarkdownCodeInfo
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationPart
@@ -56,7 +58,8 @@ internal fun foldedAway(part: ConversationPart): Int =
  * diff, under the [file] it's of when that's an edit's, with [onOpenPath] the way to it.
  * A long one stops at [FOLDED_OUTPUT_LINES], fading out, and opens full screen; with
  * [tail], a command's output, it shows its last lines instead, where it says how it went.
- * [ext] is the file's extension, for the full screen diff's syntax colours.
+ * [ext] is the file's extension, for the full screen diff's syntax colours. One that came
+ * cut says how much is missing at that side, and [rest] reads it.
  */
 @Composable
 internal fun ConversationPartView(
@@ -66,11 +69,18 @@ internal fun ConversationPartView(
     fold: Int = FOLDED_OUTPUT_LINES,
     tail: Boolean = false,
     file: ConversationDiffFile? = null,
-    onOpenPath: (String) -> Unit = {}
+    onOpenPath: (String) -> Unit = {},
+    rest: ConversationPartRest? = null
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
+    val load = rememberPartLoad()
+    val wraps = remember(part) {
+        part.style == ConversationPart.Style.Diff && MarkdownCodeInfo.diffOffersWrap(part.text)
+    }
     val lines = remember(part.text) { part.text.split("\n") }
     val folds = part.style != ConversationPart.Style.Markdown && lines.size > fold
+    // What's asked for is only the lines the phone has, when it's cut.
+    val hidden = (lines.size - fold).takeIf { part.cut }
     val shown = remember(lines, folds, fold, tail) {
         when {
             !folds -> part.text
@@ -80,22 +90,33 @@ internal fun ConversationPartView(
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         if (part.label.isNotEmpty()) {
-            PartLabel(part)
+            PartLabel(part, load, rest, wraps = wraps && file == null)
         }
-        if (folds && tail) ShowAll(lines.size) { full = true }
+        val loaded = { if (part.style != ConversationPart.Style.Markdown) full = true }
+        if (part.earlier > 0) ConversationPartCut(part, rest, load, onLoad = loaded)
+        if (folds && tail) ShowAll(lines.size, hidden, tail = true) { full = true }
         if (part.style == ConversationPart.Style.Markdown) {
             MarkdownText(part.text)
         } else {
-            PartBox(part.style, shown, folds, tail, file, onOpenPath)
+            PartBox(part.style, shown, folds, tail, file, wraps, onOpenPath)
         }
-        if (folds && !tail) ShowAll(lines.size) { full = true }
+        if (folds && !tail) ShowAll(lines.size, hidden, tail = false) { full = true }
+        if (part.earlier == 0) ConversationPartCut(part, rest, load, onLoad = loaded)
     }
-    if (full) ConversationOutputSheet(part, ext, tail = tail, onDismiss = { full = false })
+    ConversationPartAlert(load)
+    if (full) {
+        ConversationOutputSheet(part, ext, tail = tail, rest = rest, onDismiss = { full = false })
+    }
 }
 
 /** A part's label, with a way to copy the whole of it when it's code or output. */
 @Composable
-private fun PartLabel(part: ConversationPart) {
+private fun PartLabel(
+    part: ConversationPart,
+    load: ConversationPartLoad,
+    rest: ConversationPartRest?,
+    wraps: Boolean
+) {
     val colors = LpmTheme.colors
     val flash = rememberCopyFlash()
     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -105,11 +126,14 @@ private fun PartLabel(part: ConversationPart) {
             style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
             color = colors.secondaryLabel
         )
+        if (wraps) ConversationWrapButton()
         if (part.style != ConversationPart.Style.Markdown) {
             Box(
                 Modifier
                     .size(28.dp)
-                    .clickable(role = Role.Button) { flash.copy(part.text) },
+                    .clickable(enabled = load.loading == null, role = Role.Button) {
+                        load.copy(part, rest, flash::copy)
+                    },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
@@ -127,10 +151,20 @@ private fun PartLabel(part: ConversationPart) {
     }
 }
 
+/** Opens all [lines], or says how many are [hidden] when they aren't all of them. */
 @Composable
-private fun ShowAll(lines: Int, onClick: () -> Unit) {
+private fun ShowAll(lines: Int, hidden: Int?, tail: Boolean, onClick: () -> Unit) {
     LinkButton(
-        text = stringResource(R.string.conversation_show_all_lines, lines.toString()),
+        text = when {
+            hidden == null -> stringResource(
+                R.string.conversation_show_all_lines,
+                lines.toString()
+            )
+
+            tail -> pluralStringResource(R.plurals.conversation_show_earlier_lines, hidden, hidden)
+
+            else -> pluralStringResource(R.plurals.conversation_show_later_lines, hidden, hidden)
+        },
         onClick = onClick,
         icon = painterResource(DesignR.drawable.ic_open_in_full),
         iconSize = 16.dp,
@@ -147,6 +181,7 @@ private fun PartBox(
     folds: Boolean,
     tail: Boolean,
     file: ConversationDiffFile?,
+    wraps: Boolean,
     onOpenPath: (String) -> Unit
 ) {
     val colors = LpmTheme.colors
@@ -168,7 +203,7 @@ private fun PartBox(
             )
     ) {
         if (file != null) {
-            ConversationDiffHeader(file, onOpenPath)
+            ConversationDiffHeader(file, onOpenPath, wraps = wraps)
             ConversationHairline()
         }
         if (style == ConversationPart.Style.Diff) {

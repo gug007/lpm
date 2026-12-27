@@ -87,7 +87,7 @@ describe("ConversationUndoTurn", () => {
     await flush();
     expect(commands.AgentCheckpointPlan).toHaveBeenCalledWith("app", "term", "c1", null);
     expect(document.body.textContent).toContain("Undo this turn?");
-    expect(document.body.textContent).toContain("Files go back to how they were before “Fix the header”.");
+    expect(document.body.textContent).toContain("1 file goes back to how it was before “Fix the header”.");
     act(() => button("Undo turn")!.click());
     await flush();
     expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", false);

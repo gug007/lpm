@@ -13,6 +13,7 @@
     <string name="unsaved_lost_new">If you don\'t, it\'s lost.</string>
     <string name="unsaved_blocked">They can\'t be saved yet. %1$s</string>
     <string name="unsaved_blocked_new">It can\'t be saved yet. %1$s</string>
+    <string name="markdown_table_copy">Copy Table</string>
     <string name="markdown_code_copy">Copy</string>
     <string name="markdown_code_copied">Copied</string>
     <string name="markdown_code_run">Run in Terminal</string>

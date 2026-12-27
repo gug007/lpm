@@ -61,6 +61,8 @@ fun CommitHistoryRoute(
             },
             retry = viewModel::load,
             loadMore = viewModel::loadMore,
+            search = viewModel::search,
+            retrySearch = viewModel::retrySearch,
             open = { onNavigate(GitCommitKey(key.project, it, key.session)) }
         )
     )

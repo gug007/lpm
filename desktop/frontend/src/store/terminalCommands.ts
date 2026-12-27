@@ -2,7 +2,7 @@ import { create } from "zustand";
 import { EventsOn } from "../../bridge/runtime";
 
 // What a terminal's shell said about the commands typed into it (cmdmarks.rs):
-// the one running now, and how the last one ended.
+// the one running now, how the last one ended, and the folder it is in.
 export interface RunningCommand {
   command: string;
   since: number;
@@ -27,6 +27,8 @@ export interface TerminalCommandEvent {
   id: string;
   command?: string;
   code?: number;
+  /** The shell's folder, told at its prompt. */
+  folder?: string;
   at: number;
 }
 
@@ -38,9 +40,12 @@ export const useTerminalCommands = create<{
   // reaches the shell rather than a program it runs. Absent for a shell that
   // doesn't report its commands.
   atPrompt: Record<string, boolean>;
+  // The folder a terminal's shell last said it is in. Absent for one that doesn't.
+  folders: Record<string, string>;
 }>(() => ({
   byId: {},
   atPrompt: {},
+  folders: {},
 }));
 
 /** The entries for these terminals, for a shallow-compared selector. */
@@ -62,6 +67,11 @@ function putAtPrompt(id: string, atPrompt: boolean) {
   useTerminalCommands.setState((s) => ({ atPrompt: { ...s.atPrompt, [id]: atPrompt } }));
 }
 
+function putFolder(id: string, folder: string) {
+  if (useTerminalCommands.getState().folders[id] === folder) return;
+  useTerminalCommands.setState((s) => ({ folders: { ...s.folders, [id]: folder } }));
+}
+
 /** For a shell already at its prompt when this window first showed it. */
 export function noteShellAtPrompt(id: string) {
   putAtPrompt(id, true);
@@ -75,6 +85,7 @@ export function noteProgramRuns(id: string) {
 export function applyTerminalCommandEvent(e: TerminalCommandEvent) {
   const current = useTerminalCommands.getState().byId[e.id] ?? {};
   putAtPrompt(e.id, e.command === undefined);
+  if (e.folder) putFolder(e.id, e.folder);
   if (e.command !== undefined) {
     put(e.id, { ...current, running: { command: e.command, since: e.at, named: false } });
     setTimeout(() => {

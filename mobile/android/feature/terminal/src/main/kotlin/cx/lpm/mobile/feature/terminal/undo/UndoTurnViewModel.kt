@@ -45,14 +45,21 @@ class UndoTurnViewModel @AssistedInject constructor(
 
     fun canUndoTurn(): Boolean = store?.canUndoTurn == true
 
+    fun canUndoFile(): Boolean = store?.canUndoFile == true
+
     /** A finished turn's undo tapped; [held] while the agent works, which says to wait. */
     fun undo(undo: TurnUndo, held: Boolean) {
         if (held) store?.hold(target.terminal) else start(undo.checkpoint, undo.prompt)
     }
 
-    /** Asks what undoing the turn from [checkpoint] would do, then the reader. */
-    fun start(checkpoint: String, prompt: String? = null) {
-        store?.start(UndoTarget(target.project, target.terminal, checkpoint, prompt))
+    /** The same for what it did to [file] alone. */
+    fun undoFile(undo: TurnUndo, file: UndoTarget.File, held: Boolean) {
+        if (held) store?.hold(target.terminal) else start(undo.checkpoint, undo.prompt, file)
+    }
+
+    /** Asks what undoing the turn from [checkpoint] would do, or its [file], then the reader. */
+    fun start(checkpoint: String, prompt: String? = null, file: UndoTarget.File? = null) {
+        store?.start(UndoTarget(target.project, target.terminal, checkpoint, prompt, file))
     }
 
     fun answer(ask: UndoTurnAsk, go: Boolean) {

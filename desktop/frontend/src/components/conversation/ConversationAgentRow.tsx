@@ -1,6 +1,7 @@
 import { memo, useContext } from "react";
 import { count } from "../../count";
 import { capitalized } from "../../generate";
+import { firstSentence } from "../../conversation/plainText";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationFoldRow } from "./ConversationFoldRow";
 import { agentTone, ConversationMark } from "./ConversationMark";
@@ -10,8 +11,8 @@ import { useAgentTime } from "./useAgentTime";
 import { useKept } from "./useKept";
 
 // One subagent among those sent off together: what it was asked, its kind,
-// and while it works the step it's on, once it's back how many it took. It
-// opens to what it was asked and what it found.
+// and while it works the step it's on, once it's back how many it took and the
+// first thing it reports. It opens to what it was asked and what it found.
 export const ConversationAgentRow = memo(function ConversationAgentRow({ item }: { item: ToolItem }) {
   const live = useConversationState((state) => state.live);
   const openAgent = useContext(ConversationScopeContext)?.openAgent;
@@ -19,6 +20,7 @@ export const ConversationAgentRow = memo(function ConversationAgentRow({ item }:
   const run = item.agent ?? {};
   const tone = agentTone(item, live);
   const time = useAgentTime(item, tone);
+  const found = tone !== "running" && !open && run.report ? firstSentence(run.report) : "";
   const doing =
     tone === "running" ? run.now : run.steps !== undefined ? count(run.steps, "step", "steps") : undefined;
   return (
@@ -54,6 +56,11 @@ export const ConversationAgentRow = memo(function ConversationAgentRow({ item }:
         )}
         {time && <span className="ml-auto shrink-0 tabular-nums text-xs text-[var(--text-muted)]">{time}</span>}
       </ConversationFoldRow>
+      {found && (
+        <p title={found} className="-mt-[3px] select-text truncate pb-2 pl-8 pr-3 text-[12.5px] leading-4 text-[var(--text-secondary)]">
+          {found}
+        </p>
+      )}
       {open && <ConversationStepDetail item={item} />}
     </div>
   );

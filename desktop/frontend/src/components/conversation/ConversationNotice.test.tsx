@@ -2,9 +2,11 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { LimitStop } from "../../claudeLimitStop";
 import type { AgentHeld } from "../../conversation/agentHeld";
 import type { StopRecap } from "../../conversation/stopRecap";
 import type { NoticeItem, PromptItem } from "../../conversation/types";
+import { useTerminalTargets } from "../../store/terminalTargets";
 import { ConversationNotice } from "./ConversationNotice";
 import {
   ConversationScopeContext,
@@ -17,6 +19,15 @@ vi.mock("../../notifications/toast", () => ({ toast: { error: vi.fn() } }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 const limitOffer = vi.hoisted(() => ({ current: null as { account: string; label: string } | null }));
 vi.mock("../../hooks/useLimitSwitchOffer", () => ({ useLimitSwitchOffer: () => limitOffer.current }));
+const limitStop = vi.hoisted(() => ({ current: null as LimitStop | null }));
+vi.mock("../../hooks/useLimitStop", () => ({ useLimitStop: () => ({ stop: limitStop.current, dismiss: () => {} }) }));
+const continues = vi.hoisted(() => ({ current: null as { says: string; cancel: () => void } | null }));
+vi.mock("../../hooks/useLimitContinue", () => ({ useLimitContinue: () => continues.current }));
+const continueAtReset = vi.hoisted(() => vi.fn());
+vi.mock("../../sendLater/limitContinue", async (original) => ({
+  ...(await original<typeof import("../../sendLater/limitContinue")>()),
+  continueAtReset,
+}));
 vi.mock("../terminal/TabClaudeAccountList", () => ({ TabClaudeAccountList: () => null }));
 
 const held = vi.hoisted(() => ({ current: null as AgentHeld | null }));
@@ -95,7 +106,7 @@ describe("ConversationNotice", () => {
 
     // Something came after it, or Claude no longer waits.
     show(item, { newest: "later" }, waiting);
-    expect(container.textContent).toContain("The request failed and the turn stopped");
+    expect(container.textContent).toContain("Session limit reached");
     held.current = null;
     show(item, {}, waiting);
     expect(button("Try again")).toBeDefined();
@@ -128,6 +139,49 @@ describe("ConversationNotice", () => {
 
     show(item);
     expect(button("Other account")).toBeUndefined();
+  });
+
+  it("says which limit stopped the turn, in amber, and when it resets", () => {
+    const text = "You've hit your session limit · resets 4am (Europe/Paris)";
+    show({ id: "l", at: Date.now(), kind: "notice", text, notice: "error" }, { newest: "later" });
+    expect(container.textContent).toMatch(/^Session limit reachedResets .*, in .*\d[hm]\. Claude stopped before it was done\.$/);
+    expect(container.innerHTML).not.toContain("accent-red");
+    show({ id: "l", at: Date.now(), kind: "notice", text: "You've hit your weekly limit", notice: "error" }, { newest: "later" });
+    expect(container.textContent).toBe("Weekly limit reachedYou've hit your weekly limit");
+  });
+
+  it("offers to continue at the reset beside another account, and says once it's set", () => {
+    const target = { id: "t", label: "Claude", emoji: "", historyKey: "h", agent: "claude" };
+    useTerminalTargets.setState({ byProject: { p: [target] } });
+    const limited: ConversationScope = { ...scope, projectName: "p", terminalId: "t", accounts: { terminalId: "t", move: vi.fn() } };
+    const said = (resets: string): NoticeItem => ({ id: "l", at: Date.now(), kind: "notice", text: `You've hit your session limit${resets}`, notice: "error" });
+    limitOffer.current = { account: "a", label: "Claude 2" };
+    const later = new Date(Date.now() + 2 * 3_600_000);
+    later.setMinutes(0, 0, 0);
+    const clock = `${later.getHours() % 12 || 12}${later.getHours() < 12 ? "am" : "pm"}`;
+    const waits = () => [...container.querySelectorAll("button")].find((b) => /^Continue (at|tomorrow)/.test(b.textContent ?? ""));
+
+    show(said(` · resets ${clock}`), {}, limited);
+    act(() => waits()!.click());
+    expect(continueAtReset).toHaveBeenCalledWith("p", target, later.getTime() + 30_000);
+
+    const cancel = vi.fn();
+    continues.current = { says: "Continues at 3:00 PM", cancel };
+    show({ ...said(` · resets ${clock}`) }, {}, limited);
+    expect(waits()).toBeUndefined();
+    expect(container.textContent).toContain("Continues at 3:00 PM");
+    act(() => button("Cancel")!.click());
+    expect(cancel).toHaveBeenCalled();
+    continues.current = null;
+
+    show(said(""), {}, limited);
+    expect(waits()).toBeUndefined();
+    limitStop.current = { kind: "limit", account: "default", accountLabel: "Work", resetsAt: later.getTime() / 1000 };
+    show({ ...said("") }, {}, { ...limited, accounts: undefined });
+    expect(waits()).toBeDefined();
+    limitStop.current = null;
+    limitOffer.current = null;
+    useTerminalTargets.setState({ byProject: {} });
   });
 
   it("says who was stopped and when, and offers to continue only under the last entry", () => {

@@ -7,6 +7,7 @@ fn banner(title: &str, body: &str) -> Held {
             body: body.into(),
         },
         standing: None,
+        project: None,
     }
 }
 
@@ -17,6 +18,7 @@ fn sound(event: &str) -> Held {
             event: event.into(),
         },
         standing: None,
+        project: None,
     }
 }
 
@@ -83,6 +85,60 @@ fn many_become_one_summary_that_counts_every_one() {
             "Automation finished: \"Nightly\" finished.",
             "Merged #4",
             "and 2 more",
+        ]
+    );
+}
+
+#[test]
+fn each_banner_is_listed_on_its_own_by_how_much_it_needs_you() {
+    let agent = |pane: &str, value: &str, title: &str, body: &str| Held {
+        project: Some("web".into()),
+        ..from(pane, value, banner(title, body))
+    };
+    let held = vec![
+        agent(
+            "1",
+            crate::status::STATUS_ERROR,
+            "Web · Fix",
+            "Stopped with an error after 2m.",
+        ),
+        agent(
+            "2",
+            crate::status::STATUS_WAITING,
+            "Web · Codex",
+            "Needs your approval.",
+        ),
+        banner("CI failed", "main"),
+        // Held before a restart, which ended what was known of its tab.
+        Held {
+            project: Some("api".into()),
+            ..banner("Api · Codex", "Finished in 4m 12s.\nAll tests pass.")
+        },
+    ];
+    let items = release(held, NOTHING_OVER).banner.unwrap().items;
+    let told: Vec<_> = items
+        .iter()
+        .map(|i| {
+            (
+                i.title.as_str(),
+                i.text.as_str(),
+                i.project.as_deref(),
+                i.pane.as_deref(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        told,
+        [
+            ("Web · Codex", "Needs your approval", Some("web"), Some("2")),
+            (
+                "Web · Fix",
+                "Stopped with an error after 2m",
+                Some("web"),
+                Some("1")
+            ),
+            ("Api · Codex", "Finished in 4m 12s", Some("api"), None),
+            ("CI failed", "main", None, None),
         ]
     );
 }
@@ -170,5 +226,6 @@ fn a_paired_computers_tab_is_heard_once_with_its_latest_news() {
 fn news_held_before_the_update_still_reads() {
     let old = r#"{"kind":"banner","title":"Web","body":"Done.","standing":{"project":"web","pane":"1","value":"Done"}}"#;
     let held: Held = serde_json::from_str(old).unwrap();
+    assert_eq!(held.project, None);
     assert!(!held.standing.unwrap().elsewhere);
 }

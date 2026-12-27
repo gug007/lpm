@@ -11,7 +11,6 @@ interface ActionsRowItemProps {
   // What to re-measure when a zone in this row resizes mid-drag.
   movedByResize: string[];
   projectName: string;
-  disabled: boolean;
   onRun: (action: ActionInfo) => void;
   onContextMenu?: (e: MouseEvent, action: ActionInfo) => void;
   onZoneContextMenu?: (e: MouseEvent, zone: ZoneInfo) => void;
@@ -24,7 +23,6 @@ export function ActionsRowItem({
   display,
   movedByResize,
   projectName,
-  disabled,
   onRun,
   onContextMenu,
   onZoneContextMenu,
@@ -37,7 +35,6 @@ export function ActionsRowItem({
           display={display}
           layers={item.layers}
           projectName={projectName}
-          disabled={disabled}
           onRun={onRun}
           onActionContextMenu={onContextMenu}
           onZoneContextMenu={onZoneContextMenu}
@@ -50,7 +47,6 @@ export function ActionsRowItem({
       <ActionView
         action={item.action}
         size={display === "footer" ? "compact" : "default"}
-        disabled={disabled}
         onRun={onRun}
         onContextMenu={onContextMenu}
         scope={projectName}

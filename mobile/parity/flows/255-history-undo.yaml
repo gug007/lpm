@@ -40,7 +40,7 @@ tags: [demo, terminal, composer]
     visible: "Show 2 matches in other projects"
     timeout: 5000
 - assertVisible: "No matching messages"
-- assertVisible: "Nothing in this project matches “dark mode”."
+- assertVisible: "Nothing in this project has all of these words."
 - takeScreenshot: 2-matches-elsewhere
 - tapOn: "Show 2 matches in other projects"
 - extendedWaitUntil:

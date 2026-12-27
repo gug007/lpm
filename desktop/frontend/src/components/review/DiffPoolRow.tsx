@@ -8,6 +8,7 @@ import { BinaryFilePlaceholder } from "./BinaryFilePlaceholder";
 import { isChangedImage, type ImageReview } from "./changedImage";
 import { DiffLoadFailed } from "./DiffLoadFailed";
 import { DEFAULT_SLOT_HEIGHT, EMPTY_ROW, type DiffRowsStore } from "./diffPoolRows";
+import { ONLY_WHITESPACE, useDiffWhitespace } from "./diffWhitespace";
 import { DiffRowPath } from "./DiffRowPath";
 import { ImageDiff } from "./ImageDiff";
 import { useImageDiffWay } from "./imageDiffWay";
@@ -61,7 +62,8 @@ function DiffPoolRowInner({
   onToggleViewed,
 }: DiffPoolRowProps) {
   const row = useStore(store, (s) => s.rows[path]) ?? EMPTY_ROW;
-  const { dirty, binary, tooLarge, sameText, theirs, height, failure, retrying = false } = row;
+  const { dirty, binary, tooLarge, sameText, onlyWhitespace, theirs, height, failure, retrying = false } = row;
+  const hideWhitespace = useDiffWhitespace((s) => s.hidden);
   const editable = isPathEditable(mode, status, binary || tooLarge);
   const { dot } = STATUS_DISPLAY[status] ?? DEFAULT_STATUS;
   const svg = isSourceImage(path) && !binary && !tooLarge;
@@ -92,6 +94,9 @@ function DiffPoolRowInner({
           <span className="shrink-0 text-[10px] font-normal text-[var(--text-muted)]">
             No lines changed
           </span>
+        )}
+        {onlyWhitespace && hideWhitespace && !dirty && (
+          <span className="shrink-0 text-[10px] font-normal text-[var(--text-muted)]">{ONLY_WHITESPACE}</span>
         )}
         {dirty && <DirtyDot />}
         <span className="flex-1" />

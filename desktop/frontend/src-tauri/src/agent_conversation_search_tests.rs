@@ -179,3 +179,47 @@ fn a_new_search_stops_only_its_askers_last_one() {
     let again = ticket("test-desktop");
     assert!(desktop() && !phone() && !again());
 }
+
+#[test]
+fn a_claude_hit_names_the_entry_the_chat_shows_it_as() {
+    let dir = tempfile::tempdir().unwrap();
+    let with = |uuid: &str, mut record: Value| {
+        record["uuid"] = json!(uuid);
+        record["timestamp"] = json!("2026-12-27T10:00:00.000Z");
+        record
+    };
+    let mut summary = with("s", claude("user", json!("A lamp, as summed up")));
+    summary["isCompactSummary"] = json!(true);
+    let records = [
+        with(
+            "p",
+            claude(
+                "user",
+                json!([{ "type": "text", "text": "Where is the lamp?" }]),
+            ),
+        ),
+        summary,
+        with(
+            "r",
+            claude(
+                "assistant",
+                json!([
+                    { "type": "text", "text": "Looking for it." },
+                    { "type": "tool_use", "id": "c", "name": "Bash", "input": { "command": "ls lamp" } },
+                    { "type": "text", "text": "The lamp is on the desk." },
+                ]),
+            ),
+        ),
+    ];
+    let chat = transcript(dir.path(), "claude", "c", 1, &records);
+    let mut parser = crate::agent_conversation_claude::ClaudeParser::default();
+    records
+        .iter()
+        .for_each(|record| parser.feed(&record.to_string()));
+    let hits = search(&[chat], "lamp", None, NEVER).hits;
+    let items: Vec<&str> = hits.iter().map(|hit| hit.item.as_str()).collect();
+    assert_eq!(items, ["p", "r:2"]);
+    assert!(items
+        .iter()
+        .all(|id| parser.items().iter().any(|item| item.id == *id)));
+}

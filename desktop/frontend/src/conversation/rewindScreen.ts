@@ -13,6 +13,8 @@ const SELECTED = /^\s{1,4}❯\s+(\S.*?)\s*$/;
 const OPTION = /^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$/;
 const INPUT = /^❯\s(\S.*?)\s*$/;
 const INPUT_BOX = /^[❯›!#]/;
+// The rule over a box that shows an earlier prompt, reached with ↑.
+const HISTORY = /^─+ History \d+\/\d+ ─+\s*$/;
 const CURRENT = "(current)";
 // The end of a list too long for the screen, "(current)" among what's out of sight.
 const MORE_BELOW = /^\s*↓ \d+ more\s*$/;
@@ -58,12 +60,20 @@ export function rewindQuote(rows: string[]): string | null {
 export const showsRewind = (rows: string[]): boolean => underTitle(rows) !== null;
 export const showsRewindMenu = (rows: string[]): boolean => rewindOption(rows, RESTORE_CHAT) !== null;
 
-// The input box's first row, between its two rules. The one above it carries
-// the session's name once it has one.
-function inputRow(rows: string[]): string | null {
+// The input box's rows, between its two rules. The one above them carries the
+// session's name once it has one.
+function inputRows(rows: string[]): string[] {
   const rules = rows.flatMap((row, i) => (RULE.test(row) || NAMED_RULE.test(row) ? [i] : []));
-  return rules.length < 2 ? null : (rows[rules[rules.length - 2] + 1] ?? null);
+  return rules.length < 2 ? [] : rows.slice(rules[rules.length - 2] + 1, rules[rules.length - 1]);
 }
+
+const inputRow = (rows: string[]): string | null => inputRows(rows)[0] ?? null;
+
+/** Everything the agent's input box holds, wrapped as it's drawn. */
+export const agentInputText = (rows: string[]): string =>
+  inputRows(rows)
+    .map((row, i) => (i === 0 ? row.replace(INPUT_BOX, "") : row).trim())
+    .join("\n");
 
 /** What the agent's input box holds: a rewound prompt comes back there. Prompts
  *  above in the transcript look the same. */
@@ -76,6 +86,9 @@ export function inputBoxRow(rows: string[]): string | null {
   const row = inputRow(rows);
   return row !== null && INPUT_BOX.test(row) ? row.trimEnd() : null;
 }
+
+/** Whether the box shows a prompt from the agent's history rather than one written or queued. */
+export const showsHistory = (rows: string[]): boolean => rows.some((row) => HISTORY.test(row));
 
 export const showsInput = (rows: string[]): boolean => inputBoxRow(rows) !== null;
 

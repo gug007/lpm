@@ -16,6 +16,10 @@ struct GitPrSheet: View {
     @State private var closeIssue = true
     @State private var merge = CreatedMerge()
     @State private var showCommit = false
+    /// When the text brought back on opening was written, while it's still there.
+    @State private var restoredAt: Date?
+    /// The branch the text is for, once its draft was read.
+    @State private var branch: String?
 
     /// The issue the branch was started from, which the pull request closes.
     private var issue: Int? { model.git.snapshots[name]?.issue }
@@ -65,7 +69,15 @@ struct GitPrSheet: View {
                 if let url {
                     createdURL = url
                     model.git.consumeCreatedPrURL(name)
+                    if let branch { PrDrafts.shared.clear(place(branch)) }
+                    restoredAt = nil
                 }
+            }
+            .onChange(of: model.git.snapshots[name]?.branch, initial: true) { _, now in restore(now) }
+            .onChange(of: [title, body_]) { _, text in
+                guard createdURL == nil, let branch else { return }
+                PrDrafts.shared.save(place(branch), title: text[0], body: text[1])
+                if !hasText { restoredAt = nil }
             }
             .alert(
                 "Something went wrong",
@@ -87,6 +99,25 @@ struct GitPrSheet: View {
     /// The tab a stopped commit's Fix with … opens goes in front of both sheets.
     private var openedFix: ((TerminalInfo) -> Void)? { dismiss.then(onSpawnedTerminal) }
 
+    private var hasText: Bool { !(title + body_).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private func place(_ branch: String) -> String {
+        PrDrafts.place(mac: model.activeMacId, project: name, branch: branch)
+    }
+
+    /// What was being written for the branch comes back once the Mac says which it is, and
+    /// never over what's typed.
+    private func restore(_ now: String?) {
+        guard createdURL == nil, let now, !now.isEmpty, now != branch else { return }
+        branch = now
+        guard !hasText, let kept = PrDrafts.shared.draft(place(now)) else { return }
+        (title, body_, restoredAt) = (kept.title, kept.body, kept.savedAt)
+    }
+
+    private func clearDraft() {
+        (title, body_, restoredAt) = ("", "", nil)
+    }
+
     private var form: some View {
         Form {
             PrUncommittedNote(count: model.git.snapshots[name]?.files.count ?? 0, disabled: creating) {
@@ -103,6 +134,16 @@ struct GitPrSheet: View {
                     .lineLimit(4...16)
             } header: {
                 Text("Description")
+            } footer: {
+                if let restoredAt {
+                    HStack(spacing: 6) {
+                        Text("Draft from \(relativeAgo(Int(restoredAt.timeIntervalSince1970)))")
+                        Text("·").accessibilityHidden(true)
+                        Button("Clear", action: clearDraft)
+                            .font(.footnote.weight(.semibold))
+                            .disabled(creating)
+                    }
+                }
             }
             if let issue {
                 Section {

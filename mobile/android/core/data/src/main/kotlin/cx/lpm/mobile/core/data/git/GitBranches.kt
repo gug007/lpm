@@ -3,12 +3,14 @@ package cx.lpm.mobile.core.data.git
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.gitCheckout
 import cx.lpm.mobile.core.data.client.gitCreateBranch
+import cx.lpm.mobile.core.data.client.requestGitBranchPulls
 import cx.lpm.mobile.core.data.client.requestGitBranches
 import cx.lpm.mobile.core.data.client.requestProjects
 import cx.lpm.mobile.core.data.client.requestSidebar
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 
@@ -28,6 +30,7 @@ internal class GitBranches(
 
     fun wire(c: LpmClient) {
         c.onGitBranches = ::apply
+        c.onGitBranchPulls = ::applyPulls
         c.onGitCheckout = { project, error ->
             timeout.cancel(gitTimeoutKey(CHECKOUT, project))
             state.update { it.copy(checkingOut = it.checkingOut - project) }
@@ -79,12 +82,12 @@ internal class GitBranches(
         }
     }
 
-    fun create(project: String, name: String) {
+    fun create(project: String, name: String, issue: Int?) {
         val op = GitOp.CreateBranch
         val trimmed = name.trim()
         if (trimmed.isEmpty() || project in op.running(state.value)) return
         state.update { op.mark(it, project, true).copy(branchError = it.branchError - project) }
-        client?.gitCreateBranch(project, trimmed)
+        client?.gitCreateBranch(project, trimmed, issue)
         timeout.arm(gitTimeoutKey(op.name, project), op.timeoutMs) {
             if (project !in op.running(state.value)) return@arm
             state.update {
@@ -110,6 +113,18 @@ internal class GitBranches(
                 )
             }
         }
+        if (error == null &&
+            client?.hostFeatures?.contains(LpmClient.GIT_BRANCH_PULLS_FEATURE) == true
+        ) {
+            client?.requestGitBranchPulls(project)
+        }
+    }
+
+    /** A failed answer keeps the ones shown. */
+    private fun applyPulls(project: String, pulls: List<GitBranchPull>?) {
+        if (pulls == null) return
+        val byBranch = pulls.asReversed().associateBy { it.branch }
+        state.update { it.copy(branchPulls = it.branchPulls + (project to byBranch)) }
     }
 
     /**

@@ -11,20 +11,23 @@ const PREVIEW_LINES = 6;
 // row: its first lines, the rest on asking, and the way to the whole diff.
 export function ConversationEditPreview({ item }: { item: ToolItem }) {
   const { openDiff } = useConversationScope();
-  const { parts } = useStepParts(item);
+  const { parts, rest } = useStepParts(item);
   const [whole, setWhole] = useKept(`preview:${item.id}`);
-  const part = parts ? parts[changeAt(parts)] : undefined;
+  const at = parts ? changeAt(parts) : -1;
+  const part = parts?.[at];
   if (!part) return null;
   const lines = part.text.replace(/\n+$/, "").split("\n");
   const folds = !whole && lines.length > PREVIEW_LINES;
-  const text = folds ? lines.slice(0, PREVIEW_LINES).join("\n") : part.text;
+  const shown = folds
+    ? { style: part.style, text: lines.slice(0, PREVIEW_LINES).join("\n") }
+    : { ...part, label: undefined };
   return (
     <div className="flex min-w-0 flex-col gap-1.5 px-3 pb-3 pt-0.5">
-      <ConversationPart id={`preview:${item.id}`} part={{ style: part.style, text }} path={item.path} commentable />
+      <ConversationPart id={`preview:${item.id}`} part={shown} path={item.path} commentable rest={rest(at)} />
       <div className="flex items-center gap-3">
         {folds && (
           <button type="button" onClick={() => setWhole(true)} className={LINK_BUTTON}>
-            Show all {lines.length} lines
+            {part.later ? "Show more lines" : `Show all ${lines.length} lines`}
           </button>
         )}
         {item.path && (

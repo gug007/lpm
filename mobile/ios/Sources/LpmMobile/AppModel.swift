@@ -76,6 +76,8 @@ final class AppModel {
     // `configAvailable` is false for the repo layer of an SSH/rootless project.
     var configText: String?
     var configAvailable = true
+    // What the project's own config offers its empty shared file; nil from an older Mac.
+    var configShared: SharedStart?
     var configTextError: String?
     var configTextLoading = false
     // Structured service-form seed (loadServiceBody): the normalized mapping and
@@ -479,6 +481,8 @@ final class AppModel {
     var reviewComments = ReviewCommentsStore()
     // The dialogs waiting agents show (`model.agentDialogs`), same split.
     var agentDialogs = AgentDialogStore()
+    // What agents stopped on a problem said went wrong (`model.agentProblems`), same split.
+    var agentProblems = AgentProblemStore()
     // The banner for another agent starting to wait while the app is open.
     @ObservationIgnored let headsUp = WaitingHeadsUp()
     // Agent tabs' conversations (`model.conversations`), same split.
@@ -536,6 +540,8 @@ final class AppModel {
     var stopping: Set<String> = []
     let chatCommands = ChatCommands()
     let undoTurns = UndoTurnStore()
+    let takeBacks = TakeBackStore()
+    let askedSteps = AskedStepStore()
     @ObservationIgnored let liveActivities = LiveActivityController()
     // Guards the opportunistic host migration in onState against overlapping
     // re-probes while one is already in flight.
@@ -613,6 +619,7 @@ final class AppModel {
         prReview.model = self
         reviewComments.model = self
         agentDialogs.model = self
+        agentProblems.model = self
         headsUp.model = self
         conversations.model = self
         actionPopups.model = self
@@ -1525,6 +1532,7 @@ final class AppModel {
         sshHostsError = nil
         configText = nil
         configAvailable = true
+        configShared = nil
         configTextError = nil
         configTextLoading = false
         serviceBody = nil
@@ -1655,6 +1663,9 @@ final class AppModel {
         reviewComments.model = self
         agentDialogs = AgentDialogStore()
         agentDialogs.model = self
+        agentProblems.handleConnectionReset()
+        agentProblems = AgentProblemStore()
+        agentProblems.model = self
         headsUp.handleConnectionReset()
         stops.failAll()
         conversations.handleConnectionReset()
@@ -1680,6 +1691,8 @@ final class AppModel {
         answerRequests.failAll()
         chatCommands.statusReads.failAll()
         undoTurns.reset()
+        takeBacks.reset()
+        askedSteps.reset()
         pendingAgentPrompt = [:]
         keepingAnswers = [:]
         replyAnswers = [:]
@@ -1942,6 +1955,15 @@ final class AppModel {
         Haptics.tap()
         whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: p.name) { [weak self] _ in
             self?.startCheck.begin(p, profile: profile)
+        }
+    }
+    /// Runs again what a project started, once all of it has ended.
+    func restartProject(_ p: Project) {
+        if p.activeProfile.isEmpty, !p.services.isEmpty {
+            Haptics.tap()
+            p.services.forEach { restartService(p.name, service: $0.name) }
+        } else {
+            startProject(p, profile: p.activeProfile)
         }
     }
     /// Starts it as it is.
@@ -2368,6 +2390,7 @@ final class AppModel {
     func readConfig(project: String, layer: String) {
         configTextLoading = true
         configText = nil
+        configShared = nil
         configTextError = nil
         configAvailable = true
         client?.requestConfig(project: project, layer: layer)
@@ -2645,6 +2668,9 @@ final class AppModel {
             if reordered.count == list.count { terminals[project] = reordered }
         }
         client?.reorderTerminals(project: project, order: order)
+        // The desktop keeps each pane's pinned tabs first, so it can settle on
+        // another order than this one, or on the one it had.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in self?.loadTerminals(project) }
     }
     /// The desktop creates the terminal + types its command asynchronously (it
     /// waits for the shell prompt to settle, which can take several seconds), so
@@ -2833,6 +2859,7 @@ final class AppModel {
         prReview.handleConnectionReset()
         fileFetches.handleConnectionReset()
         agentDialogs.handleConnectionReset()
+        agentProblems.handleConnectionReset()
         headsUp.handleConnectionReset()
         stops.failAll()
         conversations.handleConnectionReset()
@@ -2844,6 +2871,7 @@ final class AppModel {
         answerRequests.failAll()
         chatCommands.statusReads.failAll()
         undoTurns.failAll()
+        takeBacks.requests.failAll()
         historyPending = []
         historyLoadingMore = false
         if historyActive { reloadHistory() } else { historyLoading = false }
@@ -2865,11 +2893,11 @@ final class AppModel {
             // Unfavoriting while viewing the Favorites collection drops the row.
             if historyQuery.favoritesOnly && !nowFavorite { historyItems.remove(at: i) }
         }
-        client?.historyToggleFavorite(id: id)
+        client?.historyToggleFavorite(id: id, scope: historyQuery.scope)
     }
     func historyDelete(_ id: String) {
         historyItems.removeAll { $0.id == id }
-        client?.historyDelete(id: id)
+        client?.historyDelete(id: id, scope: historyQuery.scope)
     }
     /// A deleted message back in its place in the list; false when the list on its way may
     /// have been read without it.
@@ -2887,9 +2915,23 @@ final class AppModel {
             // Moving a message out of the folder being viewed drops the row.
             if let viewing = historyQuery.folder, folder != viewing { historyItems.remove(at: i) }
         }
-        client?.historySetFolder(id: id, folder: folder)
+        client?.historySetFolder(id: id, folder: folder, scope: historyQuery.scope)
     }
     func historyCreateFolder(_ name: String) { client?.historyCreateFolder(name: name) }
+    var canRenameHistoryFolder: Bool {
+        client?.hostFeatures.contains(LpmClient.historyRenameFolderFeature) == true
+    }
+    /// An empty name leaves the folder as it is called.
+    func historyRenameFolder(_ id: String, to name: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, let i = historyFolders.firstIndex(where: { $0.id == id }) else { return }
+        historyFolders[i].name = name
+        sortHistoryFolders()
+        client?.historyRenameFolder(id: id, name: name)
+    }
+    private func sortHistoryFolders() {
+        historyFolders.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
     func historyDeleteFolder(_ id: String) {
         historyFolders.removeAll { $0.id == id }
         client?.historyDeleteFolder(id: id, name: nil)
@@ -3084,6 +3126,7 @@ final class AppModel {
         wireCopyScripts(c)
         wireMergedCopies(c)
         wireUndoTurn(c)
+        wireTakeBack(c)
         wireMcpServers(c)
         wireRevealTab(c)
     }
@@ -3506,12 +3549,12 @@ final class AppModel {
             }
         }
         c.onDuplicateDone = { [weak self] in self?.copiesDone($0) }
-        c.onStatus = { [weak self] proj, entries, seen in
+        c.onStatus = { [weak self] proj, entries, seen, scheduled in
             guard let self else { return }
             if let idx = self.projects.firstIndex(where: { $0.name == proj }) {
                 let before = self.projects[idx].statusEntries
                 // Copy with fresh status — preserves services/actions.
-                self.projects[idx] = self.projects[idx].withStatus(entries, seen: seen)
+                self.projects[idx] = self.projects[idx].withStatus(entries, seen: seen, scheduled: scheduled)
                 self.headsUp.statusChanged(self.projects[idx], before: before)
                 self.reconcileNotifications([self.projects[idx]])
                 self.keepFinishedAnswers([self.projects[idx]])
@@ -3580,6 +3623,7 @@ final class AppModel {
         c.onGitBranches = { [weak self] project, current, branches, error in
             self?.git.applyBranches(project, current: current, branches: branches, error: error)
         }
+        c.onGitBranchPulls = { [weak self] project, pulls in self?.git.applyBranchPulls(project, pulls) }
         c.onGitCheckout = { [weak self] project, error in self?.git.finishCheckout(project, error: error) }
         c.onGitCreateBranch = { [weak self] project, error in self?.git.finishCreateBranch(project, error: error) }
         c.onGitAuto = { [weak self] project, run, error in self?.gitAuto.apply(project, run: run, error: error) }
@@ -3752,7 +3796,7 @@ final class AppModel {
             guard let self, let folder else { return }
             if !self.historyFolders.contains(where: { $0.id == folder.id }) {
                 self.historyFolders.append(folder)
-                self.historyFolders.sort { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+                self.sortHistoryFolders()
             }
         }
     }
@@ -3787,12 +3831,17 @@ final class AppModel {
             if let error { self.sshHostsError = error }
             else { self.sshHosts = hosts; self.sshHostsError = nil }
         }
-        c.onReadConfig = { [weak self] _, _, content, available, error in
+        c.onReadConfig = { [weak self] _, _, content, available, shared, error in
             guard let self else { return }
             self.configTimeout.cancel("readConfig")
             self.configTextLoading = false
             if let error { self.configTextError = error }
-            else { self.configText = content; self.configAvailable = available; self.configTextError = nil }
+            else {
+                self.configText = content
+                self.configAvailable = available
+                self.configShared = shared
+                self.configTextError = nil
+            }
         }
         c.onServiceBody = { [weak self] _, _, body, source, error in
             guard let self else { return }

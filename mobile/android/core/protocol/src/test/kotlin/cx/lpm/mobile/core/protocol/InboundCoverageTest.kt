@@ -30,7 +30,8 @@ class InboundCoverageTest {
         "actionBgOutput", "runActionBackground", "backgroundRuns", "historyQuery",
         "historySaveDraft", "historyToggleFavorite", "historySetFolder", "historyDelete",
         "historyRestore",
-        "historyDeleteFolder", "historyFolders", "historyCreateFolder", "listDirs", "listSshHosts",
+        "historyRenameFolder", "historyDeleteFolder", "historyFolders", "historyCreateFolder",
+        "listDirs", "listSshHosts",
         "machines", "machinePair", "createProject", "createSshProject", "cloneProject",
         "readConfig", "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService",
         "saveProfile", "deleteProfile", "saveAction", "deleteAction", "memory", "memorySession",
@@ -49,7 +50,8 @@ class InboundCoverageTest {
         "startCheck", "startFix",
         "liveActivity", "weeklyRecap", "limitReminders", "readUsage", "wake", "sidebar-changed",
         "sidebarPin",
-        "gitHistory", "gitChecks", "gitChecksRerun", "gitMergePr", "gitCommitChecks",
+        "gitHistory", "gitHistorySearch", "gitBranchPulls",
+        "gitChecks", "gitChecksRerun", "gitMergePr", "gitCommitChecks",
         "gitMergePrWhenReady", "gitMergePrCancel", "gitMergeWatch",
         "gitCommitFiles", "gitCommitPatch", "ciFixLoop",
         "keepAwake", "keepAwakeSet", "power", "lockScreen", "sleepNow", "sleepWhenIdle",
@@ -76,6 +78,7 @@ class InboundCoverageTest {
         "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
         "terminalRun", "tellWhens", "tellWhen", "tellWhenDone",
         "todos", "queued", "mergedCopies", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
+        "undoFilePlan", "undoFile", "takeBack",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
         "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers",
@@ -87,7 +90,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(282, iosTypes.size)
+        assertEquals(288, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

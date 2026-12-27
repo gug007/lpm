@@ -336,6 +336,17 @@ export const ROWS = {
       "It comes after 5 seconds, so you can switch to another app. Nothing there? Let lpm show notifications in your system's settings.",
     keywords: ["banner", "notification", "try", "check", "blocked", "permission", "focus", "do not disturb", "system settings", "missing"],
   },
+  "notifications.doneSoundAfter": {
+    kind: "row",
+    tab: "notifications",
+    id: "notifications.doneSoundAfter",
+    // Hidden while finishing makes no sound.
+    parent: "notifications.channels",
+    reach: "attended",
+    label: "Only after",
+    description: "Shorter turns finish without a sound",
+    keywords: ["finished sound", "agent finished", "quick", "short", "seconds", "minute", "silent", "quiet", "length", "how long"],
+  },
   "notifications.projects": {
     kind: "row",
     tab: "notifications",
@@ -447,6 +458,16 @@ export const ROWS = {
     label: "Line height",
     description: "Space between lines. 1.0 is the tightest",
     keywords: ["spacing", "leading"],
+  },
+  "terminal.history": {
+    kind: "row",
+    tab: "terminal",
+    id: "terminal.history",
+    reach: "attended",
+    label: "History",
+    description:
+      "Output each terminal keeps to scroll and search. A full one takes about 75 MB of memory at 50,000 lines, 150 MB at 100,000",
+    keywords: ["scrollback", "scroll", "buffer", "lines", "output", "log", "memory"],
   },
   "terminal.theme": {
     kind: "row",

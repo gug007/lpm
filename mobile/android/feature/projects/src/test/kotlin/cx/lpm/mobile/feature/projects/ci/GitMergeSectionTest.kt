@@ -78,7 +78,8 @@ class GitMergeSectionTest {
                         },
                         cancelWhenReady = { events += "cancel" },
                         pickMethod = { events += "pick ${it.wire}" },
-                        reload = { events += "reload" }
+                        reload = { events += "reload" },
+                        push = { events += "push" }
                     )
                 )
             }
@@ -98,6 +99,21 @@ class GitMergeSectionTest {
         compose.onNodeWithContentDescription("Delete branch").performScrollTo().performClick()
         mergeButton().performScrollTo().performClick()
         assertEquals(listOf("merge squash true", "merge squash false"), events)
+    }
+
+    @Test
+    fun commitsNotPushedYetSayTheyWontBeMerged() {
+        val state = GitChecksUiState(
+            available = true,
+            canMerge = true,
+            checks = checks(offer()),
+            projectLabel = "storefront",
+            ahead = 2
+        )
+        show(state)
+        compose.onNodeWithText("2 commits not pushed yet won't be merged").assertExists()
+        compose.onNodeWithText("Push").performClick()
+        assertEquals(listOf("push"), events)
     }
 
     @Test

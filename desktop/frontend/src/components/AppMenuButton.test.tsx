@@ -10,6 +10,7 @@ vi.hoisted(() => {
 
 const bridge = vi.hoisted(() => ({
   quit: vi.fn(() => Promise.resolve()),
+  running: [] as { id: string; project: string; command: string; since: number | null; told: boolean }[],
   check: vi.fn(() => Promise.resolve({ updateAvail: false })),
   emit: vi.fn(),
   star: vi.fn(),
@@ -19,6 +20,7 @@ const bridge = vi.hoisted(() => ({
 vi.mock("../../bridge/commands", () => ({
   QuitApp: bridge.quit,
   TerminalsSurviveQuit: () => Promise.resolve(false),
+  RunningCommands: () => Promise.resolve(bridge.running),
   CheckForUpdate: bridge.check,
   GetVersion: () => Promise.resolve("1.2.3"),
 }));
@@ -51,7 +53,8 @@ beforeEach(() => {
   onFeedback = vi.fn<() => void>();
   bridge.quit.mockClear();
   bridge.projects = [];
-  useQuitGuard.setState({ asking: null, waiting: false });
+  bridge.running = [];
+  useQuitGuard.setState({ asking: null, commands: [], waiting: false });
   act(() => root.render(<AppMenuButton onSettings={onSettings} onFeedback={onFeedback} />));
 });
 
@@ -96,22 +99,29 @@ function working(name: string): ProjectInfo {
   };
 }
 
+const quitQuestion = async () => {
+  await act(async () => {});
+  expect(document.body.textContent).toContain("Quit lpm?");
+};
+const hasQuit = () => act(() => vi.waitFor(() => expect(bridge.quit).toHaveBeenCalledTimes(1)));
+
 const buttonByText = (text: string) =>
   Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.includes(text));
 
 describe("AppMenuButton", () => {
-  it("asks before Ctrl+Shift+Q quits, and a second Ctrl+Shift+Q confirms", () => {
+  it("asks before Ctrl+Shift+Q quits, and a second Ctrl+Shift+Q confirms", async () => {
     const e = press("Q", { ctrl: true, shift: true });
     expect(e.defaultPrevented).toBe(true);
-    expect(document.body.textContent).toContain("Quit lpm?");
+    await quitQuestion();
     expect(document.body.textContent).toContain("Press Ctrl+Shift+Q again to quit.");
     expect(bridge.quit).not.toHaveBeenCalled();
     press("Q", { ctrl: true, shift: true });
-    expect(bridge.quit).toHaveBeenCalledTimes(1);
+    await hasQuit();
   });
 
-  it("never confirms on a held key's auto-repeat", () => {
+  it("never confirms on a held key's auto-repeat", async () => {
     press("Q", { ctrl: true, shift: true });
+    await quitQuestion();
     const repeat = press("Q", { ctrl: true, shift: true, repeat: true });
     expect(repeat.defaultPrevented).toBe(true);
     expect(document.body.textContent).toContain("Quit lpm?");
@@ -150,24 +160,34 @@ describe("AppMenuButton", () => {
     expect(onSettings).not.toHaveBeenCalled();
   });
 
-  it("quits straight from the menu entry", () => {
+  it("quits straight from the menu entry", async () => {
     act(() => document.querySelector<HTMLButtonElement>("button[aria-label='lpm menu']")?.click());
     const quit = buttonByText("Quit lpm");
     expect(quit).toBeTruthy();
     expect(quit!.textContent).toContain("Ctrl+Shift+Q");
     act(() => quit!.click());
-    expect(bridge.quit).toHaveBeenCalledTimes(1);
+    await hasQuit();
   });
 
   it("lists agents mid-task instead of quitting, and a second Ctrl+Shift+Q quits anyway", async () => {
     bridge.projects = [working("api")];
     press("Q", { ctrl: true, shift: true });
     await act(() => vi.waitFor(() => expect(useQuitGuard.getState().asking).not.toBeNull()));
-    expect(useQuitGuard.getState().asking).toEqual([{ key: "api", name: "api", count: 1, asking: 0 }]);
+    expect(useQuitGuard.getState().asking).toEqual([
+      { key: "api", name: "api", count: 1, asking: 0, agent: "Claude Code" },
+    ]);
     expect(document.body.textContent).not.toContain("Quit lpm?");
     expect(bridge.quit).not.toHaveBeenCalled();
     press("Q", { ctrl: true, shift: true });
     expect(bridge.quit).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists commands that have run for a while instead of the plain question", async () => {
+    bridge.running = [{ id: "api-1", project: "api", command: "make", since: Date.now() - 120_000, told: true }];
+    press("Q", { ctrl: true, shift: true });
+    await act(() => vi.waitFor(() => expect(useQuitGuard.getState().commands).toHaveLength(1)));
+    expect(document.body.textContent).not.toContain("Quit lpm?");
+    expect(bridge.quit).not.toHaveBeenCalled();
   });
 
   it("asks from the menu entry when agents are mid-task", async () => {

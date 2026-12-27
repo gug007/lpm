@@ -188,20 +188,30 @@ pub fn hide_quick_terminal(app: AppHandle) {
     quicktermwin::hide(&app);
 }
 
+/// The project last open in lpm, when it's a folder on this computer.
+#[derive(Serialize)]
+pub struct OpenProject {
+    label: String,
+    root: String,
+}
+
+#[tauri::command(async)]
+pub fn quick_terminal_project() -> Option<OpenProject> {
+    let settings = config::load_settings();
+    let name = settings.get("lastSelectedProject")?.as_str()?;
+    let info = config::spawn_info(name).ok()?;
+    let here = !info.is_remote && std::path::Path::new(&info.root).is_dir();
+    here.then(|| OpenProject {
+        label: config::project_display_name(name),
+        root: info.root,
+    })
+}
+
 /// Where a new quick terminal starts: the folder of the project last open in
-/// lpm, when it's a folder on this computer, otherwise home.
+/// lpm, otherwise home.
 #[tauri::command(async)]
 pub fn quick_terminal_cwd() -> String {
-    let last = config::load_settings()
-        .get("lastSelectedProject")
-        .and_then(|v| v.as_str())
-        .map(str::to_string);
-    let root = last
-        .and_then(|name| config::spawn_info(&name).ok())
-        .filter(|info| !info.is_remote)
-        .map(|info| info.root)
-        .filter(|root| !root.is_empty() && std::path::Path::new(root).is_dir());
-    root.unwrap_or_else(|| config::expand_home("~"))
+    quick_terminal_project().map_or_else(|| config::expand_home("~"), |p| p.root)
 }
 
 #[cfg(test)]

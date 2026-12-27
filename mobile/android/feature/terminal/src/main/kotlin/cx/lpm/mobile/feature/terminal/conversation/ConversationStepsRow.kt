@@ -45,13 +45,15 @@ internal fun ConversationStepsRow(
     val open = remember { OpenSteps() }
     val folds = remember(row.over) { row.over && open.count == 0 }
     if (folds) {
+        val asked = askedStep(live).step
         ConversationWorkRow(
             id = row.id,
             work = remember(row.steps) { row.work },
             live = live,
             actions = actions,
             modifier = modifier,
-            edits = remember(row.steps) { row.edits }
+            edits = remember(row.steps) { row.edits },
+            waits = asked != null && row.holds(asked)
         )
     } else {
         CompositionLocalProvider(LocalOpenSteps provides open) {

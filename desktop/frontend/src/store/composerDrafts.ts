@@ -42,6 +42,9 @@ export interface PromptTies {
   todoId?: string;
   // Taken off the schedule to edit: what it goes back on with.
   edited?: EditedTiming;
+  // The prompt on the schedule whose words these are, being changed: they are
+  // saved to it rather than sent.
+  editing?: string;
   // The saved draft it was opened from: sending the prompt makes that draft the
   // sent message, and saving it again updates it.
   draftId?: string;
@@ -49,7 +52,7 @@ export interface PromptTies {
 
 export interface ComposerStash extends ComposerHistoryEntry, PromptTies {}
 
-export const tiesOf = ({ todoId, edited, draftId }: PromptTies): PromptTies => ({ todoId, edited, draftId });
+export const tiesOf = ({ todoId, edited, editing, draftId }: PromptTies): PromptTies => ({ todoId, edited, editing, draftId });
 
 export interface ComposerDraft {
   tabs: ComposerInputTab[];
@@ -92,9 +95,13 @@ export function noteUnsentElsewhere(terminalId: string, from: string, unsent: bo
   else unsentElsewhere.delete(terminalId);
 }
 
-/** Whether something is written in a terminal's composer and not sent yet. */
-export function hasComposerText(terminalId: string, historyKey?: string): boolean {
-  if (unsentElsewhere.has(terminalId)) return true;
+/** Whether something is written in a terminal's composer and not sent yet, here
+ *  or in a window or on a computer that shows the same terminal. */
+export const hasComposerText = (terminalId: string, historyKey?: string): boolean =>
+  unsentElsewhere.has(terminalId) || hasDraftText(terminalId, historyKey);
+
+/** The same, of this window's own composer. */
+export function hasDraftText(terminalId: string, historyKey?: string): boolean {
   const draft = loadComposerDraft(terminalId, historyKey);
   return draft?.tabs.some((tab) => tab.text.trim() !== "" || tab.imagePaths.size > 0) ?? false;
 }
@@ -256,6 +263,11 @@ export function deliverPromptDraft(
   // prompt in whatever tab inherits the id next, so it stays in memory only.
   const durable = historyKey === terminalId ? undefined : historyKey;
   const draft = loadComposerDraft(terminalId, durable);
+  const open = ties.editing && draft?.tabs.find((t) => t.editing === ties.editing);
+  if (draft && open) {
+    saveComposerDraft(terminalId, { ...draft, activeTabId: open.id }, durable);
+    return;
+  }
   if (draft && draft.tabs.length > 0) {
     const tabs = isLoneBlank(draft.tabs) ? [tab] : [...draft.tabs, tab];
     saveComposerDraft(terminalId, { ...draft, tabs, activeTabId: tab.id }, durable);

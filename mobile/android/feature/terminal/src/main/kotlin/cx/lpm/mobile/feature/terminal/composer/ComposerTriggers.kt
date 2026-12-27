@@ -145,3 +145,7 @@ internal fun joined(existing: String, invocation: String): String {
 /** A context block injected inline: a labeled fenced snippet. */
 internal fun contextBlock(label: String, content: String): String =
     "\n\n$label:\n```\n${content.trim()}\n```\n"
+
+/** A `/` or `!` command, which is no message to an agent. */
+internal fun isCommand(text: String): Boolean =
+    text.trimStart().let { it.startsWith('/') || it.startsWith('!') }

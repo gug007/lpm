@@ -5,6 +5,7 @@ import {
   findTerminalLocation,
   isTabPinned,
   otherClosableTabs,
+  type CloseReach,
   type PaneNode,
   type TerminalInstance,
 } from "../../paneTree";
@@ -13,13 +14,14 @@ import { projectStatusEntries } from "../../projectStatusEntries";
 interface UseCloseGuardedTabsProps {
   projectName: string;
   treeRef: RefObject<PaneNode | null>;
-  closeTerminal: (paneId: string, tabIdx: number) => void;
-  closeOtherTerminals: (paneId: string, tabIdx: number) => void;
+  closeTerminal: (paneId: string, tabIdx: number, opts?: { force?: boolean }) => void;
+  closeOtherTerminals: (paneId: string, tabIdx: number, reach?: CloseReach) => void;
   closePane: (paneId: string) => void;
   closeTabWhenDone: (id: string) => void;
-  closeOthersWhenDone: (paneId: string, keptId: string) => void;
+  closeOthersWhenDone: (paneId: string, keptId: string, reach?: CloseReach) => void;
   closePaneWhenDone: (paneId: string) => void;
   keepOpen: (id: string) => void;
+  toggleTabPinned: (paneId: string, tabIdx: number) => void;
 }
 
 // The closes the user asks for here: at once when no agent is mid-task, else
@@ -35,6 +37,7 @@ export function useCloseGuardedTabs({
   closeOthersWhenDone,
   closePaneWhenDone,
   keepOpen,
+  toggleTabPinned,
 }: UseCloseGuardedTabsProps) {
   const busyAmong = useCallback(
     (tabs: TerminalInstance[]) => busyTabs(tabs, projectStatusEntries(projectName)),
@@ -66,20 +69,48 @@ export function useCloseGuardedTabs({
     [treeRef, busyAmong, at, closeTerminal, closeTabWhenDone, keepOpen],
   );
 
+  // Closes a pinned tab all the same. The pin only comes off a tab that stays
+  // for now, waiting for its agent.
+  const requestUnpinAndClose = useCallback(
+    (id: string) => {
+      const found = at(id);
+      const tab = found && findPane(treeRef.current!, found.paneId)?.tabs[found.tabIdx];
+      if (!tab) return;
+      const closeNow = () => {
+        const now = at(id);
+        if (now) closeTerminal(now.paneId, now.tabIdx, { force: true });
+      };
+      const agents = busyAmong([tab]);
+      if (agents.length === 0) return closeNow();
+      askClose({
+        what: "tab",
+        agents,
+        closeNow,
+        closeWhenDone: () => {
+          const now = at(id);
+          const pane = now && findPane(treeRef.current!, now.paneId);
+          if (pane && isTabPinned(pane, now.tabIdx)) toggleTabPinned(now.paneId, now.tabIdx);
+          closeTabWhenDone(id);
+        },
+      });
+    },
+    [treeRef, busyAmong, at, closeTerminal, closeTabWhenDone, toggleTabPinned],
+  );
+
   const requestCloseOthers = useCallback(
-    (paneId: string, tabIdx: number) => {
+    (paneId: string, tabIdx: number, reach: CloseReach = "others") => {
       const pane = treeRef.current && findPane(treeRef.current, paneId);
       const kept = pane?.tabs[tabIdx];
-      const agents = pane && kept ? busyAmong(otherClosableTabs(pane.tabs, kept.id)) : [];
-      if (!kept || agents.length === 0) return closeOtherTerminals(paneId, tabIdx);
+      const agents = pane && kept ? busyAmong(otherClosableTabs(pane.tabs, kept.id, reach)) : [];
+      if (!kept || agents.length === 0) return closeOtherTerminals(paneId, tabIdx, reach);
       askClose({
-        what: "others",
+        what: reach,
         agents,
         closeNow: () => {
           const now = at(kept.id);
-          if (now?.paneId === paneId) closeOtherTerminals(paneId, now.tabIdx);
+          if (now?.paneId === paneId) closeOtherTerminals(paneId, now.tabIdx, reach);
         },
-        closeWhenDone: () => closeOthersWhenDone(paneId, kept.id),
+        closeWhenDone: () => closeOthersWhenDone(paneId, kept.id, reach),
       });
     },
     [treeRef, busyAmong, at, closeOtherTerminals, closeOthersWhenDone],
@@ -102,5 +133,5 @@ export function useCloseGuardedTabs({
     [treeRef, busyAmong, closePane, closePaneWhenDone, keepOpen],
   );
 
-  return { requestCloseTab, requestCloseOthers, requestClosePane };
+  return { requestCloseTab, requestUnpinAndClose, requestCloseOthers, requestClosePane };
 }

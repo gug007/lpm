@@ -1,7 +1,7 @@
 import { foldedNames, FOLDS_ATTR } from "./sidebarAgentEdges";
 import type { SidebarAgentRow } from "./sidebarAgents";
 
-/** An agent in the project list that waits on the user. */
+/** An agent in the project list that waits on the user, or stopped on a problem. */
 export interface SidebarAsk {
   id: string;
   project: string;
@@ -22,22 +22,38 @@ export const AGENT_BLOCK_ATTR = "data-agent-block";
 
 const waitedSince = (ask: SidebarAsk) => ask.agent.since ?? Number.MAX_SAFE_INTEGER;
 
-/** The agents waiting on the user, longest wait first. One whose tab is on
- *  screen is left out: its question is already in front of them. */
-export function sidebarAsks(
+type ListedAgents = [
   projects: readonly { name: string }[],
   agentsOf: (project: string) => readonly SidebarAgentRow[],
   labelOf: (project: string) => string,
   onScreen: string | null,
+];
+
+function agentsNeedingYou(
+  state: SidebarAgentRow["state"],
+  [projects, agentsOf, labelOf, onScreen]: ListedAgents,
 ): SidebarAsk[] {
   return projects
     .flatMap(({ name }) =>
       agentsOf(name)
-        .filter((agent) => agent.state === "needs-you" && (agent.terminalId === null || agent.terminalId !== onScreen))
+        .filter(
+          (agent) =>
+            agent.state === state &&
+            agent.seenAt === undefined &&
+            (agent.terminalId === null || agent.terminalId !== onScreen),
+        )
         .map((agent) => ({ id: `${name}\n${agent.key}`, project: name, label: labelOf(name), agent })),
     )
     .sort((a, b) => waitedSince(a) - waitedSince(b));
 }
+
+/** The agents waiting on the user, longest wait first. One whose tab is on
+ *  screen is left out: its question is already in front of them. */
+export const sidebarAsks = (...listed: ListedAgents): SidebarAsk[] => agentsNeedingYou("needs-you", listed);
+
+/** The agents stopped on a problem nobody has looked at, longest first, bar
+ *  the one on screen. */
+export const sidebarProblems = (...listed: ListedAgents): SidebarAsk[] => agentsNeedingYou("error", listed);
 
 /** Where the list shows an ask: its agent's line and question, else the row its
  *  project is folded away under. */
@@ -84,7 +100,14 @@ export interface AskDock {
   open: boolean;
   /** The ask after this one, back to the first past the last. */
   next: string;
+  /** How many agents stopped on a problem past this end too, for which a
+   *  question keeps the place. */
+  problems?: number;
 }
+
+/** Names the agents a docked question keeps from showing. */
+export const problemsText = (count: number, end: ListEnd): string =>
+  `${count === 1 ? "1 agent" : `${count} agents`} stopped on a problem further ${end === "above" ? "up" : "down"}`;
 
 /** The docks for the asks past each end. One end opens at a time: the one
  *  holding `current`, else the one with the longest wait. */

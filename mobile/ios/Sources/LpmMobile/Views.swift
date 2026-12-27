@@ -239,6 +239,8 @@ struct ProjectsView: View {
     @State private var visiting: MachineVisit?
     @State private var screenWidth: CGFloat = 0
     @State private var usageRest = UsageRest()
+    // The tab an agent row's menu renames.
+    @State private var renamingTab: TabRename?
     // Projects whose folded seen agents are open.
     @State private var seenExpanded: Set<String> = []
     @State private var rowsInView = ListRowsInView()
@@ -247,8 +249,9 @@ struct ProjectsView: View {
 
     private func agentRows(_ project: Project,
                            tabTitles: [String: String]? = nil) -> [ProjectAgentRow] {
-        projectAgentRows(project, now: Int(Date().timeIntervalSince1970 * 1000),
-                         tabTitles: tabTitles ?? model.agentTabTitles[project.name] ?? [:])
+        withTabFacts(projectAgentRows(project, now: Int(Date().timeIntervalSince1970 * 1000),
+                                      tabTitles: tabTitles ?? model.agentTabTitles[project.name] ?? [:]),
+                     scheduled: project.scheduledPanes)
     }
 
     /// A project's agents, with its seen ones from a Mac that archives agents.
@@ -362,7 +365,8 @@ struct ProjectsView: View {
                                 expanded: seenExpanded.contains(name),
                                 toggleFold: { seenExpanded.formSymmetricDifference([name]) },
                                 archivable: model.canArchiveAgents,
-                                finishesPaused: model.canFinishPausedAgents, indent: indent) { agent in
+                                finishesPaused: model.canFinishPausedAgents, renaming: $renamingTab,
+                                indent: indent) { agent in
                 if let terminal = agent.terminalId { openTab(name, terminal) }
             }
         }
@@ -527,6 +531,7 @@ struct ProjectsView: View {
         .restsAtBottom($usageRest, present: !listIsEmpty && !model.currentUsageRows(at: .now).isEmpty,
                        ready: model.projectsLoaded) { await model.refreshProjects() }
         .feedsUsageRows()
+        .tabRenameAlert($renamingTab)
         .showsAgentEdges(rows: edgeRows, inView: rowsInView, overTabs: selection == nil, open: openAsk)
         .safeAreaInset(edge: .bottom) {
             UndoBar(message: model.pendingAgentArchive?.message) { model.undoAgentArchive() }

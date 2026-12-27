@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.demo
 
+import cx.lpm.mobile.core.model.pullRequestNumber
 import java.time.Instant
 
 /*
@@ -110,7 +111,9 @@ internal fun DemoServer.registerGitChecksHandlers() {
 
 /** The pull request the phone just opened, its checks only starting; its address. */
 internal fun DemoServer.demoOpenPr(project: String, title: String): String {
-    val url = "https://github.com/demo/$project/pull/42"
+    // storefront's 42 is its feature branch's.
+    val number = if (project == "storefront") 43 else 42
+    val url = "https://github.com/demo/$project/pull/$number"
     world.ciCreated[project] = DemoCreatedPr(url, title, world.git[project]?.branch.orEmpty())
     world.ciRerunAt[project] = clock.millis() + CREATED_MS - RERUN_MS
     world.ciMerged -= project
@@ -202,6 +205,9 @@ private fun DemoServer.demoTestTimes(project: String, state: String): Dict {
     )
 }
 
+/** storefront's branch with the pull request the demo starts with. */
+private const val FEATURE_BRANCH = "feat/checkout-redesign"
+
 internal fun DemoServer.demoChecksReply(project: String): Dict {
     val reply = mutableMapOf<String, Any?>(
         "t" to "gitChecks",
@@ -211,8 +217,11 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
         "pr" to null,
         "commit" to null
     )
+    val branch = world.git[project]?.branch
+    val created = world.ciCreated[project]?.takeIf { it.branch == branch }
     when {
-        project == "storefront" && project !in world.ciMerged -> {
+        project == "storefront" && created == null && branch == FEATURE_BRANCH &&
+            project !in world.ciMerged -> {
             val since = world.ciRerunAt[project]?.let { clock.millis() - it }
             val loop = world.ciFixLoops[project]?.step(clock.millis())?.state
             val testState = when (loop) {
@@ -299,15 +308,12 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
             )
         )
     }
-    val created = world.ciCreated[project]
-    if (project != "storefront" && created != null && project !in world.ciMerged &&
-        created.branch == world.git[project]?.branch
-    ) {
+    if (created != null && project !in world.ciMerged) {
         val running = world.ciRerunAt[project]?.let { clock.millis() - it < RERUN_MS } ?: false
         val opened = world.ciRerunAt[project]?.let { it + RERUN_MS - CREATED_MS }
         reply["commit"] = null
         reply["pr"] = mapOf(
-            "number" to 42,
+            "number" to (pullRequestNumber(created.url) ?: 42),
             "url" to created.url,
             "title" to created.title,
             "isDraft" to false,

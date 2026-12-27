@@ -52,7 +52,7 @@ fn should_notify_in(app: &AppHandle, event: NotificationEvent, settings: &Value)
 
 /// Shows a banner, or holds it until quiet hours end.
 pub fn notify(app: &AppHandle, title: &str, body: &str) {
-    if can_show_banners() && !crate::quiethours::keep_banner(title, body, None) {
+    if can_show_banners() && !crate::quiethours::keep_banner(title, body, None, None) {
         notify_now(app, title, body);
     }
 }
@@ -149,7 +149,7 @@ pub fn notify_status(
         return;
     };
     let standing = Standing::of(project, pane_id, stands_while);
-    if crate::quiethours::keep_banner(&banner.title, &banner.body, standing) {
+    if crate::quiethours::keep_banner(&banner.title, &banner.body, standing, Some(project)) {
         return;
     }
     notify_now(app, &banner.title, &banner.body);
@@ -175,7 +175,8 @@ pub fn notify_status_named(
     let Some(banner) = Banner::of(news) else {
         return;
     };
-    if !crate::quiethours::keep_banner(&banner.title, &banner.body, standing) {
+    let project = standing.as_ref().map(|s| s.project.clone());
+    if !crate::quiethours::keep_banner(&banner.title, &banner.body, standing, project.as_deref()) {
         notify_now(app, &banner.title, &banner.body);
     }
 }

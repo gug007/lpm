@@ -15,7 +15,7 @@ vi.mock("../conversation/takeBack", () => ({ takeBackPrompt, noteHandedBack }));
 vi.mock("../conversation/ownAnswer", () => ownAnswer);
 vi.mock("../store/composerDrafts", () => ({ insertComposerText }));
 
-import { noteSentPrompt, useAgentStop } from "./useAgentStop";
+import { noteSentPrompt, stopAgentTab, useAgentStop } from "./useAgentStop";
 
 let root: Root;
 let stop: ReturnType<typeof useAgentStop>;
@@ -150,5 +150,24 @@ describe("useAgentStop", () => {
     stop.stop();
     expect(ownAnswer.handBackOwnAnswer).toHaveBeenCalledWith("t1");
     expect(takeBackPrompt).not.toHaveBeenCalled();
+  });
+});
+
+describe("stopAgentTab", () => {
+  it("presses the tab's own Stop while its composer is there", () => {
+    render(true);
+    act(() => stop.stop());
+    act(() => stopAgentTab("t1", "claude"));
+    expect(stopAgent).toHaveBeenCalledTimes(1);
+  });
+
+  it("stops an agent whose tab isn't on screen once, however often it is asked while that lands", () => {
+    stopAgentTab("behind", "opencode");
+    now += 300;
+    stopAgentTab("behind", "opencode");
+    expect(stopAgent.mock.calls).toEqual([["behind", "opencode"]]);
+    now += 3000;
+    stopAgentTab("behind", "opencode");
+    expect(stopAgent).toHaveBeenCalledTimes(2);
   });
 });

@@ -29,13 +29,13 @@ pub(crate) fn transcripts(data: Option<&Path>, root: &str, limit: usize) -> Vec<
         .collect()
 }
 
-/// Hands `each` what was said in every message that holds the words, until it
-/// answers false. `read` counts the bytes gone through.
+/// Hands `each` who said what in every message that holds the words, and the
+/// entry it is, until it answers false. `read` counts the bytes gone through.
 pub(crate) fn said(
     path: &Path,
     matcher: &Matcher,
     read: &mut u64,
-    mut each: impl FnMut(&'static str, &str) -> bool,
+    mut each: impl FnMut(&'static str, &str, String) -> bool,
 ) {
     let Some(session) = Session::at(path) else {
         return;
@@ -43,7 +43,7 @@ pub(crate) fn said(
     let Ok(store) = session.open() else {
         return;
     };
-    let _ = store.each_said(|data| {
+    let _ = store.each_said(|id, data| {
         *read += data.len() as u64;
         if !matcher.raw.is_match(data) {
             return true;
@@ -51,17 +51,26 @@ pub(crate) fn said(
         let Ok(message) = serde_json::from_slice::<Value>(data) else {
             return true;
         };
-        let (by, text) = match message.get("text") {
-            Some(Value::String(text)) => ("prompt", text.clone()),
-            _ => ("reply", reply(&message)),
+        let (by, text, item) = match message.get("text") {
+            Some(Value::String(text)) => ("prompt", text.clone(), id.to_string()),
+            _ => {
+                let part = list(&message, "content")
+                    .position(|part| is_text(&part) && matcher.holds(str_of(part, "text")));
+                let item = format!("{id}:{}", part.unwrap_or_default());
+                ("reply", reply(&message), item)
+            }
         };
-        text.trim().is_empty() || each(by, &text)
+        text.trim().is_empty() || each(by, &text, item)
     });
+}
+
+fn is_text(part: &&Value) -> bool {
+    str_of(part, "type") == "text"
 }
 
 fn reply(message: &Value) -> String {
     list(message, "content")
-        .filter(|part| str_of(part, "type") == "text")
+        .filter(is_text)
         .map(|part| str_of(part, "text"))
         .collect::<Vec<_>>()
         .join("\n")

@@ -1,0 +1,18 @@
+# From a project's screen: its menu, then Git.
+appId: cx.lpm.mobile
+---
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+# On iOS a tap while the menu is still settling can miss: tap again if nothing changed.
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Switch Branch…"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000

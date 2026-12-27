@@ -4,7 +4,8 @@ import type { OpenAgent } from "./openAgents";
 import type { SidebarAgentRow } from "./sidebarAgents";
 
 const NO_STATUS_LABEL = "No status";
-const SCHEDULED_LABEL = "Scheduled";
+export const SCHEDULED_LABEL = "Scheduled";
+export const SCHEDULED_NOTE = "Starts again by itself. Closing the tab ends that";
 
 /** An open agent as the sidebar's card lists it. */
 export interface OpenAgentLine extends OpenAgent {

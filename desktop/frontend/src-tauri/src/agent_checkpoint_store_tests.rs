@@ -26,11 +26,13 @@ pub(crate) fn turn(id: &str, session: &str, at: i64) -> Record {
         ended: None,
         files: Some(2),
         theirs: Vec::new(),
+        taken_back: Vec::new(),
         stopped: false,
         queued: false,
         undone: false,
         safety: false,
         undid: Vec::new(),
+        undid_file: None,
     }
 }
 
@@ -61,9 +63,10 @@ fn checkpoints(items: &[Item]) -> Vec<Option<String>> {
 }
 
 fn matched_ids(turns: &[Record], items: &[Item]) -> Vec<(usize, &'static str)> {
-    matched(turns, items)
+    paired(turns, items)
         .into_iter()
-        .map(|(i, id)| (i, &*id.leak()))
+        .filter(|(_, turn)| turn.offered())
+        .map(|(i, turn)| (i, &*turn.id.clone().leak()))
         .collect()
 }
 
@@ -163,6 +166,37 @@ fn a_feed_fills_only_its_own_sessions_prompts() {
     let mut items = vec![prompt("p1", now - 30_000), prompt("p2", now - 10_000)];
     fill(Some(&ours), &mut items);
     assert_eq!(checkpoints(&items), vec![Some("fill-a".to_string()), None]);
+}
+
+#[test]
+fn a_prompt_names_the_files_of_its_turn_undone_by_themselves() {
+    let session = AgentSession {
+        provider: "codex".into(),
+        session_id: "fill-taken".into(),
+    };
+    let now = crate::status::now_millis();
+    let taken = TakenBack {
+        file: "src/a.ts".into(),
+        path: "/work/src/a.ts".into(),
+    };
+    let mut some = turn("fill-some", "codex/fill-taken", now - 30_000);
+    some.taken_back = vec![taken.clone()];
+    let mut all = turn("fill-all", "codex/fill-taken", now - 10_000);
+    all.taken_back = vec![taken];
+    all.undone = true;
+    change(|records| records.extend([some, all]));
+    let mut items = vec![prompt("p1", now - 30_000), prompt("p2", now - 10_000)];
+    fill(Some(&session), &mut items);
+    assert_eq!(
+        checkpoints(&items),
+        vec![Some("fill-some".to_string()), None]
+    );
+    for item in &items {
+        let Body::Prompt { undone_files, .. } = &item.body else {
+            panic!("a prompt");
+        };
+        assert_eq!(undone_files, &["/work/src/a.ts"]);
+    }
 }
 
 #[test]

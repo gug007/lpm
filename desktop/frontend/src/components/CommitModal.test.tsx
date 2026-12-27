@@ -58,6 +58,7 @@ vi.mock("./ChangedFilesTree", () => ({
 }));
 
 import { CommitModal } from "./CommitModal";
+import { enterHint } from "../shortcutHints";
 import type { HistoryCommit } from "../gitHistory";
 
 let container: HTMLDivElement;
@@ -66,7 +67,9 @@ const onClose = vi.fn();
 const onCommitted = vi.fn();
 
 const button = (label: string) =>
-  [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === label)!;
+  [...document.querySelectorAll("button")].find(
+    (b) => b.textContent?.trim() === label || b.firstElementChild?.textContent === label,
+  )!;
 
 async function settle() {
   await act(async () => {
@@ -74,7 +77,7 @@ async function settle() {
   });
 }
 
-async function commitAndPush() {
+async function write(message: string) {
   await act(async () => {
     root.render(
       <CommitModal open projectName="blog" projectPath="/blog" onClose={onClose} onCommitted={onCommitted} />,
@@ -83,9 +86,13 @@ async function commitAndPush() {
   await settle();
   const box = document.querySelector("textarea")!;
   await act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, "Update readme");
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(box, message);
     box.dispatchEvent(new Event("input", { bubbles: true }));
   });
+}
+
+async function commitAndPush() {
+  await write("Update readme");
   const commit = button("Commit");
   await act(async () => (commit.nextElementSibling as HTMLButtonElement).click());
   await act(async () => button("Commit and Push").click());
@@ -132,6 +139,39 @@ describe("Commit and Push", () => {
     expect(commands.GitPush).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith("Commit & push failed: nothing to commit");
     expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
+describe("the keys", () => {
+  const press = async (keys: KeyboardEventInit) => {
+    await act(async () => {
+      document
+        .querySelector("textarea")!
+        .dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, ...keys }));
+    });
+    await settle();
+  };
+
+  it("commit from the message, and push too with Shift", async () => {
+    commands.GitPush.mockResolvedValue("");
+    await write("Update readme");
+    await press({ shiftKey: true });
+    expect(commands.GitCommitChecked).not.toHaveBeenCalled();
+    await press({ metaKey: true });
+    expect(commands.GitCommitChecked).toHaveBeenCalledTimes(1);
+    expect(commands.GitPush).not.toHaveBeenCalled();
+    await press({ ctrlKey: true, shiftKey: true });
+    expect(commands.GitCommitChecked).toHaveBeenCalledTimes(2);
+    expect(commands.GitPush).toHaveBeenCalledTimes(1);
+  });
+
+  it("are on the menu rows, not in the corner", async () => {
+    await write("Update readme");
+    expect(document.querySelector("kbd")).toBeNull();
+    await act(async () => (button("Commit").nextElementSibling as HTMLButtonElement).click());
+    const rows = [...document.querySelectorAll("button")].map((b) => b.textContent);
+    expect(rows).toContain(`Commit${enterHint({ meta: true })}`);
+    expect(rows).toContain(`Commit and Push${enterHint({ meta: true, shift: true })}`);
   });
 });
 

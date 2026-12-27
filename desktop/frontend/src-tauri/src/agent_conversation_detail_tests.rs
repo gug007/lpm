@@ -21,7 +21,7 @@ fn claude_call(name: &str, input: Value, result: Value, detail: Value) -> Vec<Pa
             json!({"type": "user", "toolUseResult": detail, "message": {"content": [result]}}),
         ],
     );
-    read(&transcript, "t1").unwrap().unwrap()
+    read(&transcript, "t1", PART_CHARS).unwrap().unwrap()
 }
 
 fn brief(parts: &[Part]) -> Vec<(&str, Style, &str)> {
@@ -96,7 +96,7 @@ fn a_call_stopped_as_it_ran_shows_only_what_it_was_given() {
             json!({"type": "user", "toolUseResult": "User rejected tool use", "toolDenialKind": "user-rejected", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "is_error": true, "content": "The user doesn't want to proceed with this tool use."}]}}),
         ],
     );
-    let parts = read(&transcript, "t1").unwrap().unwrap();
+    let parts = read(&transcript, "t1", PART_CHARS).unwrap().unwrap();
     assert_eq!(brief(&parts), [("Command", Style::Code, "sleep 9")]);
 }
 
@@ -122,6 +122,48 @@ fn long_output_keeps_its_end() {
     );
     assert!(parts[1].text.starts_with('…'));
     assert!(parts[1].text.ends_with("END"));
+    assert_eq!((parts[1].earlier, parts[1].later), (PART_CHARS + 3, 0));
+}
+
+fn bash_printing(printed: &str, room: usize) -> Part {
+    let (_dir, transcript) = written(
+        AgentProvider::Claude,
+        &[
+            json!({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "x"}}]}}),
+            json!({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": printed}]}}),
+        ],
+    );
+    let parts = read(&transcript, "t1", room).unwrap().unwrap();
+    parts.into_iter().nth(1).unwrap()
+}
+
+#[test]
+fn cut_output_starts_at_a_line_and_counts_what_is_missing() {
+    let printed: Vec<String> = (1..=900).map(|n| format!("line {n} é")).collect();
+    let printed = printed.join("\n");
+    let cut = bash_printing(&printed, PART_CHARS);
+    let kept = cut.text.strip_prefix("…\n").unwrap();
+    assert!(kept.starts_with("line ") && printed.ends_with(kept));
+    assert_eq!(cut.earlier + kept.chars().count(), printed.chars().count());
+
+    let whole = bash_printing(&printed, usize::MAX);
+    assert_eq!((whole.text.as_str(), whole.earlier), (printed.as_str(), 0));
+}
+
+#[test]
+fn a_long_diff_is_cut_at_its_end() {
+    let lines: Vec<String> = (1..=900).map(|n| format!("+line {n}")).collect();
+    let parts = claude_call(
+        "Edit",
+        json!({"file_path": "/p/a.ts"}),
+        json!({"content": "ok"}),
+        json!({"structuredPatch": [{"oldStart": 1, "oldLines": 0, "newStart": 1, "newLines": 900, "lines": lines}]}),
+    );
+    let whole = format!("@@ -1,0 +1,900 @@\n{}", lines.join("\n"));
+    let kept = parts[1].text.strip_suffix("\n…").unwrap();
+    assert!(whole.starts_with(&format!("{kept}\n")));
+    assert_eq!(parts[1].later + kept.chars().count(), whole.chars().count());
+    assert_eq!(parts[1].earlier, 0);
 }
 
 #[test]
@@ -132,8 +174,8 @@ fn a_call_still_running_has_its_input_alone() {
             json!({"message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {"command": "sleep 9"}}]}}),
         ],
     );
-    assert_eq!(read(&transcript, "t1").unwrap().unwrap().len(), 1);
-    assert_eq!(read(&transcript, "other").unwrap(), None);
+    assert_eq!(read(&transcript, "t1", PART_CHARS).unwrap().unwrap().len(), 1);
+    assert_eq!(read(&transcript, "other", PART_CHARS).unwrap(), None);
 }
 
 #[test]
@@ -145,7 +187,7 @@ fn an_edit_waiting_on_approval_shows_the_change_it_proposes() {
         ],
     );
     assert_eq!(
-        brief(&read(&transcript, "t1").unwrap().unwrap()),
+        brief(&read(&transcript, "t1", PART_CHARS).unwrap().unwrap()),
         [
             ("File", Style::Code, "/nowhere/a.ts"),
             ("", Style::Diff, "@@ -1,1 +1,1 @@\n-a\n+b")
@@ -164,7 +206,7 @@ fn a_codex_change_shows_the_file_its_line_is_about() {
             }}}),
         ],
     );
-    let second = read(&transcript, "turn:f#1").unwrap().unwrap();
+    let second = read(&transcript, "turn:f#1", PART_CHARS).unwrap().unwrap();
     assert_eq!(
         brief(&second),
         [
@@ -172,7 +214,7 @@ fn a_codex_change_shows_the_file_its_line_is_about() {
             ("Contents", Style::Code, "new")
         ]
     );
-    let first = read(&transcript, "turn:f#0").unwrap().unwrap();
+    let first = read(&transcript, "turn:f#0", PART_CHARS).unwrap().unwrap();
     assert_eq!(first[1].style, Style::Diff);
 }
 
@@ -187,7 +229,7 @@ fn a_renamed_codex_file_is_the_one_it_became() {
             }}}),
         ],
     );
-    let parts = read(&transcript, "turn:f#0").unwrap().unwrap();
+    let parts = read(&transcript, "turn:f#0", PART_CHARS).unwrap().unwrap();
     assert_eq!(brief(&parts)[0], ("File", Style::Code, "/p/b.ts"));
 }
 
@@ -226,7 +268,7 @@ fn a_subagent_started_to_work_on_its_own_shows_only_its_task() {
 
 fn planned(records: &[Value], id: &str) -> Vec<Part> {
     let (_dir, transcript) = written(AgentProvider::Claude, records);
-    read(&transcript, id).unwrap().unwrap()
+    read(&transcript, id, PART_CHARS).unwrap().unwrap()
 }
 
 fn uses(id: &str, name: &str, input: Value) -> Value {
@@ -319,7 +361,7 @@ fn a_subagent_in_the_background_shows_its_whole_report() {
             json!({"type": "user", "isMeta": true, "origin": {"from": "a1", "handback": true, "handbackReportText": report}, "message": {"content": "…"}}),
         ],
     );
-    let parts = read(&transcript, "t1").unwrap().unwrap();
+    let parts = read(&transcript, "t1", PART_CHARS).unwrap().unwrap();
     assert_eq!(
         brief(&parts),
         [

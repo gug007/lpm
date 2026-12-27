@@ -6,6 +6,7 @@ import {
   MessageHistoryDeleteFolder,
   MessageHistoryFolders,
   MessageHistoryQuery,
+  MessageHistoryRenameFolder,
   MessageHistoryRestore,
   MessageHistorySaveDraft,
   MessageHistorySetFolder,
@@ -33,6 +34,11 @@ export interface HistoryMessage {
   folderId: string | null;
   isDraft: boolean; // saved-but-unsent prompt, reopenable from the popover
   images: Record<string, string>; // "[Image #N]" token index -> resolved file path
+  // How often it was sent, in the scope listed; absent for once. A row stands
+  // for all of them, and so do its star, its folder and Delete.
+  sends?: number;
+  // The row each computer has for it, when more than one does.
+  parts?: HistoryMessage[];
   // The paired computer it was typed on (slug) and that computer's name; absent
   // for this computer's own messages.
   machine?: string;
@@ -43,6 +49,8 @@ export interface HistoryMessage {
 // put back in its place.
 export interface KeptMessage extends HistoryMessage {
   originalProject: string;
+  // The other sends of the same prompt.
+  others?: KeptMessage[];
 }
 
 // A prompt as it's sent or saved. `draftId` is the draft it was opened from,
@@ -107,6 +115,7 @@ export async function queryHistory(
   filter: HistoryFilter,
   cursor: HistoryCursor | null,
   limit = HISTORY_PAGE_SIZE,
+  everySend = false,
 ): Promise<HistoryMessage[]> {
   const rows = await MessageHistoryQuery({
     ...filter,
@@ -116,11 +125,13 @@ export async function queryHistory(
     cursorMachine: cursor?.machine ?? null,
     limit,
     machines: true,
+    everySend,
   });
   return Array.isArray(rows) ? (rows as HistoryMessage[]) : [];
 }
 
-// The prompts sent in a project, newest first, for ↑ in its composers. Empty
+// The prompts sent in a project, newest first, for ↑ in its composers: every
+// send, as it says which tab each was sent in. Empty
 // when the history can't be read: a failure only costs the recall.
 export async function recallHistory(projectName: string): Promise<HistoryMessage[]> {
   const filter: HistoryFilter = {
@@ -131,7 +142,7 @@ export async function recallHistory(projectName: string): Promise<HistoryMessage
     collection: COLLECTION_ALL,
     search: "",
   };
-  const rows = await queryHistory(filter, null, RECALL_LIMIT).catch(() => []);
+  const rows = await queryHistory(filter, null, RECALL_LIMIT, true).catch(() => []);
   return rows.filter((row) => !row.isDraft);
 }
 
@@ -188,15 +199,21 @@ export async function saveDraft(entry: HistoryEntry): Promise<SavedDraftRow> {
   return { id: saved?.id ?? "", before: saved?.before ?? null };
 }
 
-export function toggleFavorite(id: string): void {
-  void MessageHistoryToggleFavorite(id).then(invalidateHistory).catch(() => {});
+const partsOf = (message: Pick<HistoryMessage, "id" | "favorite" | "parts">) => message.parts ?? [message];
+
+// Stars every send of a message listed in `scope`, or takes the star off them.
+export function toggleFavorite(message: HistoryMessage, scope: HistoryScope): void {
+  const turned = partsOf(message).filter((part) => part.favorite === message.favorite);
+  void Promise.all(turned.map((part) => MessageHistoryToggleFavorite(part.id, scope)))
+    .catch(() => {})
+    .finally(invalidateHistory);
 }
 
-// Takes a single message out of history (regardless of favorite/folder).
-// Resolves with what restoreMessage puts back, null from a paired computer
-// whose lpm is too old to hand it over.
-export async function deleteMessage(id: string): Promise<KeptMessage | null> {
-  const kept = (await MessageHistoryDelete(id)) as KeptMessage | null;
+// Takes a message out of history (regardless of favorite/folder), every send of
+// it in the scope it was listed in. Resolves with what restoreMessage puts back,
+// null from a paired computer whose lpm is too old to hand it over.
+export async function deleteMessage(id: string, scope: HistoryScope = "project"): Promise<KeptMessage | null> {
+  const kept = (await MessageHistoryDelete(id, scope)) as KeptMessage | null;
   invalidateHistory();
   invalidateFolders();
   return kept ?? null;
@@ -226,8 +243,8 @@ export function clearHistory(filter: HistoryFilter): void {
     .catch(() => {});
 }
 
-export function setMessageFolder(messageId: string, folderId: string | null): void {
-  void MessageHistorySetFolder(messageId, folderId)
+export function setMessageFolder(messageId: string, folderId: string | null, scope: HistoryScope): void {
+  void MessageHistorySetFolder(messageId, folderId, scope)
     .then(() => {
       invalidateHistory();
       invalidateFolders();
@@ -243,6 +260,12 @@ export async function createFolder(name: string): Promise<Folder | null> {
   } catch {
     return null;
   }
+}
+
+export async function renameFolder(id: string, name: string): Promise<void> {
+  if (!name.trim()) return;
+  await MessageHistoryRenameFolder(id, name).catch(() => {});
+  invalidateFolders();
 }
 
 export function deleteFolder(id: string): void {

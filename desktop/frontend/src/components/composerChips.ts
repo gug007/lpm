@@ -6,8 +6,10 @@
 // remembered inserting (pastes, quotes, files, branches) by its text.
 
 import { findAgentMentions } from "../agentMentions";
+import { formatDisk } from "../formatDisk";
 import { folderName } from "../path";
 import { plural } from "../projectArchive";
+import { findFreshChanges } from "./freshChanges";
 
 export type ChipKind =
   | "project"
@@ -32,6 +34,10 @@ export interface ChipSource {
   terminalId?: string;
   paneIndex?: number;
   lines?: number;
+  // How the command a terminal's chip holds ended; absent for its last lines.
+  exitCode?: number;
+  // The tab a command's chip was read from, by name.
+  tab?: string;
   onlyErrors?: boolean;
   capturedAt?: number;
   files?: string[];
@@ -41,6 +47,14 @@ export interface ChipSource {
   description?: boolean;
   discussion?: boolean;
   path?: string;
+  // The first of the lines a file's mention points at.
+  line?: number;
+  // The root of the other project a file is in.
+  root?: string;
+  // A diff of the branch's own commits, not of the working tree.
+  branch?: boolean;
+  // Files left out of uncommitted changes that are read once the prompt goes out.
+  leftOut?: string[];
 }
 
 export interface ChipSpec {
@@ -114,6 +128,15 @@ export function lineCount(text: string): number {
 }
 
 export const linesDetail = (text: string) => plural(lineCount(text), "line");
+
+export const LONG_PASTE_LINES = 20;
+
+// A paste of few lines is folded for its length, so its chip says how long it is.
+export function pasteDetail(text: string): string {
+  const lines = lineCount(text.replace(/\n+$/, ""));
+  const count = plural(lines, "line");
+  return lines < LONG_PASTE_LINES ? `${count} · ${formatDisk(new TextEncoder().encode(text).length)}` : count;
+}
 
 // Tidy a raw pane capture for the prompt: drop trailing spaces each line
 // keeps, then strip blank lines that bookend the grab (a full-height pane pads
@@ -243,12 +266,32 @@ export function logSpec(kind: "terminal" | "service", label: string, body: strin
   return { kind, label, detail: kind === "service" ? `logs · ${lines}` : lines };
 }
 
+const COMMAND_LABEL_MAX = 48;
+
+// Ctrl-C ends a command with 130: the person stopped it themselves.
+export function commandOutcome(code: number): string {
+  return code === 0 ? "" : code === 130 ? "stopped" : "failed";
+}
+
+// A command's block opens with the command itself, as a prompt shows it.
+export function commandSpec(body: string, exitCode: number): ChipSpec {
+  const command = (body.split("\n", 1)[0] ?? "").replace(/^\$ /, "");
+  const label = command.length > COMMAND_LABEL_MAX ? `${command.slice(0, COMMAND_LABEL_MAX - 1)}…` : command;
+  const detail = [commandOutcome(exitCode), linesDetail(body)].filter(Boolean).join(" · ");
+  return { kind: "terminal", label, detail, source: { exitCode } };
+}
+
 // The "@" menu's blocks: the heading each is written under, and what a block
 // under it is.
 const BLOCKS: Array<[heading: RegExp, spec: (m: RegExpExecArray, body: string) => ChipSpec]> = [
   [/terminal output/, (_, body) => logSpec("terminal", "terminal", body)],
+  [/Last terminal command \(exit code (-?\d+)\)/, (m, body) => commandSpec(body, Number(m[1]))],
   [/(\S+) service logs/, (m, body) => logSpec("service", m[1], body)],
   [/Uncommitted changes \((\d+) files?\)/, (m) => ({ kind: "diff", label: "Uncommitted changes", detail: plural(Number(m[1]), "file") })],
+  [
+    /Changes on this branch since \S+ \((\d+) files?\)/,
+    (m) => ({ kind: "diff", label: "Changes on this branch", detail: plural(Number(m[1]), "file"), source: { branch: true } }),
+  ],
   [
     /Commit ([0-9a-f]{7,40})/,
     (m, body) => ({ kind: "commit", label: m[1].slice(0, 7), detail: commitInfo(body).subject, source: { sha: m[1] } }),
@@ -342,6 +385,7 @@ export function findChips(value: string, ctx: ChipContext): ChipMatch[] {
   const found: ChipMatch[] = [];
   findTexts(value, ctx.projects, found);
   findBlocks(value, found);
+  found.push(...findFreshChanges(value));
   findComputers(value, found);
   findAgents(value, found);
   const byLength = (a: ChipMatch, b: ChipMatch) => b.end - b.start - (a.end - a.start) || a.start - b.start;

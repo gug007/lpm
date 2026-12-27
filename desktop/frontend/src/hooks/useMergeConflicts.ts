@@ -81,7 +81,7 @@ export function useMergeConflicts(projectPath: string, watching: boolean) {
   };
 
   const takeSide = (path: string, side: ConflictSide) =>
-    run(path, `Use ${side}`, async () => {
+    run(path, `Couldn't resolve ${path}`, async () => {
       await GitTakeConflictSide(projectPath, path, side);
       setSides((prev) => new Map(prev).set(path, side));
     });
@@ -89,7 +89,7 @@ export function useMergeConflicts(projectPath: string, watching: boolean) {
   const markResolved = (path: string) =>
     run(path, "Mark resolved", () => GitMarkConflictResolved(projectPath, path));
 
-  const continueMerge = () => run("", "Continue merge", () => GitContinueMerge(projectPath));
+  const continueMerge = () => run("", "Couldn't continue", () => GitContinueMerge(projectPath));
 
   const stopAI = () => run("stop", "Stop", () => GitStopConflictAI(projectPath));
 

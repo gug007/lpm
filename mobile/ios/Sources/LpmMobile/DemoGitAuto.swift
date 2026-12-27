@@ -248,11 +248,7 @@ extension DemoServer {
     }
 
     private func demoPushed(_ project: String) {
-        guard var repo = world.git[project] else { return }
-        repo.ahead = 0
-        repo.hasUpstream = true
-        repo.aheadByBranch[repo.branch] = 0
-        world.git[project] = repo
+        world.git[project]?.markPushed()
     }
 
     private func demoCreateBranch(_ project: String, _ name: String) {

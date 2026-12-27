@@ -1,59 +1,52 @@
 import { useEffect, useRef, useState } from "react";
 import type { ConversationFeed } from "../../conversation/useConversationFeed";
-import { takeFindIntent } from "../../store/conversationFindIntent";
+import { onFindIntent, takeFindIntent, type FindIntent } from "../../store/conversationFindIntent";
 import type { ConversationFind } from "./useConversationFind";
-
-// Find draws every entry it looks through, so one further back than this many
-// is gone to with find shut.
-const FIND_DRAWS = 400;
+import { FIND_DRAWS } from "./useFindFurtherBack";
 
 // A chat opened from a search across the project's chats opens find on the
-// words it was found by, once it's on screen. Said further back than what it
-// shows, they're looked for there, and the reader is brought to them.
+// words it was found by, once it's on screen, at the entry whose line was
+// picked: one further back than what's loaded is loaded back to first. Without
+// one, or with one that's gone, it's on the latest match.
 export function useFindIntent(
   find: ConversationFind,
   sessionId: string | undefined,
   active: boolean,
   onFocus: () => void,
   { list, loadingEarlier, lookBack }: Pick<ConversationFeed, "list" | "loadingEarlier" | "lookBack">,
-  showItem: (id: string) => void,
+  goFar: (id: string) => void,
 ) {
-  const { show, search, matches } = find;
-  const [sought, setSought] = useState<string | null>(null);
-  const [far, setFar] = useState<string | null>(null);
+  const [intent, setIntent] = useState<FindIntent | null>(null);
   useEffect(() => {
     if (!active) return;
-    const query = takeFindIntent(sessionId);
-    if (!query) return;
-    show();
-    search(query);
-    setSought(query);
-    onFocus();
-  }, [active, sessionId, show, search, onFocus]);
+    const take = () => {
+      const taken = takeFindIntent(sessionId);
+      if (taken) setIntent(taken);
+    };
+    take();
+    return onFindIntent(take);
+  }, [active, sessionId]);
 
-  const latest = useRef({ find, lookBack });
-  latest.current = { find, lookBack };
+  const latest = useRef({ find, onFocus, lookBack, goFar });
+  latest.current = { find, onFocus, lookBack, goFar };
+  const { loaded, items } = list;
   useEffect(() => {
-    if (sought === null || !active || !list.loaded || loadingEarlier) return;
-    const wanted = () => latest.current.find.open && latest.current.find.query === sought;
-    // Find looks through what was just drawn in this same frame, before this.
-    const frame = requestAnimationFrame(async () => {
-      setSought(null);
-      if (!wanted() || matches.current.length > 0) return;
-      const back = await latest.current.lookBack(sought);
-      if (!back?.id || !wanted()) return;
-      if (back.entries > FIND_DRAWS) {
-        latest.current.find.close();
-        setFar(back.id);
-      }
+    if (!intent || !active || !loaded || loadingEarlier) return;
+    setIntent(null);
+    const { query, item } = intent;
+    const open = (at?: string) => {
+      const { find, onFocus } = latest.current;
+      find.show();
+      find.search(query);
+      find.aim(at ? { entry: at } : "latest");
+      onFocus();
+    };
+    if (!item || items.some(({ id }) => id === item)) return open(item);
+    void latest.current.lookBack({ entry: item }).then((back) => {
+      if (!back?.id) return open();
+      if (back.entries > FIND_DRAWS) latest.current.goFar(item);
+      else open(item);
       back.show();
     });
-    return () => cancelAnimationFrame(frame);
-  }, [sought, active, matches, list, loadingEarlier]);
-
-  useEffect(() => {
-    if (far === null || !list.items.some((item) => item.id === far)) return;
-    setFar(null);
-    showItem(far);
-  }, [far, list.items, showItem]);
+  }, [intent, active, loaded, items, loadingEarlier]);
 }

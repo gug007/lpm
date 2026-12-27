@@ -301,10 +301,13 @@ targets:
       - Sources/LpmMobile/MarkdownQuoteBar.swift
       - Sources/LpmMobile/MarkdownTable.swift
       - Sources/LpmMobile/MarkdownTableView.swift
+      - Sources/LpmMobile/MarkdownTableCopy.swift
+      - Sources/LpmMobile/CopyIconButton.swift
       - Sources/LpmMobile/MarkdownCallout.swift
       - Sources/LpmMobile/MarkdownCodeInfo.swift
       - Sources/LpmMobile/MarkdownFence.swift
       - Sources/LpmMobile/MarkdownCodeBlock.swift
+      - Sources/LpmMobile/CodeWrapButton.swift
       - Sources/LpmMobile/MarkdownDiagram.swift
       - Sources/LpmMobile/ShellCommand.swift
       - Sources/LpmMobile/PlainCommands.swift

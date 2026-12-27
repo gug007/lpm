@@ -1,3 +1,4 @@
+import { LIMIT_TONE } from "./agentLimit";
 import { PAUSED_TONE, pauseOf } from "./agentPause";
 import {
   STATUS_DONE,
@@ -57,21 +58,25 @@ export interface ProjectStatus {
   isDone: boolean;
   isWaiting: boolean;
   isError: boolean;
+  /** An agent ran out of its plan. */
+  isAtLimit: boolean;
   className: string | null;
 }
 
 const ERROR_NAME_CLASS = "text-[var(--accent-red-text)]";
 
 // A project holds one status per agent; the row decoration shows the most
-// urgent of them.
+// urgent of them. `limited` says which tabs stopped at their plan's limit.
 export function computeProjectStatus(
   entries: StatusEntry[] | undefined,
+  limited?: (terminalId: string) => boolean,
 ): ProjectStatus {
   let isWorking = false;
   let isPaused = false;
   let isDone = false;
   let isWaiting = false;
   let isError = false;
+  let isAtLimit = false;
   for (const entry of entries ?? []) {
     switch (agentStateOf(entry.value)) {
       case "working":
@@ -85,7 +90,8 @@ export function computeProjectStatus(
         isWaiting = true;
         break;
       case "error":
-        isError = true;
+        if (entry.paneID && limited?.(entry.paneID)) isAtLimit = true;
+        else isError = true;
         break;
     }
   }
@@ -93,6 +99,8 @@ export function computeProjectStatus(
     ? "sidebar-waiting"
     : isError
     ? ERROR_NAME_CLASS
+    : isAtLimit
+    ? LIMIT_TONE
     : isWorking
     ? "sidebar-shimmer"
     : isPaused
@@ -100,16 +108,16 @@ export function computeProjectStatus(
     : isDone
     ? AGENT_STATE_TONE.done
     : null;
-  return { isDone, isWaiting, isError, className };
+  return { isDone, isWaiting, isError, isAtLimit, className };
 }
 
 // The rows listed under an expanded project already pulse while they wait,
 // shimmer while they work and turn blue when done, so the name only carries
-// those states while the rows are folded away. A problem stays on the name
-// either way. A muted name (a config error, a merged copy) stays grey for a
+// those states while the rows are folded away. A problem or a
+// used-up plan stays on the name either way. A muted name (a config error, a merged copy) stays grey for a
 // finished agent; the live states still show through it.
 export function rowNameClass(status: ProjectStatus, tasksListed: boolean, muted = false): string | null {
-  if (tasksListed) return status.isError ? ERROR_NAME_CLASS : null;
+  if (tasksListed) return status.isError ? ERROR_NAME_CLASS : status.isAtLimit ? LIMIT_TONE : null;
   if (muted && status.className === AGENT_STATE_TONE.done) return null;
   return status.className;
 }

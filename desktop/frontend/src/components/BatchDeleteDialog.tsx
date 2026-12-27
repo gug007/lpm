@@ -10,6 +10,7 @@ import {
   removalConfirmPhrase,
   removalSummary,
   removalTitle,
+  removalVerb,
 } from "../removalGroups";
 import type { ProjectInfo } from "../types";
 
@@ -38,7 +39,7 @@ export function BatchDeleteDialog({
 
   const groups = partitionRemoval(projects);
   const total = projects.length;
-  const phrase = removalConfirmPhrase(total);
+  const phrase = removalConfirmPhrase(groups);
   const { checks, safe, confirming, confirmSafe } = useMergedRemoval(groups.deleted, { open, merged, onConfirm });
   // Not taken away from someone already typing in it.
   const asks = !safe || typed !== "";
@@ -57,7 +58,7 @@ export function BatchDeleteDialog({
       zIndexClassName="z-[60]"
       contentClassName="w-[460px] max-w-[calc(100vw-32px)] rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-6 shadow-xl"
     >
-      <h3 className="text-base font-semibold text-[var(--text-primary)]">{removalTitle(total)}</h3>
+      <h3 className="text-base font-semibold text-[var(--text-primary)]">{removalTitle(groups)}</h3>
       <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{removalSummary(groups)}</p>
 
       {groups.deleted.length > 0 && (
@@ -128,7 +129,7 @@ export function BatchDeleteDialog({
           disabled={!canConfirm}
           className="rounded-lg bg-[var(--accent-red)] px-4 py-2 text-sm font-medium text-white transition-all hover:opacity-85 disabled:opacity-40"
         >
-          Delete {total}
+          {removalVerb(groups)} {total}
         </button>
       </div>
     </Modal>

@@ -133,7 +133,7 @@ fn claim_ref(cwd: &str, sha: &str) -> Result<String, String> {
     Err("couldn't name the checkpoint".into())
 }
 
-const DIFF: [&str; 4] = [
+pub(crate) const DIFF: [&str; 4] = [
     "-r",
     "--no-renames",
     "--ignore-submodules=all",
@@ -156,14 +156,28 @@ pub(crate) fn changed_files(cwd: &str, from: &str, to: &str) -> Result<Vec<Strin
 /// What turns `from` into `to`, as a patch `git apply` takes, but for the files
 /// in `leave`, named from the worktree's top.
 pub(crate) fn patch(cwd: &str, from: &str, to: &str, leave: &[String]) -> Result<Vec<u8>, String> {
+    let left = leave
+        .iter()
+        .map(|file| format!(":(exclude,top,literal){file}"));
+    patch_of(cwd, from, to, [":(top)".to_string()].into_iter().chain(left))
+}
+
+/// The same patch for one file alone.
+pub(crate) fn file_patch(cwd: &str, from: &str, to: &str, file: &str) -> Result<Vec<u8>, String> {
+    patch_of(cwd, from, to, [format!(":(top,literal){file}")].into_iter())
+}
+
+fn patch_of(
+    cwd: &str,
+    from: &str,
+    to: &str,
+    specs: impl Iterator<Item = String>,
+) -> Result<Vec<u8>, String> {
     let mut args = vec!["diff-tree", "-p", "--binary", "--full-index"];
     args.extend(DIFF);
-    args.extend([from, to, "--", ":(top)"]);
-    let left: Vec<String> = leave
-        .iter()
-        .map(|file| format!(":(exclude,top,literal){file}"))
-        .collect();
-    args.extend(left.iter().map(String::as_str));
+    args.extend([from, to, "--"]);
+    let specs: Vec<String> = specs.collect();
+    args.extend(specs.iter().map(String::as_str));
     run(cwd, &args, None)
 }
 

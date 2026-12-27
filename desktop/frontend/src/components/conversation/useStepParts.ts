@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AgentConversationDetail } from "../../../bridge/commands";
 import { Kept } from "../../conversation/kept";
 import type { ConversationPart as Part, ToolItem } from "../../conversation/types";
@@ -7,6 +7,17 @@ import { useConversationScope } from "./conversationScope";
 // What a step was given and returned, read once per state it reaches: a call
 // still running is read again when it ends, as a subagent's is once it reports.
 const read = new Kept<Part[]>(200);
+// The ones loaded whole. They can be long, so few are kept.
+const loaded = new Kept<Part[]>(8);
+const known = (key: string) => loaded.get(key) ?? read.get(key);
+
+// The way to all of a part that was cut.
+export interface PartRest {
+  /** All it says, for copying. */
+  read: () => Promise<string>;
+  /** Shows the step's parts whole. */
+  show: () => Promise<void>;
+}
 
 // A step that opens by itself is read once it's been drawn this long, so a fast
 // scroll doesn't read the transcript for each one it passes.
@@ -15,23 +26,23 @@ const CALM_MS = 120;
 export function useStepParts(
   item: Pick<ToolItem, "id" | "state" | "agent"> | undefined,
   calm = false,
-): { parts: Part[] | null; error: string | null } {
+): { parts: Part[] | null; error: string | null; rest: (index: number) => PartRest } {
   const { projectName, session } = useConversationScope();
   const key = item ? `${session.sessionId}\u0000${item.id}\u0000${item.state}\u0000${!!item.agent?.report}` : "";
   // The parts held, with the step they're of: a step that moves on keeps
   // showing what it had until what it has now is read, rather than "Loading…".
   const [held, setHeld] = useState<{ id: string; parts: Part[] } | null>(() => {
-    const known = read.get(key);
-    return item && known ? { id: item.id, parts: known } : null;
+    const parts = known(key);
+    return item && parts ? { id: item.id, parts } : null;
   });
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!item) return;
     const id = item.id;
-    const known = read.get(key);
-    if (known) {
-      setHeld({ id, parts: known });
+    const parts = known(key);
+    if (parts) {
+      setHeld({ id, parts });
       return;
     }
     let alive = true;
@@ -53,5 +64,28 @@ export function useStepParts(
     };
   }, [key, projectName, session.provider, session.sessionId, session.agent, item?.id, calm]);
 
-  return { parts: held && held.id === item?.id ? held.parts : null, error };
+  const id = item?.id;
+  const readWhole = useCallback(async () => {
+    if (!id) return [];
+    const detail = await AgentConversationDetail(projectName, session.provider, session.sessionId, id, session.agent, true);
+    if (!detail.ok) throw new Error("Couldn't read the step");
+    return detail.parts;
+  }, [id, projectName, session.provider, session.sessionId, session.agent]);
+  const rest = useCallback(
+    (index: number): PartRest => ({
+      read: async () => {
+        const part = (await readWhole())[index];
+        if (!part) throw new Error("Couldn't read the step");
+        return part.text;
+      },
+      show: async () => {
+        const parts = await readWhole();
+        loaded.set(key, parts);
+        if (id) setHeld({ id, parts });
+      },
+    }),
+    [readWhole, key, id],
+  );
+
+  return { parts: held && held.id === id ? held.parts : null, error, rest };
 }

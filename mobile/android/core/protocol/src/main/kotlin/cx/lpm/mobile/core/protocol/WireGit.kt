@@ -84,6 +84,12 @@ sealed interface WireGit {
         put("limit", limit)
     }
 
+    // A Mac whose `features` has "gitHistorySearch".
+    fun gitHistorySearch(project: String, query: String): String = frame("gitHistorySearch") {
+        put("project", project)
+        put("query", query)
+    }
+
     // CI (a Mac whose `features` has "gitChecks").
     fun gitChecks(project: String): String = frame("gitChecks") { put("project", project) }
 
@@ -156,10 +162,17 @@ sealed interface WireGit {
             put("remote", remote)
         }
 
-    fun gitCreateBranch(project: String, name: String): String = frame("gitCreateBranch") {
-        put("project", project)
-        put("name", name)
-    }
+    // [issue] only for a Mac whose `features` has "gitBranchIssue".
+    fun gitCreateBranch(project: String, name: String, issue: Int? = null): String =
+        frame("gitCreateBranch") {
+            put("project", project)
+            put("name", name)
+            issue?.let { put("issue", it) }
+        }
+
+    // A Mac whose `features` has "gitBranchPulls".
+    fun gitBranchPulls(project: String): String =
+        frame("gitBranchPulls") { put("project", project) }
 
     fun gitDiscardAll(project: String): String = frame("gitDiscardAll") { put("project", project) }
 

@@ -21,7 +21,7 @@ describe("workingActivity", () => {
       tool("b", { verb: "Running", subject: "npm test", code: true, state: "running" }),
       { id: "t", kind: "text", text: "Running the tests." } as ConversationItem,
     ];
-    expect(workingActivity(items)).toEqual({ verb: "Running", subject: "npm test", code: true });
+    expect(workingActivity(items)).toEqual({ verb: "Running", subject: "npm test", code: true, command: true });
   });
 
   it("is thinking while the newest entry is a thought", () => {

@@ -225,11 +225,13 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
             ended: None,
             files: None,
             theirs: Vec::new(),
+            taken_back: Vec::new(),
             stopped: false,
             queued,
             undone: false,
             safety: false,
             undid: Vec::new(),
+            undid_file: None,
         });
     }
     let unnamed = |r: &Record| r.pane == job.pane && r.session.is_empty();

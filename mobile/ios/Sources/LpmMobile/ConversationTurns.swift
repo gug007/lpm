@@ -20,6 +20,8 @@ struct ConversationChanges: Equatable {
         var removed: Int?
         /// The turn made it.
         var created = false
+        /// What the turn did to it was undone.
+        var undone = false
         /// The turn's edits of it, oldest first, whose diffs open under its row.
         var edits: [ConversationItem] = []
 
@@ -37,6 +39,7 @@ struct ConversationChanges: Equatable {
             item.tool.flatMap { $0.what == "edit" && $0.state == .done && !$0.path.isEmpty ? (item, $0) : nil }
         }
         guard edits.count >= least else { return nil }
+        let undone = items.first?.undoneFiles ?? []
         var files: [File] = []
         for (item, edit) in edits {
             if let at = files.firstIndex(where: { $0.path == edit.path }) {
@@ -46,7 +49,8 @@ struct ConversationChanges: Equatable {
             } else {
                 let name = edit.subject.isEmpty ? (edit.path as NSString).lastPathComponent : edit.subject
                 files.append(File(path: edit.path, name: name, added: edit.added, removed: edit.removed,
-                                  created: edit.verb == "Created", edits: [item]))
+                                  created: edit.verb == "Created", undone: undone.contains(edit.path),
+                                  edits: [item]))
             }
         }
         self.files = files
@@ -194,11 +198,6 @@ func livePlan(_ items: [ConversationItem]) -> [ConversationTodo]? {
 }
 
 private extension ConversationItem {
-    var isText: Bool {
-        if case .text = kind { return true }
-        return false
-    }
-
     var isPlan: Bool { tool?.todos != nil }
 }
 

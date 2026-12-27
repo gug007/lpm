@@ -84,6 +84,8 @@ internal class DemoWorld(val clock: Clock) {
         var status: List<Status> = emptyList(),
         // Finished agents already opened, kept until archived.
         var seen: List<Status> = emptyList(),
+        // Terminals whose agent has something scheduled.
+        var scheduled: List<String> = emptyList(),
         // A synced copy still on its way, as the wire says it.
         var unfinishedSync: Dict? = null
     ) {
@@ -235,6 +237,10 @@ internal class DemoWorld(val clock: Clock) {
         var mode: String = "default",
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: List<Dict> = emptyList(),
+        // On a fork: its number among the forks of its conversation, and the tab that
+        // conversation began in.
+        var fork: Int? = null,
+        var forkRoot: String? = null,
         // Waits for its agent, then closes.
         var closesWhenDone: Boolean = false
     )
@@ -301,6 +307,8 @@ internal class DemoWorld(val clock: Clock) {
         var watched: Boolean = false,
         // Per-branch ahead counts so a checkout restores the branch it left.
         var aheadByBranch: Map<String, Int> = emptyMap(),
+        // The commits of its own each branch has pushed.
+        var pushedByBranch: Map<String, Int> = emptyMap(),
         // The issue each branch was started from.
         var issueByBranch: Map<String, Int> = emptyMap(),
         // The last auto pull, as the raw wire dict, while it can be undone.
@@ -359,6 +367,9 @@ internal class DemoWorld(val clock: Clock) {
     val turnFiles = mutableMapOf<String, TurnFiles>()
     val turnUndos = mutableMapOf<String, TurnUndone>()
     var turnUndoNextId = 1
+
+    // What each tab's agent waits for a yes to (DemoApprovals.kt).
+    val approvals = mutableMapOf<String, DemoApproval>()
 
     // MCP servers (DemoMcpServers.kt): the global ones, each project's own once one is
     // changed, and the servers Claude Code is switched off for in each project.
@@ -498,7 +509,7 @@ internal class DemoWorld(val clock: Clock) {
 
     var historyMessages = mutableListOf<HistoryMessage>()
 
-    data class HistoryFolder(val id: String, val name: String)
+    data class HistoryFolder(val id: String, var name: String)
 
     var historyFolders = mutableListOf<HistoryFolder>()
 

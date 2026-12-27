@@ -36,6 +36,12 @@ final class PromptPiecesTests: XCTestCase {
     func testCapturedBlocksFoldBackIntoChips() {
         let logs = "api service logs:\n````\n> next build\n```\nType error\n````\n"
         XCTAssertEqual(shape("Fix the failing build\n" + logs), ["text:Fix the failing build", "block(service):api logs · 3 lines"])
+        let command = "Fix this\nLast terminal command (exit code 1):\n```\n$ npm run build\nType error\n```\n"
+        XCTAssertEqual(shape(command), ["text:Fix this", "block(terminal):npm run build failed · 2 lines"])
+        let stopped = "Last terminal command (exit code 130):\n```\n$ sleep 9\n```"
+        XCTAssertEqual(shape(stopped), ["block(terminal):sleep 9 stopped · 1 line"])
+        let branch = "Review\nChanges on this branch since origin/main (3 files):\n```diff\n+a\n```"
+        XCTAssertEqual(shape(branch), ["text:Review", "block(diff):Changes on this branch 3 files"])
         let issue = "Look at Issue #182:\n```\n#182 Mention picker cuts paths\nhttps://github.com/acme/atlas/issues/182\n```"
         XCTAssertEqual(shape(issue), ["text:Look at ", "block(issue):#182 Mention picker cuts paths"])
         let pieces = PromptPieces.of(issue)

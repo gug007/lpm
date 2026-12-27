@@ -23,6 +23,7 @@ import { aiLimitStop, type AIRetry } from "../aiLimit";
 import { AILimitStrip } from "./AILimitStrip";
 import { AIAccountMenuSection } from "./ui/AIAccountMenuSection";
 import { AIRetryNoteLine } from "./AIRetryNoteLine";
+import { COMMIT_HINT, COMMIT_PUSH_HINT, onCommitKey } from "../commitKeys";
 import { useCommitFiles } from "../hooks/useCommitFiles";
 import { useSelectedLineCounts } from "../hooks/useSelectedLineCounts";
 import { LineCounts } from "./LineCounts";
@@ -40,6 +41,8 @@ import { SideBySideDiffModal } from "./SideBySideDiffModal";
 import { ConflictNotice } from "./ConflictNotice";
 import { Tooltip } from "./ui/Tooltip";
 import { InstructionsChip } from "./InstructionsChip";
+import { CommitMenuRow } from "./CommitMenuRow";
+import { CommitPlace } from "./CommitPlace";
 import { CommitSplitView } from "./CommitSplitView";
 import { useCommitSplit } from "../hooks/useCommitSplit";
 import { useSecretCheck } from "../hooks/useSecretCheck";
@@ -449,16 +452,17 @@ export function CommitModal({
         <div className={`flex min-h-0 flex-col gap-4 p-5 ${split.groups ? "hidden" : ""}`}>
           <div
             data-modal-drag-handle
-            className="-mx-5 -mt-5 flex items-center justify-between px-5 pb-1 pt-5"
+            className="-mx-5 -mt-5 flex items-center gap-3 px-5 pb-1 pt-5"
           >
-            <h3 className="text-base font-semibold text-[var(--text-primary)]">
+            <h3 className="shrink-0 text-base font-semibold text-[var(--text-primary)]">
               {amend.on ? "Amend last commit" : "Commit"}
             </h3>
+            <CommitPlace projectName={projectName} projectPath={projectPath} />
             <button
               onClick={closeModal}
               disabled={!!busy}
               aria-label="Close"
-              className="rounded-md p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
+              className="ml-auto shrink-0 rounded-md p-0.5 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
             >
               <XIcon />
             </button>
@@ -476,9 +480,7 @@ export function CommitModal({
                 ref={msgRef}
                 value={message}
                 onChange={(e) => editMessage(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) submit();
-                }}
+                onKeyDown={(e) => onCommitKey(e, (andPush) => void submit(andPush))}
                 placeholder="Describe your changes..."
                 disabled={!!busy}
                 rows={3}
@@ -496,10 +498,7 @@ export function CommitModal({
                     ref={contextRef}
                     value={taskDescription}
                     onChange={(e) => setTaskDescription(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
-                        submit();
-                    }}
+                    onKeyDown={(e) => onCommitKey(e, (andPush) => void submit(andPush))}
                     placeholder="Describe the task to guide the message…"
                     aria-label="Task description"
                     disabled={!!busy}
@@ -723,11 +722,6 @@ export function CommitModal({
           className={`flex shrink-0 items-center justify-between border-t border-[var(--border)] px-5 py-3 ${split.groups ? "hidden" : ""}`}
         >
           <span className="flex items-center gap-3 text-[11px] text-[var(--text-muted)]">
-            {canCommit && (
-              <kbd className="rounded bg-[var(--bg-hover)] px-1 py-0.5 text-[11px] font-medium text-[var(--text-secondary)]">
-                &#8984;&#9166;
-              </kbd>
-            )}
             {ai.anyAvailable && (
               <Tooltip
                 content="Auto-generate commit message on open"
@@ -789,36 +783,33 @@ export function CommitModal({
                 <ChevronDownIcon />
               </button>
               {commitMenuOpen && (
-                <div className="absolute bottom-full right-0 z-10 mb-1 w-48 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] py-1 shadow-lg">
+                <div className="absolute bottom-full right-0 z-10 mb-1 min-w-48 rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] py-1 shadow-lg">
                   {(
                     [
-                      { label: amend.on ? "Amend" : "Commit", push: false },
-                      { label: amend.on ? "Amend and Push" : "Commit and Push", push: true },
+                      { label: amend.on ? "Amend" : "Commit", hint: COMMIT_HINT, push: false },
+                      { label: amend.on ? "Amend and Push" : "Commit and Push", hint: COMMIT_PUSH_HINT, push: true },
                     ] as const
                   ).map((opt) => (
-                    <button
+                    <CommitMenuRow
                       key={opt.label}
+                      label={opt.label}
+                      hint={opt.hint}
+                      disabled={!canCommit}
                       onClick={() => {
                         setCommitMenuOpen(false);
-                        submit(opt.push);
+                        void submit(opt.push);
                       }}
-                      disabled={!canCommit}
-                      className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
-                    >
-                      {opt.label}
-                    </button>
+                    />
                   ))}
                   {ai.anyAvailable && !amend.on && (
                     <>
                       <div className="my-1 border-t border-[var(--border)]" />
-                      <button
-                        onClick={() => void splitIntoCommits()}
-                        disabled={!canSplit}
+                      <CommitMenuRow
+                        label="Split into Commits…"
                         title="Group the selected changes into a few commits by topic"
-                        className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
-                      >
-                        Split into Commits…
-                      </button>
+                        disabled={!canSplit}
+                        onClick={() => void splitIntoCommits()}
+                      />
                     </>
                   )}
                   {autoGenerate && ai.anyAvailable && !amend.on && (
@@ -830,14 +821,12 @@ export function CommitModal({
                           { label: "Auto Commit and Push", push: true },
                         ] as const
                       ).map((opt) => (
-                        <button
+                        <CommitMenuRow
                           key={opt.label}
-                          onClick={() => submitAuto(opt.push)}
+                          label={opt.label}
                           disabled={!canAutoCommit}
-                          className="flex w-full items-center px-3 py-1.5 text-left text-xs text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
-                        >
-                          {opt.label}
-                        </button>
+                          onClick={() => void submitAuto(opt.push)}
+                        />
                       ))}
                     </>
                   )}
@@ -849,7 +838,10 @@ export function CommitModal({
         {split.groups && (
           <CommitSplitView
             split={split}
+            projectName={projectName}
             projectPath={projectPath}
+            changes={changes}
+            lineCounts={lineCounts.byPath}
             onBack={() => {
               split.setGroups(null);
               refreshFiles();

@@ -19,7 +19,8 @@ use tauri::Manager;
 
 use crate::message_history::{self, HistoryRow, MessageHistoryState, QueryInput};
 use crate::message_history_drafts::{take_draft, TAKE_CMD};
-use crate::message_history_undo::{put_back, take, KeptMessage, RESTORE_CMD};
+use crate::message_history_repeats::{scope_or_project, take_all, toggle_favorite};
+use crate::message_history_undo::{put_back, KeptMessage, RESTORE_CMD};
 use crate::peerclient::PeerClientHub;
 
 // How long a page waits on one computer. One that answers later is left out of
@@ -181,6 +182,17 @@ pub(crate) fn forward(app: &AppHandle, cmd: &str, id: &str) -> Option<Result<Val
     forward_with(app, cmd, id, |raw| json!({ "id": raw }))
 }
 
+/// `forward` for a change to every send of the row in `scope`. A computer whose
+/// lpm lists each send by itself changes the one.
+pub(crate) fn forward_scoped(
+    app: &AppHandle,
+    cmd: &str,
+    id: &str,
+    scope: &str,
+) -> Option<Result<Value, String>> {
+    forward_with(app, cmd, id, |raw| json!({ "id": raw, "scope": scope }))
+}
+
 /// `forward` with arguments of its own, made from the row's id on that computer.
 pub(crate) fn forward_with(
     app: &AppHandle,
@@ -204,12 +216,9 @@ pub(crate) fn serve_peer(
     args: &Value,
 ) -> Option<Result<Value, String>> {
     let state = app.state::<MessageHistoryState>();
-    let id = || {
-        args.get("id")
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string()
-    };
+    let field = |key: &str| args.get(key).and_then(Value::as_str).map(str::to_string);
+    let id = || field("id").unwrap_or_default();
+    let scope = || scope_or_project(field("scope"));
     Some(match cmd {
         "message_history_query" => serde_json::from_value::<QueryInput>(args.get("input")?.clone())
             .map_err(|e| e.to_string())
@@ -222,9 +231,10 @@ pub(crate) fn serve_peer(
             })
             .and_then(|rows| serde_json::to_value(rows).map_err(|e| e.to_string())),
         "message_history_toggle_favorite" => {
-            message_history::toggle_favorite_state(&state, &id()).map(Value::Bool)
+            let starred = state.with_conn(|conn| toggle_favorite(conn, &id(), &scope()));
+            starred.map(Value::Bool)
         }
-        "message_history_delete" => taken(state.with_conn(|conn| take(conn, &id()))),
+        "message_history_delete" => taken(state.with_conn(|conn| take_all(conn, &id(), &scope()))),
         TAKE_CMD => taken(state.with_conn(|conn| take_draft(conn, &id()))),
         RESTORE_CMD => serde_json::from_value::<KeptMessage>(args.get("message")?.clone())
             .map_err(|e| e.to_string())

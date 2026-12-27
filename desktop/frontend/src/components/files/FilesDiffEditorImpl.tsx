@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type * as monacoNs from "monaco-editor";
 import { setupMonaco } from "../../monaco-setup";
 import {
@@ -10,6 +10,7 @@ import {
 } from "../../monaco-theme";
 import { useSettingsStore } from "../../store/settings";
 import { wrapOptions } from "../review/diffEditorOptions";
+import { ONLY_WHITESPACE, onlyWhitespaceChanged, useDiffWhitespace } from "../review/diffWhitespace";
 import { disposeDiffEditor } from "../review/disposeDiffEditor";
 import { syncModelText } from "../review/modelText";
 import { makeDiffModels, type DiffModels } from "../review/reviewSource";
@@ -23,6 +24,8 @@ interface FilesDiffEditorProps {
   onSave: () => void;
   readOnly: boolean;
   wordWrap?: boolean;
+  // Two halves at any width, for a pair with a label over each.
+  evenSplit?: boolean;
 }
 
 // The open file against HEAD, the way the git view opens it. The right side
@@ -36,6 +39,7 @@ export function FilesDiffEditor({
   onSave,
   readOnly,
   wordWrap = false,
+  evenSplit = false,
 }: FilesDiffEditorProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const editorRef = useRef<monacoNs.editor.IStandaloneDiffEditor | null>(null);
@@ -50,6 +54,15 @@ export function FilesDiffEditor({
   const fontSize = useSettingsStore((s) => s.editorFontSize) || DEFAULT_MONACO_FONT_SIZE;
   const fontSizeRef = useRef(fontSize);
   fontSizeRef.current = fontSize;
+
+  // A comparison to choose by leaves nothing out.
+  const hideWhitespace = useDiffWhitespace((s) => s.hidden) && !evenSplit;
+  const hideWhitespaceRef = useRef(hideWhitespace);
+  hideWhitespaceRef.current = hideWhitespace;
+  const onlyWhitespace = useMemo(
+    () => hideWhitespace && onlyWhitespaceChanged(original, value),
+    [hideWhitespace, original, value],
+  );
 
   onChangeRef.current = onChange;
   onSaveRef.current = onSave;
@@ -69,8 +82,10 @@ export function FilesDiffEditor({
       originalEditable: false,
       readOnly,
       renderSideBySide: true,
+      useInlineViewWhenSpaceIsLimited: !evenSplit,
+      enableSplitViewResizing: !evenSplit,
       ...wrapOptions(wordWrap),
-      ignoreTrimWhitespace: false,
+      ignoreTrimWhitespace: hideWhitespaceRef.current,
       hideUnchangedRegions: { enabled: true },
       minimap: { enabled: false },
       scrollBeyondLastLine: false,
@@ -165,8 +180,21 @@ export function FilesDiffEditor({
   }, [wordWrap, ready]);
 
   useEffect(() => {
+    if (ready) editorRef.current?.updateOptions({ ignoreTrimWhitespace: hideWhitespace });
+  }, [hideWhitespace, ready]);
+
+  useEffect(() => {
     if (ready) editorRef.current?.updateOptions({ fontSize });
   }, [fontSize, ready]);
 
-  return <div ref={hostRef} data-text-scope="" className="h-full w-full" />;
+  return (
+    <div className="flex h-full flex-col">
+      {onlyWhitespace && (
+        <p role="status" className="shrink-0 px-4 py-1.5 text-[11px] text-[var(--text-muted)]">
+          {ONLY_WHITESPACE}
+        </p>
+      )}
+      <div ref={hostRef} data-text-scope="" className="min-h-0 w-full flex-1" />
+    </div>
+  );
 }

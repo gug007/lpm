@@ -10,11 +10,15 @@ import {
 import { createPortal } from "react-dom";
 import { computeStyle } from "../../hooks/useAnchoredPanel";
 import { useLaunchpad, type LaunchpadProject, type LaunchpadTargets } from "../../hooks/useLaunchpad";
+import { useUnopenedSessions } from "../../hooks/useUnopenedSessions";
 import { useOverlay } from "../../store/overlay";
+import type { RecentChats } from "../conversation/conversationScope";
 import { LaunchpadPrompt } from "../project-detail/LaunchpadPrompt";
 import { NewTabFooter } from "./NewTabFooter";
+import { NewTabRecent } from "./NewTabRecent";
 
 const POPUP_WIDTH = 480;
+const RECENT_SHOWN = 2;
 const PLACEMENT = ["left", "top", "bottom", "maxHeight"] as const;
 
 export interface NewTabPopupProps extends LaunchpadTargets {
@@ -28,11 +32,13 @@ export interface NewTabPopupProps extends LaunchpadTargets {
   onPin: () => void;
   onClose: () => void;
   onResumeSession?: () => void;
+  recent: RecentChats;
 }
 
 // What + offers, in the empty project's box: where it goes picked at the top,
 // then a task for that agent or a command for a terminal. ↵ starts it in a new
-// tab; left empty, the pick just opens.
+// tab; left empty, the pick just opens. The last conversations no tab has open
+// follow, once they are read.
 export function NewTabPopup({
   project,
   anchorRef,
@@ -41,10 +47,12 @@ export function NewTabPopup({
   onPin,
   onClose,
   onResumeSession,
+  recent,
   ...targets
 }: NewTabPopupProps) {
   const [style, setStyle] = useState<CSSProperties | null>(null);
   const launchpad = useLaunchpad(project, targets);
+  const sessions = useUnopenedSessions(project.name, recent, RECENT_SHOWN);
   const [focusTick, setFocusTick] = useState(0);
   const popupRef = useRef<HTMLDivElement>(null);
   // Its menus (a model, a split button's items, the prompt history) render
@@ -133,7 +141,14 @@ export function NewTabPopup({
         onSelect={select}
         onStarted={onClose}
       />
-      <NewTabFooter onResumeSession={resume} />
+      <NewTabRecent
+        rows={sessions}
+        onResume={(row) => {
+          onClose();
+          recent.resume(row);
+        }}
+      />
+      <NewTabFooter onResumeSession={resume} listsRecent={sessions.length > 0} />
     </div>,
     document.body,
   );

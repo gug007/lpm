@@ -66,6 +66,7 @@ internal fun DemoWorld.projectDict(p: DemoWorld.Project): Dict {
         "worktree" to p.worktree,
         "statusEntries" to p.status.map(::statusDict),
         "seenEntries" to p.seen.map(::statusDict),
+        "scheduledPanes" to p.scheduled,
         "services" to p.services.filter { it.running }.map { startedServiceDict(it, p) },
         "allServices" to p.services.map { serviceDict(it, p) },
         "profiles" to p.profiles.map { mapOf("name" to it.name, "services" to it.services) },
@@ -126,7 +127,8 @@ internal fun DemoWorld.statusPayload(project: String): Dict {
         "t" to "status",
         "project" to project,
         "status" to p?.status.orEmpty().map(::statusDict),
-        "seen" to p?.seen.orEmpty().map(::statusDict)
+        "seen" to p?.seen.orEmpty().map(::statusDict),
+        "scheduledPanes" to p?.scheduled.orEmpty()
     )
 }
 
@@ -154,6 +156,7 @@ internal fun terminalDict(t: DemoWorld.Terminal): Dict {
         t.switchingTo?.let { put("switchingTo", it) }
         t.switchedFrom?.let { put("switchedFrom", it) }
         t.limitStop?.let { put("limitStop", it) }
+        t.fork?.let { put("fork", it) }
     }
 }
 
@@ -222,6 +225,9 @@ internal fun DemoWorld.gitSnapshotPayload(project: String): Dict {
     r.issueByBranch[r.branch]?.let { d["issue"] = it }
     r.merge?.let { d["merge"] = gitMergeDict(it) }
     onlyHere(project, r)?.let { d["onlyHere"] = it }
+    if (r.hasUpstream && !r.detached && r.branch != r.defaultBranch) {
+        d["ownCommits"] = (r.pushedByBranch[r.branch] ?: 0) + r.ahead
+    }
     return d
 }
 

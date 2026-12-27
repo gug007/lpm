@@ -22,6 +22,7 @@ import { answerWhenDone, type WhenDoneRequest } from "../sendLater/whenDoneReque
 import { reportWindowReady } from "../windowReady";
 import { onFocusMainTerminal } from "../windowFocus";
 import { revealTerminal } from "../revealTerminal";
+import { openKeptQuickTerminal, QUICK_TERMINAL_KEPT } from "../keptQuickTerminal";
 import { type RemoteRunTask, runRemoteTask } from "./remoteRunTask";
 import { useReplacedEditsEvents } from "./useReplacedEditsEvents";
 import { unusedTaskPrompt } from "../unusedPrompt";
@@ -248,6 +249,8 @@ export function useAppEvents(): void {
     const cancelReveal = EventsOn("remote-reveal-terminal", (payload: { project?: string; id?: string }) => {
       if (payload?.project && payload?.id) void revealTerminal(payload.project, payload.id);
     });
+    // The quick terminal's shell, kept as a tab here.
+    const cancelKept = EventsOn(QUICK_TERMINAL_KEPT, openKeptQuickTerminal);
     const cancelRemoteTermOp = EventsOn(
       "remote-terminal-op",
       (payload: {
@@ -398,6 +401,7 @@ export function useAppEvents(): void {
       if (typeof cancelRemoteRunTask === "function") cancelRemoteRunTask();
       if (typeof cancelRemoteTermOp === "function") cancelRemoteTermOp();
       if (typeof cancelReveal === "function") cancelReveal();
+      if (typeof cancelKept === "function") cancelKept();
       if (typeof cancelCloseTab === "function") cancelCloseTab();
       if (typeof cancelWhenDone === "function") cancelWhenDone();
       if (typeof cancelUnusedPrompt === "function") cancelUnusedPrompt();

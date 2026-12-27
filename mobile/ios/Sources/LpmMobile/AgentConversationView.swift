@@ -48,6 +48,7 @@ struct AgentConversationView: View {
     @State private var cache = ConversationShownCache()
     @State private var stay = ConversationStay()
     @State private var promptAhead = ConversationPromptAhead()
+    @State private var landing = ConversationReplyLanding()
     /// The agent's status once it's held for `ConversationPace.wait`; nil while it changes.
     @State private var settled: Bool?
     @State private var rewinding: ConversationRewind.Plan?
@@ -121,6 +122,8 @@ struct AgentConversationView: View {
                                              })
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
+        let landed = landing.read(last: list.items.last?.id, reply: list.items.last?.isText == true ? shown.reply : nil,
+                                  live: shown.live, loaded: list.loaded)
         // The question on screen for a waiting agent, which takes room from the list.
         let question = agent.flatMap { model.agentDialogs.read(terminal: source.terminal, key: $0.id)?.dialog }?.id
         let ahead = promptAhead.read(list.items, loaded: list.loaded, agent: agent)
@@ -148,7 +151,7 @@ struct AgentConversationView: View {
                             returnToEnd: list.sending.contains { $0.onItsWay && !$0.stay },
                             entries: shown.entries, newest: shown.newest, sent: stay.note(list.sending),
                             ready: readyVideo.row(in: shown.viewed).map { row in { readyVideo.seen(); reveal = .top(of: row) } },
-                            start: newRow, reveal: reveal, above: room, drawnAs: mode.rawValue,
+                            start: newRow, reveal: reveal, landing: landed, above: room, drawnAs: mode.rawValue,
                             onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             LazyVStack(alignment: .leading, spacing: conversationRowGap) {
                 if list.more { ConversationEarlierButton(source: source, list: list, ready: ready) }
@@ -174,30 +177,13 @@ struct AgentConversationView: View {
                 }
                 // In the list too: a change under it has the rows above measured again, which
                 // moves them under a reader up there.
-                if let plan = shown.plan { ConversationPlanCard(todos: plan) }
+                if let plan = shown.plan { ConversationPlanCard(todos: plan, live: true) }
                 if shown.reply == nil, !shown.working, !shown.live, !ahead, !list.items.isEmpty, list.sending.isEmpty {
                     ConversationReadMarkLine(source: source)
                 }
-                ForEach(list.sending) { prompt in
-                    ConversationPendingPrompt(prompt: prompt, agent: actions.agent, links: actions.promptLinks(nil),
-                                              onRetry: {
-                                                  if onSend(prompt.text) {
-                                                      model.conversations.dismissSending(source.terminal, prompt.id)
-                                                  }
-                                              },
-                                              onCloseAndSend: {
-                                                  model.input(source.terminal, "\u{1b}")
-                                                  if onSend(prompt.text) {
-                                                      model.conversations.dismissSending(source.terminal, prompt.id)
-                                                  }
-                                              },
-                                              onEdit: {
-                                                  onCompose(prompt.text)
-                                                  model.conversations.dismissSending(source.terminal, prompt.id)
-                                              },
-                                              onShowTerminal: onShowTerminal,
-                                              onDismiss: { model.conversations.dismissSending(source.terminal, prompt.id) })
-                }
+                ConversationSendingList(source: source, sending: list.sending, agent: actions.agent,
+                                        links: actions.promptLinks(nil), onSend: onSend, onCompose: onCompose,
+                                        onShowTerminal: onShowTerminal)
                 if awaiting, agent?.state != .working { ConversationAwaiting() }
                 if !ahead, let agent, agent.state == .working,
                    !ConversationNotices.died(list.items, provider: model.conversationProvider(source)) {

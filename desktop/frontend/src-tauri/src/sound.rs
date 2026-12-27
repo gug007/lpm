@@ -206,10 +206,11 @@ pub fn announce_status(
     settings: &Value,
     sound: Option<&str>,
     standing: Option<Standing>,
+    ran_ms: Option<u64>,
     news: &dyn Fn() -> StatusSound,
 ) {
     if cfg!(target_os = "macos") || !crate::sys::headless() {
-        play_event_sound(event, settings, sound, standing);
+        play_event_sound(event, settings, sound, standing, ran_ms);
     } else {
         let _ = app.emit(STATUS_SOUND_EVENT, news());
     }
@@ -219,16 +220,20 @@ pub fn announce_status(
 /// project's own when it has one (a set's chime for the event, or one sound for
 /// them all), else Settings' sound for the event. In quiet hours it waits for
 /// their end, when it plays if what it reports, `standing`, still holds.
+/// `ran_ms` is how long the turn ran, where that is known.
 pub fn play_event_sound(
     event: NotificationEvent,
     settings: &Value,
     sound: Option<&str>,
     standing: Option<Standing>,
+    ran_ms: Option<u64>,
 ) {
     let Some((key, chime)) = sound_of(event) else {
         return;
     };
-    if !notifychannels::enabled_in(settings, event, NotificationChannel::Sound) {
+    if !notifychannels::enabled_in(settings, event, NotificationChannel::Sound)
+        || too_quick(event, settings, ran_ms)
+    {
         return;
     }
     let spec = sound.unwrap_or_else(|| {
@@ -243,6 +248,19 @@ pub fn play_event_sound(
         return;
     }
     play_spec(spec, chime);
+}
+
+/// The setting for how many seconds a turn runs before its finish is worth a
+/// sound. Unset, every finish is.
+pub const DONE_AFTER_KEY: &str = "doneSoundAfter";
+pub const DONE_AFTER: &[u64] = &[30, 60, 300];
+
+/// Whether a turn that finished after `ran_ms` was too short to be heard. One
+/// nobody saw start is heard.
+fn too_quick(event: NotificationEvent, settings: &Value, ran_ms: Option<u64>) -> bool {
+    let after = settings.get(DONE_AFTER_KEY).and_then(Value::as_u64);
+    event == NotificationEvent::AgentDone
+        && matches!((after, ran_ms), (Some(after), Some(ran)) if ran < after * 1000)
 }
 
 fn is_silent(spec: &str) -> bool {
@@ -457,6 +475,18 @@ mod tests {
             Some(("errorSound", "error"))
         );
         assert_eq!(sound_of(NotificationEvent::Automation), None);
+    }
+
+    #[test]
+    fn only_a_quick_finish_is_too_quick_to_hear() {
+        use NotificationEvent::{AgentDone, AgentError, AgentWaiting};
+        let after_a_minute = serde_json::json!({ "doneSoundAfter": 60 });
+        assert!(too_quick(AgentDone, &after_a_minute, Some(20_000)));
+        assert!(!too_quick(AgentDone, &after_a_minute, Some(180_000)));
+        assert!(!too_quick(AgentDone, &after_a_minute, None));
+        assert!(!too_quick(AgentWaiting, &after_a_minute, Some(1_000)));
+        assert!(!too_quick(AgentError, &after_a_minute, Some(1_000)));
+        assert!(!too_quick(AgentDone, &serde_json::json!({}), Some(1_000)));
     }
 
     #[test]

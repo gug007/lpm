@@ -24,7 +24,7 @@ export type PaletteScope =
   | "settings"
   | "chats";
 
-export type PaletteTone = "green" | "amber" | "red" | "blue" | "muted";
+export type PaletteTone = "green" | "amber" | "red" | "blue" | "violet" | "muted";
 
 export interface PaletteRun {
   // Named for the hint beside the row: "Show", "Start", "Run".
@@ -41,9 +41,21 @@ export interface PaletteItem {
   detail?: string;
   // Searched, never shown.
   keywords?: string;
+  // Another name for it, as good as the title: "PR".
+  alias?: string;
   status?: string;
+  // Colors the dot, and the status unless that has its own.
   tone?: PaletteTone;
+  statusTone?: PaletteTone;
   shortcut?: string;
+  // Drawn in place of its kind's own: a row that makes something new.
+  icon?: "add" | "archive" | "pull";
+  // Words that bring the row to the top once one of them is typed.
+  leads?: string;
+  // Listed only when the query has a word from each of these.
+  needs?: readonly string[];
+  // Listed only once something is typed, after the rest of its kind.
+  aside?: boolean;
   // Raises the row among equal matches, and orders the rows shown before
   // anything is typed: the project on screen, an agent that waits.
   boost?: number;
@@ -53,6 +65,8 @@ export interface PaletteItem {
   open: PaletteRun;
   // ⌘Return.
   alt?: PaletteRun;
+  // Names ⌘Return on the row as well as in the footer.
+  altOnRow?: boolean;
   // Leaves the palette open: a row that only switches what it lists.
   stay?: boolean;
   // A chat hit: the words around the match.

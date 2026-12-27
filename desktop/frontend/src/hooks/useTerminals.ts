@@ -29,6 +29,7 @@ import { useAgentSessionTitles } from "./terminals/useAgentSessionTitles";
 import { useAgentSessionEvents } from "./terminals/useAgentSessionEvents";
 import { useAgentReports } from "./terminals/useAgentReports";
 import { useTerminalMemory } from "./terminals/useTerminalMemory";
+import { useOpenChangesTab } from "./terminals/useOpenChangesTab";
 import { useOpenUtilityTab } from "./terminals/useOpenUtilityTab";
 import { useOpenBrowserTab } from "./terminals/useOpenBrowserTab";
 import { useOpenAppTab } from "./terminals/useOpenAppTab";
@@ -83,7 +84,7 @@ export function useTerminals(
   });
   const restartTerminal = useTerminalRestart({ projectName, treeRef, applyTree, scheduleCmdInject });
 
-  useSessionRestore({
+  const restoring = useSessionRestore({
     projectName,
     treeRef,
     focusedRef,
@@ -196,6 +197,7 @@ export function useTerminals(
     moveTerminalToNewPane,
     splitPane,
     setRatio,
+    evenOut,
     focusPane,
     getFocusedPane,
     getPane,
@@ -247,6 +249,11 @@ export function useTerminals(
     () => openUtilityTab("notes", addNotesToPane),
     [openUtilityTab, addNotesToPane],
   );
+  const openPullsTab = useCallback(
+    () => openUtilityTab("pulls", addPullsToPane),
+    [openUtilityTab, addPullsToPane],
+  );
+  const openChangesTab = useOpenChangesTab(treeRef, openUtilityTab, addFilesToPane);
   const openBrowserTab = useOpenBrowserTab(
     projectName,
     treeRef,
@@ -301,7 +308,7 @@ export function useTerminals(
     closePane,
   });
 
-  const { requestCloseTab, requestCloseOthers, requestClosePane } = useCloseGuardedTabs({
+  const { requestCloseTab, requestUnpinAndClose, requestCloseOthers, requestClosePane } = useCloseGuardedTabs({
     projectName,
     treeRef,
     closeTerminal,
@@ -311,6 +318,7 @@ export function useTerminals(
     closeOthersWhenDone,
     closePaneWhenDone,
     keepOpen,
+    toggleTabPinned,
   });
 
   const continueSessionOn = useSessionHandoff({
@@ -400,6 +408,7 @@ export function useTerminals(
     closePaneWhenDone,
     keepOpen,
     setRatio,
+    evenOut,
     focusPane,
     ensureRootPane,
     noteTerminalMemory,
@@ -459,6 +468,7 @@ export function useTerminals(
     applyTree,
     focusedPaneId,
     restoreSettled,
+    restoring,
     createTerminal,
     createTerminalWithCmd,
     adoptTerminal,
@@ -482,10 +492,13 @@ export function useTerminals(
     openToolkitTab,
     openTodosTab,
     openNotesTab,
+    openPullsTab,
+    openChangesTab,
     openBrowserTab,
     openAppTab,
     openPullTab,
     closeTerminal: requestCloseTab,
+    unpinAndClose: requestUnpinAndClose,
     closeOtherTerminals: requestCloseOthers,
     keepOpen,
     restartTerminal,
@@ -518,6 +531,7 @@ export function useTerminals(
     captureLayout,
     closePane: requestClosePane,
     setRatio,
+    evenOut,
     focusPane,
     ensureRootPane,
     getFocusedPane,

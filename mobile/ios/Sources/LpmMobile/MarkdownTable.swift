@@ -8,18 +8,25 @@ struct MarkdownTable {
     let header: [String]
     let aligns: [Align]
     private(set) var rows: [[String]] = []
+    /// Its lines, out of the list or quote it's in.
+    private(set) var source: [String] = []
 
     /// The table a row of cells opens when the line under it is its delimiter row,
     /// one `---`, `:--`, `--:` or `:-:` a column.
     static func opening(header: String, delimiter: String) -> MarkdownTable? {
         guard let aligns = aligns(delimiter), let cells = cells(header), cells.count == aligns.count else { return nil }
-        return MarkdownTable(header: cells, aligns: aligns)
+        return MarkdownTable(header: cells, aligns: aligns, source: [header, delimiter].map(bare))
+    }
+
+    private static func bare(_ line: String) -> String {
+        line.drop { $0.isWhitespace || $0 == ">" }.trimmingCharacters(in: .whitespaces)
     }
 
     /// Takes `line` as the table's next row, padded or cut to its columns; false
     /// when the line has no cells, which ends the table.
     mutating func add(_ line: String) -> Bool {
         guard let cells = Self.cells(line) else { return false }
+        source.append(Self.bare(line))
         rows.append((0..<header.count).map { $0 < cells.count ? cells[$0] : "" })
         return true
     }

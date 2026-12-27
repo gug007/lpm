@@ -1,4 +1,8 @@
-// A question card with more in it than fits scrolls under its answers.
+import { ASK_CARD } from "./conversationScope";
+
+/** A question's card. Where it's given less room than it takes, what it's about
+ *  gives way first, then the card scrolls under its answers. */
+export const SCROLLING_CARD = `group/ask @container flex min-h-0 scroll-pb-14 flex-col gap-2.5 overflow-y-auto rounded-[14px] p-[13px] ${ASK_CARD}`;
 
 /** The answers: they stay in view at the card's foot, and what scrolls under
  *  them fades out. */

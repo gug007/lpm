@@ -78,6 +78,7 @@ fn hits_name_their_project_and_unknown_ones_are_dropped() {
         before: String::new(),
         found: "port".into(),
         after: String::new(),
+        item: "u1".into(),
     };
     let owners = HashMap::from([("s1".to_string(), "saas-app".to_string())]);
     let hits = owned(vec![hit("s1"), hit("gone")], &owners);

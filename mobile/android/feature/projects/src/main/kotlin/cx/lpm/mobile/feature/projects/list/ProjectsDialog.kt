@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.list
 
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkStatusChoice
 
 /** The one alert, confirmation or sheet the projects list has open. */
@@ -25,6 +26,9 @@ sealed interface ProjectsDialog {
 
     /** The project's About: to read from its row's link icons, to edit from its menu. */
     data class About(val project: Project, val editing: Boolean) : ProjectsDialog
+
+    /** An agent row's Rename: its tab's name. */
+    data class RenameTab(val tab: TerminalInfo) : ProjectsDialog
 
     data class WorkStatusNote(val project: Project, val choice: WorkStatusChoice) :
         ProjectsDialog

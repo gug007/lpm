@@ -14,9 +14,7 @@ struct TerminalLimitStopBar: View {
     var onSpawned: ((TerminalInfo) -> Void)? = nil
 
     private var tone: Color { ActionTint(stop.kind == "model" ? "amber" : "red")?.accent ?? .red }
-    private var offer: LimitStop.Offer? {
-        model.canSwitchTabAccounts && term.canSwitchAccount ? stop.offer : nil
-    }
+    private var offer: LimitStop.Offer? { model.limitOffer(for: term, stop) }
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 60)) { context in

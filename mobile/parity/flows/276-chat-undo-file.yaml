@@ -1,0 +1,76 @@
+# One file of a finished turn goes back by itself, after asking, and can be brought back.
+appId: cx.lpm.mobile
+name: 276-chat-undo-file
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "Rate limiting.*"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 10000
+- tapOn: "Message"
+- inputText: "Go on with the table and the route"
+- tapOn: "Send"
+- tapOn: "Hide keyboard"
+- extendedWaitUntil:
+    visible: ".*1 of 2"
+    timeout: 10000
+- tapOn: "Option 1: Yes"
+- extendedWaitUntil:
+    visible: ".*2 of 2"
+    timeout: 10000
+- tapOn: "Option 1: Yes"
+- extendedWaitUntil:
+    visible: "Search now takes 60 requests a minute.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "1 file, .*"
+    direction: DOWN
+    centerElement: true
+- tapOn: "1 file, .*"
+- extendedWaitUntil:
+    visible: "Undo routes.go"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-files
+- tapOn: "Undo routes.go"
+- extendedWaitUntil:
+    visible: "Undo this file\\?"
+    timeout: 5000
+- assertVisible: "routes.go goes back to how it was before “Go on with the table and the route”. The turn's other files stay as they are. lpm keeps a copy, so you can bring it back."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-ask
+- tapOn: "Undo file"
+- extendedWaitUntil:
+    visible: "routes.go undone"
+    timeout: 8000
+- assertVisible: "Tell the agent"
+- assertVisible: "(.*, )?Undone"
+- takeScreenshot: 3-undone
+- tapOn: "Undo"
+- extendedWaitUntil:
+    visible: "Files are back"
+    timeout: 8000
+- extendedWaitUntil:
+    visible: "Undo routes.go"
+    timeout: 5000
+# The toast gone, its row says that it was undone.
+- tapOn: "Undo routes.go"
+- tapOn: "Undo file"
+- extendedWaitUntil:
+    visible: "routes.go undone"
+    timeout: 8000
+- extendedWaitUntil:
+    notVisible: "routes.go undone"
+    timeout: 15000
+- assertVisible: "(.*, )?Undone"
+- assertNotVisible: "Undo routes.go"
+- takeScreenshot: 4-marked

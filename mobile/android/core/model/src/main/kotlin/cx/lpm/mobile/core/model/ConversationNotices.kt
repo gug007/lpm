@@ -21,7 +21,20 @@ enum class ConversationNoticeKind {
     }
 }
 
+/** The prompt that has a stopped agent pick up where it left off. */
+const val CARRY_ON = "continue"
+
 object ConversationNotices {
+    /** What the last turn failed with. Null when it didn't fail, or doesn't say. */
+    fun failure(items: List<ConversationItem>): String? {
+        for (item in items.asReversed()) {
+            if (item.startsTurn) return null
+            val notice = item.kind as? ConversationItem.Kind.Notice ?: continue
+            if (notice.notice == ConversationNoticeKind.Error) return notice.text
+        }
+        return null
+    }
+
     /**
      * The turn failed, which Codex reports nothing of: its tab reads as working a few
      * seconds on, after the chat says the turn stopped.

@@ -8,13 +8,24 @@ import { toast } from "../notifications/toast";
 import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { ComposerChipDetails } from "./ComposerChipDetails";
-import { readCommit, readDiff, readPullRequest, readService, readTerminal, type ChipEnv } from "./composerChipCapture";
+import {
+  lastCommandOf,
+  readCommit,
+  readDiff,
+  readDiffNow,
+  readLastCommand,
+  readPullRequest,
+  readService,
+  readTerminal,
+  type ChipEnv,
+} from "./composerChipCapture";
 import {
   blockBody,
   commitInfo,
   diffFiles,
   lineCount,
   linesDetail,
+  pasteDetail,
   threadInfo,
   type Captured,
   type ChipSpec,
@@ -36,6 +47,7 @@ interface ComposerChipCardProps {
 const OPTION = "flex items-center gap-2 text-[12px] text-[var(--text-secondary)]";
 const FILE_OPTION = "flex items-center gap-2 font-mono text-[11.5px] text-[var(--text-secondary)]";
 const TERMINAL_LINES = [20, 40, 200];
+const LAST_COMMAND = "command";
 const SERVICE_LINES = [40, 120, 200];
 
 function lineChoice(options: number[], current: number, busy: boolean, pick: (n: number) => void): ReactNode {
@@ -47,6 +59,23 @@ function lineChoice(options: number[], current: number, busy: boolean, pick: (n:
         value={String(current)}
         options={options.map((n) => ({ value: String(n), label: n, disabled: busy }))}
         onChange={(n) => n !== String(current) && pick(Number(n))}
+      />
+    </div>
+  );
+}
+
+function takeChoice(current: number | null, busy: boolean, pick: (lines: number | null) => void): ReactNode {
+  return (
+    <div className={OPTION}>
+      Take
+      <SegmentedControl
+        ariaLabel="Take"
+        value={String(current ?? LAST_COMMAND)}
+        options={[
+          { value: LAST_COMMAND, label: "Last command", disabled: busy },
+          ...TERMINAL_LINES.map((n) => ({ value: String(n), label: `${n} lines`, disabled: busy })),
+        ]}
+        onChange={(v) => v !== String(current ?? LAST_COMMAND) && pick(v === LAST_COMMAND ? null : Number(v))}
       />
     </div>
   );
@@ -96,9 +125,13 @@ export function ComposerChipCard({ text, spec, anchor, env, onReplace, onShowAsT
   switch (spec.kind) {
     case "terminal":
       if (source.terminalId) {
-        const lines = source.lines ?? lineCount(body);
-        options = lineChoice(TERMINAL_LINES, lines, busy, (n) => run(() => readTerminal(spec, n)));
-        captureAgain(() => readTerminal(spec, lines));
+        const lines = source.exitCode === undefined ? (source.lines ?? lineCount(body)) : null;
+        const read = (n: number | null) => (n === null ? readLastCommand(spec) : readTerminal(spec, n));
+        options =
+          lines === null || lastCommandOf(source.terminalId)
+            ? takeChoice(lines, busy, (n) => run(() => read(n)))
+            : lineChoice(TERMINAL_LINES, lines, busy, (n) => run(() => read(n)));
+        captureAgain(() => read(lines));
       }
       break;
     case "service": {
@@ -114,6 +147,15 @@ export function ComposerChipCard({ text, spec, anchor, env, onReplace, onShowAsT
       break;
     }
     case "diff": {
+      if (source.leftOut) {
+        const { leftOut } = source;
+        actions.push(
+          <button key="now" type="button" className={BTN_SECONDARY} disabled={busy} onClick={() => run(() => readDiffNow(env, spec, leftOut))}>
+            Read now
+          </button>,
+        );
+        break;
+      }
       const parsed = diffFiles(body).map((f) => f.path);
       const all = source.allFiles ?? parsed;
       const picked = new Set(source.files ?? parsed);
@@ -162,7 +204,7 @@ export function ComposerChipCard({ text, spec, anchor, env, onReplace, onShowAsT
             key="done"
             type="button"
             className={BTN_PRIMARY}
-            onClick={() => onReplace({ text: draft, spec: { ...spec, detail: linesDetail(draft) } })}
+            onClick={() => onReplace({ text: draft, spec: { ...spec, detail: spec.kind === "paste" ? pasteDetail(draft) : linesDetail(draft) } })}
           >
             Done
           </button>,

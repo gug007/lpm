@@ -2535,6 +2535,7 @@ fn fast_path(
         // Answered here, not by the host's page: a Mac restoring its tabs asks
         // this first, often while a just-restarted host is still loading it.
         "terminal_exists" => Some(Ok(Value::Bool(pty::session_exists(&state, &s("id"))))),
+        "terminal_folder" => Some(Ok(json!(crate::termfolder::folder_of(&state, &s("id"))))),
         // Also answered here: a headless host has no page to ask.
         "list_project_terminals" => {
             let hub = app.state::<crate::remote::RemoteHub>();

@@ -208,6 +208,9 @@ fun LpmClient.requestGitBranches(project: String) = send(Wire.gitBranches(projec
 fun LpmClient.requestGitHistory(project: String, skip: Int, limit: Int) =
     send(Wire.gitHistory(project, skip, limit))
 
+fun LpmClient.searchGitHistory(project: String, query: String) =
+    send(Wire.gitHistorySearch(project, query))
+
 fun LpmClient.requestGitChecks(project: String) = send(Wire.gitChecks(project))
 
 fun LpmClient.requestGitCommitChecks(project: String) = send(Wire.gitCommitChecks(project))
@@ -241,8 +244,10 @@ fun LpmClient.requestGitCommitPatch(project: String, hash: String, path: String,
 fun LpmClient.gitCheckout(project: String, branch: String, remote: String) =
     send(Wire.gitCheckout(project, branch, remote))
 
-fun LpmClient.gitCreateBranch(project: String, name: String) =
-    send(Wire.gitCreateBranch(project, name))
+fun LpmClient.gitCreateBranch(project: String, name: String, issue: Int? = null) =
+    send(Wire.gitCreateBranch(project, name, issue))
+
+fun LpmClient.requestGitBranchPulls(project: String) = send(Wire.gitBranchPulls(project))
 
 fun LpmClient.gitDiscardAll(project: String) = send(Wire.gitDiscardAll(project))
 
@@ -254,7 +259,7 @@ fun LpmClient.gitConflict(project: String, op: GitConflictOp) = sendLive(
     when (op) {
         GitConflictOp.Resolve -> Wire.gitMergeResolve(project)
         GitConflictOp.Stop -> Wire.gitMergeStop(project)
-        GitConflictOp.Abort -> Wire.gitMergeAbort(project)
+        is GitConflictOp.Abort -> Wire.gitMergeAbort(project)
         is GitConflictOp.Commit -> Wire.gitMergeContinue(project)
         is GitConflictOp.Take -> Wire.gitConflictTake(project, op.path, op.side.id)
         is GitConflictOp.MarkResolved -> Wire.gitConflictResolved(project, op.path)

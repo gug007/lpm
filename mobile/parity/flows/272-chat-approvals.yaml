@@ -1,0 +1,63 @@
+# Two approvals one after another: the card says which it is and what the command is for,
+# the step it's about waits, and a message sent meanwhile goes with a yes or a no. The
+# long reply that ends the turn starts at its first line.
+appId: cx.lpm.mobile
+name: 272-chat-approvals
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "Rate limiting.*"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 10000
+- tapOn: "Message"
+- inputText: "Go on with the table and the route"
+- tapOn: "Send"
+- tapOn: "Hide keyboard"
+- extendedWaitUntil:
+    visible: ".*1 of 2"
+    timeout: 10000
+- assertVisible: "Create the table that keeps each key's limit"
+- assertVisible: "Waiting for approval, go run ./cmd/migrate up"
+- assertNotVisible: "Bash command"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-first
+- tapOn: "Message"
+- inputText: "Keep the old table"
+- tapOn: "Send"
+- tapOn: "Hide keyboard"
+- extendedWaitUntil:
+    visible: "Claude waits for a yes or no.*"
+    timeout: 5000
+- assertVisible: "Send with No"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-yes-or-no
+- tapOn: "Don't send it now"
+- extendedWaitUntil:
+    notVisible: "Send with Yes"
+    timeout: 5000
+- tapOn: "Send"
+- tapOn: "Send with Yes"
+- extendedWaitUntil:
+    visible: ".*2 of 2"
+    timeout: 10000
+- assertNotVisible: "Send with Yes"
+- assertVisible: "Waiting for approval, routes.go.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-second
+- tapOn: "Option 1: Yes"
+- extendedWaitUntil:
+    visible: "Search now takes 60 requests a minute.*"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "Search now takes 60 requests a minute.*"
+- assertVisible: "Scroll to Latest"
+- takeScreenshot: 4-reply

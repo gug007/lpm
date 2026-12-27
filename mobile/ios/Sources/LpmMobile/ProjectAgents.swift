@@ -28,12 +28,21 @@ struct ProjectAgentRow: Identifiable, Equatable {
     var seenAt: Int?
     /// Set while the row's working turn sits paused (AgentPause.swift).
     var pause: AgentPause?
+    /// On a forked session: its number among the forks of its conversation.
+    var fork: Int?
+    /// Set on a finished agent with something scheduled, which it will start on by
+    /// itself while its tab is open.
+    var scheduled = false
+    /// Set on an agent stopped by its plan's limit rather than by an error.
+    var limit: AgentLimit?
 
     var seen: Bool { seenAt != nil }
 
-    /// A paused turn's reading holds at how long it worked before it stopped.
+    /// What its reading counts from: a paused turn's, from when it stopped.
+    var countsFrom: Int? { pause?.since ?? since }
+
     func elapsed(now: Int) -> String? {
-        since.map { shortDuration(millis: (until ?? pause?.since ?? now) - $0) }
+        countsFrom.map { shortDuration(millis: (until ?? now) - $0) }
     }
 }
 

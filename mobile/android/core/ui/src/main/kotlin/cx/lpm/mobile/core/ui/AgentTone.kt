@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
 import cx.lpm.mobile.core.designsystem.component.LocalStillMotion
+import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.AgentWorkingSweep
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
@@ -41,11 +42,17 @@ val agentPausedTint: Color
     @Composable @ReadOnlyComposable
     get() = if (LpmTheme.colors.isDark) Color(0xFFA78BFA) else Color(0xFF6D28D9)
 
+/** A plan's limit, the desktop's `--accent-amber-text`. */
+val agentLimitTint: Color
+    @Composable @ReadOnlyComposable
+    get() = ActionTint.of("amber")?.text(LpmTheme.colors.isDark) ?: LpmTheme.colors.orange
+
 /**
  * A tab's name colored by what its agent is doing, as the desktop does: a sweep
  * through the working colors, an orange pulse while it needs you, red for a
  * problem, blue once done. Idle (or no agent) leaves the text alone, an agent
- * already [seen] reads gray, and a [paused] turn holds still in violet.
+ * already [seen] reads gray, a [paused] turn holds still in violet, and one whose plan
+ * ran out ([limited]) reads amber.
  */
 @Composable
 fun AgentToneText(
@@ -54,7 +61,8 @@ fun AgentToneText(
     modifier: Modifier = Modifier,
     style: TextStyle = LocalTextStyle.current,
     seen: Boolean = false,
-    paused: Boolean = false
+    paused: Boolean = false,
+    limited: Boolean = false
 ) {
     val tone = when {
         seen || paused -> modifier
@@ -75,6 +83,8 @@ fun AgentToneText(
             seen -> LpmTheme.colors.secondaryLabel
 
             paused -> agentPausedTint
+
+            limited -> agentLimitTint
 
             else -> when (state) {
                 AgentState.NeedsYou, AgentState.Error, AgentState.Done -> state.tint

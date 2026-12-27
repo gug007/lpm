@@ -16,8 +16,8 @@
 // each attaching client into its session, so `tmux` makes sure the running server
 // lists lpm's — the same setup SSH tabs get (statusfwd.rs) — before it runs.
 //
-// The shell also says when it starts running a line and how the last one ended
-// (cmdmarks.rs), so the tab can show what runs in it. zsh leaves a line typed
+// The shell also says when it starts running a line, how the last one ended and
+// which folder it is in (cmdmarks.rs), so the tab can show what runs in it. zsh leaves a line typed
 // with a leading space unnamed. bash only has the line through its history,
 // where a repeat and such a line are both left out, so it names either one
 // after the entry before it: right for the repeat, the previous line for the other.
@@ -63,7 +63,7 @@ const TMUX_FN: &str = r#"tmux() {
 /// zsh hands preexec the line as typed. The hooks go first, so the status is
 /// the command's own and not that of a hook the user's .zshrc added.
 const ZSH_COMMAND_HOOKS: &str = r#"_lpm_tab_exec() { local c=${1//[[:cntrl:]]/ }; [[ $c == ' '* ]] && c=; builtin printf '\033]7703;%s\007' "${c[1,200]}" }
-_lpm_tab_done() { builtin printf '\033]7704;%d\007' $? }
+_lpm_tab_done() { local s=$? d=${PWD//[[:cntrl:]]/ }; builtin printf '\033]7706;%s\007\033]7704;%d\007' "${d[1,1000]}" $s }
 preexec_functions=(_lpm_tab_exec $preexec_functions)
 precmd_functions=(_lpm_tab_done $precmd_functions)"#;
 
@@ -73,7 +73,7 @@ precmd_functions=(_lpm_tab_done $precmd_functions)"#;
 /// PS0 at the first prompt and stops the shell's children inheriting the hooks.
 const BASH_EXEC_FN: &str = r#"() { local n c; read -r n c <<< "$(HISTTIMEFORMAT= builtin history 1)"; c=${c//[[:cntrl:]]/ }; builtin printf '\033]7703;%s\007' "${c:0:200}"; }"#;
 
-const BASH_DONE_FN: &str = r#"() { local s=$?; builtin printf '\033]7704;%d\007' "$s"; [[ $PS0 == *_lpm_tab_exec* ]] || PS0='$(_lpm_tab_exec)'$PS0; export -n PROMPT_COMMAND; export -nf _lpm_tab_done _lpm_tab_exec; return $s; }"#;
+const BASH_DONE_FN: &str = r#"() { local s=$? d=${PWD//[[:cntrl:]]/ }; builtin printf '\033]7706;%s\007\033]7704;%d\007' "${d:0:1000}" "$s"; [[ $PS0 == *_lpm_tab_exec* ]] || PS0='$(_lpm_tab_exec)'$PS0; export -n PROMPT_COMMAND; export -nf _lpm_tab_done _lpm_tab_exec; return $s; }"#;
 
 const BASH_DONE_FN_NAME: &str = "_lpm_tab_done";
 
@@ -370,6 +370,54 @@ mod tests {
             "{}",
             String::from_utf8_lossy(&out.stdout)
         );
+    }
+
+    /// Both shells say which folder they are in at each prompt, one with a space
+    /// in its name included.
+    #[test]
+    fn a_shell_says_which_folder_it_is_in() {
+        use std::io::Write;
+        let shim = tempfile::tempdir().unwrap();
+        write_zsh_files(shim.path()).unwrap();
+        let home = tempfile::tempdir().unwrap();
+        let folder = home.path().canonicalize().unwrap().join("my app");
+        std::fs::create_dir(&folder).unwrap();
+        for (shell, args) in [
+            ("zsh", &["-i"][..]),
+            ("bash", &["--noprofile", "--norc", "-i"]),
+        ] {
+            if Command::new(shell).arg("-c").arg("true").status().is_err() {
+                continue;
+            }
+            let mut child = Command::new(shell)
+                .args(args)
+                .env("HOME", home.path())
+                .env("ZDOTDIR", shim.path())
+                .env_remove("LPM_USER_ZDOTDIR")
+                .env(
+                    "PROMPT_COMMAND",
+                    bash_prompt_command(BASH_DONE_FN_NAME, None),
+                )
+                .envs(BASH_COMMAND_HOOKS.map(|(name, def)| (format!("BASH_FUNC_{name}%%"), def)))
+                .env("HISTFILE", "/dev/null")
+                .current_dir(home.path())
+                .stdin(std::process::Stdio::piped())
+                .stdout(std::process::Stdio::piped())
+                .stderr(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            let typed = format!("cd '{}'\ntrue\n", folder.display());
+            child
+                .stdin
+                .take()
+                .unwrap()
+                .write_all(typed.as_bytes())
+                .unwrap();
+            let out = child.wait_with_output().unwrap();
+            let mut scanner = crate::cmdmarks::Scanner::default();
+            scanner.feed(&String::from_utf8_lossy(&out.stdout));
+            assert_eq!(scanner.folder(), folder.to_str().map(String::from), "{shell}");
+        }
     }
 
     /// bash reports how each command ended from PROMPT_COMMAND and, where it

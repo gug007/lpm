@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.TurnCheckpoint
+import cx.lpm.mobile.core.model.UndoFile
 import cx.lpm.mobile.core.model.UndoPlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -106,6 +107,45 @@ class UndoTurnFrameTest {
         assertEquals("u-2", rewound.undo)
         val plain = decode<Inbound.RewindAgent>("""{"t":"rewindAgent","ok":true,"reqId":"r"}""")
         assertNull(plain.undo)
+    }
+
+    @Test
+    fun oneFileOfATurnIsUndoneAlone() {
+        assertFrame(
+            """{"t":"undoFilePlan","terminalId":"t-1","checkpoint":"cp-1","path":"a.ts",
+                "reqId":"r"}""",
+            Wire.undoFilePlan("t-1", "cp-1", "a.ts", "r")
+        )
+        assertFrame(
+            """{"t":"undoFile","terminalId":"t-1","checkpoint":"cp-1","path":"a.ts","reqId":"r"}""",
+            Wire.undoFile("t-1", "cp-1", "a.ts", "r")
+        )
+        val plan = decode<UndoTurnPlanReply>(
+            """{"t":"undoFilePlan","ok":true,"reqId":"r","plan":{"files":3,"applies":true,
+                "covered":true,"list":[{"path":"a.ts","added":6,"removed":2},
+                {"path":"new.ts","added":9,"removed":0,"created":true},{"added":1}]}}"""
+        ).plan!!
+        assertEquals(
+            listOf(UndoFile("a.ts", 6, 2), UndoFile("new.ts", 9, 0, created = true)),
+            plan.list
+        )
+        assertEquals(1, plan.unlisted)
+        assertEquals(
+            "Couldn't tell what undoing would do.",
+            decode<UndoTurnPlanReply>("""{"t":"undoFilePlan","reqId":"r"}""").error
+        )
+        val undone =
+            decode<UndoTurnReply>("""{"t":"undoFile","ok":true,"reqId":"r","undo":"u-1"}""")
+        assertEquals("u-1", undone.undo)
+        assertEquals(
+            "The file couldn't be undone.",
+            decode<UndoTurnReply>("""{"t":"undoFile","reqId":"r"}""").error
+        )
+        val update = decode<ConversationPush>(
+            """{"t":"conversation","id":"p-1","project":"api","ok":true,"reset":true,"items":[
+                {"id":"a","kind":"prompt","text":"Fix it","undoneFiles":["a.ts"]}]}"""
+        ).update
+        assertEquals(listOf("a.ts"), update.items.single().undoneFiles)
     }
 
     @Test

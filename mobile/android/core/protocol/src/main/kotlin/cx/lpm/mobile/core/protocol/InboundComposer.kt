@@ -73,7 +73,7 @@ internal val composerParsers = parsers {
     put("historyRestore") { o ->
         Inbound.HistoryRestored(error = o.failure("The history couldn't be read."))
     }
-    for (t in listOf("historySetFolder", "historyDeleteFolder")) {
+    for (t in listOf("historySetFolder", "historyRenameFolder", "historyDeleteFolder")) {
         put(t) { o ->
             Inbound.HistoryMutated(ok = o.ok, error = o.failure("Couldn't update history."))
         }

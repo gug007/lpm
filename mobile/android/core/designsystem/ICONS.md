@@ -114,7 +114,8 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `exclamationmark.circle` | `error` | 14 dp, 16 dp, 56 dp | queued action not sent, a pick from an agent's question that didn't land, invalid configuration | |
 | `clock` | `schedule` | 14 dp, 16 dp | queued action waiting, a chat card for a plan limit Claude waits out | |
 | `doc.on.doc` | `content_copy` | 22 dp | Copy Branch Name | |
-| `arrow.triangle.pull` | `merge` | 22 dp | Create Pull Request… | |
+| `arrow.triangle.pull` | `merge` | 22 dp, 1 em inline | Create Pull Request…, Open Pull Request, a branch's pull request in Switch Branch | |
+| `smallcircle.filled.circle` (New Branch) | `adjust` | 22 dp | From Issue… | |
 | `sparkles` | `auto_awesome` | 22 dp | Auto Commit / Auto Create PR | |
 | `arrow.uturn.backward` | `undo` | 22 dp | Undo Auto Pull | |
 | `terminal` | `terminal` | 56 dp | "No Terminals" | |
@@ -231,7 +232,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `plus` (Commands bar) | `add` | 30 dp | a new lpm command | "New command" |
 | `arrow.trianglehead.branch` / `checklist` (Git section) | `call_split` / `checklist` | 22 dp | the project screen's Git rows: the branch, Changes | |
 | `arrow.triangle.merge` | `merge` | 22 dp | the CI sheet's "Ready to merge" | |
-| `exclamationmark.triangle` (merge) | `warning` | 22 dp | the CI sheet's "Can't merge yet" | |
+| `exclamationmark.triangle` (merge) | `warning` | 22 dp | the CI sheet's "Can't merge yet", the commits a merge would leave out | |
 | `exclamationmark.octagon.fill` | `report` (fill) | 20 dp | the commit sheet's "The pre-commit hook stopped this commit" | |
 | `checkmark.seal.fill` | `verified` (fill) | 22 dp row, 56 dp empty state | the CI sheet's "Merged #N", "Pull request created" | |
 | `clock` (merge) | `schedule` | 22 dp | the CI sheet's "Merging when checks pass" | |
@@ -324,3 +325,4 @@ symbol comes from the phone by its SF Symbol name and `stepIcon` maps it.
 | `doc.text.magnifyingglass` | `find_in_page` | 22 dp | a pull request's "Files changed" row | |
 | `text.bubble.fill` | `chat_bubble` (fill) | 13 dp | how many notes you left on a pull request's file | |
 | `checklist` / `pencil` / `hand.raised` / `wand.and.stars` / `exclamationmark.shield` (chat mode) | `checklist` / `edit` / `back_hand` / `auto_fix_high` / `gpp_maybe` | 22 dp | a chat's Mode in the "…" menu and its choices: Plan First, Accept Edits, Ask First, Auto, any other | |
+| `paragraphsign` | `format_paragraph` | 22 dp | a diff menu's Hide Whitespace, with `check` at its end while on | |

@@ -15,6 +15,8 @@ interface BranchPrLinkProps {
   branch: string;
   projectName: string;
   projectPath: string;
+  ahead?: number;
+  behind?: number;
   active?: boolean;
 }
 
@@ -22,7 +24,15 @@ interface BranchPrLinkProps {
 // title on hover. A click on an open one shows its card, to merge it from here;
 // a merged or closed one opens on GitHub. An open PR with CI checks gets a
 // second half saying how they stand.
-export function BranchPrLink({ pr, branch, projectName, projectPath, active = true }: BranchPrLinkProps) {
+export function BranchPrLink({
+  pr,
+  branch,
+  projectName,
+  projectPath,
+  ahead,
+  behind,
+  active = true,
+}: BranchPrLinkProps) {
   const look = prLook(pr);
   const words = prWords(pr);
   const summary = checksSummary(pr);
@@ -53,6 +63,8 @@ export function BranchPrLink({ pr, branch, projectName, projectPath, active = tr
             branch={branch}
             projectName={projectName}
             projectPath={projectPath}
+            ahead={ahead}
+            behind={behind}
             onClose={() => setOpen(false)}
           />
         </ContextMenuShell>

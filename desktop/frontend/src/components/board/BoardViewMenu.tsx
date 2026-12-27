@@ -14,7 +14,7 @@ const KIND_OPTIONS: { value: BoardPreviewKind; label: string }[] = [
 ];
 
 const SORT_OPTIONS: { value: BoardSort; label: string; tooltip?: string }[] = [
-  { value: "status", label: "By status", tooltip: "What needs you first, then problems, then what just finished" },
+  { value: "status", label: "By status", tooltip: "What needs you first, longest waiting first, then problems, then what just finished" },
   { value: "manual", label: "Sidebar order" },
 ];
 

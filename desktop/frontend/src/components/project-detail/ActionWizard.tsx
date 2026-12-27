@@ -94,6 +94,8 @@ import { shortcutRequirementHint } from "../../shortcutRecord";
 import { AIActionModal } from "./AIActionModal";
 import { CommandField } from "./CommandField";
 import { ConfigLayerMenu } from "./ConfigLayerMenu";
+import { menuOptionProblem } from "./menuOptions";
+import { MenuOptionFields } from "./MenuOptionFields";
 import { ModeButton } from "./ModeButton";
 import { ActionPreview } from "./ActionPreview";
 import type { PreviewHint } from "./ActionPreviewPanel";
@@ -106,14 +108,12 @@ import {
   ChevronDownIcon,
   ChevronRightIcon,
   FolderIcon,
-  GripVerticalIcon,
   HelpCircleIcon,
   MoonIcon,
   PlayIcon,
   PlusIcon,
   SendIcon,
   TerminalIcon,
-  TrashIcon,
   XIcon,
   ZapIcon,
 } from "../icons";
@@ -302,6 +302,7 @@ interface ChildDraft {
   // confirm, auto-inference stops overriding it. Never serialized to YAML.
   runModeTouched: boolean;
   confirmTouched: boolean;
+  yamlOnly?: boolean;
 }
 
 interface ActionWizardProps {
@@ -413,7 +414,9 @@ function getMissingHint(
   const cmdFilled = Boolean(draft.cmd.trim());
   if (!nameFilled) return "Name is required";
   if (draft.prompt.pending) return "An attached image is still saving";
+  const optionProblem = draft.shape === "button" ? null : menuOptionProblem(draft.children);
   if (draft.shape === "dropdown") {
+    if (optionProblem) return optionProblem;
     return hasMenuOption ? null : "Add at least one menu option";
   }
   if (!cmdFilled) {
@@ -421,6 +424,7 @@ function getMissingHint(
       ? "Default command is required"
       : "Command is required";
   }
+  if (optionProblem) return optionProblem;
   if (draft.shape === "split" && !hasMenuOption) {
     return "Add at least one menu option";
   }
@@ -675,6 +679,7 @@ function actionToDraft(action: ActionInfo, zones: readonly ZoneInfo[] = []): For
     confirm: c.confirm,
     runModeTouched: true,
     confirmTouched: true,
+    yamlOnly: c.type === "app" || !!c.children?.length,
   }));
   return {
     shape: inferShape(action),
@@ -2105,41 +2110,12 @@ function MenuOptionsEditor({
         {options.map((child) => (
           <SortableItem key={child.id} id={child.id}>
             <div className="space-y-4 pb-3">
-              <div className="grid grid-cols-[auto_minmax(90px,0.8fr)_minmax(140px,1.4fr)_auto] items-center gap-2">
-                <span
-                  aria-hidden
-                  className="flex cursor-grab items-center justify-center text-[var(--text-muted)] transition-colors hover:text-[var(--text-secondary)]"
-                >
-                  <GripVerticalIcon />
-                </span>
-                <input
-                  value={child.label}
-                  onChange={(e) => updateField(child, "label", e.target.value)}
-                  placeholder="Label"
-                  className="rounded-lg border border-transparent bg-[var(--bg-secondary)] px-3 py-2.5 text-[12px] text-[var(--text-primary)] outline-none transition focus:border-[var(--accent-cyan)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-cyan)_15%,transparent)]"
-                />
-                <input
-                  value={child.cmd}
-                  onChange={(e) => updateField(child, "cmd", e.target.value)}
-                  placeholder="Command"
-                  autoComplete="off"
-                  autoCorrect="off"
-                  autoCapitalize="off"
-                  spellCheck={false}
-                  className="rounded-lg border border-transparent bg-[var(--bg-secondary)] px-3 py-2.5 font-mono text-[12px] text-[var(--text-primary)] outline-none transition focus:border-[var(--accent-cyan)] focus:shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-cyan)_15%,transparent)]"
-                />
-                <button
-                  type="button"
-                  onClick={() =>
-                    onChange(options.filter((item) => item.id !== child.id))
-                  }
-                  disabled={options.length === 1}
-                  aria-label="Remove option"
-                  className="rounded-lg p-2 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-30"
-                >
-                  <TrashIcon />
-                </button>
-              </div>
+              <MenuOptionFields
+                option={child}
+                canRemove={options.length > 1}
+                onChange={(field, value) => updateField(child, field, value)}
+                onRemove={() => onChange(options.filter((item) => item.id !== child.id))}
+              />
               {child.cmd.trim() && (
                 <div className="space-y-4 border-l-2 border-[var(--border)] pl-4">
                   <RunModePicker

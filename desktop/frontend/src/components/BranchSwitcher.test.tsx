@@ -28,10 +28,11 @@ vi.mock("./CreateBranchModal", () => ({ CreateBranchModal: () => null }));
 vi.mock("./CommitModal", () => ({ CommitModal: () => null }));
 vi.mock("./AutoPRModal", () => ({ AutoPRModal: () => null }));
 vi.mock("./MergeBranchDialog", () => ({ MergeBranchDialog: () => null }));
-vi.mock("./PRModal", () => ({ PRModal: () => null }));
 vi.mock("./history/CommitHistoryModal", () => ({ CommitHistoryModal: () => null }));
 vi.mock("./ui/ConfirmDialog", () => ({ ConfirmDialog: () => null }));
 
+import { isMac } from "../platform";
+import { useAppStore } from "../store/app";
 import { useOverlayStore } from "../store/overlay";
 import { BranchSwitcher } from "./BranchSwitcher";
 
@@ -64,7 +65,7 @@ afterEach(() => {
 
 function render(active = true) {
   act(() =>
-    root.render(<BranchSwitcher projectName="web" projectPath="/tmp/web" gitState={gitState} active={active} />),
+    root.render(<BranchSwitcher projectName="web" projectPath="/tmp/web" gitState={gitState} active={active} onCreatePr={() => {}} />),
   );
 }
 
@@ -111,6 +112,31 @@ describe.each([
   });
 });
 
+describe("BranchSwitcher review", () => {
+  const show = (uncommitted: number) => {
+    const status = { ...gitState.status, uncommitted };
+    act(() =>
+      root.render(
+        <BranchSwitcher projectName="web" projectPath="/tmp/web" gitState={{ ...gitState, status } as typeof gitState} onCreatePr={() => {}} />,
+      ),
+    );
+    openCommitMenu();
+    return panel()!.querySelector("button")!;
+  };
+
+  it("starts the menu with the changes, and opens the project on them", () => {
+    const first = show(2);
+    expect(first.textContent).toBe(`Review changes${isMac ? "⌘⇧R" : "Ctrl+Shift+R"}`);
+    click(first);
+    expect(useAppStore.getState().pendingDetailView).toMatchObject({ projectName: "web", view: "changes" });
+    expect(panel()).toBeUndefined();
+  });
+
+  it("has nothing to review without changes", () => {
+    expect(show(0).disabled).toBe(true);
+  });
+});
+
 describe("BranchSwitcher publishing", () => {
   const show = (state: string | null) => {
     const status = { ...gitState.status, isGitRepo: true, branch: "feat", hasUpstream: false, hasRemote: true };
@@ -121,6 +147,7 @@ describe("BranchSwitcher publishing", () => {
           projectPath="/tmp/web"
           gitState={{ ...gitState, status } as typeof gitState}
           pullRequest={state ? { number: 7, url: "", state, title: "Seven", isDraft: false } as PullRequestInfo : null}
+          onCreatePr={() => {}}
         />,
       ),
     );

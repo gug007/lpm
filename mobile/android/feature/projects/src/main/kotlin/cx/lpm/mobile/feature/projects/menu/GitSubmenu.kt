@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.autoPullEnabled
 import cx.lpm.mobile.feature.projects.R as ProjectsR
@@ -52,13 +53,7 @@ fun ColumnScope.GitSubmenu(state: ProjectMenuUiState, project: Project, actions:
             onClick = actions.switchBranch,
             icon = painterResource(R.drawable.ic_call_split)
         )
-        if (state.ghCli) {
-            ContextMenuItem(
-                title = stringResource(ProjectsR.string.git_create_pr),
-                onClick = actions.createPullRequest,
-                icon = painterResource(R.drawable.ic_merge)
-            )
-        }
+        if (state.ghCli) PullRequestItem(state.branchPr, actions)
         PrReviewItems(state, actions)
         if (state.canShowHistory) {
             ContextMenuItem(
@@ -97,6 +92,23 @@ fun ColumnScope.GitSubmenu(state: ProjectMenuUiState, project: Project, actions:
             enabled = changed > 0
         )
     }
+}
+
+/** "Open Pull Request #42" on a branch that has one, else "Create Pull Request…". */
+@Composable
+private fun PullRequestItem(pr: GitChecks.PullRequest?, actions: GitMenuActions) {
+    ContextMenuItem(
+        title = if (pr == null) {
+            stringResource(ProjectsR.string.git_create_pr)
+        } else {
+            stringResource(
+                if (pr.isGitLab) ProjectsR.string.git_open_mr else ProjectsR.string.git_open_pr,
+                pr.ref
+            )
+        },
+        onClick = { if (pr == null) actions.createPullRequest() else actions.openUrl(pr.url) },
+        icon = painterResource(R.drawable.ic_merge)
+    )
 }
 
 /** "Push 2", as the desktop's button names what it will do. */

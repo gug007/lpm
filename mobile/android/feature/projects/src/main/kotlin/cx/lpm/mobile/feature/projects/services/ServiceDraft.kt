@@ -35,12 +35,12 @@ data class ServiceDraft(
     val dependsOn: List<String> = emptyList(),
     val restart: Boolean = false
 ) {
+    /** The port as typed, or null until it is one. */
+    val portNumber: Int?
+        get() = port.trimmingWhitespace().toIntOrNull()?.takeIf { it in 1..MAX_PORT }
+
     private val portValid: Boolean
-        get() {
-            val trimmed = port.trimmingWhitespace()
-            if (trimmed.isEmpty()) return true
-            return trimmed.toIntOrNull()?.let { it in 1..MAX_PORT } == true
-        }
+        get() = port.trimmingWhitespace().isEmpty() || portNumber != null
 
     /** Why it can't be saved yet, named as the form does; null once it can. */
     fun validationError(otherServices: List<String>): ServiceDraftError? {

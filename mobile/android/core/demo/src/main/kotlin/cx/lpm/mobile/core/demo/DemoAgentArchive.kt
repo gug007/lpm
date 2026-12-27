@@ -81,8 +81,8 @@ internal fun weeklyLimitStop(nowS: Long): Dict = mapOf(
 
 /**
  * Agents opened earlier and kept, muted, under their projects: two finished turns in
- * mobile-app, with the answers they ended on for Messages, and a weekly limit in
- * design-system, each in a tab of its own.
+ * mobile-app, one of them due to start again by itself, with the answers they ended on
+ * for Messages, and a weekly limit in design-system, each in a tab of its own.
  */
 internal fun DemoWorld.seedSeenAgents(nowMs: Long) {
     val minute = 60_000L
@@ -200,6 +200,7 @@ internal fun DemoWorld.seedSeenAgents(nowMs: Long) {
             "- Build and tests pass\n\n" +
             "Nothing imports them any more, so this is safe to merge."
     )
+    project("mobile-app")?.scheduled = listOf("demo-mobile-app-claude")
     project("mobile-app")?.seen = listOf(
         seen(
             "claude_code_demo-mobile-app-claude",

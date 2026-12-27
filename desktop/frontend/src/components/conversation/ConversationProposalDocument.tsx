@@ -3,11 +3,14 @@ import { PROPOSAL_LABEL, type ProposalState } from "../../conversation/proposal"
 import { copyToClipboard } from "../../copyToClipboard";
 import { Modal } from "../ui/Modal";
 import { ConversationMarkdown } from "./ConversationMarkdown";
+import { ConversationProposalAnswers } from "./ConversationProposalAnswers";
+import { useConversationScope } from "./conversationScope";
 
 const ACTION =
   "flex h-7 w-7 items-center justify-center rounded-md text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
 
-// A proposed plan whole, on a page of its own, to read at length.
+// A proposed plan whole, on a page of its own, to read at length and, while it
+// waits, to answer.
 export function ConversationProposalDocument({
   plan,
   state,
@@ -17,6 +20,7 @@ export function ConversationProposalDocument({
   state: ProposalState;
   onClose: () => void;
 }) {
+  const { terminalId } = useConversationScope();
   return (
     <Modal
       open
@@ -38,6 +42,7 @@ export function ConversationProposalDocument({
         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5 text-sm">
           <ConversationMarkdown text={plan} answer />
         </div>
+        {state === "waiting" && terminalId && <ConversationProposalAnswers terminalId={terminalId} onClose={onClose} />}
       </div>
     </Modal>
   );

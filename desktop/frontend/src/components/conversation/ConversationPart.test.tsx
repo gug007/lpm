@@ -52,6 +52,30 @@ describe("ConversationPart", () => {
     expect(shown()).toBe(output);
   });
 
+  it("says how much of an output is missing before it, and loads it", async () => {
+    const show = vi.fn(async () => {});
+    const read = vi.fn(async () => `first\n${output}`);
+    const part = { label: "Output", style: "code" as const, text: `…\n${output}`, earlier: 28900 };
+    act(() => root.render(<ConversationPart part={part} tail rest={{ read, show }} />));
+    const box = container.querySelector("pre")!.parentElement!.parentElement!;
+    expect(box.firstElementChild?.textContent).toBe("28,900 earlier characters aren't shownLoad all");
+    act(() => button("Show 6 earlier lines")?.click());
+    expect(shown()).toBe(output);
+
+    const copy = container.querySelector<HTMLButtonElement>('button[aria-label="Copy output"]');
+    await act(async () => copy?.click());
+    expect(SetClipboardText).toHaveBeenCalledWith(`first\n${output}`);
+    expect(show).not.toHaveBeenCalled();
+    await act(async () => button("Load all")?.click());
+    expect(show).toHaveBeenCalledOnce();
+  });
+
+  it("says at its end that a long diff goes on", () => {
+    const part = { style: "diff" as const, text: "@@ -0,0 +1,2 @@\n+one\n+two\n…", later: 1200 };
+    act(() => root.render(<ConversationPart part={part} />));
+    expect(container.textContent).toMatch(/one.*two1,200 more characters aren't shown$/);
+  });
+
   it("counts one earlier line as one", () => {
     show(true, lines(25));
     expect(button("Show 1 earlier line")).toBeDefined();

@@ -28,7 +28,7 @@ struct ConversationAskDock: ViewModifier {
     @State private var foldedOn: String?
 
     private enum Ask {
-        case dialog(ProjectAgentRow, AgentDialogRead, AgentDialog)
+        case dialog(ProjectAgentRow, AgentDialogRead, AgentDialog, step: ConversationItem?)
         case reply(ClosingQuestion, ProjectAgentRow?)
         /// The agent needs the reader, and what for can't be read.
         case unread(ProjectAgentRow)
@@ -40,7 +40,8 @@ struct ConversationAskDock: ViewModifier {
         guard model.conversations.openAgents[source.terminal] == nil else { return nil }
         if let waiting {
             if let read = model.agentDialogs.read(terminal: source.terminal, key: waiting.id), let dialog = read.dialog {
-                return .dialog(waiting, read, dialog)
+                return .dialog(waiting, read, dialog,
+                               step: ConversationAsk.stepAsked(ConversationAsk.askedSteps(items), dialog))
             }
             if answering { return nil }
             return question.map { .reply($0, waiting) } ?? .unread(waiting)
@@ -50,9 +51,19 @@ struct ConversationAskDock: ViewModifier {
         return .reply(question, nil)
     }
 
+    /// The step the question still to answer asks about.
+    private func asked(_ ask: Ask?) -> String? {
+        guard case .dialog(_, let read, _, let step)? = ask,
+              !model.agentDialogs.isAnswered(read) || model.agentDialogs.ticks[read.terminalId] != nil else { return nil }
+        return step?.id
+    }
+
     func body(content: Content) -> some View {
+        let ask = ask
+        let asked = asked(ask)
         let most = height > 0 ? AskCardLayout.most(of: height, tray: tray) : .infinity
         content
+            .environment(\.askedStep, AskedStep(id: asked, answered: model.askedSteps.answered))
             .environment(\.trayRoom, ask != nil && height > 0 ? height * AskCardLayout.trayShare : nil)
             .safeAreaInset(edge: .bottom, spacing: 0) {
                 if let ask {
@@ -75,14 +86,21 @@ struct ConversationAskDock: ViewModifier {
             .frame(minHeight: 0, maxHeight: .infinity, alignment: .bottom)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
             .onPreferenceChange(ConversationTrayHeight.self) { tray = $0 }
+            .onChange(of: asked, initial: true) { _, step in
+                if step == nil, model.conversations.openAgents[source.terminal] != nil {
+                    model.askedSteps.forget(source.terminal)
+                } else {
+                    model.askedSteps.note(source.terminal, step)
+                }
+            }
+            .onDisappear { model.askedSteps.forget(source.terminal) }
     }
 
     @ViewBuilder
     private func card(_ ask: Ask) -> some View {
         switch ask {
-        case .dialog(let agent, let read, let dialog):
-            ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog,
-                                step: ConversationAsk.stepAsked(ConversationAsk.askedSteps(items), dialog),
+        case .dialog(let agent, let read, let dialog, let step):
+            ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog, step: step,
                                 open: onShowTerminal, onFocusComposer: onFocusComposer)
         case .reply(let question, let agent):
             ConversationAskQuestion(agent: name, since: agent?.since, question: question,

@@ -30,7 +30,7 @@ afterEach(() => {
 });
 
 function wrapperClasses(size: ActionSize): string[] {
-  act(() => root.render(createElement(SplitButton, { action: SHIP, disabled: false, onRunAction: () => {}, size })));
+  act(() => root.render(createElement(SplitButton, { action: SHIP, runKeys: [], onRunAction: () => {}, size })));
   return container.firstElementChild!.className.split(" ");
 }
 

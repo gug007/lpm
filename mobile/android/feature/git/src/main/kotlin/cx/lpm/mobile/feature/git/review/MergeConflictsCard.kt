@@ -32,7 +32,9 @@ import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.ProminentButtonSize
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictOp
+import cx.lpm.mobile.core.model.GitConflictSides
 import cx.lpm.mobile.core.model.GitMergeState
 import cx.lpm.mobile.feature.git.R
 
@@ -48,6 +50,7 @@ internal fun MergeConflictsCard(
     modifier: Modifier = Modifier
 ) {
     val merge = row.merge
+    val sides = remember(merge, row.branch) { GitConflictSides.of(merge, row.branch) }
     Column(
         modifier
             .fillMaxWidth()
@@ -61,7 +64,8 @@ internal fun MergeConflictsCard(
             merge.files.forEach { file ->
                 MergeConflictRow(
                     file = file,
-                    side = row.sides[file.path],
+                    sides = sides,
+                    used = row.sides[file.path],
                     busy = row.busyPath == file.path,
                     locked = row.locked,
                     onOpen = { actions.openConflict(file) },
@@ -91,11 +95,7 @@ private fun Header(merge: GitMergeState, branch: String) {
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            text = when {
-                merge.source.isEmpty() -> stringResource(R.string.git_merge_conflicts)
-                branch.isEmpty() -> stringResource(R.string.git_merging, merge.source)
-                else -> stringResource(R.string.git_merging_into, merge.source, branch)
-            },
+            text = mergeTitle(merge, branch),
             style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
             color = colors.label
         )
@@ -106,6 +106,23 @@ private fun Header(merge: GitMergeState, branch: String) {
         )
         ReviewProgressBar(done, total)
     }
+}
+
+/** What is being merged into what, or rebased onto what. */
+@Composable
+private fun mergeTitle(merge: GitMergeState, branch: String): String = when {
+    merge.rebasing && merge.branch.isEmpty() -> stringResource(R.string.git_rebase_conflicts)
+
+    merge.rebasing && merge.source.isEmpty() ->
+        stringResource(R.string.git_rebasing, merge.branch)
+
+    merge.rebasing -> stringResource(R.string.git_rebasing_onto, merge.branch, merge.source)
+
+    merge.source.isEmpty() -> stringResource(R.string.git_merge_conflicts)
+
+    branch.isEmpty() -> stringResource(R.string.git_merging, merge.source)
+
+    else -> stringResource(R.string.git_merging_into, merge.source, branch)
 }
 
 @Composable
@@ -131,21 +148,26 @@ private fun Buttons(row: ReviewRow.MergeConflicts, actions: ReviewActions) {
             busy = row.op == GitConflictOp.Resolve
         )
     }
-    if (merge.merging) {
+    val rebasing = merge.rebasing
+    if (merge.open) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             ProminentButton(
-                text = stringResource(R.string.git_merge_abort),
+                text = stringResource(
+                    if (rebasing) R.string.git_rebase_abort else R.string.git_merge_abort
+                ),
                 onClick = { confirmingAbort = true },
                 containerColor = colors.red.copy(alpha = 0.15f),
                 contentColor = colors.red,
                 size = ProminentButtonSize.Regular,
                 enabled = !row.locked,
-                busy = row.op == GitConflictOp.Abort,
+                busy = row.op is GitConflictOp.Abort,
                 modifier = Modifier.weight(1f)
             )
             ProminentButton(
-                text = stringResource(R.string.git_merge_continue),
-                onClick = { run(GitConflictOp.Commit(merge.source)) },
+                text = stringResource(
+                    if (rebasing) R.string.git_rebase_continue else R.string.git_merge_continue
+                ),
+                onClick = { run(GitConflictOp.Commit(merge)) },
                 containerColor = colors.green,
                 size = ProminentButtonSize.Regular,
                 enabled = !row.locked && merge.remaining == 0,
@@ -156,15 +178,29 @@ private fun Buttons(row: ReviewRow.MergeConflicts, actions: ReviewActions) {
     }
     if (confirmingAbort) {
         LpmConfirmationDialog(
-            title = stringResource(R.string.git_merge_abort_title),
-            message = stringResource(R.string.git_merge_abort_message),
+            title = stringResource(
+                if (rebasing) R.string.git_rebase_abort_title else R.string.git_merge_abort_title
+            ),
+            message = stringResource(
+                if (rebasing) {
+                    R.string.git_rebase_abort_message
+                } else {
+                    R.string.git_merge_abort_message
+                }
+            ),
             buttons = listOf(
                 AlertButton(
-                    stringResource(R.string.git_merge_abort_confirm),
+                    stringResource(
+                        if (rebasing) {
+                            R.string.git_rebase_abort_confirm
+                        } else {
+                            R.string.git_merge_abort_confirm
+                        }
+                    ),
                     AlertRole.Destructive
                 ) {
                     haptics.performHapticFeedback(HapticFeedbackType.Reject)
-                    actions.abortMerge()
+                    actions.abortMerge(if (rebasing) GitAbort.Rebase else GitAbort.Merge)
                 }
             ),
             onDismissRequest = { confirmingAbort = false }

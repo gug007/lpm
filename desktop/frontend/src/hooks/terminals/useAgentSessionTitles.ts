@@ -11,7 +11,7 @@ import {
   type PaneNode,
   type TerminalInstance,
 } from "../../paneTree";
-import { disambiguateLabelAgainst } from "../../terminalLabels";
+import { uniqueSessionTitle } from "../../terminalLabels";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 
 const RESOLVED_TITLE_POLL_MS = 15000;
@@ -179,7 +179,8 @@ export function useAgentSessionTitles({
         ) {
           continue;
         }
-        const title = disambiguateLabelAgainst(
+        const title = uniqueSessionTitle(
+          tab,
           result.title,
           collectTerminals(next)
             .filter((item) => item.id !== tab.id)

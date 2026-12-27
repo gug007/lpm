@@ -29,19 +29,18 @@
 <script>
   const post = (name, body) => window.webkit?.messageHandlers?.[name]?.postMessage(body);
 
-  // Theme, palette, and font mirror the lpm desktop (terminal-utils.ts): iTerm2
-  // ANSI colors with a brightened blue. Initial dynamic colors are Claude Dark —
-  // the default theme (TerminalPrefs.defaultTheme) — so the first paint matches
+  // Theme and font mirror the lpm desktop (terminal-themes.ts). The first colors are
+  // Claude Dark's — the default theme (TerminalPrefs.defaultTheme) — so the first paint matches
   // before Swift pushes the stored theme via lpmSetTheme.
   const theme = {
     background: '#2b2b2b', foreground: '#c8c8c8',
     cursor: '#c8c8c8', cursorAccent: '#2b2b2b', selectionBackground: '#484848',
-    black: '#000000', red: '#c91b00', green: '#00c200', yellow: '#c7c400',
-    blue: '#3b8eea', magenta: '#c930c7', cyan: '#00c5c7', white: '#c7c7c7',
-    brightBlack: '#686868', brightRed: '#ff6e67', brightGreen: '#5ffa68',
-    brightYellow: '#fffc67', brightBlue: '#83a5d6', brightMagenta: '#ff77ff',
-    brightCyan: '#60fdff', brightWhite: '#ffffff',
+    black: '#1f1f1f', red: '#e0796f', green: '#93b77e', yellow: '#d6b26a',
+    blue: '#8ab4d8', magenta: '#c79bd1', cyan: '#7fbfb8', white: '#c8c8c8',
+    brightBlack: '#8a8a8a', brightRed: '#f09a8c', brightGreen: '#b0d29b', brightYellow: '#ecca86',
+    brightBlue: '#a9cdec', brightMagenta: '#ddb7e5', brightCyan: '#9dd8d1', brightWhite: '#f5f4ef',
   };
+  const ansiNames = Object.keys(theme).slice(-16);
 
   // Set when xterm opens an OSC 8 hyperlink, so the tap that did it can tell.
   let linkOpened = false;
@@ -401,14 +400,15 @@
   term.onResize(queueExtent);
 
   // Font size / theme, pushed from Swift (Settings → Terminal). Changing the font
-  // reflows the grid, so refit afterwards to re-report geometry. Theme keeps the
-  // shared ANSI palette (above) and only swaps the four dynamic colors; the page
+  // reflows the grid, so refit afterwards to re-report geometry. `ansi` is the 16
+  // colors programs print in, black to bright white, split by spaces. The page
   // ground is set too so the padding around xterm matches the terminal background.
   window.lpmSetFontSize = px => {
     if (px > 0 && term.options.fontSize !== px) { term.options.fontSize = px; refit(); }
   };
-  window.lpmSetTheme = (bg, fg, cursor, selection) => {
-    term.options.theme = Object.assign({}, theme, {
+  window.lpmSetTheme = (bg, fg, cursor, selection, ansi) => {
+    const printed = Object.fromEntries(ansi.split(' ').map((color, i) => [ansiNames[i], color]));
+    term.options.theme = Object.assign({}, theme, printed, {
       background: bg, foreground: fg, cursor, cursorAccent: bg, selectionBackground: selection,
     });
     document.documentElement.style.background = bg;

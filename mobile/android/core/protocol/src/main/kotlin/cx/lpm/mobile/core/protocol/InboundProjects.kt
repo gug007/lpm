@@ -47,7 +47,8 @@ internal val projectParsers = parsers {
         Inbound.Status(
             project = o.str("project"),
             entries = o.list("status", StatusEntry::parse),
-            seen = o.list("seen", StatusEntry::parse)
+            seen = o.list("seen", StatusEntry::parse),
+            scheduled = o.strings("scheduledPanes")
         )
     }
     put("status-changed") { o -> Inbound.StatusChanged(project = o.str("project")) }

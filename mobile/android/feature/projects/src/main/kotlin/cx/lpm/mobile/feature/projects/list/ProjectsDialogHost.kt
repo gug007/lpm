@@ -16,9 +16,11 @@ import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.about.ProjectAboutSheet
+import cx.lpm.mobile.feature.projects.detail.TabRenameAlert
 import cx.lpm.mobile.feature.projects.duplicate.CopyScriptsActions
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateOptionsSheet
 import cx.lpm.mobile.feature.projects.menu.WorkStatusNotePrompt
@@ -39,7 +41,8 @@ class ProjectsDialogActions(
     /** Null when the Mac can't give each copy its own ports. */
     val setCopyPorts: ((Project, Boolean) -> Unit)? = null,
     /** Null when the Mac runs no scripts for copies. */
-    val copyScripts: CopyScriptsActions? = null
+    val copyScripts: CopyScriptsActions? = null,
+    val renameTab: (TerminalInfo, name: String) -> Unit = { _, _ -> }
 )
 
 /**
@@ -154,6 +157,12 @@ fun ProjectsDialogHost(
             project = dialog.project,
             editing = dialog.editing,
             onSave = actions.setAbout?.let { set -> { set(dialog.project, it) } },
+            onDismiss = onDismiss
+        )
+
+        is ProjectsDialog.RenameTab -> TabRenameAlert(
+            term = dialog.tab,
+            onRename = { actions.renameTab(dialog.tab, it) },
             onDismiss = onDismiss
         )
 

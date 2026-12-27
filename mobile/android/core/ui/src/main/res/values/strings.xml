@@ -50,6 +50,9 @@
     <string name="ui_picture_unreadable">%1$s can\'t be shown here.</string>
     <string name="ui_agent_ask_option">Option %1$s: %2$s</string>
     <string name="ui_agent_ask_sent">Sent</string>
+    <string name="ui_agent_ask_step">Question %1$d of %2$d</string>
+    <string name="ui_limit_continues_when">Continues %1$s</string>
+    <string name="ui_fork_number">Fork %1$d</string>
     <plurals name="ui_agent_ask_more_lines">
         <item quantity="one">%1$d more line below</item>
         <item quantity="other">%1$d more lines below</item>
@@ -91,6 +94,7 @@
     <string name="ui_agent_ask_send">Send</string>
     <string name="ui_agent_ask_add">Add</string>
     <string name="ui_agent_ask_approve_with_feedback">Approve with this feedback</string>
+    <string name="ui_agent_plan_changed">The question changed on screen. Look again.</string>
     <string name="ui_agent_ask_write_below">Write it in the message box below.</string>
     <string name="ui_agent_ask_amend_lead">Or answer with a note:</string>
     <string name="ui_agent_ask_what_to_do_next">What to do next</string>

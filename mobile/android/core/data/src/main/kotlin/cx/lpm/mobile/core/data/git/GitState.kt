@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.AILimitReply
 import cx.lpm.mobile.core.model.AIRetried
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.GitConflictSide
 import cx.lpm.mobile.core.model.GitDiffResult
@@ -121,6 +122,8 @@ data class GitState(
     val currentBranch: Map<String, String> = emptyMap(),
     val branchesLoading: Set<String> = emptySet(),
     val branchError: Map<String, String> = emptyMap(),
+    /** Each project's pull requests by the branch they were made from. */
+    val branchPulls: Map<String, Map<String, GitBranchPull>> = emptyMap(),
     /** The branch each project is switching to. */
     val checkingOut: Map<String, String> = emptyMap(),
     val checkoutTick: Map<String, Int> = emptyMap(),

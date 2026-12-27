@@ -62,6 +62,10 @@ pub(crate) enum Body {
         /// (agent_checkpoint_store.rs).
         #[serde(skip_serializing_if = "Option::is_none")]
         checkpoint: Option<String>,
+        /// Files its turn changed that were put back by themselves since, as
+        /// the transcript names them.
+        #[serde(rename = "undoneFiles", skip_serializing_if = "Vec::is_empty")]
+        undone_files: Vec<String>,
     },
     /// What the agent said, as the markdown it wrote, and the pictures and
     /// videos it names (agent_conversation_media.rs).
@@ -157,6 +161,14 @@ pub(crate) struct ToolCall {
     /// On a thought: how long it took, which its verb says.
     #[serde(skip)]
     pub(crate) took_ms: u64,
+    /// On a command still running that waited to start, for a yes or for the
+    /// calls before it: when it did, in epoch ms.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) began: Option<i64>,
+    /// On a command that's over: how many seconds it ran, when that was long
+    /// (agent_conversation_ran.rs).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) took: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -221,6 +233,8 @@ impl ToolCall {
             link: String::new(),
             plan: String::new(),
             took_ms: 0,
+            began: None,
+            took: None,
         }
     }
 
@@ -271,7 +285,7 @@ pub(crate) enum ToolState {
     Failed,
 }
 
-fn is_zero(n: &usize) -> bool {
+pub(crate) fn is_zero(n: &usize) -> bool {
     *n == 0
 }
 
@@ -546,6 +560,7 @@ impl Body {
             turn: None,
             origin: None,
             checkpoint: None,
+            undone_files: Vec::new(),
         }
     }
 }

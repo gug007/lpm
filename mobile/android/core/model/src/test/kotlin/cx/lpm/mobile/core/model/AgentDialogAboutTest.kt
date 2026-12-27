@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The desktop's agentDialogAbout.test.ts. */
@@ -12,7 +13,7 @@ class AgentDialogAboutTest {
     fun `Claude Code's command is told from its title and description`() {
         assertEquals(
             AgentDialogAbout(
-                listOf("Bash command", "Clears the old build"),
+                listOf("Clears the old build"),
                 listOf("rm -rf dist", "  && git push -f")
             ),
             about(
@@ -21,7 +22,7 @@ class AgentDialogAboutTest {
             )
         )
         assertEquals(
-            AgentDialogAbout(listOf("Bash command"), listOf("make train")),
+            AgentDialogAbout(emptyList(), listOf("make train")),
             about(listOf("Bash command", "make train"))
         )
     }
@@ -38,6 +39,23 @@ class AgentDialogAboutTest {
                 listOf("--tag next")
             )
         )
+    }
+
+    @Test
+    fun `a command's purpose shows only when the agent gives one`() {
+        fun purpose(vararg details: String) =
+            AgentDialog("d", "", details.toList(), emptyList()).commandPurpose
+        assertEquals(
+            "Clears the old build",
+            purpose("Bash command", "Clears the old build", "rm -rf dist")
+        )
+        assertNull(purpose("Bash command", "make train"))
+        assertEquals(
+            "Publish it?",
+            purpose("Environment: local", "Reason: Publish it?", "$ npm publish")
+        )
+        assertNull(purpose("Environment: local", "$ npm publish"))
+        assertNull(purpose("Fetch", "Claude wants to fetch content from example.com"))
     }
 
     @Test

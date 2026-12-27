@@ -1,5 +1,5 @@
 import type { AgentDialog } from "../../agentDialog";
-import { askTitle, diffCounts } from "../../conversation/ask";
+import { askPurpose, askTitle, diffCounts } from "../../conversation/ask";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationAskCode } from "./ConversationAskCode";
 import { ConversationAskScroll } from "./ConversationAskScroll";
@@ -15,10 +15,11 @@ const FOLD_LINES = 400;
 // what the dialog shows. What Claude says about it under its last rule (a
 // warning, an MCP tool's description) shows under the step.
 export function ConversationAskStep({ agent, step, dialog }: { agent: string; step?: ToolItem; dialog: AgentDialog }) {
-  const { parts } = useStepParts(step);
+  const { parts, rest } = useStepParts(step);
   const title = askTitle(agent, step);
-  const shown = parts?.filter((part) => !(title && part.label === "File")) ?? [];
+  const shown = (parts ?? []).map((part, i) => ({ part, i })).filter(({ part }) => !(title && part.label === "File"));
   const counts = parts ? diffCounts(parts) : null;
+  const purpose = askPurpose(step, dialog);
   return (
     <>
       {(title || dialog.question) && (
@@ -32,11 +33,14 @@ export function ConversationAskStep({ agent, step, dialog }: { agent: string; st
           )}
         </p>
       )}
+      {purpose && (
+        <p className="-mt-1.5 select-text break-words text-[13px] leading-snug text-[var(--text-secondary)]">{purpose}</p>
+      )}
       {shown.length > 0 ? (
         <>
-          <ConversationAskScroll text={shown.map((part) => part.text).join("\n")}>
-            {shown.map((part, i) => (
-              <ConversationPart key={i} part={part} path={step?.path} foldLines={FOLD_LINES} />
+          <ConversationAskScroll text={shown.map(({ part }) => part.text).join("\n")}>
+            {shown.map(({ part, i }) => (
+              <ConversationPart key={i} part={part} path={step?.path} foldLines={FOLD_LINES} rest={rest(i)} />
             ))}
           </ConversationAskScroll>
           {dialog.remarks && (

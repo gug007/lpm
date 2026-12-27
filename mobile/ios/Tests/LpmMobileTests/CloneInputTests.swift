@@ -21,6 +21,8 @@ final class CloneInputTests: XCTestCase {
             ("github.com/acme/storefront", "https://github.com/acme/storefront"),
             ("git.example.com:8443/team/app.git", "https://git.example.com:8443/team/app.git"),
             ("git@github.com:acme/storefront.git", "git@github.com:acme/storefront.git"),
+            ("acme/storefront", "https://github.com/acme/storefront"),
+            (" Acme-Inc/shop.js ", "https://github.com/Acme-Inc/shop.js"),
         ] {
             XCTAssertEqual(CloneInput(text).url, url, text)
             XCTAssertEqual(CloneInput(text).branch, "", text)
@@ -36,9 +38,19 @@ final class CloneInputTests: XCTestCase {
     }
 
     func testLeavesAnythingElseAlone() {
-        for text in ["", "storefront", "acme/storefront", "git clone", "git clone storefront", "~/code/app.git", "/srv/app.git"] {
+        for text in ["", "storefront", "acme/..", "src/app/main", "-x/app", "git clone", "git clone storefront", "~/code/app.git", "/srv/app.git"] {
             XCTAssertEqual(CloneInput(text).url, text)
             XCTAssertEqual(CloneInput(text).branch, "")
+        }
+    }
+
+    func testKnowsWhatTheMacCanClone() {
+        for text in ["acme/storefront", "github.com/acme/storefront", https, "git@github.com:acme/storefront.git",
+                     "git clone ssh://git@example.com:2222/team/app.git"] {
+            XCTAssertTrue(CloneInput(text).isRepository, text)
+        }
+        for text in ["", "storefront", "~/code/app.git", "/srv/app.git", "git clone storefront", "https://", "https://x.com/a;b"] {
+            XCTAssertFalse(CloneInput(text).isRepository, text)
         }
     }
 

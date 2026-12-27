@@ -233,6 +233,15 @@ pub struct GitStatus {
     // Git failed on a folder that has a repository, so nothing here says what's in it.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub unreadable: bool,
+    // Files still in conflict, and the merge or rebase left open around them.
+    #[serde(skip_serializing_if = "none_left")]
+    pub conflicts: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub halfway: Option<crate::git_halfway::Halfway>,
+}
+
+fn none_left(count: &i64) -> bool {
+    *count == 0
 }
 
 #[derive(Serialize)]
@@ -356,6 +365,9 @@ pub fn git_status(cwd: String) -> GitStatus {
             if y != b' ' {
                 unstaged += 1;
             }
+            if crate::gitconflict::is_unmerged(x, y) {
+                st.conflicts += 1;
+            }
         }
         i += 1;
     }
@@ -364,6 +376,7 @@ pub fn git_status(cwd: String) -> GitStatus {
     } else {
         unstaged + untracked
     };
+    st.halfway = crate::git_halfway::of(&cwd);
     fill_has_remote(&mut st, &cwd);
     st
 }
@@ -1319,12 +1332,29 @@ pub fn checkout_branch(cwd: String, branch: String, remote: String) -> Result<()
 }
 
 #[tauri::command(async)]
-pub fn create_branch(cwd: String, name: String, from: Option<String>) -> Result<(), String> {
+pub fn create_branch(
+    cwd: String,
+    name: String,
+    from: Option<String>,
+    issue: Option<u64>,
+) -> Result<(), String> {
     let name = name.trim().to_string();
+    start_branch(&cwd, &name, from)?;
+    let Some(number) = issue else {
+        return Ok(());
+    };
+    // The branch is there and checked out, so a link that fails is no failure of it.
+    if let Err(e) = crate::issue_branch::link(std::path::Path::new(&cwd), &name, number) {
+        eprintln!("branch {name}: couldn't link issue #{number}: {e}");
+    }
+    Ok(())
+}
+
+fn start_branch(cwd: &str, name: &str, from: Option<String>) -> Result<(), String> {
     if name.is_empty() {
         return Err("branch name required".into());
     }
-    if branch_exists(&cwd, &format!("refs/heads/{name}")) {
+    if branch_exists(cwd, &format!("refs/heads/{name}")) {
         return Err(format!("branch {name:?} already exists"));
     }
     if let Some(from) = from.as_deref().map(str::trim).filter(|f| !f.is_empty()) {
@@ -1333,15 +1363,15 @@ pub fn create_branch(cwd: String, name: String, from: Option<String>) -> Result<
         }
         // --no-track: a branch started from origin/x must not adopt x as its
         // upstream, or its first push would go to someone else's branch.
-        let start = resolve_branch_ref(&cwd, from);
-        return git_out(&cwd, &["checkout", "--no-track", "-b", &name, &start])
-            .map(|_| crate::gitmoved::announce(&cwd));
+        let start = resolve_branch_ref(cwd, from);
+        return git_out(cwd, &["checkout", "--no-track", "-b", name, &start])
+            .map(|_| crate::gitmoved::announce(cwd));
     }
-    match git_out(&cwd, &["branch", &name]) {
-        Ok(_) => checkout_branch(cwd, name, String::new()),
-        Err(first) => match git_out(&cwd, &["switch", "-c", &name]) {
+    match git_out(cwd, &["branch", name]) {
+        Ok(_) => checkout_branch(cwd.to_string(), name.to_string(), String::new()),
+        Err(first) => match git_out(cwd, &["switch", "-c", name]) {
             Ok(_) => {
-                crate::gitmoved::announce(&cwd);
+                crate::gitmoved::announce(cwd);
                 Ok(())
             }
             Err(_) => Err(first),
@@ -1540,7 +1570,11 @@ pub fn git_merge_conflicts(cwd: String) -> Vec<String> {
 #[tauri::command(async)]
 pub fn git_abort_merge(cwd: String) -> Result<(), String> {
     crate::gitresolve_run::check_idle(&cwd)?;
-    git_out(&cwd, &["merge", "--abort"]).map(|_| crate::gitmoved::announce(&cwd))
+    let open = match crate::git_halfway::of(&cwd) {
+        Some(crate::git_halfway::Halfway::Rebase) => "rebase",
+        _ => "merge",
+    };
+    git_out(&cwd, &[open, "--abort"]).map(|_| crate::gitmoved::announce(&cwd))
 }
 
 #[tauri::command(async)]
@@ -2126,14 +2160,15 @@ mod tests {
         let other = git(&["rev-parse", "HEAD"]);
         git(&["checkout", "-q", "main"]);
 
-        create_branch(cwd.into(), "feat".into(), Some("other".into())).unwrap();
+        create_branch(cwd.into(), "feat".into(), Some("other".into()), None).unwrap();
         assert_eq!(git(&["rev-parse", "--abbrev-ref", "HEAD"]), "feat");
         assert_eq!(git(&["rev-parse", "HEAD"]), other);
 
-        create_branch(cwd.into(), "fix".into(), None).unwrap();
+        create_branch(cwd.into(), "fix".into(), None, Some(431)).unwrap();
+        assert_eq!(crate::issue_branch::branch_issue(cwd.into()), Some(431));
         assert_eq!(git(&["rev-parse", "--abbrev-ref", "HEAD"]), "fix");
-        assert!(create_branch(cwd.into(), "fix".into(), None).is_err());
-        assert!(create_branch(cwd.into(), "x".into(), Some("--orphan".into())).is_err());
+        assert!(create_branch(cwd.into(), "fix".into(), None, None).is_err());
+        assert!(create_branch(cwd.into(), "x".into(), Some("--orphan".into()), None).is_err());
     }
 
     #[test]

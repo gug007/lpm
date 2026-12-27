@@ -122,11 +122,11 @@ class ComposerAskRoutingTest {
         ts
     )
 
-    private fun FakeSocket.prompt() = dialog(
-        "p-1",
+    private fun FakeSocket.prompt(id: String = "p-1", amends: Boolean = true) = dialog(
+        id,
         """{"key":"1","label":"Yes","description":"","typed":false,"selected":true,""" +
-            """"amends":true},""" +
-            """{"key":"2","label":"No","description":"","typed":false,"amends":true}"""
+            """"amends":$amends},""" +
+            """{"key":"2","label":"No","description":"","typed":false,"amends":$amends}"""
     )
 
     private fun TestScope.type(vm: ComposerViewModel, text: String) {
@@ -181,15 +181,80 @@ class ComposerAskRoutingTest {
     @Test
     fun `a question with no box keeps the message and says to answer it first`() = runTest {
         val s = setup()
-        s.socket.prompt()
+        s.socket.prompt(amends = false)
         testScheduler.runCurrent()
         type(s.vm, "Run the linter too")
         assertFalse(s.vm.send())
         testScheduler.runCurrent()
         assertEquals(AskAnswerProblem.Unanswered, s.vm.uiState.value.askProblem)
+        assertNull(s.vm.uiState.value.askChoice)
         assertEquals("Run the linter too", s.vm.input.text.toString())
         assertTrue(s.answers().isEmpty())
         assertEquals(emptyList<String>(), submitted)
+    }
+
+    @Test
+    fun `a message sent while a yes or no waits goes with the one picked`() = runTest {
+        val s = setup()
+        s.socket.prompt()
+        testScheduler.runCurrent()
+        type(s.vm, "Run the linter first")
+        assertFalse(s.vm.send())
+        testScheduler.runCurrent()
+        val choice = s.vm.uiState.value.askChoice!!
+        assertEquals(listOf(false, true), choice.answers.map { it.refuses })
+        assertNull(s.vm.uiState.value.askProblem)
+        assertTrue("nothing goes before one is picked", s.answers().isEmpty())
+        assertEquals("Run the linter first", s.vm.input.text.toString())
+
+        assertTrue(s.vm.sendWithAnswer(choice.answers.last()))
+        testScheduler.runCurrent()
+        val frame = s.answers().single()
+        assertEquals("input", frame.string("action"))
+        assertEquals("2", frame.string("option"))
+        assertEquals("p-1", frame.string("dialog"))
+        assertEquals("Run the linter first", frame.string("text"))
+        assertNull(s.vm.uiState.value.askChoice)
+        macTakes(s)
+        assertEquals("", s.vm.input.text.toString())
+        assertEquals(emptyList<String>(), submitted)
+    }
+
+    @Test
+    fun `the choice goes with its question, or when it's put away, and the message stays`() =
+        runTest {
+            val s = setup()
+            s.socket.prompt()
+            testScheduler.runCurrent()
+            type(s.vm, "Keep the old table")
+            assertFalse(s.vm.send())
+            testScheduler.runCurrent()
+            s.vm.cancelAskChoice()
+            testScheduler.runCurrent()
+            assertNull(s.vm.uiState.value.askChoice)
+
+            assertFalse(s.vm.send())
+            testScheduler.runCurrent()
+            val answer = s.vm.uiState.value.askChoice!!.answers.first()
+            s.socket.prompt(id = "p-2")
+            testScheduler.runCurrent()
+            assertNull(s.vm.uiState.value.askChoice)
+            assertFalse("an answer of the question that's gone", s.vm.sendWithAnswer(answer))
+            assertEquals("Keep the old table", s.vm.input.text.toString())
+            assertTrue(s.answers().isEmpty())
+        }
+
+    @Test
+    fun `a command isn't offered as words to an answer`() = runTest {
+        val s = setup()
+        s.socket.prompt()
+        testScheduler.runCurrent()
+        type(s.vm, "/compact")
+        assertFalse(s.vm.send())
+        testScheduler.runCurrent()
+        assertNull(s.vm.uiState.value.askChoice)
+        assertEquals(AskAnswerProblem.Unanswered, s.vm.uiState.value.askProblem)
+        assertTrue(s.answers().isEmpty())
     }
 
     @Test

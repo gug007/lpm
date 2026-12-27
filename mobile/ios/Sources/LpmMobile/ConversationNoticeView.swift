@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// What happened to the conversation itself. A failed request is a card that says
-/// the turn stopped, or that it goes on once the plan's limit resets; a stop is a
+/// the turn stopped, or which of the plan's limits it hit and when that resets; a stop is a
 /// quiet line, or a recap of where the turn had got to when it had to-dos or edits;
 /// after a compaction the agent no longer sees what's above, which a band says. Under
 /// the last entry, with the agent idle, each offers the next step.
@@ -12,6 +12,8 @@ struct ConversationNoticeView: View {
 
     let text: String
     let kind: ConversationNoticeKind?
+    /// When the agent said it.
+    var at: Date?
     /// How long the stopped turn ran, in seconds.
     let after: Int?
     /// It's the last entry and the agent is idle.
@@ -54,6 +56,8 @@ struct ConversationNoticeView: View {
                 limitWait(when: nil)
             } else if limited, case .limit(let when) = model.conversations.list(actions.source.key).held {
                 limitWait(when: when)
+            } else if ConversationLimit.reads(text) {
+                ConversationLimited(text: text, at: at, agent: providerMeta(actions.provider).short) { nextSteps }
             } else {
                 failed
             }
@@ -75,20 +79,18 @@ struct ConversationNoticeView: View {
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .textSelection(.enabled)
-            if next {
-                ConversationLimitActions(move: limitMove, instead: .init(label: "Try Again", run: carryOn),
-                                         onShowTerminal: actions.onShowTerminal)
-                    .padding(.top, 4)
-            }
+            nextSteps
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.red.opacity(0.07), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(alignment: .leading) {
-            Rectangle().fill(Color.red).frame(width: 2).accessibilityHidden(true)
+        .modifier(ConversationFailedFrame(tone: .red))
+    }
+
+    @ViewBuilder
+    private var nextSteps: some View {
+        if next {
+            ConversationLimitActions(move: limitMove, instead: .init(label: "Try Again", run: carryOn), resets: true,
+                                     onShowTerminal: actions.onShowTerminal)
+                .padding(.top, 4)
         }
-        .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 
     /// Under the last entry, a failed request that reads as a usage limit.

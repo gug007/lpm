@@ -1,6 +1,7 @@
 //! The desktop's Conversation view: the same feed the phone's watch reads
 //! (agent_conversation_feed.rs), asked for by the view on its own cadence. Each
 //! open view names a watch, so two panes showing one tab each get every change.
+use crate::agent_conversation_detail::PART_CHARS;
 use crate::agent_conversation_feed::{detail, image, page, Feed, DEFAULT_LIMIT};
 use crate::agent_conversation_pins::{self as pins, Pin};
 use crate::remote_answers::AgentSession;
@@ -154,12 +155,18 @@ pub fn agent_conversation_detail(
     session_id: String,
     item: String,
     agent: Option<String>,
+    whole: Option<bool>,
 ) -> Result<Value, String> {
+    let room = match whole {
+        Some(true) => usize::MAX,
+        _ => PART_CHARS,
+    };
     detail(
         &project_name,
         session(provider, session_id),
         agent.as_deref(),
         &item,
+        room,
     )
 }
 

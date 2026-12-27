@@ -193,6 +193,7 @@ describe("PRCreatedView", () => {
 
     expect(mocks.error).toHaveBeenCalledWith(
       "Switched to main, but pull failed: Error: no upstream",
+      expect.anything(),
     );
     expect(onSwitched).toHaveBeenCalledTimes(1);
   });

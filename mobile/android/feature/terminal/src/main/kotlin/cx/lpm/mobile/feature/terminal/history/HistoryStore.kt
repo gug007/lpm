@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.historyCreateFolder
 import cx.lpm.mobile.core.data.client.historyDelete
 import cx.lpm.mobile.core.data.client.historyDeleteFolder
+import cx.lpm.mobile.core.data.client.historyRenameFolder
 import cx.lpm.mobile.core.data.client.historyRestore
 import cx.lpm.mobile.core.data.client.historySaveDraft
 import cx.lpm.mobile.core.data.client.historySetFolder
@@ -74,7 +75,7 @@ class HistoryStore(private val session: MacSession) : SessionStore {
             if (folder != null) {
                 mutable.update { s ->
                     if (s.folders.any { it.id == folder.id }) return@update s
-                    s.copy(folders = (s.folders + folder).sortedWith(compareBy(byName) { it.name }))
+                    s.copy(folders = (s.folders + folder).sorted())
                 }
             }
         }
@@ -190,12 +191,12 @@ class HistoryStore(private val session: MacSession) : SessionStore {
                 updateItem(id) { it.copy(favorite = nowFavorite) }
             }
         }
-        client?.historyToggleFavorite(id)
+        client?.historyToggleFavorite(id, query.scope)
     }
 
     fun delete(id: String) {
         removeItem(id)
-        client?.historyDelete(id)
+        client?.historyDelete(id, query.scope)
     }
 
     /** [message] is null where there's nothing to put back: an older Mac's answer too. */
@@ -252,11 +253,23 @@ class HistoryStore(private val session: MacSession) : SessionStore {
                 updateItem(id) { it.copy(folder = folder) }
             }
         }
-        client?.historySetFolder(id, folder)
+        client?.historySetFolder(id, folder, query.scope)
     }
 
     fun createFolder(name: String) {
         client?.historyCreateFolder(name)
+    }
+
+    val canRenameFolder: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.HISTORY_RENAME_FOLDER_FEATURE) == true
+
+    fun renameFolder(id: String, name: String) {
+        mutable.update { s ->
+            s.copy(
+                folders = s.folders.map { if (it.id == id) it.copy(name = name) else it }.sorted()
+            )
+        }
+        client?.historyRenameFolder(id, name)
     }
 
     fun deleteFolder(id: String) {
@@ -296,5 +309,7 @@ class HistoryStore(private val session: MacSession) : SessionStore {
 
     private companion object {
         val byName: Collator = Collator.getInstance().apply { strength = Collator.SECONDARY }
+
+        fun List<HistoryFolder>.sorted() = sortedWith(compareBy(byName) { it.name })
     }
 }

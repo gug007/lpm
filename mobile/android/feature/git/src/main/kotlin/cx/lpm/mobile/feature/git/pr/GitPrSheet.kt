@@ -104,6 +104,7 @@ fun GitPrRoute(
         onGenerate = { viewModel.generate() },
         onCreate = viewModel::create,
         onCommit = { committing = true },
+        onClearDraft = viewModel::clearDraft,
         limit = PrLimitActions(
             context = limitContext,
             retry = viewModel::generate,
@@ -151,6 +152,7 @@ fun GitPrSheet(
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
     onCommit: () -> Unit = {},
+    onClearDraft: () -> Unit = {},
     limit: PrLimitActions = PrLimitActions(),
     createdMerge: @Composable (url: String) -> Unit = {}
 ) {
@@ -190,7 +192,16 @@ fun GitPrSheet(
         if (url != null) {
             Created(url) { createdMerge(url) }
         } else {
-            PrForm(state, onTitle, onBody, onCloseIssue, onGenerate, onCommit, limit)
+            PrForm(
+                state,
+                onTitle,
+                onBody,
+                onCloseIssue,
+                onGenerate,
+                onCommit,
+                onClearDraft,
+                limit
+            )
         }
     }
 }
@@ -203,6 +214,7 @@ private fun PrForm(
     onCloseIssue: (Boolean) -> Unit,
     onGenerate: () -> Unit,
     onCommit: () -> Unit,
+    onClearDraft: () -> Unit,
     limit: PrLimitActions
 ) {
     Column(
@@ -226,7 +238,10 @@ private fun PrForm(
         }
         ListSection(
             header = stringResource(R.string.git_pr_field_description),
-            headerStyle = ListHeaderStyle.Title
+            headerStyle = ListHeaderStyle.Title,
+            footerContent = state.draftAge?.let { age ->
+                { PrDraftFooter(age, enabled = !state.creating, onClear = onClearDraft) }
+            }
         ) {
             TextFieldRow(
                 value = state.body,

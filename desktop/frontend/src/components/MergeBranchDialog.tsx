@@ -42,6 +42,8 @@ interface MergeBranchDialogProps {
   projectPath: string;
   currentBranch: string;
   branches: main.Branch[];
+  // A merge is open already, so its conflicts come first.
+  mergeOpen?: boolean;
   onClose: () => void;
   onMerged: () => void;
 }
@@ -54,6 +56,7 @@ export function MergeBranchDialog({
   projectPath,
   currentBranch,
   branches,
+  mergeOpen = false,
   onClose,
   onMerged,
 }: MergeBranchDialogProps) {
@@ -96,7 +99,7 @@ export function MergeBranchDialog({
     if (initRef.current) return;
     initRef.current = true;
 
-    setMode("picking");
+    setMode(mergeOpen ? "conflicts" : "picking");
     setPickerOpen(false);
     setQuery("");
     setBusy(false);
@@ -123,7 +126,9 @@ export function MergeBranchDialog({
         .finally(() => { if (!cancelled) setFetching(false); });
     }
     conflicts.reload().then((state) => {
-      if (!cancelled && needsResolving(state)) setMode("conflicts");
+      if (cancelled) return;
+      if (needsResolving(state)) setMode("conflicts");
+      else if (mergeOpen) setMode("picking");
     });
     GitDefaultBranch(projectPath)
       .then((name) => {
@@ -223,8 +228,8 @@ export function MergeBranchDialog({
       const left = remainingFiles(state).length;
       if (left > 0) {
         toast.warning(`${left} file${left === 1 ? "" : "s"} still ${left === 1 ? "has" : "have"} conflicts`);
-      } else if (state.merging) {
-        toast.success("Conflicts resolved — continue the merge to commit it");
+      } else if (state.merging || state.rebasing) {
+        toast.success(`Conflicts resolved — continue the ${state.rebasing ? "rebase" : "merge"} to finish it`);
       } else {
         toast.success("Conflicts resolved — review and commit");
         onClose();
@@ -244,10 +249,16 @@ export function MergeBranchDialog({
   };
 
   const continueMerge = async () => {
-    const merged = conflicts.state?.source;
+    const { source: merged = "", rebasing = false, branch = "" } = conflicts.state ?? {};
     if (!(await conflicts.continueMerge())) return;
-    toast.success(merged ? `Merged ${merged} into ${currentBranch}` : "Merge committed");
     onMerged();
+    // A rebase puts its commits on one by one, and the next can stop it too.
+    if (rebasing && needsResolving(await conflicts.reload())) {
+      toast.info("The next commit has conflicts too");
+      return;
+    }
+    if (rebasing) toast.success(branch ? `Rebased ${branch}` : "Rebase finished");
+    else toast.success(merged ? `Merged ${merged} into ${currentBranch}` : "Merge committed");
     onClose();
   };
 
@@ -255,7 +266,7 @@ export function MergeBranchDialog({
     if (aiBusy || elsewhere) return;
     try {
       await GitAbortMerge(projectPath);
-      toast.success("Merge aborted");
+      toast.success(conflicts.state?.rebasing ? "Rebase aborted" : "Merge aborted");
       onMerged();
       onClose();
     } catch (err) {
@@ -415,6 +426,7 @@ export function MergeBranchDialog({
       ) : (
         <MergeConflictsPanel
           projectPath={projectPath}
+          target={currentBranch}
           conflicts={conflicts}
           interactive={interactive}
           aiBusy={aiBusy || !!elsewhere}

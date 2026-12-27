@@ -10,11 +10,14 @@ import { derivePaneStatus } from "../hooks/usePaneStatus";
 import { type AgentState } from "../agentStatus";
 import { SendTargetItem } from "./SendTargetItem";
 import { SendPromptPreview, type SendPrompt } from "./SendPromptPreview";
-import { newTabAgent } from "../sendToNewTab";
+import { SendTargetsFooter } from "./SendTargetsFooter";
+import { newTabAgent, newTabAgentFor, newTabAgents } from "../sendToNewTab";
+import { useInstalledAgents } from "../hooks/useInstalledAgents";
+import type { AICLI } from "../types";
 import { parsePeerMarker } from "../peer/markers";
 import { peerAliasMap, type PeerClient } from "../peer/usePeerState";
 import { buildSendTargets, flattenTargets, type SendTargetRow } from "../sendTargets";
-import { enterHint } from "../shortcutHints";
+import { enterHint, tabHint } from "../shortcutHints";
 import { MACHINE } from "../machineWords";
 
 // Run the prompt in the tab you pick, or move it there unsent so it waits in that
@@ -34,6 +37,8 @@ interface SendToTerminalModalProps {
   sourceAgent: string;
   busy: boolean;
   onPick: (row: SendTargetRow, mode: SendTargetMode) => void;
+  // Runs the prompt in every ticked tab. Without it, tabs can't be ticked.
+  onPickSeveral?: (rows: SendTargetRow[]) => void;
   // The prompt is a to-do (TodoTabPicker): only tabs running an agent are
   // offered, none to open, and a pick waits in the tab's input to be read first.
   forTodo?: boolean;
@@ -53,11 +58,15 @@ export function SendToTerminalModal({
   sourceAgent,
   busy,
   onPick,
+  onPickSeveral,
   forTodo = false,
 }: SendToTerminalModalProps) {
   const hasImages = prompt.imageCount > 0;
   const [query, setQuery] = useState("");
   const [cursor, setCursor] = useState(0);
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(new Set());
+  const installed = useInstalledAgents(sourceProject);
+  const [pickedAgent, setPickedAgent] = useState<AICLI | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -71,6 +80,8 @@ export function SendToTerminalModal({
     if (!open) return;
     setQuery("");
     setCursor(0);
+    setTicked(new Set());
+    setPickedAgent(null);
     const t = setTimeout(() => searchRef.current?.focus(), 30);
     return () => clearTimeout(t);
   }, [open]);
@@ -95,20 +106,22 @@ export function SendToTerminalModal({
     };
   }, [open]);
 
-  const newTab = useMemo(() => (open && !forTodo ? newTabAgent(sourceAgent) : undefined), [open, forTodo, sourceAgent]);
+  const agents = useMemo(() => newTabAgents(installed), [installed]);
+  const startAgent = pickedAgent ?? newTabAgentFor(sourceAgent, agents);
+  const newTab = useMemo(() => (open && !forTodo ? newTabAgent(startAgent) : undefined), [open, forTodo, startAgent]);
+  const openTabs = useMemo(
+    () => ({
+      byProject,
+      labelOf: (name: string) => displayNameForProjectName(name, projects),
+      sourceProject,
+      sourceTerminalId,
+      mru,
+    }),
+    [byProject, projects, sourceProject, sourceTerminalId, mru],
+  );
   const groups = useMemo(
-    () =>
-      buildSendTargets({
-        byProject,
-        labelOf: (name) => displayNameForProjectName(name, projects),
-        sourceProject,
-        sourceTerminalId,
-        mru,
-        query,
-        newTab,
-        allProjects: projects.map((p) => p.name),
-      }),
-    [byProject, projects, sourceProject, sourceTerminalId, mru, query, newTab],
+    () => buildSendTargets({ ...openTabs, query, newTab, allProjects: projects.map((p) => p.name) }),
+    [openTabs, projects, query, newTab],
   );
 
   // What each target's agent is doing, so a busy tab says so before the prompt is
@@ -138,6 +151,26 @@ export function SendToTerminalModal({
   const primaryFor = (row: SendTargetRow): SendTargetMode =>
     forTodo || (!row.launch && states.get(row.terminalId) === "needs-you") ? "move" : "send";
 
+  // Not a tab that needs you either: the Enter that sends would answer it.
+  const canTick = (row: SendTargetRow) => !!onPickSeveral && !row.launch && !blocked(row) && primaryFor(row) === "send";
+  const toggle = (row: SendTargetRow) =>
+    setTicked((prev) => {
+      const next = new Set(prev);
+      if (!next.delete(row.terminalId)) next.add(row.terminalId);
+      return next;
+    });
+  // Out of every open tab, as a search may have hidden some that are ticked.
+  const tickedRows = useMemo(
+    () =>
+      ticked.size === 0
+        ? []
+        : flattenTargets(buildSendTargets(openTabs)).filter((row) => ticked.has(row.terminalId)),
+    [ticked, openTabs],
+  ).filter(canTick);
+  const sendTicked = () => {
+    if (!busy && tickedRows.length > 0) onPickSeveral?.(tickedRows);
+  };
+
   // Keep the highlighted row in view as the arrows walk past the fold.
   useEffect(() => {
     listRef.current
@@ -157,6 +190,23 @@ export function SendToTerminalModal({
       if (rows.length === 0) return;
       const delta = e.key === "ArrowDown" ? 1 : -1;
       setCursor((i) => (Math.min(i, rows.length - 1) + delta + rows.length) % rows.length);
+      return;
+    }
+    const step = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+    if (step && query === "" && newTab && tickedRows.length === 0 && agents.length > 1) {
+      e.preventDefault();
+      const at = agents.findIndex((a) => a.value === startAgent);
+      setPickedAgent(agents[(at + step + agents.length) % agents.length].value);
+      return;
+    }
+    if (e.key === "Tab" && !e.shiftKey && active && !busy && canTick(active)) {
+      e.preventDefault();
+      toggle(active);
+      return;
+    }
+    if (e.key === "Enter" && tickedRows.length > 0) {
+      e.preventDefault();
+      sendTicked();
       return;
     }
     if (e.key === "Enter" && active) {
@@ -256,18 +306,31 @@ export function SendToTerminalModal({
                 otherLabel={forTodo ? "Send now" : undefined}
                 onPick={pick}
                 onHover={() => setCursor(rows.indexOf(row))}
+                tick={canTick(row) ? { on: ticked.has(row.terminalId), toggle: () => toggle(row) } : undefined}
+                ticking={tickedRows.length > 0}
               />
             ))}
           </div>
         ))}
       </div>
 
-      {rows.length > 0 && (
-        <div className="border-t border-[var(--border)] px-4 py-2 text-[11px] text-[var(--text-muted)]">
-          {active?.launch
-            ? `${enterHint()} start it there`
-            : `${enterHint()} ${VERB[activePrimary]} · ${enterHint({ meta: true })} ${VERB[activePrimary === "send" ? "move" : "send"]}`}
-        </div>
+      {(rows.length > 0 || tickedRows.length > 0) && (
+        <SendTargetsFooter
+          hint={
+            active?.launch
+              ? `${enterHint()} start it there`
+              : `${enterHint()} ${VERB[activePrimary]} · ${enterHint({ meta: true })} ${VERB[activePrimary === "send" ? "move" : "send"]}${active && canTick(active) ? ` · ${tabHint()} tick` : ""}`
+          }
+          ticked={tickedRows.length}
+          busy={busy}
+          onSendTicked={sendTicked}
+          agents={newTab ? agents : []}
+          agent={startAgent}
+          onAgent={(agent) => {
+            setPickedAgent(agent);
+            searchRef.current?.focus();
+          }}
+        />
       )}
     </Modal>
   );

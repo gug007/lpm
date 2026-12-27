@@ -22,7 +22,6 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.reporting
 import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.feature.terminal.R
@@ -30,7 +29,8 @@ import cx.lpm.mobile.feature.terminal.R
 /**
  * What an opened call shows: what it was given, what came back, and its file. An edit's
  * change goes under a header that names its [file], which then needs no part or button
- * of its own. A [command]'s output shows its end first. [room] is held for it while it loads.
+ * of its own. A [command]'s output shows its end first. [room] is held for it while it
+ * loads. [rest] is the way to all of a part that came cut, by its place.
  */
 @Composable
 internal fun ConversationToolDetail(
@@ -41,14 +41,11 @@ internal fun ConversationToolDetail(
     file: ConversationDiffFile? = null,
     report: String = "",
     command: Boolean = false,
-    room: Dp = 0.dp
+    room: Dp = 0.dp,
+    rest: (Int) -> ConversationPartRest? = { null }
 ) {
-    val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf {
-        file != null
-    }?.let { parts ->
-        parts.indexOfFirst { it.style == ConversationPart.Style.Diff }.takeIf { it >= 0 }
-            ?: parts.indexOfFirst { it.label == "Contents" }.takeIf { it >= 0 }
-    }
+    val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf { file != null }
+        ?.changeIndex()
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (detail) {
             ConversationDetail.Loading, null ->
@@ -71,13 +68,15 @@ internal fun ConversationToolDetail(
                             part.copy(label = ""),
                             ext,
                             file = file,
-                            onOpenPath = onOpenPath
+                            onOpenPath = onOpenPath,
+                            rest = rest(index)
                         )
                     } else if (change == null || part.label != "File") {
                         ConversationPartView(
                             part,
                             ext,
-                            tail = command && (part.label == "Output" || part.label == "Error")
+                            tail = command && (part.label == "Output" || part.label == "Error"),
+                            rest = rest(index)
                         )
                     }
                 }

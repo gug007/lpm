@@ -115,18 +115,26 @@ struct AgentStateMark: View {
 }
 
 /// The end of a tab's row, as the desktop sidebar ends one: the state's mark,
-/// then how long the agent has been at it, or how long the finished turn took.
-/// A paused turn names the shells it waits on there instead.
+/// then how long the agent has been at it, or how long the finished turn took. A
+/// paused turn names the shells it waits on in place of its mark, then for how long,
+/// and a finished agent that will start again by itself says that. One whose plan ran
+/// out counts down to its reset.
 struct AgentStatusTrail: View {
     let agent: ProjectAgentRow
 
     var body: some View {
-        if let pause = agent.pause, !agent.seen {
-            AgentShellChip(pause: pause)
+        if let limit = agent.limit {
+            AgentLimitChip(limit: limit)
         } else {
             HStack(spacing: 4) {
-                AgentStateMark(state: agent.state, seen: agent.seen)
-                if let since = agent.since {
+                if let pause = agent.pause {
+                    AgentShellChip(pause: pause)
+                } else if agent.scheduled {
+                    AgentScheduledChip()
+                } else {
+                    AgentStateMark(state: agent.state, seen: agent.seen)
+                }
+                if let since = agent.countsFrom {
                     ElapsedText(since: since, until: agent.until)
                         .foregroundStyle(.secondary)
                 }

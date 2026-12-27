@@ -1,6 +1,7 @@
 import { peerRawName } from "../peer/markers";
 import { holderProject, stopsLine } from "../portConflictHolder";
 import { useAppStore, type PortConflictPrompt } from "../store/app";
+import { PortHolderPlace } from "./PortHolderPlace";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 
 interface PortConflictRowProps {
@@ -25,8 +26,10 @@ export function PortConflictRow({ conflict: c, projectName }: PortConflictRowPro
         <span className="text-[var(--text-muted)]">used by </span>
         <span className="text-[var(--text-secondary)]">{c.description}</span>
       </p>
-      {c.lpmProject && (
+      {c.lpmProject ? (
         <p className="mt-1.5 text-xs leading-snug text-[var(--text-primary)]">{stopsLine(label, holder)}</p>
+      ) : (
+        <PortHolderPlace folder={c.folder ?? ""} startedAt={c.startedAt ?? 0} />
       )}
     </div>
   );

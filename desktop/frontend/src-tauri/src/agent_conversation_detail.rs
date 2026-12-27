@@ -1,7 +1,7 @@
 //! What one tool call was given and what came back, read when its line is opened:
 //! the list itself carries only the line.
 use crate::action_exec::as_shown;
-use crate::agent_conversation::{capped, flag, list, str_of, Transcript};
+use crate::agent_conversation::{flag, list, str_of, Transcript};
 use crate::agent_conversation_answers::answered;
 use crate::agent_conversation_asked as asked;
 use crate::agent_conversation_background as background;
@@ -24,16 +24,58 @@ use std::fs::File;
 use std::io::{self, BufRead, BufReader, Read};
 use std::path::Path;
 
-/// What a phone has room to read. Output keeps its end, where a command says how
-/// it went.
-const PART_CHARS: usize = 6_000;
+/// What a step opens with room for: the rest is read when it's asked for.
+pub(crate) const PART_CHARS: usize = 6_000;
+/// How far past where a part is cut the end of a line is looked for.
+const LINE_REACH: usize = 400;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub(crate) struct Part {
     #[serde(skip_serializing_if = "String::is_empty")]
     pub(crate) label: String,
     pub(crate) style: Style,
+    /// Starts or ends with "…" where it's cut.
     pub(crate) text: String,
+    /// How many characters were left out before `text`.
+    #[serde(skip_serializing_if = "crate::agent_conversation::is_zero")]
+    pub(crate) earlier: usize,
+    /// How many were left out after it.
+    #[serde(skip_serializing_if = "crate::agent_conversation::is_zero")]
+    pub(crate) later: usize,
+    /// Cut, it keeps its end, where a command says how it went.
+    #[serde(skip)]
+    ending: bool,
+}
+
+impl Part {
+    /// The part with no more than `room` characters, cut between lines when one
+    /// ends nearby.
+    fn cut_to(mut self, room: usize) -> Self {
+        let total = self.text.chars().count();
+        if total <= room {
+            return self;
+        }
+        let byte = |chars: usize| {
+            let at = self.text.char_indices().nth(chars);
+            at.map_or(self.text.len(), |(at, _)| at)
+        };
+        if self.ending {
+            let from = byte(total - room);
+            let reach = byte(total - room + LINE_REACH.min(room));
+            let line = self.text[from..reach].find('\n').map(|at| from + at + 1);
+            let kept = &self.text[line.unwrap_or(from)..];
+            self.earlier = total - kept.chars().count();
+            self.text = format!("…{}{kept}", if line.is_some() { "\n" } else { "" });
+        } else {
+            let to = byte(room);
+            let reach = byte(room - LINE_REACH.min(room));
+            let line = self.text[reach..to].rfind('\n').map(|at| reach + at);
+            let kept = &self.text[..line.unwrap_or(to)];
+            self.later = total - kept.chars().count();
+            self.text = format!("{kept}{}…", if line.is_some() { "\n" } else { "" });
+        }
+        self
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Serialize)]
@@ -44,23 +86,23 @@ pub(crate) enum Style {
     Markdown,
 }
 
-/// The parts of the call `id` names; empty when there is nothing more to show
-/// than its line. A prompt is one part, all it says. `None` when the conversation
-/// no longer has it.
-pub(crate) fn read(transcript: &Transcript, id: &str) -> io::Result<Option<Vec<Part>>> {
+/// The parts of the call `id` names, each cut to `room` characters; empty when
+/// there is nothing more to show than its line. A prompt is one part, all it
+/// says. `None` when the conversation no longer has it.
+pub(crate) fn read(
+    transcript: &Transcript,
+    id: &str,
+    room: usize,
+) -> io::Result<Option<Vec<Part>>> {
     let parts = match transcript.provider {
         AgentProvider::Claude => claude(transcript, id),
         AgentProvider::Codex => codex(transcript, id),
         AgentProvider::OpenCode => opencode::parts(&transcript.path, id),
     }?;
     if parts.as_ref().is_some_and(|parts| !parts.is_empty()) {
-        return Ok(parts);
+        return Ok(parts.map(|parts| parts.into_iter().map(|part| part.cut_to(room)).collect()));
     }
-    let whole = asked::text(transcript, id)?.map(|text| Part {
-        label: String::new(),
-        style: Style::Markdown,
-        text,
-    });
+    let whole = asked::text(transcript, id)?.map(|text| whole("", Style::Markdown, text));
     Ok(whole.map(|part| vec![part]).or(parts))
 }
 
@@ -335,23 +377,26 @@ fn codex_parts(item: &Value, nth: usize) -> Vec<Part> {
     parts
 }
 
-pub(crate) fn part(label: &str, style: Style, text: &str) -> Option<Part> {
-    let text = text.trim_end();
-    (!text.trim().is_empty()).then(|| Part {
+fn whole(label: &str, style: Style, text: String) -> Part {
+    Part {
         label: label.to_string(),
         style,
-        text: capped(text, PART_CHARS),
-    })
+        text,
+        earlier: 0,
+        later: 0,
+        ending: false,
+    }
 }
 
-pub(crate) fn ending_part(label: &str, style: Style, text: &str) -> Option<Part> {
-    let text = printed(text);
+pub(crate) fn part(label: &str, style: Style, text: &str) -> Option<Part> {
     let text = text.trim_end();
-    let over = text.chars().count().saturating_sub(PART_CHARS);
-    let mut part = part(label, style, text)?;
-    if let Some((at, _)) = text.char_indices().nth(over).filter(|_| over > 0) {
-        part.text = format!("…{}", &text[at..]);
-    }
+    (!text.trim().is_empty()).then(|| whole(label, style, text.to_string()))
+}
+
+/// A part that keeps its end when it's cut.
+pub(crate) fn ending_part(label: &str, style: Style, text: &str) -> Option<Part> {
+    let mut part = part(label, style, &printed(text))?;
+    part.ending = true;
     Some(part)
 }
 

@@ -238,7 +238,7 @@ export const SAAS_APP: SeedProject = defineProject({
     branches: [
       { name: "feat/billing-flow", ageMs: 12 * MINUTE },
       { name: "main", ageMs: 2 * HOUR },
-      { name: "feat/team-invites", ageMs: DAY },
+      { name: "feat/team-invites", ageMs: DAY, onlyHere: { count: 3, newest: "Expire invites after 7 days" } },
       { name: "fix/login-redirect", ageMs: 3 * DAY },
       { name: "release-2026-04", remote: "origin", ageMs: 5 * HOUR },
       { name: "main", remote: "origin", ageMs: 2 * HOUR },

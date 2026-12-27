@@ -13,13 +13,17 @@ interface MachineSearch {
   hits: PaletteChatHit[];
 }
 
+/** Whether a project's chats are among those searched: an SSH project's live on
+ *  its server, out of reach. */
+export const chatsSearched = (project: Pick<ProjectInfo, "isRemote" | "archived">): boolean =>
+  !project.isRemote && !project.archived;
+
 // The projects each search goes to: this computer's in one call, and each
 // connected computer's in one call of its own, which the router sends there.
-// An SSH project's conversations live on its server, out of reach.
 export function searchGroups(projects: readonly ProjectInfo[]): string[][] {
   const groups = new Map<string, string[]>();
   for (const project of projects) {
-    if (project.isRemote || project.archived) continue;
+    if (!chatsSearched(project)) continue;
     const machine = peerSlugOf(project.name) ?? "";
     groups.set(machine, [...(groups.get(machine) ?? []), project.name]);
   }

@@ -33,6 +33,12 @@ pub struct PortConflictInfo {
         skip_serializing_if = "String::is_empty"
     )]
     pub port_conflict: String,
+    /// The folder a holder outside lpm runs in ("~/code/old-blog"), and when it
+    /// started, in Unix seconds. Empty and 0 when unknown.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub folder: String,
+    #[serde(rename = "startedAt", default)]
+    pub started_at: i64,
 }
 
 /// Ports a running service's process tree is currently listening on, keyed by
@@ -196,7 +202,19 @@ fn to_info(service: &str, port: i64, h: &Holder, project: &str, policy: &str) ->
         lpm_project: project.into(),
         description: holder_phrase(h, project),
         port_conflict: policy.into(),
+        folder: String::new(),
+        started_at: 0,
     }
+}
+
+/// Tells one `node` from the next: where a holder that is none of your
+/// projects runs, and since when.
+fn placed(mut c: PortConflictInfo) -> PortConflictInfo {
+    if c.lpm_project.is_empty() && c.pid > 0 {
+        c.folder = crate::portsall::folder_of(c.pid);
+        c.started_at = crate::osproc::started_unix(c.pid).unwrap_or(0);
+    }
+    c
 }
 
 fn check_services(info: &config::SpawnInfo, service_names: &[String]) -> Vec<PortConflictInfo> {
@@ -243,7 +261,7 @@ fn check_services(info: &config::SpawnInfo, service_names: &[String]) -> Vec<Por
             .get(&service)
             .map(|s| s.port_conflict.clone())
             .unwrap_or_default();
-        out.push(to_info(&service, port, &holder, &project, &policy));
+        out.push(placed(to_info(&service, port, &holder, &project, &policy)));
     }
     out
 }
@@ -272,7 +290,7 @@ fn check_action_port(action: &str, ports: &[i64], policy: &str) -> Vec<PortConfl
             indexed = true;
         }
         let project = walk_to_project(holder.pid, &pane_idx, &parents);
-        out.push(to_info(action, port, &holder, &project, policy));
+        out.push(placed(to_info(action, port, &holder, &project, policy)));
     }
     out
 }
@@ -585,6 +603,18 @@ mod tests {
 
     fn approved(pid: i64, command: &str, project: &str) -> PortConflictInfo {
         to_info("web", 3000, &holder(pid, command), project, "")
+    }
+
+    #[test]
+    fn a_holder_outside_lpm_says_where_it_runs_and_since_when() {
+        let me = std::process::id() as i64;
+        let outside = placed(approved(me, "node", ""));
+        assert!(outside.started_at > 0);
+        assert_eq!(outside.folder, crate::portsall::folder_of(me));
+        let project = placed(approved(me, "node", "shop"));
+        assert_eq!((project.folder.as_str(), project.started_at), ("", 0));
+        let unknown = placed(approved(0, "", ""));
+        assert_eq!((unknown.folder.as_str(), unknown.started_at), ("", 0));
     }
 
     #[test]

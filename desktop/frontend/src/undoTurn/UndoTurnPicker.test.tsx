@@ -7,6 +7,8 @@ import { UndoTurnPicker } from "./UndoTurnPicker";
 const commands = vi.hoisted(() => ({
   AgentCheckpoints: vi.fn(),
   AgentCheckpointPlan: vi.fn(),
+  AgentCheckpointFilePlan: vi.fn(),
+  AgentCheckpointFileRestore: vi.fn(),
   AgentCheckpointRestore: vi.fn(),
 }));
 vi.mock("../../bridge/commands", () => commands);
@@ -59,7 +61,7 @@ describe("UndoTurnPicker", () => {
     act(() => button("Started")!.click());
     await act(async () => {});
     expect(commands.AgentCheckpointPlan).toHaveBeenCalledWith("app", "term", "c2", null);
-    expect(document.body.textContent).toContain("Files go back to how they were before this turn.");
+    expect(document.body.textContent).toContain("3 files go back to how they were before this turn.");
     act(() => button("Undo turn")!.click());
     await act(async () => {});
     expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c2", false);

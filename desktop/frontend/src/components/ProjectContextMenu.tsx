@@ -1,4 +1,4 @@
-import { ClipboardIcon, CopyIcon, DetachIcon, DownloadIcon, HardDriveIcon, MessageIcon, PencilIcon, TrashIcon, WorktreeIcon } from "./icons";
+import { ClipboardIcon, CopyIcon, DetachIcon, DownloadIcon, HardDriveIcon, MessageIcon, PencilIcon, SettingsIcon, TrashIcon, WorktreeIcon } from "./icons";
 import type { SidebarAgentRow } from "../sidebarAgents";
 import { ProjectArchiveMenuItems } from "./ProjectArchiveMenuItems";
 import { Archive, Images, Info, Link2, Pin, PinOff } from "lucide-react";
@@ -79,6 +79,7 @@ interface ProjectContextMenuProps extends ProjectMoreSubmenuProps {
   // Absent while the project can't be archived (it's being removed or copied).
   onArchive?: () => void;
   onRename: () => void;
+  onEditConfig: () => void;
   onEditAbout: () => void;
   onOpenNotes: () => void;
   onOpenGallery: () => void;
@@ -134,6 +135,7 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
     onTogglePin,
     onArchive,
     onRename,
+    onEditConfig,
     onEditAbout,
     onOpenNotes,
     onOpenGallery,
@@ -313,6 +315,7 @@ export function ProjectContextMenu(props: ProjectContextMenuProps) {
         shortcut={renameShortcut}
         onClick={close(onRename)}
       />
+      <ContextMenuItem label="Edit Config" icon={<SettingsIcon />} shortcut={chordLabel({ key: "e", meta: true })} onClick={close(onEditConfig)} />
       <ContextMenuItem label="About…" icon={<Info size={14} />} onClick={close(onEditAbout)} />
       <ContextMenuItem label="Notes" icon={<MessageIcon />} shortcut={chordLabel({ key: "n", meta: true, shift: true })} onClick={close(onOpenNotes)} />
       {!sshRemote && <ContextMenuItem label="Gallery" icon={<Images size={14} />} onClick={close(onOpenGallery)} />}

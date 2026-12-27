@@ -127,6 +127,38 @@ describe("useTreeEdits", () => {
     expect(openFile).toHaveBeenCalledWith("app/a.ts");
   });
 
+  it("moves to the folder a path names, making it, and the open file follows", async () => {
+    mount({ selectedPath: "src/a.ts" });
+    act(() => edits.rename({ path: "src/a.ts", isDir: false }));
+    act(() => edits.view!.onChange("config/b.ts"));
+    expect(edits.view).toMatchObject({ problem: null, goesTo: { dir: "src/config", newFolders: 1 } });
+    await settle(() => edits.view!.onCommit("config/b.ts"));
+    expect(mocks.rename).toHaveBeenCalledWith("/p", "src/a.ts", "src/config/b.ts");
+    expect(load.mock.calls).toEqual([["src"]]);
+    expect(expandDirs).toHaveBeenCalledWith(["src", "src/config"]);
+    expect(openFile).toHaveBeenCalledWith("src/config/b.ts");
+  });
+
+  it("lists a folder on the way to know what is in it", () => {
+    mount();
+    act(() => edits.create("", false));
+    act(() => edits.view!.onChange("src/lib/x.ts"));
+    expect(load).not.toHaveBeenCalled();
+    act(() => edits.rename({ path: "src/a.ts", isDir: false }));
+    act(() => edits.view!.onChange("../docs/x.ts"));
+    expect(edits.view!.goesTo).toEqual({ dir: "docs", newFolders: 1 });
+  });
+
+  it("drops a path left unfinished, and asks for its name on Enter", async () => {
+    mount();
+    act(() => edits.create("src", false));
+    await settle(() => edits.view!.onCommit("lib/"));
+    expect(edits.view!.problem).toBe("Enter a name");
+    act(() => edits.view!.onBlur("lib/"));
+    expect(edits.edit).toBeNull();
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
   it("leaves a rename to the same name alone", async () => {
     mount();
     act(() => edits.rename({ path: "src/a.ts", isDir: false }));

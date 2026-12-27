@@ -15,12 +15,14 @@ import {
   findTerminalLocation,
   mapPane,
   otherClosableTabs,
+  type CloseReach,
   otherTerminals,
   type PaneNode,
   type TerminalInstance,
 } from "../../paneTree";
 import { knownStatusEntries, onStatusEntriesChange, refreshStatusEntries } from "../../projectStatusEntries";
 import { hasComposerText } from "../../store/composerDrafts";
+import { viewAfterClose } from "./util";
 
 // An agent that ends one turn and starts the next at once (a queued message, a
 // background task reporting back) isn't done in between.
@@ -191,20 +193,16 @@ export function useCloseWhenDone({
     [statesNow, wait, closeTerminalsById],
   );
 
-  // The other tabs of a pane: idle ones close now, the rest as they finish.
+  // The other tabs of a pane, or those to the right of one: idle ones close
+  // now, the rest as they finish.
   const closeOthersWhenDone = useCallback(
-    (paneId: string, keptId: string) => {
-      if (IS_MIRROR_WINDOW) return forward("closeOthersWhenDone", paneId, keptId);
+    (paneId: string, keptId: string, reach: CloseReach = "others") => {
+      if (IS_MIRROR_WINDOW) return forward("closeOthersWhenDone", paneId, keptId, reach);
       const pane = treeRef.current && findPane(treeRef.current, paneId);
       if (!pane?.tabs.some((t) => t.id === keptId)) return;
-      closeSplitByBusy(otherClosableTabs(pane.tabs, keptId));
+      closeSplitByBusy(otherClosableTabs(pane.tabs, keptId, reach));
       if (!treeRef.current) return;
-      applyTree(
-        mapPane(treeRef.current, paneId, (p) => ({
-          ...p,
-          activeTabIdx: Math.max(0, p.tabs.findIndex((t) => t.id === keptId)),
-        })),
-      );
+      applyTree(mapPane(treeRef.current, paneId, (p) => viewAfterClose(p, pane, keptId, reach)));
     },
     [treeRef, forward, closeSplitByBusy, applyTree],
   );

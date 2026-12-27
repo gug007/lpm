@@ -19,10 +19,13 @@ struct ConversationDiffFile: Equatable {
 }
 
 /// The file an edit changed, over its diff: its name, the folder it's in, how many
-/// lines went in and out, and the way to the file and its path.
+/// lines went in and out, Wrap for one with a long line, and the way to the file and its
+/// path.
 struct ConversationDiffHeader: View {
     @Environment(AppModel.self) private var model
     let file: ConversationDiffFile
+    /// A line may run past the edge, so it offers Wrap.
+    var wraps = false
     let onOpenPath: (String) -> Void
 
     var body: some View {
@@ -30,32 +33,41 @@ struct ConversationDiffHeader: View {
         let name = (path as NSString).lastPathComponent
         let folder = path.hasSuffix(name) ? String(path.dropLast(name.count)) : ""
         HStack(spacing: 8) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(name)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                    .layoutPriority(1)
+            ViewThatFits(in: .horizontal) {
                 if !folder.isEmpty {
-                    Text(folder)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .truncationMode(.head)
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        title(name)
+                        Text(folder)
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .truncationMode(.head)
+                            .frame(minWidth: 44, idealWidth: 44, maxWidth: .infinity, alignment: .leading)
+                    }
                 }
+                title(name)
             }
             .font(.system(.caption, design: .monospaced))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(folder.isEmpty ? name : "\(name), \(folder)")
             if file.added != nil || file.removed != nil {
                 DiffStat(added: file.added ?? 0, removed: file.removed ?? 0)
                     .layoutPriority(1)
             }
+            if wraps { CodeWrapButton().layoutPriority(1) }
             Button { onOpenPath(file.path) } label: {
-                Label("Open", systemImage: "doc.text")
-                    .font(.caption)
-                    .padding(.horizontal, 6)
-                    .frame(minHeight: 28)
-                    .contentShape(Rectangle())
+                // Beside Wrap its icon says enough, which leaves the name its room.
+                Group {
+                    if wraps {
+                        Label("Open", systemImage: "doc.text").labelStyle(.iconOnly)
+                    } else {
+                        Label("Open", systemImage: "doc.text")
+                    }
+                }
+                .font(.caption)
+                .padding(.horizontal, 6)
+                .frame(minHeight: 28)
+                .contentShape(Rectangle())
             }
             .layoutPriority(1)
             CopyIconButton(text: file.path, label: "Copy Path", size: CGSize(width: 28, height: 28), font: .caption)
@@ -66,5 +78,12 @@ struct ConversationDiffHeader: View {
         .padding(.leading, 10)
         .padding(.trailing, 4)
         .frame(minHeight: 32)
+    }
+
+    private func title(_ name: String) -> some View {
+        Text(name)
+            .fontWeight(.semibold)
+            .foregroundStyle(.primary)
+            .lineLimit(1)
     }
 }

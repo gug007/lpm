@@ -8,7 +8,14 @@ const PLUS_OPENS = [
 
 // Under the + popup's box: past sessions to resume, and what a click on +
 // opens: a terminal, or this popup (which ⌘T then opens too).
-export function NewTabFooter({ onResumeSession }: { onResumeSession?: () => void }) {
+export function NewTabFooter({
+  onResumeSession,
+  listsRecent,
+}: {
+  onResumeSession?: () => void;
+  /** The latest sessions are listed right above. */
+  listsRecent: boolean;
+}) {
   const askOnPlus = useSettingsStore((s) => s.pickAgentOnNewTab ?? false);
   const updateSettings = useSettingsStore((s) => s.update);
 
@@ -20,7 +27,7 @@ export function NewTabFooter({ onResumeSession }: { onResumeSession?: () => void
           onClick={onResumeSession}
           className="flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11.5px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
-          Resume a past session…
+          {listsRecent ? "All sessions…" : "Resume a past session…"}
         </button>
       )}
       <span className="min-w-0 flex-1" />

@@ -56,6 +56,12 @@ extension DemoWorld {
         let prompt = "Add dark theme tokens to the palette"
         let said = "The neutral scale has its dark values. The accents come next."
         let stoppedAt = nowMs - 24 * minute
+        let resetsAt = nowMs / 1000 + 86 * 3600
+        let says = DateFormatter()
+        says.locale = Locale(identifier: "en_US_POSIX")
+        says.dateFormat = "MMM d, h:mma"
+        says.amSymbol = "am"
+        says.pmSymbol = "pm"
         var term = Terminal(id: id, label: "Dark theme tokens", project: "design-system", cli: "claude",
                             buffer: "\u{1B}[1m>\u{1B}[0m \(prompt)\r\n\r\n"
                                 + "\u{1B}[38;5;153m⏺\u{1B}[0m \(said)\r\n\r\n\u{1B}[1m>\u{1B}[0m ")
@@ -63,13 +69,14 @@ extension DemoWorld {
         term.scriptFinished = true
         term.claudeAccount = "work"
         term.limitStop = ["kind": "model", "account": "work", "accountLabel": "Work", "model": "Opus",
-                          "resetsAt": nowMs / 1000 + 86 * 3600, "switchTo": ["model": "sonnet", "label": "Sonnet"]]
+                          "resetsAt": resetsAt, "switchTo": ["model": "sonnet", "label": "Sonnet"]]
         terminals["design-system", default: []].append(term)
         conversations[id] = [
             ["id": "\(id)/0", "kind": "prompt", "text": prompt, "at": stoppedAt - 4 * minute],
             ["id": "\(id)/1", "kind": "text", "text": said, "at": stoppedAt - 30_000],
             ["id": "\(id)/2", "kind": "notice", "notice": "error",
-             "text": "You've hit your weekly Opus limit", "at": stoppedAt],
+             "text": "You've hit your weekly Opus limit · resets "
+                + says.string(from: Date(timeIntervalSince1970: Double(resetsAt))), "at": stoppedAt],
         ]
     }
 }

@@ -4,7 +4,9 @@ import { ZapIcon } from "../icons";
 import { ALL_SERVICES, filesTabLabel, terminalDisplayLabel, type TerminalInstance } from "../../paneTree";
 import type { RailView } from "../../store/filesView";
 import { STRIP_TAB_ATTR, useHiddenTabs } from "../../hooks/useHiddenTabs";
+import type { PaneStatus } from "../../hooks/usePaneStatus";
 import { serviceCrashed } from "../../serviceExit";
+import { TabAgentState } from "../TabAgentState";
 import { HiddenServiceState, type HiddenService } from "./HiddenServiceState";
 import type { StripEntry } from "./TabOverflowChip";
 
@@ -21,12 +23,15 @@ interface PaneStripOverflowOptions {
   edges: { left: boolean; right: boolean };
   services: HiddenService[];
   tabs: TerminalInstance[];
+  paneStatus?: PaneStatus;
   filesViews: Record<string, RailView>;
   tabIcon: (tab: TerminalInstance) => ReactNode;
   // Pass ALL_SERVICES for the All tab.
   onSelectService: (name: string) => void;
   onSelectTab: (index: number) => void;
   scrollIntoView: (tab: HTMLElement | null) => void;
+  // Px of the strip its pinned tabs hold in place, which hides none of them.
+  held?: number;
   deps: DependencyList;
 }
 
@@ -37,14 +42,16 @@ export function usePaneStripOverflow({
   edges,
   services,
   tabs,
+  paneStatus,
   filesViews,
   tabIcon,
   onSelectService,
   onSelectTab,
   scrollIntoView,
+  held = 0,
   deps,
 }: PaneStripOverflowOptions) {
-  const hidden = useHiddenTabs(scrollRef, edges, STRIP_EDGE_ZONE, deps);
+  const hidden = useHiddenTabs(scrollRef, edges, STRIP_EDGE_ZONE, held, deps);
 
   const entry = (key: string): StripEntry | null => {
     if (key === ALL_STRIP_KEY) return { key, label: "All", icon: <Columns2 size={14} /> };
@@ -61,7 +68,16 @@ export function usePaneStripOverflow({
     const tab = tabs.find((t) => terminalStripKey(t.id) === key);
     if (!tab) return null;
     const label = tab.kind === "files" ? filesTabLabel(tab, filesViews[tab.id] === "changes") : terminalDisplayLabel(tab);
-    return { key, label, icon: tabIcon(tab) };
+    const agent = paneStatus?.agents.get(tab.id);
+    const finished = agent ? undefined : paneStatus?.finished.get(tab.id);
+    const shown = agent ?? finished;
+    return {
+      key,
+      label,
+      icon: tabIcon(tab),
+      agent,
+      trailing: shown && <TabAgentState status={shown} seen={!agent} className="pl-2 text-[10px]" />,
+    };
   };
 
   const select = (key: string) => {

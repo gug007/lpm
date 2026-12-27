@@ -28,6 +28,7 @@ import {
   type PaneNode,
 } from "../paneTree";
 import type { PaneEdge } from "../paneMoves";
+import { landingIndex } from "../pinnedTabs";
 import { HeaderTab } from "./terminal/HeaderTab";
 import { MINI_VIEW_DROP_ID, isEdgeDropId, isStripDropId, parseEdgeDropId, stripDropPaneId, tabStripDropId } from "./tabDropIds";
 import { MiniViewDropZone } from "./miniview/MiniViewDropZone";
@@ -143,10 +144,12 @@ export function TerminalTabDnd({ tree, onReorder, onMove, onMoveToNewPane, onDro
     const { over, active } = e;
     if (!over) return null;
     const overId = String(over.id);
+    const pinned = !!byTermId.get(String(active.id))?.tabs.find((t) => t.id === active.id)?.pinned;
     if (isStripDropId(overId)) {
       const paneId = stripDropPaneId(overId);
       const pane = panes.find((p) => p.id === paneId);
-      return pane ? { paneId, index: pane.tabs.length } : null;
+      if (!pane) return null;
+      return { paneId, index: paneId === fromPaneId ? pane.tabs.length : landingIndex(pane.tabs, pinned, pane.tabs.length) };
     }
     const pane = byTermId.get(overId);
     if (!pane) return null;
@@ -164,7 +167,7 @@ export function TerminalTabDnd({ tree, onReorder, onMove, onMoveToNewPane, onDro
       if (activeRect) pointerX = activeRect.left + activeRect.width / 2;
     }
     const insertAfter = pointerX !== null ? pointerX > overCenter : false;
-    return { paneId: pane.id, index: insertAfter ? idx + 1 : idx };
+    return { paneId: pane.id, index: landingIndex(pane.tabs, pinned, insertAfter ? idx + 1 : idx) };
   };
 
   const handleDragStart = (e: DragStartEvent) => {
@@ -259,6 +262,8 @@ export function TerminalTabDnd({ tree, onReorder, onMove, onMoveToNewPane, onDro
 interface TabStripProps {
   paneId: string;
   tabIds: string[];
+  // The ones that sort here; the pinned ones have a list of their own.
+  sortedIds: string[];
   children: ReactNode;
 }
 
@@ -297,12 +302,12 @@ function LeadingDropIndicator() {
 // scopes reordering to this pane's tabs; the droppable lets a drag land
 // on the strip's empty space (so dropping onto a service-only pane still
 // works — nothing to collide with otherwise).
-export function TabStrip({ paneId, tabIds, children }: TabStripProps) {
+export function TabStrip({ paneId, tabIds, sortedIds, children }: TabStripProps) {
   const { setNodeRef } = useDroppable({ id: tabStripDropId(paneId) });
   const { isCrossPaneTarget, overIndex } = useCrossPaneHover(paneId);
   const showTrailingIndicator = isCrossPaneTarget && overIndex === tabIds.length;
   return (
-    <SortableContext id={paneId} items={tabIds} strategy={horizontalListSortingStrategy}>
+    <SortableContext id={paneId} items={sortedIds} strategy={horizontalListSortingStrategy}>
       {/* pl-1 reserves space for the leading drop indicator, which is
           absolute-positioned at left: -3px on the first tab — without it
           the outer overflow-x-auto container clips the bar off-screen. */}

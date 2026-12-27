@@ -153,6 +153,9 @@ object PromptPieces {
                 plural(lineCount(body), "line")
             )
         }
+        COMMAND_OUTPUT.find(line)?.let {
+            return it.range.first to commandChip(body, exitCode = it.groupValues[1])
+        }
         SERVICE.find(line)?.let {
             return it.range.first to chip(
                 PromptChip.Kind.Service,
@@ -164,6 +167,13 @@ object PromptPieces {
             return it.range.first to chip(
                 PromptChip.Kind.Diff,
                 "Uncommitted changes",
+                plural(it.groupValues[1].toIntOrNull() ?: 0, "file")
+            )
+        }
+        BRANCH_CHANGES.find(line)?.let {
+            return it.range.first to chip(
+                PromptChip.Kind.Diff,
+                "Changes on this branch",
                 plural(it.groupValues[1].toIntOrNull() ?: 0, "file")
             )
         }
@@ -270,6 +280,29 @@ object PromptPieces {
 
     private fun plural(n: Int, noun: String): String = if (n == 1) "1 $noun" else "$n ${noun}s"
 
+    /**
+     * A command's block opens with the command itself, as a prompt shows it. Ctrl-C ends one
+     * with 130.
+     */
+    private fun commandChip(body: String, exitCode: String): PromptChip {
+        val command = body.substringBefore("\n").removePrefix("$ ")
+        val outcome = when (exitCode) {
+            "0" -> null
+            "130" -> "stopped"
+            else -> "failed"
+        }
+        return PromptChip(
+            PromptChip.Kind.Terminal,
+            if (command.length > COMMAND_LABEL) {
+                command.take(COMMAND_LABEL - 1) + "…"
+            } else {
+                command
+            },
+            listOfNotNull(outcome, plural(lineCount(body), "line")).joinToString(" · "),
+            sent = ""
+        )
+    }
+
     /** GitShowCommit's "commit <sha>\nAuthor: …\nDate: …\n\n<message>…", its message's first line. */
     private fun commitSubject(body: String): String {
         val lines = body.split("\n")
@@ -299,12 +332,15 @@ object PromptPieces {
         return if (dot <= 0) "" else name.substring(dot + 1)
     }
 
+    private const val COMMAND_LABEL = 48
     private val COMMAND = Regex("""/[A-Za-z][\w:.\-]*""")
     private val BLOCK_FENCE = Regex("""(`{3,})[\w-]*""")
     private val CODE_FENCE = Regex(""" {0,3}(`{3,}|~{3,})([^`]*)""")
     private val TERMINAL = Regex("""terminal output$""")
+    private val COMMAND_OUTPUT = Regex("""Last terminal command \(exit code (-?\d+)\)$""")
     private val SERVICE = Regex("""(\S+) service logs$""")
     private val CHANGES = Regex("""Uncommitted changes \((\d+) files?\)$""")
+    private val BRANCH_CHANGES = Regex("""Changes on this branch since \S+ \((\d+) files?\)$""")
     private val COMMIT = Regex("""Commit ([0-9a-f]{7,40})$""")
     private val PULL_REQUEST = Regex("""Pull request #(\d+)$""")
     private val ISSUE = Regex("""Issue #(\d+)$""")

@@ -5,6 +5,8 @@ interface DiffConflictBannerProps {
   onOverwrite: () => void;
   onUseTheirs: () => void;
   onDismiss: () => void;
+  // Where both versions can be seen side by side.
+  compare?: { on: boolean; differing: number; onToggle: () => void };
 }
 
 export function DiffConflictBanner({
@@ -12,6 +14,7 @@ export function DiffConflictBanner({
   onOverwrite,
   onUseTheirs,
   onDismiss,
+  compare,
 }: DiffConflictBannerProps) {
   const name = basename(path);
   return (
@@ -20,7 +23,19 @@ export function DiffConflictBanner({
       <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--text-secondary)]">
         <span className="font-medium text-[var(--text-primary)]">{name}</span> changed
         on disk while you were editing.
+        {compare && ` ${compare.differing || "No"} ${compare.differing === 1 ? "line differs" : "lines differ"}.`}
       </span>
+      {compare && (
+        <button
+          onClick={compare.onToggle}
+          aria-pressed={compare.on}
+          className={`shrink-0 rounded-md border border-[var(--border)] px-2.5 py-1 text-[11px] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] ${
+            compare.on ? "bg-[var(--bg-active)] text-[var(--text-primary)]" : "text-[var(--text-secondary)]"
+          }`}
+        >
+          Compare
+        </button>
+      )}
       <button
         onClick={onUseTheirs}
         className="shrink-0 rounded-md border border-[var(--border)] px-2.5 py-1 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"

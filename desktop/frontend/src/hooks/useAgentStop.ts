@@ -19,12 +19,24 @@ export interface AgentStop {
   sent: (prompt: ComposerHistoryEntry) => void;
 }
 
-const senders = new Map<string, AgentStop["sent"]>();
+const composers = new Map<string, AgentStop>();
+const pressedAt = new Map<string, number>();
 
 /** A prompt delivered to the agent in `terminalId` from outside its input, such
  *  as a sent one edited in its place: a stop hands it back like the input's own. */
 export function noteSentPrompt(terminalId: string, prompt: ComposerHistoryEntry): void {
-  senders.get(terminalId)?.(prompt);
+  composers.get(terminalId)?.sent(prompt);
+}
+
+/** Stops `agent` in `terminalId` from outside its tab, as the composer's Stop
+ *  does: through that composer while it is there. */
+export function stopAgentTab(terminalId: string, agent?: string): void {
+  const composer = composers.get(terminalId);
+  if (composer) return composer.stop();
+  const now = performance.now();
+  if (now - (pressedAt.get(terminalId) ?? -LANDS_MS) < LANDS_MS) return;
+  pressedAt.set(terminalId, now);
+  stopAgent(terminalId, agent);
 }
 
 /** Stops `agent` in `terminalId`. With `takeBack`, a prompt Claude hands back
@@ -85,9 +97,9 @@ export function useAgentStop(
   );
 
   useEffect(() => {
-    senders.set(terminalId, agentStop.sent);
+    composers.set(terminalId, agentStop);
     return () => {
-      if (senders.get(terminalId) === agentStop.sent) senders.delete(terminalId);
+      if (composers.get(terminalId) === agentStop) composers.delete(terminalId);
     };
   }, [terminalId, agentStop]);
 

@@ -34,7 +34,10 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AutoPullMode
 import cx.lpm.mobile.core.model.AutoPulled
+import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitAutoKind
+import cx.lpm.mobile.core.model.GitChecks
+import cx.lpm.mobile.core.model.GitConflictOp
 import cx.lpm.mobile.core.model.PrKey
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
@@ -66,7 +69,7 @@ data class ProjectMenuUiState(
     /** Commits to push and to pull, as the last snapshot counted them. */
     val ahead: Int = 0,
     val behind: Int = 0,
-    val discard: DiscardPrompt = DiscardPrompt(emptyList()),
+    val discard: DiscardPrompt = DiscardPrompt(emptyList(), ""),
     val ghCli: Boolean = false,
     val pulling: Boolean = false,
     val pushing: Boolean = false,
@@ -79,6 +82,8 @@ data class ProjectMenuUiState(
     val unreadAutomations: Int = 0,
     val statusChoices: List<WorkStatusChoice> = emptyList(),
     val opError: GitOpError? = null,
+    /** The Mac works through a merge's conflicts, and takes a pull back. */
+    val canResolveConflicts: Boolean = false,
     val notice: GitNotice? = null,
     /** The project's Auto Commit / Auto Create PR run while one is going. */
     val autoRunning: GitAutoKind? = null,
@@ -101,6 +106,8 @@ data class ProjectMenuUiState(
     val waitingReviews: Int = 0,
     /** The branch's open pull request on GitHub, for Reviewers… and Update Branch. */
     val ownPr: PrKey? = null,
+    /** The branch's open pull request, for Open Pull Request. */
+    val branchPr: GitChecks.PullRequest? = null,
     val updatingBranch: Boolean = false,
     /** The base branch Update Branch brings in, when GitHub names it. */
     val prBase: String = "",
@@ -149,7 +156,7 @@ class ProjectMenuViewModel @AssistedInject constructor(
             branch = snapshot?.branch.orEmpty(),
             ahead = snapshot?.ahead ?: 0,
             behind = snapshot?.behind ?: 0,
-            discard = DiscardPrompt(snapshot?.files.orEmpty().map { it.path }),
+            discard = DiscardPrompt(snapshot?.files.orEmpty(), live?.label ?: project),
             ghCli = snapshot?.ghCli ?: false,
             pulling = project in git.pulling,
             pushing = project in git.pushing,
@@ -161,6 +168,7 @@ class ProjectMenuViewModel @AssistedInject constructor(
             unreadAutomations = jobs.unread(project),
             statusChoices = p.workStatusMenu,
             opError = git.opError[project],
+            canResolveConflicts = s.store<GitStore>().canResolveConflicts,
             notice = git.notice[project],
             autoRunning = auto.runs[project]?.takeIf { it.running }?.kind,
             canBrowseFiles = live != null && s.store<ProjectFilesStore>().canBrowseFiles(live),
@@ -173,6 +181,8 @@ class ProjectMenuViewModel @AssistedInject constructor(
             canReviewPrs = reviews.canReview(snapshot),
             waitingReviews = review.waiting[project]?.size ?: 0,
             ownPr = pr?.let { PrKey(project, it.number) },
+            branchPr = ci.branchPr(project, snapshot?.branch)
+                ?.takeIf { s.store<GitChecksStore>().available && it.url.isNotEmpty() },
             updatingBranch = review.updating.any { it.project == project },
             prBase = pr?.merge?.base.orEmpty(),
             tells = tells
@@ -203,6 +213,11 @@ class ProjectMenuViewModel @AssistedInject constructor(
     fun stop() {
         val p = uiState.value.project ?: return
         projects?.stopProject(p)
+    }
+
+    fun restart() {
+        val p = uiState.value.project ?: return
+        projects?.restartProject(p)
     }
 
     /** Returns true once it waits on a real Mac, whose word may come as a notification. */
@@ -289,6 +304,11 @@ class ProjectMenuViewModel @AssistedInject constructor(
     fun dismissOpError() = git?.dismissOpError(project)
 
     fun pushAgain(repush: GitOpError.Repush) = git?.pushAgain(project, repush)
+
+    /** Out of a pull that stopped on conflicts. */
+    fun undoPull() {
+        git?.runConflictOp(project, GitConflictOp.Abort(GitAbort.Pull))
+    }
 
     @AssistedFactory
     interface Factory {

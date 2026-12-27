@@ -36,7 +36,7 @@ import { ConversationCommentsPill } from "./ConversationCommentsPill";
 import { ConversationJumpButton } from "./ConversationJumpButton";
 import { ConversationLoading } from "./ConversationLoading";
 import { ConversationStart } from "./ConversationStart";
-import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
+import { ConversationPendingPrompts } from "./ConversationPendingPrompts";
 import { ConversationPlan } from "./ConversationPlan";
 import { ConversationCommands } from "./ConversationCommands";
 import { ConversationRewind } from "./ConversationRewind";
@@ -57,6 +57,7 @@ import { usePromptKeys } from "./usePromptKeys";
 import { useChatPins } from "./useChatPins";
 import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useFindIntent } from "./useFindIntent";
+import { useShowOnceLoaded } from "./useShowOnceLoaded";
 import { useHandedBack } from "./useHandedBack";
 import { useRewind } from "./useRewind";
 import { useAgentTray } from "./useAgentTray";
@@ -215,6 +216,7 @@ export function ConversationView({
     list.items,
     list.loaded,
     `${status?.state}:${pending.length}:${awaiting}:${screenAsk || aside}`,
+    feed.live,
     active,
     zoom.zoom,
     rowsPlace,
@@ -231,7 +233,8 @@ export function ConversationView({
   const { view, shown } = useChatRows(rows, kept, revealed);
   const newRow = useMemo(() => (firstNewId ? rowAt(firstNewId, rows, shown) : undefined), [rows, shown, firstNewId]);
   const quotes = usePromptQuotes(list.items, rows, shown, kept, rowsPlace, leaveEnd, providerMeta(provider).short);
-  useFindIntent(find, sessionId, active, focusField, feed, quotes.showItem);
+  const goFar = useShowOnceLoaded(list.items, quotes.showItem);
+  useFindIntent(find, sessionId, active, focusField, feed, goFar);
   const pins = useChatPins(feed, focus ? rows : shown, rowsPlace, kept, leaveEnd, projectName, session);
   usePromptKeys(rowsPlace, findable);
   const { toggle: pin, pinned, arrived } = pins;
@@ -254,6 +257,10 @@ export function ConversationView({
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newestShown = focus ? list.items.findLast(isSaid) : last;
+  const latest = useMemo(
+    () => (scroll.atEnd ? undefined : newestShown && entryLabel(newestShown)),
+    [scroll.atEnd, newestShown],
+  );
   const newest = last?.id;
   const offersSteps =
     !feed.live && !ahead && pending.length === 0 && last?.kind === "text" && !(asked && asked.options.length > 0);
@@ -303,9 +310,8 @@ export function ConversationView({
             <ConversationFindBar
               find={find}
               focusKey={focusKey}
-              more={list.more}
-              loadingEarlier={loadingEarlier}
-              onEarlier={loadEarlier}
+              feed={feed}
+              goFar={goFar}
               projectName={projectName}
               sessionId={sessionId}
               chats={actions.chats}
@@ -347,16 +353,16 @@ export function ConversationView({
                     className={`${COLUMN} flex flex-col gap-2.5 pb-6 ${rows.length === 0 ? "" : pending.length > 0 ? "pt-8" : tailShown ? "pt-2.5" : ""}`}
                     style={{ zoom: zoom.zoom }}
                   >
-                    {pending.map((prompt) => (
-                      <ConversationPendingPrompt
-                        key={prompt.id}
-                        prompt={prompt}
-                        onDismiss={dismissPending}
-                        onShowTerminal={onShowTerminal}
-                      />
-                    ))}
+                    <ConversationPendingPrompts
+                      terminalId={terminalId}
+                      agent={provider}
+                      pending={pending}
+                      edit={actions.edit}
+                      onDismiss={dismissPending}
+                      onShowTerminal={onShowTerminal}
+                    />
                     {awaiting && !workingShown && <ConversationAwaiting />}
-                    {plan && <ConversationPlan id={plan.id} todos={plan.todos} />}
+                    {plan && <ConversationPlan id={plan.id} todos={plan.todos} turn={liveTurn} />}
                     {status && workingShown && (
                       <ConversationWorking status={status} agent={provider} activity={activity} tokens={tokens} terminalId={active ? terminalId : undefined} covered={agentOpen} />
                     )}
@@ -387,7 +393,7 @@ export function ConversationView({
               {!scroll.atEnd && (
                 <ConversationJumpButton
                   count={scroll.newCount}
-                  latest={newestShown && entryLabel(newestShown)}
+                  latest={latest}
                   note={sentNote}
                   onClick={scroll.jumpToEnd}
                   toReadyVideo={toReadyVideo}

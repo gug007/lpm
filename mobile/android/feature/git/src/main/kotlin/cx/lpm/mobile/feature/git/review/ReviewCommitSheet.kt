@@ -80,17 +80,24 @@ internal fun ReviewCommitSheet(
     limitContext = limitContext
 )
 
-/** What a Git operation failed with, and the way on from a commit in without its push. */
+/**
+ * What a Git operation failed with, the way on from a commit in without its push, and out
+ * of a pull that stopped on conflicts ([onUndoPull], null on a Mac that can't).
+ */
 @Composable
 internal fun GitOpErrorAlert(
     error: GitOpError,
     onPushAgain: (GitOpError.Repush) -> Unit,
+    onUndoPull: (() -> Unit)?,
     onDismiss: () -> Unit
 ) = LpmAlert(
     title = error.title,
     message = error.message,
     buttons = listOfNotNull(
         error.repush?.let { AlertButton(it.label) { onPushAgain(it) } },
+        onUndoPull?.takeIf { error.conflicts == GitOpError.Conflicts.Stopped }?.let {
+            AlertButton(stringResource(R.string.git_op_undo_pull), onClick = it)
+        },
         AlertButton(stringResource(R.string.ok), AlertRole.Cancel)
     ),
     onDismissRequest = onDismiss

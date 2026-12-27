@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.git.branch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Icon
@@ -26,6 +27,7 @@ import cx.lpm.mobile.core.designsystem.component.ListLeadingSlot
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import java.time.Instant
 
 /**
@@ -35,7 +37,7 @@ import java.time.Instant
  * checked out or the list is refreshing, can't be picked, and is dimmed like a
  * disabled button: until the refresh lands the checkmark can be on the branch it
  * was the last time the sheet opened. A list to start a worktree from keeps every branch
- * [enabled].
+ * [enabled]. [pull] is the pull request made from it, which opens on its own.
  */
 @Composable
 internal fun BranchRow(
@@ -45,6 +47,7 @@ internal fun BranchRow(
     modifier: Modifier = Modifier,
     checkingOut: String? = null,
     loading: Boolean = false,
+    pull: GitBranchPull? = null,
     enabled: Boolean = !current && checkingOut == null && !loading
 ) {
     val colors = LpmTheme.colors
@@ -78,6 +81,7 @@ internal fun BranchRow(
                     modifier = dim
                 )
             }
+            pull?.let { BranchPullPill(it, Modifier.padding(start = 8.dp)) }
         }
     ) {
         Column(

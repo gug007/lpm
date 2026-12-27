@@ -96,8 +96,8 @@ class GitReviewScreenTest {
     }
 
     private val review = listOf(
-        ReviewFile(app, null, null, parsed, true, false, false, false),
-        ReviewFile(logo, null, "too big", null, false, true, false, false)
+        reviewFile(app, parsed),
+        reviewFile(logo, error = "too big", selected = false, viewed = true)
     )
 
     private fun loaded(message: String = "", canCommit: Boolean = false) = GitReviewUiState(
@@ -168,7 +168,7 @@ class GitReviewScreenTest {
 
     private fun withDiff(wrap: Boolean): GitReviewUiState {
         val result = GitDiffResult(diff, binary = false, truncated = false)
-        val files = listOf(ReviewFile(app, result, null, parsed, true, false, false, false))
+        val files = listOf(reviewFile(app, parsed, result))
         return loaded().copy(rows = reviewRows(files, ghCli = false), wrap = wrap)
     }
 
@@ -324,7 +324,7 @@ class GitReviewScreenTest {
     @Test
     fun aFileBarSaysHowMuchOfItGoesIn() {
         val pick = CommitPick("src/app.ts", "1", setOf(0), List(2) { CommitChange(it, it) })
-        val file = ReviewFile(app, null, null, parsed, true, false, false, false, pick = pick)
+        val file = reviewFile(app, parsed, pick = pick)
         show(loaded().copy(rows = reviewRows(listOf(file), ghCli = true)))
         compose.onNodeWithText("1 of 2 changes").assertExists()
         compose.onNodeWithContentDescription("More").performClick()
@@ -388,7 +388,7 @@ class GitReviewScreenTest {
     private fun conflictedState() = loaded().copy(
         conflicted = listOf("src/merge.ts"),
         rows = reviewRows(
-            listOf(ReviewFile(conflicted, null, null, null, true, false, true, false)),
+            listOf(reviewFile(conflicted, collapsed = true)),
             ghCli = false
         ),
         commitFiles = listOf(CommitFile(conflicted, true, null, null))

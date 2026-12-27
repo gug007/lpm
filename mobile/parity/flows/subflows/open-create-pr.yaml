@@ -1,0 +1,20 @@
+# The "…" menu's Git > Create Pull Request… on the open project.
+appId: cx.lpm.mobile
+---
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+# On iOS a tap while the menu is still settling can miss: tap again if nothing changed.
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Create Pull Request…"
+    timeout: 5000
+- tapOn: "Create Pull Request…"
+- extendedWaitUntil:
+    visible: "Generate with AI"
+    timeout: 5000

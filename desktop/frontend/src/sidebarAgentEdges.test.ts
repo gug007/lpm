@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from "vitest";
 import { agentsOutOfView, edgeAgentsOf, edgeAgentsOfRow, edgeLinePieces, edgeLineRuns } from "./sidebarAgentEdges";
+import type { SidebarAgentRow } from "./sidebarAgents";
 import type { StatusEntry } from "./types";
 
 const entry = (key: string, value: string) => ({ key, value }) as StatusEntry;
@@ -29,6 +30,11 @@ describe("edgeAgentsOf", () => {
     expect(edgeAgentsOf([project("Running"), project("Error", "Waiting")])).toBe("working error needs-you");
     expect(edgeAgentsOf([project("Done", "Running")])).toBe("working");
   });
+
+  it("tells a used-up plan from a failure", () => {
+    const stopped = { statusEntries: ["t1", "t2"].map((paneID) => ({ ...entry(paneID, "Error"), paneID })) };
+    expect(edgeAgentsOf([stopped], (id) => id === "t1")).toBe("limit error");
+  });
 });
 
 describe("edgeAgentsOfRow", () => {
@@ -40,6 +46,11 @@ describe("edgeAgentsOfRow", () => {
 
   it("says nothing for a row already looked at", () => {
     expect(edgeAgentsOfRow({ state: "error", shared: ["working"], seenAt: 1 })).toBeUndefined();
+  });
+
+  it("tells a used-up plan from a failure", () => {
+    const limit = { headline: "Main login hit its weekly limit", resetsAt: 0 } as NonNullable<SidebarAgentRow["limit"]>;
+    expect(edgeAgentsOfRow({ state: "error", shared: ["error"], limit })).toBe("limit error");
   });
 
   it("says nothing when no agent on the row is waited on", () => {
@@ -64,10 +75,11 @@ describe("agentsOutOfView", () => {
     const list = listWith([
       { state: "working", top: 0 },
       { state: "error", top: 20 },
+      { state: "limit", top: 30 },
       { state: "needs-you", top: 40 },
       { state: "working", top: 60 },
     ]);
-    expect(agentsOutOfView(list).above).toEqual(["needs-you", "error", "working", "working"]);
+    expect(agentsOutOfView(list).above).toEqual(["needs-you", "error", "limit", "working", "working"]);
   });
 
   it("counts each agent a folded row stands for", () => {

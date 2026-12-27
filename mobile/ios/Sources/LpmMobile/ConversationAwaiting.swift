@@ -33,6 +33,8 @@ struct ConversationWorkingMark: View {
                 still.phaseAnimator([false, true]) { view, full in
                     view.scaleEffect(full ? 1 : 0.84).opacity(full ? 1 : 0.5)
                 } animation: { _ in .easeInOut(duration: 0.9) }
+                // A line that moves takes its mark along at once, not at its breath's pace.
+                .geometryGroup()
             } else {
                 still
             }

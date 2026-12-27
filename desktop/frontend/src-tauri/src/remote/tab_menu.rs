@@ -30,6 +30,8 @@ pub(super) struct TabCaps {
     title: bool,
     closes_when_done: bool,
     agent_ended: bool,
+    /// On a forked session: its number among the forks of its conversation.
+    number: Option<u64>,
 }
 
 impl TabCaps {
@@ -43,6 +45,7 @@ impl TabCaps {
             title: flag("canTitle"),
             closes_when_done: flag("closesWhenDone"),
             agent_ended: flag("agentEnded"),
+            number: item.get("fork").and_then(Value::as_u64),
         }
     }
 
@@ -54,6 +57,9 @@ impl TabCaps {
         terminal.insert("canTitle".into(), json!(self.title));
         terminal.insert("closesWhenDone".into(), json!(self.closes_when_done));
         terminal.insert("agentEnded".into(), json!(self.agent_ended));
+        if let Some(number) = self.number {
+            terminal.insert("fork".into(), json!(number));
+        }
     }
 }
 
@@ -114,6 +120,10 @@ mod tests {
 
         TabCaps::from_value(&json!({ "agentEnded": true })).write(&mut terminal);
         assert_eq!(terminal["agentEnded"], json!(true));
+        assert_eq!(terminal.get("fork"), None);
+
+        TabCaps::from_value(&json!({ "fork": 2 })).write(&mut terminal);
+        assert_eq!(terminal["fork"], json!(2));
     }
 
     #[test]

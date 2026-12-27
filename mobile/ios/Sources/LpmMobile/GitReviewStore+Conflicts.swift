@@ -40,12 +40,15 @@ extension GitReviewStore {
         case .take(let path, let side):
             Haptics.tap()
             conflictSides[project, default: [:]][path] = side
-        case .commit(let source):
+        case .commit(let merge) where merge.rebasing:
+            // Its next commit can stop it too, which the snapshot on its way says.
+            rebasesContinued[project] = merge.branch
+        case .commit(let merge):
             let branch = snapshots[project]?.branch ?? ""
-            announce(project, source.isEmpty ? "Merge committed" : "Merged \(source) into \(branch)")
+            announce(project, merge.source.isEmpty ? "Merge committed" : "Merged \(merge.source) into \(branch)")
             model?.noteWin()
-        case .abort:
-            announce(project, "Merge aborted")
+        case .abort(let what):
+            announce(project, what.done)
         case .markResolved, .resolve, .stop:
             Haptics.tap()
         }
@@ -68,7 +71,8 @@ extension GitReviewStore {
                 title: "Some conflicts are left",
                 message: "\(left) file\(left == 1 ? "" : "s") still \(left == 1 ? "has" : "have") conflicts.")
         } else if run.left == 0 {
-            announce(run.project, run.merging ? "Conflicts resolved. Continue the merge." : "Conflicts resolved")
+            let verb = run.merging ? "merge" : snapshots[run.project]?.merge?.rebasing == true ? "rebase" : nil
+            announce(run.project, verb.map { "Conflicts resolved. Continue the \($0)." } ?? "Conflicts resolved")
         }
     }
 
@@ -80,6 +84,14 @@ extension GitReviewStore {
             resolvingConflicts[project] = nil
         }
         if merge == nil { conflictSides[project] = nil }
+        guard let rebased = rebasesContinued.removeValue(forKey: project) else { return }
+        conflictSides[project] = nil
+        if merge?.rebasing == true {
+            announce(project, "The next commit has conflicts too")
+        } else {
+            announce(project, rebased.isEmpty ? "Rebase finished" : "Rebased \(rebased)")
+            model?.noteWin()
+        }
     }
 
     /// The socket was replaced: a reply on its way went with it, and a run may have ended.

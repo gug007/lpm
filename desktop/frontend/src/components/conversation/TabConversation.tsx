@@ -42,7 +42,7 @@ interface TabConversationProps {
   /** The project's name as shown, which a search across its conversations is named for. */
   projectLabel: string;
   /** Opens another of the project's conversations, at the words it was found by. */
-  onOpenChat?: (session: AgentSessionSummary, query: string) => void;
+  onOpenChat?: (session: AgentSessionSummary, query: string, item?: string) => void;
   /** Where this chat and its forks part. */
   forks?: ForkMark[];
   /** The project's past conversations, for a chat with nothing in it yet. */
@@ -121,7 +121,7 @@ export function TabConversation({
         ? { terminalId, move: (account, name) => latest.current.onSwitchAccount?.(terminalId, account, name) }
         : undefined,
       chats: canOpenChats
-        ? { label: projectLabel, open: (session, query) => latest.current.onOpenChat?.(session, query) }
+        ? { label: projectLabel, open: (...picked) => latest.current.onOpenChat?.(...picked) }
         : undefined,
       openTab: (id) => useAppStore.getState().focusProjectTerminal(projectName, id),
       recent,

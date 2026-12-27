@@ -16,8 +16,9 @@ pub(crate) fn is_cmd(cmd: &str) -> bool {
 
 /// `agent_ask_read`: `{ dialog, key, ts }` for the report waiting on the
 /// terminal, `dialog` null when the screen shows no choice for it.
-/// `agent_ask_pick`: types the choice in and answers null, or says in words how
-/// the question moved on before the choice reached it.
+/// `takesText` says this computer takes a written answer.
+/// `agent_ask_pick`: types the choice in, or `text` in its text box, and answers
+/// null, or says in words how the question moved on before the answer reached it.
 pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, String> {
     let field = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, terminal) = (field("projectName"), field("terminalId"));
@@ -37,6 +38,7 @@ pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, S
             for k in ["t", "project", "terminalId", "screen"] {
                 fields.remove(k);
             }
+            fields.insert("takesText".into(), json!(true));
         }
         return Ok(reply);
     }
@@ -49,6 +51,7 @@ pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, S
         (field("key"), ts),
         field("dialog"),
         field("option"),
+        args.get("text").and_then(Value::as_str),
     )
     .map(|moved_on| json!(moved_on))
 }

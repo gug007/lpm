@@ -16,6 +16,8 @@ export interface ChatHit {
   before: string;
   found: string;
   after: string;
+  /** The entry that says it; an older lpm on a paired computer doesn't tell. */
+  item?: string;
 }
 
 export interface ChatSearch {
@@ -50,3 +52,13 @@ export function chatGroups(hits: ChatHit[]): { sessionId: string; hits: ChatHit[
   for (const hit of hits) groups.set(hit.sessionId, [...(groups.get(hit.sessionId) ?? []), hit]);
   return [...groups].map(([sessionId, held]) => ({ sessionId, hits: held }));
 }
+
+/** Where the chat opens: at the line's message, or from its title at the latest match. */
+export interface ChatStop {
+  hit: ChatHit;
+  item?: string;
+}
+
+/** What the arrow keys go through: each chat's title, then its lines. */
+export const chatStops = (groups: { hits: ChatHit[] }[]): ChatStop[] =>
+  groups.flatMap(({ hits }) => [{ hit: hits[0] }, ...hits.map((hit) => ({ hit, item: hit.item }))]);

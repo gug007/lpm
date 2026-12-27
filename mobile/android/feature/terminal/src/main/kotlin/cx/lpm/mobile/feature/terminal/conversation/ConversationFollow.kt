@@ -75,6 +75,13 @@ internal class ConversationFollow(
         }
     }
 
+    /** Item [index] is on screen from its top on. */
+    fun shows(index: Int): Boolean {
+        val info = list.layoutInfo
+        val item = info.visibleItemsInfo.firstOrNull { it.index == index } ?: return false
+        return item.offset + item.size <= info.viewportEndOffset - above
+    }
+
     /** Another view of the chat was laid out around the reader, which can be its end now. */
     suspend fun held() {
         withFrameNanos {}

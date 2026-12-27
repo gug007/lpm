@@ -4,6 +4,7 @@ import type { LaunchpadProject } from "../../hooks/useLaunchpad";
 import type { RunActionOpts } from "../../hooks/useProjectActions";
 import type { RemoteAgentLaunch } from "../../remoteAgentTabs";
 import type { ActionInfo } from "../../types";
+import type { RecentChats } from "../conversation/conversationScope";
 import { NewTabPopup } from "./NewTabPopup";
 import { TabStripPlus } from "./TabStripPlus";
 
@@ -17,6 +18,7 @@ interface AddTerminalButtonProps {
   onOpenAgent: (launch: RemoteAgentLaunch) => void;
   onRunAction: (action: ActionInfo, opts?: RunActionOpts) => void;
   onResumeSession?: () => void;
+  recent: RecentChats;
   // ⌘T asked for the popup here, with the keyboard in it.
   openRequested: boolean;
   onOpenRequestHandled: () => void;
@@ -33,6 +35,7 @@ export function AddTerminalButton({
   onOpenAgent,
   onRunAction,
   onResumeSession,
+  recent,
   openRequested,
   onOpenRequestHandled,
 }: AddTerminalButtonProps) {
@@ -86,6 +89,7 @@ export function AddTerminalButton({
           onOpenAgent={onOpenAgent}
           onRunAction={onRunAction}
           onResumeSession={onResumeSession}
+          recent={recent}
         />
       )}
     </>

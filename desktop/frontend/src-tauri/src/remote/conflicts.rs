@@ -17,13 +17,14 @@ pub(super) const FEATURE: &str = "gitConflicts";
 
 /// Worth showing: files left to resolve, or a merge that only needs committing.
 fn needs_resolving(state: &MergeState) -> bool {
-    state.files.iter().any(|f| !f.resolved) || (state.merging && !state.files.is_empty())
+    state.files.iter().any(|f| !f.resolved)
+        || ((state.merging || state.rebasing) && !state.files.is_empty())
 }
 
 /// The `merge` field of a `git` reply, while there is something to resolve.
 /// `conflicted` says the status scan already saw an unmerged file.
 pub(super) fn merge_state(cwd: &str, conflicted: bool) -> Option<Value> {
-    if !conflicted && !gitresolve::merging(cwd) {
+    if !conflicted && crate::git_halfway::of(cwd).is_none() {
         return None;
     }
     let state = gitresolve::git_merge_state(cwd.to_string());

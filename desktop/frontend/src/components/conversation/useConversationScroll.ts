@@ -27,7 +27,8 @@ export interface ConversationScroll {
 }
 
 // How the list moves as lpm Link's does: it follows the newest entry while the
-// reader is at it and keeps still while the reader is scrolled up. Where it
+// reader is at it and keeps still while the reader is scrolled up. A reply that
+// ends a turn and is too tall to see whole stops at its first line. Where it
 // opens, the rows decide. `counts` tells the entries the chat shows from the rest.
 export function useConversationScroll(
   scroller: RefObject<HTMLDivElement | null>,
@@ -35,6 +36,7 @@ export function useConversationScroll(
   items: ConversationItem[],
   loaded: boolean,
   follow: unknown,
+  live: boolean,
   onScreen: boolean,
   zoom: number,
   place: RefObject<ConversationRowsPlace | null>,
@@ -46,7 +48,8 @@ export function useConversationScroll(
   const staying = useRef(false);
   const lastTop = useRef(0);
   const placed = useRef(false);
-  const lastId = items[items.length - 1]?.id;
+  const last = items[items.length - 1];
+  const lastId = last?.id;
   const firstId = items[0]?.id;
   const lastPrompt = items.findLast((item) => item.kind === "prompt")?.id;
 
@@ -54,14 +57,17 @@ export function useConversationScroll(
 
   const shownFirst = useRef(firstId);
   const shownPrompt = useRef(lastPrompt);
+  // What the last turn that's over ended on.
+  const ended = useRef(lastId);
   useLayoutEffect(() => {
     const el = scroller.current;
     if (!el || !loaded || placed.current) return;
     placed.current = true;
     // The prompts it opens on weren't just sent.
     shownPrompt.current = lastPrompt;
+    ended.current = lastId;
     following.current = el.scrollHeight - el.scrollTop - el.clientHeight < END_SLACK;
-  }, [scroller, loaded, lastPrompt]);
+  }, [scroller, loaded, lastPrompt, lastId]);
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -79,6 +85,22 @@ export function useConversationScroll(
     }
     if (placed.current && following.current) toEnd();
   }, [scroller, items, follow, firstId, lastPrompt, toEnd]);
+
+  const reply = last?.kind === "text" ? last.id : undefined;
+  useLayoutEffect(() => {
+    if (live || !placed.current || ended.current === lastId) return;
+    ended.current = lastId;
+    const el = scroller.current;
+    if (!el || !reply || !following.current || !place.current?.toEntry(reply)) return;
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 1) {
+      toEnd();
+      return;
+    }
+    following.current = false;
+    lastTop.current = el.scrollTop;
+    setAtEnd(false);
+    setLeftAt(reply);
+  }, [scroller, place, live, lastId, reply, toEnd]);
 
   // The end stays in view while the reader is at it, when the pane gets shorter
   // (a taller composer, a smaller window) and when what's above or below the

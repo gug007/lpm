@@ -1,10 +1,13 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Copies `text` from an icon that turns to a checkmark. The checkmark is the only
 /// confirmation the copy landed, so it holds long enough to be read after the thumb
 /// lifts.
 struct CopyIconButton: View {
     let text: String
+    /// The same with its layout, for apps that take it.
+    var html: (() -> String)?
     /// What it's called until the copy lands.
     let label: String
     var size = CGSize(width: 44, height: 44)
@@ -15,7 +18,12 @@ struct CopyIconButton: View {
 
     var body: some View {
         Button {
-            UIPasteboard.general.string = text
+            if let html {
+                UIPasteboard.general.setItems([[UTType.utf8PlainText.identifier: text,
+                                                UTType.html.identifier: Data(html().utf8)]])
+            } else {
+                UIPasteboard.general.string = text
+            }
             Haptics.tap()
             copied = true
         } label: {

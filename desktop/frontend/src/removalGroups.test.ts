@@ -7,6 +7,7 @@ import {
   removalConfirmPhrase,
   removalSummary,
   removalTitle,
+  removalVerb,
   unsavedWorkPills,
 } from "./removalGroups";
 
@@ -44,16 +45,30 @@ describe("removalSummary", () => {
       "1 folder is deleted from disk.",
     );
     expect(removalSummary(partitionRemoval([project("a")]))).toBe(
-      "1 entry leaves lpm and keeps its folder.",
+      "Its folder stays on disk.",
     );
+  });
+
+  it("says the folders stay when none goes", () => {
+    expect(removalSummary(partitionRemoval([project("a"), project("b")]))).toBe("Both folders stay on disk.");
+    expect(removalSummary(partitionRemoval([project("a"), project("b"), project("c")]))).toBe("All 3 folders stay on disk.");
   });
 });
 
 describe("removalTitle and removalConfirmPhrase", () => {
-  it("count every project", () => {
-    expect(removalTitle(1)).toBe("Delete 1 project?");
-    expect(removalTitle(5)).toBe("Delete 5 projects?");
-    expect(removalConfirmPhrase(5)).toBe("delete 5");
+  it("say Remove while every folder is kept", () => {
+    const groups = partitionRemoval([project("a"), project("b")]);
+    expect(removalVerb(groups)).toBe("Remove");
+    expect(removalTitle(groups)).toBe("Remove 2 projects from lpm?");
+    expect(removalConfirmPhrase(groups)).toBe("remove 2");
+    expect(removalTitle(partitionRemoval([project("a")]))).toBe("Remove 1 project from lpm?");
+  });
+
+  it("say Delete once a folder goes with it, counting every project", () => {
+    const groups = partitionRemoval([project("a"), project("b"), project("a-1", "a")]);
+    expect(removalVerb(groups)).toBe("Delete");
+    expect(removalTitle(groups)).toBe("Delete 3 projects?");
+    expect(removalConfirmPhrase(groups)).toBe("delete 3");
   });
 });
 

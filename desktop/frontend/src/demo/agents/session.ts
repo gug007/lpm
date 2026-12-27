@@ -467,9 +467,17 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
     clearTimer = setTimeout(() => (clearTimer = undefined), CLEAR_ARM_MS);
   }
 
+  // ↑ takes back what waits for the turn, as Claude Code's does: lpm presses it
+  // for a message its chat takes back.
+  function unqueue() {
+    editor.set([...queue, editor.text].filter(Boolean).join("\n"));
+    queue = [];
+  }
+
   function handle(key: Key) {
     if (turn?.asking) return answer(turn, turn.asking, key);
     if (rewind.key(key) || status.key(key)) return;
+    if (key.name === "up" && launch.kind === "claude" && queue.length) return unqueue();
     switch (key.name) {
       case "text":
         return editor.insert(key.text);

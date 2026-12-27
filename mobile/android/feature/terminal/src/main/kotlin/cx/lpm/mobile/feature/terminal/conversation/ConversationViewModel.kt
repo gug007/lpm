@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchState
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.conversation.AskedStepStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
@@ -13,6 +14,8 @@ import cx.lpm.mobile.core.data.conversation.ConversationList
 import cx.lpm.mobile.core.data.conversation.ConversationSeen
 import cx.lpm.mobile.core.data.conversation.ConversationState
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.PendingPrompt
+import cx.lpm.mobile.core.data.conversation.TakeBackStore
 import cx.lpm.mobile.core.data.conversation.firstNew
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -43,6 +46,7 @@ import cx.lpm.mobile.core.model.ConversationForkMark
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationNotices
 import cx.lpm.mobile.core.model.ConversationPace
+import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPreview
 import cx.lpm.mobile.core.model.ConversationPromptAhead
 import cx.lpm.mobile.core.model.ConversationRewind
@@ -124,6 +128,8 @@ class ConversationViewModel @AssistedInject constructor(
         ?: flowOf(emptyList())
     private val chatCommands =
         session?.stores?.filterIsInstance<ChatCommandsStore>()?.singleOrNull()
+    private val takeBacks = session?.stores?.filterIsInstance<TakeBackStore>()?.singleOrNull()
+    private val askedSteps = session?.stores?.filterIsInstance<AskedStepStore>()?.singleOrNull()
 
     /** /rewind or /status sent from the composer for this chat to open. */
     val askedCommand: StateFlow<ChatCommand?> =
@@ -558,9 +564,42 @@ class ConversationViewModel @AssistedInject constructor(
         conversations?.dismissSending(target.terminal, id)
     }
 
+    /** A prompt sent from here is on its way back out of Claude's queue. */
+    val takingBack: StateFlow<Boolean> = takeBacks?.state
+        ?.map { target.terminal in it.taking }
+        ?.distinctUntilChanged()
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        ?: MutableStateFlow(false)
+
+    fun canTakeBack(): Boolean = takeBacks?.available == true
+
+    /** Takes [prompt], which Claude hasn't read yet, back; [onBack] gets its words. */
+    fun takeBack(prompt: PendingPrompt, onBack: (String) -> Unit) {
+        takeBacks?.takeBack(target.terminal, target.project, prompt.id, onBack)
+    }
+
+    /** The step the question card asks about, for its row to say it waits. */
+    internal val asked: StateFlow<AskedStep> = askedSteps?.state
+        ?.map { AskedStep(it.asked[target.terminal], it.answeredAt) }
+        ?.distinctUntilChanged()
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AskedStep())
+        ?: MutableStateFlow(AskedStep())
+
+    fun noteAsked(step: String?) {
+        askedSteps?.note(target.terminal, step)
+    }
+
+    fun forgetAsked() {
+        askedSteps?.forget(target.terminal)
+    }
+
     fun loadDetail(item: ConversationItem) {
         conversations?.loadDetail(target.terminal, target.project, item)
     }
+
+    /** All of a call's parts, however long; with [show], its line draws them too. */
+    suspend fun loadWhole(item: ConversationItem, show: Boolean): List<ConversationPart>? =
+        conversations?.loadWhole(target.terminal, target.project, item, show)
 
     fun detail(
         details: Map<String, ConversationDetail>,

@@ -5,16 +5,21 @@ const gitDiff = vi.fn();
 const showCommit = vi.fn();
 const discussion = vi.fn();
 const readIssue = vi.fn();
+const branchBase = vi.fn();
+const diffBranch = vi.fn();
 vi.mock("../bridge/commands", () => ({
   GitChangedFiles: (...args: unknown[]) => changedFiles(...args),
   GitDiff: (...args: unknown[]) => gitDiff(...args),
   GitShowCommit: (...args: unknown[]) => showCommit(...args),
   PullRequestDiscussion: (...args: unknown[]) => discussion(...args),
   ReadIssue: (...args: unknown[]) => readIssue(...args),
+  GitBranchBase: (...args: unknown[]) => branchBase(...args),
+  GitDiffBranch: (...args: unknown[]) => diffBranch(...args),
 }));
 
 import { findChips } from "./components/composerChips";
 import {
+  branchDiffBlock,
   capLines,
   captureGitMention,
   fencedBlock,
@@ -144,5 +149,36 @@ describe("captureGitMention", () => {
     expect(await read(diffItem)).toEqual([["diff", "Uncommitted changes", "2 files"]]);
     expect(await read(commitItem)).toEqual([["commit", "a1f3c9e", "Add CSV export"]]);
     expect(await read(prItem)).toEqual([["pr", "#212", "3 comments"]]);
+  });
+});
+
+describe("branchDiffBlock", () => {
+  const part = (path: string) => `diff --git a/${path} b/${path}\n--- a/${path}\n+++ b/${path}\n@@ -1 +1 @@\n-a\n+b\n`;
+  const ofBranch = (range: string) => ({ rev: "abc123", name: "main", range, commits: 2 });
+
+  beforeEach(() => {
+    branchBase.mockResolvedValue(ofBranch("since"));
+    diffBranch.mockResolvedValue(part("src/a.ts") + part("src/b.ts"));
+  });
+
+  it("carries everything since the branch left its base, as a chip", async () => {
+    const { text, files } = await branchDiffBlock("/p");
+    expect(diffBranch).toHaveBeenCalledWith("/p", "abc123");
+    expect(files).toEqual(["src/a.ts", "src/b.ts"]);
+    expect(text.startsWith("Changes on this branch since main (2 files):\n```diff\n")).toBe(true);
+    const [chip] = findChips(text, { saved: new Map(), projects: new Map() });
+    expect(chip.spec).toMatchObject({ kind: "diff", label: "Changes on this branch", detail: "2 files", source: { branch: true } });
+  });
+
+  it("leaves out the files that are not picked", async () => {
+    const { text, files } = await branchDiffBlock("/p", ["src/b.ts"]);
+    expect(text).toContain("(1 file)");
+    expect(text).not.toContain("src/a.ts");
+    expect(files).toHaveLength(2);
+  });
+
+  it("refuses on the default branch", async () => {
+    branchBase.mockResolvedValue(ofBranch("unpushed"));
+    await expect(branchDiffBlock("/p")).rejects.toThrow("no commits of its own");
   });
 });

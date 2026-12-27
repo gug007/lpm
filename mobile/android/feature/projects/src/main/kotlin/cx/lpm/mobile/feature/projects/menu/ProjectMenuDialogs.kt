@@ -54,6 +54,8 @@ fun ProjectMenuDialogs(
     onStatus: (WorkStatusInput) -> Unit,
     onDismissOpError: () -> Unit,
     onPushAgain: (GitOpError.Repush) -> Unit,
+    onResolve: () -> Unit,
+    onUndoPull: () -> Unit,
     terminalSettings: @Composable (onDismiss: () -> Unit) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -109,11 +111,18 @@ fun ProjectMenuDialogs(
     }
     val error = state.opError
     if (dialog == null && error != null) {
+        val conflicts = error.conflicts.takeIf { state.canResolveConflicts }
         LpmAlert(
             title = error.title,
             message = error.message,
             buttons = listOfNotNull(
                 error.repush?.let { AlertButton(it.label) { onPushAgain(it) } },
+                conflicts?.let {
+                    AlertButton(stringResource(R.string.git_op_resolve), onClick = onResolve)
+                },
+                conflicts?.takeIf { it == GitOpError.Conflicts.Stopped }?.let {
+                    AlertButton(stringResource(R.string.git_op_undo_pull), onClick = onUndoPull)
+                },
                 AlertButton(stringResource(R.string.ok), AlertRole.Cancel)
             ),
             onDismissRequest = onDismissOpError

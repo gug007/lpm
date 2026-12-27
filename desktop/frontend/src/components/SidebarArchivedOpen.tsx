@@ -1,4 +1,5 @@
 import { computeProjectStatus, rowNameClass } from "../agentStatus";
+import { useAtPlanLimit } from "../hooks/useAtPlanLimit";
 import { useAppStore } from "../store/app";
 import { findParentProject, ProjectNameDisplay, projectDisplayName } from "./ProjectNameDisplay";
 import { ProjectStatusLight } from "./ProjectStatusLight";
@@ -11,8 +12,9 @@ export function SidebarArchivedOpen({ width }: { width: number }) {
   const selected = useAppStore((s) => s.view === "projects" && s.selected === project?.name);
   const selectProject = useAppStore((s) => s.selectProject);
   const parent = useAppStore((s) => findParentProject(project, s.projects));
+  const atPlanLimit = useAtPlanLimit();
   if (!project) return null;
-  const status = computeProjectStatus(project.statusEntries);
+  const status = computeProjectStatus(project.statusEntries, atPlanLimit);
   const nameClass = rowNameClass(status, false);
   const name = <ProjectNameDisplay project={project} parent={parent} />;
 

@@ -14,10 +14,14 @@ import { SendLaterStripDot } from "./SendLaterStripDot";
 // The prompts waiting to go into this terminal, laid along the same stretch as
 // the Send later line: now at the left, tomorrow morning at the right. Each dot
 // opens a card to send it now, change it or cancel it.
-export function SendLaterStrip({ historyKey }: { historyKey: string }) {
+// `editing`: the one in the input under it, whose time shows over the input.
+export function SendLaterStrip({ historyKey, editing }: { historyKey: string; editing?: string }) {
   const all = useSendLater((s) => s.items);
   const holds = useSendLater((s) => s.holds);
-  const items = useMemo(() => all.filter((i) => i.historyKey === historyKey && !isQueued(i)), [all, historyKey]);
+  const items = useMemo(
+    () => all.filter((i) => i.historyKey === historyKey && !isQueued(i) && i.id !== editing),
+    [all, historyKey, editing],
+  );
   const any = items.length > 0;
   const now = useNow(any, 30_000);
   const lineRef = useRef<HTMLDivElement>(null);

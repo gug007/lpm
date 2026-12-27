@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationUpdate
 import cx.lpm.mobile.core.model.RecentAnswer
+import cx.lpm.mobile.core.model.TakenBack
 import cx.lpm.mobile.core.model.TurnCheckpoint
 import cx.lpm.mobile.core.model.UndoPlan
 import cx.lpm.mobile.core.model.obj
@@ -44,6 +45,9 @@ data class ConversationDetailReply(
 /** An image attached to a prompt; [data] null when the Mac refused or sent none. */
 class ConversationImageReply(val reqId: String, val data: ByteArray?, val error: String?) : Inbound
 
+/** What became of a message to take back; [taken] null when it couldn't be tried. */
+data class TakeBackReply(val reqId: String, val taken: TakenBack?, val error: String?) : Inbound
+
 /** An agent tab's latest answers, newest first; null when the Mac refused. */
 data class AnswersReply(val reqId: String, val answers: List<RecentAnswer>?) : Inbound {
     /** The newest answer's words; null when the Mac refused or it has none. */
@@ -54,10 +58,10 @@ data class AnswersReply(val reqId: String, val answers: List<RecentAnswer>?) : I
 data class UndoTurnsReply(val reqId: String, val turns: List<TurnCheckpoint>?, val error: String?) :
     Inbound
 
-/** What undoing a turn would do; [plan] null when the Mac couldn't tell. */
+/** What undoing a turn, or one file of it, would do; [plan] null when the Mac couldn't tell. */
 data class UndoTurnPlanReply(val reqId: String, val plan: UndoPlan?, val error: String?) : Inbound
 
-/** A turn undone, with the copy that brings its files back; [error] when it wasn't. */
+/** A turn or its file undone, with the copy that brings it back; [error] when it wasn't. */
 data class UndoTurnReply(val reqId: String, val undo: String?, val error: String?) : Inbound
 
 /** The files back as they were before an undo, or why not. */
@@ -84,27 +88,10 @@ internal val conversationParsers = parsers {
             error = o.failure("The turns couldn't be read.")
         )
     }
-    put("undoTurnPlan") { o ->
-        val plan = if (o.ok) o.obj("plan")?.let(UndoPlan::parse) else null
-        UndoTurnPlanReply(
-            reqId = Wire.reqIdString(o["reqId"]),
-            plan = plan,
-            error = if (plan ==
-                null
-            ) {
-                o.string("error") ?: "Couldn't tell what undoing would do."
-            } else {
-                null
-            }
-        )
-    }
-    put("undoTurn") { o ->
-        UndoTurnReply(
-            reqId = Wire.reqIdString(o["reqId"]),
-            undo = if (o.ok) o.string("undo") else null,
-            error = o.failure("The turn couldn't be undone.")
-        )
-    }
+    put("undoTurnPlan", ::undoPlan)
+    put("undoFilePlan", ::undoPlan)
+    put("undoTurn") { o -> undone(o, "The turn couldn't be undone.") }
+    put("undoFile") { o -> undone(o, "The file couldn't be undone.") }
     put("undoTurnRedo") { o ->
         UndoTurnRedoReply(
             reqId = Wire.reqIdString(o["reqId"]),
@@ -133,6 +120,18 @@ internal val conversationParsers = parsers {
             error = o.failure("Couldn't read this step.")
         )
     }
+    put("takeBack") { o ->
+        val taken = if (o.ok) TakenBack.of(o.string("taken")) else null
+        TakeBackReply(
+            reqId = Wire.reqIdString(o["reqId"]),
+            taken = taken,
+            error = if (taken == null) {
+                o.string("error") ?: "The Mac couldn't take it back."
+            } else {
+                null
+            }
+        )
+    }
     put("conversationImage") { o ->
         val data = if (o.ok) o.string("data")?.let(::decodeBase64) else null
         ConversationImageReply(
@@ -153,6 +152,25 @@ private fun answerVideos(o: JsonObject) = AnswerVideosReply(
     reqId = Wire.reqIdString(o["reqId"]),
     videos = if (o.ok) AnswerVideo.list(o).orEmpty() else null,
     error = o.failure("Couldn't make the video.")
+)
+
+private fun undoPlan(o: JsonObject): UndoTurnPlanReply {
+    val plan = if (o.ok) o.obj("plan")?.let(UndoPlan::parse) else null
+    return UndoTurnPlanReply(
+        reqId = Wire.reqIdString(o["reqId"]),
+        plan = plan,
+        error = if (plan == null) {
+            o.string("error") ?: "Couldn't tell what undoing would do."
+        } else {
+            null
+        }
+    )
+}
+
+private fun undone(o: JsonObject, failed: String) = UndoTurnReply(
+    reqId = Wire.reqIdString(o["reqId"]),
+    undo = if (o.ok) o.string("undo") else null,
+    error = o.failure(failed)
 )
 
 private fun decodeBase64(text: String): ByteArray? =

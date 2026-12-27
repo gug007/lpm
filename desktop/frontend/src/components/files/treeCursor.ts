@@ -13,6 +13,8 @@ export interface TreeCursorState {
   pathTyped: boolean;
   // The id of the row that Enter opens, for the filter box to point at.
   enterRowId: string;
+  // The line Enter opens a file at, when one was typed after its name; else 0.
+  enterLine: number;
 }
 
 export type TreeCursorStore = StoreApi<TreeCursorState>;
@@ -26,6 +28,7 @@ export function createTreeCursorStore(enterRowId: string): TreeCursorStore {
     filtering: false,
     pathTyped: false,
     enterRowId,
+    enterLine: 0,
   }));
 }
 

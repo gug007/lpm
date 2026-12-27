@@ -136,14 +136,12 @@ fn pull_failure(err: &str, strategy: &str, conflicted: &[String]) -> String {
         };
     }
     if !conflicted.is_empty() {
-        let undo = if strategy == "rebase" {
-            "Resolve them and run `git rebase --continue`, or `git rebase --abort` to undo the pull."
-        } else {
-            "Resolve them and commit, or run `git merge --abort` to undo the pull."
-        };
+        // The desktop app shows its own two buttons in place of the second
+        // sentence (gitPullErrors.ts).
         return format!(
-            "The pull stopped on conflicts in {}. {undo}",
-            name_files(conflicted)
+            "The pull stopped on conflicts in {}. Resolve them to finish it, or abort the {} to undo the pull.",
+            name_files(conflicted),
+            if strategy == "rebase" { "rebase" } else { "merge" },
         );
     }
     err.to_string()
@@ -231,9 +229,9 @@ mod tests {
     fn a_pull_stopped_on_conflicts_says_how_to_go_on() {
         let msg = pull_failure("git exited with status 1", "rebase", &files(&["a", "b"]));
         assert!(msg.contains("conflicts in a and b"), "{msg}");
-        assert!(msg.contains("git rebase --continue"), "{msg}");
+        assert!(msg.contains("abort the rebase"), "{msg}");
         let msg = pull_failure("git exited with status 1", "ff", &files(&["a"]));
-        assert!(msg.contains("git merge --abort"), "{msg}");
+        assert!(msg.contains("abort the merge"), "{msg}");
     }
 
     #[test]

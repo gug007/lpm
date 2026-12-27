@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.link.QueuedAction
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.terminals.PendingTabClose
 import cx.lpm.mobile.core.data.tips.firstOpen
+import cx.lpm.mobile.core.model.AgentTabFacts
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitSnapshot
@@ -22,6 +23,7 @@ import cx.lpm.mobile.core.model.isUp
 import cx.lpm.mobile.core.model.liveServiceNames
 import cx.lpm.mobile.core.model.projectAgentRows
 import cx.lpm.mobile.core.model.restartingServices
+import cx.lpm.mobile.core.model.withTabFacts
 import java.time.Instant
 
 /** One terminal tab and what the agent in it reports (null for a plain shell). */
@@ -69,6 +71,8 @@ data class ProjectDetailUiState(
     val gitLoading: Boolean = false,
     /** How the branch stands on CI, from a Mac that answers `gitChecks`. */
     val checks: GitChecks? = null,
+    /** All pushed, with commits the main branch lacks, and no pull request made for it. */
+    val readyForPr: Boolean = false,
     /** What reviewers wrote on the branch's pull request, once there's something. */
     val review: PrDiscussion? = null,
     /** The repository's open issues, where the Mac can start an agent on one. */
@@ -150,6 +154,7 @@ data class DetailInputs(
     val git: GitSnapshot? = null,
     val gitLoading: Boolean = false,
     val checks: GitChecks? = null,
+    val readyForPr: Boolean = false,
     val discussion: PrDiscussion? = null,
     val issues: List<RepoIssue>? = null,
     val waiting: List<WaitingPr>? = null,
@@ -163,6 +168,8 @@ data class DetailInputs(
     val canContinueInAgent: Boolean = false,
     val pendingClose: PendingTabClose? = null,
     val now: Long = 0,
+    /** What the tabs say of the agents on them. */
+    val tabFacts: AgentTabFacts = AgentTabFacts.None,
     /** The ids of the tips closed on this phone. */
     val closedTips: Set<String> = emptySet()
 )
@@ -193,7 +200,10 @@ fun ProjectsState.detail(
             canContinueInAgent = inputs.canContinueInAgent,
             pendingClose = inputs.pendingClose
         )
-    val agents = agentRowsByTerminal(projectAgentRows(project, inputs.now, emptyMap()))
+    val agents = agentRowsByTerminal(
+        projectAgentRows(project, inputs.now, emptyMap())
+            .withTabFacts(project.scheduledPanes, inputs.tabFacts)
+    )
     // One that ended keeps its place among the started services until restarted or stopped.
     val running = project.liveServiceNames
     val ended = project.endedServices
@@ -208,6 +218,7 @@ fun ProjectsState.detail(
         git = inputs.git,
         gitLoading = inputs.gitLoading,
         checks = inputs.checks,
+        readyForPr = inputs.readyForPr,
         review = inputs.discussion?.takeIf { d ->
             d.number == inputs.checks?.pr?.number && d.comments.isNotEmpty()
         },

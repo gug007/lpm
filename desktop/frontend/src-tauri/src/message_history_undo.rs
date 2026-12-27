@@ -22,6 +22,9 @@ pub struct KeptMessage {
     pub row: HistoryRow,
     #[serde(default)]
     pub original_project: String,
+    /// The other sends of the same prompt, deleted with it.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub others: Vec<KeptMessage>,
 }
 
 pub(crate) fn read(conn: &Connection, id: &str) -> Result<Option<KeptMessage>, String> {
@@ -32,6 +35,7 @@ pub(crate) fn read(conn: &Connection, id: &str) -> Result<Option<KeptMessage>, S
             Ok(KeptMessage {
                 row: read_row(r)?,
                 original_project: r.get("original_project")?,
+                others: Vec::new(),
             })
         },
     )
@@ -47,18 +51,25 @@ pub(crate) fn take(conn: &Connection, id: &str) -> Result<Option<KeptMessage>, S
     Ok(kept)
 }
 
-/// Puts a message back as it was, in its old place in the list. It goes over the
-/// draft it was saved as since, never over one that was sent, and out of a
-/// folder deleted in the meantime.
+/// Puts a message back as it was, in its old place in the list, with every other
+/// send of it. It goes over the draft it was saved as since, never over one that
+/// was sent, and out of a folder deleted in the meantime.
 pub(crate) fn put_back(conn: &Connection, kept: &KeptMessage) -> Result<(), String> {
-    let row = &kept.row;
     let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
-    tx.execute(
+    for message in std::iter::once(kept).chain(&kept.others) {
+        put_back_one(&tx, message)?;
+    }
+    tx.commit().map_err(|e| e.to_string())
+}
+
+fn put_back_one(conn: &Connection, kept: &KeptMessage) -> Result<(), String> {
+    let row = &kept.row;
+    conn.execute(
         "DELETE FROM message_history WHERE id = ?1 AND is_draft = 1",
         params![row.id],
     )
     .map_err(|e| e.to_string())?;
-    tx.execute(
+    conn.execute(
         "INSERT OR IGNORE INTO message_history \
          (seq, id, text, project_name, terminal_id, terminal_label, at, favorite, images, is_draft, \
           original_project, folder_id) \
@@ -79,8 +90,8 @@ pub(crate) fn put_back(conn: &Connection, kept: &KeptMessage) -> Result<(), Stri
             row.folder_id,
         ],
     )
-    .map_err(|e| e.to_string())?;
-    tx.commit().map_err(|e| e.to_string())
+    .map(drop)
+    .map_err(|e| e.to_string())
 }
 
 /// What a paired computer answered on taking out its message `id`: the row under

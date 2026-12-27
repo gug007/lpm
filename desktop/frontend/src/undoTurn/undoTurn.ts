@@ -13,9 +13,23 @@ export interface TurnCheckpoint {
   files?: number;
 }
 
+/** A file an undo puts back, with what the agent did to it (agent_checkpoint_changed.rs). */
+export interface UndoFile {
+  path: string;
+  added: number;
+  removed: number;
+  /** It wasn't there before: undoing deletes it. */
+  created?: true;
+  /** The agent deleted it: undoing brings it back. */
+  deleted?: true;
+}
+
 /** What undoing a turn would do. */
 export interface UndoPlan {
+  /** Files it changes. */
   files: number;
+  /** The first of them; none from a computer on an older lpm. */
+  list?: UndoFile[];
   /** Its changes can be taken back alone; otherwise only every file going back to before the turn can. */
   applies: boolean;
   /** Turns since that changed files too. */
@@ -45,6 +59,8 @@ export interface UndoTarget {
   terminalId: string;
   checkpoint: string;
   prompt?: string;
+  /** The one file to undo, as the chat names it, its name and it from the project's folder. */
+  file?: { path: string; name: string; from: string };
 }
 
 const QUOTED = 60;
@@ -66,18 +82,37 @@ export const WAIT_FOR_AGENT = "Wait for the agent to finish";
 /** A turn in the list to pick from: what it changed. */
 export const turnLabel = ({ files }: TurnCheckpoint) => (files === undefined ? "Still working" : plural(files, "file"));
 
-export const undoTitle = (plan: UndoPlan) => (plan.applies ? "Undo this turn?" : "Rewind files to before this turn?");
+/** Where in the turn an undo is: all of it, or one file. */
+type Undoing = Pick<UndoTarget, "prompt" | "file">;
 
-export const undoConfirm = (plan: UndoPlan) => (plan.applies ? "Undo turn" : "Rewind files");
+export function undoTitle(plan: UndoPlan, { file }: Undoing = {}): string {
+  if (file) return "Undo this file?";
+  return plan.applies ? "Undo this turn?" : "Rewind files to before this turn?";
+}
+
+export function undoConfirm(plan: UndoPlan, { file }: Undoing = {}): string {
+  if (file) return "Undo file";
+  return plan.applies ? "Undo turn" : "Rewind files";
+}
 
 const before = (prompt?: string) => (prompt ? `before “${prompt}”` : "before this turn");
 
+const KEPT = "lpm keeps a copy, so you can bring it back.";
+
 /** What the dialog says, a sentence or two to a line. */
-export function undoText(plan: UndoPlan, prompt?: string): string[] {
+export function undoText(plan: UndoPlan, { prompt, file }: Undoing = {}): string[] {
+  if (file) {
+    return [
+      plan.list?.[0]?.created
+        ? `${file.name} wasn't there ${before(prompt)}, so it's deleted. ${KEPT}`
+        : `${file.name} goes back to how it was ${before(prompt)}. The turn's other files stay as they are. ${KEPT}`,
+    ];
+  }
+  const go = plan.files === 1 ? "1 file goes back to how it was" : `${plural(plan.files, "file")} go back to how they were`;
   const lines = plan.applies
-    ? [`Files go back to how they were ${before(prompt)}. lpm keeps a copy, so you can bring it back.`]
+    ? [`${go} ${before(prompt)}. ${KEPT}`]
     : [
-        `Files this turn changed were changed again since, so it can't be undone alone. Every file goes back to how it was ${before(prompt)}. lpm keeps a copy, so you can bring it back.`,
+        `Files this turn changed were changed again since, so it can't be undone alone. Every file goes back to how it was ${before(prompt)}. ${KEPT}`,
       ];
   if (!plan.applies && plan.later > 0) {
     lines.push(
@@ -93,10 +128,19 @@ export function undoText(plan: UndoPlan, prompt?: string): string[] {
   return lines;
 }
 
-export const undoneLabel = (plan: UndoPlan) => (plan.applies ? "Turn undone" : "Files rewound");
+export function undoingLabel(plan: UndoPlan, { file }: Undoing): string {
+  if (file) return `Undoing ${file.name}…`;
+  return plan.applies ? "Undoing the turn…" : "Rewinding files…";
+}
+
+export function undoneLabel(plan: UndoPlan, { file }: Undoing): string {
+  if (file) return `${file.name} undone`;
+  return plan.applies ? "Turn undone" : "Files rewound";
+}
 
 /** For the composer, so an agent that remembers the turn knows its changes are gone. */
-export const tellAgentText = (prompt: string) => `I undid the changes from the turn starting “${prompt}”.`;
+export const tellAgentText = (prompt: string, file?: string) =>
+  `I undid the changes${file ? ` to ${file}` : ""} from the turn starting “${prompt}”.`;
 
 export function messageOf(error: unknown): string {
   if (typeof error === "string") return error;

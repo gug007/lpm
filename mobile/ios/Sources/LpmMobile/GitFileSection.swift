@@ -32,6 +32,7 @@ struct GitFileSection: View {
 
     @State private var expanded = false
     @AppStorage("gitReview.wrap") private var wrap = true
+    @AppStorage(DiffWhitespace.hiddenKey) private var hidesWhitespace = false
     private let softCap = 600
 
     private var key: String { model.git.diffKey(project, file.path) }
@@ -39,6 +40,9 @@ struct GitFileSection: View {
     private var loading: Bool { model.git.diffLoading.contains(key) }
     private var error: String? { model.git.diffError[key] }
     private var parsed: ParsedDiff? { model.git.parsedDiff(project, path: file.path) }
+    private var shown: ParsedDiff? {
+        model.git.shownDiff(project, path: file.path, hidesWhitespace: hidesWhitespace)
+    }
     private var viewed: Bool { model.git.isViewed(project, path: file.path) }
     private var comments: [ReviewComment] { model.reviewComments.comments(project, path: file.path) }
     private var promptDiff: String {
@@ -217,6 +221,7 @@ struct GitFileSection: View {
         } label: {
             Label("Copy Path", systemImage: "doc.on.doc")
         }
+        HideWhitespaceToggle()
         if let onDiscard {
             Divider()
             Button(role: .destructive, action: onDiscard) {
@@ -235,7 +240,9 @@ struct GitFileSection: View {
                 stateRow { BinaryFileRow(picture: picture) }
             } else if result.diff.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 stateRow { InlineNote(icon: "doc.plaintext", text: "No changes to show") }
-            } else if let parsed {
+            } else if let shown, shown.blocks.isEmpty, parsed?.blocks.isEmpty == false {
+                stateRow { InlineNote(icon: "doc.plaintext", text: DiffWhitespace.onlyWhitespace) }
+            } else if let parsed = shown {
                 let blocks = shownBlocks(parsed)
                 let comments = comments
                 let loose = loose(comments, parsed, in: blocks)
@@ -320,8 +327,9 @@ struct GitFileSection: View {
         HunkSeparator(gap: gap, context: context, indent: indent, step: gap.flatMap(step)) {
             guard let gap else { return }
             // The lines put back don't push the file's last changes past the cap.
-            if let parsed, shownBlocks(parsed).count == parsed.blocks.count { expanded = true }
-            model.git.openGap(gap, project, path: file.path)
+            guard let shown else { return }
+            if shownBlocks(shown).count == shown.blocks.count { expanded = true }
+            model.git.openGap(gap, project, path: file.path, in: shown)
         }
         .modifier(FirstRowTracker(path: first ? file.path : nil, pins: pins))
         .listRowInsets(EdgeInsets())

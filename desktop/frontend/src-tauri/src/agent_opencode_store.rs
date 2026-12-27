@@ -280,14 +280,17 @@ impl Store<'_> {
 
     /// Hands `each` every prompt and answer as written, oldest first, until it
     /// answers false.
-    pub(crate) fn each_said(&self, mut each: impl FnMut(&[u8]) -> bool) -> rusqlite::Result<()> {
+    pub(crate) fn each_said(
+        &self,
+        mut each: impl FnMut(&str, &[u8]) -> bool,
+    ) -> rusqlite::Result<()> {
         let mut statement = self.connection.prepare(
-            "SELECT data FROM session_message \
+            "SELECT id, data FROM session_message \
              WHERE session_id = ?1 AND type IN ('user', 'assistant') ORDER BY seq",
         )?;
         let mut rows = statement.query([self.id])?;
         while let Some(row) = rows.next()? {
-            if !each(row.get_ref(0)?.as_bytes()?) {
+            if !each(row.get_ref(0)?.as_str()?, row.get_ref(1)?.as_bytes()?) {
                 break;
             }
         }

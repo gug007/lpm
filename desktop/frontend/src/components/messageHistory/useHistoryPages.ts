@@ -7,6 +7,7 @@ import {
   type HistoryCursor,
   type HistoryFilter,
 } from "../../store/messageHistory";
+import { foldRepeats } from "./historyRepeats";
 
 export function useHistoryPages(filter: HistoryFilter, enabled: boolean) {
   const query = useInfiniteQuery({
@@ -22,6 +23,6 @@ export function useHistoryPages(filter: HistoryFilter, enabled: boolean) {
     // Collect abandoned search/scope permutations quickly instead of the 5-min default.
     gcTime: 60_000,
   });
-  const items = useMemo(() => query.data?.pages.flat() ?? [], [query.data]);
+  const items = useMemo(() => foldRepeats(query.data?.pages.flat() ?? []), [query.data]);
   return { query, items };
 }

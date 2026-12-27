@@ -73,6 +73,7 @@ class ComposerTrayTest {
                         onDismissRestore = { events += "dismiss-restore" },
                         onDismissSlowLink = { events += "dismiss-slow" },
                         onDismissAskProblem = { events += "dismiss-ask" },
+                        onDismissStayed = { events += "dismiss-stayed" },
                         onForgetClosed = { events += "forget-closed" },
                         onReopenClosed = { events += "reopen-closed" },
                         onOpenDrafts = { events += "drafts" },

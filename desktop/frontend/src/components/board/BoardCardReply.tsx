@@ -24,5 +24,5 @@ export function BoardCardReply({ terminalId, agentName, onOpen }: BoardCardReply
     return <BoardCardWaiting waiting={null} onReply={reply} onOpen={onOpen} />;
   }
   if (dialog) return <BoardCardAsk terminalId={terminalId} dialog={dialog} onOpen={onOpen} />;
-  return <MiniViewReply terminalId={terminalId} agentName={agentName} dialog={null} waiting />;
+  return <MiniViewReply terminalId={terminalId} agentName={agentName} />;
 }

@@ -1,4 +1,4 @@
-import { AlarmClock, BookOpen, ListChecks, ListEnd } from "lucide-react";
+import { AlarmClock, BookOpen, GitFork, ListChecks, ListEnd } from "lucide-react";
 import { enterHint } from "../shortcutHints";
 import { DuplicatesMenuItem } from "./DuplicatesMenuItem";
 import { ForwardIcon, SquarePenIcon } from "./icons";
@@ -7,7 +7,7 @@ import type { SendSplitButtonProps } from "./SendSplitButton";
 
 type SendMenuItemsProps = Pick<
   SendSplitButtonProps,
-  "onSaveDraft" | "onSendInPlace" | "saveTodo" | "sendWhenDone" | "onSendLater" | "onSendElsewhere" | "onRunInDuplicates"
+  "onSaveDraft" | "onSendInPlace" | "saveTodo" | "sendWhenDone" | "onSendLater" | "onSendElsewhere" | "onSendInFork" | "onRunInDuplicates"
 > & {
   dupes: number;
   onDupes: (count: number) => void;
@@ -15,7 +15,7 @@ type SendMenuItemsProps = Pick<
 };
 
 // The other ways to send a prompt: without scrolling the chat, when the agent
-// is done or later, as a draft or a to-do, to another tab, or in several
+// is done or later, as a draft or a to-do, to another tab or a fork, or in several
 // duplicates at once.
 export function SendMenuItems({
   onSaveDraft,
@@ -24,6 +24,7 @@ export function SendMenuItems({
   sendWhenDone,
   onSendLater,
   onSendElsewhere,
+  onSendInFork,
   onRunInDuplicates,
   dupes,
   onDupes,
@@ -83,6 +84,14 @@ export function SendMenuItems({
           description="Pick a tab in this or another open project"
           icon={<ForwardIcon size={13} />}
           onClick={pick(onSendElsewhere)}
+        />
+      )}
+      {onSendInFork && (
+        <ContextMenuItem
+          label="Send in a fork"
+          description="Ask in a copy of this conversation"
+          icon={<GitFork size={13} strokeWidth={1.5} />}
+          onClick={pick(onSendInFork)}
         />
       )}
       {onRunInDuplicates && (

@@ -46,7 +46,7 @@ fn resolve(root: Option<&str>, raw: &str) -> Result<PathBuf, String> {
 /// Terminals on Windows run Git Bash, which prints `C:\Users\…` as
 /// `/c/Users/…`; that is the form a path tapped there arrives in.
 #[cfg(any(windows, test))]
-fn msys_to_windows(raw: &str) -> Option<String> {
+pub(crate) fn msys_to_windows(raw: &str) -> Option<String> {
     let rest = raw.strip_prefix('/')?;
     let mut chars = rest.chars();
     let drive = chars.next().filter(char::is_ascii_alphabetic)?;

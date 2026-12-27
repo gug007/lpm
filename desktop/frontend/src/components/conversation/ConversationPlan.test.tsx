@@ -42,6 +42,46 @@ describe("ConversationPlan", () => {
     expect([...container.querySelectorAll("li")].map((li) => li.textContent)).toEqual(["Step 1", "Step 2"]);
   });
 
+  it("cuts a long list under the live turn to what's done, the current item, the next two and how many are left", () => {
+    const plan = (id: string, done: number) =>
+      list(...Array.from({ length: 12 }, (_, i): Todo["state"] => (i < done ? "done" : i === done ? "active" : "pending")));
+    const kept = new KeptFolds();
+    const draw = (id: string, done: number, turn = "p1") =>
+      act(() =>
+        root.render(
+          <ConversationKeptContext.Provider value={kept}>
+            <ConversationPlan id={id} todos={plan(id, done)} turn={turn} />
+          </ConversationKeptContext.Provider>,
+        ),
+      );
+    const items = () => [...container.querySelectorAll("li")].map((li) => li.textContent);
+    draw("a", 6);
+    expect(container.textContent).toContain("6 of 12 done");
+    expect(container.querySelector("p")?.textContent).toBe("6 done");
+    expect(items()).toEqual(["Step 7", "Step 8", "Step 9"]);
+    expect(toggle()?.textContent).toBe("3 more after these · Show all 12");
+
+    act(() => toggle()?.click());
+    expect(items()).toHaveLength(12);
+    draw("b", 7);
+    expect(items()).toHaveLength(12);
+    expect(toggle()?.textContent).toBe("Show less");
+    draw("c", 0, "p2");
+    expect(container.querySelector("p")).toBeNull();
+    expect(items()).toEqual(["Step 1", "Step 2", "Step 3"]);
+    draw("d", 10, "p2");
+    expect(items()).toEqual(["Step 11", "Step 12"]);
+    expect(toggle()?.textContent).toBe("Show all 12");
+  });
+
+  it("shows six items whole, and a long list left behind by a turn that ended", () => {
+    act(() => root.render(<ConversationPlan id="d" turn="p1" todos={list("done", "active", "pending", "pending", "pending", "pending")} />));
+    expect(container.querySelectorAll("li")).toHaveLength(6);
+    expect(toggle()).toBeNull();
+    act(() => root.render(<ConversationPlan id="d" todos={list("done", "active", "pending", "pending", "pending", "pending", "pending")} />));
+    expect(container.querySelectorAll("li")).toHaveLength(7);
+  });
+
   it("keeps it open by its entry, so the finished turn's row opens as the pinned list was", () => {
     const kept = new KeptFolds();
     const draw = (id: string) => (

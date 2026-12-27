@@ -31,12 +31,14 @@ import cx.lpm.mobile.feature.terminal.R
 
 /**
  * How a call went, told by its shape as well as its colour, as on the desktop: a spinner
- * while it runs, then a check, a cross, a turning arrow for a failure a later run of the
- * same step put right, or a dash for one its agent stopped before it came back. On a plain
- * line only what's running or failed has a colour.
+ * while it runs, an amber dot while it waits on the reader's yes, then a check, a cross, a
+ * turning arrow for a failure a later run of the same step put right, or a dash for one its
+ * agent stopped before it came back. On a plain line only what's running, waiting or failed
+ * has a colour.
  */
 internal enum class MarkTone(@StringRes val word: Int, @DrawableRes val icon: Int?) {
     Running(R.string.conversation_mark_running, null),
+    Waiting(R.string.conversation_mark_waiting, null),
     Done(R.string.conversation_mark_done, DesignR.drawable.ic_check),
     Failed(R.string.conversation_mark_failed, DesignR.drawable.ic_close),
     Retried(R.string.conversation_mark_retried, DesignR.drawable.ic_replay),
@@ -61,7 +63,9 @@ internal fun ConversationMark(tone: MarkTone, plain: Boolean = LocalStepLines.cu
     val colors = LpmTheme.colors
     Box(Modifier.size(12.dp), contentAlignment = Alignment.Center) {
         val icon = tone.icon
-        if (icon == null) {
+        if (tone == MarkTone.Waiting) {
+            ConversationAskDot(Modifier.requiredSize(13.dp))
+        } else if (icon == null) {
             ConversationSpinner(colors.blue)
         } else {
             Icon(

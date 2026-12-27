@@ -16,10 +16,20 @@ enum GitNextStep: Equatable {
     /// that has none. `known` is whether the Mac has said how the branch stands on CI.
     static func afterPush(checks: GitChecks?, known: Bool, snapshot: GitSnapshot?) -> GitNextStep? {
         if checks?.verdict != nil, checks?.pr != nil { return .checks }
-        if known, checks?.pr == nil, let snapshot, snapshot.ghCli, !snapshot.detached,
-           !snapshot.defaultBranch.isEmpty, snapshot.branch != snapshot.defaultBranch {
-            return .createPr
-        }
+        if known, checks?.pr == nil, let snapshot, snapshot.takesPullRequest { return .createPr }
         return checks?.verdict == nil ? nil : .checks
+    }
+
+    /// The branch is ready for a pull request: all of it pushed, with commits the main
+    /// branch lacks, and none made for it yet.
+    static func readyForPr(checks: GitChecks?, known: Bool, snapshot: GitSnapshot) -> Bool {
+        known && checks?.pr == nil && snapshot.takesPullRequest && snapshot.hasUpstream && snapshot.ahead == 0
+            && snapshot.ownCommits ?? 0 > 0 && snapshot.merge?.open != true
+    }
+}
+
+private extension GitSnapshot {
+    var takesPullRequest: Bool {
+        ghCli && !detached && !defaultBranch.isEmpty && branch != defaultBranch
     }
 }

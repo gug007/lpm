@@ -187,6 +187,31 @@ class ConversationCardsTest {
     }
 
     @Test
+    fun `a long plan keeps to what the agent's on until all of it is asked for`() {
+        val todos = (1..12).map {
+            ConversationTodo(
+                "Step $it",
+                when {
+                    it < 6 -> ConversationTodo.State.Done
+                    it == 6 -> ConversationTodo.State.Active
+                    else -> ConversationTodo.State.Pending
+                }
+            )
+        }
+        show(items(ConversationItem("p", Kind.Prompt("Go", 0))).copy(plan = todos))
+        compose.onNodeWithText("5 done").assertExists()
+        compose.onNodeWithContentDescription("Step 6").assertExists()
+        compose.onNodeWithContentDescription("Step 8").assertExists()
+        compose.onNodeWithContentDescription("Step 9").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Step 5").assertDoesNotExist()
+        compose.onNodeWithText("4 more after these · Show All 12").performClick()
+        compose.onNodeWithContentDescription("Step 12").assertExists()
+        compose.onNodeWithText("5 done").assertDoesNotExist()
+        compose.onNodeWithText("Show Less").performClick()
+        compose.onNodeWithContentDescription("Step 12").assertDoesNotExist()
+    }
+
+    @Test
     fun `the plan the agent works from is pinned under the list`() {
         val todos = listOf(
             ConversationTodo("Read the tests", ConversationTodo.State.Done),

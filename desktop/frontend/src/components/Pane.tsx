@@ -14,8 +14,10 @@ import { EMPTY_TALLY, tallyLines, type SeverityTally } from "./terminal/logSever
 import { useServiceLogs } from "../store/serviceLogs";
 import { hearStorageFull, useTerminalStorageFull } from "../store/terminalStorageFull";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
+import { HoveredLink, OUTSIDE_ONLY, type OutputLink, type PageOpeners } from "./terminal/terminalLinks";
 import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
 import { useTerminalFont } from "../hooks/useTerminalFont";
+import { HistoryAddon } from "../terminalHistory";
 import { ChevronRightIcon } from "./icons";
 import { ConsoleContextMenu } from "./terminal/ConsoleContextMenu";
 import {
@@ -26,6 +28,7 @@ import {
   type FindOptions,
   type FindOutcome,
   type FindResults,
+  type FindTarget,
 } from "./terminal/terminalFind";
 import "@xterm/xterm/css/xterm.css";
 
@@ -49,6 +52,7 @@ interface PaneSession {
   cwd: string;
   // The SSH project the service is in, by its folder on the host.
   sshRoot: string;
+  hoveredLink: HoveredLink;
   pathLinkDisposable: IDisposable | null;
   onScrollState?: (atBottom: boolean) => void;
   // Run after the pane is cleared so a live filter overlay refreshes too.
@@ -71,6 +75,7 @@ function createPaneSession(opts: {
   const host = document.createElement("div");
   host.className = "absolute inset-0 overflow-hidden";
 
+  const hoveredLink = new HoveredLink();
   const term = new Terminal({
     fontSize: opts.fontSize,
     fontFamily: opts.fontFamily,
@@ -80,19 +85,19 @@ function createPaneSession(opts: {
     convertEol: true,
     // The newest line is the cursor's own: a log writes no line break after it.
     reflowCursorLine: true,
-    scrollback: 10000,
     theme: opts.theme,
-    linkHandler: { activate: openTerminalLink },
+    linkHandler: hoveredLink.marked,
   });
 
   const fit = new FitAddon();
   term.loadAddon(fit);
+  term.loadAddon(new HistoryAddon());
 
   let search: SearchAddon | null = null;
   try { search = new SearchAddon(); term.loadAddon(search); } catch {}
   let serialize: SerializeAddon | null = null;
   try { serialize = new SerializeAddon(); term.loadAddon(serialize); } catch {}
-  try { term.loadAddon(new WebLinksAddon(openTerminalLink)); } catch {}
+  try { term.loadAddon(new WebLinksAddon(openTerminalLink, hoveredLink.web)); } catch {}
   try { const u = new Unicode11Addon(); term.loadAddon(u); term.unicode.activeVersion = "11"; } catch {}
 
   term.open(host);
@@ -108,6 +113,7 @@ function createPaneSession(opts: {
     stickToBottom: true,
     cwd: opts.cwd,
     sshRoot: "",
+    hoveredLink,
     pathLinkDisposable: null,
     tally: EMPTY_TALLY,
   };
@@ -116,10 +122,11 @@ function createPaneSession(opts: {
     session.pathLinkDisposable = registerPathLinkProvider(term, {
       getCwd: () => session.cwd,
       getSshRoot: () => session.sshRoot,
+      ...hoveredLink.path,
     });
   } catch {}
 
-  installLinkHoverRefresh(term, host);
+  installLinkHoverRefresh(term, host, () => hoveredLink.current !== null);
 
   term.onScroll(() => {
     const buf = term.buffer.active;
@@ -193,6 +200,7 @@ export interface PaneHandle {
   watchFind: (onResults: (results: FindResults) => void) => () => void;
   clearSearch: () => void;
   setFilter: (query: string | null, onCount?: (count: number) => void) => void;
+  findTarget: () => FindTarget | null;
   scrollToBottom: () => void;
   focus: () => void;
 }
@@ -215,10 +223,12 @@ interface PaneProps {
   sessionKey?: string;
   cwd?: string;
   sshRoot?: string;
+  // Where the web addresses in its output can open.
+  pages?: PageOpeners;
   ref?: Ref<PaneHandle>;
 }
 
-export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, labelActions, output, visible = true, fontSize = 12, onScrollStateChange, themeOverride, sessionKey, cwd = "", sshRoot = "", ref }: PaneProps) {
+export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, labelActions, output, visible = true, fontSize = 12, onScrollStateChange, themeOverride, sessionKey, cwd = "", sshRoot = "", pages = OUTSIDE_ONLY, ref }: PaneProps) {
     const containerRef = useRef<HTMLDivElement>(null);
     const sessionRef = useRef<PaneSession | null>(null);
     const filterRef = useRef<FilterMirror | null>(null);
@@ -233,7 +243,7 @@ export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, l
     lineHeightRef.current = lineHeight;
     scrollCallbackRef.current = onScrollStateChange;
     themeOverrideRef.current = themeOverride;
-    const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+    const [menu, setMenu] = useState<{ x: number; y: number; link: OutputLink | null } | null>(null);
     const severityFilter = useServiceLogs((s) => (sessionKey ? s.filter[sessionKey] : undefined));
     const foldRepeats = useServiceLogs((s) => (sessionKey ? Boolean(s.fold[sessionKey]) : false));
     const visibleRef = useRef(visible);
@@ -287,6 +297,7 @@ export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, l
         const severity = !query && sessionKey ? logs.filter[sessionKey] : undefined;
         applyFilter(query || (severity ? { severity } : null), onCount);
       },
+      findTarget: () => sessionRef.current,
       scrollToBottom() {
         const session = sessionRef.current;
         if (!session) return;
@@ -560,7 +571,7 @@ export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, l
           onContextMenu={(e) => {
             if (!sessionRef.current) return;
             e.preventDefault();
-            setMenu({ x: e.clientX, y: e.clientY });
+            setMenu({ x: e.clientX, y: e.clientY, link: sessionRef.current.hoveredLink.current });
           }}
           className="relative min-h-0 min-w-0 flex-1"
         />
@@ -576,6 +587,14 @@ export function Pane({ label, labelLead, labelHint, labelDetail, onLabelClick, l
               const s = sessionRef.current;
               if (s) clearPaneSession(s);
             }}
+            link={
+              menu.link && {
+                link: menu.link,
+                cwd: sessionRef.current.cwd,
+                sshRoot: sessionRef.current.sshRoot,
+                pages,
+              }
+            }
             onClose={() => setMenu(null)}
           />
         )}

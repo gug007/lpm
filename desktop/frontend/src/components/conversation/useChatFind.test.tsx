@@ -9,7 +9,8 @@ vi.mock("../../platform", async (original) => ({
 }));
 vi.mock("../ui/blockingDialog", () => ({ blockingDialogOpen: () => false }));
 const found = vi.hoisted(() => ({ ranges: [] as Range[] }));
-vi.mock("../../conversation/findHighlights", () => ({ matchRanges: () => found.ranges, setFindHighlights: () => {} }));
+vi.mock("../../conversation/findHighlights", () => ({ setFindHighlights: () => {} }));
+vi.mock("../../conversation/findMatches", () => ({ matchRanges: () => found.ranges, findNeedle: (query: string) => query }));
 
 import type { ConversationRowsPlace } from "./ConversationRows";
 import { useChatFind } from "./useChatFind";

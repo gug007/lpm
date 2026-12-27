@@ -34,7 +34,7 @@ vi.mock("../../terminals", () => ({
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { forkedSessionOf } from "../../forkSession";
 import { toast } from "../../notifications/toast";
-import { collectTerminals, makePaneLeaf, makeTerminal } from "../../paneTree";
+import { collectTerminals, makePaneLeaf, makeTerminal, type PaneLeaf } from "../../paneTree";
 import { tabAgent } from "../../tabAgent";
 import { loadComposerDraft } from "../../store/composerDrafts";
 import { useTabCreation } from "./useTabCreation";
@@ -141,7 +141,54 @@ describe("useTabCreation", () => {
     expect(forkedSessionOf(tab("pty-2").startCmd)).toBe("src");
     expect(forkedSessionOf(tab("pty-3").startCmd)).toBe("src");
     expect(forkedSessionOf(tab("pty-4").startCmd)).toBe(ids[0]);
-    expect(scheduleCmdInject).toHaveBeenCalledWith("pty-4", tab("pty-4").startCmd);
+    expect(scheduleCmdInject).toHaveBeenCalledWith("pty-4", tab("pty-4").startCmd, undefined);
+  });
+
+  it("asks a fork its first prompt as it starts, images after it has", async () => {
+    bridge.StartTerminal.mockResolvedValueOnce("pty-2").mockResolvedValueOnce("pty-3").mockRejectedValueOnce("no pty");
+    const original = makeTerminal("pty-1", "Claude", { resumeCmd: "claude --resume src" });
+    act(() => core.applyTree(makePaneLeaf("p1", [original]), "p1"));
+    const ask = (prompt: string | string[]) =>
+      act(() => tabs.forkTerminal("p1", "pty-1", undefined, undefined, prompt));
+
+    expect(await ask("Why one component?")).toMatchObject({ id: "pty-2", historyKey: expect.any(String) });
+    expect(scheduleCmdInject.mock.lastCall).toEqual([
+      "pty-2",
+      expect.stringMatching(/^claude --resume src --fork-session --session-id \S+ Why one component\?$/),
+      undefined,
+    ]);
+    const fork = collectTerminals(core.tree!).find((t) => t.id === "pty-2")!;
+    expect(fork.startCmd).not.toContain("Why one component");
+
+    await ask(["Match ", " '/a.png' "]);
+    expect(scheduleCmdInject.mock.lastCall).toEqual([
+      "pty-3",
+      expect.stringMatching(/--fork-session --session-id \S+$/),
+      ["Match ", " '/a.png' "],
+    ]);
+    expect(await ask("again")).toBeNull();
+  });
+
+  it("opens a fork beside its original and new terminals at the end", async () => {
+    act(() =>
+      core.applyTree(
+        makePaneLeaf("p1", [
+          makeTerminal("pty-1", "Claude", { historyKey: "k1", actionName: "claude", resumeCmd: "claude --resume src" }),
+          makeTerminal("pty-9", "Terminal 1"),
+        ]),
+        "p1",
+      ),
+    );
+    bridge.CopyClaudeSessionForFork.mockResolvedValue(undefined);
+    for (const id of ["pty-2", "pty-3"]) bridge.StartTerminalForRestore.mockResolvedValueOnce(id);
+    bridge.StartTerminal.mockResolvedValueOnce("pty-4");
+
+    await act(() => tabs.forkTerminal("p1", "pty-1"));
+    expect((core.tree as PaneLeaf).activeTabIdx).toBe(1);
+    await act(() => tabs.forkTerminal("p1", "pty-1"));
+    await act(() => tabs.createTerminal());
+
+    expect(tabStrip().map(([id]) => id)).toEqual(["pty-1", "pty-2", "pty-3", "pty-9", "pty-4"]);
   });
 
   describe("a fork from one message", () => {

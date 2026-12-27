@@ -8,11 +8,15 @@ import cx.lpm.mobile.core.data.envsecrets.EnvSecretStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.PortClaim
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.ServiceRemoval
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.StaleService
+import cx.lpm.mobile.core.model.portClaim
 import cx.lpm.mobile.core.model.removalOf
+import cx.lpm.mobile.core.model.staleAfterSaving
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -28,6 +32,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonObject
 
 data class ServiceEditorUiState(
     val editing: Boolean = false,
@@ -41,6 +46,8 @@ data class ServiceEditorUiState(
      * the config writes (and the field holds).
      */
     val runsOn: Int? = null,
+    /** Who else has the typed port. */
+    val portClaim: PortClaim? = null,
     /** Whether it starts again when it crashes now; null where the Mac can't do that. */
     val restartsNow: Boolean? = null,
     val loading: Boolean = false,
@@ -49,8 +56,10 @@ data class ServiceEditorUiState(
     val bodyError: String? = null,
     /** What deleting it does. */
     val removal: ServiceRemoval = ServiceRemoval(""),
-    /** The Mac wrote it: the sheet goes. */
-    val done: Boolean = false
+    /** The Mac wrote it: the sheet goes, once [stale] has been said. */
+    val done: Boolean = false,
+    /** What the save leaves running as it was. */
+    val stale: StaleService? = null
 ) {
     val canSave: Boolean
         get() = draft.validationError(otherServices) == null && !loading && !saving
@@ -79,6 +88,7 @@ class ServiceEditorViewModel @AssistedInject constructor(
 
     // The done-token at the last Save/Delete; a higher one means that write landed.
     private var pendingToken: Int? = null
+    private var stale: StaleService? = null
 
     val uiState: StateFlow<ServiceEditorUiState> = combine(
         draft,
@@ -88,19 +98,29 @@ class ServiceEditorViewModel @AssistedInject constructor(
     ) { d, opened, c, p ->
         val all = p?.project(project)?.allServices.orEmpty()
         val services = all.map { it.name }
+        val others = services.filter { it != savedOver(p?.project(project)) }
         ServiceEditorUiState(
             editing = editingKey != null,
             draft = d,
             unsaved = opened != null && d != opened,
-            otherServices = services.filter { it != savedOver(p?.project(project)) },
+            otherServices = others,
             runsOn = all.firstOrNull { it.name == editingKey && it.configPort != null }?.port,
+            portClaim = d.portNumber?.let { port ->
+                p?.project(project)?.portClaim(
+                    port = port,
+                    savedPort = opened?.portNumber ?: 0,
+                    others = all.filter { it.name in others },
+                    projects = p.projects
+                )
+            },
             restartsNow = restartsNow(all),
             loading = opened == null && c.serviceBodyError == null,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
             bodyError = c.serviceBodyError,
             removal = editingKey?.let { removal(p?.project(project), it) } ?: ServiceRemoval(""),
-            done = pendingToken?.let { c.mutationDoneToken > it } == true
+            done = pendingToken?.let { c.mutationDoneToken > it } == true,
+            stale = stale
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ServiceEditorUiState())
 
@@ -162,17 +182,39 @@ class ServiceEditorViewModel @AssistedInject constructor(
         val store = config ?: return
         if (!state.canSave) return
         pendingToken = store.state.value.mutationDoneToken
+        val name = state.draft.name.trimmingWhitespace()
+        val payload = state.draft.payload(state.otherServices, state.restartsNow)
+        stale = staleAfter(state, name, payload)
         store.saveService(
             project = project,
-            key = state.draft.name.trimmingWhitespace(),
-            payload = state.draft.payload(state.otherServices, state.restartsNow),
+            key = name,
+            payload = payload,
             previousKey = savedOver(session?.store<ProjectsStore>()?.state?.value?.project(project))
         )
     }
 
+    private fun staleAfter(
+        state: ServiceEditorUiState,
+        name: String,
+        after: JsonObject
+    ): StaleService? {
+        val projects = session?.store<ProjectsStore>()?.takeIf { it.canRestartServices }
+        val opened = base.value
+        if (projects == null || opened == null || editingKey == null) return null
+        return projects.state.value.project(project)?.staleAfterSaving(
+            service = editingKey,
+            savedAs = name,
+            before = opened.payload(state.otherServices, state.restartsNow),
+            after = after
+        )
+    }
+
+    fun restart(service: String) = session?.store<ProjectsStore>()?.restartService(project, service)
+
     fun delete() {
         val store = config ?: return
         val key = editingKey ?: return
+        stale = null
         pendingToken = store.state.value.mutationDoneToken
         store.deleteService(project, key)
     }

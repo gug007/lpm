@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTabHistory, type TabVisit } from "../store/tabHistory";
 import { useTerminalTargets } from "../store/terminalTargets";
 import { useTerminalTitles } from "../store/terminalTitles";
-import { buildTabSwitchList, cycleIndex, firstIndex } from "../tabSwitcher";
+import { buildTabSwitchList, cycleIndex, firstIndex, type TabSwitchRow } from "../tabSwitcher";
 
 interface TabSwitcherArgs {
   projectNames: string[];
@@ -11,7 +11,7 @@ interface TabSwitcherArgs {
 
 interface TabSwitcherState {
   active: boolean;
-  list: TabVisit[];
+  list: TabSwitchRow[];
   index: number;
 }
 

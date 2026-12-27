@@ -19,6 +19,8 @@ export interface TerminalTargetInfo {
   id: string;
   label: string;
   emoji: string;
+  // The accent of the action that launched it, on its icon.
+  color?: string;
   // Stable per-terminal id a moved draft is parked under, so it survives a
   // restart that hands the tab a new pty id.
   historyKey: string;
@@ -86,6 +88,7 @@ function sameTargets(a: TerminalTargetInfo[], b: TerminalTargetInfo[]): boolean 
         t.id === b[i].id &&
         t.label === b[i].label &&
         t.emoji === b[i].emoji &&
+        t.color === b[i].color &&
         t.historyKey === b[i].historyKey &&
         t.agent === b[i].agent &&
         t.pinned === b[i].pinned &&
@@ -118,6 +121,10 @@ let deliverToPane: SubmitToTerminal = () => undefined;
 export function provideDeliverToPane(deliver: SubmitToTerminal): void {
   deliverToPane = deliver;
 }
+
+/** Types a prompt the chat already shows as sent into its agent once more. */
+export const typeAgain = (terminalId: string, input: string | string[]): boolean =>
+  deliverToPane(terminalId, input) ?? false;
 
 // True once the prompt is on its way. False means nothing was written — the tab
 // closed, its session died, or a prior send is still delivering — and the caller

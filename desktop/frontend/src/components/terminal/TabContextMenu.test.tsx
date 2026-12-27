@@ -7,12 +7,13 @@ import { TabContextMenu } from "./TabContextMenu";
 let host: HTMLDivElement;
 let root: Root;
 const onCloseTab = vi.fn();
+const onCloseAround = vi.fn();
 const nothing = () => {};
 
 const close = () =>
-  [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Close") && !b.textContent.includes("Other"))!;
+  [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Close") && !b.textContent.includes("tabs"))!;
 
-async function render(pinned: boolean) {
+async function render(pinned: boolean, others = 0, toTheRight = 0) {
   await act(async () => {
     root.render(
       <TabContextMenu
@@ -21,7 +22,8 @@ async function render(pinned: boolean) {
         pinned={pinned}
         canFork={false}
         canForkCopy={false}
-        canCloseOthers={false}
+        others={others}
+        toTheRight={toTheRight}
         canRestoreSessionTitle={false}
         canShare={false}
         onShare={nothing}
@@ -31,7 +33,7 @@ async function render(pinned: boolean) {
         onFork={nothing}
         onForkCopy={nothing}
         onCloseTab={onCloseTab}
-        onCloseOthers={nothing}
+        onCloseAround={onCloseAround}
         onClose={nothing}
       />,
     );
@@ -40,6 +42,7 @@ async function render(pinned: boolean) {
 
 beforeEach(() => {
   onCloseTab.mockClear();
+  onCloseAround.mockClear();
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -55,6 +58,26 @@ describe("TabContextMenu", () => {
     await render(false);
     await act(async () => close().click());
     expect(onCloseTab).toHaveBeenCalledOnce();
+  });
+
+  it("says how many tabs closing around this one takes", async () => {
+    await render(false, 5, 4);
+    const [right, others] = [...document.querySelectorAll("button")].filter((b) => b.textContent!.includes("tabs"));
+    expect([right.textContent, others.textContent]).toEqual(["Close tabs to the right4", "Close other tabs5"]);
+    await act(async () => right.click());
+    await act(async () => others.click());
+    expect(onCloseAround.mock.calls).toEqual([["right"], ["others"]]);
+  });
+
+  it("offers nothing to the right of the last tab", async () => {
+    await render(false, 2, 0);
+    const [right, others] = [...document.querySelectorAll("button")].filter((b) => b.textContent!.includes("tabs"));
+    expect([right.disabled, right.textContent, right.title]).toEqual([
+      true,
+      "Close tabs to the right",
+      "No unpinned tabs to the right",
+    ]);
+    expect(others.disabled).toBe(false);
   });
 
   it("doesn't offer to close a pinned tab, and says what to do", async () => {

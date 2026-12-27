@@ -23,11 +23,9 @@ import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -38,8 +36,6 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.ClipEntry
-import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -58,8 +54,6 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationFileLinks
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 
 /**
  * A fenced block of markdown under its header, always in sight (iOS `MarkdownCodeBlock`):
@@ -247,7 +241,10 @@ private fun CodeHeader(
                 stringResource(R.string.markdown_code_open_file, file.label)
             ) { onLink(opens) }
         }
-        CopyButton(code)
+        MarkdownCopyButton(
+            label = stringResource(R.string.markdown_code_copy),
+            clip = { ClipData.newPlainText("code", code) }
+        )
     }
 }
 
@@ -322,46 +319,6 @@ private fun Rule() {
             .background(LpmTheme.colors.separator)
     )
 }
-
-@Composable
-private fun CopyButton(code: String) {
-    val colors = LpmTheme.colors
-    val clipboard = LocalClipboard.current
-    val haptics = LocalHapticFeedback.current
-    val scope = rememberCoroutineScope()
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(COPIED_MS)
-            copied = false
-        }
-    }
-    Box(
-        Modifier
-            .size(32.dp)
-            .clickable(role = Role.Button) {
-                scope.launch {
-                    clipboard.setClipEntry(ClipEntry(ClipData.newPlainText("code", code)))
-                }
-                haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                copied = true
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Icon(
-            painter = painterResource(
-                if (copied) R.drawable.ic_check else R.drawable.ic_content_copy
-            ),
-            contentDescription = stringResource(
-                if (copied) R.string.markdown_code_copied else R.string.markdown_code_copy
-            ),
-            tint = if (copied) colors.green else colors.secondaryLabel,
-            modifier = Modifier.size(14.dp)
-        )
-    }
-}
-
-private const val COPIED_MS = 1_500L
 
 /** Past this many lines a block folds, to this height. */
 private const val FOLD_LINES = 25

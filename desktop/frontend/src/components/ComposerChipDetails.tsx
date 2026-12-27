@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
+import { linesLabel } from "../mentionSearch";
+import { folderName } from "../path";
 import { plural } from "../projectArchive";
 import { relativeAgo } from "../relativeTime";
 import { useAppStore } from "../store/app";
@@ -8,9 +10,11 @@ import { chipBranchLine } from "./composerChipBranch";
 import {
   blockBody,
   CHIP_KINDS,
+  commandOutcome,
   commitInfo,
   diffFiles,
   linesDetail,
+  pasteDetail,
   threadInfo,
   type ChipSpec,
   type DiffFile,
@@ -27,6 +31,11 @@ interface ComposerChipDetailsProps {
 const PRE =
   "overflow-hidden whitespace-pre rounded-md bg-[var(--bg-primary)] px-2 py-1.5 font-mono text-[11px] leading-4 text-[var(--text-secondary)]";
 const PRE_FULL = `${PRE} max-h-[220px] overflow-auto`;
+
+function linesOf(spec: ChipSpec): string {
+  const lines = spec.source?.line ? /:(\d+(?:-\d+)?)$/.exec(spec.label)?.[1] : undefined;
+  return lines ? linesLabel(lines) : "";
+}
 
 const first = (body: string, n: number) => body.split("\n").slice(0, n).join("\n");
 const last = (body: string, n: number) => body.split("\n").slice(-n).join("\n");
@@ -119,18 +128,41 @@ export function ComposerChipDetails({ text, spec, full }: ComposerChipDetailsPro
       break;
     case "terminal":
     case "service": {
+      const { capturedAt: at, exitCode } = spec.source ?? {};
       title = spec.kind === "service" ? `${spec.label} logs` : spec.label === "terminal" ? "Terminal output" : `${spec.label} output`;
-      const at = spec.source?.capturedAt;
-      meta = [linesDetail(body), at ? `captured ${relativeAgo(at)}` : ""].filter(Boolean).join(" · ");
+      const captured = [linesDetail(body), at ? `captured ${relativeAgo(at)}` : ""].filter(Boolean).join(" · ");
+      meta = captured;
+      if (exitCode !== undefined) {
+        title = spec.label;
+        const outcome = commandOutcome(exitCode);
+        meta = outcome ? (
+          <>
+            <span className={outcome === "failed" ? "text-[var(--accent-red-text)]" : undefined}>{outcome}</span> · {captured}
+          </>
+        ) : (
+          captured
+        );
+      }
       content = <pre className={full ? PRE_FULL : PRE}>{full ? body : last(body, 5)}</pre>;
       break;
     }
     case "paste":
     case "quote":
-      meta = linesDetail(body);
+      meta = spec.kind === "paste" ? pasteDetail(body) : linesDetail(body);
       if (!full) content = <pre className={PRE}>{first(body, 5)}</pre>;
       break;
     case "diff": {
+      const leftOut = spec.source?.leftOut;
+      if (leftOut) {
+        meta = spec.detail;
+        content = (
+          <div className="text-[12px] text-[var(--text-secondary)]">
+            The agent gets the changes as they are when the prompt goes out
+            {leftOut.length > 0 && `, without ${leftOut.map((path) => folderName(path)).join(", ")}`}.
+          </div>
+        );
+        break;
+      }
       const files = diffFiles(body);
       meta = (
         <LineCounts
@@ -172,7 +204,7 @@ export function ComposerChipDetails({ text, spec, full }: ComposerChipDetailsPro
     case "file":
     case "dir":
       title = spec.source?.path ?? spec.label;
-      meta = spec.kind === "file" ? "File" : "Folder";
+      meta = spec.kind === "file" ? ["File", linesOf(spec)].filter(Boolean).join(" · ") : "Folder";
       break;
     case "branch":
       meta = "Branch";

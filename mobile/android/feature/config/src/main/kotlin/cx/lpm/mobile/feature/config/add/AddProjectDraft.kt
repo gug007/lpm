@@ -53,8 +53,13 @@ data class AddProjectDraft(
             AddProjectMode.Clone -> listOf(cloneUrl, cloneParent)
             AddProjectMode.Ssh -> listOf(host, user)
         }
-        return fields.all { it.trimmingWhitespace().isNotEmpty() } && slugify(name).isNotEmpty()
+        return fields.all { it.trimmingWhitespace().isNotEmpty() } &&
+            slugify(name).isNotEmpty() && !(mode == AddProjectMode.Clone && notARepository)
     }
+
+    /** Something is typed that the Mac can't clone. */
+    val notARepository: Boolean
+        get() = cloneUrl.trimmingWhitespace().isNotEmpty() && !cloneInput(cloneUrl).isRepository
 
     fun suggestedName(mode: AddProjectMode): String = when (mode) {
         AddProjectMode.Local -> slugify(lastPathComponent(localRoot))

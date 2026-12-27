@@ -1,9 +1,12 @@
 import Foundation
 
 /// What to clone, from what people have at hand: an address with or without
-/// https://, or the whole `git clone …` line a README gives. Text that is neither
-/// comes back as it was, trimmed. Mirrors the desktop's `cloneInput`.
+/// https://, owner/repo on GitHub, or the whole `git clone …` line a README gives.
+/// Text that is none of them comes back as it was, trimmed. Mirrors the desktop's
+/// `typedClone`.
 struct CloneInput: Equatable {
+    static let notARepository = "This isn't a repository. Enter a URL, owner/repo or a git clone command."
+
     let url: String
     /// From a command's -b / --branch, or "".
     let branch: String
@@ -11,7 +14,7 @@ struct CloneInput: Equatable {
     init(_ text: String) {
         let raw = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let command = raw.range(of: #"^(?:\$\s+)?git\s+clone\s+"#, options: Self.matching) else {
-            url = Self.withScheme(Self.unquoted(raw))
+            url = Self.onGitHub(Self.withScheme(Self.unquoted(raw)))
             branch = ""
             return
         }
@@ -27,6 +30,12 @@ struct CloneInput: Equatable {
         branch = Self.branch(of: words)
     }
 
+    /// Whether the Mac can clone it, by its own rule (projects_crud validate_clone_url).
+    var isRepository: Bool {
+        url.range(of: #"[`$;&|<>()\\"'\s]"#, options: .regularExpression) == nil
+            && url.range(of: #"^(?:(?:https?|ssh|git)://[^\s/]|[^\s@]*@[^\s:]+:\S)"#, options: .regularExpression) != nil
+    }
+
     private static let matching: String.CompareOptions = [.regularExpression, .caseInsensitive]
 
     private static func isRemote(_ word: String) -> Bool {
@@ -40,6 +49,11 @@ struct CloneInput: Equatable {
 
     private static func withScheme(_ address: String) -> String {
         isPlainAddress(address) ? "https://\(address)" : address
+    }
+
+    private static func onGitHub(_ address: String) -> String {
+        let ownerRepo = #"^[a-z0-9][a-z0-9-]{0,38}/(?!\.{1,2}$)[\w.-]+$"#
+        return address.range(of: ownerRepo, options: matching) == nil ? address : "https://github.com/\(address)"
     }
 
     private static func unquoted(_ word: String) -> String {

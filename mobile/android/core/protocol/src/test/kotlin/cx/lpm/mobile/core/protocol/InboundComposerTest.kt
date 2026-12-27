@@ -175,7 +175,7 @@ class InboundComposerTest {
             Inbound.HistoryRestored("Full"),
             Inbound.parse("""{ "t": "historyRestore", "ok": false, "error": "Full" }""")
         )
-        for (t in listOf("historySetFolder", "historyDeleteFolder")) {
+        for (t in listOf("historySetFolder", "historyRenameFolder", "historyDeleteFolder")) {
             assertEquals(
                 Inbound.HistoryMutated(true, null),
                 Inbound.parse("""{ "t": "$t", "ok": true }""")

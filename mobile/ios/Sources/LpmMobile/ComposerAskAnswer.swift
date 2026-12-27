@@ -13,6 +13,9 @@ struct ComposerAskAnswerWatch: ViewModifier {
         let terminal = store.termId
         let target = answers.targets[terminal]
         let stale = target.map { !model.stillAsks($0, in: store.project) } ?? false
+        let past = answers.choices[terminal].map {
+            !$0.asks(model.asked(terminal: terminal, project: store.project)?.read)
+        } ?? false
         content
             .onAppear { answers.composerAppeared(terminal) }
             .onDisappear { answers.composerGone(terminal) }
@@ -25,6 +28,9 @@ struct ComposerAskAnswerWatch: ViewModifier {
             }
             .onChange(of: stale, initial: true) { _, stale in
                 if stale { answers.clear(terminal) }
+            }
+            .onChange(of: past, initial: true) { _, past in
+                if past { answers.putOff(terminal) }
             }
     }
 }

@@ -78,7 +78,7 @@ struct TabPeekCard: View {
         let clock = Date(timeIntervalSince1970: Double(mark) / 1000)
             .formatted(date: .omitted, time: .shortened)
         return HStack(spacing: 4) {
-            Text(agent.elapsed(now: now) ?? "")
+            Text(shortDuration(millis: (agent.until ?? agent.pause?.since ?? now) - since))
                 .monospacedDigit()
             Text("· \(agent.pause != nil ? "stopped" : agent.until == nil ? "since" : "ended") \(clock)")
                 .foregroundStyle(.secondary)

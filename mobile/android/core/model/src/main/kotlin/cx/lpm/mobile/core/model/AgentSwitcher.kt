@@ -7,8 +7,16 @@ data class SwitchableAgent(
     val terminalId: String,
     val row: ProjectAgentRow
 ) {
-    /** The project, then how long the agent has been at it, as its row in the list reads. */
-    fun detail(now: Long): String = row.elapsed(now)?.let { "$projectLabel · $it" } ?: projectLabel
+    /**
+     * The project, then how long the agent has been at it, as its row in the list
+     * reads: what a paused one waits on, or when a limit resets, instead.
+     */
+    fun detail(now: Long): String {
+        val reading = row.pause?.let { "${AgentPause.LABEL} · ${it.shellsLabel}" }
+            ?: row.limit?.words(now.toDouble())
+            ?: row.elapsed(now)
+        return listOfNotNull(projectLabel, reading).joinToString(" · ")
+    }
 
     fun isOn(project: String, terminalId: String): Boolean =
         this.project == project && this.terminalId == terminalId

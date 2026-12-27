@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.model.endedServices
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.navigation.GitBranchKey
 import cx.lpm.mobile.core.navigation.GitIssuesKey
+import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.PrInboxKey
 import cx.lpm.mobile.core.navigation.ProjectKey
@@ -177,6 +178,7 @@ fun ProjectDetailRoute(
             closeTip = viewModel::closeTip,
             openBranch = { onNavigate(GitBranchKey(key.project, key.session)) },
             openChanges = { onNavigate(GitReviewKey(key.project, key.session)) },
+            createPullRequest = { onNavigate(GitPullRequestKey(key.project, key.session)) },
             openChecks = { checksOpen = true },
             openReview = { reviewOpen = true },
             loadReview = viewModel::loadReview,

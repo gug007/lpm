@@ -66,6 +66,20 @@ class PromptPiecesTest {
             listOf("text:Fix the failing build", "block(service):api logs · 3 lines"),
             shape("Fix the failing build\n$logs")
         )
+        val command = "Fix this\nLast terminal command (exit code 1):\n" +
+            "```\n$ npm run build\nType error\n```\n"
+        assertEquals(
+            listOf("text:Fix this", "block(terminal):npm run build failed · 2 lines"),
+            shape(command)
+        )
+        assertEquals(
+            listOf("block(terminal):sleep 9 stopped · 1 line"),
+            shape("Last terminal command (exit code 130):\n```\n$ sleep 9\n```")
+        )
+        assertEquals(
+            listOf("text:Review", "block(diff):Changes on this branch 3 files"),
+            shape("Review\nChanges on this branch since origin/main (3 files):\n```diff\n+a\n```")
+        )
         val issue = "Look at Issue #182:\n```\n#182 Mention picker cuts paths\n" +
             "https://github.com/acme/atlas/issues/182\n```"
         assertEquals(

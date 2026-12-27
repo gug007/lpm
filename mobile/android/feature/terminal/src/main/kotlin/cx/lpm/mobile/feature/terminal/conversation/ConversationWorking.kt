@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
@@ -41,6 +42,7 @@ import cx.lpm.mobile.core.model.tokensLabel
 import cx.lpm.mobile.core.ui.AgentMark
 import cx.lpm.mobile.core.ui.AgentMarkIcon
 import cx.lpm.mobile.core.ui.ElapsedText
+import cx.lpm.mobile.feature.terminal.R
 
 /**
  * The agent at work under its newest entry: what it's at and for how long, as the
@@ -93,6 +95,14 @@ internal fun ConversationWorkingLine(
                     color = colors.secondaryLabel,
                     style = style
                 )
+                // The command it names has a clock of its own, on its line.
+                if (activity?.command == true) {
+                    Text(
+                        text = stringResource(R.string.conversation_working_turn),
+                        color = colors.secondaryLabel,
+                        style = style
+                    )
+                }
                 ElapsedText(
                     since = since,
                     until = agent.until,

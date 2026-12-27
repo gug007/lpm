@@ -67,6 +67,7 @@ internal fun ConversationAgentChat(
             onLoadEarlier = viewModel::loadEarlier,
             onLoadDetail = viewModel::loadDetail,
             detail = { viewModel.detail(fetched, it) },
+            onLoadWhole = viewModel::loadWhole,
             onOpenPath = tab.onOpenPath,
             onReview = tab.onReview,
             projectPath = tab.projectPath,

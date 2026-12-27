@@ -20,7 +20,7 @@ use tauri::{Emitter, Manager, State};
 
 pub const CHANGED_EVENT: &str = "send-later-changed";
 
-const GONE: &str = "That prompt is no longer scheduled.";
+pub(crate) const GONE: &str = "That prompt is no longer scheduled.";
 const NOT_SENDER: &str =
     "Another copy of lpm that is open is sending scheduled prompts. Schedule it from that one.";
 
@@ -110,6 +110,7 @@ fn load() -> Vec<ScheduledPrompt> {
     std::fs::read(store_path())
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
+        .map(|items: Vec<ScheduledPrompt>| items.into_iter().map(ScheduledPrompt::let_go).collect())
         .unwrap_or_default()
 }
 
@@ -136,15 +137,20 @@ fn take_sender_lock() -> Option<std::fs::File> {
 
 /// Copy the prompt's images somewhere that lasts: pasted images sit in the temp
 /// directory, which lpm clears of anything older than a day. A path that isn't
-/// a file here (a peer Mac's upload, an image already gone) is kept as it is.
-fn keep_images(id: &str, images: &BTreeMap<String, String>) -> BTreeMap<String, String> {
-    let dir = images_root().join(id);
+/// a file here (a peer Mac's upload, an image already gone) is kept as it is, and
+/// so is one copied here before.
+pub(crate) fn keep_images(id: &str, images: &BTreeMap<String, String>) -> BTreeMap<String, String> {
+    keep_images_in(&images_root().join(id), images)
+}
+
+fn keep_images_in(dir: &Path, images: &BTreeMap<String, String>) -> BTreeMap<String, String> {
     images
         .iter()
         .map(|(token, path)| {
             let src = Path::new(path);
-            let kept = src.file_name().filter(|_| src.is_file()).and_then(|name| {
-                std::fs::create_dir_all(&dir).ok()?;
+            let fresh = src.is_file() && src.parent() != Some(dir);
+            let kept = src.file_name().filter(|_| fresh).and_then(|name| {
+                std::fs::create_dir_all(dir).ok()?;
                 let dest = dir.join(format!("{token}-{}", name.to_string_lossy()));
                 std::fs::copy(src, &dest).ok()?;
                 Some(dest.to_string_lossy().into_owned())
@@ -277,6 +283,7 @@ pub fn send_later_add(
         },
         force: prompt.force,
         paused: false,
+        editing: false,
         repeat_ms: prompt.repeat_ms,
         after,
         todo_id: prompt.todo_id,
@@ -361,6 +368,7 @@ pub fn send_later_send_now(
         item.state = PromptState::Due;
         item.force = true;
         item.paused = false;
+        item.editing = false;
         Ok(())
     })
 }
@@ -396,5 +404,17 @@ mod tests {
         );
         let kept = keep_images("test-id", &images);
         assert_eq!(kept["1"], "/nonexistent/lpm-send-later-test.png");
+    }
+
+    #[test]
+    fn an_image_kept_before_stays_when_the_prompt_is_edited() {
+        let tmp = tempfile::tempdir().unwrap();
+        let pasted = tmp.path().join("shot.png");
+        std::fs::write(&pasted, b"png").unwrap();
+        let dir = tmp.path().join("kept");
+        let of = |path: &Path| BTreeMap::from([("1".to_string(), path.display().to_string())]);
+        let kept = keep_images_in(&dir, &of(&pasted));
+        assert_eq!(keep_images_in(&dir, &kept), kept);
+        assert_eq!(std::fs::read(&kept["1"]).unwrap(), b"png");
     }
 }

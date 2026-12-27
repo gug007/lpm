@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
+import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -314,6 +315,37 @@ class ConversationStoreTest {
         f.push(tool("b", "done"))
         f.loadDetail(f.list.items.single())
         assertEquals(2, f.socket.sentOf("conversationDetail").size)
+    }
+
+    @Test
+    fun `a cut step's whole output is read on asking, and shown only then`() = runTest {
+        val f = ready()
+        f.store.watch(TERM, "api")
+        f.push(tool("b", "done"), reset = true)
+        val item = f.list.items.single()
+        val key = ConversationStore.detailKey(TERM, item)
+        fun parts(rest: String) = f.receive(
+            """{"t":"conversationDetail","ok":true,"parts":[{"style":"code",$rest}],""" +
+                """"reqId":"${f.socket.sentOf("conversationDetail").last().string("reqId")}"}"""
+        )
+        fun shown() = (f.store.state.value.details[key] as ConversationDetail.Parts).parts.single()
+        f.loadDetail(item)
+        parts(""""text":"…\nend","earlier":9""")
+        assertEquals("end" to 9, shown().text to shown().earlier)
+
+        val copied = async { f.store.loadWhole(TERM, "api", item, show = false) }
+        f.h.scheduler.runCurrent()
+        assertEquals(true, f.socket.sentOf("conversationDetail").last().bool("whole"))
+        parts(""""text":"All of it\nend"""")
+        assertEquals("All of it\nend", copied.await()?.single()?.text)
+        assertTrue(shown().cut)
+
+        val loaded = async { f.store.loadWhole(TERM, "api", item, show = true) }
+        f.h.scheduler.runCurrent()
+        parts(""""text":"All of it\nend"""")
+        loaded.await()
+        assertEquals("All of it\nend", shown().text)
+        assertFalse(shown().cut)
     }
 
     private val cut = """{"id":"a","kind":"prompt","text":"Count the log: 10:00 sav…","cut":true}"""

@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.SharedSetup
+import cx.lpm.mobile.core.model.SharedStart
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -18,6 +20,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 
 data class YamlConfigUiState(
     val layer: ConfigLayer = ConfigLayer.Project,
@@ -26,6 +29,12 @@ data class YamlConfigUiState(
     val loadError: String? = null,
     /** False for a layer that doesn't apply here: the repo layer of an SSH project. */
     val available: Boolean = true,
+    /** The project has no shared file yet: how to start one stands in for the editor. */
+    val startingShared: Boolean = false,
+    /** What it can start from; null from a Mac that doesn't say. */
+    val shared: SharedStart? = null,
+    /** What the copy in the editor doesn't have, until it's saved. */
+    val leftOut: List<SharedSetup.LeftOut> = emptyList(),
     val dirty: Boolean = false,
     val saving: Boolean = false,
     val mutationError: String? = null,
@@ -52,26 +61,34 @@ class YamlConfigViewModel @AssistedInject constructor(
     private val edited = MutableStateFlow("")
     private val original = MutableStateFlow("")
     private val loaded = MutableStateFlow(false)
+    private val opened = MutableStateFlow(SharedOpened())
 
     // The done-token at the last Save; a higher one means the Mac wrote it.
     private var pendingToken: Int? = null
 
     val uiState: StateFlow<YamlConfigUiState> = combine(
-        combine(layer, edited, original, loaded, ::Draft),
+        combine(layer, edited, original, loaded, opened, ::Draft),
         config?.state ?: flowOf(ProjectConfigState())
     ) { d, c ->
+        val dirty = d.loaded && c.configAvailable && d.edited != d.original
         YamlConfigUiState(
             layer = d.layer,
             text = d.edited,
             loading = c.configTextLoading,
             loadError = c.configTextError,
             available = c.configAvailable,
-            dirty = d.loaded && c.configAvailable && d.edited != d.original,
+            startingShared = d.layer == ConfigLayer.Repo && d.loaded && !d.opened.yes &&
+                d.original.isBlank() && d.edited.isBlank(),
+            shared = c.configShared,
+            leftOut = if (dirty) d.opened.leftOut else emptyList(),
+            dirty = dirty,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
             done = pendingToken?.let { c.mutationDoneToken > it } == true
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), YamlConfigUiState())
+
+    internal val sharedStart = SharedStartActions(::copySetup, ::startEmpty, ::dismissLeftOut)
 
     init {
         config?.state
@@ -97,8 +114,21 @@ class YamlConfigViewModel @AssistedInject constructor(
         edited.value = text
     }
 
+    /** Puts [setup] in the empty shared file, to look over before it's saved. */
+    fun copySetup(setup: SharedSetup) {
+        edited.value = setup.yaml
+        opened.value = SharedOpened(yes = true, leftOut = setup.leftOut)
+    }
+
+    fun startEmpty() {
+        opened.value = SharedOpened(yes = true)
+    }
+
+    fun dismissLeftOut() = opened.update { it.copy(leftOut = emptyList()) }
+
     fun load() {
         loaded.value = false
+        opened.value = SharedOpened()
         config?.readConfig(project, layer.value.wire)
     }
 
@@ -115,7 +145,14 @@ class YamlConfigViewModel @AssistedInject constructor(
         val layer: ConfigLayer,
         val edited: String,
         val original: String,
-        val loaded: Boolean
+        val loaded: Boolean,
+        val opened: SharedOpened
+    )
+
+    /** An empty shared file was started, from nothing or from the person's own setup. */
+    private data class SharedOpened(
+        val yes: Boolean = false,
+        val leftOut: List<SharedSetup.LeftOut> = emptyList()
     )
 
     @AssistedFactory

@@ -15,7 +15,7 @@ export function ConversationTurnEnd({ id, end }: { id: string; end: TurnEnd }) {
           Worked {formatDuration(end.worked)}
         </p>
       )}
-      {end.files && end.files.length > 0 && <ConversationChangedFiles id={id} files={end.files} />}
+      {end.files && end.files.length > 0 && <ConversationChangedFiles id={id} files={end.files} undo={end.undo} />}
       {end.undo && <ConversationUndoTurn undo={end.undo} />}
     </div>
   );

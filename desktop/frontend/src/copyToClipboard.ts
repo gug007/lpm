@@ -16,3 +16,20 @@ export async function copyToClipboard(text: string): Promise<boolean> {
   if (!ok) toast.error("Copy failed");
   return ok;
 }
+
+/** Copies `html` for what pastes it, such as a spreadsheet, and `text` for the
+ *  rest. A webview that refuses both at once gets the text. */
+export async function copyWithHtml(text: string, html: string): Promise<boolean> {
+  if (typeof ClipboardItem !== "undefined" && navigator.clipboard?.write) {
+    const blob = (type: string, value: string) => new Blob([value], { type });
+    try {
+      await navigator.clipboard.write([
+        new ClipboardItem({ "text/plain": blob("text/plain", text), "text/html": blob("text/html", html) }),
+      ]);
+      return true;
+    } catch {
+      // Refused: the backend writes the text.
+    }
+  }
+  return copyToClipboard(text);
+}

@@ -41,6 +41,8 @@ data class TerminalInfo(
     val limitStop: LimitStop? = null,
     // Where the tab's chat and its forks part; none from an older server.
     val forks: List<ConversationForkMark> = emptyList(),
+    // On a forked session: its number among the forks of its conversation.
+    val fork: Int? = null,
     // The desktop tab's own identity, the same across the new ids a restart or a move
     // to another Claude account gives it; the id from an older server.
     val tabKey: String = id
@@ -78,6 +80,7 @@ data class TerminalInfo(
             switchedFrom = o.string("switchedFrom"),
             limitStop = LimitStop.parse(o.obj("limitStop")),
             forks = ConversationForkMark.list(o),
+            fork = o.int("fork"),
             tabKey = o.string("tabKey")?.takeIf { it.isNotEmpty() } ?: o.string("id").orEmpty()
         )
     }

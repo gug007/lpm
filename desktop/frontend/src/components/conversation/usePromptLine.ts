@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { PIN_HEIGHT, promptLine, type PromptLine } from "../../conversation/pinnedPrompt";
 import type { ConversationRow } from "../../conversation/rows";
+import type { ListedPrompt } from "./ConversationPromptList";
 import type { ConversationRowsPlace } from "./ConversationRows";
 
 interface MeasuredRows {
@@ -21,8 +22,8 @@ export interface PromptLineOver {
   /** What it takes in the chat, above the first row. */
   room: number;
   shown: Shown;
-  /** There are prompts to step between. */
-  several: boolean;
+  /** Every prompt, in order. */
+  prompts: ListedPrompt[];
   /** The line as the rows are now. */
   read: RefObject<(list: MeasuredRows) => void>;
   /** The row of the prompt a step leads to. */
@@ -37,10 +38,16 @@ export function usePromptLine(
   zoom: number,
   always: boolean,
 ): PromptLineOver {
-  const prompts = useMemo(
-    () => rows.flatMap((row, i) => (row.kind === "item" && row.item.kind === "prompt" ? [i] : [])),
-    [rows],
-  );
+  const [prompts, listed] = useMemo(() => {
+    const at: number[] = [];
+    const list: ListedPrompt[] = [];
+    rows.forEach((row, i) => {
+      if (row.kind !== "item" || row.item.kind !== "prompt") return;
+      at.push(i);
+      list.push({ row: row.id, item: row.item });
+    });
+    return [at, list];
+  }, [rows]);
   const bar = PIN_HEIGHT * zoom;
   const [shown, setShown] = useState<Shown>({ row: null, before: false, after: false });
   // Against where the screen is, not where the list last meant to move it: a
@@ -61,7 +68,7 @@ export function usePromptLine(
     const { before, after } = lineOf(list);
     return rows[(by < 0 ? before : after) ?? -1]?.id;
   };
-  return { bar, room: always ? bar : 0, shown, several: prompts.length > 1, read, step };
+  return { bar, room: always ? bar : 0, shown, prompts: listed, read, step };
 }
 
 /** Keeps the line to where the reader is; after the list has its place. */

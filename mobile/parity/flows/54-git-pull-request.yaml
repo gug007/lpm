@@ -1,3 +1,5 @@
+# A branch made for an issue, and its pull request: the sheet says what isn't committed
+# and commits it, keeps what was written when it's closed, and closes the issue on merge.
 appId: cx.lpm.mobile
 name: 54-git-pull-request
 tags: [demo, git]
@@ -7,39 +9,93 @@ tags: [demo, git]
 - extendedWaitUntil:
     visible: "Tabs"
     timeout: 5000
-- tapOn: "More"
 - extendedWaitUntil:
-    visible: "Git"
+    visible: "feat/checkout-redesign.*"
+    timeout: 5000
+- tapOn: "feat/checkout-redesign.*"
+- extendedWaitUntil:
+    visible: "fix/cart-badge"
+    timeout: 5000
+- tapOn: "New branch"
+- extendedWaitUntil:
+    visible: "From Issue…"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
-# On iOS a tap while the menu is still settling can miss: tap again if nothing changed.
 - tapOn:
-    text: "Git"
+    text: "From Issue…"
     retryTapIfNoChange: true
 - extendedWaitUntil:
-    visible: "Create Pull Request…"
-    timeout: 5000
-- tapOn: "Create Pull Request…"
+    visible: ".*Split checkout into two steps.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-issues
+- tapOn: ".*Split checkout into two steps.*"
 - extendedWaitUntil:
-    visible: "Generate with AI"
+    visible: "Its pull request closes #38\\."
     timeout: 5000
+- assertVisible: "38-split-checkout-into-two-steps"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-from-issue
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "38-split-checkout.*"
+    timeout: 10000
+- extendedWaitUntil:
+    notVisible: "Switch Branch"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/open-create-pr.yaml
 - assertVisible: "Pull Request"
 - assertVisible: "Close #38 on merge"
-- takeScreenshot: 1-pull-request
-- tapOn: "Generate with AI"
 - extendedWaitUntil:
-    visible: "Redesign the checkout flow"
+    visible: "4 changed files aren't committed, so they won't be in this pull request\\."
     timeout: 10000
-- takeScreenshot: 2-drafted
+- takeScreenshot: 3-pull-request
+- tapOn: "Generate with AI"
+# The demo names it after the branch.
+- extendedWaitUntil:
+    visible: "38 split checkout into two steps"
+    timeout: 10000
+- takeScreenshot: 4-drafted
+- tapOn: "Commit them"
+- extendedWaitUntil:
+    visible: "feat\\(checkout\\): redesign the checkout form and add a payments module"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-commit
+- tapOn: "Commit only"
+- extendedWaitUntil:
+    visible: "Generate with AI"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+# What was written stays, and the note is gone.
+- assertVisible: "38 split checkout into two steps"
+- assertNotVisible: "Commit them"
+- takeScreenshot: 6-committed
+# It's there again after the sheet was closed.
+- tapOn: "Cancel"
+- waitForAnimationToEnd:
+    timeout: 3000
+- runFlow: subflows/open-create-pr.yaml
+- assertVisible: "38 split checkout into two steps"
+- extendedWaitUntil:
+    visible: "Draft from .*"
+    timeout: 5000
+- takeScreenshot: 7-kept
 - tapOn: "Create"
 - extendedWaitUntil:
     visible: "Pull request created"
     timeout: 10000
-- assertVisible: "https://github.com/demo/storefront/pull/42"
+- assertVisible: "https://github.com/demo/storefront/pull/43"
 # Its checks have only started, and the sheet offers to merge once they pass.
 - extendedWaitUntil:
-    visible: "1 running"
+    visible: "2 running"
     timeout: 10000
 - assertVisible: "Merge When Checks Pass"
-- takeScreenshot: 3-created
+- takeScreenshot: 8-created

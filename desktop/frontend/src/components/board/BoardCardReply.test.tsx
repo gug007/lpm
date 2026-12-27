@@ -9,7 +9,7 @@ const screen = vi.hoisted(() => ({
   open: true,
   answer: vi.fn<(id: string, shown: AgentDialog, option: { key: string }) => Promise<"sent" | "changed">>(),
 }));
-vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => screen.dialog, answerAgentDialog: screen.answer }));
+vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => screen.dialog, answerAgentDialog: screen.answer, writeAgentDialog: vi.fn() }));
 vi.mock("../../notifications/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 vi.mock("../InteractivePane", () => ({ hasInteractivePaneSession: () => screen.open }));
 vi.mock("../miniview/MiniViewReply", () => ({ MiniViewReply: () => <input aria-label="Reply" /> }));
@@ -136,5 +136,11 @@ describe("a waiting card", () => {
   it("takes a reply when nothing is asked on screen", () => {
     render(null);
     expect(host.querySelector("input")).not.toBeNull();
+  });
+
+  it("says which of several questions it is", () => {
+    const tabs = ["Queue", "Retries", "Submit"].map((label, i) => ({ label, done: false, current: i === 0 }));
+    render({ ...QUEUE, tabs });
+    expect(host.textContent).toContain("Question 1 of 2Queue");
   });
 });

@@ -56,6 +56,8 @@ interface FilesTreeProps {
   results: IndexEntry[] | null;
   // How many paths matched in all; `results` holds the best of them.
   resultsTotal?: number;
+  // The line typed after the name, which a file opens at.
+  openLine?: number;
   // Shown in place of the list when nothing matches the filter.
   noMatches?: ReactNode;
   // A path typed in the filter box, as a row of its own above the matches.
@@ -101,6 +103,7 @@ export function FilesTree({
   onQueryChange,
   results,
   resultsTotal = 0,
+  openLine = 0,
   noMatches,
   pathRow,
   onEnter,
@@ -168,6 +171,7 @@ export function FilesTree({
     results,
     items,
     pathTyped: !!pathRow,
+    openLine,
     ensureVisible,
   });
 

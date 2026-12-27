@@ -9,6 +9,7 @@ use crate::agent_conversation_claude::tagged;
 use crate::agent_conversation_codex_commands::absolute;
 use crate::agent_conversation_opencode::{cut_short, message, ms};
 use crate::agent_conversation_outcome::test_summary;
+use crate::agent_conversation_ran as ran;
 use crate::agent_conversation_thought::{between, secs};
 use crate::agent_conversation_todos::todos_of;
 use crate::agent_conversation_tools::{
@@ -94,6 +95,7 @@ fn settle(call: &mut ToolCall, part: &Value, state: &Value) {
             } else if call.what == What::Run {
                 let detail = state.get("metadata").unwrap_or(&Value::Null);
                 ended_as(call, detail, &output(state));
+                ran::took(call, between(ms(part, "ran"), ms(part, "completed")) as i64);
             } else if let Some(run) = call.agent.as_mut() {
                 run.took = Some(secs(between(ms(part, "ran"), ms(part, "completed"))));
                 run.report = capped(&report(&output(state)), REPORT_CHARS);

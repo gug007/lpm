@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { forkNumbers } from "../../forkNumbers";
 import { followHostTabs, withHostTabs, withReplacedHostTabs, withoutHostTabs } from "./hostTabs";
 import { type PaneLeaf, type PaneNode, makePaneLeaf, makeTerminal } from "../../paneTree";
 import { hostTerminalsOf } from "../../peer/hostTerminals";
@@ -141,6 +142,17 @@ describe("followHostTabs", () => {
     expect(pane.tabs[0].sessionTitleSource).toBe("manual");
   });
 
+  it("numbers the host's forks as the host does", () => {
+    const start = makePaneLeaf("p", [makeTerminal(a, "Claude"), makeTerminal(b, "Claude 2")]);
+    const listed = [
+      { id: a, label: "Claude", pinned: false },
+      { id: b, label: "Claude · fork 2", pinned: false, fork: 2 },
+    ];
+    const pane = leaf(followHostTabs(start, listed, [a, b]));
+    expect(forkNumbers(pane.tabs)).toEqual({ [b]: 2 });
+    expect(followHostTabs(pane, listed, [a, b])).toBe(pane);
+  });
+
   it("puts the host's tabs in its order, keeping the tab in view", () => {
     const start = makePaneLeaf("p", [makeTerminal(a, "A"), makeTerminal(b, "B"), makeTerminal(c, "C")], 1);
     const pane = leaf(
@@ -162,6 +174,15 @@ describe("followHostTabs", () => {
     const next = followHostTabs(start, host, [a, b, c]) as Extract<PaneNode, { kind: "split" }>;
     expect(leaf(next.a).tabs.map((t) => t.id)).toEqual([a, "local", b]);
     expect(leaf(next.b).tabs.map((t) => t.id)).toEqual([c]);
+  });
+
+  it("keeps pinned tabs first for a host that doesn't", () => {
+    const tree = makePaneLeaf("p", [makeTerminal("b", "B", { pinned: true }), makeTerminal("a", "A")]);
+    const host = [
+      { id: "a", label: "A", pinned: false },
+      { id: "b", label: "B", pinned: true },
+    ];
+    expect(followHostTabs(tree, host, ["a", "b"])).toBe(tree);
   });
 
   it("hands back the same tree when nothing differs", () => {

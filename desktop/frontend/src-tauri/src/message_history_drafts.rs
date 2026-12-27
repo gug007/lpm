@@ -8,6 +8,7 @@ use serde::Serialize;
 use crate::message_history::{insert_message, now_millis, AddInput, MessageHistoryState};
 use crate::message_history_machines::{forward, split_peer_name};
 use crate::message_history_original::original_of;
+use crate::message_history_repeats::images_json;
 use crate::message_history_undo::{read, take, taken_there, KeptMessage};
 
 /// Asked of a paired computer whose draft was sent or saved from here.
@@ -45,7 +46,6 @@ fn write_over(
     let Some(before) = read_draft(conn, id)? else {
         return Ok(None);
     };
-    let images = serde_json::to_string(&message.images).unwrap_or_else(|_| "{}".into());
     conn.execute(
         "UPDATE message_history SET text = ?2, project_name = ?3, terminal_id = ?4, \
          terminal_label = ?5, at = ?6, images = ?7, is_draft = ?8, original_project = ?9 \
@@ -57,7 +57,7 @@ fn write_over(
             message.terminal_id,
             message.terminal_label,
             now_millis(),
-            images,
+            images_json(&message.images),
             is_draft as i64,
             original_of(&message.project_name, &message.original_project),
         ],

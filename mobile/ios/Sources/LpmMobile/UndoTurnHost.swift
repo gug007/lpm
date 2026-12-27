@@ -21,7 +21,7 @@ struct UndoTurnHost: ViewModifier {
                         .id(toast.id)
                         .transition(.opacity.combined(with: .offset(y: 8)))
                         .task(id: toast.id) {
-                            UIAccessibility.post(notification: .announcement, argument: toast.text)
+                            UIAccessibility.post(notification: .announcement, argument: toast.spoken)
                             guard !toast.busy else { return }
                             try? await Task.sleep(for: toast.visibleFor)
                             if !Task.isCancelled { model.undoTurns.dismiss(toast.id) }
@@ -29,23 +29,15 @@ struct UndoTurnHost: ViewModifier {
                 }
             }
             .animation(.easeOut(duration: 0.2), value: toast)
-            // Gone some other way than its buttons, after any button has answered.
-            .alert(ask.map { UndoTurnText.title($0.plan) } ?? "", isPresented: Binding(
-                get: { ask != nil },
-                set: { shown in
-                    guard !shown, let ask else { return }
-                    DispatchQueue.main.async { model.answerUndoTurn(ask, go: false) }
-                }
-            ), presenting: ask) { ask in
-                Button("Cancel", role: .cancel) { model.answerUndoTurn(ask, go: false) }
-                Button(UndoTurnText.confirm(ask.plan), role: ask.plan.applies ? nil : .destructive) {
-                    model.answerUndoTurn(ask, go: true)
-                }
-            } message: { ask in
-                Text(UndoTurnText.text(ask.plan, prompt: ask.target.prompt).joined(separator: "\n\n"))
+            // Swiped away, it's a no.
+            .sheet(item: Binding(
+                get: { ask },
+                set: { if $0 == nil, let ask { model.answerUndoTurn(ask, go: false) } }
+            )) { ask in
+                UndoTurnQuestion(ask: ask) { model.answerUndoTurn(ask, go: $0) }
             }
-            // The question waits for the list to be gone: an alert can't show over a
-            // sheet on its way out.
+            // The question waits for the list to be gone: a sheet can't show over one on
+            // its way out.
             .sheet(isPresented: $picking, onDismiss: {
                 guard let turn = picked else { return }
                 picked = nil
@@ -64,28 +56,39 @@ struct UndoTurnHost: ViewModifier {
             if toast.busy {
                 ProgressView().tint(.white).controlSize(.small)
             }
-            Text(toast.text)
-                .font(.footnote)
-                .foregroundStyle(.white)
-                .lineLimit(3)
-                .fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(toast.text)
+                    .foregroundStyle(.white)
+                    .lineLimit(3)
+                if let detail = toast.detail {
+                    Text(detail)
+                        .foregroundStyle(.white.opacity(0.7))
+                        .lineLimit(5)
+                }
+            }
+            .font(.footnote)
+            .fixedSize(horizontal: false, vertical: true)
             if let undo = toast.undo {
                 button("Undo") { model.bringBackFiles(terminal: toast.terminal, undo: undo) }
             }
-            if let prompt = toast.tell {
+            if let line = toast.tell {
                 button("Tell the agent") {
                     model.undoTurns.dismiss(toast.id)
                     model.composerStore(for: term.id, project: term.project, label: term.label)
-                        .appendParagraph(UndoTurnText.tellAgent(prompt))
+                        .appendParagraph(line)
                 }
             }
         }
         .padding(.leading, 14)
         .padding(.trailing, toast.undo == nil && toast.tell == nil ? 14 : 6)
         .padding(.vertical, 8)
-        .background(.black.opacity(0.82), in: Capsule())
-        .overlay(Capsule().strokeBorder(.white.opacity(0.15)))
+        .background(.black.opacity(0.82), in: shape(toast))
+        .overlay(shape(toast).stroke(.white.opacity(0.15)))
         .environment(\.colorScheme, .dark)
+    }
+
+    private func shape(_ toast: TurnToast) -> AnyShape {
+        toast.detail == nil ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
     private func button(_ title: String, action: @escaping () -> Void) -> some View {

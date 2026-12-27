@@ -383,6 +383,12 @@ fun LpmClient.undoTurnPlan(checkpoint: String, paths: List<String>?, reqId: Stri
 fun LpmClient.undoTurn(terminalId: String, checkpoint: String, whole: Boolean, reqId: String) =
     send(Wire.undoTurn(terminalId, checkpoint, whole, reqId))
 
+fun LpmClient.undoFilePlan(terminalId: String, checkpoint: String, path: String, reqId: String) =
+    send(Wire.undoFilePlan(terminalId, checkpoint, path, reqId))
+
+fun LpmClient.undoFile(terminalId: String, checkpoint: String, path: String, reqId: String) =
+    send(Wire.undoFile(terminalId, checkpoint, path, reqId))
+
 fun LpmClient.undoTurnRedo(terminalId: String, undo: String, reqId: String) =
     send(Wire.undoTurnRedo(terminalId, undo, reqId))
 
@@ -514,18 +520,22 @@ fun LpmClient.historySaveDraft(
     draft: String? = null
 ) = send(Wire.historySaveDraft(message, project, id, label, images, draft))
 
-fun LpmClient.historyToggleFavorite(id: String) = send(Wire.historyToggleFavorite(id))
+fun LpmClient.historyToggleFavorite(id: String, scope: String) =
+    send(Wire.historyToggleFavorite(id, scope))
 
-fun LpmClient.historySetFolder(id: String, folder: String?) =
-    send(Wire.historySetFolder(id, folder))
+fun LpmClient.historySetFolder(id: String, folder: String?, scope: String) =
+    send(Wire.historySetFolder(id, folder, scope))
 
-fun LpmClient.historyDelete(id: String) = send(Wire.historyDelete(id))
+fun LpmClient.historyDelete(id: String, scope: String) = send(Wire.historyDelete(id, scope))
 
 fun LpmClient.historyRestore(message: JsonObject) = send(Wire.historyRestore(message))
 
 fun LpmClient.requestHistoryFolders() = send(Wire.historyFolders())
 
 fun LpmClient.historyCreateFolder(name: String) = send(Wire.historyCreateFolder(name))
+
+fun LpmClient.historyRenameFolder(id: String, name: String) =
+    send(Wire.historyRenameFolder(id, name))
 
 fun LpmClient.historyDeleteFolder(id: String?, name: String?) =
     send(Wire.historyDeleteFolder(id, name))

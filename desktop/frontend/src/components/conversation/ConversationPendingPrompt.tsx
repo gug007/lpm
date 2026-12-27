@@ -16,10 +16,15 @@ const ACTION =
 export function ConversationPendingPrompt({
   prompt,
   onDismiss,
+  onTakeBack,
+  takingBack,
   onShowTerminal,
 }: {
   prompt: PendingPrompt;
   onDismiss: (id: string) => void;
+  /** Takes it out of the agent's queue and back to the message box; absent for an agent that can't. */
+  onTakeBack?: (id: string) => void;
+  takingBack?: boolean;
   onShowTerminal: () => void;
 }) {
   const { send, edit, session } = useConversationScope();
@@ -82,6 +87,17 @@ export function ConversationPendingPrompt({
         <>
           <Clock3 size={11} aria-hidden="true" />
           Sent · {providerMeta(session.provider).short} reads it at its next step
+          {onTakeBack && (
+            <button
+              type="button"
+              className={`${ACTION} -my-0.5 -mr-1.5 ml-0.5 text-[var(--text-secondary)] disabled:pointer-events-none disabled:opacity-60`}
+              disabled={takingBack}
+              onClick={() => onTakeBack(prompt.id)}
+            >
+              <Pencil size={11} aria-hidden="true" />
+              Edit
+            </button>
+          )}
         </>
       ) : (
         <>

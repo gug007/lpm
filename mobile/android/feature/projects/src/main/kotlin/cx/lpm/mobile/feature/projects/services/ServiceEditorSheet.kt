@@ -73,7 +73,8 @@ private fun ServiceEditorContent(
     var confirmDelete by remember { mutableStateOf(false) }
     val sheet = rememberModalSheetState()
     val dismiss by rememberUpdatedState(onDismiss)
-    LaunchedEffect(state.done) { if (state.done) sheet.dismiss(dismiss) }
+    val stale = state.stale
+    LaunchedEffect(state.done, stale) { if (state.done && stale == null) sheet.dismiss(dismiss) }
     ModalSheet(
         onDismissRequest = onDismiss,
         modifier = modifier,
@@ -135,6 +136,13 @@ private fun ServiceEditorContent(
         onDismissBodyError = { viewModel.dismissBodyError() },
         onDismiss = onDismiss
     )
+    if (state.done && stale != null) {
+        ServiceUpdatedAlert(
+            stale = stale,
+            onRestart = { viewModel.restart(stale.name) },
+            onDismiss = { sheet.dismiss(onDismiss) }
+        )
+    }
     if (confirmDelete) {
         DeleteServiceDialog(
             removal = state.removal,

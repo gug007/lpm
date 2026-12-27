@@ -16,6 +16,15 @@ enum ConversationNoticeKind: String {
 }
 
 enum ConversationNotices {
+    /// What the last turn failed with. Nil when it didn't fail, or doesn't say.
+    static func failure(_ items: [ConversationItem]) -> String? {
+        for item in items.reversed() {
+            if item.startsTurn { return nil }
+            if case .notice(let text, .error?) = item.kind { return text }
+        }
+        return nil
+    }
+
     /// The turn failed, which Codex reports nothing of: its tab reads as working a
     /// few seconds on, after the chat says the turn stopped.
     static func died(_ items: [ConversationItem], provider: String) -> Bool {

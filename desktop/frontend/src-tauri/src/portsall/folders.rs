@@ -17,6 +17,14 @@ pub(super) fn add(rows: &mut [ListeningPort]) {
     });
 }
 
+/// The same for a single program, as when it holds a port you want to start on.
+pub(crate) fn folder_of(pid: i64) -> String {
+    let home = dirs::home_dir().unwrap_or_default();
+    crate::procinfo::cwds(&[pid as i32])
+        .get(&(pid as i32))
+        .map_or(String::new(), |f| label(f, &home.to_string_lossy()))
+}
+
 fn fill(
     rows: &mut [ListeningPort],
     known: &mut HashMap<Key, String>,

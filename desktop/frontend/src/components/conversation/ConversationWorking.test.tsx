@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { WorkingActivity } from "../../conversation/activity";
 import type { AgentHeld } from "../../conversation/agentHeld";
 import { ConversationWorking } from "./ConversationWorking";
 
@@ -48,6 +49,38 @@ describe("ConversationWorking", () => {
     const delays = letters.map((letter) => parseFloat(letter.style.animationDelay));
     expect(delays).toEqual([...delays].sort((a, b) => a - b));
     expect(delays[1]).toBeGreaterThan(delays[0]);
+  });
+
+  it("tells the turn's time from the command's, and ticks both only in sight", () => {
+    vi.useFakeTimers();
+    let sight = (_seen: boolean) => {};
+    vi.stubGlobal(
+      "IntersectionObserver",
+      class {
+        constructor(private report: (entries: { isIntersecting: boolean }[]) => void) {}
+        observe(el: Element) {
+          if (el.tagName === "SPAN") sight = (isIntersecting) => this.report([{ isIntersecting }]);
+        }
+        disconnect() {}
+      },
+    );
+    const since = Date.now() - 242_000;
+    const draw = (activity: WorkingActivity | null) =>
+      act(() => root.render(<ConversationWorking status={{ state: "working", since }} agent="claude" activity={activity} />));
+    const line = () => container.querySelector("p")!.lastElementChild!.textContent;
+    draw({ verb: "Running", subject: "pnpm build", code: true, command: true });
+    expect(line()).toBe("· turn 4m 2s");
+    draw(null);
+    expect(line()).toBe("· 4m 2s");
+    act(() => vi.advanceTimersByTime(1000));
+    expect(line()).toBe("· 4m 3s");
+    act(() => sight(false));
+    act(() => vi.advanceTimersByTime(5000));
+    expect(line()).toBe("· 4m 3s");
+    act(() => sight(true));
+    expect(line()).toBe("· 4m 8s");
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it("says why and when Claude tries a failed request again, in place of working", () => {

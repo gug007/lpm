@@ -102,6 +102,7 @@ class GitStore(private val session: MacSession) : SessionStore {
         diffs.reset()
         notices.reset()
         repushes.reset()
+        conflicts.reset()
         changedWork.values.forEach { it.cancel() }
         changedWork.clear()
         watching.clear()
@@ -312,8 +313,9 @@ class GitStore(private val session: MacSession) : SessionStore {
     fun checkout(project: String, branch: String, remote: String) =
         branches.checkout(project, branch, remote)
 
-    /** Create a branch off HEAD and check it out. */
-    fun createBranch(project: String, name: String) = branches.create(project, name)
+    /** Create a branch off HEAD and check it out; its pull request closes [issue]. */
+    fun createBranch(project: String, name: String, issue: Int? = null) =
+        branches.create(project, name, issue)
 
     fun toggleViewed(project: String, path: String) = mutable.update { s ->
         val set = s.viewed[project].orEmpty()
@@ -407,12 +409,20 @@ class GitStore(private val session: MacSession) : SessionStore {
         // A pull that went through but left conflicts says so itself ("Pulled,
         // but…"), so it isn't called a failure and the new state is fetched.
         if (copy == GitOpCopy.Pull && error != null && error.startsWith("Pulled")) {
-            showOpError(project, GitOpError("Pulled with conflicts", error))
+            showOpError(
+                project,
+                GitOpError(
+                    "Pulled with conflicts",
+                    error,
+                    conflicts = GitOpError.Conflicts.Landed
+                )
+            )
             load(project)
             return
         }
         if (error != null) {
-            showOpError(project, GitOpError(copy.failed, error))
+            val stopped = if (copy == GitOpCopy.Pull) GitOpError.pullStopped(error) else null
+            showOpError(project, stopped ?: GitOpError(copy.failed, error))
             // One that stopped on conflicts left them to work through.
             if (copy == GitOpCopy.Pull) load(project)
             return

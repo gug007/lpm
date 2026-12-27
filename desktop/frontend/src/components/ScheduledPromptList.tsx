@@ -6,6 +6,7 @@ import { useSendLater, type ScheduledPrompt } from "../store/sendLater";
 import type { HistoryScope } from "../store/messageHistory";
 import { elsewhereLabel } from "./messageHistory/elsewhereLabel";
 import { HistoryEmpty } from "./messageHistory/HistoryEmpty";
+import { matchesSearch } from "./messageHistory/historySearch";
 import { tabHomeName } from "./ProjectNameDisplay";
 import { ScheduledPromptRow } from "./ScheduledPromptRow";
 import { Kbd } from "./ui/Kbd";
@@ -22,9 +23,7 @@ interface ScheduledPromptListProps {
 }
 
 function matching(items: ScheduledPrompt[], search: string): ScheduledPrompt[] {
-  const needle = search.toLowerCase();
-  if (!needle) return items;
-  return items.filter((i) => i.text.toLowerCase().includes(needle) || i.terminalLabel.toLowerCase().includes(needle));
+  return items.filter((i) => matchesSearch(search, i.text, i.terminalLabel));
 }
 
 // History › Scheduled: every prompt waiting to be sent, grouped by where it

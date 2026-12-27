@@ -30,7 +30,8 @@ class GitPrSheetTest {
                 onCloseIssue = { events += "close $it" },
                 onGenerate = { events += "generate" },
                 onCreate = { events += "create" },
-                onCommit = { events += "commit" }
+                onCommit = { events += "commit" },
+                onClearDraft = { events += "clear" }
             )
         }
     }
@@ -55,6 +56,14 @@ class GitPrSheetTest {
         compose.onNodeWithText("Redesign the checkout flow").assertExists()
         compose.onNodeWithText("Create").assertIsEnabled().performClick()
         assertEquals(listOf("create"), events)
+    }
+
+    @Test
+    fun aDraftFromEarlierSaysSoAndCanBeCleared() {
+        show(GitPrUiState(title = "Redesign the checkout flow", draftAge = "3m ago"))
+        compose.onNodeWithText("Draft from 3m ago").assertExists()
+        compose.onNodeWithText("Clear").performClick()
+        assertEquals(listOf("clear"), events)
     }
 
     @Test

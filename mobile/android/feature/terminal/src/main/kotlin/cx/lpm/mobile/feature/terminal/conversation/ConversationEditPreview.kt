@@ -13,7 +13,6 @@ import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem
-import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.feature.terminal.R
 
 private const val PREVIEW_LINES = 6
@@ -33,12 +32,14 @@ internal fun ConversationEditPreview(
     LaunchedEffect(item.id, item.tool?.state) { actions.onLoadDetail(item) }
     val parts = (actions.detail(item) as? ConversationDetail.Parts)?.parts ?: return
     // Unlabelled: the line above says what it is.
-    val part = (
-        parts.firstOrNull { it.style == ConversationPart.Style.Diff }
-            ?: parts.firstOrNull { it.label == "Contents" }
-        )?.copy(label = "") ?: return
+    val change = parts.changeIndex() ?: return
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        ConversationPartView(part, path.substringAfterLast('.', ""), fold = PREVIEW_LINES)
+        ConversationPartView(
+            parts[change].copy(label = ""),
+            path.substringAfterLast('.', ""),
+            fold = PREVIEW_LINES,
+            rest = actions.rest(item, change)
+        )
         LinkButton(
             text = stringResource(R.string.conversation_open_diff),
             onClick = { actions.onReview(actions.projectPath(path)) },

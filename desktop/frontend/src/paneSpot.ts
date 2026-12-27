@@ -1,10 +1,12 @@
 import {
   collectPanes,
   findPane,
+  panePath,
   type PaneLeaf,
   type PaneNode,
   type SplitDirection,
 } from "./paneTree";
+import { evenOutSplit, evenRunAround, isRunEven, nodeAt } from "./paneRuns";
 
 // Where a pane sat in the split tree. Closing it folds its split away, leaving
 // the sibling subtree in the split's place, so putting it back means splitting
@@ -15,10 +17,17 @@ export interface PaneSpot {
   side: "a" | "b";
   // The sibling subtree's panes in tree order.
   siblingPaneIds: string[];
+  // Its row or column was shared evenly, which putting it back does again.
+  even?: true;
 }
 
 // Null when the pane is the whole tree, or isn't in it.
-export function paneSpot(node: PaneNode, paneId: string): PaneSpot | null {
+export function paneSpot(root: PaneNode, paneId: string): PaneSpot | null {
+  const spot = spotIn(root, paneId);
+  return spot && evenRunAround(root, panePath(root, paneId), spot.direction) ? { ...spot, even: true } : spot;
+}
+
+function spotIn(node: PaneNode, paneId: string): PaneSpot | null {
   if (node.kind === "leaf") return null;
   for (const side of ["a", "b"] as const) {
     const child = node[side];
@@ -31,7 +40,7 @@ export function paneSpot(node: PaneNode, paneId: string): PaneSpot | null {
       siblingPaneIds: collectPanes(sibling).map((p) => p.id),
     };
   }
-  return paneSpot(node.a, paneId) ?? paneSpot(node.b, paneId);
+  return spotIn(node.a, paneId) ?? spotIn(node.b, paneId);
 }
 
 function sameIds(node: PaneNode, ids: Set<string>): boolean {
@@ -73,11 +82,16 @@ export function restorePane(root: PaneNode | null, pane: PaneLeaf, spot: PaneSpo
   if (!root) return pane;
   const at = (spot && siblingNow(root, spot)) ?? root;
   const side = spot?.side ?? "a";
-  return replaceNode(root, at, {
+  const direction = spot?.direction ?? "row";
+  const path = panePath(root, collectPanes(at)[0].id)!;
+  while (nodeAt(root, path) !== at) path.pop();
+  const even = !!spot?.even && isRunEven(root, path, direction);
+  const next = replaceNode(root, at, {
     kind: "split",
-    direction: spot?.direction ?? "row",
+    direction,
     ratio: spot?.ratio ?? 0.5,
     a: side === "a" ? pane : at,
     b: side === "a" ? at : pane,
   });
+  return even ? evenOutSplit(next, path) : next;
 }

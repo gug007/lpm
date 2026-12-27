@@ -1,16 +1,20 @@
 package cx.lpm.mobile.feature.git.pr
 
+import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PendingCommit
 import cx.lpm.mobile.core.navigation.GitPullRequestKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
+import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.core.testing.keepCollecting
 import cx.lpm.mobile.feature.git.demoSession
 import cx.lpm.mobile.feature.git.settle
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -20,10 +24,12 @@ class GitPrViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
+    private fun TestSession.drafts() = PrDrafts(prefs, clock)
+
     @Test
     fun `the AI drafts the pull request, then Create opens it`() = runTest {
         val t = demoSession()
-        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions)
+        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
         keepCollecting(vm.uiState)
         assertFalse("no title yet", vm.uiState.value.canCreate)
 
@@ -42,14 +48,14 @@ class GitPrViewModelTest {
         t.settle(0)
         assertTrue(vm.uiState.value.creating)
         t.settle(2_000)
-        assertEquals("https://github.com/demo/storefront/pull/42", vm.uiState.value.createdUrl)
+        assertEquals("https://github.com/demo/storefront/pull/43", vm.uiState.value.createdUrl)
         assertNull(vm.uiState.value.error)
     }
 
     @Test
     fun `a branch started from an issue closes it unless switched off`() = runTest {
         val t = demoSession()
-        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions)
+        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
         keepCollecting(vm.uiState)
         assertNull("not known before the snapshot", vm.uiState.value.issue)
 
@@ -66,7 +72,7 @@ class GitPrViewModelTest {
     @Test
     fun `the note counts the changed files and follows them while the sheet is up`() = runTest {
         val t = demoSession()
-        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions)
+        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
         keepCollecting(vm.uiState)
         vm.setTitle("Checkout redesign")
         vm.appeared()
@@ -81,5 +87,44 @@ class GitPrViewModelTest {
         assertEquals(0, vm.uiState.value.uncommitted)
         assertEquals("kept", "Checkout redesign", vm.uiState.value.title)
         vm.disappeared()
+    }
+
+    @Test
+    fun `a draft left is there again until it's cleared or opened`() = runTest {
+        val t = demoSession()
+        t.session.store<GitStore>().load("storefront")
+        t.settle()
+        fun open() = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
+            .also { keepCollecting(it.uiState) }
+
+        val first = open()
+        t.settle(0)
+        assertNull("nothing kept yet", first.uiState.value.draftAge)
+        first.setTitle("Checkout redesign")
+        first.setBody("Two steps")
+        t.settle(0)
+        first.viewModelScope.cancel()
+
+        val back = open()
+        t.settle(0)
+        assertEquals("Checkout redesign", back.uiState.value.title)
+        assertEquals("Two steps", back.uiState.value.body)
+        assertNotNull(back.uiState.value.draftAge)
+        back.clearDraft()
+        t.settle(0)
+        assertEquals("", back.uiState.value.title)
+        assertNull(back.uiState.value.draftAge)
+        back.viewModelScope.cancel()
+
+        val again = open()
+        t.settle(0)
+        assertEquals("", again.uiState.value.title)
+        again.setTitle("Checkout redesign")
+        again.create()
+        t.settle(3_000)
+        assertNotNull(again.uiState.value.createdUrl)
+        val after = open()
+        t.settle(0)
+        assertEquals("", after.uiState.value.title)
     }
 }

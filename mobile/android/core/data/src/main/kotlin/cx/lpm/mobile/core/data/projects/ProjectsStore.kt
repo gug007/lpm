@@ -124,12 +124,12 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             c.requestJobs()
         }
         c.onStatusChanged = { project -> c.requestStatus(project) }
-        c.onStatus = { project, entries, seen ->
+        c.onStatus = { project, entries, seen, scheduled ->
             // Before the list changes, so the withdrawal it sets off sees the banner updated.
             state.value.project(project)?.let {
                 onStatusApplied?.invoke(it.withStatus(entries, seen), it.statusEntries)
             }
-            updateProject(project) { it.withStatus(entries, seen) }
+            updateProject(project) { it.withStatus(entries, seen, scheduled) }
         }
         c.onActionError = session.alerts::showError
         c.onSendQueueFull = { session.alerts.showError(SEND_QUEUE_FULL) }
@@ -227,6 +227,15 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     fun startProject(project: Project, profile: String = "") {
         session.whenConnected(startVerb(profile), project.name) {
             session.store<StartCheckStore>().begin(project, profile)
+        }
+    }
+
+    /** Runs again what a project started, once all of it has ended. */
+    fun restartProject(project: Project) {
+        if (project.activeProfile.isEmpty() && project.services.isNotEmpty()) {
+            project.services.forEach { restartService(project.name, it.name) }
+        } else {
+            startProject(project, project.activeProfile)
         }
     }
 

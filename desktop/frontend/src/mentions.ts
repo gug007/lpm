@@ -8,7 +8,8 @@
 // captures the live output at pick time and injects it inline, since the agent
 // can't read lpm's in-memory service pane buffer or xterm's scrollback. "diff",
 // "commit", "pr" and "issue" are injected the same way (see mentionGitCapture), so the
-// prompt carries the changes, the review discussion or the issue it is about. A
+// prompt carries the changes, the review discussion or the issue it is about;
+// "branch-diff" is everything the branch's own commits changed. A
 // "computer" place (a folder on another computer this one connects to) inserts
 // its "NAME:PATH" reference with no "@", worded so the agent reaches it with
 // `lpm exec --on` and `lpm cp` (see computerMentions.ts). An "agent" is another
@@ -35,6 +36,7 @@ export type MentionKind =
   | "terminal-log"
   | "agent"
   | "diff"
+  | "branch-diff"
   | "commit"
   | "pr"
   | "issue"
@@ -62,6 +64,14 @@ export interface MentionItem {
   // For a "terminal-log", the id of the terminal tab whose xterm scrollback to
   // capture at pick time; for an "agent", the tab it names. Absent on other kinds.
   terminalId?: string;
+  // For a file, the lines typed after its name: "40" or "40-60".
+  lines?: string;
+  // For a file or folder of another project, that project's name and root;
+  // `insert` is then its full path.
+  from?: string;
+  root?: string;
+  // For a folder, what ⇥ types after the "@" to go into it, when it isn't `insert`.
+  step?: string;
   // Present on a group row: the items it drills into instead of inserting
   // anything itself. The row's kind only picks its icon and tag.
   children?: MentionItem[];
@@ -106,6 +116,7 @@ const GROUP_ORDER: Record<MentionKind, number> = {
   memory: 0,
   "memory-save": 0,
   diff: 1,
+  "branch-diff": 1,
   pr: 1,
   changed: 1,
   project: 2,
@@ -131,7 +142,8 @@ const order = (it: MentionItem): number => (it.children ? 0 : GROUP_ORDER[it.kin
 // deep path that merely contains "comp"; ties keep group order (changed first).
 // An empty fragment just orders the pool by group so the menu stays browsable.
 // The stable sort preserves each caller's intra-group order (recency, etc.).
-export function rankMentions(pool: MentionItem[], frag: string): MentionItem[] {
+// `below` skips that much of each full path: the folder the pool is searched in.
+export function rankMentions(pool: MentionItem[], frag: string, below = 0): MentionItem[] {
   const q = frag.toLowerCase();
   if (!q) {
     return [...pool].sort((a, b) => order(a) - order(b)).slice(0, LIMIT);
@@ -139,7 +151,7 @@ export function rankMentions(pool: MentionItem[], frag: string): MentionItem[] {
   const buckets: MentionItem[][] = [[], [], [], []];
   for (const it of pool) {
     const name = basename(it.label).toLowerCase();
-    const full = (it.search ?? it.insert).toLowerCase();
+    const full = (it.search ?? it.insert).slice(below).toLowerCase();
     if (name.startsWith(q)) buckets[0].push(it);
     else if (full.startsWith(q)) buckets[1].push(it);
     else if (name.includes(q)) buckets[2].push(it);

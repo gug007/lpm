@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Layers, Play, Plus, SquareTerminal, Zap } from "lucide-react";
 import { AddNewPicker, type NewItemType } from "./AddNewPicker";
+import { profilesLeft, shiftOpenRows, type ConfigSectionName, type RemovedRow } from "../configRemovals";
 import { useConfigForm } from "../hooks/useConfigForm";
 import { uniqueKey } from "../uniqueKey";
 import {
@@ -37,16 +38,14 @@ interface VisualConfigEditorProps {
   isRemote?: boolean;
 }
 
-type Section = "services" | "actions" | "terminals" | "profiles";
-
-const SECTION_OF: Record<NewItemType, Section> = {
+const SECTION_OF: Record<NewItemType, ConfigSectionName> = {
   service: "services",
   action: "actions",
   terminal: "terminals",
   profile: "profiles",
 };
 
-const rowId = (section: Section, index: number) => `${section}:${index}`;
+const rowId = (section: ConfigSectionName, index: number) => `${section}:${index}`;
 
 export function VisualConfigEditor({
   projectName,
@@ -56,15 +55,14 @@ export function VisualConfigEditor({
   onEditYaml,
   isRemote = false,
 }: VisualConfigEditorProps) {
-  const open = useConfigForm(content, onChange);
+  const open = useConfigForm(content, saved, onChange);
   const [pickerOpen, setPickerOpen] = useState(false);
-  // Open rows by section and position: a row added at its section's end
-  // takes the next position, and no row elsewhere moves.
+  // Open rows by section and position.
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
 
   if (!open.form) return <ConfigFormUnavailable error={open.error} onEditYaml={onEditYaml} />;
 
-  const { form, update } = open;
+  const { form, update, removed } = open;
 
   const toggleExpand = (id: string) => {
     setExpanded((prev) => {
@@ -87,37 +85,53 @@ export function VisualConfigEditor({
   const updateProfile = (i: number, patch: Partial<ProfileEntry>) =>
     update({ profiles: form.profiles.map((p, j) => (j === i ? { ...p, ...patch } : p)) });
 
-  const deleteItem = (section: Section, i: number) =>
-    update({ [section]: (form[section] as unknown[]).filter((_, j) => j !== i) });
-
-  const deleteService = (i: number) => {
-    const { id } = form.services[i];
-    update({
-      services: form.services.filter((_, j) => j !== i),
-      profiles: form.profiles.map((p) => ({ ...p, services: p.services.filter((s) => s !== id) })),
-    });
+  const removeRow = (section: ConfigSectionName, i: number) => {
+    setExpanded((prev) => shiftOpenRows(prev, section, i, -1));
+    open.remove(section, i);
   };
+
+  const restoreRow = (taken: RemovedRow) => {
+    setExpanded((prev) => shiftOpenRows(prev, taken.section, taken.at, 1));
+    open.restore(taken);
+  };
+
+  const removedLines = (section: ConfigSectionName) =>
+    removed
+      .filter((r) => r.section === section)
+      .map((r) => ({ label: r.row.key, profiles: profilesLeft(form, r), at: r.at, onUndo: () => restoreRow(r) }));
+
+  // A new row never takes the name of one that Undo can bring back.
+  const newKey = (base: string, section: ConfigSectionName) =>
+    uniqueKey(
+      base,
+      [...form[section], ...removed.flatMap((r) => (r.section === section ? [r.row] : []))].flatMap((row) =>
+        "id" in row ? [row.id, row.key] : [row.key],
+      ),
+    );
 
   const handleAddNew = (type: NewItemType) => {
     const section = SECTION_OF[type];
     setExpanded((prev) => new Set([...prev, rowId(section, form[section].length)]));
 
     if (type === "service") {
-      const key = uniqueKey("new-service", form.services.flatMap((s) => [s.id, s.key]));
+      const key = newKey("new-service", "services");
       update({ services: [...form.services, { id: key, key, cmd: "", cwd: "", port: "", env: [] }] });
     } else if (type === "action") {
-      const key = uniqueKey("new-action", form.actions.map((a) => a.key));
+      const key = newKey("new-action", "actions");
       update({ actions: [...form.actions, { key, cmd: "", label: "", cwd: "", env: [], confirm: false, display: "", type: "", inputs: [] }] });
     } else if (type === "terminal") {
-      const key = uniqueKey("new-terminal", form.terminals.map((t) => t.key));
+      const key = newKey("new-terminal", "terminals");
       update({ terminals: [...form.terminals, { key, cmd: "", label: "", cwd: "", env: [], display: "" }] });
     } else if (type === "profile") {
-      const key = uniqueKey("new-profile", form.profiles.map((p) => p.key));
+      const key = newKey("new-profile", "profiles");
       update({ profiles: [...form.profiles, { key, services: [] }] });
     }
   };
 
   const serviceNames = new Map(form.services.map((s) => [s.id, s.key]));
+  const removedServices = new Set(removed.flatMap((r) => (r.section === "services" ? [r.row.id] : [])));
+  const servicesOf = (profile: ProfileEntry) =>
+    profile.services.flatMap((id) => (removedServices.has(id) ? [] : [serviceNames.get(id) ?? id])).join(", ");
   const withAccount = !isRemote && !form.hasSsh;
 
   return (
@@ -135,186 +149,179 @@ export function VisualConfigEditor({
         {withAccount && <CodexAccountField projectName={projectName} form={form} onChange={update} />}
       </div>
 
-      {form.services.length > 0 && (
-        <ConfigSection title="Services" count={form.services.length} icon={Zap} addLabel="Add service" onAdd={() => handleAddNew("service")}>
-          {form.services.map((svc, i) => {
-            const id = rowId("services", i);
-            return (
-              <ConfigRow
-                key={id}
-                label={svc.key}
-                subtitle={svc.cmd}
-                expanded={expanded.has(id)}
-                onToggle={() => toggleExpand(id)}
-                onDelete={() => deleteService(i)}
-              >
-                <ConfigField label="Name (key)">
-                  <ConfigInput value={svc.key} onChange={(v) => updateService(i, { key: v })} placeholder="frontend" />
-                  <ConfigNameNote problem={nameProblem(form.services.map((r) => r.key), i)} name={svc.key} />
+      <ConfigSection title="Services" count={form.services.length} icon={Zap} addLabel="Add service" onAdd={() => handleAddNew("service")} removed={removedLines("services")}>
+        {form.services.map((svc, i) => {
+          const id = rowId("services", i);
+          return (
+            <ConfigRow
+              key={id}
+              label={svc.key}
+              subtitle={svc.cmd}
+              expanded={expanded.has(id)}
+              onToggle={() => toggleExpand(id)}
+              onDelete={() => removeRow("services", i)}
+            >
+              <ConfigField label="Name (key)">
+                <ConfigInput value={svc.key} onChange={(v) => updateService(i, { key: v })} placeholder="frontend" />
+                <ConfigNameNote problem={nameProblem(form.services.map((r) => r.key), i)} name={svc.key} />
+              </ConfigField>
+              <ConfigField label="Command">
+                <ConfigInput value={svc.cmd} onChange={(v) => updateService(i, { cmd: v })} placeholder="npm run dev" mono />
+              </ConfigField>
+              <div className="grid grid-cols-2 gap-4">
+                <ConfigField label="Port">
+                  <ConfigInput value={svc.port} onChange={(v) => updateService(i, { port: v })} placeholder="3000" />
                 </ConfigField>
-                <ConfigField label="Command">
-                  <ConfigInput value={svc.cmd} onChange={(v) => updateService(i, { cmd: v })} placeholder="npm run dev" mono />
+                <ConfigField label="Working directory">
+                  <ConfigInput value={svc.cwd} onChange={(v) => updateService(i, { cwd: v })} placeholder="./frontend" />
                 </ConfigField>
-                <div className="grid grid-cols-2 gap-4">
-                  <ConfigField label="Port">
-                    <ConfigInput value={svc.port} onChange={(v) => updateService(i, { port: v })} placeholder="3000" />
-                  </ConfigField>
-                  <ConfigField label="Working directory">
-                    <ConfigInput value={svc.cwd} onChange={(v) => updateService(i, { cwd: v })} placeholder="./frontend" />
-                  </ConfigField>
-                </div>
-                <ConfigEnvEditor projectName={projectName} entries={svc.env} onChange={(v) => updateService(i, { env: v })} />
-              </ConfigRow>
-            );
-          })}
-        </ConfigSection>
-      )}
+              </div>
+              <ConfigEnvEditor projectName={projectName} entries={svc.env} onChange={(v) => updateService(i, { env: v })} />
+            </ConfigRow>
+          );
+        })}
+      </ConfigSection>
 
-      {form.actions.length > 0 && (
-        <ConfigSection title="Actions" count={form.actions.length} icon={Play} addLabel="Add action" onAdd={() => handleAddNew("action")}>
-          {form.actions.map((act, i) => {
-            const id = rowId("actions", i);
-            return (
-              <ConfigRow
-                key={id}
-                label={act.key}
-                subtitle={act.cmd}
-                expanded={expanded.has(id)}
-                onToggle={() => toggleExpand(id)}
-                onDelete={() => deleteItem("actions", i)}
-              >
-                <ConfigField label="Name (key)">
-                  <ConfigInput value={act.key} onChange={(v) => updateAction(i, { key: v })} placeholder="deploy" />
-                  <ConfigNameNote problem={nameProblem(form.actions.map((r) => r.key), i)} name={act.key} />
+      <ConfigSection title="Actions" count={form.actions.length} icon={Play} addLabel="Add action" onAdd={() => handleAddNew("action")} removed={removedLines("actions")}>
+        {form.actions.map((act, i) => {
+          const id = rowId("actions", i);
+          return (
+            <ConfigRow
+              key={id}
+              label={act.key}
+              subtitle={act.cmd}
+              expanded={expanded.has(id)}
+              onToggle={() => toggleExpand(id)}
+              onDelete={() => removeRow("actions", i)}
+            >
+              <ConfigField label="Name (key)">
+                <ConfigInput value={act.key} onChange={(v) => updateAction(i, { key: v })} placeholder="deploy" />
+                <ConfigNameNote problem={nameProblem(form.actions.map((r) => r.key), i)} name={act.key} />
+              </ConfigField>
+              <ConfigField label="Command">
+                <ConfigInput value={act.cmd} onChange={(v) => updateAction(i, { cmd: v })} placeholder="./deploy.sh" mono />
+              </ConfigField>
+              <div className="grid grid-cols-2 gap-4">
+                <ConfigField label="Label">
+                  <ConfigInput value={act.label} onChange={(v) => updateAction(i, { label: v })} placeholder="Deploy" />
                 </ConfigField>
-                <ConfigField label="Command">
-                  <ConfigInput value={act.cmd} onChange={(v) => updateAction(i, { cmd: v })} placeholder="./deploy.sh" mono />
+                <ConfigField label="Working directory">
+                  <ConfigInput value={act.cwd} onChange={(v) => updateAction(i, { cwd: v })} placeholder="./backend" />
                 </ConfigField>
-                <div className="grid grid-cols-2 gap-4">
-                  <ConfigField label="Label">
-                    <ConfigInput value={act.label} onChange={(v) => updateAction(i, { label: v })} placeholder="Deploy" />
-                  </ConfigField>
-                  <ConfigField label="Working directory">
-                    <ConfigInput value={act.cwd} onChange={(v) => updateAction(i, { cwd: v })} placeholder="./backend" />
-                  </ConfigField>
-                </div>
-                <div className="grid grid-cols-2 gap-4">
-                  <ConfigField label="Display">
-                    <ConfigDisplaySelect value={act.display} onChange={(v) => updateAction(i, { display: v })} />
-                  </ConfigField>
-                  <ConfigField label="Type">
-                    <ConfigSelect
-                      value={act.type}
-                      onChange={(v) => updateAction(i, { type: v })}
-                      options={[
-                        { value: "", label: "Modal" },
-                        { value: "terminal", label: "Terminal tab" },
-                        { value: "command", label: "Active terminal" },
-                        { value: "background", label: "Background" },
-                        { value: "app", label: "Mini app" },
-                      ]}
-                    />
-                  </ConfigField>
-                </div>
-                <ConfigToggle checked={act.confirm} onChange={(v) => updateAction(i, { confirm: v })} label="Require confirmation" />
-                <ConfigEnvEditor projectName={projectName} entries={act.env} onChange={(v) => updateAction(i, { env: v })} />
-                <ConfigInputsEditor entries={act.inputs} onChange={(v) => updateAction(i, { inputs: v })} />
-              </ConfigRow>
-            );
-          })}
-        </ConfigSection>
-      )}
-
-      {form.terminals.length > 0 && (
-        <ConfigSection
-          title="Terminals"
-          count={form.terminals.length}
-          icon={SquareTerminal}
-          addLabel="Add terminal"
-          onAdd={() => handleAddNew("terminal")}
-        >
-          {form.terminals.map((term, i) => {
-            const id = rowId("terminals", i);
-            return (
-              <ConfigRow
-                key={id}
-                label={term.key}
-                subtitle={term.cmd}
-                expanded={expanded.has(id)}
-                onToggle={() => toggleExpand(id)}
-                onDelete={() => deleteItem("terminals", i)}
-              >
-                <ConfigField label="Name (key)">
-                  <ConfigInput value={term.key} onChange={(v) => updateTerminal(i, { key: v })} placeholder="logs" />
-                  <ConfigNameNote problem={nameProblem(form.terminals.map((r) => r.key), i)} name={term.key} />
-                </ConfigField>
-                <ConfigField label="Command">
-                  <ConfigInput value={term.cmd} onChange={(v) => updateTerminal(i, { cmd: v })} placeholder="tail -f logs/app.log" mono />
-                </ConfigField>
-                <div className="grid grid-cols-2 gap-4">
-                  <ConfigField label="Label">
-                    <ConfigInput value={term.label} onChange={(v) => updateTerminal(i, { label: v })} placeholder="App Logs" />
-                  </ConfigField>
-                  <ConfigField label="Working directory">
-                    <ConfigInput value={term.cwd} onChange={(v) => updateTerminal(i, { cwd: v })} placeholder="./backend" />
-                  </ConfigField>
-                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
                 <ConfigField label="Display">
-                  <ConfigDisplaySelect value={term.display} onChange={(v) => updateTerminal(i, { display: v })} />
+                  <ConfigDisplaySelect value={act.display} onChange={(v) => updateAction(i, { display: v })} />
                 </ConfigField>
-                <ConfigEnvEditor projectName={projectName} entries={term.env} onChange={(v) => updateTerminal(i, { env: v })} />
-              </ConfigRow>
-            );
-          })}
-        </ConfigSection>
-      )}
+                <ConfigField label="Type">
+                  <ConfigSelect
+                    value={act.type}
+                    onChange={(v) => updateAction(i, { type: v })}
+                    options={[
+                      { value: "", label: "Modal" },
+                      { value: "terminal", label: "Terminal tab" },
+                      { value: "command", label: "Active terminal" },
+                      { value: "background", label: "Background" },
+                      { value: "app", label: "Mini app" },
+                    ]}
+                  />
+                </ConfigField>
+              </div>
+              <ConfigToggle checked={act.confirm} onChange={(v) => updateAction(i, { confirm: v })} label="Require confirmation" />
+              <ConfigEnvEditor projectName={projectName} entries={act.env} onChange={(v) => updateAction(i, { env: v })} />
+              <ConfigInputsEditor entries={act.inputs} onChange={(v) => updateAction(i, { inputs: v })} />
+            </ConfigRow>
+          );
+        })}
+      </ConfigSection>
 
-      {form.profiles.length > 0 && (
-        <ConfigSection title="Profiles" count={form.profiles.length} icon={Layers} addLabel="Add profile" onAdd={() => handleAddNew("profile")}>
-          {form.profiles.map((prof, i) => {
-            const id = rowId("profiles", i);
-            return (
-              <ConfigRow
-                key={id}
-                label={prof.key}
-                subtitle={prof.services.map((id) => serviceNames.get(id) ?? id).join(", ") || undefined}
-                expanded={expanded.has(id)}
-                onToggle={() => toggleExpand(id)}
-                onDelete={() => deleteItem("profiles", i)}
-              >
-                <ConfigField label="Name (key)">
-                  <ConfigInput value={prof.key} onChange={(v) => updateProfile(i, { key: v })} placeholder="backend-only" />
-                  <ConfigNameNote problem={nameProblem(form.profiles.map((r) => r.key), i)} name={prof.key} />
+      <ConfigSection
+        title="Terminals"
+        count={form.terminals.length}
+        icon={SquareTerminal}
+        addLabel="Add terminal"
+        onAdd={() => handleAddNew("terminal")}
+        removed={removedLines("terminals")}
+      >
+        {form.terminals.map((term, i) => {
+          const id = rowId("terminals", i);
+          return (
+            <ConfigRow
+              key={id}
+              label={term.key}
+              subtitle={term.cmd}
+              expanded={expanded.has(id)}
+              onToggle={() => toggleExpand(id)}
+              onDelete={() => removeRow("terminals", i)}
+            >
+              <ConfigField label="Name (key)">
+                <ConfigInput value={term.key} onChange={(v) => updateTerminal(i, { key: v })} placeholder="logs" />
+                <ConfigNameNote problem={nameProblem(form.terminals.map((r) => r.key), i)} name={term.key} />
+              </ConfigField>
+              <ConfigField label="Command">
+                <ConfigInput value={term.cmd} onChange={(v) => updateTerminal(i, { cmd: v })} placeholder="tail -f logs/app.log" mono />
+              </ConfigField>
+              <div className="grid grid-cols-2 gap-4">
+                <ConfigField label="Label">
+                  <ConfigInput value={term.label} onChange={(v) => updateTerminal(i, { label: v })} placeholder="App Logs" />
                 </ConfigField>
-                <ConfigField label="Services">
-                  {form.services.length > 0 ? (
-                    <div className="flex flex-col gap-1.5">
-                      {form.services.map((svc) => (
-                        <label key={svc.id} className="flex cursor-pointer items-center gap-2.5">
-                          <input
-                            type="checkbox"
-                            checked={prof.services.includes(svc.id)}
-                            onChange={(e) => {
-                              const next = e.target.checked
-                                ? [...prof.services, svc.id]
-                                : prof.services.filter((s) => s !== svc.id);
-                              updateProfile(i, { services: next });
-                            }}
-                            className="accent-[var(--accent-blue)]"
-                          />
-                          <span className="text-[13px] text-[var(--text-primary)]">{svc.key}</span>
-                        </label>
-                      ))}
-                    </div>
-                  ) : (
-                    <span className="text-[12px] text-[var(--text-muted)]">Add services first</span>
-                  )}
+                <ConfigField label="Working directory">
+                  <ConfigInput value={term.cwd} onChange={(v) => updateTerminal(i, { cwd: v })} placeholder="./backend" />
                 </ConfigField>
-              </ConfigRow>
-            );
-          })}
-        </ConfigSection>
-      )}
+              </div>
+              <ConfigField label="Display">
+                <ConfigDisplaySelect value={term.display} onChange={(v) => updateTerminal(i, { display: v })} />
+              </ConfigField>
+              <ConfigEnvEditor projectName={projectName} entries={term.env} onChange={(v) => updateTerminal(i, { env: v })} />
+            </ConfigRow>
+          );
+        })}
+      </ConfigSection>
+
+      <ConfigSection title="Profiles" count={form.profiles.length} icon={Layers} addLabel="Add profile" onAdd={() => handleAddNew("profile")} removed={removedLines("profiles")}>
+        {form.profiles.map((prof, i) => {
+          const id = rowId("profiles", i);
+          return (
+            <ConfigRow
+              key={id}
+              label={prof.key}
+              subtitle={servicesOf(prof) || undefined}
+              expanded={expanded.has(id)}
+              onToggle={() => toggleExpand(id)}
+              onDelete={() => removeRow("profiles", i)}
+            >
+              <ConfigField label="Name (key)">
+                <ConfigInput value={prof.key} onChange={(v) => updateProfile(i, { key: v })} placeholder="backend-only" />
+                <ConfigNameNote problem={nameProblem(form.profiles.map((r) => r.key), i)} name={prof.key} />
+              </ConfigField>
+              <ConfigField label="Services">
+                {form.services.length > 0 ? (
+                  <div className="flex flex-col gap-1.5">
+                    {form.services.map((svc) => (
+                      <label key={svc.id} className="flex cursor-pointer items-center gap-2.5">
+                        <input
+                          type="checkbox"
+                          checked={prof.services.includes(svc.id)}
+                          onChange={(e) => {
+                            const next = e.target.checked
+                              ? [...prof.services, svc.id]
+                              : prof.services.filter((s) => s !== svc.id);
+                            updateProfile(i, { services: next });
+                          }}
+                          className="accent-[var(--accent-blue)]"
+                        />
+                        <span className="text-[13px] text-[var(--text-primary)]">{svc.key}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <span className="text-[12px] text-[var(--text-muted)]">Add services first</span>
+                )}
+              </ConfigField>
+            </ConfigRow>
+          );
+        })}
+      </ConfigSection>
 
       <button type="button" onClick={() => setPickerOpen(true)} className={`-ml-1.5 mb-10 mt-6 self-start ${TEXT_ACTION}`}>
         <Plus size={13} strokeWidth={2} />

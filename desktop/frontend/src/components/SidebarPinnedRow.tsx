@@ -15,6 +15,7 @@ import { SidebarRowVideos } from "./SidebarRowVideos";
 import { SidebarRowName } from "./SidebarRowName";
 import { SidebarRowSide } from "./SidebarRowSide";
 import { SidebarRowLinks } from "./SidebarRowLinks";
+import { useAtPlanLimit } from "../hooks/useAtPlanLimit";
 import { useRowDataOf } from "../hooks/useRowDataOf";
 import { useSidebarRowLayout } from "../hooks/useSidebarRowLayout";
 import { rowLines } from "../sidebarRowDetails";
@@ -64,7 +65,7 @@ export function SidebarPinnedRow({
   onToggleAgents,
   onOpenMenu,
 }: SidebarPinnedRowProps) {
-  const status = computeProjectStatus(project.statusEntries);
+  const status = computeProjectStatus(project.statusEntries, useAtPlanLimit());
   const nameClass = rowNameClass(status, expanded, Boolean(project.configError));
   const displayName = projectDisplayName(project, parent);
   const work = project.workStatus;

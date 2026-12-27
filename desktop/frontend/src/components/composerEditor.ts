@@ -166,7 +166,8 @@ export function relabelImageChips(root: HTMLElement, isImage: (chip: HTMLElement
     if (chip.dataset.file === "1" || !isImage(chip)) return;
     n += 1;
     const label = chip.querySelector<HTMLElement>("[data-img-label]");
-    if (label && label.textContent !== `Image ${n}`) label.textContent = `Image ${n}`;
+    const text = chip.dataset.gone === undefined ? `Image ${n}` : `Image ${n} is gone`;
+    if (label && label.textContent !== text) label.textContent = text;
   });
 }
 
@@ -554,6 +555,16 @@ export function textBeforeCaret(root: HTMLElement): string | null {
 export function caretOffsetInSerialized(root: HTMLElement): number | null {
   const out = serializedPrefixToCaret(root, chipToken);
   return out === null ? null : out.length;
+}
+
+// The selected range's ends in the same offsets. Null without a selection in the field.
+export function selectionInSerialized(root: HTMLElement): { start: number; end: number; range: Range } | null {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return null;
+  const range = sel.getRangeAt(0);
+  if (!root.contains(range.startContainer) || !root.contains(range.endContainer)) return null;
+  const at = (node: Node, offset: number) => serializedPrefix(root, node, offset, chipToken).length;
+  return { start: at(range.startContainer, range.startOffset), end: at(range.endContainer, range.endOffset), range };
 }
 
 // Seat the caret at a serialized-text offset (caretOffsetInSerialized's inverse).

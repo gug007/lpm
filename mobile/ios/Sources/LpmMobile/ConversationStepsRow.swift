@@ -16,6 +16,7 @@ struct ConversationStepsRow: View {
     let live: Bool
     var preview: String?
     let actions: ConversationRowActions
+    @Environment(\.askedStep) private var asked
     @State private var reading = false
 
     var body: some View {
@@ -24,7 +25,7 @@ struct ConversationStepsRow: View {
             ConversationWorkRow(id: id,
                                 work: ConversationWork(turn: id, worked: nil, tally: calls[...], rows: [.steps(steps)]),
                                 edits: ConversationEditsSum(calls.filter { $0.tool?.what == "edit" && $0.tool?.state == .done }),
-                                live: live, actions: actions)
+                                waits: calls.contains { asked.waits($0, live: live) }, live: live, actions: actions)
         } else {
             ConversationStepsCard(steps: steps, live: live, preview: preview, actions: actions)
                 .onPreferenceChange(ConversationStepOpen.self) { open in

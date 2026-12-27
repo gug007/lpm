@@ -194,3 +194,24 @@ export function removeCardLine(lines: readonly CardLine[], index: number): CardL
   if (lines.length <= 1) return copyLines(lines);
   return copyLines(lines).filter((_, i) => i !== index);
 }
+
+/** Under this width a card's name shares its line with nothing but its pull
+ *  request. */
+export const NARROW_CARD = 220;
+const BESIDE_NAME: readonly CardDetail[] = ["pr", "checks"];
+
+/** `lines` for a narrow card: the task or project named under its title gets a
+ *  line of its own, its pull request at the end, and what else was on that line
+ *  goes on the next. */
+export function narrowLines(lines: readonly CardLine[], title: CardTitle): CardLine[] {
+  const name = subtitleOf(title);
+  return lines.flatMap(({ left, right }) => {
+    if (!left.includes(name) && !right.includes(name)) return [{ left, right }];
+    const rest = {
+      left: left.filter((d) => d !== name),
+      right: right.filter((d) => d !== name && !BESIDE_NAME.includes(d)),
+    };
+    const first = { left: [name], right: right.filter((d) => BESIDE_NAME.includes(d)) };
+    return rest.left.length > 0 || rest.right.length > 0 ? [first, rest] : [first];
+  });
+}

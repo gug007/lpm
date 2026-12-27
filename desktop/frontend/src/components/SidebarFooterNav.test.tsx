@@ -39,7 +39,7 @@ vi.mock("../../bridge/runtime", () => ({
   BrowserOpenURL: mocks.browserOpenURL,
 }));
 vi.mock("../store/app", () => ({
-  useAppStore: (pick: (s: { view: string }) => unknown) => pick({ view: "projects" }),
+  useAppStore: (pick: (s: { view: string; projects: never[] }) => unknown) => pick({ view: "projects", projects: [] }),
 }));
 vi.mock("./ports/portsActions", () => ({ openPortsView: mocks.openPortsView }));
 vi.mock("../store/projectArchive", () => ({

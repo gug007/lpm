@@ -132,18 +132,21 @@ class WireComposerTest {
     @Test
     fun historyEdits() {
         assertFrame(
-            """{ "t": "historyToggleFavorite", "id": "m-1" }""",
-            Wire.historyToggleFavorite("m-1")
+            """{ "t": "historyToggleFavorite", "id": "m-1", "scope": "all" }""",
+            Wire.historyToggleFavorite("m-1", "all")
         )
         assertFrame(
-            """{ "t": "historySetFolder", "id": "m-1", "folder": "f-1" }""",
-            Wire.historySetFolder("m-1", "f-1")
+            """{ "t": "historySetFolder", "id": "m-1", "scope": "project", "folder": "f-1" }""",
+            Wire.historySetFolder("m-1", "f-1", "project")
         )
         assertFrame(
-            """{ "t": "historySetFolder", "id": "m-1" }""",
-            Wire.historySetFolder("m-1", null)
+            """{ "t": "historySetFolder", "id": "m-1", "scope": "project" }""",
+            Wire.historySetFolder("m-1", null, "project")
         )
-        assertFrame("""{ "t": "historyDelete", "id": "m-1" }""", Wire.historyDelete("m-1"))
+        assertFrame(
+            """{ "t": "historyDelete", "id": "m-1", "scope": "project" }""",
+            Wire.historyDelete("m-1", "project")
+        )
         assertFrame(
             """{ "t": "historyRestore", "message": { "id": "m-1", "folder": null, "seq": 4 } }""",
             Wire.historyRestore(
@@ -158,6 +161,10 @@ class WireComposerTest {
         assertFrame(
             """{ "t": "historyCreateFolder", "name": "Ideas" }""",
             Wire.historyCreateFolder("Ideas")
+        )
+        assertFrame(
+            """{ "t": "historyRenameFolder", "id": "f-1", "name": "Ideas" }""",
+            Wire.historyRenameFolder("f-1", "Ideas")
         )
         assertFrame(
             """{ "t": "historyDeleteFolder", "id": "f-1" }""",

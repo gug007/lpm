@@ -1,6 +1,8 @@
 import { useRef, useCallback, type Dispatch, type SetStateAction, type RefObject } from "react";
-import { StartTerminal, StopTerminal } from "../../../bridge/commands";
+import { StopTerminal } from "../../../bridge/commands";
 import { terminalStartFailed } from "./terminalStartFailed";
+import { folderBeside } from "./splitFolder";
+import { startTabTerminal } from "./persistedTree";
 import {
   type PaneNode,
   type PaneLeaf,
@@ -19,6 +21,8 @@ import {
   splitAtPane,
 } from "../../paneTree";
 import { pickTerminalLabel } from "../../terminalLabels";
+import { pinnedFirst } from "../../pinnedTabs";
+import { evenOutSplit } from "../../paneRuns";
 import { withoutCloseWhenDone } from "../../closeWhenDone";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 import { tellHost } from "../../peer/tellHost";
@@ -185,12 +189,13 @@ export function usePaneOps({
       if (!pane || order.length !== pane.tabs.length) return;
 
       const byId = new Map(pane.tabs.map((t) => [t.id, t]));
-      const newTabs: TerminalInstance[] = [];
+      const ordered: TerminalInstance[] = [];
       for (const id of order) {
         const t = byId.get(id);
         if (!t) return;
-        newTabs.push(t);
+        ordered.push(t);
       }
+      const newTabs = pinnedFirst(ordered);
 
       const activeId = pane.tabs[pane.activeTabIdx]?.id;
       const activeIdx = activeId ? newTabs.findIndex((t) => t.id === activeId) : -1;
@@ -264,10 +269,12 @@ export function usePaneOps({
   const splitPane = useCallback(
     async (paneId: string, direction: SplitDirection) => {
       if (IS_MIRROR_WINDOW) return forward("splitPane", paneId, direction);
-      if (!treeRef.current || !findPane(treeRef.current, paneId)) return;
+      const beside = treeRef.current && findPane(treeRef.current, paneId);
+      if (!beside) return;
+      const cwd = await folderBeside(projectName, beside);
       let newId: string;
       try {
-        newId = await StartTerminal(projectName, undefined, undefined, undefined, undefined, DEFAULT_SHELL);
+        newId = await startTabTerminal(projectName, { cwd, shell: DEFAULT_SHELL }, undefined);
       } catch (err) {
         terminalStartFailed(err);
         return;
@@ -282,7 +289,7 @@ export function usePaneOps({
       const newPaneId = nextId("pane");
       const newPane = makePaneLeaf(
         newPaneId,
-        [makeTerminal(newId, pickTerminalLabel(current), { shell: DEFAULT_SHELL })],
+        [makeTerminal(newId, pickTerminalLabel(current), { shell: DEFAULT_SHELL, cwd })],
         0,
       );
       applyTree(splitAtPane(current, paneId, direction, newPane), newPaneId);
@@ -314,6 +321,18 @@ export function usePaneOps({
       schedulePersist();
     },
     [schedulePersist, forward],
+  );
+
+  const evenOut = useCallback(
+    (path: number[]) => {
+      const current = treeRef.current;
+      if (!current) return;
+      const next = evenOutSplit(current, path);
+      if (next === current) return;
+      if (IS_MIRROR_WINDOW) forward("evenOut", path);
+      applyTree(next);
+    },
+    [applyTree, forward],
   );
 
   const focusPane = useCallback(
@@ -362,6 +381,7 @@ export function usePaneOps({
     moveTerminalToNewPane,
     splitPane,
     setRatio,
+    evenOut,
     focusPane,
     getFocusedPane,
     getPane,

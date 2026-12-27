@@ -15,6 +15,7 @@ import {
   terminalDisplayLabel,
 } from "../../paneTree";
 import { isPeerName } from "../../peer/markers";
+import { pinnedFirst } from "../../pinnedTabs";
 import { focusAfter, takeTabs } from "../../tabTake";
 import { disambiguateLabel, pickTerminalLabel } from "../../terminalLabels";
 import { withAgentSession } from "./agentSessionTab";
@@ -38,7 +39,7 @@ export function withHostTabs(
   for (const t of terminals) {
     const label = t.label ? disambiguateLabel(next, t.label) : pickTerminalLabel(next);
     const tab = withHostSession(
-      makeTerminal(t.id, label, { pinned: t.pinned, emoji: t.emoji, hostCli: t.cli, fromHost: true }),
+      makeTerminal(t.id, label, { pinned: t.pinned, emoji: t.emoji, hostCli: t.cli, hostFork: t.fork, fromHost: true }),
       t,
     );
     next = mapPane(next, paneId, (p) => ({ ...p, tabs: [...p.tabs, tab] }));
@@ -113,10 +114,13 @@ export function followHostTabs(
     const ranked = slots.map((i) => pane.tabs[i]).sort((a, b) => rank.get(a.id)! - rank.get(b.id)!);
     const tabs = [...pane.tabs];
     slots.forEach((slot, k) => (tabs[slot] = ranked[k]));
-    const named = tabs.map((t) => {
-      const host = byId.get(t.id);
-      return host ? withHostSession(withHostNames(t, host), host) : t;
-    });
+    // A host on an older lpm still lists pinned tabs among the others.
+    const named = pinnedFirst(
+      tabs.map((t) => {
+        const host = byId.get(t.id);
+        return host ? withHostSession(withHostNames(t, host), host) : t;
+      }),
+    );
     if (named.every((t, i) => t === pane.tabs[i])) continue;
     const activeId = pane.tabs[pane.activeTabIdx]?.id;
     const activeTabIdx = named.findIndex((t) => t.id === activeId);
@@ -135,12 +139,13 @@ function withHostNames(t: TerminalInstance, host: HostTerminal): TerminalInstanc
   const renamed = !!host.label && terminalDisplayLabel(t) !== host.label;
   const repinned = !!t.pinned !== host.pinned;
   const reiconed = (t.emoji || undefined) !== host.emoji;
-  if (!renamed && !repinned && !reiconed && t.hostCli === host.cli) return t;
+  if (!renamed && !repinned && !reiconed && t.hostCli === host.cli && t.hostFork === host.fork) return t;
   const next: TerminalInstance = {
     ...t,
     emoji: host.emoji,
     pinned: host.pinned || undefined,
     hostCli: host.cli,
+    hostFork: host.fork,
   };
   if (!renamed) return next;
   return {

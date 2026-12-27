@@ -22,6 +22,11 @@ describe("computeScrollIntoViewLeft", () => {
     expect(computeScrollIntoViewLeft({ ...base, elementLeft: 165 })).toBe(13);
   });
 
+  it("brings a target out from under what is held at the start", () => {
+    expect(computeScrollIntoViewLeft({ ...base, scrollLeft: 100, elementLeft: 140, held: 60 })).toBe(72);
+    expect(computeScrollIntoViewLeft({ ...base, scrollLeft: 100, elementLeft: 170, held: 60 })).toBeNull();
+  });
+
   it("never returns a negative scroll position", () => {
     expect(
       computeScrollIntoViewLeft({ ...base, scrollLeft: 5, elementLeft: 0 }),

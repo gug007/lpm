@@ -50,13 +50,16 @@ import {
   type FindOptions,
   type FindOutcome,
   type FindResults,
+  type FindTarget,
 } from "./terminal/terminalFind";
 import { noteAgentGone, notePastesMarked } from "../agentStarting";
 import { deliverInput, IMAGE_EXT_RE } from "./terminal/deliverInput";
 import { showImageSaveError } from "./terminal/imageSaveError";
+import { followCommands, lastCommandOutput, type CommandOutput } from "./terminal/commandOutput";
 import { screenText } from "./terminal/screenText";
 import { viewportShowsAppCopyHint } from "./terminal/appCopyHint";
 import { registerPathLinkProvider } from "./terminal/pathLinkProvider";
+import { HoveredLink, OUTSIDE_ONLY, type OutputLink, type PageOpeners } from "./terminal/terminalLinks";
 import { registerCommandLinkProvider } from "./terminal/commandLinkProvider";
 import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
 import { holdMouseModesWhileDragging } from "./terminal/holdMouseModesWhileDragging";
@@ -102,6 +105,7 @@ import { hearStorageFull, useTerminalStorageFull } from "../store/terminalStorag
 import { provideDeliverToPane, terminalTarget } from "../store/terminalTargets";
 import "@xterm/xterm/css/xterm.css";
 import { MACHINE } from "../machineWords";
+import { HistoryAddon } from "../terminalHistory";
 
 // Cross-window flow-control ack authority (one window acks a PTY's output; two
 // desync the shared counter). Window-level state shared by every session.
@@ -145,6 +149,7 @@ export interface InteractivePaneHandle {
   watchFind: (onResults: (results: FindResults) => void) => () => void;
   clearSearch: () => void;
   setFilter: (query: string | null, onCount?: (count: number) => void) => void;
+  findTarget: () => FindTarget | null;
   scrollToBottom: () => void;
   focus: () => void;
   // Returns false when the target session is gone or its process has exited,
@@ -165,6 +170,8 @@ interface InteractivePaneProps {
   onExit?: (exitCode: number) => void;
   cwd?: string;
   sshRoot?: string;
+  // Where the web addresses in its output can open.
+  pages?: PageOpeners;
   ref?: Ref<InteractivePaneHandle>;
 }
 
@@ -273,9 +280,11 @@ interface InteractiveSession {
   cwd: string;
   // The SSH project the terminal is in, by its folder on the host.
   sshRoot: string;
+  hoveredLink: HoveredLink;
   pathLinkDisposable: IDisposable | null;
   commandLinkDisposable: IDisposable | null;
   osc52Disposable: IDisposable | null;
+  commandsDisposable: IDisposable | null;
   mouseModesDisposable: IDisposable | null;
 
   // Copy routed to the mouse-owning app (Ctrl+C while it holds a selection);
@@ -329,6 +338,7 @@ function disposeSession(s: InteractiveSession) {
   s.pathLinkDisposable?.dispose();
   s.commandLinkDisposable?.dispose();
   s.osc52Disposable?.dispose();
+  s.commandsDisposable?.dispose();
   s.mouseModesDisposable?.dispose();
   s.term.dispose();
   s.host.remove();
@@ -364,6 +374,12 @@ export function captureInteractivePaneLog(terminalId: string, maxLines: number):
   } catch {
     return "";
   }
+}
+
+/** The last command a terminal's shell finished, with up to `maxLines` of its output. */
+export function captureLastCommand(terminalId: string, maxLines: number): CommandOutput | null {
+  const term = interactiveSessions.get(terminalId)?.term;
+  return term ? lastCommandOutput(term, maxLines) : null;
 }
 
 // One MutationObserver and one getComputedStyle per theme flip. Per-host
@@ -597,12 +613,12 @@ function createInteractiveSession(
 
   // fontSize, font and theme are placeholders — the React mount sets the real
   // values from props and settings before the session is ever attached.
+  const hoveredLink = new HoveredLink();
   const term = new Terminal({
     fontSize: 12,
     fontFamily: TERMINAL_FONT_FAMILY,
     cursorBlink: true,
     disableStdin: false,
-    scrollback: 10000,
     theme: getTerminalTheme(),
     allowProposedApi: true,
     vtExtensions: { kittyKeyboard: true },
@@ -613,11 +629,12 @@ function createInteractiveSession(
     // menu, making Copy grab the word under the cursor instead of asking the
     // app for what the user highlighted.
     rightClickSelectsWord: false,
-    linkHandler: { activate: openTerminalLink },
+    linkHandler: hoveredLink.marked,
   });
 
   const fit = new FitAddon();
   term.loadAddon(fit);
+  term.loadAddon(new HistoryAddon());
 
   let search: SearchAddon | null = null;
   try {
@@ -630,7 +647,7 @@ function createInteractiveSession(
     term.loadAddon(serialize);
   } catch {}
   try {
-    term.loadAddon(new WebLinksAddon(openTerminalLink));
+    term.loadAddon(new WebLinksAddon(openTerminalLink, hoveredLink.web));
   } catch {}
   try {
     const u = new Unicode11Addon();
@@ -828,9 +845,11 @@ function createInteractiveSession(
     themeOverride: null,
     cwd,
     sshRoot: "",
+    hoveredLink,
     pathLinkDisposable: null,
     commandLinkDisposable: null,
     osc52Disposable: null,
+    commandsDisposable: null,
     mouseModesDisposable: null,
     canAppCopy,
     tryAppCopy,
@@ -841,6 +860,7 @@ function createInteractiveSession(
     session.pathLinkDisposable = registerPathLinkProvider(term, {
       getCwd: () => session.cwd,
       getSshRoot: () => session.sshRoot,
+      ...hoveredLink.path,
     });
   } catch {}
 
@@ -848,8 +868,9 @@ function createInteractiveSession(
     session.commandLinkDisposable = registerCommandLinkProvider(term, terminalId);
   } catch {}
 
-  installLinkHoverRefresh(term, host);
+  installLinkHoverRefresh(term, host, () => hoveredLink.current !== null);
   session.mouseModesDisposable = holdMouseModesWhileDragging(term, host);
+  session.commandsDisposable = followCommands(term);
 
   term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
     if (params.includes(MARKED_PASTES)) notePastesMarked(terminalId);
@@ -1492,6 +1513,7 @@ export function InteractivePane({
   onExit,
   cwd = "",
   sshRoot = "",
+  pages = OUTSIDE_ONLY,
   ref,
 }: InteractivePaneProps) {
   const containerRef = useRef<HTMLDivElement>(null);
@@ -1504,7 +1526,7 @@ export function InteractivePane({
   const scrollCallbackRef = useRef(onScrollStateChange);
   const themeOverrideRef = useRef(themeOverride);
   const onExitRef = useRef(onExit);
-  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number; link: OutputLink | null } | null>(null);
   const [atBottom, setAtBottom] = useState(true);
   const atBottomRef = useRef(true);
   fontSizeRef.current = fontSize;
@@ -1567,6 +1589,7 @@ export function InteractivePane({
         onCount,
       );
     },
+    findTarget: () => sessionRef.current,
     scrollToBottom,
     focus() {
       sessionRef.current?.term.focus();
@@ -1786,7 +1809,7 @@ export function InteractivePane({
         onContextMenu={(e) => {
           if (!sessionRef.current) return;
           e.preventDefault();
-          setMenu({ x: e.clientX, y: e.clientY });
+          setMenu({ x: e.clientX, y: e.clientY, link: sessionRef.current.hoveredLink.current });
         }}
         className="relative min-h-0 min-w-0 flex-1 overflow-hidden"
       >
@@ -1820,6 +1843,14 @@ export function InteractivePane({
               })
               .catch(() => {});
           }}
+          link={
+            menu.link && {
+              link: menu.link,
+              cwd: sessionRef.current.cwd,
+              sshRoot: sessionRef.current.sshRoot,
+              pages,
+            }
+          }
           onClose={() => setMenu(null)}
         />
       )}

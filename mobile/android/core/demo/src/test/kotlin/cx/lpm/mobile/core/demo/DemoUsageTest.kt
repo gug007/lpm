@@ -78,7 +78,7 @@ class DemoUsageTest {
         val before = demo.request("historyQuery", "project" to "storefront").single("historyQuery")
         val third = before.dictList("items")[2]
         val reply = demo.request("historyDelete", "id" to third["id"]).single("historyDelete")
-        assertEquals(third, reply["deleted"])
+        assertEquals(third - "sends", reply["deleted"])
         val gone = demo.request("historyDelete", "id" to third["id"]).single("historyDelete")
         assertEquals(JsonNull, gone["deleted"])
         demo.request("historyRestore", "message" to reply["deleted"])
@@ -116,25 +116,25 @@ class DemoUsageTest {
     }
 
     @Test
-    fun historyPagesSixtyAtATime() = runTest {
+    fun historyListsAPromptSentTwiceOnce() = runTest {
         val demo = DemoHarness(this)
         val first = demo.request("historyQuery").single("historyQuery")
         val items = first.dictList("items")
 
-        assertEquals(60, items.size)
-        assertEquals(true, first.bool("hasMore"))
+        assertEquals(38, items.size)
+        assertEquals(false, first.bool("hasMore"))
+        assertEquals(listOf(1, 2), listOf(items.first(), items.last()).map { it.int("sends") })
         assertEquals(
             "Investigate the flaky checkout e2e — start with the payment mock timeouts",
             items[0].string("text")
         )
         assertEquals("draft", items[0].string("kind"))
-        val last = items.last()
+        val last = items[34]
         val rest = demo.request(
             "historyQuery",
             "before" to mapOf("at" to last.long("at"), "seq" to last.long("seq"))
         ).single("historyQuery")
-        assertEquals(listOf("hm-3", "hm-2", "hm-1"), rest.dictList("items").map { it.string("id") })
-        assertEquals(false, rest.bool("hasMore"))
+        assertEquals(items.drop(35), rest.dictList("items"))
     }
 
     @Test

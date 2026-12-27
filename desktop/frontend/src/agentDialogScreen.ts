@@ -27,12 +27,13 @@ const WRITE_GAP_MS = 60;
 const MCP_FORM_GAP_MS = 200;
 
 /** Whether two reads draw the same: the same dialog, with the same option
- *  highlighted, the same preview beside it and the same note. */
+ *  highlighted, the same preview beside it, the same note and place in line. */
 export function sameScreen(a: AgentDialog | null, b: AgentDialog | null): boolean {
   if (!a || !b || !sameDialog(a, b)) return sameDialog(a, b);
   return (
     a.submit?.selected === b.submit?.selected &&
     a.folded === b.folded &&
+    a.place === b.place &&
     a.options.every(
       (option, i) =>
         option.selected === b.options[i].selected &&
@@ -55,7 +56,7 @@ export function readAgentDialog(terminalId: string): AgentDialog | null {
 
 /** What a card answers: the dialog on screen, else a question asked beside the
  *  message box, which still takes messages (agentDialogSandbox). */
-const readCardDialog = (terminalId: string): AgentDialog | null =>
+export const readCardDialog = (terminalId: string): AgentDialog | null =>
   readAgentDialog(terminalId) ?? readSandboxAsk(screenRows(terminalId), screenCols(terminalId));
 
 const takesAnswers = (terminalId: string) =>

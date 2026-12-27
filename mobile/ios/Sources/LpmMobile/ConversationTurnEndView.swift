@@ -18,7 +18,8 @@ struct ConversationTurnEndView: View {
                     .foregroundStyle(.secondary)
             }
             if let changes = end.changes {
-                ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath, onReview: onReview)
+                ConversationChangesCard(changes: changes, source: source, undo: end.undo, held: held,
+                                        onOpenPath: onOpenPath, onReview: onReview)
             }
             if let undo = end.undo {
                 ConversationUndoTurnButton(undo: undo, source: source, held: held)

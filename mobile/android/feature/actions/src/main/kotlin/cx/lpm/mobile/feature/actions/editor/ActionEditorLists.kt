@@ -1,7 +1,13 @@
 package cx.lpm.mobile.feature.actions.editor
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -18,16 +24,26 @@ import cx.lpm.mobile.feature.actions.R as ActionsR
 /** A menu's items, each its own section, then "Add item". */
 @Composable
 internal fun ChildrenSections(draft: ActionDraft, onEdit: DraftEdit) {
+    LeaveFieldWithKeyboard()
     draft.children.forEach { child ->
         key(child.id) {
             fun change(next: ChildDraft) = onEdit { d ->
                 d.copy(children = d.children.map { if (it.id == child.id) next else it })
             }
-            ListSection(header = child.title(), headerStyle = ListHeaderStyle.Title) {
+            var inLabel by remember { mutableStateOf(false) }
+            var inCommand by remember { mutableStateOf(false) }
+            val missing = child.lacksCommand && !inLabel && !inCommand
+            ListSection(
+                header = child.title(),
+                headerStyle = ListHeaderStyle.Title,
+                footer = if (missing) child.missingCommand() else null,
+                footerColor = LpmTheme.colors.orange
+            ) {
                 TextFieldRow(
                     value = child.label,
                     onValueChange = { change(child.copy(label = it)) },
-                    placeholder = stringResource(ActionsR.string.actions_editor_item_label)
+                    placeholder = stringResource(ActionsR.string.actions_editor_item_label),
+                    fieldModifier = Modifier.onFocusChanged { inLabel = it.isFocused }
                 )
                 TextFieldRow(
                     value = child.cmd,
@@ -35,7 +51,8 @@ internal fun ChildrenSections(draft: ActionDraft, onEdit: DraftEdit) {
                     placeholder = stringResource(ActionsR.string.actions_editor_command),
                     textStyle = LpmTheme.typography.callout.copy(fontFamily = FontFamily.Monospace),
                     keyboardOptions = PlainKeyboard,
-                    maxLines = 4
+                    maxLines = 4,
+                    fieldModifier = Modifier.onFocusChanged { inCommand = it.isFocused }
                 )
                 RunsInPicker(child.runIn) { change(child.copy(runIn = it)) }
                 ButtonRow(
@@ -85,3 +102,13 @@ internal fun PrimarySection(draft: ActionDraft, onEdit: DraftEdit) {
 @Composable
 private fun ChildDraft.title(): String =
     label.trimmingWhitespace().ifEmpty { stringResource(ActionsR.string.actions_editor_item) }
+
+@Composable
+private fun ChildDraft.missingCommand(): String = stringResource(
+    if (fileOnly) {
+        ActionsR.string.actions_editor_item_file_only
+    } else {
+        ActionsR.string.actions_editor_item_no_command
+    },
+    title()
+)

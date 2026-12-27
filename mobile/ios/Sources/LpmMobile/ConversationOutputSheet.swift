@@ -2,17 +2,21 @@ import SwiftUI
 
 /// A step's whole output, full screen: every line kept whole and scrolled sideways,
 /// with find and copy. The conversation keeps its place behind it. A command's
-/// output (`tail`) opens at its end.
+/// output (`tail`) opens at its end. One that's cut says how much is missing, and `rest`
+/// reads it.
 struct ConversationOutputSheet: View {
     let part: ConversationPart
     let lines: [String]
     /// The output parsed as a diff, when it is one.
     let diff: ParsedDiff?
     var tail = false
+    var rest: ConversationPartRest?
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
     @State private var index = 0
     @State private var copied = false
+    @State private var copying = false
+    @State private var copyFailed = false
 
     /// Each line, or a diff's blocks of code, with what find searches.
     private var units: [(id: Int, text: String)] {
@@ -30,6 +34,7 @@ struct ConversationOutputSheet: View {
         NavigationStack {
             ScrollViewReader { proxy in
                 content(find)
+                    .safeAreaInset(edge: part.earlier > 0 ? .top : .bottom, spacing: 0) { cut }
                     .onChange(of: find.current) { _, match in
                         if let match { withAnimation { proxy.scrollTo(match.unit, anchor: .center) } }
                     }
@@ -40,6 +45,29 @@ struct ConversationOutputSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { toolbar(count: matches.count, at: at) }
         }
+        .task(id: copying) { await copy() }
+        .modifier(CopyFailedAlert(failed: $copyFailed))
+    }
+
+    @ViewBuilder
+    private var cut: some View {
+        if let missing = part.missing {
+            ConversationPartCut(missing: missing, load: rest?.show)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 6)
+                .background(.bar)
+        }
+    }
+
+    private func copy() async {
+        guard copying else { return }
+        do {
+            UIPasteboard.general.string = part.isCut ? try await rest?.read() ?? part.held : part.held
+            copied = true
+        } catch {
+            copyFailed = true
+        }
+        copying = false
     }
 
     @ViewBuilder
@@ -69,10 +97,8 @@ struct ConversationOutputSheet: View {
     @ToolbarContentBuilder
     private func toolbar(count: Int, at: Int?) -> some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            Button(copied ? "Copied" : "Copy") {
-                UIPasteboard.general.string = part.text
-                copied = true
-            }
+            Button(copied ? "Copied" : "Copy") { copying = true }
+                .disabled(copying)
         }
         ToolbarItem(placement: .topBarTrailing) { Button("Done") { dismiss() } }
         if !query.isEmpty {

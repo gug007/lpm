@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowUp, ChevronRight, Minus } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, CircleAlert, Minus } from "lucide-react";
 import { AGENT_STATE_TONE } from "../agentStatus";
-import type { AskDock } from "../sidebarAskDock";
+import { problemsText, type AskDock } from "../sidebarAskDock";
 import { MARK_SLOT } from "./AgentStateIcon";
 import { SidebarAgentEnd } from "./SidebarAgentEnd";
 import { END_BUTTON_CLASS } from "./sidebarRowClass";
@@ -18,7 +18,7 @@ const FOCUS_CLASS = "outline-none focus-visible:ring-1 focus-visible:ring-[var(-
 /** Who a docked question comes from: its project, with the way to it, and its
  *  agent's line, laid out as their rows in the list are. */
 export function SidebarAskDockHeader({ dock, onReveal, onNext, onFold, onOpen }: SidebarAskDockHeaderProps) {
-  const { ask, end, index, count } = dock;
+  const { ask, end, index, count, problems } = dock;
   const Arrow = end === "above" ? ArrowUp : ArrowDown;
   return (
     <>
@@ -32,6 +32,15 @@ export function SidebarAskDockHeader({ dock, onReveal, onNext, onFold, onOpen }:
           <Arrow size={14} aria-hidden="true" className="shrink-0 text-[var(--accent-amber-text)]" />
           <span className="truncate">{ask.label}</span>
         </button>
+        {!!problems && (
+          <span
+            title={problemsText(problems, end)}
+            className="flex h-5 shrink-0 items-center gap-0.5 px-1 text-[11px] tabular-nums text-[var(--accent-red-text)]"
+          >
+            <CircleAlert size={11} aria-hidden="true" />
+            {problems}
+          </span>
+        )}
         {count > 1 && (
           <button
             type="button"

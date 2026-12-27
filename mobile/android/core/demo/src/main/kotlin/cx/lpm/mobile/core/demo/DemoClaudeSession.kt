@@ -67,7 +67,7 @@ internal fun DemoServer.demoType(id: String, text: String) {
     handleClaudeInput(id, text.replace("\n", " ") + "\r")
 }
 
-private fun DemoServer.queueClaudeInput(id: String, d: String) {
+internal fun DemoServer.queueClaudeInput(id: String, d: String) {
     if (d == "\u001b" && demoBusy(id)) return demoStopTurn(id)
     val term = demoTerminal(id) ?: return
     var queued = term.queuedInput
@@ -95,7 +95,7 @@ private fun DemoServer.queueClaudeInput(id: String, d: String) {
     }
 }
 
-private fun DemoServer.flushQueuedClaude(id: String) {
+internal fun DemoServer.flushQueuedClaude(id: String) {
     val term = demoTerminal(id) ?: return
     if (term.queuedInput.isEmpty() && !term.queuedSubmit) return deliverQueued(id)
     val queued = term.queuedInput
@@ -137,6 +137,7 @@ internal fun DemoServer.claudeRespond(
     asking: DemoAskForm? = null
 ) {
     val term = demoTerminal(id) ?: return
+    if (demoAsksApproval(id, prompt)) return
     val project = term.project
     val ack = said ?: videoReply(prompt) ?: claudeAcks[term.ackCount % claudeAcks.size]
     world.askForms = world.askForms - id

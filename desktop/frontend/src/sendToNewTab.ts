@@ -1,4 +1,5 @@
 import { isImagePath, quoteImagePathForPaste } from "./composerValue";
+import { providerMeta } from "./agentStatus";
 import { splitByImageTokens } from "./components/composerEditor";
 import { loadNewTabMemory, modelName } from "./newTabPick";
 import type { RemoteAgentLaunch } from "./remoteAgentTabs";
@@ -6,6 +7,22 @@ import type { SendTargetRow } from "./sendTargets";
 import { useAppStore } from "./store/app";
 import { shellQuote } from "./terminal-io";
 import { AI_CLI_OPTIONS, type AICLI } from "./types";
+
+// The agents a computer has, for a new tab to start. By the short name each goes
+// by once there are more than fit in full.
+export function newTabAgents(installed: Record<string, boolean>): { value: AICLI; label: string }[] {
+  const found = AI_CLI_OPTIONS.filter((o) => installed[o.value]);
+  return found.map((o) => ({ value: o.value, label: found.length > 2 ? providerMeta(o.value).short : o.label }));
+}
+
+/** The agent new tabs start before one is picked: the source tab's, where it is installed. */
+export function newTabAgentFor(sourceAgent: string, agents: { value: AICLI }[]): AICLI {
+  const has = (agent: string) => agents.length === 0 || agents.some((a) => a.value === agent);
+  const own = AI_CLI_OPTIONS.find((o) => o.value === sourceAgent)?.value;
+  if (own && has(own)) return own;
+  const first = AI_CLI_OPTIONS[0].value;
+  return has(first) ? first : agents[0].value;
+}
 
 // The agent a prompt sent to a new tab starts: the one it was written for, else
 // Claude, with the model and level last picked for it in the + popup.

@@ -16,9 +16,20 @@ enum class GitNextStep(val label: String) {
         fun afterPush(checks: GitChecks?, known: Boolean, snapshot: GitSnapshot?): GitNextStep? {
             val watch = Checks.takeIf { checks?.verdict != null }
             if (watch != null && checks?.pr != null) return watch
-            val ownBranch = snapshot != null && snapshot.ghCli && !snapshot.detached &&
-                snapshot.defaultBranch.isNotEmpty() && snapshot.branch != snapshot.defaultBranch
+            val ownBranch = snapshot?.takesPullRequest == true
             return if (known && checks?.pr == null && ownBranch) CreatePr else watch
         }
+
+        /**
+         * The branch is ready for a pull request: all of it pushed, with commits the main
+         * branch lacks, and none made for it yet.
+         */
+        fun readyForPr(checks: GitChecks?, known: Boolean, snapshot: GitSnapshot): Boolean =
+            known && checks?.pr == null && snapshot.takesPullRequest && snapshot.hasUpstream &&
+                snapshot.ahead == 0 && (snapshot.ownCommits ?: 0) > 0 &&
+                snapshot.merge?.open != true
+
+        private val GitSnapshot.takesPullRequest: Boolean
+            get() = ghCli && !detached && defaultBranch.isNotEmpty() && branch != defaultBranch
     }
 }

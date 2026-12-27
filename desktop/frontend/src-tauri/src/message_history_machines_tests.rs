@@ -13,6 +13,7 @@ fn row(machine: Option<&str>, at: i64, seq: i64) -> HistoryRow {
         folder_id: None,
         is_draft: false,
         images: json!({}),
+        sends: 1,
         machine: machine.map(str::to_string),
         machine_name: None,
     }

@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.push
 
+import cx.lpm.mobile.core.data.agents.AgentProblemStore
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -24,7 +25,10 @@ internal class PushStore(
     override fun wire(client: LpmClient) {
         if (session.isVisit) return
         client.onPushToken = registrar::liveAcknowledged
-        client.onAnswerAgent = answers::delivered
+        client.onAnswerAgent = { reqId, error ->
+            answers.delivered(reqId, error)
+            session.store<AgentProblemStore>().answered(reqId, error)
+        }
     }
 
     override fun reset() = Unit

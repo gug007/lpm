@@ -33,13 +33,15 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.HistoryFolder
 import cx.lpm.mobile.feature.terminal.R
 
-/** The filter chips: All, Favorites, Drafts and each folder (long-press to delete), then a new folder. */
+/** The filter chips: All, Favorites, Drafts and each folder (long-press to rename or delete), then a new folder. */
 @Composable
 internal fun HistoryFilterBar(
     state: HistoryUiState,
     onFilter: (HistoryFilter) -> Unit,
+    onRenameFolder: (HistoryFolder) -> Unit,
     onDeleteFolder: (String) -> Unit,
     onNewFolder: () -> Unit,
     modifier: Modifier = Modifier
@@ -71,6 +73,7 @@ internal fun HistoryFilterBar(
                 name = folder.name,
                 active = state.filter == HistoryFilter.Folder(folder.id),
                 onClick = { onFilter(HistoryFilter.Folder(folder.id)) },
+                onRename = { onRenameFolder(folder) }.takeIf { state.renamesFolders },
                 onDelete = { onDeleteFolder(folder.id) }
             )
         }
@@ -88,13 +91,26 @@ internal fun HistoryFilterBar(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun FolderChip(name: String, active: Boolean, onClick: () -> Unit, onDelete: () -> Unit) {
+private fun FolderChip(
+    name: String,
+    active: Boolean,
+    onClick: () -> Unit,
+    onRename: (() -> Unit)?,
+    onDelete: () -> Unit
+) {
     var menu by remember { mutableStateOf(false) }
     Box {
         FilterChip(name, DesignR.drawable.ic_folder, active, onLongClick = {
             menu = true
         }, onClick = onClick)
         ContextMenu(expanded = menu, onDismissRequest = { menu = false }) {
+            if (onRename != null) {
+                ContextMenuItem(
+                    title = stringResource(R.string.history_rename),
+                    icon = painterResource(DesignR.drawable.ic_edit),
+                    onClick = onRename
+                )
+            }
             ContextMenuItem(
                 title = stringResource(R.string.history_delete_folder),
                 icon = painterResource(DesignR.drawable.ic_delete),

@@ -145,10 +145,85 @@ final class HistoryUndoTests: XCTestCase {
     }
 
     func testMatchesAreMarked() {
-        let row = HistoryExcerpt("Fix the Cart, then the cart badge", search: " the cart ")
+        let row = HistoryExcerpt("Fix the Cart, then the cart badge", search: " \"the cart\" ")
         XCTAssertEqual(row.pieces.map(\.text), ["Fix ", "the Cart", ", then ", "the cart", " badge"])
         XCTAssertEqual(row.pieces.map(\.match), [false, true, false, true, false])
         XCTAssertEqual(HistoryExcerpt("École", search: "éc").pieces.map(\.match), [false], "as the Mac's search finds it")
+    }
+
+    func testEveryWordIsMarkedInAnyOrder() {
+        let row = HistoryExcerpt("Verify the signature before a retry", search: "retry signature")
+        XCTAssertEqual(row.pieces.filter(\.match).map(\.text), ["signature", "retry"])
+        XCTAssertEqual(HistoryExcerpt("checkouts", search: "check ecko").pieces.map(\.text), ["checko", "uts"],
+                       "those that overlap are one")
+    }
+
+    func testWordsFarApartAreEachShownWithWhatIsAroundThem() {
+        let long = "Retry every delivery. " + String(repeating: "Go through the queue. ", count: 20)
+            + "Then check the signature header"
+        let shown = HistoryExcerpt(long, search: "signature retry").pieces
+        XCTAssertEqual(shown.filter(\.match).map(\.text), ["Retry", "signature"])
+        XCTAssertEqual(shown.first?.text, "Retry")
+        XCTAssertTrue(shown.contains { $0.text == " … " })
+        XCTAssertLessThan(shown.prefix { $0.text != "signature" }.map(\.text).joined().count, 108)
+    }
+
+    func testASearchTakesWordsAndQuotedPhrases() {
+        XCTAssertEqual(HistorySearch.terms("  webhook  retry "), ["webhook", "retry"])
+        XCTAssertEqual(HistorySearch.terms("“rate limits” page"), ["rate limits", "page"])
+        XCTAssertEqual(HistorySearch.terms("\"rate lim"), ["rate lim"])
+        XCTAssertEqual(HistorySearch.terms("\"\" 5\""), ["5\""])
+        XCTAssertTrue(HistorySearch.matches("shop RETRY", ["Retry it", "shop"]))
+        XCTAssertFalse(HistorySearch.matches("\"it retry\"", ["Retry it", "shop"]))
+    }
+
+    // MARK: prompts sent more than once
+
+    func testAPromptSentTwiceIsOneRowAndAllOfItGoesAndComesBack() async throws {
+        let model = await demo(HistoryQuery(project: "blog", search: "feed rss"))
+        let item = try XCTUnwrap(model.historyItems.first)
+        XCTAssertEqual(model.historyItems.count, 1)
+        XCTAssertEqual(item.sends, 2)
+        model.historyDelete(item.id)
+        await waitUntil { model.historyDeletes.toast != nil }
+        XCTAssertEqual(model.historyDeletes.toast?.text, "Message deleted")
+        model.reloadHistory()
+        await waitUntil { !model.historyLoading }
+        XCTAssertTrue(model.historyItems.isEmpty)
+        model.historyDeletes.undo()
+        XCTAssertEqual(model.historyItems.map(\.sends), [2])
+        model.reloadHistory()
+        await waitUntil { !model.historyLoading }
+        XCTAssertEqual(model.historyItems.map(\.sends), [2])
+    }
+
+    func testAStarIsForEverySendListed() throws {
+        XCTAssertEqual(HistoryQuery(project: "shop").scope, "project")
+        XCTAssertEqual(HistoryQuery().scope, "all")
+        for text in [Wire.historyToggleFavorite(id: "m1", scope: "all"), Wire.historyDelete(id: "m1", scope: "all"),
+                     Wire.historySetFolder(id: "m1", folder: nil, scope: "all")] {
+            XCTAssertEqual(try frame(text)["scope"] as? String, "all", text)
+        }
+        XCTAssertEqual(HistoryItem(["id": "m1"]).sends, 1, "from a Mac that lists each send")
+    }
+
+    // MARK: folders
+
+    func testARenamedFolderKeepsItsPrompts() async throws {
+        let model = await demo(HistoryQuery())
+        model.loadHistoryFolders()
+        await waitUntil { !model.historyFolders.isEmpty }
+        XCTAssertTrue(model.canRenameHistoryFolder)
+        let folder = try XCTUnwrap(model.historyFolders.first)
+        model.historyRenameFolder(folder.id, to: "  ")
+        XCTAssertEqual(model.historyFolders.first?.name, folder.name)
+        model.historyRenameFolder(folder.id, to: " Cart ")
+        XCTAssertEqual(model.historyFolders.first?.name, "Cart")
+        model.loadHistoryFirst(HistoryQuery(folder: folder.id))
+        await waitUntil { !model.historyLoading }
+        XCTAssertEqual(model.historyItems.count, folder.count)
+        XCTAssertEqual(try frame(Wire.historyRenameFolder(id: "f", name: "Cart")) as NSDictionary,
+                       ["t": "historyRenameFolder", "id": "f", "name": "Cart"])
     }
 
     func testAMatchFurtherDownBringsTheWordsAroundIt() {

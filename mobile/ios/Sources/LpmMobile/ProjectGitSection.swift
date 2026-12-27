@@ -38,6 +38,13 @@ struct ProjectGitSection: View {
                 GitSectionRow(symbol: "checklist", title: "Changes", action: { screens.changes = true }) {
                     ChangeCounts(snapshot: snapshot)
                 }
+                if model.gitChecks.readyForPr(project) {
+                    GitSectionRow(symbol: "arrow.triangle.pull", title: "Create Pull Request",
+                                  action: { screens.createPr = true }) {
+                        let commits = snapshot.ownCommits ?? 0
+                        Text(commits == 1 ? "1 commit" : "\(commits) commits").foregroundStyle(.secondary)
+                    }
+                }
                 if let review {
                     GitSectionRow(symbol: "text.bubble", title: "Review on #\(review.number)",
                                   action: { screens.review = true }) {

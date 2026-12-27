@@ -26,9 +26,47 @@ struct TurnCheckpoint: Equatable, Identifiable {
     }
 }
 
+/// A file an undo puts back, with what the agent did to it.
+struct UndoFile: Equatable {
+    let path: String
+    var added = 0
+    var removed = 0
+    /// It wasn't there before: undoing deletes it.
+    var created = false
+    /// The agent deleted it: undoing brings it back.
+    var deleted = false
+
+    init(path: String, added: Int = 0, removed: Int = 0, created: Bool = false, deleted: Bool = false) {
+        self.path = path
+        self.added = added
+        self.removed = removed
+        self.created = created
+        self.deleted = deleted
+    }
+
+    init?(_ o: [String: Any]) {
+        guard let path = o["path"] as? String, !path.isEmpty else { return nil }
+        self.path = path
+        added = (o["added"] as? NSNumber)?.intValue ?? 0
+        removed = (o["removed"] as? NSNumber)?.intValue ?? 0
+        created = o["created"] as? Bool ?? false
+        deleted = o["deleted"] as? Bool ?? false
+    }
+
+    /// Each file by its name, or by its path where two have the same one.
+    static func names(_ files: [UndoFile]) -> [String] {
+        let names = files.map { ($0.path as NSString).lastPathComponent }
+        let taken = Dictionary(names.map { ($0, 1) }, uniquingKeysWith: +)
+        return zip(files, names).map { taken[$1] == 1 ? $1 : $0.path }
+    }
+}
+
 /// What undoing a turn would do.
 struct UndoPlan: Equatable {
+    /// How many files it changes.
     var files = 0
+    /// The first of them; none from an older Mac.
+    var list: [UndoFile] = []
     /// Its changes can be taken back alone; otherwise only every file going back to before the turn can.
     var applies = true
     /// Turns since that changed files too.
@@ -40,9 +78,10 @@ struct UndoPlan: Equatable {
     /// lpm keeps every one of the paths asked about.
     var covered = true
 
-    init(files: Int = 0, applies: Bool = true, later: Int = 0, headMoved: Bool = false, others: Bool = false,
-         covered: Bool = true) {
+    init(files: Int = 0, list: [UndoFile] = [], applies: Bool = true, later: Int = 0, headMoved: Bool = false,
+         others: Bool = false, covered: Bool = true) {
         self.files = files
+        self.list = list
         self.applies = applies
         self.later = later
         self.headMoved = headMoved
@@ -52,6 +91,7 @@ struct UndoPlan: Equatable {
 
     init(_ o: [String: Any]) {
         files = (o["files"] as? NSNumber)?.intValue ?? 0
+        list = (o["list"] as? [[String: Any]] ?? []).compactMap(UndoFile.init)
         applies = o["applies"] as? Bool ?? false
         later = (o["later"] as? NSNumber)?.intValue ?? 0
         headMoved = o["headMoved"] as? Bool ?? false
@@ -75,10 +115,19 @@ struct TurnUndo: Equatable {
 
 /// A turn to undo, in the tab it ran in. `prompt` is nil where no chat shows it.
 struct UndoTarget: Equatable {
+    /// One file of the turn: as its edits name it, its name, and it from the project's folder.
+    struct File: Equatable {
+        let path: String
+        let name: String
+        let from: String
+    }
+
     let project: String
     let terminal: String
     let checkpoint: String
     var prompt: String?
+    /// The one file to undo; nil for the whole turn.
+    var file: File?
 }
 
 /// An undo waiting on the reader's yes.
@@ -114,12 +163,14 @@ enum UndoTurnText {
         return files == 1 ? "1 file" : "\(files) files"
     }
 
-    static func title(_ plan: UndoPlan) -> String {
-        plan.applies ? "Undo this turn?" : "Rewind files to before this turn?"
+    static func title(_ plan: UndoPlan, file: UndoTarget.File? = nil) -> String {
+        if file != nil { return "Undo this file?" }
+        return plan.applies ? "Undo this turn?" : "Rewind files to before this turn?"
     }
 
-    static func confirm(_ plan: UndoPlan) -> String {
-        plan.applies ? "Undo turn" : "Rewind files"
+    static func confirm(_ plan: UndoPlan, file: UndoTarget.File? = nil) -> String {
+        if file != nil { return "Undo file" }
+        return plan.applies ? "Undo turn" : "Rewind files"
     }
 
     private static func before(_ prompt: String?) -> String {
@@ -127,10 +178,17 @@ enum UndoTurnText {
     }
 
     /// What the question says, a sentence or two to a line.
-    static func text(_ plan: UndoPlan, prompt: String?) -> [String] {
+    static func text(_ plan: UndoPlan, prompt: String?, file: UndoTarget.File? = nil) -> [String] {
+        let kept = "lpm keeps a copy, so you can bring it back."
+        if let file {
+            return [plan.list.first?.created == true
+                ? "\(file.name) wasn't there \(before(prompt)), so it's deleted. \(kept)"
+                : "\(file.name) goes back to how it was \(before(prompt)). The turn's other files stay as they are. \(kept)"]
+        }
+        let go = plan.files == 1 ? "1 file goes back to how it was" : "\(plan.files) files go back to how they were"
         var lines = [plan.applies
-            ? "Files go back to how they were \(before(prompt)). lpm keeps a copy, so you can bring it back."
-            : "Files this turn changed were changed again since, so it can't be undone alone. Every file goes back to how it was \(before(prompt)). lpm keeps a copy, so you can bring it back."]
+            ? "\(go) \(before(prompt)). \(kept)"
+            : "Files this turn changed were changed again since, so it can't be undone alone. Every file goes back to how it was \(before(prompt)). \(kept)"]
         if !plan.applies, plan.later > 0 {
             lines.append(plan.later == 1
                 ? "1 later turn changed files too. Its changes go as well."
@@ -143,16 +201,20 @@ enum UndoTurnText {
         return lines
     }
 
-    static func busy(_ plan: UndoPlan) -> String {
-        plan.applies ? "Undoing the turn…" : "Rewinding files…"
+    static func busy(_ plan: UndoPlan, file: UndoTarget.File? = nil) -> String {
+        if let file { return "Undoing \(file.name)…" }
+        return plan.applies ? "Undoing the turn…" : "Rewinding files…"
     }
 
-    static func done(_ plan: UndoPlan) -> String {
-        plan.applies ? "Turn undone" : "Files rewound"
+    static func done(_ plan: UndoPlan, file: UndoTarget.File? = nil) -> String {
+        if let file { return "\(file.name) undone" }
+        return plan.applies ? "Turn undone" : "Files rewound"
     }
+
+    static func failed(_ file: UndoTarget.File) -> String { "Couldn't undo \(file.name)" }
 
     /// For the composer, so an agent that remembers the turn knows its changes are gone.
-    static func tellAgent(_ prompt: String) -> String {
-        "I undid the changes from the turn starting “\(prompt)”."
+    static func tellAgent(_ prompt: String, file: String? = nil) -> String {
+        "I undid the changes\(file.map { " to \($0)" } ?? "") from the turn starting “\(prompt)”."
     }
 }

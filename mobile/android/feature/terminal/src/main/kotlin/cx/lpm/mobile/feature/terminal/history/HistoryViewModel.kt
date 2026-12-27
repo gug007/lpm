@@ -36,6 +36,8 @@ sealed interface HistoryFilter {
 data class HistoryUiState(
     val items: List<HistoryItem> = emptyList(),
     val folders: List<HistoryFolder> = emptyList(),
+    /** The Mac takes a new name for a folder. */
+    val renamesFolders: Boolean = false,
     val filter: HistoryFilter = HistoryFilter.All,
     val search: String = "",
     val loading: Boolean = false,
@@ -103,6 +105,7 @@ class HistoryViewModel @AssistedInject constructor(
             // Drafts have no server-side flag: they're filtered from the unscoped query.
             items = if (f == HistoryFilter.Drafts) s.items.filter { it.isDraft } else s.items,
             folders = s.folders,
+            renamesFolders = store?.canRenameFolder == true,
             filter = f,
             search = q,
             loading = s.loading,
@@ -208,6 +211,12 @@ class HistoryViewModel @AssistedInject constructor(
     fun createFolder(name: String) {
         val trimmed = name.trim()
         if (trimmed.isNotEmpty()) store?.createFolder(trimmed)
+    }
+
+    /** An empty name leaves the folder as it is called. */
+    fun renameFolder(id: String, name: String) {
+        val trimmed = name.trim()
+        if (trimmed.isNotEmpty()) store?.renameFolder(id, trimmed)
     }
 
     fun deleteFolder(id: String) {

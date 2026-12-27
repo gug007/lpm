@@ -2,89 +2,80 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { LookedBack } from "../../conversation/useConversationFeed";
+import type { LookedBack, Sought } from "../../conversation/useConversationFeed";
 import type { ConversationItem } from "../../conversation/types";
 import { setFindIntent } from "../../store/conversationFindIntent";
 import type { ConversationFind } from "./useConversationFind";
 import { useFindIntent } from "./useFindIntent";
 
 const text = (id: string): ConversationItem => ({ id, kind: "text", text: id });
-const matches = { current: [] as Range[] };
-const lookBack = vi.fn<(words: string) => Promise<LookedBack | null>>();
-const showItem = vi.fn();
-const close = vi.fn();
-const shown = vi.fn();
-const show = () => {};
-const search = () => {};
-const focus = () => {};
-let container: HTMLDivElement;
+const lookBack = vi.fn<(sought: Sought) => Promise<LookedBack | null>>();
+const did: string[] = [];
+const say = (name: string) => (arg?: unknown) => void did.push(arg === undefined ? name : `${name} ${JSON.stringify(arg)}`);
+const find = { show: say("show"), search: say("search"), aim: say("aim") } as unknown as ConversationFind;
 let root: Root;
-let items: ConversationItem[];
 
-function Chat({ open, query }: { open: boolean; query: string }) {
-  const find = { open, query, matches, show, search, close } as unknown as ConversationFind;
-  const list = { items, more: true, loaded: true, error: null } as never;
-  useFindIntent(find, "s1", true, focus, { list, loadingEarlier: false, lookBack }, showItem);
+function Chat({ loaded, items }: { loaded: boolean; items: string[] }) {
+  const list = { items: items.map(text), more: true, loaded, error: null } as never;
+  useFindIntent(find, "s1", true, say("focus"), { list, loadingEarlier: false, lookBack }, say("goFar"));
   return null;
 }
 
-const draw = (open = true, query = "gift card") => act(() => root.render(<Chat open={open} query={query} />));
-const settle = () => act(() => new Promise((done) => setTimeout(done, 60)));
+const draw = (loaded: boolean, items: string[] = []) =>
+  act(async () => root.render(<Chat loaded={loaded} items={items} />));
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-  vi.clearAllMocks();
-  matches.current = [];
-  items = [text("z")];
-  container = document.createElement("div");
-  root = createRoot(container);
-  setFindIntent("s1", "gift card");
+  lookBack.mockReset();
+  did.length = 0;
+  root = createRoot(document.createElement("div"));
 });
 
 afterEach(() => act(() => root.unmount()));
 
-const finds = (entries: number) =>
-  lookBack.mockResolvedValue({
-    id: "a",
-    entries,
-    show: () => {
-      shown();
-      items = [text("a"), ...items];
-    },
-  });
+const finds = (id: string | undefined, entries: number) => lookBack.mockResolvedValue({ id, entries, show: say("load") as () => void });
 
-it("loads back to words said further back than what the chat shows, once", async () => {
-  finds(40);
-  draw();
-  await settle();
-  draw();
-  await settle();
-  expect(lookBack.mock.calls).toEqual([["gift card"]]);
-  expect(shown).toHaveBeenCalledTimes(1);
-  expect(close).not.toHaveBeenCalled();
-  expect(showItem).not.toHaveBeenCalled();
-});
-
-it("goes to words far back with find shut, which would draw everything on the way", async () => {
-  finds(3000);
-  draw();
-  await settle();
-  draw(false);
-  expect(close).toHaveBeenCalledTimes(1);
-  expect(showItem.mock.calls).toEqual([["a"]]);
-});
-
-it("looks no further when the words are on show", async () => {
-  matches.current = [{} as Range];
-  draw();
-  await settle();
+it("opens find on the words at the entry picked, once the chat is loaded", async () => {
+  setFindIntent("s1", "gift card", "b");
+  await draw(false);
+  expect(did).toEqual([]);
+  await draw(true, ["a", "b"]);
+  expect(did).toEqual(["show", 'search "gift card"', 'aim {"entry":"b"}', "focus"]);
+  await draw(true, ["a", "b", "c"]);
+  expect(did).toHaveLength(4);
   expect(lookBack).not.toHaveBeenCalled();
 });
 
-it("leaves a reader who moved on to other words where they are", async () => {
-  finds(40);
-  draw(true, "gift card");
-  draw(true, "lamp");
-  await settle();
-  expect(shown).not.toHaveBeenCalled();
+it("loads back to an entry further back than what the chat shows first", async () => {
+  setFindIntent("s1", "gift card", "a");
+  finds("a", 40);
+  await draw(true, ["z"]);
+  expect(lookBack.mock.calls).toEqual([[{ entry: "a" }]]);
+  expect(did).toEqual(["show", 'search "gift card"', 'aim {"entry":"a"}', "focus", "load"]);
+});
+
+it("goes to one far back with find shut, which would draw everything on the way", async () => {
+  setFindIntent("s1", "gift card", "a");
+  finds("a", 3000);
+  await draw(true, ["z"]);
+  expect(did).toEqual(['goFar "a"', "load"]);
+});
+
+it("goes to the latest match when no line was picked", async () => {
+  setFindIntent("s1", "gift card");
+  await draw(true, ["z"]);
+  expect(did).toEqual(["show", 'search "gift card"', 'aim "latest"', "focus"]);
+});
+
+it("goes to the latest match when the entry is gone", async () => {
+  setFindIntent("s1", "lamp", "gone");
+  finds(undefined, 40);
+  await draw(true, ["z"]);
+  expect(did).toEqual(["show", 'search "lamp"', 'aim "latest"', "focus"]);
+});
+
+it("finds in a chat that's on screen already, in another pane", async () => {
+  await draw(true, ["a"]);
+  await act(async () => setFindIntent("s1", "gift card", "a"));
+  expect(did).toEqual(["show", 'search "gift card"', 'aim {"entry":"a"}', "focus"]);
 });

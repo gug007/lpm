@@ -51,7 +51,7 @@ internal object TerminalScripts {
     fun setFontSize(px: Int) = "window.lpmSetFontSize($px)"
 
     fun setTheme(theme: TerminalTheme) = with(theme) {
-        "window.lpmSetTheme('$background','$foreground','$cursor','$selection')"
+        "window.lpmSetTheme('$background','$foreground','$cursor','$selection','$ansi')"
     }
 
     fun capture(lines: Int) = "window.lpmCapture($lines)"

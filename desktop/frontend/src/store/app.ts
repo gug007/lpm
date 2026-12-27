@@ -36,7 +36,6 @@ import {
   CheckPortConflicts,
   CheckPortConflictsForServices,
   CreateProject,
-  CreateProjectFromClone,
   CreateSSHProject,
   DetachProject,
   DuplicateProject,
@@ -49,14 +48,12 @@ import {
   ListProjects,
   ListTemplates,
   MoveProjectRoot,
-  PeerState,
   RemoveProject,
   RemoveProjectCascade,
   ResolvePortConflict,
   SetProjectAbout,
   SetProjectLabel,
   SetWorkStatus,
-  StartCloneProject,
   StartDuplicateProject,
   StartCheckOutPullRequest,
   StartDuplicateOntoPullRequest,
@@ -112,7 +109,6 @@ import {
   adoptionNotice,
   detectionNotice,
   folderBaseName,
-  serviceNames,
   type AdoptedProject,
 } from "./adoptProject";
 import { buildActionsModel, sortByPosition } from "../actionsLayoutModel";
@@ -138,9 +134,19 @@ import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { isSupportTerminal } from "../support/supportChatStore";
 import { deferRefresh, holdRefresh, refreshHeld } from "./refreshHold";
 import { MACHINE } from "../machineWords";
+import { LostPeerError, watchPeerLoss } from "../peer/peerLoss";
 import { runsOnClick } from "../popup/appTab";
 
-export type ProjectDetailTarget = "config" | "notes" | "ai" | "gallery" | "sites" | "memory" | "automations";
+export type ProjectDetailTarget =
+  | "config"
+  | "notes"
+  | "ai"
+  | "gallery"
+  | "sites"
+  | "memory"
+  | "automations"
+  | "changes"
+  | "pulls";
 
 export type RemoteTerminalOp =
   | "close"
@@ -208,14 +214,6 @@ export interface SSHProjectParams {
   port: number;
   key: string;
   dir: string;
-}
-
-export interface CloneProjectParams {
-  name: string;
-  url: string;
-  branch: string;
-  destParent: string;
-  cloneId?: string;
 }
 
 export interface PortConflictPrompt {
@@ -297,7 +295,6 @@ interface AppState {
   sshPrefill: SshTarget | null;
   addingSSHProject: boolean;
   cloneModalOpen: boolean;
-  addingCloneProject: boolean;
   portConflict: PortConflictPrompt | null;
   resolvingPortConflict: boolean;
   detached: Set<string>;
@@ -378,7 +375,6 @@ interface AppState {
   addSSHProject: (params: SSHProjectParams) => Promise<void>;
   openAddCloneModal: () => void;
   closeAddCloneModal: () => void;
-  addCloneProject: (params: CloneProjectParams) => Promise<void>;
   pendingGeneratorRun: { projectName: string; spec: GeneratorRunSpec } | null;
   runGenerator: (opts: { folder: string; name: string; spec: GeneratorRunSpec }) => Promise<void>;
   clearPendingGeneratorRun: () => void;
@@ -711,61 +707,6 @@ let projectsRefreshSeq = 0;
 let templatesRefreshSeq = 0;
 let detachedRefreshSeq = 0;
 
-// Rejected from a remote clone wait when the peer drops mid-clone, so the caller
-// can distinguish "connection lost" (toast) from a clone failure (modal error).
-class LostPeerError extends Error {
-  constructor() {
-    super(`Lost connection to the remote ${MACHINE.noun}.`);
-    this.name = "LostPeerError";
-  }
-}
-
-// Invoke `onLost` when the given peer is no longer connected. Returns an
-// unsubscribe for the underlying peer-state-changed listener.
-function watchPeerLoss(slug: string, onLost: () => void): () => void {
-  return EventsOn("peer-state-changed", () => {
-    void PeerState()
-      .then((s) => {
-        const peers =
-          (s as { peers?: { slug: string; connected: boolean }[] } | null)?.peers ?? [];
-        if (!peers.some((pe) => pe.slug === slug && pe.connected)) onLost();
-      })
-      .catch(() => {});
-  });
-}
-
-// Wait for a clone started on a peer via StartCloneProject to finish. Resolves on
-// the matching `clone-done` (peer payloads arrive translated, so match on the
-// prefixed name); rejects on a clone error, or with LostPeerError if the peer
-// disconnects mid-clone. Listeners are torn down on settle or via `cancel`, so no
-// global subscription leaks when the start call itself fails.
-function waitForRemoteClone(
-  prefixedName: string,
-  slug: string,
-): { promise: Promise<void>; cancel: () => void } {
-  let cleanup = () => {};
-  const promise = new Promise<void>((resolve, reject) => {
-    let off = () => {};
-    let offPeer = () => {};
-    cleanup = () => {
-      off();
-      offPeer();
-    };
-    off = EventsOn("clone-done", (payload) => {
-      const p = payload as { name?: string; ok?: boolean; error?: string } | null;
-      if (!p || p.name !== prefixedName) return;
-      cleanup();
-      if (p.ok) resolve();
-      else reject(new Error(p.error || "Clone failed"));
-    });
-    offPeer = watchPeerLoss(slug, () => {
-      cleanup();
-      reject(new LostPeerError());
-    });
-  });
-  return { promise, cancel: () => cleanup() };
-}
-
 const DUPLICATE_STATUS_POLL_MS = 10_000;
 
 // Collect `duplicate-done` outcomes for duplicates started on a peer via
@@ -949,7 +890,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   sshPrefill: null,
   addingSSHProject: false,
   cloneModalOpen: false,
-  addingCloneProject: false,
   portConflict: null,
   resolvingPortConflict: false,
   detached: new Set<string>(),
@@ -1604,64 +1544,6 @@ export const useAppStore = create<AppState>((set, get) => ({
   openAddCloneModal: () => set({ cloneModalOpen: true }),
 
   closeAddCloneModal: () => set({ cloneModalOpen: false, addProjectTarget: null }),
-
-  addCloneProject: async (params) => {
-    if (get().addingCloneProject) return;
-    const name = params.name.trim();
-    const url = params.url.trim();
-    const branch = params.branch.trim();
-    const destParent = params.destParent.trim();
-    if (!name || !url || !destParent) {
-      throw new Error(
-        "Repository URL, destination, and project name are required.",
-      );
-    }
-    const target = get().addProjectTarget;
-    set({ addingCloneProject: true });
-    try {
-      if (target) {
-        // Remote clone: the host runs it on a background thread (it can outlast
-        // the peer dispatch timeout) and reports the result via `clone-done`.
-        const prefixed = prefixName(target.slug, name);
-        const waiter = waitForRemoteClone(prefixed, target.slug);
-        try {
-          await StartCloneProject(name, url, branch, prefixRoot(target.slug, destParent), params.cloneId);
-        } catch (err) {
-          waiter.cancel();
-          throw err;
-        }
-        await waiter.promise;
-        await get().refreshProjects();
-        set({
-          selected: prefixed,
-          view: "projects",
-          cloneModalOpen: false,
-          addProjectTarget: null,
-        });
-        toast.success(`Cloned ${name} on ${target.alias}`);
-      } else {
-        const services = serviceNames(
-          await CreateProjectFromClone(name, url, branch, destParent, params.cloneId),
-        );
-        await get().refreshProjects();
-        set({
-          selected: name,
-          view: "projects",
-          cloneModalOpen: false,
-        });
-        toast.success(`Cloned ${name}`);
-        const found = detectionNotice(services);
-        if (found) toast.success(found);
-      }
-    } catch (err) {
-      // A dropped peer surfaces as a toast (the modal error line covers clone
-      // failures); rethrow so the modal clears its busy state and shows it too.
-      if (err instanceof LostPeerError) toast.error(err.message);
-      throw err;
-    } finally {
-      set({ addingCloneProject: false });
-    }
-  },
 
   addSSHProject: async (params) => {
     if (get().addingSSHProject) return;

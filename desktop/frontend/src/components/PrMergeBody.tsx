@@ -20,6 +20,7 @@ export function PrMergeBody({
   armed,
   update,
   projectPath,
+  unpushed,
   comments,
   onClose,
 }: {
@@ -27,6 +28,8 @@ export function PrMergeBody({
   armed: PrMergeWatch | undefined;
   update: PrBranchUpdate;
   projectPath: string;
+  /** The commits a merge would leave out, under how it stands. */
+  unpushed?: ReactNode;
   /** The review comments still open, under how the pull request stands. */
   comments?: ReactNode;
   onClose: () => void;
@@ -41,6 +44,7 @@ export function PrMergeBody({
   const standing = (
     <div className="mt-2.5">
       <PrMergeStanding info={info} />
+      {unpushed}
     </div>
   );
 

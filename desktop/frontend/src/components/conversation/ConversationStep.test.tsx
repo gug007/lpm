@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ToolItem } from "../../conversation/types";
+import { noteAskedStep, useAskedStep } from "../../store/askedStep";
 import { ConversationStep } from "./ConversationStep";
 import {
   ConversationScopeContext,
@@ -31,6 +32,7 @@ const scope = {
   openDiff,
   relative: (path: string) => path,
   projectName: "app",
+  terminalId: "term",
   session: { provider: "claude", sessionId: "s" },
 } as unknown as ConversationScope;
 const NOW = 1_800_000_000_000;
@@ -42,6 +44,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   showTerminal.mockClear();
+  useAskedStep.setState({ asked: {}, answeredAt: {} });
 });
 
 afterEach(() => {
@@ -83,6 +86,39 @@ describe("ConversationStep", () => {
     act(() => vi.advanceTimersByTime(2000));
     expect(container.textContent).toContain("2m 50s");
     expect(container.textContent).not.toContain("Open in terminal");
+  });
+
+  it("waits for approval while the card asks about it, then counts from nothing", () => {
+    act(() => noteAskedStep("term", "t"));
+    show(command, true);
+    expect(container.textContent).toBe("Waiting for approvalnpm test");
+    expect(container.querySelector('[role="img"]')?.getAttribute("aria-label")).toBe("Waiting for approval");
+    show({ ...command, id: "other" }, true);
+    expect(container.textContent).toContain("Runningnpm test· 2m 48s");
+    show(command, true);
+    act(() => noteAskedStep("term", undefined));
+    expect(container.textContent).toContain("Runningnpm test· 0s");
+    act(() => vi.advanceTimersByTime(3000));
+    expect(container.textContent).toContain("· 3s");
+  });
+
+  it("keeps how long a command ran, and counts one that waited from when it began", () => {
+    show({ ...command, verb: "Ran", state: "done", tail: undefined, note: "48 passed", took: 846 }, false);
+    expect(container.textContent).toBe("Rannpm test· 48 passed14m 6s");
+    show({ ...command, began: NOW - 4000 }, true);
+    expect(container.textContent).toContain("Runningnpm test· 4s");
+  });
+
+  it("keeps an edit to its line while the card shows its change to approve", async () => {
+    detail.mockResolvedValue({ ok: true, item: "w", parts: [{ label: "", style: "diff", text: "@@ -1 +1 @@\n+new line" }] });
+    const editing: ToolItem = { id: "w", kind: "tool", what: "edit", verb: "Editing", subject: "a.ts", path: "/p/a.ts", state: "running" };
+    act(() => noteAskedStep("term", "w"));
+    show(editing, true, "w");
+    await act(async () => {});
+    expect(container.textContent).toBe("Waiting for approvala.ts");
+    act(() => noteAskedStep("term", undefined));
+    await act(async () => {});
+    expect(container.textContent).toContain("new line");
   });
 
   it("shows the first lines of the edit the live turn previews", async () => {

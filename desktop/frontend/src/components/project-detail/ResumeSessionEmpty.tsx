@@ -1,3 +1,4 @@
+import { MessageSquare } from "lucide-react";
 import { HistoryIcon } from "../icons";
 import { providerMeta } from "../../agentStatus";
 import type { SessionFilter } from "../../agentSessions";
@@ -9,12 +10,17 @@ interface ResumeSessionEmptyProps {
   // The transcripts couldn't be read at all — agents that run on another
   // machine keep their conversations there.
   failed: boolean;
+  /** "this project", or "Terminals". */
+  where: string;
   hiddenCount: number;
   onShowAll: () => void;
   // Widening the scan is the only way past an empty page; absent when the
   // scan already reached the end.
   onMore?: () => void;
   moreLabel: string;
+  /** Looks for the same words inside the conversations; absent where they
+   *  can't be read. */
+  onSearchInside?: () => void;
 }
 
 const BUTTON =
@@ -27,10 +33,12 @@ export function ResumeSessionEmpty({
   term,
   provider,
   failed,
+  where,
   hiddenCount,
   onShowAll,
   onMore,
   moreLabel,
+  onSearchInside,
 }: ResumeSessionEmptyProps) {
   const filtered = provider !== "all";
   const short = providerMeta(provider).short;
@@ -38,7 +46,7 @@ export function ResumeSessionEmpty({
   const allHidden = !failed && !searching && !filtered && hiddenCount > 0;
 
   const title = failed
-    ? "Past conversations aren't available for this project"
+    ? `Past conversations aren't available for ${where}`
     : searching
       ? "No matching sessions"
       : filtered
@@ -50,12 +58,14 @@ export function ResumeSessionEmpty({
   const body = failed
     ? "Only tabs closed here are listed."
     : searching
-      ? `Nothing matches “${term}” in the sessions loaded so far.`
+      ? `No title, first prompt or branch here has “${term}” in it.${
+          onSearchInside ? " It may still be in what was said." : ""
+        }`
       : filtered
         ? "Other agents may still have sessions here."
         : allHidden
           ? `${hiddenCount} ${hiddenCount === 1 ? "session is" : "sessions are"} hidden from this list.`
-          : "Conversations you have with Claude Code, Codex, Gemini, OpenCode or Cursor in this project show up here, ready to pick up again.";
+          : `Conversations you have with Claude Code, Codex, Gemini, OpenCode or Cursor in ${where} show up here, ready to pick up again.`;
 
   return (
     <div className="flex h-full flex-col items-center justify-center gap-1.5 px-6 text-center">
@@ -66,11 +76,21 @@ export function ResumeSessionEmpty({
       <span className="max-w-[320px] text-[11px] leading-relaxed text-[var(--text-muted)]">
         {body}
       </span>
-      {!failed && (filtered || onMore) && (
+      {!failed && (filtered || onSearchInside || onMore) && (
         <div className="mt-2 flex items-center gap-2">
           {filtered && (
             <button type="button" onClick={onShowAll} className={BUTTON}>
               Show all
+            </button>
+          )}
+          {onSearchInside && (
+            <button
+              type="button"
+              onClick={onSearchInside}
+              className={`${BUTTON} flex items-center gap-1.5 bg-[var(--bg-hover)] text-[var(--text-primary)]!`}
+            >
+              <MessageSquare size={12} aria-hidden="true" />
+              Search what was said
             </button>
           )}
           {onMore && (

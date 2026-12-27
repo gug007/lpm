@@ -9,6 +9,9 @@ struct HistoryQuery: Equatable {
     /// The Mac lists drafts among the rest; the screen shows only them.
     var draftsOnly = false
 
+    /// Which sends of a prompt its row stands for.
+    var scope: String { project == nil ? "all" : "project" }
+
     func shown(_ items: [HistoryItem]) -> [HistoryItem] {
         draftsOnly ? items.filter(\.isDraft) : items
     }

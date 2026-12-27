@@ -14,15 +14,18 @@ struct MergeConflictsSection: View {
     private var op: GitConflictOp? { model.git.conflictOps[project] }
     private var line: String? { model.git.resolvingConflicts[project] }
     private var locked: Bool { op != nil || line != nil || model.macAway }
+    private var sides: GitConflictSides { GitConflictSides(merge, into: branch) }
 
     var body: some View {
+        let sides = sides
         VStack(alignment: .leading, spacing: 12) {
             header
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(merge.files) { file in
                     MergeConflictRow(
                         file: file,
-                        side: model.git.conflictSides[project]?[file.path],
+                        sides: sides,
+                        used: model.git.conflictSides[project]?[file.path],
                         busy: op?.path == file.path,
                         locked: locked,
                         onOpen: {
@@ -84,32 +87,38 @@ struct MergeConflictsSection: View {
             .buttonStyle(.borderedProminent)
             .disabled(locked)
         }
-        if merge.merging {
+        if merge.open {
             HStack(spacing: 10) {
-                actionButton("Abort merge", busy: op == .abort) { confirmingAbort = true }
+                actionButton("Abort \(merge.verb)", busy: aborting) { confirmingAbort = true }
                     .buttonStyle(.bordered)
                     .tint(.red)
                     .disabled(locked)
-                    .confirmationDialog("Abort the merge?", isPresented: $confirmingAbort, titleVisibility: .visible) {
-                        Button("Abort Merge", role: .destructive) {
+                    .confirmationDialog("Abort the \(merge.verb)?", isPresented: $confirmingAbort, titleVisibility: .visible) {
+                        Button("Abort \(merge.verb.capitalized)", role: .destructive) {
                             Haptics.warning()
-                            AppLock.shared.confirm("Abort the merge in \(model.projectLabel(project))") {
-                                model.git.runConflictOp(project, .abort)
+                            let what: GitAbort = merge.rebasing ? .rebase : .merge
+                            AppLock.shared.confirm("Abort the \(merge.verb) in \(model.projectLabel(project))") {
+                                model.git.runConflictOp(project, .abort(what))
                             }
                         }
                         Button("Cancel", role: .cancel) {}
                     } message: {
-                        Text("The branch goes back to how it was before the merge, and what was resolved so far is lost.")
+                        Text("The branch goes back to how it was before the \(merge.verb), and what was resolved so far is lost.")
                     }
-                actionButton("Continue merge", busy: committing) {
+                actionButton("Continue \(merge.verb)", busy: committing) {
                     Haptics.tap()
-                    model.git.runConflictOp(project, .commit(merge.source))
+                    model.git.runConflictOp(project, .commit(merge))
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(.green)
                 .disabled(locked || merge.remaining > 0)
             }
         }
+    }
+
+    private var aborting: Bool {
+        if case .abort = op { return true }
+        return false
     }
 
     private var committing: Bool {
@@ -135,7 +144,8 @@ struct MergeConflictsSection: View {
 /// desktop row's actions in its menu.
 private struct MergeConflictRow: View {
     let file: GitConflictFile
-    let side: GitConflictSide?
+    let sides: GitConflictSides
+    let used: GitConflictSide?
     let busy: Bool
     let locked: Bool
     let onOpen: () -> Void
@@ -165,7 +175,7 @@ private struct MergeConflictRow: View {
                     .foregroundStyle(file.resolved ? .secondary : .primary)
                     .lineLimit(1)
                     .truncationMode(.head)
-                Text(file.label(side: side))
+                Text(file.label(sides, used: used))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -173,7 +183,7 @@ private struct MergeConflictRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(file.path), \(file.label(side: side))")
+        .accessibilityLabel("\(file.path), \(file.label(sides, used: used))")
         .accessibilityAddTraits(.isButton)
         .accessibilityHint("Opens the file")
     }
@@ -183,8 +193,8 @@ private struct MergeConflictRow: View {
             if file.conflicts == 0 {
                 Button("Mark resolved") { onAction(.markResolved(path: file.path)) }
             }
-            Button("Use ours") { onAction(.take(path: file.path, side: .ours)) }
-            Button("Use theirs") { onAction(.take(path: file.path, side: .theirs)) }
+            Button("Keep \(sides.keep.short)") { onAction(.take(path: file.path, side: sides.keep.side)) }
+            Button("Take \(sides.take.short)") { onAction(.take(path: file.path, side: sides.take.side)) }
         } label: {
             Image(systemName: "ellipsis")
                 .font(.footnote.weight(.semibold))

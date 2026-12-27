@@ -2,6 +2,9 @@ import { useRef, useCallback } from "react";
 import { PaneView, type PaneViewProps } from "./PaneView";
 import type { PaneNode, PaneSplit } from "../paneTree";
 import { servicesPaneId } from "../paneTree";
+import { runCells } from "../paneRuns";
+
+const DIVIDER_PX = 7;
 
 export interface PaneLayoutProps extends Omit<PaneViewProps, "pane" | "focused" | "fullscreen" | "searchActive"> {
   node: PaneNode;
@@ -9,6 +12,7 @@ export interface PaneLayoutProps extends Omit<PaneViewProps, "pane" | "focused" 
   fullscreenPaneId: string | null;
   searchPaneId: string | null;
   onRatioChange: (path: number[], ratio: number) => void;
+  onEvenOut: (path: number[]) => void;
   path?: number[];
   // services are only rendered on one leaf in the whole tree.
   // Nested calls compute this once at the root and propagate the id down
@@ -40,10 +44,16 @@ interface SplitViewProps extends PaneLayoutProps {
   split: PaneSplit;
 }
 
-function SplitView({ split, path = [], onRatioChange, primaryPaneId, ...rest }: SplitViewProps) {
+function SplitView({ split, path = [], onRatioChange, onEvenOut, primaryPaneId, ...rest }: SplitViewProps) {
   const { direction, ratio, a, b } = split;
   const containerRef = useRef<HTMLDivElement>(null);
   const isRow = direction === "row";
+  // The ratio shares out what the dividers of the whole row or column leave, so
+  // panes given the same share come out the same size however they nest.
+  const cellsA = runCells(a, direction);
+  const cellsB = runCells(b, direction);
+  const dividers = DIVIDER_PX * (cellsA + cellsB - 1);
+  const dividersA = DIVIDER_PX * (cellsA - 1);
 
   const onDividerDown = useCallback(
     (e: React.MouseEvent) => {
@@ -51,9 +61,9 @@ function SplitView({ split, path = [], onRatioChange, primaryPaneId, ...rest }: 
       const container = containerRef.current;
       if (!container) return;
       const rect = container.getBoundingClientRect();
-      const total = isRow ? rect.width : rect.height;
+      const total = (isRow ? rect.width : rect.height) - dividers;
       if (total <= 0) return;
-      const origin = isRow ? rect.left : rect.top;
+      const origin = (isRow ? rect.left : rect.top) + dividersA;
 
       // rAF-throttle: coalesce multiple mousemoves per frame into one
       // tree update so a fast drag doesn't re-render the whole pane tree
@@ -80,12 +90,13 @@ function SplitView({ split, path = [], onRatioChange, primaryPaneId, ...rest }: 
       window.addEventListener("mousemove", onMove);
       window.addEventListener("mouseup", onUp);
     },
-    [isRow, path, onRatioChange],
+    [isRow, path, onRatioChange, dividers, dividersA],
   );
 
   const dim = isRow ? "width" : "height";
-  const aStyle = { [dim]: `${ratio * 100}%` } as React.CSSProperties;
-  const bStyle = { [dim]: `${(1 - ratio) * 100}%` } as React.CSSProperties;
+  const share = (of: number, inner: number) => `calc((100% - ${dividers}px) * ${of} + ${inner}px)`;
+  const aStyle = { [dim]: share(ratio, dividersA) } as React.CSSProperties;
+  const bStyle = { [dim]: share(1 - ratio, dividers - DIVIDER_PX - dividersA) } as React.CSSProperties;
 
   // 7px hit zone, 3px visible bar: padding is excluded from the painted
   // background via bg-clip-content.
@@ -99,11 +110,11 @@ function SplitView({ split, path = [], onRatioChange, primaryPaneId, ...rest }: 
       className={`flex min-h-0 min-w-0 flex-1 overflow-hidden ${isRow ? "flex-row" : "flex-col"}`}
     >
       <div className="flex min-h-0 min-w-0 overflow-hidden" style={aStyle}>
-        <PaneLayout {...rest} node={a} path={[...path, 0]} onRatioChange={onRatioChange} primaryPaneId={primaryPaneId} />
+        <PaneLayout {...rest} node={a} path={[...path, 0]} onRatioChange={onRatioChange} onEvenOut={onEvenOut} primaryPaneId={primaryPaneId} />
       </div>
-      <div onMouseDown={onDividerDown} className={dividerClass} />
+      <div onMouseDown={onDividerDown} onDoubleClick={() => onEvenOut(path)} className={dividerClass} />
       <div className="flex min-h-0 min-w-0 overflow-hidden" style={bStyle}>
-        <PaneLayout {...rest} node={b} path={[...path, 1]} onRatioChange={onRatioChange} primaryPaneId={primaryPaneId} />
+        <PaneLayout {...rest} node={b} path={[...path, 1]} onRatioChange={onRatioChange} onEvenOut={onEvenOut} primaryPaneId={primaryPaneId} />
       </div>
     </div>
   );

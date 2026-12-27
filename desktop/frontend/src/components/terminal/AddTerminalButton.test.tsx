@@ -8,6 +8,11 @@ import { forgetComposerDraft } from "../../store/composerDrafts";
 import { useSettingsStore } from "../../store/settings";
 import type { ActionInfo } from "../../types";
 
+const listed = vi.hoisted(() => ({ sessions: [] as unknown[] }));
+vi.mock("../../../bridge/commands", async (original) => ({
+  ...(await original<typeof import("../../../bridge/commands")>()),
+  ListAgentSessions: vi.fn(async () => ({ sessions: listed.sessions, hasMore: false })),
+}));
 vi.mock("../../../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
   OnFileDrop: vi.fn(),
@@ -23,6 +28,7 @@ const update = useSettingsStore.getState().update;
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   window.localStorage.clear();
+  listed.sessions = [];
   useSettingsStore.setState({ pickAgentOnNewTab: false, update });
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -35,7 +41,7 @@ afterEach(() => {
   forgetComposerDraft(launchpadInputId("wt-one"), launchpadHistoryKey("wt-one"));
 });
 
-function render(props: Partial<Parameters<typeof AddTerminalButton>[0]> = {}) {
+function render(props: Partial<Omit<Parameters<typeof AddTerminalButton>[0], "recent">> = {}) {
   const handlers = {
     onAddTerminal: vi.fn(),
     onRunCommand: vi.fn(),
@@ -43,6 +49,7 @@ function render(props: Partial<Parameters<typeof AddTerminalButton>[0]> = {}) {
     onRunAction: vi.fn(),
     onResumeSession: vi.fn(),
     onOpenRequestHandled: vi.fn(),
+    recent: { resume: vi.fn(), tabOf: vi.fn((id: string) => (id === "open" ? "t1" : undefined)), openCount: () => 1 },
   };
   const project = { name: "wt-one", label: "wt-one", root: "/tmp/wt-one", actions: [] };
   act(() =>
@@ -242,5 +249,33 @@ describe("AddTerminalButton", () => {
     act(() => button("Resume a past session").click());
     expect(h.onResumeSession).toHaveBeenCalledTimes(1);
     expect(popup()).toBeNull();
+  });
+
+  it("lists the two newest sessions no tab has open, and resumes one", async () => {
+    const at = Date.now();
+    listed.sessions = [
+      { provider: "claude", sessionId: "open", title: "Still open", updatedAt: at },
+      { provider: "codex", sessionId: "a", title: "Fix the search index", updatedAt: at - 4 * 3_600_000 },
+      { provider: "claude", sessionId: "b", title: "Move the changelog", updatedAt: at - 30 * 3_600_000 },
+      { provider: "claude", sessionId: "c", title: "Older still", updatedAt: at - 90 * 3_600_000 },
+    ];
+    const h = render();
+    rightClick(plus());
+    expect(button("Resume a past session")).toBeTruthy();
+    await act(async () => {});
+    const rows = [...popup()!.querySelectorAll("section button")].map((b) => b.textContent);
+    expect(rows).toEqual(["Fix the search index4h agoResume", "Move the changelog1d agoResume"]);
+    expect(button("All sessions…")).toBeTruthy();
+    act(() => button("Fix the search index").click());
+    expect(h.recent.resume).toHaveBeenCalledWith(expect.objectContaining({ sessionId: "a" }));
+    expect(popup()).toBeNull();
+  });
+
+  it("stays as it was with nothing to resume", async () => {
+    render();
+    rightClick(plus());
+    await act(async () => {});
+    expect(popup()!.querySelector("section")).toBeNull();
+    expect(button("Resume a past session")).toBeTruthy();
   });
 });

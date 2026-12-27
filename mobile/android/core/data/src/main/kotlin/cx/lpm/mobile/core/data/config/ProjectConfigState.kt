@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.config
 
 import cx.lpm.mobile.core.model.DirListing
+import cx.lpm.mobile.core.model.SharedStart
 import cx.lpm.mobile.core.model.SshHostInfo
 import kotlinx.serialization.json.JsonObject
 
@@ -24,6 +25,8 @@ data class ProjectConfigState(
      */
     val configText: String? = null,
     val configAvailable: Boolean = true,
+    /** What the project's own config offers its empty shared file; null from an older Mac. */
+    val configShared: SharedStart? = null,
     val configTextLoading: Boolean = false,
     val configTextError: String? = null,
     /** The service form's seed: the normalized mapping, and the layer that owns it. */

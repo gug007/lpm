@@ -8,6 +8,7 @@ import { chordLabel } from "../keys";
 import { disposePaneSession, serviceSessionKey, type PaneHandle } from "./Pane";
 import { disposeInteractivePaneSession, isInteractivePaneSessionDead, type InteractivePaneHandle } from "./InteractivePane";
 import {
+  ALL_SERVICES,
   collectPanes,
   collectTerminals,
   findTerminalLocation,
@@ -24,6 +25,7 @@ import { providerMeta } from "../agentStatus";
 import { cleanPrompt } from "../sessionText";
 import { setFindIntent } from "../store/conversationFindIntent";
 import { copyLastAnswer } from "../hooks/useCopyLastAnswer";
+import { forkNumbers } from "../forkNumbers";
 import { remoteTabOf, sameRemoteTabs, type RemoteTab } from "../remoteTabs";
 import { useShallow } from "zustand/react/shallow";
 import { listenForTerminalCommands, useTerminalCommands } from "../store/terminalCommands";
@@ -40,6 +42,8 @@ import { readyStateKey, readyStateOf, type ServiceReadyState } from "../serviceR
 import { restartStateKey, restartStateOf, type ServiceRestartState } from "../serviceRestart";
 import type { PaneStatus } from "../hooks/usePaneStatus";
 import { clearSeenStatus } from "../clearSeenStatus";
+import { notePinnedTab } from "../pinnedTabNote";
+import { stepTerminalFontSize } from "../terminalFontSizeStep";
 import { type TerminalThemeName, getTerminalThemeColors, terminalThemeCssVars, terminalXtermTheme } from "../terminal-themes";
 import { TerminalIcon } from "./icons";
 import {
@@ -66,6 +70,7 @@ import { useComposerStore } from "../store/composer";
 import { useFilesFocus, type FilesView } from "../store/filesFocus";
 import { useFilesView } from "../store/filesView";
 import { forgetComposerDraft } from "../store/composerDrafts";
+import { useTabForks } from "../store/tabForks";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useTakeIns } from "../hooks/terminals/useTakeIns";
 import { titleLookupsEnabled } from "../hooks/terminals/useAgentSessionTitles";
@@ -84,9 +89,11 @@ import { useBrowserTabNames } from "../hooks/terminals/useBrowserTabNames";
 import { useNewTabRequest } from "../hooks/terminals/useNewTabRequest";
 import { useServiceTabFallback } from "../hooks/terminals/useServiceTabFallback";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
+import { RestoringPane } from "./terminal/RestoringPane";
 import { TerminalCommandRuns } from "./terminal/TerminalCommandRuns";
 import { keepsFullscreen } from "./terminal/fullscreenPane";
-import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
+import { usePaneFind } from "../hooks/usePaneFind";
+import { BROWSER_IN_APP } from "../portLinks";
 import { isPeerName } from "../peer/markers";
 import { useServiceLogs } from "../hooks/useServiceLogs";
 import { retainPeerSession } from "../peer/retainedSessions";
@@ -119,8 +126,6 @@ interface TerminalViewProps {
   terminalTheme: TerminalThemeName;
   onTerminalCountChange?: (count: number) => void;
   fontSize: number;
-  onZoomIn: () => void;
-  onZoomOut: () => void;
   paneStatus?: PaneStatus;
   visible?: boolean;
   // On screen, though maybe hidden behind an empty-state placeholder: the tab
@@ -196,6 +201,9 @@ export interface TerminalViewHandle {
   openMemory(): void;
   // Open (or focus) the Notes tab, from the sidebar context menu or the palette.
   openNotesTab(): Promise<void>;
+  // The Pull requests tab, and every uncommitted change in the Files tab.
+  openPullsTab(): Promise<void>;
+  openChangesTab(): Promise<void>;
   // Open (or focus) the Automations tab, for `lpm automations open`.
   openAutomationsTab(): Promise<void>;
   // A page of one of the project's servers, in the Browser tab already on it
@@ -209,7 +217,7 @@ export interface TerminalViewHandle {
   openChatAt(session: AgentSessionSummary, query: string): void;
 }
 
-export function TerminalView({ projectName, projectLabel, projectRoot, services, terminalTheme, onTerminalCountChange, fontSize, onZoomIn, onZoomOut, paneStatus, visible = true, onScreen = visible, keysActive = true, onResumeSession, actions, onRunAction, onEditService, ref }: TerminalViewProps) {
+export function TerminalView({ projectName, projectLabel, projectRoot, services, terminalTheme, onTerminalCountChange, fontSize, paneStatus, visible = true, onScreen = visible, keysActive = true, onResumeSession, actions, onRunAction, onEditService, ref }: TerminalViewProps) {
   const duplicateProject = useAppStore(
     (s) => s.projects.find((p) => p.name === projectName) ?? null,
   );
@@ -225,10 +233,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // global terminals or an SSH project.
   const hasAutomations = sessionsReachable && duplicateProject !== null;
   const [fullscreenPaneId, setFullscreenPaneId] = useState<string | null>(null);
-  const [searchPaneId, setSearchPaneId] = useState<string | null>(null);
-  const [searchFocusRequest, setSearchFocusRequest] = useState(0);
-  const [filterMode, setFilterMode] = useState(false);
-  const [matchCount, setMatchCount] = useState(0);
   // Session the Memory tab should show, bumped per request so the same session
   // can be re-opened after the tab was navigated back to its list.
   const [memoryTarget, setMemoryTarget] = useState<{ name: string; seq: number } | null>(null);
@@ -280,6 +284,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     treeRef,
     applyTree,
     restoreSettled,
+    restoring,
     focusedPaneId,
     createTerminal,
     createTerminalWithCmd,
@@ -305,9 +310,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     openToolkitTab,
     openTodosTab,
     openNotesTab,
+    openPullsTab,
+    openChangesTab,
     openBrowserTab,
     openAppTab,
     closeTerminal,
+    unpinAndClose,
     closeOtherTerminals,
     keepOpen,
     restartTerminal,
@@ -340,6 +348,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     captureLayout,
     closePane,
     setRatio,
+    evenOut,
     focusPane,
     ensureRootPane,
     getFocusedPane,
@@ -450,12 +459,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     }
   }, [tree, fullscreenPaneId, focusedPaneId, getPane]);
 
-  useEffect(() => {
-    if (searchPaneId && !getPane(searchPaneId)) {
-      setSearchPaneId(null);
-    }
-  }, [tree, searchPaneId, getPane]);
-
   // The imported theme keeps its name when its colors change.
   const importedTheme = useSettingsStore((s) => s.terminalImportedTheme);
   const { containerStyle, xtermTheme, codeScheme } = useMemo(() => {
@@ -558,6 +561,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // churn.
   const allTerminalsRef = useRef<RemoteTab[]>([]);
   const claudeSwitches = useClaudeSwitches((s) => s.switches);
+  const forks = useMemo(() => forkNumbers(terminalTabs), [terminalTabs]);
   const allTerminals = useMemo(() => {
     const next = terminalTabs.map((t, i) =>
       remoteTabOf(t, {
@@ -566,12 +570,13 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         label: stripLabels[i],
         move: t.historyKey ? claudeSwitches[t.historyKey] : undefined,
         tabs: terminalTabs,
+        fork: forks[t.id],
       }),
     );
     if (sameRemoteTabs(allTerminalsRef.current, next)) return allTerminalsRef.current;
     allTerminalsRef.current = next;
     return next;
-  }, [terminalTabs, localSessions, sessionsReachable, stripLabels, claudeSwitches]);
+  }, [terminalTabs, forks, localSessions, sessionsReachable, stripLabels, claudeSwitches]);
 
   // Mirror the live id -> {label, cli} mapping to the remote server so paired
   // phones show the same terminal names and offer the same slash commands. It is
@@ -589,8 +594,14 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // and has no tree of its own to read a tab's title from.
   useEffect(() => {
     const titles: Record<string, string> = {};
-    for (const t of allTerminals) titles[t.id] = t.label;
+    const forks: Record<string, number> = {};
+    for (const t of allTerminals) {
+      titles[t.id] = t.label;
+      if (t.fork) forks[t.id] = t.fork;
+    }
     useTerminalTitles.getState().setProjectTitles(projectName, titles);
+    // A project still restoring its tabs shows none for a moment.
+    if (allTerminals.length > 0) useTabForks.getState().setProjectForks(projectName, forks);
   }, [projectName, allTerminals]);
 
   useEffect(
@@ -609,6 +620,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         id: t.id,
         label: t.label,
         emoji: t.emoji,
+        color: terminalTabs[i]?.color,
         historyKey: t.historyKey,
         agent: t.cli,
         pinned: t.pinned,
@@ -684,6 +696,35 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     },
     [getPane],
   );
+
+  const openPageBeside = useCallback(
+    (url: string, paneId: string) => void openBrowserTab(url, undefined, paneId, true),
+    [openBrowserTab],
+  );
+
+  const paneFind = usePaneFind({
+    columnsOf: useCallback(
+      (paneId: string) => {
+        if (getPane(paneId)?.activeServiceName === ALL_SERVICES) {
+          return stableServices.flatMap((s) => serviceHandles.current.get(s.name) ?? []);
+        }
+        const handle = resolveActiveHandle(paneId);
+        return handle ? [handle] : [];
+      },
+      [getPane, resolveActiveHandle, stableServices],
+    ),
+    viewOf: useCallback(
+      (paneId: string) => {
+        const pane = getPane(paneId);
+        return pane?.activeServiceName ?? pane?.tabs[pane.activeTabIdx]?.id ?? "";
+      },
+      [getPane],
+    ),
+  });
+  const { paneId: searchPaneId, close: closeSearch } = paneFind;
+  useEffect(() => {
+    if (searchPaneId && !getPane(searchPaneId)) closeSearch();
+  }, [tree, searchPaneId, getPane, closeSearch]);
 
   const handleToggleFullscreen = useCallback((paneId: string) => {
     setFullscreenPaneId((current) => (current === paneId ? null : paneId));
@@ -822,8 +863,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // A conversation a search across the project's chats found: its tab when it's
   // on screen, else resumed in a new one, which opens on the words it was found by.
   const openChat = useCallback(
-    (session: AgentSessionSummary, query: string) => {
-      setFindIntent(session.sessionId, query);
+    (session: AgentSessionSummary, query: string, item?: string) => {
+      setFindIntent(session.sessionId, query, item);
       const open = liveAgentSessions().get(session.sessionId);
       if (open) return focusTerminalById(open);
       const title = cleanPrompt(session.title) || cleanPrompt(session.preview) || undefined;
@@ -941,47 +982,12 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     [toggleUtilityTab, toggleFilesView, openMemoryInPane, openToolkitInPane, openAutomationsInPane, openCommandsInPane, openTodosInPane, openNotesInPane, openPullsInPane],
   );
 
-  const findInPane = useCallback(
-    (paneId: string, query: string, direction: FindDirection, options: FindOptions): FindOutcome =>
-      resolveActiveHandle(paneId)?.find(query, direction, options) ?? "none",
-    [resolveActiveHandle],
-  );
-
-  const watchFindInPane = useCallback(
-    (paneId: string, onResults: (results: FindResults) => void) =>
-      resolveActiveHandle(paneId)?.watchFind(onResults) ?? (() => {}),
-    [resolveActiveHandle],
-  );
-
-  const filterInPane = useCallback(
-    (paneId: string, query: string | null) => {
-      resolveActiveHandle(paneId)?.setFilter(query, setMatchCount);
-    },
-    [resolveActiveHandle],
-  );
-
-  const toggleFilterMode = useCallback(() => {
-    const next = !filterMode;
-    setFilterMode(next);
-    void saveSettings({ searchFilterMode: next });
-  }, [filterMode]);
-
-  const handleCloseSearch = useCallback(() => {
-    setSearchPaneId((current) => {
-      if (current) {
-        const handle = resolveActiveHandle(current);
-        handle?.clearSearch();
-        handle?.setFilter(null);
-      }
-      return null;
-    });
-  }, [resolveActiveHandle]);
-
   useKeyboardShortcut(
     [
       { key: "=", meta: true },
       { key: "+", meta: true },
       { key: "-", meta: true },
+      { key: "0", meta: true, shift: false, alt: false },
       { key: "w", meta: true },
       { key: "d", meta: true, shift: false, whileTyping: false },
       { key: "d", meta: true, shift: true, whileTyping: false },
@@ -1002,8 +1008,9 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     (event, matched) => {
       // ⌘W behind the file viewer must not close the agent's tab.
       if (blockingDialogOpen()) return;
-      if (matched.key === "=" || matched.key === "+") return onZoomIn();
-      if (matched.key === "-") return onZoomOut();
+      if (matched.key === "=" || matched.key === "+") return void stepTerminalFontSize(1);
+      if (matched.key === "-") return void stepTerminalFontSize(-1);
+      if (matched.key === "0") return void stepTerminalFontSize(0);
       if (matched.key === "r") return toggleFilesView("changes");
       if (matched.key === "m") return toggleUtilityTab("memory", openMemoryInPane);
       if (matched.key === "n") {
@@ -1038,9 +1045,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         const pane = getFocusedPane();
         if (!pane || pane.tabs.length === 0 || pane.activeServiceName) return;
         if (isTabPinned(pane, pane.activeTabIdx)) {
-          toast.error("Can't close a pinned tab. Right-click the tab to unpin first.", {
-            id: "pinned-tab-close-blocked",
-          });
+          notePinnedTab(pane.tabs[pane.activeTabIdx], unpinAndClose);
           return;
         }
         closeTerminal(pane.id, pane.activeTabIdx);
@@ -1055,10 +1060,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       if (matched.key === "f") {
         const pane = getFocusedPane();
         if (!pane) return;
-        setSearchPaneId(pane.id);
-        setSearchFocusRequest((n) => n + 1);
-        setFilterMode(getSettings().searchFilterMode ?? false);
-        setMatchCount(0);
+        paneFind.open(pane.id);
         return;
       }
       if (matched.key === "Escape" && fullscreenPaneId) {
@@ -1313,6 +1315,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       liveAgentSessions,
       openMemory,
       openNotesTab,
+      openPullsTab,
+      openChangesTab,
       openAutomationsTab,
       openBrowserAt: openBrowserTab,
       openAppTab,
@@ -1351,6 +1355,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       liveAgentSessions,
       openMemory,
       openNotesTab,
+      openPullsTab,
+      openChangesTab,
       openAutomationsTab,
       openBrowserTab,
       openAppTab,
@@ -1386,9 +1392,9 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             focusedPaneId={keysActive ? focusedPaneId : null}
             fullscreenPaneId={fullscreenPaneId}
             searchPaneId={searchPaneId}
-            searchFocusRequest={searchFocusRequest}
-            filterMode={filterMode}
-            matchCount={matchCount}
+            searchRequest={paneFind.request}
+            filterMode={paneFind.filterMode}
+            matchCount={paneFind.matchCount}
             canClose={tree.kind === "split"}
             fontSize={fontSize}
             composerOpen={composerOpen}
@@ -1411,6 +1417,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             newTabPaneId={newTab.newTabPaneId}
             onNewTabHandled={newTab.clearPaneRequest}
             onAddBrowser={addBrowserToPane}
+            onOpenPage={BROWSER_IN_APP ? openPageBeside : undefined}
             onReviewChanges={reviewChangesInPane}
             onAddToolkit={openToolkitInPane}
             onAddAutomations={hasAutomations ? openAutomationsInPane : undefined}
@@ -1423,7 +1430,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onResumeSession={onResumeSession}
             onOpenChat={sessionsReachable ? openChat : undefined}
             forkMarksOf={forkMarks}
-            recentChats={sessionsReachable ? recentChats : undefined}
+            recentChats={recentChats}
             onCloseTerminal={closeTerminal}
             onCloseOtherTerminals={closeOtherTerminals}
             onKeepOpen={keepOpen}
@@ -1454,13 +1461,30 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             memoryTarget={memoryTarget}
             agentSessionsReadable={sessionsReachable}
             onRatioChange={setRatio}
-            onFindInPane={findInPane}
-            onWatchFindInPane={watchFindInPane}
-            onFilterInPane={filterInPane}
-            onToggleFilterMode={toggleFilterMode}
-            onCloseSearch={handleCloseSearch}
+            onEvenOut={evenOut}
+            onFindInPane={paneFind.find}
+            onWatchFindInPane={paneFind.watch}
+            onFilterInPane={paneFind.filter}
+            onToggleFilterMode={paneFind.toggleFilterMode}
+            onCloseSearch={closeSearch}
           />
         </TerminalTabDnd>
+      ) : restoring ? (
+        <RestoringPane
+          projectName={projectName}
+          restoring={restoring}
+          add={{
+            project: newTabProject,
+            onAddTerminal: (shell) => void createTerminal(false, shell),
+            onRunCommand: runCommand,
+            onOpenAgent: openAgent,
+            onRunAction,
+            onResumeSession,
+            recent: recentChats,
+            openRequested: newTab.emptyAsked,
+            onOpenRequestHandled: newTab.clearEmptyRequest,
+          }}
+        />
       ) : (
         <div className="terminal-surface flex min-h-0 flex-1 flex-col items-center justify-center gap-3 text-[var(--text-muted)]">
           <TerminalIcon />
@@ -1472,6 +1496,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
             onOpenAgent={openAgent}
             onRunAction={onRunAction}
             onResumeSession={onResumeSession}
+            recent={recentChats}
             openRequested={newTab.emptyAsked}
             onOpenRequestHandled={newTab.clearEmptyRequest}
             className="flex items-center gap-2 rounded-lg bg-[var(--text-primary)] px-4 py-2 text-xs font-medium text-[var(--bg-primary)] transition-all hover:opacity-85"

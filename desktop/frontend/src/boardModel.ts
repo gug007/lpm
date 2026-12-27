@@ -60,6 +60,11 @@ export function endedAgentTabs(byProject: Readonly<Record<string, readonly Termi
   return new Set(Object.values(byProject).flatMap((targets) => targets.filter((t) => t.ended).map((t) => t.id)));
 }
 
+// Of those waiting on the user, the longest wait comes first, so a new question
+// joins at the end and moves none of the others.
+const waitedSince = ({ group, agent }: BoardCard) =>
+  group === "needs-you" ? (agent.since ?? Number.MAX_SAFE_INTEGER) : 0;
+
 /** One card per agent the sidebar lists, idle ones too, in the sidebar's
  *  order, or most urgent first when sorted by status. A tab in `ended` has no
  *  agent left to show, only the finish it last reported, so it gets no card. */
@@ -79,8 +84,8 @@ export function boardCards(
         group: boardGroupOf(agent),
       })),
   );
-  // Stable, so cards within a group keep the sidebar's order.
-  if (sort === "status") cards.sort((a, b) => RANK[a.group] - RANK[b.group]);
+  // Stable, so cards within the other groups keep the sidebar's order.
+  if (sort === "status") cards.sort((a, b) => RANK[a.group] - RANK[b.group] || waitedSince(a) - waitedSince(b));
   return cards;
 }
 

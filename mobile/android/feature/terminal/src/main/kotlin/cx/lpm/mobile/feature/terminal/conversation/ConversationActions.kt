@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
+import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentFormAction
@@ -14,10 +15,14 @@ import cx.lpm.mobile.core.model.ConversationFileLinks
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationLimitMove
+import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TurnUndo
+import cx.lpm.mobile.core.model.UndoTarget
+import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaPicture
 
@@ -27,6 +32,11 @@ internal class ConversationActions(
     val onLoadEarlier: () -> Unit = {},
     val onLoadDetail: (ConversationItem) -> Unit = {},
     val detail: (ConversationItem) -> ConversationDetail? = { null },
+    /** All of a call's parts, however long; with `show`, its line draws them too. */
+    val onLoadWhole: suspend (
+        item: ConversationItem,
+        show: Boolean
+    ) -> List<ConversationPart>? = { _, _ -> null },
     val onOpenPath: (String) -> Unit = {},
     /** Opens the project's review at a file, by its path in the project; null for every change. */
     val onReview: (String?) -> Unit = {},
@@ -62,6 +72,8 @@ internal class ConversationActions(
     val onUndoTurn: ((undo: TurnUndo, held: Boolean) -> Unit)? = null,
     /** The tab's undo is asking the Mac what it would do. */
     val undoChecking: () -> Boolean = { false },
+    /** Undoes what a turn did to one of its files; null where the Mac can't. */
+    val onUndoFile: ((undo: TurnUndo, file: UndoTarget.File, held: Boolean) -> Unit)? = null,
     /**
      * Continue the session up to the end of an entry's turn, by its id, in a new tab or
      * a copy of the project; null where it can't fork there.
@@ -113,6 +125,10 @@ internal class ConversationActions(
     val limitMove: () -> ConversationLimitMove? = { null },
     /** Continues the conversation on another account; false when nothing was sent. */
     val onMoveAccount: (ConversationLimitMove.Offer) -> Boolean = { false },
+    /** Why the tab stopped, as the Mac lists it: when it could go on by itself. */
+    val limitStop: () -> LimitStop? = { null },
+    val onContinueAtReset: () -> Unit = {},
+    val onCancelContinue: (LimitStop.Continues) -> Unit = {},
     /** What holds the agent up now, when its screen says. */
     val heldUp: () -> ConversationHeld? = { null },
     /** An error card read as a usage limit: it reads the accounts it offers when nothing has yet. */
@@ -125,6 +141,16 @@ internal class ConversationActions(
     val onShowItem: ((String) -> Unit)? = null,
     /** Puts away a prompt that didn't reach the agent, by its id. */
     val onDismissSending: (String) -> Unit = {},
+    /** Takes a prompt Claude hasn't read back into the composer; null where the Mac can't. */
+    val onTakeBack: ((PendingPrompt) -> Unit)? = null,
+    /** One of the tab's prompts is on its way back. */
+    val takingBack: () -> Boolean = { false },
+    /** The question the agent waits on, for the plan's own page to answer. */
+    val ask: () -> AgentAsk? = { null },
+    /** The question card asks about this step now, by its entry; null once it's answered. */
+    val onAsked: (step: String?) -> Unit = {},
+    /** The question card is no longer drawn. */
+    val onAskGone: () -> Unit = {},
     /**
      * Shows the own chat of the agent a call sent off, by the call's id; null where the
      * Mac can't read it.

@@ -24,6 +24,9 @@ pub struct Meta {
     pub claude_account: Option<String>,
     #[serde(default)]
     pub codex_account: Option<String>,
+    /// The quick terminal's shell, which ends with lpm (`PtySession::quick`).
+    #[serde(default)]
+    pub quick: bool,
 }
 
 /// The exit code a terminal reports when its host went away under it.

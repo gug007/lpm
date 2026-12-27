@@ -20,26 +20,26 @@ import { DEFAULT_SIDEBAR_NAV } from "../sidebarNav";
 import { useAppStore } from "./app";
 import { useSettingsStore } from "./settings";
 
-// The project the archive confirmation is about, with what archiving it does.
-export interface ArchiveAsk {
-  name: string;
-  label: string;
-  preview: ArchivePreviewInfo;
-  terminals: number;
-}
-
 export interface ArchiveTarget {
   name: string;
   label: string;
+}
+
+// A project the archive confirmation is about, with what archiving it does.
+export interface ArchiveAsk extends ArchiveTarget {
+  preview: ArchivePreviewInfo;
+  terminals: number;
 }
 
 interface ProjectArchiveState {
   // Each machine's archived projects: "" for this one, else a paired slug.
   byMachine: Record<string, ArchivedProject[]>;
   peers: ConnectedPeer[];
-  asking: ArchiveAsk | null;
+  // Empty while nothing is asked.
+  asking: ArchiveAsk[];
+  onConfirmed: (() => void) | undefined;
   load: () => Promise<void>;
-  ask: (target: ArchiveTarget) => Promise<void>;
+  ask: (targets: ArchiveTarget[], onConfirmed?: () => void) => Promise<void>;
   dismiss: () => void;
   confirm: () => Promise<void>;
   unarchive: (targets: ArchiveTarget[]) => Promise<void>;
@@ -63,12 +63,29 @@ function family(name: string): string[] {
   return [name, ...copies.map((p) => p.name)];
 }
 
+async function archiveOne(name: string): Promise<void> {
+  const app = useAppStore.getState();
+  if (app.detached.has(name)) await app.attachProject(name);
+  // This window closes a local project's terminals as it drops the project,
+  // keeping their tabs for when it comes back. A paired machine's terminals
+  // run on there whatever this window shows, so they're closed by hand.
+  if (isPeerName(name)) {
+    const ids = await terminalIds(family(name));
+    await Promise.all(ids.map((id) => StopTerminal(id).catch(() => {})));
+  }
+  await ArchiveProject(name);
+}
+
+const several = (targets: ArchiveTarget[]) =>
+  targets.length === 1 ? targets[0].label : `${targets.length} projects`;
+
 let loadSeq = 0;
 
 export const useProjectArchiveStore = create<ProjectArchiveState>((set, get) => ({
   byMachine: {},
   peers: [],
-  asking: null,
+  asking: [],
+  onConfirmed: undefined,
 
   load: async () => {
     const seq = ++loadSeq;
@@ -87,45 +104,50 @@ export const useProjectArchiveStore = create<ProjectArchiveState>((set, get) => 
     });
   },
 
-  ask: async ({ name, label }) => {
+  ask: async (targets, onConfirmed) => {
     try {
-      const [preview, terminals] = await Promise.all([
-        archivePreview(name),
-        terminalIds(family(name)),
-      ]);
-      set({ asking: { name, label, preview, terminals: terminals.length } });
+      const asking = await Promise.all(
+        targets.map(async ({ name, label }): Promise<ArchiveAsk> => {
+          const [preview, terminals] = await Promise.all([archivePreview(name), terminalIds(family(name))]);
+          return { name, label, preview, terminals: terminals.length };
+        }),
+      );
+      set({ asking, onConfirmed });
     } catch (err) {
-      toast.error(`Couldn't archive ${label}`, { description: String(err) });
+      toast.error(`Couldn't archive ${several(targets)}`, { description: String(err) });
     }
   },
 
-  dismiss: () => set({ asking: null }),
+  dismiss: () => set({ asking: [], onConfirmed: undefined }),
 
   confirm: async () => {
-    const asking = get().asking;
-    if (!asking) return;
-    set({ asking: null });
-    const { name, label } = asking;
-    const app = useAppStore.getState();
-    try {
-      if (app.detached.has(name)) await app.attachProject(name);
-      // This window closes a local project's terminals as it drops the project,
-      // keeping their tabs for when it comes back. A paired machine's terminals
-      // run on there whatever this window shows, so they're closed by hand.
-      if (isPeerName(name)) {
-        const ids = await terminalIds(family(name));
-        await Promise.all(ids.map((id) => StopTerminal(id).catch(() => {})));
+    const { asking, onConfirmed } = get();
+    if (asking.length === 0) return;
+    set({ asking: [], onConfirmed: undefined });
+    onConfirmed?.();
+    const archived: ArchiveTarget[] = [];
+    const failed: { target: ArchiveTarget; error: string }[] = [];
+    for (const { name, label } of asking) {
+      try {
+        await archiveOne(name);
+        archived.push({ name, label });
+      } catch (err) {
+        failed.push({ target: { name, label }, error: String(err) });
       }
-      await ArchiveProject(name);
-    } catch (err) {
-      toast.error(`Couldn't archive ${label}`, { description: String(err) });
-      return;
     }
-    await Promise.all([useAppStore.getState().refreshProjects(), get().load()]);
-    toast.success(`${label} archived`, {
-      description: `Unarchive it anytime from ${archiveWhere()}.`,
-      action: { label: "Undo", onClick: () => void get().unarchive([{ name, label }]) },
-    });
+    if (archived.length > 0) {
+      await Promise.all([useAppStore.getState().refreshProjects(), get().load()]);
+      toast.success(`${several(archived)} archived`, {
+        description: `Unarchive ${archived.length === 1 ? "it" : "them"} anytime from ${archiveWhere()}.`,
+        action: { label: "Undo", onClick: () => void get().unarchive(archived) },
+      });
+    }
+    if (failed.length > 0) {
+      toast.error(`Couldn't archive ${several(failed.map((f) => f.target))}`, {
+        description:
+          failed.length === 1 ? failed[0].error : failed.map(({ target, error }) => `${target.label}: ${error}`).join("\n"),
+      });
+    }
   },
 
   unarchive: async (targets) => {
@@ -166,6 +188,6 @@ export function openArchiveView(): void {
   openMainView("archive");
 }
 
-export function askArchiveProject(target: ArchiveTarget): void {
-  void useProjectArchiveStore.getState().ask(target);
+export function askArchiveProjects(targets: ArchiveTarget[], onConfirmed?: () => void): void {
+  if (targets.length > 0) void useProjectArchiveStore.getState().ask(targets, onConfirmed);
 }

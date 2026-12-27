@@ -34,9 +34,14 @@ data class ChildDraft(
     val label: String = "",
     val cmd: String = "",
     val runIn: ActionRunIn = ActionRunIn.Terminal,
+    /** It opens a page or a menu of its own, which only the configuration file can say. */
+    val fileOnly: Boolean = false,
     val id: String = UUID.randomUUID().toString()
 ) {
     val hasCommand: Boolean get() = cmd.trimmingWhitespace().isNotEmpty()
+
+    /** Named, with nothing to run. An untouched item is none at all. */
+    val lacksCommand: Boolean get() = !hasCommand && label.trimmingWhitespace().isNotEmpty()
 }
 
 /**
@@ -52,7 +57,7 @@ sealed interface PrimaryChoice {
 }
 
 /** Why an action can't be saved yet; the form only greys Save out. */
-enum class ActionDraftError { NoName, Colon, NameTaken, NoCommand, Inputs, NoMenuItem }
+enum class ActionDraftError { NoName, Colon, NameTaken, NoCommand, Inputs, NoMenuItem, ItemCommand }
 
 /** The action form's draft (iOS `ActionDraft`). */
 data class ActionDraft(
@@ -95,6 +100,10 @@ data class ActionDraft(
             kind == ActionKind.Menu && children.none {
                 it.hasCommand
             } -> ActionDraftError.NoMenuItem
+
+            // A save would drop it.
+            kind == ActionKind.Menu && children.any { it.lacksCommand } ->
+                ActionDraftError.ItemCommand
 
             else -> null
         }
@@ -144,7 +153,8 @@ data class ActionDraft(
                 key = name,
                 label = v.string("label") ?: name,
                 cmd = v.string("cmd").orEmpty(),
-                runIn = ActionRunIn.from(v.string("type"))
+                runIn = ActionRunIn.from(v.string("type")),
+                fileOnly = v.string("cmd").isNullOrEmpty()
             )
         }.sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
     }

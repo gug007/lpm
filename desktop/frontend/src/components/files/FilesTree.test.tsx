@@ -123,6 +123,14 @@ describe("FilesTree filter", () => {
     expect(marked()).toEqual([]);
   });
 
+  it("says which line Enter opens the file at", () => {
+    const { input, rerender } = render({ query: "b.ts:15", results: ranked, openLine: 15 });
+    act(() => input.focus());
+    expect(container.querySelector('[role="tree"]')!.textContent).toContain("Open at line 15");
+    rerender({ query: "b.ts", results: ranked, openLine: undefined });
+    expect(container.querySelector('[role="tree"]')!.textContent).not.toContain("at line");
+  });
+
   it("moves on from the marked match on the first arrow down", () => {
     const { list, input } = render({ query: "ts", results: [ranked[1], ranked[0]] });
     act(() => input.focus());
@@ -328,6 +336,7 @@ describe("FilesTree edits", () => {
     initial: "",
     isDir: false,
     problem: null,
+    goesTo: null,
     busy: false,
     onChange: vi.fn(),
     onCommit: vi.fn(),

@@ -269,12 +269,23 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?, empty: Boo
 
 /**
  * Set a project's agent-status entries and push a `status-changed`. Called by the
- * terminal engine at Claude-script milestones.
+ * terminal engine at Claude-script milestones. With [keepingOthers], the project's other
+ * agents keep theirs.
  */
-internal fun DemoServer.demoSetAgentStatus(project: String, entries: List<Dict>) {
+internal fun DemoServer.demoSetAgentStatus(
+    project: String,
+    entries: List<Dict>,
+    keepingOthers: Boolean = false
+) {
     val idx = world.projectIndex(project) ?: return
     val nowMs = nowMillis()
-    world.projects[idx].status = entries.map { e ->
+    val panes = entries.map { it.string("paneID").orEmpty() }
+    val others = if (keepingOthers) {
+        world.projects[idx].status.filter { it.paneID !in panes }
+    } else {
+        emptyList()
+    }
+    world.projects[idx].status = others + entries.map { e ->
         DemoWorld.Status(
             key = e.string("key") ?: "",
             value = e.string("value") ?: "",

@@ -7,6 +7,7 @@ import {
   cardPresetOf,
   cardView,
   linesFromSidebar,
+  narrowLines,
   normalizeCardLayout,
   ownCardLayout,
   removeCardLine,
@@ -110,5 +111,31 @@ describe("lines", () => {
     expect(lines).toHaveLength(4);
     expect(removeCardLine(lines, 0)[0]).toEqual({ left: [], right: [] });
     expect(removeCardLine([{ left: ["task"], right: [] }], 0)).toEqual([{ left: ["task"], right: [] }]);
+  });
+});
+
+describe("a narrow card's lines", () => {
+  const details = (lines: ReturnType<typeof narrowLines>) => lines.flatMap((l) => [...l.left, ...l.right]).sort();
+
+  it("give the task its own, its pull request at the end", () => {
+    expect(narrowLines(cardPresetLines("compact", "project"), "project")).toEqual([
+      { left: ["task"], right: ["pr", "checks"] },
+      { left: ["branch", "changes"], right: [] },
+    ]);
+    expect(narrowLines([{ left: ["task"], right: ["pr"] }], "project")).toEqual([{ left: ["task"], right: ["pr"] }]);
+  });
+
+  it("lose nothing of a layout of your own", () => {
+    const own = [
+      { left: ["branch" as const], right: ["ports" as const] },
+      { left: ["changes" as const, "project" as const], right: ["review" as const, "pr" as const] },
+    ];
+    expect(narrowLines(own, "task")).toEqual([
+      own[0],
+      { left: ["project"], right: ["pr"] },
+      { left: ["changes"], right: ["review"] },
+    ]);
+    const all = cardPresetLines("all", "project");
+    expect(details(narrowLines(all, "project"))).toEqual(details(all));
   });
 });

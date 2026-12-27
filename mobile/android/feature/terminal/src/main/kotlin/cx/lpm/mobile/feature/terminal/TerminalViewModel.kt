@@ -28,6 +28,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.accountMove
+import cx.lpm.mobile.core.data.terminals.agentTabFacts
 import cx.lpm.mobile.core.data.terminals.canSwitchTabAccounts
 import cx.lpm.mobile.core.data.terminals.canTypeInNewTerminal
 import cx.lpm.mobile.core.data.terminals.canUseTabMenu
@@ -395,9 +396,15 @@ class TerminalViewModel @AssistedInject constructor(
      */
     fun switchGroups(): List<AgentSwitchGroup> {
         val store = projects ?: return emptyList()
-        val titles = terminals?.state?.value?.terminalTitles ?: return emptyList()
+        val tabs = terminals ?: return emptyList()
         if (key.session != SessionKey.Live) return emptyList()
-        return store.state.value.agentSwitchGroups(clock.millis(), titles, store.canArchiveAgents)
+        val listed = tabs.state.value
+        return store.state.value.agentSwitchGroups(
+            clock.millis(),
+            listed.terminalTitles,
+            store.canArchiveAgents,
+            tabs.agentTabFacts(listed)
+        )
     }
 
     /** A screen showing the terminal appeared; it streams through `hooks` until [closeScreen]. */

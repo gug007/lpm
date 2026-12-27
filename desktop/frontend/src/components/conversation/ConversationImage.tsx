@@ -1,28 +1,17 @@
-import { useEffect, useState } from "react";
 import { ImageOff } from "lucide-react";
-import { Modal } from "../ui/Modal";
-import { useConversationScope } from "./conversationScope";
-import { readPicture, seenPicture } from "./promptPictures";
+import type { PromptPicture } from "./usePromptPictures";
 
-// A picture pasted with a prompt, read from the transcript, whole and in its
-// own shape; a click shows it full size.
-export function ConversationImage({ item, index }: { item: string; index: number }) {
-  const { projectName, session } = useConversationScope();
-  const [url, setUrl] = useState<string | null>(() => seenPicture(session, item, index) ?? null);
-  const [failed, setFailed] = useState(false);
-  const [whole, setWhole] = useState(false);
-
-  useEffect(() => {
-    if (seenPicture(session, item, index)) return;
-    let alive = true;
-    readPicture(projectName, session, item, index)
-      .then((read) => alive && setUrl(read))
-      .catch(() => alive && setFailed(true));
-    return () => {
-      alive = false;
-    };
-  }, [projectName, session, item, index]);
-
+// A picture pasted with a prompt, whole and in its own shape; a click shows it
+// full size.
+export function ConversationImage({
+  picture: { url, failed },
+  name,
+  onOpen,
+}: {
+  picture: PromptPicture;
+  name: string;
+  onOpen: () => void;
+}) {
   if (failed || !url) {
     return (
       <span
@@ -34,27 +23,13 @@ export function ConversationImage({ item, index }: { item: string; index: number
     );
   }
   return (
-    <>
-      <button
-        type="button"
-        aria-label={`Image ${index + 1}`}
-        onClick={() => setWhole(true)}
-        className="flex min-h-[48px] min-w-[48px] max-w-full shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[var(--bg-active)]"
-      >
-        <img src={url} alt="" className="block h-auto max-h-[220px] w-auto max-w-[min(100%,320px)] object-contain" />
-      </button>
-      {whole && (
-        <Modal
-          open
-          onClose={() => setWhole(false)}
-          zIndexClassName="z-[9999]"
-          backdropClassName="bg-black/80"
-          containerClassName="p-6"
-          contentClassName="flex max-h-full max-w-full items-center justify-center"
-        >
-          <img src={url} alt="" className="max-h-[90vh] max-w-[90vw] rounded-lg object-contain shadow-2xl" />
-        </Modal>
-      )}
-    </>
+    <button
+      type="button"
+      aria-label={name}
+      onClick={onOpen}
+      className="flex min-h-[48px] min-w-[48px] max-w-full shrink-0 items-center justify-center overflow-hidden rounded-[10px] bg-[var(--bg-active)]"
+    >
+      <img src={url} alt="" className="block h-auto max-h-[220px] w-auto max-w-[min(100%,320px)] object-contain" />
+    </button>
   );
 }

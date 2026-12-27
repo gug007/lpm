@@ -4,11 +4,15 @@ import { useAppStore } from "../store/app";
 import { useBranchPr } from "../store/branchPr";
 import { isDuplicate, type ProjectInfo } from "../types";
 import { keepSame, mentionGroup, rankMentions, type MentionItem } from "../mentions";
+import { gitMentionRows } from "../mentionGitRows";
+import { searchMentions } from "../mentionSearch";
 import { loadIssueMentions } from "../issues";
 import { toSlash, windowsRules } from "../path";
 import { findParentProject, projectDisplayName } from "../components/ProjectNameDisplay";
 import { isPeerRoot } from "../peer/markers";
+import { useBranchMention } from "./useBranchMention";
 import { useComputerMentions } from "./useComputerMentions";
+import { useOtherProjectFiles } from "./useOtherProjectFiles";
 import { runsHere } from "../computerMentions";
 import { agentMentionItems, type AgentTab } from "../agentMentions";
 
@@ -82,6 +86,8 @@ export function useMentions(
   );
   const computers = useComputerMentions(active && runsHere(project));
   const refreshComputers = computers.refresh;
+  const { row: branchRow, refresh: refreshBranch } = useBranchMention(cwd, active);
+  const { find: otherFiles, readFor: readOtherFiles } = useOtherProjectFiles(projects, project, active);
   const [files, setFiles] = useState<MentionItem[]>([]);
   const [changed, setChanged] = useState<MentionItem[]>([]);
   const [branches, setBranches] = useState<MentionItem[]>([]);
@@ -247,7 +253,18 @@ export function useMentions(
     if (!active || !cwd) return;
     loadChanged(cwd, generation.current);
     loadFiles(cwd, generation.current);
-  }, [active, cwd, loadChanged, loadFiles]);
+    void refreshBranch();
+  }, [active, cwd, loadChanged, loadFiles, refreshBranch]);
+
+  // What the "@" fragment being typed needs read: the files at a bare "@",
+  // another project's once its name and a slash are in front.
+  const readFor = useCallback(
+    (frag: string) => {
+      if (frag === "") refreshFiles();
+      readOtherFiles(frag);
+    },
+    [refreshFiles, readOtherFiles],
+  );
 
   // Re-read the backend sources on demand (the editor regaining focus). Reuses
   // the current generation so a fetch already running for this cwd is not
@@ -310,24 +327,7 @@ export function useMentions(
   // adds no `gh` call of its own.
   const pr = useBranchPr((s) => (active && project ? s.entries[project.root]?.pr : null)) ?? null;
 
-  // The working tree's changes as one diff, offered while there are any, and the
-  // branch's pull request with its review discussion.
-  const gitRows = useMemo<MentionItem[]>(() => {
-    const rows: MentionItem[] = [];
-    if (changed.length > 0) {
-      const n = changed.length;
-      rows.push({ kind: "diff", label: "Uncommitted changes", insert: "diff", detail: `${n} file${n === 1 ? "" : "s"}` });
-    }
-    if (pr) {
-      rows.push({
-        kind: "pr",
-        label: `#${pr.number} ${pr.title}`,
-        insert: "pr",
-        detail: `${pr.isDraft ? "draft" : pr.state.toLowerCase()} · review comments`,
-      });
-    }
-    return rows;
-  }, [changed, pr]);
+  const gitRows = useMemo(() => gitMentionRows(changed.length, branchRow, pr), [changed, branchRow, pr]);
 
   // A changed file is also in the plain file list; keep only the richer "changed"
   // entry so the path isn't offered twice.
@@ -392,9 +392,9 @@ export function useMentions(
   );
 
   const filter = useCallback(
-    (frag: string) => rankMentions(frag.trim() ? searchPool : barePool, frag),
-    [barePool, searchPool],
+    (frag: string) => (frag.trim() ? searchMentions(searchPool, frag, otherFiles) : rankMentions(barePool, frag)),
+    [barePool, searchPool, otherFiles],
   );
 
-  return { filter, refresh, refreshFiles };
+  return { filter, refresh, readFor };
 }

@@ -145,26 +145,33 @@ data class HistoryItem(
     val seq: Long,
     /** The paired computer it was typed on (slug); null for the Mac's own messages. */
     val machine: String? = null,
-    val machineName: String? = null
+    val machineName: String? = null,
+    /** How often it was sent among the prompts listed: one row stands for them all. */
+    val sends: Int = 1
 ) {
     val isDraft: Boolean get() = kind == "draft"
     val isFromOtherComputer: Boolean get() = machine != null
 
     companion object {
-        fun parse(o: JsonObject): HistoryItem = HistoryItem(
-            id = o.string("id").orEmpty(),
-            text = o.string("text").orEmpty(),
-            images = o.stringMap("images").orEmpty(),
-            timestamp = o.long("timestamp") ?: 0,
-            favorite = o.bool("favorite") ?: false,
-            folder = o.string("folder"),
-            kind = o.string("kind") ?: "sent",
-            project = o.string("project").orEmpty(),
-            at = o.long("at") ?: 0,
-            seq = o.long("seq") ?: 0,
-            machine = o.string("machine"),
-            machineName = o.string("machineName")
-        )
+        fun parse(o: JsonObject): HistoryItem {
+            // A deleted message holds its other sends.
+            val others = o.list("others", ::parse)
+            return HistoryItem(
+                id = o.string("id").orEmpty(),
+                text = o.string("text").orEmpty(),
+                images = o.stringMap("images").orEmpty(),
+                timestamp = o.long("timestamp") ?: 0,
+                favorite = o.bool("favorite") ?: false || others.any { it.favorite },
+                folder = o.string("folder") ?: others.firstNotNullOfOrNull { it.folder },
+                kind = o.string("kind") ?: "sent",
+                project = o.string("project").orEmpty(),
+                at = o.long("at") ?: 0,
+                seq = o.long("seq") ?: 0,
+                machine = o.string("machine"),
+                machineName = o.string("machineName"),
+                sends = o.int("sends") ?: (others.size + 1)
+            )
+        }
     }
 }
 

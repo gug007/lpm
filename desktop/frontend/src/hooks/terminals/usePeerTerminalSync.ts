@@ -19,6 +19,8 @@ import {
 import { noteHostFollows } from "../../peer/hostFollows";
 import { settleHostSwap } from "../../peer/hostSwaps";
 import { noteOpenedByOtherMac } from "../../peer/openedByOtherMac";
+import { takePlacedTabs } from "../../peer/placedTabs";
+import { tellHost } from "../../peer/tellHost";
 import { pendingClosesForProject } from "../../pendingClose";
 import { type PaneNode, collectTerminals } from "../../paneTree";
 import { onTerminalsClosed } from "../../sendLater/closeout";
@@ -127,7 +129,12 @@ export function usePeerTerminalSync({
       const tree = treeRef.current;
       if (!listing.follow || !tree) return;
       const hostTabs = hostTerminalsOf(listing.terminals);
-      const next = followHostTabs(tree, hostTabs, listing.tabs ?? hostTabs.map((t) => t.id));
+      let order = listing.tabs ?? hostTabs.map((t) => t.id);
+      if (takePlacedTabs(order)) {
+        order = collectTerminals(tree).map((t) => t.id);
+        tellHost(projectName, "reorder", { order });
+      }
+      const next = followHostTabs(tree, hostTabs, order);
       if (next === tree) return;
       applyTree(next);
     };

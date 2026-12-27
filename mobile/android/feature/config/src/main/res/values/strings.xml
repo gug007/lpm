@@ -57,7 +57,8 @@
     <string name="config_repo_address">Repository address</string>
     <string name="config_clone_into">Clone into</string>
     <string name="config_branch">Branch (optional)</string>
-    <string name="config_clone_footer">An address or a whole git clone command. Downloads a copy of the repository onto your Mac. A large repository can take a little while.</string>
+    <string name="config_not_a_repository">This isn\'t a repository. Enter a URL, owner/repo or a git clone command.</string>
+    <string name="config_clone_footer">A URL, owner/repo or a whole git clone command. Downloads a copy of the repository onto your Mac. A large repository can take a little while.</string>
     <string name="config_clones_into">Clones into %1$s</string>
     <string name="config_clone_taken">%1$s already exists. Change the name, or add that folder as a project.</string>
     <string name="config_clone_add_folder">Add That Folder as a Project</string>
@@ -88,4 +89,16 @@
     <string name="config_dirs_error">Can\'t open that folder</string>
     <string name="config_dirs_use">Use This Folder</string>
     <string name="config_dirs_no_path">…</string>
+    <string name="config_shared_empty_title">Nothing is shared yet</string>
+    <string name="config_shared_empty_message">Put services, actions and profiles here and everyone who opens this project in lpm gets them. Saving creates .lpm.yml in the project folder.</string>
+    <string name="config_shared_copy">Copy my setup</string>
+    <string name="config_shared_start_empty">Start empty</string>
+    <string name="config_shared_review">You review it first. Variables with values are left out.</string>
+    <string name="config_shared_nothing">You have no services, actions or profiles of your own here to copy.</string>
+    <plurals name="config_shared_left_out">
+        <item quantity="one">%1$d variable was left out, as anyone with the code could read its value: %2$s.</item>
+        <item quantity="other">%1$d variables were left out, as anyone with the code could read their values: %2$s.</item>
+    </plurals>
+    <string name="config_shared_left_out_of">%1$s of %2$s</string>
+    <string name="config_shared_dismiss">Dismiss</string>
 </resources>

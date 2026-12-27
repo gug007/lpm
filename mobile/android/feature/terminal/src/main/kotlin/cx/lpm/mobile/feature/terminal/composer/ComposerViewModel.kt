@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.TakeBackStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
@@ -24,6 +25,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.releaseCtrl
 import cx.lpm.mobile.core.data.terminals.toggleCtrl
 import cx.lpm.mobile.core.data.terminals.typeKey
+import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationAgentsTray
@@ -182,6 +184,8 @@ class ComposerViewModel @AssistedInject constructor(
         onRewound = ::sendInPlace
     )
 
+    private val takeBacks = session?.stores?.filterIsInstance<TakeBackStore>()?.singleOrNull()
+
     /** Send while the composer edits a sent prompt: its confirmation, rewind and failure. */
     val resending: StateFlow<ComposerResendState> = resend.state
 
@@ -272,7 +276,12 @@ class ComposerViewModel @AssistedInject constructor(
         .combine(answers.state) { state, answer -> state.copy(answer = answer) }
         .combine(askAnswer.state) { state, ask -> state.copy(ask = ask) }
         .combine(askAnswer.problem) { state, problem -> state.copy(askProblem = problem) }
+        .combine(askAnswer.choice) { state, choice -> state.copy(askChoice = choice) }
         .combine(askAnswer.asksBeforeStart) { state, asks -> state.copy(asksBeforeStart = asks) }
+        .combine(
+            takeBacks?.state?.map { it.stayed[target.termId] }?.distinctUntilChanged()
+                ?: flowOf(null)
+        ) { state, stayed -> state.copy(stayed = stayed) }
         .combine(
             combine(
                 conversations?.state?.map { it.openAgents[target.termId] }?.distinctUntilChanged()
@@ -454,7 +463,21 @@ class ComposerViewModel @AssistedInject constructor(
     /** Puts the answer away; what's written stays. */
     fun cancelAsk() = askAnswer.cancel()
 
+    /** Sends the message with the yes or the no it was held for. */
+    fun sendWithAnswer(answer: AgentDialogOption): Boolean {
+        if (dictation.state.value.isActive(dictationOwner)) return false
+        pushInput(input.text.toString())
+        val composer = store?.current ?: return false
+        return askAnswer.sendWith(answer, composer.sendState, composer.activeTab)
+    }
+
+    fun cancelAskChoice() = askAnswer.cancelChoice()
+
     fun dismissAskProblem() = askAnswer.dismissProblem()
+
+    fun dismissStayed() {
+        takeBacks?.dismiss(target.termId)
+    }
 
     /** The composer came on screen or left it, where the chat's question card can write. */
     fun composerShown(on: Boolean) = askAnswer.composerShown(on)
@@ -479,6 +502,11 @@ class ComposerViewModel @AssistedInject constructor(
             (state is SendState.Ready || state is SendState.DroppedFailures)
         ) {
             return askAnswer.sendToQuestion(reply.target, state, composer.activeTab)
+        }
+        if (reply is AskReply.Choose && composer != null && answers.kind == null &&
+            state != SendState.Empty && !isCommand(composer.text)
+        ) {
+            return askAnswer.offer(reply.choice)
         }
         return when (state) {
             SendState.Empty ->

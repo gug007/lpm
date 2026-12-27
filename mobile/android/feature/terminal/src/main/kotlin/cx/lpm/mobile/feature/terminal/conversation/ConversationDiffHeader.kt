@@ -16,10 +16,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -53,19 +49,21 @@ internal data class ConversationDiffFile(
 
 /**
  * The file an edit changed, over its diff: its name, the folder it's in, how many lines
- * went in and out, and the way to the file and its path.
+ * went in and out, Wrap when a line may be too long ([wraps]), and the way to the file and
+ * its path.
  */
 @Composable
 internal fun ConversationDiffHeader(
     file: ConversationDiffFile,
     onOpenPath: (String) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    wraps: Boolean = false
 ) {
     val colors = LpmTheme.colors
     val flash = rememberCopyFlash()
+    val open = stringResource(R.string.conversation_diff_open)
     val name = file.shown.substringAfterLast('/')
     val folder = file.shown.removeSuffix(name)
-    val mono = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
     Row(
         modifier
             .fillMaxWidth()
@@ -74,32 +72,11 @@ internal fun ConversationDiffHeader(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.weight(1f).semantics(mergeDescendants = true) {},
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = name,
-                style = mono.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            if (folder.isNotEmpty()) {
-                Text(
-                    text = folder,
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = mono,
-                    color = colors.secondaryLabel,
-                    maxLines = 1,
-                    overflow = TextOverflow.StartEllipsis
-                )
-            }
-        }
+        ConversationDiffTitle(name, folder, Modifier.weight(1f))
         if (file.added != null || file.removed != null) {
             DiffStat(file.added ?: 0, file.removed ?: 0)
         }
+        if (wraps) ConversationWrapButton()
         Row(
             Modifier
                 .clickable(role = Role.Button) { onOpenPath(file.path) }
@@ -110,16 +87,19 @@ internal fun ConversationDiffHeader(
         ) {
             Icon(
                 painter = painterResource(DesignR.drawable.ic_description),
-                contentDescription = null,
+                contentDescription = open.takeIf { wraps },
                 tint = colors.secondaryLabel,
                 modifier = Modifier.size(14.dp)
             )
-            Text(
-                text = stringResource(R.string.conversation_diff_open),
-                style = LpmTheme.typography.caption1,
-                color = colors.secondaryLabel,
-                maxLines = 1
-            )
+            // Beside Wrap the icon says enough, which leaves the name its room.
+            if (!wraps) {
+                Text(
+                    text = open,
+                    style = LpmTheme.typography.caption1,
+                    color = colors.secondaryLabel,
+                    maxLines = 1
+                )
+            }
         }
         Box(
             Modifier

@@ -40,7 +40,7 @@ class ReviewDraftScreenTest {
         project = "storefront",
         overlay = null,
         rows = reviewRows(
-            listOf(ReviewFile(app, null, null, null, true, false, false, false, changedSince)),
+            listOf(reviewFile(app, changedSince = changedSince)),
             ghCli = false
         ),
         selectedCount = 1

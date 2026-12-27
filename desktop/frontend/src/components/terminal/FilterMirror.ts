@@ -2,6 +2,7 @@ import { Terminal, type IDisposable, type ITheme } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import { SearchAddon } from "@xterm/addon-search";
 import type { SerializeAddon } from "@xterm/addon-serialize";
+import { HistoryAddon } from "../../terminalHistory";
 import { handleCopyShortcut, handleNativeCopy } from "./copySelection";
 import { readOnlyTerminalYields } from "./terminalKeys";
 import { filterLines, stripAnsi } from "./filterLines";
@@ -169,12 +170,12 @@ export class FilterMirror {
       cursorBlink: false,
       disableStdin: true,
       convertEol: false,
-      scrollback: 10000,
       theme: this.getTheme(),
       allowProposedApi: true,
     });
     const fit = new FitAddon();
     term.loadAddon(fit);
+    term.loadAddon(new HistoryAddon());
     let search: SearchAddon | null = null;
     try {
       search = new SearchAddon();

@@ -24,6 +24,12 @@ const KIND_ORDER: readonly PaletteKind[] = [
 const PER_KIND_ALL = 5;
 const PER_SCOPE = 60;
 
+// The rows a kind keeps aside go behind its others, however well they match.
+const asideLast = (rows: Scored[]): Scored[] => [
+  ...rows.filter((row) => !row.item.aside),
+  ...rows.filter((row) => row.item.aside),
+];
+
 const unscored = (item: PaletteItem): Scored => ({ item, score: item.boost ?? 0, ranges: [] });
 
 function byBoost(items: PaletteItem[]): Scored[] {
@@ -35,16 +41,17 @@ function byBoost(items: PaletteItem[]): Scored[] {
 
 function grouped(rows: Scored[], cap: number, orderByBest: boolean): PaletteGroup[] {
   const byKind = new Map<PaletteKind, Scored[]>();
-  for (const row of rows) {
+  for (const row of asideLast(rows)) {
     const list = byKind.get(row.item.kind) ?? [];
     if (list.length < cap) list.push(row);
     byKind.set(row.item.kind, list);
   }
   const groups = [...byKind].map(([kind, list]) => ({ kind, title: KIND_TITLES[kind], rows: list }));
+  const best = (group: PaletteGroup) => Math.max(...group.rows.map((row) => row.score));
   const place = (kind: PaletteKind) => KIND_ORDER.indexOf(kind);
   return groups.sort((a, b) =>
     orderByBest
-      ? b.rows[0].score - a.rows[0].score || place(a.kind) - place(b.kind)
+      ? best(b) - best(a) || place(a.kind) - place(b.kind)
       : place(a.kind) - place(b.kind),
   );
 }
@@ -64,7 +71,7 @@ export function searchPalette(
   const tokens = queryTokens(query);
   const all = scope === "all";
   if (!tokens.length) {
-    const shown = all ? pool.filter((item) => item.featured) : pool;
+    const shown = pool.filter((item) => (all ? item.featured : !item.needs && !item.aside));
     return grouped(byBoost(shown), all ? PER_KIND_ALL : PER_SCOPE, false);
   }
   return grouped(rankItems(pool, tokens), all ? PER_KIND_ALL : PER_SCOPE, all);

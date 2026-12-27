@@ -31,7 +31,8 @@ function onVisibility() {
   }
 }
 
-function subscribe(onChange: () => void) {
+/** Calls `onChange` every second the window is shown, and at once on its return. */
+export function onSecondsTick(onChange: () => void) {
   listeners.add(onChange);
   if (listeners.size === 1) {
     clock = Date.now();
@@ -58,5 +59,5 @@ const noSubscribe = () => () => {};
  *  A label reading a value that has stopped changing passes `paused`, which
  *  unsubscribes it: once every label is paused the interval itself stops. */
 export function useSecondsClock(paused = false): number {
-  return useSyncExternalStore(paused ? noSubscribe : subscribe, getSnapshot);
+  return useSyncExternalStore(paused ? noSubscribe : onSecondsTick, getSnapshot);
 }

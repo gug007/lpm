@@ -1,5 +1,6 @@
 import type { ITheme } from "@xterm/xterm";
 import { InteractivePane, type InteractivePaneHandle } from "./InteractivePane";
+import type { PageOpeners } from "./terminal/terminalLinks";
 import { TerminalHandoffPlaceholder } from "./TerminalHandoffPlaceholder";
 import { useIsControlled, useControlOwner } from "../store/terminalControl";
 
@@ -19,6 +20,7 @@ export function InteractiveTab({
   themeOverride,
   cwd,
   sshRoot,
+  pages,
   paneRef,
 }: {
   terminalId: string;
@@ -28,6 +30,7 @@ export function InteractiveTab({
   themeOverride: ITheme | null;
   cwd: string;
   sshRoot: string;
+  pages: PageOpeners;
   paneRef: (el: InteractivePaneHandle | null) => void;
 }) {
   const controlled = useIsControlled(terminalId);
@@ -50,6 +53,7 @@ export function InteractiveTab({
           themeOverride={themeOverride}
           cwd={cwd}
           sshRoot={sshRoot}
+          pages={pages}
         />
       </div>
     </>

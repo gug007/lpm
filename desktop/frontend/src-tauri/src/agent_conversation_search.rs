@@ -3,6 +3,9 @@
 //! transcripts on disk, newest first. A busy project holds a gigabyte of them, so a search opens a
 //! bounded number, reads a bounded number of bytes, only parses a line whose raw
 //! text holds the words, and gives up as soon as a newer search starts.
+use crate::agent_conversation::str_of;
+use crate::agent_conversation_claude::block_id;
+use crate::agent_conversation_codex_entries::CodexEntries;
 use crate::agent_conversation_opencode_search as opencode;
 use crate::agent_last_answer_codex::codex_rollout_path;
 use crate::agent_sessions::{content_text, AgentSessionSummary};
@@ -16,6 +19,7 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::File;
 use std::io::{BufRead, BufReader};
+use std::ops::Range;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Mutex;
@@ -45,6 +49,8 @@ pub(crate) struct ConversationHit {
     pub before: String,
     pub found: String,
     pub after: String,
+    /// The conversation's entry that says it, as the chat names it.
+    pub item: String,
 }
 
 #[derive(Default, Serialize)]
@@ -191,6 +197,10 @@ impl Matcher {
                 .ok()?,
         })
     }
+
+    pub(crate) fn holds(&self, text: &str) -> bool {
+        self.words.is_match(text)
+    }
 }
 
 fn scan(
@@ -201,9 +211,9 @@ fn scan(
 ) -> Vec<ConversationHit> {
     let mut hits = Vec::new();
     if transcript.summary.provider == "opencode" {
-        opencode::said(&transcript.path, matcher, read, |said_by, text| {
+        opencode::said(&transcript.path, matcher, read, |said_by, text, item| {
             if let Some(at) = matcher.words.find(text) {
-                hits.push(hit(transcript, said_by, text, at.start(), at.end()));
+                hits.push(hit(transcript, said_by, text, at.range(), item));
             }
             hits.len() < HITS_PER_SESSION && !stale()
         });
@@ -212,6 +222,7 @@ fn scan(
     let Ok(file) = File::open(&transcript.path) else {
         return hits;
     };
+    let mut entries = CodexEntries::default();
     let mut reader = BufReader::new(file);
     let mut line = Vec::new();
     let mut lines = 0u32;
@@ -225,24 +236,44 @@ fn scan(
         if lines.is_multiple_of(4096) && (stale() || *read >= BYTE_CAP) {
             break;
         }
+        let full = hits.len() >= HITS_PER_SESSION;
+        if full && !entries.awaited(lines) {
+            break;
+        }
         if !matcher.raw.is_match(&line) {
             continue;
         }
         let Ok(record) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
+        if entries.take(&record, lines, &mut hits) || full {
+            continue;
+        }
         let Some((said_by, text)) = said(transcript.summary.provider, &record) else {
             continue;
         };
         let Some(at) = matcher.words.find(&text) else {
             continue;
         };
-        hits.push(hit(transcript, said_by, &text, at.start(), at.end()));
-        if hits.len() >= HITS_PER_SESSION {
-            break;
-        }
+        let item = match transcript.summary.provider {
+            "codex" => entries.of(&record, said_by, lines),
+            _ => claude_entry(&record, matcher),
+        };
+        hits.push(hit(transcript, said_by, &text, at.range(), item));
     }
     hits
+}
+
+/// The entry a Claude record's words are in.
+fn claude_entry(record: &Value, matcher: &Matcher) -> String {
+    let blocks = record.pointer("/message/content").and_then(Value::as_array);
+    let holds =
+        |block: &Value| str_of(block, "type") == "text" && matcher.holds(str_of(block, "text"));
+    let replied = str_of(record, "type") == "assistant";
+    let at = blocks
+        .filter(|_| replied)
+        .and_then(|blocks| blocks.iter().position(holds));
+    block_id(record, at.unwrap_or_default())
 }
 
 /// Who said what in one transcript record: the reader's prompt or the agent's
@@ -258,7 +289,10 @@ fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
         (payload.get("role")?.as_str()?, payload.get("content")?)
     } else {
         let flagged = |key: &str| record.get(key).and_then(Value::as_bool) == Some(true);
-        if flagged("isMeta") || flagged("isSidechain") {
+        if ["isMeta", "isSidechain", "isCompactSummary"]
+            .into_iter()
+            .any(flagged)
+        {
             return None;
         }
         let message = record.get("message")?;
@@ -285,10 +319,10 @@ fn hit(
     transcript: &Transcript,
     said_by: &'static str,
     text: &str,
-    start: usize,
-    end: usize,
+    at: Range<usize>,
+    item: String,
 ) -> ConversationHit {
-    let (head, tail) = (&text[..start], &text[end..]);
+    let (head, tail) = (&text[..at.start], &text[at.end..]);
     let mut before = one_line(head);
     let skipped = before.chars().count().saturating_sub(BEFORE_CHARS);
     if skipped > 0 {
@@ -317,8 +351,9 @@ fn hit(
         session: transcript.summary.clone(),
         said_by,
         before,
-        found: text[start..end].to_string(),
+        found: text[at].to_string(),
         after,
+        item,
     }
 }
 

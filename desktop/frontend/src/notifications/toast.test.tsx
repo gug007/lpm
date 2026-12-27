@@ -75,6 +75,23 @@ describe("toast", () => {
     composer.remove();
   });
 
+  it("shows the answer to a shortcut pressed in the composer at once", () => {
+    settings.current = { holdToastsWhileTyping: true };
+    vi.useFakeTimers({ now: Date.now() + 60_000 });
+    const composer = document.createElement("div");
+    composer.setAttribute("data-terminal-composer", "");
+    document.body.append(composer);
+
+    composer.dispatchEvent(new KeyboardEvent("keydown", { key: "Meta", metaKey: true, bubbles: true }));
+    composer.dispatchEvent(new KeyboardEvent("keydown", { key: "=", metaKey: true, bubbles: true }));
+    toast("Terminal text size 13");
+    composer.dispatchEvent(new KeyboardEvent("keydown", { key: "=", ctrlKey: true, bubbles: true }));
+    toast("Terminal text size 14");
+
+    expect(sonner.custom).toHaveBeenCalledTimes(2);
+    composer.remove();
+  });
+
   it("forgets a toast sonner closed", () => {
     const id = toast.success("Saved");
 

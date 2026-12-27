@@ -49,7 +49,6 @@ function render(actions: ActionInfo[], zones: ZoneInfo[]) {
           items={model.footerItems}
           layout={model.layout}
           onRunAction={() => {}}
-          disabled={false}
         />
       </DndContext>,
     ),

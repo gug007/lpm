@@ -99,8 +99,19 @@ function folderAt(path: string): { name: string; isDir: boolean }[] | null {
   return names.size > 0 ? [...names].map((name) => ({ name, isDir: true })) : null;
 }
 
+// What the demo's file dialog hands back: a picture and a page of a project that has both.
+function pickedFiles(): string[] {
+  for (const { root, files } of projects.values()) {
+    const picture = Object.keys(files).find((rel) => pictureBytes(rel, files[rel]));
+    const page = Object.keys(files).find((rel) => rel.endsWith(".md"));
+    if (picture && page) return [joinAbs(root, picture), joinAbs(root, page)];
+  }
+  return [];
+}
+
 export const fileCommands: CommandMap = {
   ...fileEditCommands,
+  pick_files: () => pickedFiles(),
   locate_path: ({ root, path }) => locatePath(String(root), String(path)),
   list_folder: ({ path }) => {
     const entries = folderAt(String(path));

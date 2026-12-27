@@ -1,5 +1,5 @@
 import { type RefObject } from "react";
-import { type AdoptedTabOpts, type AppTabSeed, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
+import { type AdoptedTabOpts, type AppTabSeed, type CloseReach, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
 import { type PersistedHistoryEntry } from "../../terminals";
 import { type TerminalMemoryRef } from "../../terminalMemory";
 import type { LaunchMode } from "../../agentLaunchMode";
@@ -7,6 +7,7 @@ import type { ModelPick } from "../../agentModelSwitch";
 import type { SavedLayoutNode } from "../../savedLayouts";
 import type { HandoffTarget } from "../../sessionHandoff";
 import type { PaneEdge } from "../../paneMoves";
+import type { RestoringTabs } from "./restoringTabs";
 
 export interface TerminalStartOpts {
   configName?: string;
@@ -49,6 +50,13 @@ export interface StartedTab {
   reused: boolean;
 }
 
+// The tab a fork opened in.
+export interface ForkedTab {
+  id: string;
+  label: string;
+  historyKey: string;
+}
+
 export interface UseTerminalsResult {
   tree: PaneNode | null;
   // The same tree, current between renders, and what replaces it.
@@ -57,6 +65,8 @@ export interface UseTerminalsResult {
   focusedPaneId: string | null;
   // Settles once the saved tabs are back; until then `tree` is not the real one.
   restoreSettled: RefObject<Promise<void>>;
+  // The saved tabs on their way back; null once they are, or with none saved.
+  restoring: RestoringTabs | null;
   // `typed`: a command left at the new shell's prompt, not run.
   createTerminal: (background?: boolean, shell?: string, typed?: string) => Promise<void>;
   // Undefined when no terminal could start.
@@ -70,7 +80,14 @@ export interface UseTerminalsResult {
   takeInTerminal: (tab: TerminalInstance, root: string) => Promise<void>;
   moveTerminalOut: (termId: string, dest: string) => Promise<void>;
   resumeFromHistory: (entry: PersistedHistoryEntry, background?: boolean) => Promise<void>;
-  forkTerminal: (paneId: string, termId: string, at?: string) => Promise<void>;
+  // Null when it couldn't start.
+  forkTerminal: (
+    paneId: string,
+    termId: string,
+    at?: string,
+    draft?: string,
+    prompt?: string | string[],
+  ) => Promise<ForkedTab | null | void>;
   forkTerminalIntoCopy: (paneId: string, termId: string, at?: string) => Promise<void>;
   addTerminalToPane: (paneId: string, shell?: string) => Promise<void>;
   addBrowserToPane: (paneId?: string, url?: string, label?: string) => void;
@@ -87,20 +104,24 @@ export interface UseTerminalsResult {
   openToolkitTab: () => Promise<void>;
   openTodosTab: () => Promise<void>;
   openNotesTab: () => Promise<void>;
+  openPullsTab: () => Promise<void>;
+  openChangesTab: () => Promise<void>;
   // Show a page of one of the project's servers, in the tab already on it or a new one.
-  openBrowserTab: (url: string, label?: string, paneId?: string) => Promise<void>;
+  // With `exact`, only a tab already on that very page counts.
+  openBrowserTab: (url: string, label?: string, paneId?: string, exact?: boolean) => Promise<void>;
   // Show an action's app, in the tab already on it or a new one.
   openAppTab: (seed: AppTabSeed, paneId?: string) => Promise<void>;
   // Show a pull request's changes, in the tab already on it or a new one.
   openPullTab: (seed: PullTabSeed, paneId: string) => void;
   closeTerminal: (paneId: string, tabIdx: number) => void;
+  unpinAndClose: (termId: string) => void;
   // Start a terminal whose process has ended again in its own tab.
   restartTerminal: (terminalId: string) => Promise<void>;
   // Continue a Claude tab's conversation on another Claude account.
   switchClaudeAccount: (terminalId: string, account: string, accountLabel?: string) => Promise<void>;
   // Continue a Claude tab's session on another computer, or bring one here.
   continueSessionOn: (terminalId: string, target: HandoffTarget) => Promise<boolean>;
-  closeOtherTerminals: (paneId: string, tabIdx: number) => void;
+  closeOtherTerminals: (paneId: string, tabIdx: number, reach?: CloseReach) => void;
   // Takes back a close that waits for the tab's agent to finish.
   keepOpen: (termId: string) => void;
   focusTerminal: (paneId: string, tabIdx: number) => void;
@@ -137,6 +158,8 @@ export interface UseTerminalsResult {
   captureLayout: () => SavedLayoutNode | null;
   closePane: (paneId: string) => void;
   setRatio: (path: number[], ratio: number) => void;
+  // Shares the row or column of the split at `path` evenly between its panes.
+  evenOut: (path: number[]) => void;
   focusPane: (paneId: string) => void;
   ensureRootPane: (initialServiceName?: string) => Promise<void>;
   getFocusedPane: () => PaneLeaf | null;

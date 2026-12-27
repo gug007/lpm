@@ -7,6 +7,7 @@ import { useOverlay } from "../store/overlay";
 import { DICTATION_AVAILABLE, useVoiceDictation } from "../hooks/useVoiceDictation";
 import { composerActionIcon, type ComposerAction } from "../store/composerActions";
 import { MAX_VARIANTS } from "../composerVariants";
+import type { RefineSelection } from "../hooks/useRefineSelection";
 import type { ComposerToolPresentation } from "../composerTools";
 import { MicIcon, StopIcon } from "./icons";
 import { VoiceToTextInstallModal } from "./VoiceToTextInstallModal";
@@ -37,6 +38,8 @@ export interface ComposerActionsButtonProps {
   // composer, more than one opens the variant picker.
   onRun: (action: ComposerAction, count: number) => void;
   onManage: () => void;
+  // The words selected in the field, which the actions then work on alone.
+  selection?: RefineSelection;
   // Which edge the popover aligns to. Defaults to "right" (the button sits on the
   // right of its footer); "left" is used when the button is on the left so the
   // menu opens inward instead of off the left edge.
@@ -51,6 +54,7 @@ export function ComposerActionsButton({
   cliLabel,
   onRun,
   onManage,
+  selection,
   align = "right",
   variant = "button",
   onOpenChange,
@@ -103,6 +107,14 @@ export function ComposerActionsButton({
     flip: true,
   });
   const [stopHover, setStopHover] = useState(false);
+
+  // Ahead of the menu's field taking the focus, and with it the selection.
+  const { hold, release, words = 0 } = selection ?? {};
+  useEffect(() => {
+    if (!open) return;
+    hold?.();
+    return release;
+  }, [open, hold, release]);
 
   useOverlay(open);
   useEffect(() => {
@@ -241,6 +253,11 @@ export function ComposerActionsButton({
             style={style}
             className="z-[80] flex flex-col overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-xl"
           >
+            {words > 0 && (
+              <div className="shrink-0 border-b border-[var(--border)] px-3.5 pb-2 pt-[9px] text-[11.5px] text-[var(--text-primary)]">
+                {words === 1 ? "Only the selected word" : `Only the ${words} selected words`}
+              </div>
+            )}
             {enabledActions.length === 0 ? (
               <div className="px-3.5 py-3 text-center">
                 <p className="text-[12px] text-[var(--text-muted)]">No actions enabled yet.</p>

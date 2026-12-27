@@ -5,6 +5,7 @@ import {
   matchesFilter,
   projectPortCount,
   uptimeLabel,
+  uptimeText,
   type ListeningPort,
 } from "./portsModel";
 
@@ -23,6 +24,16 @@ const row = (over: Partial<ListeningPort> = {}): ListeningPort => ({
   machine: "local",
   machineName: "This Mac",
   ...over,
+});
+
+describe("uptimeText", () => {
+  const now = 1_000_000_000;
+  it("says how long in words, and nothing for an unknown start", () => {
+    expect(uptimeText(1_000_000 - 86400, now)).toBe("up 1 day");
+    expect(uptimeText(1_000_000 - 41 * 60, now)).toBe("up 41 minutes");
+    expect(uptimeText(1_000_000 - 5, now)).toBe("just started");
+    expect(uptimeText(0, now)).toBe("");
+  });
 });
 
 describe("uptimeLabel", () => {

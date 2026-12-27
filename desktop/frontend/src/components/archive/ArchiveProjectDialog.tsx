@@ -3,6 +3,7 @@ import { DEFAULT_SIDEBAR_NAV } from "../../sidebarNav";
 import { useProjectArchiveStore } from "../../store/projectArchive";
 import { useSettingsStore } from "../../store/settings";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { ArchiveProjectsDialog } from "./ArchiveProjectsDialog";
 
 function copiesSentence(copies: number): string {
   return copies === 1
@@ -17,9 +18,19 @@ export function ArchiveProjectDialog() {
   const dismiss = useProjectArchiveStore((s) => s.dismiss);
   const confirm = useProjectArchiveStore((s) => s.confirm);
   const inSidebar = useSettingsStore((s) => s.sidebarNavInSidebar ?? DEFAULT_SIDEBAR_NAV);
-  if (!asking) return null;
+  if (asking.length === 0) return null;
+  if (asking.length > 1) {
+    return (
+      <ArchiveProjectsDialog
+        projects={asking}
+        where={archiveLocation(inSidebar)}
+        onCancel={dismiss}
+        onConfirm={() => void confirm()}
+      />
+    );
+  }
 
-  const { label, preview, terminals } = asking;
+  const [{ label, preview, terminals }] = asking;
   const stops = [
     preview.running ? "stops its services" : "",
     terminals > 0 ? `closes its ${plural(terminals, "terminal")}` : "",

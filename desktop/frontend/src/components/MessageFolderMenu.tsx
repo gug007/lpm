@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { setMessageFolder, type Folder, type HistoryMessage } from "../store/messageHistory";
+import { setMessageFolder, type Folder, type HistoryMessage, type HistoryScope } from "../store/messageHistory";
 import { useOverlay } from "../store/overlay";
 import { CheckIcon, FolderIcon, PlusIcon } from "./icons";
 import { NewFolderInput } from "./NewFolderInput";
@@ -8,6 +8,8 @@ import { NewFolderInput } from "./NewFolderInput";
 interface MessageFolderMenuProps {
   anchor: DOMRect;
   message: HistoryMessage;
+  // The scope it was listed in.
+  scope: HistoryScope;
   folders: Folder[];
   onClose: () => void;
 }
@@ -16,7 +18,7 @@ const GAP = 6;
 const MARGIN = 12;
 const WIDTH = 240;
 
-export function MessageFolderMenu({ anchor, message, folders, onClose }: MessageFolderMenuProps) {
+export function MessageFolderMenu({ anchor, message, scope, folders, onClose }: MessageFolderMenuProps) {
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
   const [creating, setCreating] = useState(false);
@@ -53,7 +55,7 @@ export function MessageFolderMenu({ anchor, message, folders, onClose }: Message
   }, [onClose]);
 
   const moveTo = (folderId: string | null) => {
-    setMessageFolder(message.id, folderId);
+    setMessageFolder(message.id, folderId, scope);
     onClose();
   };
 

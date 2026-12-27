@@ -2,6 +2,8 @@ import { useMemo, useSyncExternalStore } from "react";
 import { agentSessionRefOf, isAgentSessionProvider, isValidAgentSessionId, type AgentSessionRef } from "./agentSession";
 import { statusKeyPrefix, statusProvider } from "./agentStatus";
 import type { BoardCard } from "./boardModel";
+import type { SidebarAgentRow } from "./sidebarAgents";
+import type { ProjectInfo } from "./types";
 import { parseAgentSession } from "./peer/hostTerminals";
 import { collectPersistedTabs, getProjectTerminals, subscribeTerminalsChanged } from "./terminals";
 
@@ -23,7 +25,13 @@ function keySession(key: string, terminalId: string): AgentSessionRef | null {
 
 /** The conversation of an agent whose tab this window never opened: as its own
  *  computer said, as the tab was saved, or as its status names it. */
-export function unopenedSession({ project, agent }: Pick<BoardCard, "project" | "agent">): AgentSessionRef | null {
+export function unopenedSession({
+  project,
+  agent,
+}: {
+  project: Pick<ProjectInfo, "name" | "tabs">;
+  agent: Pick<SidebarAgentRow, "key" | "terminalId">;
+}): AgentSessionRef | null {
   const { terminalId } = agent;
   if (!terminalId) return null;
   return (

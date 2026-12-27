@@ -8,6 +8,7 @@ import { COMPOSER_TOOL_IDS, fitComposerTools, type ComposerToolId, type Composer
 import { COLLECTION_DRAFTS } from "../store/messageHistory";
 import { ComposerActionsButton, type ComposerActionsButtonProps } from "./ComposerActionsButton";
 import { ComposerAnswerButton } from "./ComposerAnswerButton";
+import { ComposerAttachButton } from "./ComposerAttachButton";
 import { ComposerContextRing } from "./ComposerContextRing";
 import { ComposerForkButton } from "./ComposerForkButton";
 import { ComposerMemoryButton, type ComposerMemoryButtonProps } from "./ComposerMemoryButton";
@@ -48,6 +49,8 @@ interface ComposerToolbarProps {
   editorRef: RefObject<HTMLElement | null>;
   history: ComposerHistorySource;
   onNewInput: () => void;
+  // Picks files to put in the prompt; null where only text can be sent.
+  onAttach: (() => void) | null;
   // Null when the tool has nothing to offer this terminal: it then shows in
   // neither place, without touching where the user keeps it.
   actions: ComposerActionsButtonProps | null;
@@ -80,6 +83,7 @@ export function ComposerToolbar({
   editorRef,
   history,
   onNewInput,
+  onAttach,
   actions,
   memory,
   model,
@@ -103,6 +107,7 @@ export function ComposerToolbar({
   const sendIdle = send.disabled && !send.subjects;
   const layout = useComposerToolbar({
     mic: DICTATION_AVAILABLE,
+    attach: onAttach !== null,
     actions: actions !== null,
     memory: memory !== null,
     model: model !== null,
@@ -134,6 +139,18 @@ export function ComposerToolbar({
               onNewInput();
             }}
           />
+        );
+      case "attach":
+        return (
+          onAttach && (
+            <ComposerAttachButton
+              variant={variant}
+              onClick={() => {
+                host?.close();
+                onAttach();
+              }}
+            />
+          )
         );
       case "drafts":
         return (

@@ -6,7 +6,7 @@ import { PullChangesTab } from "./pulls/PullChangesTab";
 import { reviewsWaiting } from "../pulls";
 import { usePulls } from "../store/pulls";
 import { CountBadge } from "./ui/CountBadge";
-import { memo, useCallback, useEffect, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ITheme } from "@xterm/xterm";
 import type { AgentSessionSummary } from "../agentSessions";
 import { type InteractivePaneHandle } from "./InteractivePane";
@@ -25,8 +25,11 @@ import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ScrollFadeEdges } from "./ui/ScrollFadeEdges";
 import { Pane, type PaneHandle } from "./Pane";
 import { HeaderTab } from "./terminal/HeaderTab";
+import { PinnedTabs } from "./terminal/PinnedTabs";
+import { StripDivider } from "./terminal/StripDivider";
+import { TabIcon } from "./terminal/TabIcon";
+import { UnsentTabMark } from "./terminal/UnsentTabMark";
 import { RenameModal } from "./RenameModal";
-import { EmojiMark } from "./EmojiMark";
 import { TabContextMenu } from "./terminal/TabContextMenu";
 import { TabClaudeAccountRow } from "./terminal/TabClaudeAccountRow";
 import { TabCodexAccountRow } from "./terminal/TabCodexAccountRow";
@@ -46,6 +49,7 @@ import { ConversationViewToggle } from "./conversation/ConversationViewToggle";
 import { conversationSessionOf, useAgentTabView } from "../conversation/agentTabView";
 import type { ForkMark } from "../conversation/forkMarks";
 import { useClaudeSwitches } from "../store/claudeSwitches";
+import { useTabForks } from "../store/tabForks";
 import { isClaudeTab, isCodexTab } from "../claudeTab";
 import { useHasClaudeAccounts } from "../hooks/useHasClaudeAccounts";
 import { ServiceTabContextMenu } from "./terminal/ServiceTabContextMenu";
@@ -57,8 +61,6 @@ import { TerminalStorageFull } from "./terminal/TerminalStorageFull";
 import { useEndedTerminals } from "../store/endedTerminals";
 import { IconBtn } from "./terminal/IconBtn";
 import {
-  SplitRightIcon,
-  SplitDownIcon,
   ExpandIcon,
   ShrinkIcon,
 } from "./terminal/icons";
@@ -69,16 +71,14 @@ import { handoffSourceOf, otherAgents } from "../agentHandoff";
 import type { LaunchpadProject } from "../hooks/useLaunchpad";
 import type { RunActionOpts } from "../hooks/useProjectActions";
 import type { ActionInfo, AICLI } from "../types";
-import { PaneMenuButton } from "./terminal/PaneMenuButton";
-import { PaneToolbar } from "./terminal/PaneToolbar";
 import { usePaneToolbar } from "../hooks/usePaneToolbar";
 import { UndoTurnPicker } from "../undoTurn/UndoTurnPicker";
 import type { PaneActionId } from "../paneActions";
 import { utilityKindOf, type UtilityTabKind } from "./terminal/utilityTabToggle";
-import { TerminalSearchBar } from "./terminal/TerminalSearchBar";
+import { TerminalSearchBar, type FindRequest } from "./terminal/TerminalSearchBar";
 import type { FindDirection, FindOptions, FindOutcome, FindResults } from "./terminal/terminalFind";
-import { XIcon, GlobeIcon, TerminalIcon, ZapIcon, BrainIcon, LayersIcon, FolderIcon, SourceControlIcon, ClockIcon } from "./icons";
-import { AppWindow, Columns2, FileDiff, GitPullRequest, ListChecks, MessageSquare, SquareSlash } from "lucide-react";
+import { XIcon, ZapIcon } from "./icons";
+import { Columns2 } from "lucide-react";
 import { Tooltip } from "./ui/Tooltip";
 import { SortableTab, TabStrip } from "./TerminalTabDnd";
 import { PaneEdgeDropZones } from "./PaneEdgeDropZones";
@@ -88,15 +88,24 @@ import type { DuplicatePromptSeed, RunPromptHere } from "./BulkDuplicateDialog";
 import { useScrollFade } from "../hooks/useScrollFade";
 import { useSshRoot } from "../hooks/useSshRoot";
 import { useWheelScrollX } from "../hooks/useWheelScrollX";
+import { useHeldWidth } from "../hooks/useHeldWidth";
+import { openPageOutside } from "../peer/projectPorts";
+import type { PageOpeners } from "./terminal/terminalLinks";
+import { useFoldedHeader } from "../hooks/useFoldedHeader";
+import { foldingButtons, PaneHeaderActions } from "./terminal/PaneHeaderActions";
+import { HELD_TABS_ATTR } from "../hooks/useHiddenTabs";
+import { pinnedCount } from "../pinnedTabs";
 import { computeScrollIntoViewLeft } from "../hooks/scrollIntoViewX";
 import { useTabScroll } from "../store/tabScroll";
 import {
   ALL_SERVICES,
   followsAgentTitle,
   isTerminalTab,
+  tabNameToEdit,
   terminalDisplayLabel,
   filesTabLabel,
   otherClosableTabs,
+  type CloseReach,
   terminalOriginLabel,
   type PaneLeaf,
   type PullTabSeed,
@@ -111,11 +120,9 @@ import { finishPaused, markAgentUnread } from "../agentArchive";
 import { markTabUnread, unreadAgentOf } from "../tabUnread";
 import { paneAgentStatus, type PaneStatus } from "../hooks/usePaneStatus";
 import { closePaneTooltip, runningAgentCount } from "../paneCloseSummary";
-import { useBrowserUrls } from "../store/browserUrls";
 import { webServices } from "../browserServices";
 import { useFilesView } from "../store/filesView";
 import { canForkSession, forkedFromOf } from "../forkSession";
-import { actionTextColor } from "../actionColors";
 import { CloseWhenDoneMark } from "./CloseWhenDoneMark";
 import { SendLaterTabMark } from "./SendLaterTabMark";
 import { ReadingTabIcon } from "./ReadingTabIcon";
@@ -144,7 +151,6 @@ import { ServiceTabState } from "./terminal/ServiceTabState";
 import { ServiceReadyBadge } from "./terminal/ServiceReadyBadge";
 import type { ServiceReadyState } from "../serviceReadyState";
 import type { ServiceRestartState } from "../serviceRestart";
-import { PaneLayoutsButton } from "./terminal/PaneLayoutsButton";
 import type { SavedLayoutNode } from "../savedLayouts";
 import { ServiceLogFilterBar } from "./terminal/ServiceLogFilterBar";
 import { useServiceLogs } from "../store/serviceLogs";
@@ -154,68 +160,9 @@ import { tabCommandDetails, tabCommandMark, terminalStripLabel } from "../tabCom
 import { CommandMarkIcon } from "./terminal/CommandMarkIcon";
 import { copyLink, tabLink } from "../openLinks";
 import type { AgentTab } from "../agentMentions";
+import type { UseTerminalsResult } from "../hooks/terminals/types";
 
 export type StatusKind = "Done" | "Waiting" | "Error";
-
-function faviconFor(url: string | undefined): string | null {
-  if (!url) return null;
-  try {
-    const u = new URL(url);
-    if (u.protocol !== "http:" && u.protocol !== "https:") return null;
-    return `${u.origin}/favicon.ico`;
-  } catch {
-    return null;
-  }
-}
-
-// The in-pane browser has no IPC to report its real favicon, so guess it from
-// the origin and fall back to a globe when that 404s or doesn't decode (some
-// servers answer /favicon.ico with an HTML page → naturalWidth 0).
-function BrowserTabIcon({ id }: { id: string }) {
-  const url = useBrowserUrls((s) => s.urls[id]);
-  const src = faviconFor(url);
-  const [brokenSrc, setBrokenSrc] = useState<string | null>(null);
-  if (!src || src === brokenSrc) return <GlobeIcon />;
-  return (
-    <img
-      src={src}
-      alt=""
-      draggable={false}
-      onError={() => setBrokenSrc(src)}
-      onLoad={(e) => { if (e.currentTarget.naturalWidth === 0) setBrokenSrc(src); }}
-      className="h-3.5 w-3.5 rounded-sm"
-    />
-  );
-}
-
-function FilesTabIcon({ id }: { id: string }) {
-  const changesOnly = useFilesView((s) => s.views[id] === "changes");
-  return changesOnly ? <SourceControlIcon /> : <FolderIcon />;
-}
-
-function TabIcon({ tab }: { tab: TerminalInstance }) {
-  if (tab.kind === "browser") return <BrowserTabIcon id={tab.id} />;
-  if (tab.kind === "memory") return <BrainIcon />;
-  if (tab.kind === "toolkit") return <LayersIcon />;
-  if (tab.kind === "files") return <FilesTabIcon id={tab.id} />;
-  if (tab.kind === "automations") return <ClockIcon size={14} />;
-  if (tab.kind === "commands") return <SquareSlash size={14} strokeWidth={1.75} />;
-  if (tab.kind === "todos") return <ListChecks size={14} strokeWidth={1.75} />;
-  if (tab.kind === "notes") return <MessageSquare size={14} strokeWidth={1.75} />;
-  if (tab.kind === "pulls") return <GitPullRequest size={14} strokeWidth={1.75} />;
-  if (tab.kind === "pull") return <FileDiff size={14} strokeWidth={1.75} />;
-  if (tab.kind === "app" && !tab.emoji) return <AppWindow size={14} strokeWidth={1.75} />;
-  if (tab.emoji)
-    return (
-      <span
-        className="flex h-3.5 w-3.5 items-center justify-center text-[12px] leading-none"
-        style={{ color: actionTextColor(tab.color) }}
-      >
-        <EmojiMark emoji={tab.emoji} />
-      </span>
-    );
-  return <TerminalIcon />;
-}
 
 /** A running service that the primary pane renders as an additional tab. */
 export interface ServiceTabInfo extends ServiceReadyState, ServiceRestartState {
@@ -243,7 +190,7 @@ export interface PaneViewProps {
   focused: boolean;
   fullscreen: boolean;
   searchActive: boolean;
-  searchFocusRequest: number;
+  searchRequest: FindRequest;
   canClose: boolean;
   fontSize: number;
   composerOpen: boolean;
@@ -276,6 +223,8 @@ export interface PaneViewProps {
   newTabPaneId: string | null;
   onNewTabHandled: () => void;
   onAddBrowser: (paneId: string) => void;
+  // Shows a page beside what printed its address. Absent where lpm shows none.
+  onOpenPage?: (url: string, paneId: string) => void;
   onReviewChanges: (paneId: string) => void;
   onAddToolkit: (paneId: string) => void;
   onAddFiles: (paneId: string) => void;
@@ -290,16 +239,16 @@ export interface PaneViewProps {
   onReadPull: (pull: PullTabSeed, paneId: string) => void;
   onResumeSession?: () => void;
   // Opens another of the project's conversations, found by a search across them.
-  onOpenChat?: (session: AgentSessionSummary, query: string) => void;
+  onOpenChat?: (session: AgentSessionSummary, query: string, item?: string) => void;
   // Where a tab's chat and its forks part, from the project's other tabs.
   forkMarksOf?: (tab: TerminalInstance) => ForkMark[];
-  // The project's past conversations, for a chat with nothing in it yet.
-  recentChats?: RecentChats;
+  // The project's past conversations. Where they can't be read, closed tabs still list.
+  recentChats: RecentChats;
   onCloseTerminal: (paneId: string, tabIdx: number) => void;
-  onCloseOtherTerminals: (paneId: string, tabIdx: number) => void;
+  onCloseOtherTerminals: (paneId: string, tabIdx: number, reach?: CloseReach) => void;
   onKeepOpen: (termId: string) => void;
   onRestartTerminal: (terminalId: string) => void;
-  onForkTerminal: (paneId: string, termId: string, at?: string, draft?: string) => void;
+  onForkTerminal: UseTerminalsResult["forkTerminal"];
   // Fork the tab's agent session into a fresh duplicate of the project.
   // Disabled (false) for peer-hosted and SSH-remote projects, whose sessions
   // this Mac can't duplicate.
@@ -381,7 +330,7 @@ function PaneViewImpl(props: PaneViewProps) {
     focused,
     fullscreen,
     searchActive,
-    searchFocusRequest,
+    searchRequest,
     canClose,
     fontSize,
     composerOpen,
@@ -404,6 +353,7 @@ function PaneViewImpl(props: PaneViewProps) {
     newTabPaneId,
     onNewTabHandled,
     onAddBrowser,
+    onOpenPage,
     onReviewChanges,
     onAddToolkit,
     onAddFiles,
@@ -471,6 +421,7 @@ function PaneViewImpl(props: PaneViewProps) {
   const [undoTurns, setUndoTurns] = useState<string | null>(null);
   const switchAccount = useHasClaudeAccounts(projectName) ? onSwitchClaudeAccount : undefined;
   const claudeSwitches = useClaudeSwitches((s) => s.switches);
+  const forks = useTabForks((s) => s.byProject[projectName]);
 
   const hasMultipleServices = services.length > 1;
   const splitOff = canSplitOffTab(pane);
@@ -499,6 +450,13 @@ function PaneViewImpl(props: PaneViewProps) {
     activeUtilityTab === "todos" ||
     activeUtilityTab === "notes" ||
     (activeServiceName === null && activeTerm?.kind === "app");
+  const pages = useMemo(
+    (): PageOpeners => ({
+      inLpm: onOpenPage && ((url) => onOpenPage(url, pane.id)),
+      outside: (url) => void openPageOutside(projectName, url),
+    }),
+    [onOpenPage, pane.id, projectName],
+  );
   // From the menu an action opens its tab; from a toolbar button it toggles,
   // so the button both shows and dismisses the tab.
   const runPaneAction = useCallback(
@@ -602,13 +560,19 @@ function PaneViewImpl(props: PaneViewProps) {
     activeServiceName,
   ]);
   useWheelScrollX(scrollRef);
+  const pinned = pinnedCount(pane.tabs);
+  const pinnedRef = useRef<HTMLDivElement>(null);
+  const heldWidth = useHeldWidth(scrollRef, pinnedRef, [pinned > 0]);
+  const tabsRef = useRef<HTMLDivElement>(null);
+  const folded = useFoldedHeader(tabsRef, scrollRef, pagePanel ? 0 : foldingButtons(paneActions.toolbar));
+  const quiet = canClose && !focused;
 
   // Keep the focused tab on screen. The margin clears the overflow chip and
   // its fade at each edge so the tab isn't left half-hidden under them.
   const scrollTabIntoView = useCallback(
     (tab: HTMLElement | null, behavior: ScrollBehavior = "smooth") => {
       const container = scrollRef.current;
-      if (!container || !tab) return;
+      if (!container || !tab || tab.closest(`[${HELD_TABS_ATTR}]`)) return;
       const containerRect = container.getBoundingClientRect();
       const tabRect = tab.getBoundingClientRect();
       const next = computeScrollIntoViewLeft({
@@ -617,10 +581,11 @@ function PaneViewImpl(props: PaneViewProps) {
         elementLeft: tabRect.left - containerRect.left + container.scrollLeft,
         elementWidth: tabRect.width,
         margin: STRIP_EDGE_ZONE + 12,
+        held: heldWidth,
       });
       if (next !== null) container.scrollTo({ left: next, behavior });
     },
-    [scrollRef],
+    [scrollRef, heldWidth],
   );
 
   const activateTab = (i: number) => {
@@ -634,11 +599,13 @@ function PaneViewImpl(props: PaneViewProps) {
     edges: { left: canScrollLeft, right: canScrollRight },
     services,
     tabs: pane.tabs,
+    paneStatus,
     filesViews,
     tabIcon: (t) => <TabIcon tab={t} />,
     onSelectService: (name) => onFocusService(pane.id, name),
     onSelectTab: activateTab,
     scrollIntoView: scrollTabIntoView,
+    held: heldWidth,
     deps: [pane.tabs, services, activeServiceName],
   });
 
@@ -665,6 +632,78 @@ function PaneViewImpl(props: PaneViewProps) {
     return () => observer.disconnect();
   }, [scrollRef, scrollTabIntoView]);
 
+  const renderTab = (t: TerminalInstance, i: number) => {
+    const isActive = activeServiceName === null && i === terminalIdx;
+    const isDone = paneStatus?.done.has(t.id) ?? false;
+    // Waiting persists across tab clicks, unlike Done and Error: the
+    // dialog is still open, and answering it is what ends the wait.
+    const isWaiting = paneStatus?.waiting.has(t.id) ?? false;
+    const isError = paneStatus?.error.has(t.id) ?? false;
+    // Done/Error render on the active tab as well; retiring them is
+    // the interaction handler's call, not the renderer's.
+    return (
+      <SortableTab key={t.id} id={t.id} paneId={pane.id} index={i}>
+        <HeaderTab
+          quiet={quiet}
+          label={
+            t.kind === "files"
+              ? filesTabLabel(t, filesViews[t.id] === "changes")
+              : terminalStripLabel(t, tabCommands[t.id])
+          }
+          origin={terminalOriginLabel(t)}
+          fork={t.forkOf}
+          forkNumber={forks?.[t.id]}
+          command={tabCommandDetails(t, tabCommands[t.id])}
+          icon={
+            <ReadingTabIcon terminalId={t.id}>
+              <TabIcon tab={t} />
+            </ReadingTabIcon>
+          }
+          active={isActive}
+          stripKey={terminalStripKey(t.id)}
+          pinned={t.pinned}
+          shimmer={
+            (paneStatus?.running.has(t.id) ?? false) ||
+            (!!t.historyKey && t.historyKey in claudeSwitches)
+          }
+          done={isDone}
+          waiting={isWaiting}
+          error={isError}
+          agentStatus={paneAgentStatus(paneStatus, t.id)}
+          account={
+            switchAccount && isClaudeTab(t) ? (
+              <TabClaudeAccountRow projectName={projectName} terminalId={t.id} />
+            ) : isCodexTab(t) ? (
+              <TabCodexAccountRow projectName={projectName} terminalId={t.id} />
+            ) : undefined
+          }
+          popup={t.kind === "app" ? undefined : tabPopup(newTabProject, t.actionName)}
+          color={t.color}
+          trailing={
+            <>
+              <CommandMarkIcon mark={tabCommandMark(t, tabCommands[t.id])} />
+              <SharedTabMark terminalId={t.id} />
+              <SendLaterTabMark historyKey={t.historyKey} />
+              {t.closeWhenDone && <CloseWhenDoneMark />}
+              {t.kind === "commands" && <SkillsUnsavedMark tabId={t.id} />}
+              <ReadingTabProgress terminalId={t.id} />
+              {!isActive && isTerminalTab(t) && <UnsentTabMark terminalId={t.id} />}
+            </>
+          }
+          onClick={(e) => {
+            activateTab(i);
+            scrollTabIntoView(e.currentTarget);
+          }}
+          onClose={() => onCloseTerminal(pane.id, i)}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setTabMenu({ paneId: pane.id, tabIdx: i, x: e.clientX, y: e.clientY });
+          }}
+        />
+      </SortableTab>
+    );
+  };
+
   const windowFullscreen = useIsFullscreen();
   const containerClass = fullscreen
     ? "fixed inset-0 z-50 flex flex-col overflow-hidden bg-[var(--terminal-bg)]"
@@ -690,138 +729,88 @@ function PaneViewImpl(props: PaneViewProps) {
       <div data-pane-header className={headerClass}>
         {/* The tabs are only as wide as they need, so + follows the last one and
             stays at the end once they scroll. */}
-        <div className="flex min-w-0 flex-1 items-center gap-0.5">
+        <div ref={tabsRef} className="flex min-w-0 flex-1 items-center gap-0.5">
         <div className="relative flex min-w-0 items-center">
           <div
             ref={scrollRef}
             className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto"
           >
-          {hasMultipleServices && (
-            <HeaderTab
-              label="All"
-              icon={<Columns2 size={14} />}
-              active={isAllActive}
-              stripKey={ALL_STRIP_KEY}
-              onClick={(e) => {
-                onFocusService(pane.id, ALL_SERVICES);
-                scrollTabIntoView(e.currentTarget);
-              }}
-            />
-          )}
-          {services.map((svc) => {
-            const isActive = activeServiceName === svc.name;
-            return (
+          <TabStrip paneId={pane.id} tabIds={tabIds} sortedIds={tabIds.slice(pinned)}>
+            {pinned > 0 && (
+              <PinnedTabs
+                ref={pinnedRef}
+                paneId={pane.id}
+                tabIds={tabIds.slice(0, pinned)}
+                held={heldWidth > 0}
+                divided={services.length > 0 || pane.tabs.length > pinned}
+              >
+                {pane.tabs.slice(0, pinned).map(renderTab)}
+              </PinnedTabs>
+            )}
+            {hasMultipleServices && (
               <HeaderTab
-                key={`svc:${svc.name}`}
-                label={svc.name}
-                icon={<ZapIcon />}
-                active={isActive}
-                stripKey={serviceStripKey(svc.name)}
-                wideLabel
-                trailing={
-                  <ServiceTabState
-                    service={svc}
-                    projectName={projectName}
-                    paneId={pane.id}
-                    onShowErrors={() => {
-                      onFocusService(pane.id, svc.name);
-                      useServiceLogs.getState().setFilter(svc.sessionKey, "error");
-                    }}
-                    onOpenMenu={(e) => setServiceMenu({ name: svc.name, x: e.clientX, y: e.clientY })}
-                  />
-                }
+                quiet={quiet}
+                label="All"
+                icon={<Columns2 size={14} />}
+                active={isAllActive}
+                stripKey={ALL_STRIP_KEY}
                 onClick={(e) => {
-                  onFocusService(pane.id, svc.name);
+                  onFocusService(pane.id, ALL_SERVICES);
                   scrollTabIntoView(e.currentTarget);
                 }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setServiceMenu({ name: svc.name, x: e.clientX, y: e.clientY });
-                }}
               />
-            );
-          })}
-          {services.length > 0 && pane.tabs.length > 0 && (
-            <div className="mx-1.5 h-3 w-px shrink-0 bg-[var(--terminal-header-border)] opacity-25" />
-          )}
-          <TabStrip paneId={pane.id} tabIds={tabIds}>
-            {pane.tabs.map((t, i) => {
-              const isActive = activeServiceName === null && i === terminalIdx;
-              const isDone = paneStatus?.done.has(t.id) ?? false;
-              // Waiting persists across tab clicks, unlike Done and Error: the
-              // dialog is still open, and answering it is what ends the wait.
-              const isWaiting = paneStatus?.waiting.has(t.id) ?? false;
-              const isError = paneStatus?.error.has(t.id) ?? false;
-              // Done/Error render on the active tab as well; retiring them is
-              // the interaction handler's call, not the renderer's.
+            )}
+            {services.map((svc) => {
+              const isActive = activeServiceName === svc.name;
               return (
-                <SortableTab key={t.id} id={t.id} paneId={pane.id} index={i}>
-                  <HeaderTab
-                    label={
-                      t.kind === "files"
-                        ? filesTabLabel(t, filesViews[t.id] === "changes")
-                        : terminalStripLabel(t, tabCommands[t.id])
-                    }
-                    origin={terminalOriginLabel(t)}
-                    fork={t.forkOf}
-                    command={tabCommandDetails(t, tabCommands[t.id])}
-                    icon={
-                      <ReadingTabIcon terminalId={t.id}>
-                        <TabIcon tab={t} />
-                      </ReadingTabIcon>
-                    }
-                    active={isActive}
-                    stripKey={terminalStripKey(t.id)}
-                    pinned={t.pinned}
-                    shimmer={
-                      (paneStatus?.running.has(t.id) ?? false) ||
-                      (!!t.historyKey && t.historyKey in claudeSwitches)
-                    }
-                    done={isDone}
-                    waiting={isWaiting}
-                    error={isError}
-                    agentStatus={paneAgentStatus(paneStatus, t.id)}
-                    account={
-                      switchAccount && isClaudeTab(t) ? (
-                        <TabClaudeAccountRow projectName={projectName} terminalId={t.id} />
-                      ) : isCodexTab(t) ? (
-                        <TabCodexAccountRow projectName={projectName} terminalId={t.id} />
-                      ) : undefined
-                    }
-                    popup={t.kind === "app" ? undefined : tabPopup(newTabProject, t.actionName)}
-                    color={t.color}
-                    trailing={
-                      <>
-                        <CommandMarkIcon mark={tabCommandMark(t, tabCommands[t.id])} />
-                        <SharedTabMark terminalId={t.id} />
-                        <SendLaterTabMark historyKey={t.historyKey} />
-                        {t.closeWhenDone && <CloseWhenDoneMark />}
-                        {t.kind === "commands" && <SkillsUnsavedMark tabId={t.id} />}
-                        <ReadingTabProgress terminalId={t.id} />
-                      </>
-                    }
-                    onClick={(e) => {
-                      activateTab(i);
-                      scrollTabIntoView(e.currentTarget);
-                    }}
-                    onClose={() => onCloseTerminal(pane.id, i)}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setTabMenu({ paneId: pane.id, tabIdx: i, x: e.clientX, y: e.clientY });
-                    }}
-                  />
-                </SortableTab>
+                <HeaderTab
+                  quiet={quiet}
+                  key={`svc:${svc.name}`}
+                  label={svc.name}
+                  icon={<ZapIcon />}
+                  active={isActive}
+                  stripKey={serviceStripKey(svc.name)}
+                  wideLabel
+                  trailing={
+                    <ServiceTabState
+                      service={svc}
+                      projectName={projectName}
+                      paneId={pane.id}
+                      onShowErrors={() => {
+                        onFocusService(pane.id, svc.name);
+                        useServiceLogs.getState().setFilter(svc.sessionKey, "error");
+                      }}
+                      onOpenMenu={(e) => setServiceMenu({ name: svc.name, x: e.clientX, y: e.clientY })}
+                    />
+                  }
+                  onClick={(e) => {
+                    onFocusService(pane.id, svc.name);
+                    scrollTabIntoView(e.currentTarget);
+                  }}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    setServiceMenu({ name: svc.name, x: e.clientX, y: e.clientY });
+                  }}
+                />
               );
             })}
+            {services.length > 0 && pane.tabs.length > pinned && <StripDivider />}
+            {pane.tabs.slice(pinned).map((t, k) => renderTab(t, pinned + k))}
           </TabStrip>
           </div>
           <ScrollFadeEdges
             canScrollLeft={canScrollLeft}
             canScrollRight={canScrollRight}
             from="from-[var(--terminal-header)]"
+            leftInset={heldWidth}
           />
           {stripOverflow.left.length > 0 && (
-            <TabOverflowChip side="left" entries={stripOverflow.left} onSelect={stripOverflow.select} />
+            <TabOverflowChip
+              side="left"
+              entries={stripOverflow.left}
+              inset={heldWidth}
+              onSelect={stripOverflow.select}
+            />
           )}
           {stripOverflow.right.length > 0 && (
             <TabOverflowChip side="right" entries={stripOverflow.right} onSelect={stripOverflow.select} />
@@ -834,6 +823,7 @@ function PaneViewImpl(props: PaneViewProps) {
           onOpenAgent={(launch) => onLaunchAgent(pane.id, launch)}
           onRunAction={(action, opts) => onRunAction(pane.id, action, opts)}
           onResumeSession={onResumeSession}
+          recent={recentChats}
           openRequested={newTabPaneId === pane.id}
           onOpenRequestHandled={onNewTabHandled}
         />
@@ -842,56 +832,20 @@ function PaneViewImpl(props: PaneViewProps) {
           {!pagePanel && (
             <>
               {composerSession && <ConversationViewToggle />}
-              {paneActions.menu.length > 0 && (
-                <PaneMenuButton
-                  actions={paneActions.menu}
-                  badges={{ pulls: <CountBadge count={pullsToReview} label="waiting for your review" /> }}
-                  isDefault={paneActions.isDefault}
-                  onRun={(id) => runPaneAction(id, false)}
-                  onMove={(id) => paneActions.move(id, true)}
-                  onReset={paneActions.reset}
-                />
-              )}
-              <Tooltip
-                content={
-                  <>
-                    Split right <span className="ml-1 opacity-70">{chordLabel({ key: "d", meta: true })}</span>
-                  </>
-                }
-                side="bottom"
-                align="end"
-              >
-                <IconBtn onClick={() => onSplit(pane.id, "row")} ariaLabel="Split right">
-                  <SplitRightIcon />
-                </IconBtn>
-              </Tooltip>
-              <Tooltip
-                content={
-                  <>
-                    Split down <span className="ml-1 opacity-70">{chordLabel({ key: "d", meta: true, shift: true })}</span>
-                  </>
-                }
-                side="bottom"
-                align="end"
-              >
-                <IconBtn onClick={() => onSplit(pane.id, "col")} ariaLabel="Split down">
-                  <SplitDownIcon />
-                </IconBtn>
-              </Tooltip>
-              <PaneLayoutsButton
-                projectName={projectName}
-                actions={newTabProject.actions}
-                services={layouts.services}
-                capture={layouts.capture}
-                onOpen={layouts.open}
-              />
-              <PaneToolbar
-                actions={paneActions.toolbar}
+              <PaneHeaderActions
+                folded={folded}
+                actions={paneActions}
                 activeTab={activeUtilityTab}
-                isDefault={paneActions.isDefault}
-                onRun={(id) => runPaneAction(id, true)}
-                onMove={(id) => paneActions.move(id, false)}
-                onReset={paneActions.reset}
+                pullsToReview={pullsToReview}
+                onRun={runPaneAction}
+                onSplit={(direction) => onSplit(pane.id, direction)}
+                layouts={{
+                  projectName,
+                  actions: newTabProject.actions,
+                  services: layouts.services,
+                  capture: layouts.capture,
+                  onOpen: layouts.open,
+                }}
               />
               <Tooltip
                 content={fullscreen ? "Exit fullscreen" : "Fullscreen"}
@@ -939,7 +893,7 @@ function PaneViewImpl(props: PaneViewProps) {
             onFilterChange={(query) => onFilterInPane(pane.id, query)}
             onToggleFilterMode={onToggleFilterMode}
             onClose={onCloseSearch}
-            focusRequest={searchFocusRequest}
+            request={searchRequest}
           />
         )}
         {services.map((svc) => {
@@ -967,6 +921,7 @@ function PaneViewImpl(props: PaneViewProps) {
                 fontSize={fontSize}
                 themeOverride={themeOverride}
                 cwd={svc.cwd}
+                pages={pages}
                 sshRoot={sshRoot}
                 label={svc.name}
                 labelLead={
@@ -1149,6 +1104,7 @@ function PaneViewImpl(props: PaneViewProps) {
                     fontSize={fontSize}
                     themeOverride={themeOverride}
                     cwd={interactiveCwd}
+                    pages={pages}
                     sshRoot={sshRoot}
                     paneRef={(el) => onRegisterTerminalHandle(t.id, el)}
                   />
@@ -1177,7 +1133,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       projectLabel={projectLabel}
                       onOpenChat={onOpenChat}
                       forks={forkMarksOf?.(t)}
-                      recent={recentChats}
+                      recent={agentSessionsReadable ? recentChats : undefined}
                     />
                   )}
                   {t.historyKey && <ClaudeSwitchOverlay tabKey={t.historyKey} />}
@@ -1250,7 +1206,7 @@ function PaneViewImpl(props: PaneViewProps) {
             actionName={composerTab.actionName}
             fontSize={fontSize}
             canFork={composerForkable}
-            onFork={() => onForkTerminal(pane.id, composerTab.id)}
+            onFork={(prompt) => onForkTerminal(pane.id, composerTab.id, undefined, undefined, prompt)}
             canForkCopy={composerForkable && canForkIntoCopy}
             onForkCopy={() =>
               onForkTerminalIntoCopy(pane.id, composerTab.id, terminalDisplayLabel(composerTab))
@@ -1274,7 +1230,6 @@ function PaneViewImpl(props: PaneViewProps) {
         const targetPane = pane.id === tabMenu.paneId ? pane : null;
         const tab = targetPane?.tabs[tabMenu.tabIdx];
         if (!tab) return null;
-        const canCloseOthers = otherClosableTabs(targetPane.tabs, tab.id).length > 0;
         const forkable = isTerminalTab(tab) && canForkSession(tab.resumeCmd);
         const seenKeys = paneStatus?.seen.get(tab.id);
         const unreadAgent = !seenKeys && isTerminalTab(tab) ? unreadAgentOf(tab, paneStatus) : null;
@@ -1313,7 +1268,8 @@ function PaneViewImpl(props: PaneViewProps) {
             miniViewKept={isMiniViewKept(tab.id)}
             canFork={forkable}
             canForkCopy={forkable && canForkIntoCopy}
-            canCloseOthers={canCloseOthers}
+            others={otherClosableTabs(targetPane.tabs, tab.id).length}
+            toTheRight={otherClosableTabs(targetPane.tabs, tab.id, "right").length}
             onRename={() => setRenamingTabIdx(tabMenu.tabIdx)}
             canRestoreSessionTitle={
               isTerminalTab(tab) &&
@@ -1404,7 +1360,7 @@ function PaneViewImpl(props: PaneViewProps) {
             }
             onKeepOpen={tab.closeWhenDone && (() => onKeepOpen(tab.id))}
             onCloseTab={() => onCloseTerminal(tabMenu.paneId, tabMenu.tabIdx)}
-            onCloseOthers={() => onCloseOtherTerminals(tabMenu.paneId, tabMenu.tabIdx)}
+            onCloseAround={(reach) => onCloseOtherTerminals(tabMenu.paneId, tabMenu.tabIdx, reach)}
             onClose={() => setTabMenu(null)}
           />
         );
@@ -1436,7 +1392,7 @@ function PaneViewImpl(props: PaneViewProps) {
         }
         initialValue={
           renamingTabIdx !== null && pane.tabs[renamingTabIdx]
-            ? terminalDisplayLabel(pane.tabs[renamingTabIdx])
+            ? tabNameToEdit(pane.tabs[renamingTabIdx])
             : ""
         }
         initialEmoji={

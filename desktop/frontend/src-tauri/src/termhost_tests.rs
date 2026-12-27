@@ -17,6 +17,7 @@ fn meta(project: &str) -> Meta {
         remote: false,
         claude_account: None,
         codex_account: None,
+        quick: false,
     }
 }
 

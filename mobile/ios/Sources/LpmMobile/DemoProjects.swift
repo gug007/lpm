@@ -31,7 +31,7 @@ extension DemoServer {
         registerAgentArchiveHandlers()
         registerLifecycleHandlers()
         registerServiceHandlers()
-        registerStopRestarting()
+        registerServiceRestarts()
         registerServiceLogHandlers()
         registerProjectMutationHandlers()
         registerCreationHandlers()
@@ -712,11 +712,14 @@ extension DemoServer {
     }
 
     /// Set a project's agent-status entries and push a `status-changed`. Called by
-    /// the terminal engine at Claude-script milestones.
-    func demoSetAgentStatus(project: String, entries: [[String: Any]]) {
+    /// the terminal engine at Claude-script milestones. With `keepingOthers`, the
+    /// project's other agents keep theirs.
+    func demoSetAgentStatus(project: String, entries: [[String: Any]], keepingOthers: Bool = false) {
         guard let idx = world.projectIndex(project) else { return }
         let nowMs = Int(Date().timeIntervalSince1970 * 1000)
-        world.projects[idx].status = entries.map { e in
+        let panes = entries.map { $0["paneID"] as? String ?? "" }
+        let others = keepingOthers ? world.projects[idx].status.filter { !panes.contains($0.paneID) } : []
+        world.projects[idx].status = others + entries.map { e in
             DemoWorld.Status(key: e["key"] as? String ?? "",
                              value: e["value"] as? String ?? "",
                              priority: e["priority"] as? Int ?? 0,

@@ -40,8 +40,11 @@ import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
 import cx.lpm.mobile.core.designsystem.component.listSeparator
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.TabShare
+import cx.lpm.mobile.core.model.name
+import cx.lpm.mobile.core.model.reading
 import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.EmojiLabel
+import cx.lpm.mobile.core.ui.ForkNumber
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
 import cx.lpm.mobile.feature.projects.share.SharedTabMark
@@ -103,7 +106,7 @@ fun TabRow(
             }
         },
         agent?.stateLabel,
-        agent?.pause?.shellsLabel ?: agent?.elapsed(System.currentTimeMillis()),
+        agent?.reading(System.currentTimeMillis()),
         stringResource(ProjectsR.string.tab_closes_when_done)
             .takeIf { agent != null && term.closesWhenDone }
     ).joinToString(", ")
@@ -152,16 +155,23 @@ fun TabRow(
             ) {
                 EmojiLabel(
                     emoji = term.emoji,
-                    label = term.label,
+                    label = term.name,
                     fontSize = LpmTheme.typography.body.fontSize,
                     modifier = Modifier.weight(1f, fill = false)
-                ) {
-                    AgentToneText(
-                        text = it,
-                        state = agent?.state,
-                        style = LpmTheme.typography.body,
-                        paused = agent?.pause != null
-                    )
+                ) { name ->
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        term.fork?.let { ForkNumber(it, agent) }
+                        AgentToneText(
+                            text = name,
+                            state = agent?.state,
+                            style = LpmTheme.typography.body,
+                            paused = agent?.pause != null,
+                            limited = agent?.limit != null
+                        )
+                    }
                 }
                 if (agent != null && agent.shared.isNotEmpty()) {
                     Text(

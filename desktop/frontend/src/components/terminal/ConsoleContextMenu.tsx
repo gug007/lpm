@@ -1,7 +1,9 @@
 import type { Terminal } from "@xterm/xterm";
 import type { SerializeAddon } from "@xterm/addon-serialize";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
+import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
+import { OutputLinkItems, type OutputLinkItemsProps } from "./OutputLinkItems";
 import { copyTerminalSelection } from "./copySelection";
 import { copyConsole, saveConsole, type ConsoleFilter } from "./consoleActions";
 import { chordLabel } from "../../keys";
@@ -23,6 +25,8 @@ interface ConsoleContextMenuProps {
   // Puts the selection in the terminal's input as a quote; absent where the
   // terminal has no input.
   onQuote?: (term: Terminal) => void;
+  // The link the menu was opened on.
+  link?: Omit<OutputLinkItemsProps, "onClose"> | null;
   onClose: () => void;
 }
 
@@ -38,6 +42,7 @@ export function ConsoleContextMenu({
   onClear,
   onPaste,
   onQuote,
+  link,
   onClose,
 }: ConsoleContextMenuProps) {
   const hasSelection = term.hasSelection();
@@ -47,6 +52,12 @@ export function ConsoleContextMenu({
   };
   return (
     <ContextMenuShell x={x} y={y} onClose={onClose}>
+      {link && (
+        <>
+          <OutputLinkItems {...link} onClose={onClose} />
+          <ContextMenuSeparator />
+        </>
+      )}
       <ContextMenuItem
         label="Copy"
         shortcut={chordLabel({ key: "c", meta: true })}

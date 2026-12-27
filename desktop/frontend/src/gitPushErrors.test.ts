@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../bridge/commands", () => ({ PullBranch: mocks.pull, GitPush: mocks.push }));
+vi.mock("./pullConflict", () => ({ openConflicts: vi.fn(), undoPullAction: vi.fn() }));
 vi.mock("./pushNextSteps", () => ({ announcePush: mocks.announce }));
 vi.mock("./notifications/toast", () => ({ toast: mocks.toast }));
 

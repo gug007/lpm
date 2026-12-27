@@ -27,6 +27,8 @@ import cx.lpm.mobile.core.model.WorkState
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.model.builtInWorkStatuses
 import cx.lpm.mobile.feature.projects.project
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -373,5 +375,30 @@ class ProjectMenuItemsTest {
         compose.onNodeWithText("Waiting on…").performTextInput("API keys")
         compose.onNodeWithText("Save").performClick()
         assertEquals(WorkStatusInput(WorkState.Blocked, note = "API keys"), saved)
+    }
+
+    @Test
+    fun onceEverythingEndedItOffersToRestart() {
+        val ended = Project.parse(
+            Json.parseToJsonElement(
+                """{"name":"shop","running":true,"services":[{"name":"web","exited":true}]}"""
+            ) as JsonObject
+        )
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = ended,
+                            actions = ProjectMenuActions(restart = { events += "restart" })
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Stop").assertExists()
+        compose.onNodeWithText("Restart").performClick()
+        assertEquals(listOf("restart"), events)
     }
 }

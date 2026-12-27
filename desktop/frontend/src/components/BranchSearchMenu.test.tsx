@@ -38,7 +38,7 @@ afterEach(() => {
   mocks.open.mockReset();
 });
 
-function render() {
+function render(busyAgents: string[] = []) {
   const props = {
     onCheckout: vi.fn(),
     onCreate: vi.fn(),
@@ -57,6 +57,7 @@ function render() {
         uncommitted={0}
         busy={false}
         pruning={false}
+        busyAgents={busyAgents}
         {...props}
       />,
     ),
@@ -83,6 +84,30 @@ const captions = () =>
   [...container.querySelectorAll("span")].map((s) => s.textContent).filter((t) => t === "Local" || t === "Remote");
 
 describe("BranchSearchMenu", () => {
+  it("names the agents working on the files a switch would change", () => {
+    render(["Claude"]);
+    expect(container.textContent).toContain("Claude is working here. Switching changes its files.");
+    render(["Claude", "Codex"]);
+    expect(container.textContent).toContain("Claude and Codex are working here. Switching changes their files.");
+    render();
+    expect(container.textContent).not.toContain("working here");
+  });
+
+  it("keeps a pull request's number in view, apart from the buttons a hover brings", () => {
+    mocks.web = indexBranchWeb(
+      { kind: "github", repoUrl: "https://github.com/acme/web", local: [{ name: "feat-login", remoteName: "feat-login", gone: false }] },
+      [{ branch: "feat-login", number: 7, url: "https://github.com/acme/web/pull/7", state: "MERGED", isDraft: false, title: "Login", others: [] }],
+    );
+    render();
+    const row = container.querySelector('[data-branch-index="1"]')!;
+    const number = [...row.querySelectorAll("button")].find((b) => b.textContent === "#7")!;
+    const hidden = row.querySelector('[class*="opacity-0"]')!;
+    expect(hidden.contains(number)).toBe(false);
+    expect(hidden.compareDocumentPosition(number) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    act(() => number.click());
+    expect(mocks.open).toHaveBeenLastCalledWith("https://github.com/acme/web/pull/7");
+  });
+
   it("groups branches under Local and Remote", () => {
     render();
     expect(captions()).toEqual(["Local", "Remote"]);

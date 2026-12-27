@@ -10,6 +10,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
+import cx.lpm.mobile.core.model.HistorySearch
 import cx.lpm.mobile.feature.terminal.R
 
 /**
@@ -35,16 +36,23 @@ internal fun HistoryNoMatches(
         verticalArrangement = Arrangement.spacedBy(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val here = inProject && elsewhere?.count != 0
         EmptyMessage(
             title = stringResource(R.string.history_no_matches),
-            message = stringResource(
-                if (inProject && elsewhere?.count != 0) {
-                    R.string.history_no_matches_here
-                } else {
-                    R.string.history_no_matches_anywhere
-                },
-                search
-            ),
+            message = if (HistorySearch.terms(search).size > 1) {
+                stringResource(
+                    if (here) R.string.history_no_words_here else R.string.history_no_words_anywhere
+                )
+            } else {
+                stringResource(
+                    if (here) {
+                        R.string.history_no_matches_here
+                    } else {
+                        R.string.history_no_matches_anywhere
+                    },
+                    search
+                )
+            },
             icon = DesignR.drawable.ic_search
         )
         if (inProject && elsewhere != null && elsewhere.count > 0) {

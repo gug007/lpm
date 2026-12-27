@@ -111,6 +111,7 @@ internal fun ConversationRoute(
     val footer = footerModel.footer.collectAsStateWithLifecycle()
     val limitState by limitModel.state.collectAsStateWithLifecycle()
     val limitMove by rememberUpdatedState(limitState.move)
+    val limitStop by rememberUpdatedState(limitState.stop)
     val waiting = state.agent?.takeIf { it.state == AgentState.NeedsYou }
     if (waiting != null) {
         LaunchedEffect(waiting.id, waiting.since) { viewModel.followDialog(waiting.id) }
@@ -130,6 +131,7 @@ internal fun ConversationRoute(
     val undoModel = undoTurnViewModel(target)
     val undoChecking = undoModel.checking.collectAsStateWithLifecycle()
     val canUndo = undoModel.canUndoTurn()
+    val canUndoFile = canUndo && undoModel.canUndoFile()
     val rewind = rememberConversationRewind(viewModel, undoModel::withLpmFiles, onCompose)
     val items by rememberUpdatedState(state.items)
     val rows by rememberUpdatedState(state.rows)
@@ -137,6 +139,9 @@ internal fun ConversationRoute(
     // A reply a quote is from, to bring into view.
     var reveal by remember { mutableStateOf<ConversationReveal?>(null) }
     val canRewind = rewindable && !state.paced && viewModel.canRewind()
+    val takingBack = viewModel.takingBack.collectAsStateWithLifecycle()
+    val askedStep by viewModel.asked.collectAsStateWithLifecycle()
+    val canTakeBack = rewindable && viewModel.canTakeBack()
     val agentsShown by viewModel.agentsShown.collectAsStateWithLifecycle()
     val askedCommand by viewModel.askedCommand.collectAsStateWithLifecycle()
     val showsAgents = provider != "codex" && viewModel.showsAgents
@@ -176,6 +181,8 @@ internal fun ConversationRoute(
         agent,
         canRewind,
         canUndo,
+        canUndoFile,
+        canTakeBack,
         links,
         showsImages,
         onOpenPath,
@@ -204,6 +211,7 @@ internal fun ConversationRoute(
             onLoadEarlier = viewModel::loadEarlier,
             onLoadDetail = viewModel::loadDetail,
             detail = { viewModel.detail(details, held, it) },
+            onLoadWhole = viewModel::loadWhole,
             onOpenPath = onOpenPath,
             onReview = onReview,
             projectPath = projectPath,
@@ -232,6 +240,7 @@ internal fun ConversationRoute(
             },
             onUndoTurn = if (canUndo) undoModel::undo else null,
             undoChecking = { undoChecking.value },
+            onUndoFile = if (canUndoFile) undoModel::undoFile else null,
             onFork = onFork,
             onForkCopy = onForkCopy,
             onAskAside = onAskAside,
@@ -259,6 +268,9 @@ internal fun ConversationRoute(
             onContextCard = meterModel::loadLimits,
             limitMove = { limitMove },
             onMoveAccount = limitModel::move,
+            limitStop = { limitStop },
+            onContinueAtReset = limitModel::continueAtReset,
+            onCancelContinue = limitModel::cancelContinue,
             heldUp = { heldUp },
             onLimitCard = limitModel::readAccounts,
             accountChoices = slots.tabAccountChoices?.let { choices ->
@@ -271,6 +283,15 @@ internal fun ConversationRoute(
                 if (rows.any { it.holds(id) }) reveal = ConversationReveal(id)
             },
             onDismissSending = viewModel::dismissSending,
+            onTakeBack = if (canTakeBack) {
+                { prompt -> viewModel.takeBack(prompt, onCompose) }
+            } else {
+                null
+            },
+            takingBack = { takingBack.value },
+            ask = { ask },
+            onAsked = viewModel::noteAsked,
+            onAskGone = viewModel::forgetAsked,
             onOpenAgent = if (showsAgents) openAgent else null,
             onMarkRead = viewModel::markRead,
             onOpenTab = onOpenTerminal?.let { open ->
@@ -295,7 +316,10 @@ internal fun ConversationRoute(
     Column(modifier) {
         Box(Modifier.weight(1f)) {
             ConversationVideosHost(target, state, actions, slots) {
-                CompositionLocalProvider(LocalListedAgents provides listed) {
+                CompositionLocalProvider(
+                    LocalListedAgents provides listed,
+                    LocalAskedStep provides askedStep
+                ) {
                     ConversationScreen(
                         state = state,
                         background = background,

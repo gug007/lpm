@@ -15,6 +15,7 @@ import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { todoSentIn } from "../todoTab";
 import { announceMissed, announceSent } from "./announce";
 import { enableCloseout } from "./closeout";
+import { projectRootOf, readFreshChanges } from "./freshChanges";
 import { inSendOrder, isQueued, queuedIn } from "./queue";
 import { afterReadiness, foregroundKind, readiness } from "./readiness";
 import { watchQueuedTodos } from "./queuedTodos";
@@ -151,7 +152,7 @@ export function startSendLaterRunner(): () => void {
     try {
       const foreground = foregroundKind(await TerminalForegroundCommand(target.id).catch(() => ""));
       const due = current(item.id);
-      if (!due || due.state !== "due") return;
+      if (!due || due.state !== "due" || due.editing) return;
       if (isWhenDone(due)) noteProblems(due);
       if (due.after && !due.force) {
         const watched = watchedOf(due);
@@ -192,13 +193,14 @@ export function startSendLaterRunner(): () => void {
         held.set(due.id, { until: verdict.retryAt ?? Infinity, agentState: agentsKey(due, target) });
         return;
       }
-      const payload = await buildTerminalPayload(target.id, due.text, due.images).catch(() => null);
+      const text = await readFreshChanges(due.text, projectRootOf(due.projectName));
+      const payload = await buildTerminalPayload(target.id, text, due.images).catch(() => null);
       if (payload === null) {
         refused(due.id, "upload");
         return;
       }
       const still = current(item.id);
-      if (!still || still.state !== "due") return;
+      if (!still || still.state !== "due" || still.editing) return;
       if (!sendToTerminal(still.projectName, target.id, payload)) {
         refused(still.id);
         return;
@@ -210,7 +212,7 @@ export function startSendLaterRunner(): () => void {
       setHold(still.id, null);
       sentLog.sent(still.projectName, still.historyKey, Date.now(), agent?.state);
       recordMessage({
-        text: still.text,
+        text,
         projectName: still.projectName,
         terminalId: still.historyKey,
         terminalLabel: target.label || still.terminalLabel,
@@ -241,7 +243,7 @@ export function startSendLaterRunner(): () => void {
     for (const item of items) if (item.state === "due" && isWhenDone(item)) noteProblems(item);
     let soonest = reconcile(items, now);
     for (const item of inSendOrder(items)) {
-      if (item.state !== "due" || sent.has(item.id) || inFlight.has(item.id)) continue;
+      if (item.state !== "due" || item.editing || sent.has(item.id) || inFlight.has(item.id)) continue;
       if (busyTerminals.has(item.historyKey)) continue;
       const retry = retryAfter.get(item.id);
       if (retry !== undefined && retry > now) {

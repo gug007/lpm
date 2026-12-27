@@ -1,17 +1,21 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -21,6 +25,7 @@ import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.firstSentence
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.feature.terminal.R
 import java.text.NumberFormat
@@ -28,8 +33,9 @@ import kotlin.math.roundToLong
 
 /**
  * One subagent among those sent off together: what it was asked, its kind, and while it
- * works the step it's on, once it's back how many it took, with its time at the end, as
- * of [now]. It opens to what it was asked and what it found.
+ * works the step it's on, once it's back how many it took and the first thing it found
+ * under that, with its time at the end, as of [now]. It opens to what it was asked and all
+ * it found.
  */
 @Composable
 internal fun ConversationAgentRow(
@@ -58,11 +64,21 @@ internal fun ConversationAgentRow(
     }
     val time = agentTime(agent, tone, now)
     val lines = stepLineLimit()
+    val found = remember(run.report, tone) {
+        if (tone == MarkTone.Running) "" else firstSentence(run.report)
+    }
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
     StepBox(nested = false, failed = tool.state == ConversationTool.State.Failed, modifier) {
         StepLine(
             expanded = expanded,
-            spoken = listOfNotNull(subject, kind, doing, failedNote, time).joinToString(", "),
+            spoken = listOfNotNull(
+                subject,
+                kind,
+                doing,
+                failedNote,
+                time,
+                found.takeIf { it.isNotEmpty() && !expanded }
+            ).joinToString(", "),
             onClick = { expanded = !expanded },
             onLongClick = null,
             tone = tone,
@@ -120,6 +136,19 @@ internal fun ConversationAgentRow(
                 )
             }
         }
+        if (!expanded && found.isNotEmpty()) {
+            Text(
+                text = found,
+                modifier = Modifier
+                    .padding(start = 19.dp)
+                    .clearAndSetSemantics {}
+                    .clickable(interactionSource = null, indication = null) { expanded = true },
+                style = LpmTheme.typography.footnote,
+                color = colors.secondaryLabel,
+                maxLines = lines,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         if (expanded) {
             actions.onOpenAgent?.takeIf { run.hasChat }?.let { open ->
                 LinkButton(
@@ -134,7 +163,8 @@ internal fun ConversationAgentRow(
                 actions.detail(item),
                 tool.path,
                 actions.onOpenPath,
-                report = run.report
+                report = run.report,
+                rest = actions.rememberRest(item)
             )
         }
     }
@@ -148,7 +178,7 @@ internal fun agentTime(agent: ConversationRow.Agent, tone: MarkTone, now: Long):
         MarkTone.Running -> since?.let { formatDuration(maxOf(0L, (now - it) / 1000)) }
             ?: stringResource(tone.word)
 
-        MarkTone.Stopped -> stringResource(tone.word)
+        MarkTone.Stopped, MarkTone.Waiting -> stringResource(tone.word)
 
         MarkTone.Done, MarkTone.Failed, MarkTone.Retried ->
             agent.run.took?.let { formatDuration(it.roundToLong()) }

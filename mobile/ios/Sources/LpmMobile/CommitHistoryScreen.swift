@@ -8,45 +8,39 @@ struct CommitHistoryScreen: View {
     let project: Project
     // Asked once per visit: coming back from a commit keeps the older pages.
     @State private var asked = false
+    @State private var query = ""
 
     private var log: GitHistoryStore.Log { model.gitHistory.log(project.name) }
     private var branch: String { model.git.snapshots[project.name]?.branch ?? "" }
+    private var search: GitHistorySearch? { query.isEmpty ? nil : model.gitHistory.searches[project.name] }
     private var running: Bool { model.gitHistory.checks(project.name).values.contains(.pending) }
 
     /// While a commit's checks run, as the desktop's History asks.
     private static let checksPollSeconds: UInt64 = 20
 
+    /// How long typing rests before the Mac is asked.
+    private static let searchPauseMs: UInt64 = 250
+
     var body: some View {
         let log = log
-        let boundary = log.commits.remoteBoundary
         let checks = model.gitHistory.checks(project.name)
         List {
-            if log.commits.isEmpty {
-                emptyState(log)
-            }
-            ForEach(Array(log.commits.enumerated()), id: \.element.id) { index, commit in
-                if index == boundary {
-                    PushedDivider()
-                }
-                NavigationLink {
-                    CommitDetailScreen(project: project.name, commit: commit)
-                } label: {
-                    HistoryCommitRow(commit: commit, ci: checks[commit.hash])
-                }
-            }
-            if log.hasMore {
-                Button {
-                    model.gitHistory.loadMore(project.name)
-                } label: {
-                    Text(log.loading ? "Loading…" : "Load older commits")
-                        .font(.subheadline)
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(log.loading)
+            if let search {
+                CommitSearchResults(project: project.name, search: search, checks: checks)
+            } else {
+                commits(log, checks)
             }
         }
         .listStyle(.plain)
         .onPlainGround()
+        .modifier(OptionalSearchField(shown: model.gitHistory.canSearch, query: $query, prompt: "Search commits"))
+        .task(id: query) {
+            if !query.isEmpty {
+                try? await Task.sleep(nanoseconds: Self.searchPauseMs * 1_000_000)
+                guard !Task.isCancelled else { return }
+            }
+            model.gitHistory.search(project.name, query)
+        }
         .refreshable { await model.gitHistory.refresh(project.name) }
         .navigationTitle("History")
         .navigationBarTitleDisplayMode(.inline)
@@ -64,6 +58,34 @@ struct CommitHistoryScreen: View {
                 guard !Task.isCancelled else { return }
                 model.gitHistory.loadCommitChecks(project.name)
             }
+        }
+    }
+
+    @ViewBuilder
+    private func commits(_ log: GitHistoryStore.Log, _ checks: [String: CiCheck.State]) -> some View {
+        let boundary = log.commits.remoteBoundary
+        if log.commits.isEmpty {
+            emptyState(log)
+        }
+        ForEach(Array(log.commits.enumerated()), id: \.element.id) { index, commit in
+            if index == boundary {
+                PushedDivider()
+            }
+            NavigationLink {
+                CommitDetailScreen(project: project.name, commit: commit)
+            } label: {
+                HistoryCommitRow(commit: commit, ci: checks[commit.hash])
+            }
+        }
+        if log.hasMore {
+            Button {
+                model.gitHistory.loadMore(project.name)
+            } label: {
+                Text(log.loading ? "Loading…" : "Load older commits")
+                    .font(.subheadline)
+                    .frame(maxWidth: .infinity)
+            }
+            .disabled(log.loading)
         }
     }
 

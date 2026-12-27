@@ -6,7 +6,7 @@ export interface NameRules {
   windows: boolean;
 }
 
-const HOST_RULES: NameRules = { caseSensitive: isLinux, windows: isWindows };
+export const HOST_RULES: NameRules = { caseSensitive: isLinux, windows: isWindows };
 const WINDOWS_DEVICE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i;
 
 // Why `name` can't name an entry in a folder holding `siblings`, or null when

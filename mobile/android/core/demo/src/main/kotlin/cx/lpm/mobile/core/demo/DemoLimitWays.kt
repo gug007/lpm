@@ -1,5 +1,9 @@
 package cx.lpm.mobile.core.demo
 
+import java.time.Instant
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
 /*
  * The limit bar's ways on without another account (iOS `DemoLimitWays`): Switch to another
  * model, and Continue at the reset with its Cancel (`queuedRemove`), as a Mac takes them.
@@ -56,6 +60,10 @@ internal fun DemoWorld.seedModelStop(nowMs: Long) {
     val prompt = "Add dark theme tokens to the palette"
     val said = "The neutral scale has its dark values. The accents come next."
     val stoppedAt = nowMs - 24 * minute
+    val resetsAt = nowMs / 1000 + 86 * 3600
+    val resets = Instant.ofEpochSecond(resetsAt).atZone(clock.zone)
+    val says = DateTimeFormatter.ofPattern("MMM d, h:mm", Locale.US).format(resets) +
+        if (resets.hour < 12) "am" else "pm"
     terminals.getOrPut("design-system") { mutableListOf() } += DemoWorld.Terminal(
         id = id,
         label = "Dark theme tokens",
@@ -71,7 +79,7 @@ internal fun DemoWorld.seedModelStop(nowMs: Long) {
             "account" to "work",
             "accountLabel" to "Work",
             "model" to "Opus",
-            "resetsAt" to nowMs / 1000 + 86 * 3600,
+            "resetsAt" to resetsAt,
             "switchTo" to mapOf("model" to "sonnet", "label" to "Sonnet")
         )
     )
@@ -87,7 +95,7 @@ internal fun DemoWorld.seedModelStop(nowMs: Long) {
             "id" to "$id/2",
             "kind" to "notice",
             "notice" to "error",
-            "text" to "You've hit your weekly Opus limit",
+            "text" to "You've hit your weekly Opus limit · resets $says",
             "at" to stoppedAt
         )
     )

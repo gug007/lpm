@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCloneRuns } from "../clone/cloneRuns";
 import { toast } from "../notifications/toast";
 import {
   DndContext,
@@ -23,6 +24,7 @@ import { useTabShares } from "../store/tabShares";
 import { pickCodexAccount } from "../store/codexAccountPick";
 import { useTerminalTitles } from "../store/terminalTitles";
 import { useAgentsByProject } from "../hooks/useAgentsByProject";
+import { useAtPlanLimit } from "../hooks/useAtPlanLimit";
 import { useClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import { EventsOn } from "../../bridge/runtime";
 import { GetVersion, SetClipboardText } from "../../bridge/commands";
@@ -42,6 +44,7 @@ import { SidebarAgentChevron } from "./SidebarAgentChevron";
 import { ChevronRightIcon } from "./icons";
 import { SidebarDeckRun } from "./SidebarDeckRun";
 import { SidebarDeckPullRow } from "./SidebarDeckPullRow";
+import { SidebarCloneRows } from "./SidebarCloneRows";
 import { SidebarDuplicateSkeletonRow } from "./SidebarDuplicateSkeletonRow";
 import {
   COPY_NAME_CLASS,
@@ -203,7 +206,8 @@ import { useMacUpdateWatch } from "../peer/useMacUpdateWatch";
 import { SidebarSendLaterMark } from "./SidebarSendLaterMark";
 import { SidebarPinned } from "./SidebarPinned";
 import { reorderPinned, togglePinned, togglePinnedWithUndo, usePinnedProjects } from "../hooks/usePinnedProjects";
-import { askArchiveProject } from "../store/projectArchive";
+import { partitionRemoval, removalVerb } from "../removalGroups";
+import { askArchiveProjects } from "../store/projectArchive";
 import { openReleasePage, UPDATES_INSTALL_IN_APP } from "../releasePage";
 import { checkForUpdate, noteUpdateCheck, useUpdateCheck } from "../store/updateCheck";
 
@@ -316,6 +320,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const checkedUpdate = useUpdateCheck((s) => s.info);
   const updateInfo = checkedUpdate?.updateAvail ? checkedUpdate : null;
   const update = useUpdateInstall();
+  const cloning = useCloneRuns((s) => s.runs.length > 0);
   const [contextMenu, setContextMenu] = useState<{ name: string; x: number; y: number } | null>(null);
   const [groupMenu, setGroupMenu] = useState<{ id: string; x: number; y: number } | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
@@ -510,14 +515,18 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const allByName = useMemo(() => new Map(projects.map((p) => [p.name, p])), [projects]);
   const pinned = usePinnedProjects(allByName);
   const pinnedNames = useMemo(() => new Set(pinned.map((p) => p.name)), [pinned]);
+  const atPlanLimit = useAtPlanLimit();
   // A pinned project stays on screen above the list, so its agents can't get lost
   // when its place in the list scrolls away.
   const unpinnedEdgeAgents = (projects: ProjectInfo[]) =>
-    edgeAgentsOf(projects.filter((p) => !pinnedNames.has(p.name)));
+    edgeAgentsOf(
+      projects.filter((p) => !pinnedNames.has(p.name)),
+      atPlanLimit,
+    );
 
   const agentsByProject = useAgentsByProject(projects);
   useArchiveAgentShortcut(agentsByProject, selected);
-  const asks = useSidebarAsks(
+  const { asks, problems } = useSidebarAsks(
     projects,
     agentsByProject,
     pinnedNames,
@@ -748,6 +757,17 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
   const removeSelection = () => {
     if (selectedForDelete.size > 0) setConfirmBatch(true);
   };
+  const selectionRemoveVerb = removalVerb(partitionRemoval(removalProjects));
+  const archiveSelection = [...selectedForDelete].some((n) => duplicatingNames.includes(n))
+    ? undefined
+    : () => {
+        // A copy goes along with its original.
+        const alone = [...selectedForDelete].filter((n) => !selectedForDelete.has(allByName.get(n)?.parentName ?? ""));
+        askArchiveProjects(
+          alone.map((name) => ({ name, label: displayNameForProjectName(name, projects) })),
+          exitSelectMode,
+        );
+      };
   const moveSelectionToGroup = (groupId: string | null) => {
     const names = [...selectedForDelete];
     if (selectScope) names.forEach((name) => fileHostProject(selectScope, name, groupId));
@@ -1113,7 +1133,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
 
   const renderProjectRow = (project: ProjectInfo, indented: boolean, peerRow?: PeerRowOptions) => {
     const selecting = isSelecting(project.name, Boolean(peerRow));
-    const status = computeProjectStatus(project.statusEntries);
+    const status = computeProjectStatus(project.statusEntries, atPlanLimit);
     const opensIn = projectWindow(project.name, detached, detachedSelf);
     // A detached project is now mirrored (live in both windows), so the main
     // window highlights it when selected like any other project.
@@ -1590,6 +1610,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             if (row.kind === "deck") return renderDeck(row, undefined, false, peerRowFor);
             return renderPeerProject(row.project, peerRowFor(row.project));
           })}
+          <SidebarCloneRows slug={section.slug} />
           <SidebarAwayRows
             rows={item.away}
             machine={section.alias}
@@ -1931,13 +1952,14 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               </DragOverlay>
             </DndContext>
           )}
-          {!selectMode && navItems.length === 0 && projectsLoad === "loaded" && (
+          <SidebarCloneRows slug={null} />
+          {!selectMode && navItems.length === 0 && !cloning && projectsLoad === "loaded" && (
             <SidebarNoProjects />
           )}
           {!selectMode && <SidebarArchivedOpen width={width - 8} />}
         </nav>
         {!selectMode && !activeId && !collapsed && (
-          <SidebarAgentEdges listRef={listRef} asks={asks} onOpenAgent={openAgent} />
+          <SidebarAgentEdges listRef={listRef} asks={asks} problems={problems} onOpenAgent={openAgent} />
         )}
       </div>
       <SidebarFolderDropOverlay hover={folderDrop} />
@@ -1955,6 +1977,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             }
           }
           claude={claudeMenu}
+          onArchive={archiveSelection}
+          removeVerb={selectionRemoveVerb}
           onRemove={removeSelection}
           onDone={exitSelectMode}
           onMenuOpenChange={setSelectionBarMenu}
@@ -1970,6 +1994,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             anyInGroup={selectionInGroup}
             claude={claudeMenu}
             onOpenSideBySide={openSelectionSideBySide}
+            onArchive={archiveSelection}
+            removeVerb={selectionRemoveVerb}
             onDelete={removeSelection}
             deleteShortcut={deleteShortcut}
             onMoveToGroup={moveSelectionToGroup}
@@ -2008,10 +2034,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
               duplicatingNames.includes(contextMenu.name)
                 ? undefined
                 : () =>
-                    askArchiveProject({
-                      name: contextMenu.name,
-                      label: displayNameForProjectName(contextMenu.name, projects),
-                    })
+                    askArchiveProjects([
+                      {
+                        name: contextMenu.name,
+                        label: displayNameForProjectName(contextMenu.name, projects),
+                      },
+                    ])
             }
             onRename={() => setRenamingName(contextMenu.name)}
             onEditAbout={() => openAboutEditor(contextMenu.name)}

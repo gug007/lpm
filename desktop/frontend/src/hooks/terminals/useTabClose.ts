@@ -28,6 +28,7 @@ import {
   type PaneNode,
   type PaneLeaf,
   type TerminalInstance,
+  type CloseReach,
   makePaneLeaf,
   isTerminalTab,
   findPane,
@@ -45,7 +46,7 @@ import { paneClosedMessage, tabsClosedMessage } from "../../paneCloseSummary";
 import { projectStatusEntries } from "../../projectStatusEntries";
 import { focusAfter, putTabsBack, takeTabs } from "../../tabTake";
 import { holdTabs } from "./heldTabs";
-import { nextId, appendTerminal, resolveActiveAfterClose } from "./util";
+import { nextId, appendTerminal, resolveActiveAfterClose, viewAfterClose } from "./util";
 import { onTerminalsClosed } from "../../sendLater/closeout";
 import { usePaneClose } from "./usePaneClose";
 
@@ -251,12 +252,13 @@ export function useTabClose({
       if (!current) return;
       if (IS_MIRROR_WINDOW) {
         const id = findPane(current, paneId)?.tabs[tabIdx]?.id;
-        if (id) forward("closeTerminalById", paneId, id);
+        if (id) forward("closeTerminalById", paneId, id, ...(opts?.force ? [true] : []));
         return;
       }
       const pane = findPane(current, paneId);
       if (!pane || !pane.tabs[tabIdx]) return;
-      // `force` (a peer-close removing a dead tab) bypasses the pin guard.
+      // `force` (a peer-close removing a dead tab, or "Unpin and close", whose
+      // Undo brings the tab back pinned) bypasses the pin guard.
       if (!opts?.force && isTabPinned(pane, tabIdx)) return;
       const tab = pane.tabs[tabIdx];
       // Real terminal tabs closed through the normal path defer teardown behind
@@ -293,25 +295,25 @@ export function useTabClose({
     [applyTree, collapsePane, disposeTabs, beginPendingClose, forward],
   );
 
-  // Closes every unpinned tab in the pane except the one at `tabIdx`; pinned
-  // tabs and the selected tab always survive, so the pane never empties and
-  // needs no collapse. The kept tab becomes active, and the closed ones wait
-  // behind one undo toast.
+  // Closes every unpinned tab in the pane except the one at `tabIdx`, or only
+  // those to its right; pinned tabs and the selected tab always survive, so the
+  // pane never empties and needs no collapse. The kept tab becomes active unless
+  // the one in view stays, and the closed ones wait behind one undo toast.
   const closeOtherTerminals = useCallback(
-    (paneId: string, tabIdx: number) => {
+    (paneId: string, tabIdx: number, reach: CloseReach = "others") => {
       // Forward by the kept tab's id (see closeTerminal) so a stale index can't
       // make the owner keep the wrong tab and close everything else.
       const current = treeRef.current;
       if (!current) return;
       if (IS_MIRROR_WINDOW) {
         const id = findPane(current, paneId)?.tabs[tabIdx]?.id;
-        if (id) forward("closeOthersById", paneId, id);
+        if (id) forward("closeOthersById", paneId, id, reach);
         return;
       }
       const pane = findPane(current, paneId);
       const keptTab = pane?.tabs[tabIdx];
       if (!pane || !keptTab) return;
-      const closing = otherClosableTabs(pane.tabs, keptTab.id);
+      const closing = otherClosableTabs(pane.tabs, keptTab.id, reach);
       if (closing.length === 0) return;
 
       // Read before the hold takes the agents' statuses off.
@@ -322,7 +324,7 @@ export function useTabClose({
       holdTabs({
         projectName,
         taken,
-        toastId: `close-others-${keptTab.id}`,
+        toastId: `close-${reach}-${keptTab.id}`,
         title: unsaved ? `${message.title} with unsaved changes` : message.title,
         detail: message.detail,
         durationMs: unsaved ? UNSAVED_CLOSE_DURATION_MS : UNDO_CLOSE_DURATION_MS,
@@ -333,9 +335,7 @@ export function useTabClose({
         },
         onEnd: endTabs,
       });
-      applyTree(
-        mapPane(next, paneId, (p) => ({ ...p, activeTabIdx: p.tabs.findIndex((t) => t.id === keptTab.id) })),
-      );
+      applyTree(mapPane(next, paneId, (p) => viewAfterClose(p, pane, keptTab.id, reach)));
     },
     [applyTree, endTabs, forward, projectName],
   );
@@ -368,16 +368,16 @@ export function useTabClose({
   // the normal close. A no-longer-present id is a safe no-op (the tab already
   // closed), which is exactly the double-click case index-based close got wrong.
   const closeTerminalById = useCallback(
-    (paneId: string, termId: string) => {
+    (paneId: string, termId: string, force?: boolean) => {
       const idx = getPane(paneId)?.tabs.findIndex((t) => t.id === termId) ?? -1;
-      if (idx >= 0) closeTerminal(paneId, idx);
+      if (idx >= 0) closeTerminal(paneId, idx, { force });
     },
     [getPane, closeTerminal],
   );
   const closeOthersById = useCallback(
-    (paneId: string, termId: string) => {
+    (paneId: string, termId: string, reach?: CloseReach) => {
       const idx = getPane(paneId)?.tabs.findIndex((t) => t.id === termId) ?? -1;
-      if (idx >= 0) closeOtherTerminals(paneId, idx);
+      if (idx >= 0) closeOtherTerminals(paneId, idx, reach);
     },
     [getPane, closeOtherTerminals],
   );

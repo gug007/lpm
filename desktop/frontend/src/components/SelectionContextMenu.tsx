@@ -1,4 +1,4 @@
-import { Columns2 } from "lucide-react";
+import { Archive, Columns2 } from "lucide-react";
 import { TrashIcon, XIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -17,6 +17,10 @@ interface SelectionContextMenuProps {
   anyInGroup: boolean;
   claude: ClaudeAccountMenu;
   onOpenSideBySide?: () => void;
+  // Absent while one of them can't be archived (it's being copied).
+  onArchive?: () => void;
+  // "Delete" when folders go from disk, else "Remove".
+  removeVerb: "Delete" | "Remove";
   onDelete: () => void;
   deleteShortcut?: string;
   onMoveToGroup: (groupId: string | null) => void;
@@ -33,6 +37,8 @@ export function SelectionContextMenu({
   anyInGroup,
   claude,
   onOpenSideBySide,
+  onArchive,
+  removeVerb,
   onDelete,
   deleteShortcut,
   onMoveToGroup,
@@ -70,8 +76,14 @@ export function SelectionContextMenu({
       <ClaudeAccountSubmenu {...claude.items} disabled={claude.empty} onClose={onClose} />
       <ContextMenuSeparator />
       <ContextMenuItem
+        label={`Archive ${count} selected`}
+        icon={<Archive size={14} />}
+        onClick={close(() => onArchive?.())}
+        disabled={count === 0 || !onArchive}
+      />
+      <ContextMenuItem
         destructive
-        label={`Delete ${count} selected`}
+        label={`${removeVerb} ${count} selected`}
         icon={<TrashIcon />}
         shortcut={deleteShortcut}
         onClick={close(onDelete)}

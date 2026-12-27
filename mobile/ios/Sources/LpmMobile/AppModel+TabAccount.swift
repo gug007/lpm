@@ -62,6 +62,11 @@ extension AppModel {
         return takesLimitWays ? stop : stop.plain
     }
 
+    /// The account a stopped tab can carry on with, where the Mac moves tabs between them.
+    func limitOffer(for term: TerminalInfo, _ stop: LimitStop) -> LimitStop.Offer? {
+        canSwitchTabAccounts && term.canSwitchAccount ? stop.offer : nil
+    }
+
     /// Carry the conversation on with the model the stop names; the Mac drops the stop
     /// as the new turn starts.
     func continueWithModel(_ term: TerminalInfo) {

@@ -571,7 +571,7 @@ fn run_pr(t: &Tracker, cwd: &str) -> Result<(), String> {
             }
             t.check()?;
             t.report("branch", RUNNING, format!("Creating {name}…"));
-            crate::git::create_branch(cwd.to_string(), name.clone(), None)?;
+            crate::git::create_branch(cwd.to_string(), name.clone(), None, None)?;
             Ok(name)
         })?;
         t.update(|run| {
@@ -694,7 +694,7 @@ mod tests {
             ahead,
             behind: 0,
             has_remote: true,
-            unreadable: false,
+            ..Default::default()
         }
     }
 

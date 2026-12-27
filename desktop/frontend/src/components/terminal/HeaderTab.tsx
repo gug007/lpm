@@ -1,13 +1,15 @@
 import { type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { PinnedTabMark } from "./PinnedTabMark";
+import { TabStateMark } from "./TabStateMark";
 import { XIcon } from "../icons";
 import { Tooltip } from "../ui/Tooltip";
 import { TabTooltipCard, tabCardHasDetails } from "./TabTooltipCard";
+import { ForkNumber } from "../ForkNumber";
 import { AgentShellChip } from "../AgentShellChip";
 import { PAUSED_TONE } from "../../agentPause";
 import { useIsTruncated } from "../../hooks/useIsTruncated";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
-import type { TabFork } from "../../paneTree";
+import { withoutForkSuffix, type TabFork } from "../../paneTree";
 import type { TerminalCommandState } from "../../store/terminalCommands";
 import { actionAccentColor, actionTextColor } from "../../actionColors";
 import { chordLabel } from "../../keys";
@@ -18,8 +20,10 @@ export function HeaderTab({
   icon,
   origin,
   fork,
+  forkNumber,
   command,
   active,
+  quiet = false,
   onClick,
   onClose,
   onContextMenu,
@@ -43,8 +47,13 @@ export function HeaderTab({
   // the action behind a renamed tab stays findable.
   origin?: string;
   fork?: TabFork;
+  // Which fork of its conversation the tab is, marked in front of its name.
+  forkNumber?: number;
   command?: TerminalCommandState;
   active: boolean;
+  // In a pane that isn't the one in focus: its open tab shows by a brighter name
+  // alone, so only the pane being typed into has a filled tab.
+  quiet?: boolean;
   onClick: (e: MouseEvent<HTMLButtonElement>) => void;
   onClose?: () => void;
   onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void;
@@ -71,7 +80,8 @@ export function HeaderTab({
   wideLabel?: boolean;
 }) {
   const closable = !!onClose && !pinned;
-  const { ref: labelRef, truncated } = useIsTruncated(label);
+  const name = forkNumber ? withoutForkSuffix(label) : label;
+  const { ref: labelRef, truncated } = useIsTruncated(name);
 
   // A turn stopped beside a background shell is still running underneath, but
   // nothing in it moves: the label holds still and names what it waits on.
@@ -87,11 +97,12 @@ export function HeaderTab({
     : "";
   const hasStatus = shimmer || waiting || error;
   const running = !!shimmer && !waiting && !error && !pause;
+  const mark = waiting ? "needs-you" : error ? "error" : done && !shimmer ? "done" : null;
   const statusStyle =
     done && !hasStatus
       ? { color: "var(--accent-blue-text)" }
       : !done && !hasStatus && color
-        ? { color: actionTextColor(color) }
+        ? { color: active && quiet ? `color-mix(in srgb, ${actionTextColor(color)} 60%, var(--terminal-tab-active))` : actionTextColor(color) }
         : undefined;
 
   // Tint the active pill (and inactive hover) with the launching action's
@@ -115,8 +126,12 @@ export function HeaderTab({
   // Only the name is held to a width. What trails it, a port or a state, has
   // room of its own, so it never pushes the name out.
   const labelNode = (
-    <span ref={labelRef} className={`min-w-0 ${wideLabel ? "max-w-[150px]" : "max-w-[114px]"} truncate ${statusClassName}`} style={statusStyle}>
-      {label}
+    <span
+      ref={labelRef}
+      className={`min-w-0 ${wideLabel ? "max-w-[150px]" : forkNumber ? "max-w-[90px]" : "max-w-[114px]"} truncate ${statusClassName}`}
+      style={statusStyle}
+    >
+      {name}
     </span>
   );
 
@@ -154,9 +169,9 @@ export function HeaderTab({
       data-strip-tab={stripKey}
       style={accentStyle}
       className={`terminal-accents group relative flex h-6 shrink-0 select-none items-center gap-1.5 overflow-hidden rounded-md px-2 font-mono text-[11px] font-medium transition-colors duration-150 ${
-        active
+        active && !quiet
           ? "bg-[var(--tab-accent-bg,var(--terminal-tab-active-bg))] text-[var(--terminal-tab-active)] shadow-[var(--tab-accent-ring,var(--terminal-tab-shadow))]"
-          : "text-[var(--terminal-header-text)] hover:bg-[var(--tab-accent-hover,var(--terminal-header-hover))] hover:text-[var(--terminal-tab-active)]"
+          : `${active ? "text-[color-mix(in_srgb,var(--terminal-tab-active)_70%,var(--terminal-header-text))]" : "text-[var(--terminal-header-text)]"} hover:bg-[var(--tab-accent-hover,var(--terminal-header-hover))] hover:text-[var(--terminal-tab-active)]`
       }`}
     >
       {icon && (
@@ -182,6 +197,11 @@ export function HeaderTab({
           )}
         </span>
       )}
+      {forkNumber && (
+        <span className={`flex ${running ? "" : statusClassName}`} style={statusStyle}>
+          <ForkNumber n={forkNumber} />
+        </span>
+      )}
       {truncated || card ? (
         <Tooltip
           content={tooltip}
@@ -197,6 +217,7 @@ export function HeaderTab({
       ) : (
         labelNode
       )}
+      {mark && <TabStateMark state={mark} />}
       {pinned && <PinnedTabMark />}
       {pause && <AgentShellChip pause={pause} glyph={false} />}
       {trailing}

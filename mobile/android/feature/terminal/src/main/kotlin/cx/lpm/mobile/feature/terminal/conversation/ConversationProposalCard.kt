@@ -50,11 +50,12 @@ import cx.lpm.mobile.feature.terminal.R
 internal fun ConversationProposalCard(
     row: ConversationRow.Proposal,
     live: Boolean,
+    actions: ConversationActions,
     modifier: Modifier = Modifier
 ) {
     val state = ConversationProposal.state(row.tool, live)
     if (state != ConversationProposal.State.Waiting) {
-        ConversationProposalFold(row, state, modifier)
+        ConversationProposalFold(row, state, actions, modifier)
         return
     }
     val colors = LpmTheme.colors
@@ -92,7 +93,7 @@ internal fun ConversationProposalCard(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            ConversationProposalActions(row.plan, state)
+            ConversationProposalActions(row.plan, state, actions)
         }
         Box(
             if (clipped) {

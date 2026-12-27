@@ -34,6 +34,7 @@ extension AppModel {
     func noteAnswerAgent(reqId: String, error: String?) {
         if error == nil { noteWin() }
         if agentDialogs.applyAnswer(reqId: reqId, error: error) { return }
+        agentProblems.applyAnswer(reqId: reqId, error: error)
         answerWaiters.removeValue(forKey: reqId)?.resume(returning: .some(error))
     }
 }

@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationList
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.conversationKey
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
@@ -71,6 +72,10 @@ internal class AgentChatViewModel @AssistedInject constructor(
     fun loadDetail(item: ConversationItem) {
         conversations?.loadDetail(key, target.project, item)
     }
+
+    /** All of a call's parts, however long; with [show], its line draws them too. */
+    suspend fun loadWhole(item: ConversationItem, show: Boolean): List<ConversationPart>? =
+        conversations?.loadWhole(key, target.project, item, show)
 
     fun detail(state: AgentChatState, item: ConversationItem): ConversationDetail? =
         ConversationStore.detail(state.details, state.held, key, item)

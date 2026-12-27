@@ -152,6 +152,8 @@ export interface SeedBranch {
   // "origin" for a remote-tracking branch.
   remote?: string;
   ageMs: number;
+  // How many of its commits are only here, and the newest one's message.
+  onlyHere?: { count: number; newest: string };
 }
 
 export interface SeedChange {

@@ -1,6 +1,8 @@
-import { useTabHistory } from "./store/tabHistory";
-import { useTerminalTargets } from "./store/terminalTargets";
+import { useTabHistory, type TabLook } from "./store/tabHistory";
+import { useTerminalTargets, type TerminalTargetInfo } from "./store/terminalTargets";
 import { useTerminalTitles } from "./store/terminalTitles";
+
+const lookOf = ({ label, emoji, color }: TerminalTargetInfo): TabLook => ({ label, emoji: emoji || undefined, color });
 
 // Records each tab as it comes on screen, in any project, on any computer, or in
 // the standalone Terminals. A tab counts again each time it comes back into view,
@@ -20,7 +22,7 @@ export function startTabHistory(): () => void {
       const tab = targets[project]?.find((t) => t.id === id);
       if (!tab?.historyKey) continue;
       shown[project] = id;
-      history.visit({ project, key: tab.historyKey, label: tab.label });
+      history.visit({ project, key: tab.historyKey, ...lookOf(tab) });
     }
   };
 
@@ -28,7 +30,7 @@ export function startTabHistory(): () => void {
     const targets = useTerminalTargets.getState().byProject;
     const { relabel: apply } = useTabHistory.getState();
     for (const [project, tabs] of Object.entries(targets)) {
-      apply(project, Object.fromEntries(tabs.map((t) => [t.historyKey, t.label])));
+      apply(project, Object.fromEntries(tabs.map((t) => [t.historyKey, lookOf(t)])));
     }
   };
 

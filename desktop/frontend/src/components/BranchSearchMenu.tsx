@@ -11,6 +11,7 @@ import { enterHint } from "../shortcutHints";
 import { branchKeyAction, branchKeyHints } from "./branchKeys";
 import { branchSearchRows, type BranchEntry } from "./branchSearchRows";
 import { branchKey, orderBranches } from "./branchUtils";
+import { SwitchBusyNote } from "./SwitchBusyNote";
 
 interface BranchSearchMenuProps {
   projectPath: string;
@@ -19,6 +20,8 @@ interface BranchSearchMenuProps {
   uncommitted: number;
   busy: boolean;
   pruning: boolean;
+  // The agents working on the files a switch would change.
+  busyAgents: string[];
   onCheckout: (branch: main.Branch) => void;
   onCreate: (name: string) => void;
   // Resolves whether the rename went through.
@@ -39,6 +42,7 @@ export function BranchSearchMenu({
   uncommitted,
   busy,
   pruning,
+  busyAgents,
   onCheckout,
   onCreate,
   onRename,
@@ -222,6 +226,7 @@ export function BranchSearchMenu({
           className="w-full rounded-lg bg-transparent px-3 py-2 text-[13px] text-[var(--text-primary)] placeholder:text-[var(--text-muted)] focus:outline-none"
         />
       </div>
+      <SwitchBusyNote agents={busyAgents} />
       <div ref={listRef} className="max-h-[360px] overflow-y-auto py-1.5">
         {entries[0]?.kind === "create" && (
           <button

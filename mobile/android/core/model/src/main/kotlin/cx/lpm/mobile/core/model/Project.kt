@@ -45,6 +45,8 @@ data class Project(
     // Finished agents already opened, kept until archived. Empty from a Mac
     // without "agentArchive".
     val seenEntries: List<StatusEntry> = emptyList(),
+    // The terminals whose agent has something scheduled; empty from an older server.
+    val scheduledPanes: List<String> = emptyList(),
     val services: List<Service>,
     val allServices: List<Service>,
     val profiles: List<Profile>,
@@ -77,10 +79,17 @@ data class Project(
 
     /**
      * A copy with fresh status — used by the status-changed push, which must not
-     * erase the project's services/actions.
+     * erase the project's services/actions. A null [scheduled] keeps what is known.
      */
-    fun withStatus(entries: List<StatusEntry>, seen: List<StatusEntry>): Project =
-        copy(statusEntries = entries, seenEntries = seen)
+    fun withStatus(
+        entries: List<StatusEntry>,
+        seen: List<StatusEntry>,
+        scheduled: List<String>? = null
+    ): Project = copy(
+        statusEntries = entries,
+        seenEntries = seen,
+        scheduledPanes = scheduled ?: scheduledPanes
+    )
 
     /**
      * A copy wearing a status the phone has asked for but the Mac hasn't confirmed
@@ -121,6 +130,7 @@ data class Project(
             codexAccount = o.string("codexAccount"),
             statusEntries = o.list("statusEntries", StatusEntry::parse),
             seenEntries = o.list("seenEntries", StatusEntry::parse),
+            scheduledPanes = o.strings("scheduledPanes").orEmpty(),
             services = o.list("services", Service::parse),
             allServices = o.list("allServices", Service::parse),
             profiles = o.list("profiles", Profile::parse),
@@ -160,6 +170,8 @@ data class Service(
     val configPort: Int? = null,
     val configCmd: String = "",
     val hasSystemCmd: Boolean = false,
+    /** This computer runs such a command of its own. */
+    val runsSystemCmd: Boolean = false,
     val restart: Boolean? = null,
     val restarting: ServiceRestarting? = null,
     val gaveUpAfter: Int? = null
@@ -173,6 +185,7 @@ data class Service(
             configPort = o.int("configPort"),
             configCmd = o.string("configCmd") ?: o.string("cmd").orEmpty(),
             hasSystemCmd = SYSTEM_CMDS.any { o.string(it) != null },
+            runsSystemCmd = o.string("configCmd") != null,
             exited = o.bool("exited") ?: false,
             exitCode = o.int("exitCode"),
             restart = o.bool("restart"),

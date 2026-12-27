@@ -31,7 +31,7 @@ describe("buildTabSwitchList", () => {
     const visits = [visit("bowen", "gone"), visit("bowen", "k2", "old name"), visit("api", "k3")];
     const targets = { bowen: [tab("t-2", "k2", "Fix login")] };
     const list = buildTabSwitchList(visits, new Set(["bowen", "api"]), targets);
-    expect(list).toEqual([visit("bowen", "k2", "Fix login"), visit("api", "k3")]);
+    expect(list).toEqual([{ ...visit("bowen", "k2", "Fix login"), terminalId: "t-2" }, visit("api", "k3")]);
   });
 });
 

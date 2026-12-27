@@ -17,6 +17,8 @@ vi.mock("../../../bridge/commands", async (original) => ({
 }));
 vi.mock("../../notifications/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
+import { useAppStore } from "../../store/app";
+import type { ProjectInfo, ServiceInfo } from "../../types";
 import { ServiceForm } from "./ServiceForm";
 
 const PLACEHOLDER = { name: "dev", cmd: "echo 'configure me'", cwd: "", port: 0 };
@@ -38,7 +40,7 @@ afterEach(() => {
   onSaved.mockReset();
 });
 
-function show(replaces?: string) {
+function show(replaces?: string, props: Partial<Parameters<typeof ServiceForm>[0]> = {}) {
   act(() =>
     root.render(
       <ServiceForm
@@ -49,6 +51,7 @@ function show(replaces?: string) {
         replaces={replaces}
         onClose={() => {}}
         onSaved={onSaved}
+        {...props}
       />,
     ),
   );
@@ -113,5 +116,46 @@ describe("ServiceForm's variables", () => {
     expect(await save("docs", "mkdocs serve")).toMatchObject({
       docs: { cmd: "mkdocs serve", env: { PORT: "3000", MODE: "dev" } },
     });
+  });
+});
+
+describe("ServiceForm's port", () => {
+  const web = { name: "web", cmd: "pnpm dev", cwd: "", port: 3000 } as ServiceInfo;
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith(label));
+  const port = () => document.querySelector<HTMLInputElement>('[name="port"]')!;
+  const note = () => document.querySelector('[role="status"]')?.textContent ?? "";
+
+  beforeEach(() => {
+    const docs = { name: "docs", root: "/docs", allServices: [{ ...web, name: "site", port: 4321 }] };
+    const notes = { name: "notes", root: "/notes", allServices: [] };
+    useAppStore.setState({ projects: [notes, docs] as unknown as ProjectInfo[] });
+  });
+  afterEach(() => useAppStore.setState({ projects: [] }));
+
+  it("is in view without opening Advanced, also for a service that has one", () => {
+    show();
+    expect(port()).toBeTruthy();
+    expect(document.querySelector('[name="cwd"]')).toBeNull();
+    show(undefined, { services: [web], editing: web });
+    expect(port().value).toBe("3000");
+    expect(document.querySelector('[name="cwd"]')).toBeNull();
+  });
+
+  it("names the service that already has it and offers the next one", async () => {
+    show(undefined, { services: [web] });
+    type("port", "3000");
+    expect(note()).toContain("web already uses port 3000");
+    act(() => button("Use 3001")!.click());
+    expect(port().value).toBe("3001");
+    expect(note()).toBe("");
+    type("port", "4321");
+    expect(note()).toContain("site in docs already uses port 4321");
+  });
+
+  it("can be saved as typed", async () => {
+    show(undefined, { services: [web] });
+    type("port", "3000");
+    expect(await save("api", "pnpm api")).toMatchObject({ api: { cmd: "pnpm api", port: 3000 } });
   });
 });

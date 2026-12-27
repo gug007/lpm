@@ -1,6 +1,9 @@
+import { LIMIT_TONE, type AgentLimit } from "./agentLimit";
 import { PAUSED_TONE, type AgentPause } from "./agentPause";
 import { AGENT_STATE_LABEL, AGENT_STATE_TONE, agentStateOf, providerMeta, statusProvider, type AgentState } from "./agentStatus";
 import { agentStatusOf } from "./hooks/usePaneStatus";
+import { withoutForkSuffix } from "./paneTree";
+import type { AgentProblem } from "./store/agentProblems";
 import { byUrgency, foldByPane, paneHoldsError } from "./statusByPane";
 import type { ProjectInfo, StatusEntry } from "./types";
 
@@ -45,6 +48,13 @@ export interface SidebarAgentRow {
    *  waits for a prompt, was quit, or hasn't started because its project isn't
    *  open yet. */
   quiet?: PinnedQuiet;
+  /** On a forked session: its number among the forks of its conversation. */
+  fork?: number;
+  /** Set on a finished agent with something scheduled, which it will start on by
+   *  itself while its tab is open. */
+  scheduled?: boolean;
+  /** Set on an agent stopped by its plan's limit rather than by an error. */
+  limit?: AgentLimit;
 }
 
 export type PinnedQuiet = "idle" | "ended" | "closed";
@@ -59,9 +69,42 @@ export const PINNED_QUIET: Record<PinnedQuiet, { state: string; title: string; t
 
 /** How an agent's name wears its state. Empty for one that is idle or already
  *  looked at, which reads as the rest of its list does. */
-export function agentNameTone(agent: Pick<SidebarAgentRow, "state" | "seenAt" | "pause">): string {
+export function agentNameTone(agent: Pick<SidebarAgentRow, "state" | "seenAt" | "pause" | "limit">): string {
   if (agent.seenAt !== undefined || agent.state === "idle") return "";
+  if (agent.limit && agent.state === "error") return LIMIT_TONE;
   return agent.pause ? PAUSED_TONE : AGENT_STATE_TONE[agent.state];
+}
+
+/** `rows` with what is known of their tabs beside the agents' statuses: which
+ *  fork of a conversation each is, by the number its tab shows, which of the
+ *  finished ones will start again by themselves, and which of the stopped ones
+ *  only ran out of their plan. */
+export function withTabFacts(
+  rows: SidebarAgentRow[],
+  forks: Record<string, number> | undefined,
+  scheduledPanes: readonly string[] | undefined,
+  problems: Readonly<Record<string, AgentProblem>> = {},
+): SidebarAgentRow[] {
+  if (!forks && !scheduledPanes?.length && !rows.some((row) => row.holdsError)) return rows;
+  return rows.map((row) => {
+    const id = row.terminalId;
+    const fork = id ? forks?.[id] : undefined;
+    const scheduled = id !== null && row.state === "done" && !!scheduledPanes?.includes(id);
+    const limit = id && row.holdsError ? problems[id]?.limit : undefined;
+    return fork || scheduled || limit
+      ? { ...row, ...(fork && { fork }), ...(scheduled && { scheduled }), ...(limit && { limit }) }
+      : row;
+  });
+}
+
+/** An agent's name as it reads behind its fork mark, or on its own without one. */
+export function agentName(agent: Pick<SidebarAgentRow, "title" | "fork">): string {
+  return agent.fork ? withoutForkSuffix(agent.title) : agent.title;
+}
+
+/** The colour of what stands beside an agent's name, which can't shimmer with it. */
+export function agentMarkTone(agent: Pick<SidebarAgentRow, "state" | "seenAt" | "pause" | "limit">): string {
+  return agent.state === "working" && !agent.pause ? "" : agentNameTone(agent);
 }
 
 /** Whether one of these rows is the tab on screen. That row then carries the
@@ -133,8 +176,10 @@ export function projectAgentRows(
 export function sidebarProjectAlert(agents: SidebarAgentRow[]): SidebarAgentRow | null {
   // Not `agents[0]`: the rows sit in tab order, so the first of them says
   // nothing about which agent needs a word up here. And not `state`, which a
-  // wait on the same tab outranks — a problem still gets its word.
-  return agents.find((agent) => agent.holdsError) ?? null;
+  // wait on the same tab outranks — a problem still gets its word. A used-up
+  // plan breaks nothing, so it speaks only where no problem does.
+  const stopped = agents.filter((agent) => agent.holdsError);
+  return stopped.find((agent) => !agent.limit) ?? stopped[0] ?? null;
 }
 
 // An agent mid-task, or stopped on a question, is working from the files it read.

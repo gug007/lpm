@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.data.session.SessionAlerts
 import cx.lpm.mobile.core.data.talk.TalkStore
 import cx.lpm.mobile.core.data.terminals.AgentTabsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.data.terminals.agentTabFacts
 import cx.lpm.mobile.core.data.terminals.canCloseWhenDone
 import cx.lpm.mobile.core.data.terminals.canContinueInAgent
 import cx.lpm.mobile.core.data.terminals.canMoveTabs
@@ -127,6 +128,8 @@ class ProjectDetailViewModel @AssistedInject constructor(
         val (discussion, issues) = extras
         val inputs = DetailInputs(
             terminals = t.terminals[key.project],
+            tabFacts = s.store<TerminalsStore>()
+                .agentTabFacts(t, t.terminals[key.project].orEmpty()),
             saved = saved.takeIf { it.isNotEmpty() }
                 ?.let { SavedTabs(it, link.listAsOf, view.macLabel) },
             creating = key.project in t.creatingTerminals,
@@ -136,6 +139,8 @@ class ProjectDetailViewModel @AssistedInject constructor(
             git = g.snapshots[key.project],
             gitLoading = key.project in g.loading,
             checks = ci.results[key.project]?.takeIf { s.store<GitChecksStore>().available },
+            readyForPr = s.store<GitChecksStore>().available &&
+                ci.readyForPr(key.project, g.snapshots[key.project]),
             discussion = discussion,
             issues = issues?.takeIf { s.store<GitExtrasStore>().canStartFromIssue },
             waiting = waiting?.takeIf { s.store<PrReviewStore>().available },

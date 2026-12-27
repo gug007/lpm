@@ -14,7 +14,7 @@ import { choiceClass } from "./boardChoice";
 
 /** The ways on from a plan's limit: continue by itself once the limit resets,
  *  or now on another account with room. With neither known, try again. */
-export function BoardLimitActions({ project, target }: { project: ProjectInfo; target: TerminalTargetInfo }) {
+export function BoardLimitActions({ project, target }: { project: Pick<ProjectInfo, "name" | "isRemote">; target: TerminalTargetInfo }) {
   const now = useNow(true, 60_000);
   const agent = target.agent ?? "";
   const limit = useLimitReset(project.name, limitAgentFor(agent, project.isRemote), now, target.id);

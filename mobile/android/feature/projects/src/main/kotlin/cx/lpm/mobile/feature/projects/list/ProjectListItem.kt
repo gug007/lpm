@@ -102,6 +102,7 @@ fun ProjectListItem(
                 entry.archivable,
                 entry.keepsFinished,
                 entry.finishesPaused,
+                entry.tabs,
                 project,
                 actions
             ) {
@@ -121,7 +122,10 @@ fun ProjectListItem(
                         { actions.finishPausedAgent(project, it) }
                     } else {
                         null
-                    }
+                    },
+                    tabs = entry.tabs,
+                    rename = actions.renameTab,
+                    stop = actions.tabs.stop
                 )
             }
             val asking = remember(entry.asks, project, actions) {
@@ -136,6 +140,9 @@ fun ProjectListItem(
                     )
                 }
             }
+            val problems = remember(entry.problems, project.name, actions) {
+                DeckProblems(project.name, entry.problems, actions.tabs)
+            }
             ProjectTerminalDeck(
                 rows = entry.agents,
                 edgeRows = edgeRows,
@@ -146,6 +153,7 @@ fun ProjectListItem(
                 onToggleFold = { actions.toggleSeenAgents(project) },
                 actions = agentActions,
                 asking = asking,
+                problems = problems,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(

@@ -1,7 +1,6 @@
-import { toast } from "./notifications/toast";
 import { GitMerge, GitOriginStatus, GitPush, PullBranch } from "../bridge/commands";
 import { DEFAULT_PULL_CONFIG, DEFAULT_PUSH_CONFIG, pullFlags, pushFlags } from "./gitOptions";
-import { pullErrorText } from "./gitPullErrors";
+import { toastPullError } from "./gitPullErrors";
 import {
   heldByChanges,
   isPlainPull,
@@ -59,7 +58,10 @@ export async function runOriginAction(root: string, mark: OriginMark, name?: str
     ok = true;
   } catch (err) {
     const verb = mark.kind === "diverged" ? "Sync" : mark.kind === "base" ? "Update" : "Pull";
-    toast.error(pullErrorText(err, `${verb} failed${name ? ` in ${name}` : ""}`, name), {
+    toastPullError(err, {
+      label: `${verb} failed${name ? ` in ${name}` : ""}`,
+      projectPath: root,
+      project: name,
       retry: () => void runOriginAction(root, mark, name),
     });
   }

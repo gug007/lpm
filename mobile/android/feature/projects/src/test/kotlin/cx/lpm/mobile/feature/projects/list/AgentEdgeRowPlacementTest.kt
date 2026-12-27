@@ -17,7 +17,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.model.AgentState
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -32,7 +31,7 @@ class AgentEdgeRowPlacementTest {
 
     private val rows = AgentEdgeRows()
     private lateinit var scroll: ScrollState
-    private var firstStates by mutableStateOf(listOf(AgentState.Working))
+    private var firstStates by mutableStateOf(listOf(EdgeTone.Working))
     private var lastShown by mutableStateOf(true)
 
     private fun show() = compose.setContent {
@@ -46,7 +45,7 @@ class AgentEdgeRowPlacementTest {
             ) {
                 AgentEdgeRow(rows, "first", firstStates) { Row() }
                 Box(Modifier.height(2_000.dp))
-                if (lastShown) AgentEdgeRow(rows, "last", listOf(AgentState.NeedsYou)) { Row() }
+                if (lastShown) AgentEdgeRow(rows, "last", listOf(EdgeTone.NeedsYou)) { Row() }
                 Box(Modifier.height(1_000.dp))
             }
         }
@@ -71,20 +70,20 @@ class AgentEdgeRowPlacementTest {
     @Test
     fun `rows read against the scroll, whichever way the list has moved`() {
         show()
-        assertEquals(AgentsOutOfView(below = listOf(AgentState.NeedsYou)), edges())
+        assertEquals(AgentsOutOfView(below = listOf(EdgeTone.NeedsYou)), edges())
 
         scrollTo(0.2f)
         assertEquals(
             AgentsOutOfView(
-                above = listOf(AgentState.Working),
-                below = listOf(AgentState.NeedsYou)
+                above = listOf(EdgeTone.Working),
+                below = listOf(EdgeTone.NeedsYou)
             ),
             edges()
         )
 
         scrollTo(1f)
         assertEquals(
-            AgentsOutOfView(above = listOf(AgentState.NeedsYou, AgentState.Working)),
+            AgentsOutOfView(above = listOf(EdgeTone.NeedsYou, EdgeTone.Working)),
             edges()
         )
     }
@@ -94,11 +93,11 @@ class AgentEdgeRowPlacementTest {
         show()
         scrollTo(0.2f)
 
-        firstStates = listOf(AgentState.Error)
-        assertEquals(listOf(AgentState.Error), edges().above)
+        firstStates = listOf(EdgeTone.Error)
+        assertEquals(listOf(EdgeTone.Error), edges().above)
 
         firstStates = emptyList()
-        assertEquals(emptyList<AgentState>(), edges().above)
+        assertEquals(emptyList<EdgeTone>(), edges().above)
     }
 
     @Test

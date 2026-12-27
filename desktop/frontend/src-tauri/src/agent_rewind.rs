@@ -17,10 +17,12 @@ static OPTION: LazyLock<Regex> =
 static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
 pub(crate) static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯›!#]").unwrap());
 static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
+static HISTORY: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^─+ History \d+/\d+ ─+\s*$").unwrap());
 /// How Claude shows an image or a long paste, which the conversation's prompt
 /// leaves out or holds whole.
-static LABEL: LazyLock<Regex> =
-    LazyLock::new(|| Regex::new(r"\[(?:Pasted text|Image) #\d+[^\]]*\]").unwrap());
+pub(crate) static LABEL: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"\[(Pasted text|Image) #\d+[^\]]*\]").unwrap());
 
 const CURRENT: &str = "(current)";
 /// The end of a list too long for the screen, "(current)" among what's out of sight.
@@ -80,12 +82,35 @@ pub(crate) fn shows_rewind(rows: &[String]) -> bool {
     under_title(rows).is_some()
 }
 
+/// The input box's rows, between its two rules. The one above them carries the
+/// session's name once it has one.
+fn input_rows(rows: &[String]) -> Option<&[String]> {
+    let mut rules = (0..rows.len())
+        .rev()
+        .filter(|&i| RULE.is_match(&rows[i]) || NAMED_RULE.is_match(&rows[i]));
+    let bottom = rules.next()?;
+    Some(&rows[rules.next()? + 1..bottom])
+}
+
 pub(crate) fn input_row(rows: &[String]) -> Option<&String> {
-    let rules: Vec<usize> = (0..rows.len())
-        .filter(|&i| RULE.is_match(&rows[i]) || NAMED_RULE.is_match(&rows[i]))
-        .collect();
-    let top = *rules.iter().rev().nth(1)?;
-    rows.get(top + 1)
+    input_rows(rows)?.first()
+}
+
+/// Everything the agent's input box holds, wrapped as it's drawn.
+pub(crate) fn input_text(rows: &[String]) -> String {
+    let held = input_rows(rows).unwrap_or_default().iter().enumerate();
+    held.map(|(i, row)| match i {
+        0 => INPUT_BOX.replace(row, "").trim().to_string(),
+        _ => row.trim().to_string(),
+    })
+    .collect::<Vec<_>>()
+    .join("\n")
+}
+
+/// Whether the box shows a prompt from the agent's history, reached with ↑,
+/// rather than one written or queued.
+pub(crate) fn shows_history(rows: &[String]) -> bool {
+    rows.iter().any(|row| HISTORY.is_match(row))
 }
 
 /// What the agent's input box holds, the row between its two rules: a rewound

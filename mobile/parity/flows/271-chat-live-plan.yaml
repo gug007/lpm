@@ -1,0 +1,54 @@
+# The turn in progress: a long plan is cut to what the agent is on and the two after it
+# until all of it is asked for, a finished command says how long it took, and the rest of
+# its cut output is loaded on asking.
+appId: cx.lpm.mobile
+name: 271-chat-live-plan
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "New tab"
+    timeout: 5000
+- tapOn: "Rate limiting.*"
+- extendedWaitUntil:
+    visible: "3 more after these · Show All 9"
+    timeout: 10000
+- assertVisible: "3 done"
+- assertVisible: "Test the bucket on its own"
+- assertNotVisible: "Document the limit for API clients"
+- assertVisible: "(.*, )?Ran go test -race.*took 1m 12s"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-plan
+- tapOn: "3 more after these · Show All 9"
+- extendedWaitUntil:
+    visible: "Document the limit for API clients"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-all
+- tapOn: "Show Less"
+- extendedWaitUntil:
+    notVisible: "Document the limit for API clients"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "(.*, )?Ran go test -race.*"
+    direction: UP
+    centerElement: true
+- tapOn: "(.*, )?Ran go test -race.*"
+- extendedWaitUntil:
+    visible: ".* earlier characters aren't shown"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-cut
+- tapOn: "Load All"
+- extendedWaitUntil:
+    visible: "Done"
+    timeout: 5000
+- assertNotVisible: ".* earlier characters aren't shown"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-whole
+- tapOn: "Done"

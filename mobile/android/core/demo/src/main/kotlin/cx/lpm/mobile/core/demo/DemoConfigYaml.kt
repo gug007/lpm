@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.demo
 
+import cx.lpm.mobile.core.model.EnvSecret
+
 // Config storage helpers and the YAML a project's layer reads back as.
 
 private val serviceKeyOrder =
@@ -144,7 +146,24 @@ internal fun DemoServer.defaultConfigText(p: DemoWorld.Project, layer: String): 
                 "# Services and actions added here show up everywhere.\n"
     }
 
-private fun DemoServer.projectYaml(p: DemoWorld.Project): String {
+/**
+ * What the project's own config would put into its empty shared file, as the Mac works it
+ * out: no values of variables, and nothing but what a team shares.
+ */
+internal fun DemoServer.sharedSetup(p: DemoWorld.Project): Dict? {
+    val leftOut = p.services.mapNotNull { s ->
+        val names = plainValues(serviceExtras(p.name, s.name)["env"].asDict()).keys.sorted()
+        if (names.isEmpty()) null else mapOf("owner" to s.name, "names" to names)
+    }
+    val yaml = projectYaml(p, shared = true)
+    return if (yaml.isEmpty()) null else mapOf("yaml" to yaml, "leftOut" to leftOut)
+}
+
+/** The variables that hold their value, not where a secret is kept. */
+private fun plainValues(env: Dict?): Dict =
+    env.orEmpty().filterValues { value -> value.asString()?.let(EnvSecret::of) == null }
+
+private fun DemoServer.projectYaml(p: DemoWorld.Project, shared: Boolean = false): String {
     var out = ""
     if (p.services.isNotEmpty()) {
         out += "services:\n"
@@ -152,6 +171,11 @@ private fun DemoServer.projectYaml(p: DemoWorld.Project): String {
             val body = mutableMapOf<String, Any?>("cmd" to s.cmd)
             if (s.port > 0) body["port"] = s.port
             body.putAll(serviceExtras(p.name, s.name))
+            if (shared) {
+                val env = body.remove("env").asDict()
+                val kept = env.orEmpty() - plainValues(env).keys
+                if (kept.isNotEmpty()) body["env"] = kept
+            }
             out += "  ${s.name}:\n" + yamlLines(body, indent = 4, order = serviceKeyOrder)
         }
     }
@@ -174,7 +198,7 @@ private fun DemoServer.projectYaml(p: DemoWorld.Project): String {
             }
         }
     }
-    if (p.zones.isNotEmpty()) {
+    if (p.zones.isNotEmpty() && !shared) {
         out += "zones:\n"
         for (zone in p.zones) {
             val name = zone.string("name") ?: continue

@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -22,27 +21,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
-import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationChanges
+import cx.lpm.mobile.core.model.TurnUndo
+import cx.lpm.mobile.core.model.UndoTarget
 import cx.lpm.mobile.core.ui.diff.DiffStat
 import cx.lpm.mobile.feature.terminal.R
 
@@ -51,13 +41,16 @@ private const val FOLDED_FILES = 5
 /**
  * The files a turn changed, each with its folder before its name, opening what the turn's
  * edits did to it under its row, read only then; the file itself is the icon at its end.
- * The first few show until the reader asks for all.
+ * The first few show until the reader asks for all. With [undo], what the turn did to one of
+ * them can be taken back alone, [held] while the agent works.
  */
 @Composable
 internal fun ConversationChangesCard(
     changes: ConversationChanges,
     actions: ConversationActions,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    undo: TurnUndo? = null,
+    held: Boolean = false
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
     var opened by remember { mutableStateOf(emptySet<String>()) }
@@ -97,7 +90,7 @@ internal fun ConversationChangesCard(
             val inProject = actions.projectPath(file.path)
             val folds = file.edits.isNotEmpty()
             val open = folds && file.path in opened
-            FileRow(
+            ConversationChangedFileRow(
                 file = file,
                 folder = inProject?.substringBeforeLast('/', "")?.let {
                     if (it.isEmpty()) it else "$it/"
@@ -110,7 +103,19 @@ internal fun ConversationChangesCard(
                         else -> opened = opened + file.path
                     }
                 },
-                onOpen = { actions.onOpenPath(file.path) }
+                onOpen = { actions.onOpenPath(file.path) },
+                undo = if (undo != null && !file.undone && actions.onUndoFile != null) {
+                    {
+                        ConversationUndoFileButton(
+                            undo,
+                            UndoTarget.File(file.path, file.name, inProject ?: file.path),
+                            actions,
+                            held
+                        )
+                    }
+                } else {
+                    null
+                }
             )
             if (open) {
                 Column(
@@ -144,109 +149,6 @@ internal fun ConversationChangesCard(
                     textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
                 )
             }
-        }
-    }
-}
-
-/** [open]: whether what changed shows under the row, or null when the row opens the review. */
-@Composable
-private fun FileRow(
-    file: ConversationChanges.File,
-    folder: String,
-    open: Boolean?,
-    onTap: () -> Unit,
-    onOpen: () -> Unit
-) {
-    val colors = LpmTheme.colors
-    val hint = stringResource(
-        when (open) {
-            null -> R.string.conversation_opens_changes
-            true -> R.string.conversation_hides_changes
-            false -> R.string.conversation_shows_changes
-        }
-    )
-    val counts = stringResource(R.string.conversation_changes, "${file.added}", "${file.removed}")
-    val new = stringResource(R.string.conversation_new_file)
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            Modifier
-                .weight(1f)
-                .heightIn(min = 40.dp)
-                .clickableNoIndication(onTap)
-                .clearAndSetSemantics {
-                    contentDescription = listOfNotNull(
-                        folder + file.name,
-                        new.takeIf { file.created },
-                        counts
-                    ).joinToString(", ")
-                    role = Role.Button
-                    onClick(hint) {
-                        onTap()
-                        true
-                    }
-                },
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (open != null) {
-                Icon(
-                    painter = painterResource(DesignR.drawable.ic_chevron_right),
-                    contentDescription = null,
-                    tint = colors.secondaryLabel,
-                    modifier = Modifier.size(12.dp).rotate(if (open) 90f else 0f)
-                )
-            }
-            // "New" right after the name, which gives way before it.
-            Row(
-                Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = colors.secondaryLabel)) { append(folder) }
-                        append(file.name)
-                    },
-                    modifier = Modifier.weight(1f, fill = false),
-                    style = LpmTheme.typography.subheadline.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.label,
-                    maxLines = 1,
-                    overflow = TextOverflow.StartEllipsis
-                )
-                if (file.created) {
-                    Text(
-                        text = new,
-                        modifier = Modifier
-                            .background(colors.green.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                        style = LpmTheme.typography.caption2.copy(fontWeight = FontWeight.SemiBold),
-                        color = colors.green
-                    )
-                }
-            }
-            DiffStat(file.added, file.removed)
-        }
-        val open = stringResource(R.string.conversation_open_named_file, file.name)
-        Box(
-            Modifier
-                .size(width = 32.dp, height = 40.dp)
-                .clickableNoIndication(onOpen)
-                .clearAndSetSemantics {
-                    contentDescription = open
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(DesignR.drawable.ic_description),
-                contentDescription = null,
-                tint = colors.secondaryLabel,
-                modifier = Modifier.size(16.dp)
-            )
         }
     }
 }

@@ -18,10 +18,13 @@ import {
   type SessionFilter,
   type SessionRow as Row,
 } from "../../agentSessions";
-import type { PersistedHistoryEntry } from "../../terminals";
+import { GLOBAL_TERMINALS_KEY, GLOBAL_TERMINALS_LABEL, type PersistedHistoryEntry } from "../../terminals";
 import { isImeComposing } from "../../imeComposing";
 import { providerMeta } from "../../agentStatus";
+import { CHAT_SEARCH_MIN } from "../../conversation/chatSearch";
+import { useCanSearchChats } from "../../hooks/useCanSearchChats";
 import { useCodexAccountsOf } from "../../hooks/useCodexAccountsOf";
+import { usePalette } from "../../store/palette";
 
 interface ResumeSessionModalProps {
   projectName: string;
@@ -32,7 +35,7 @@ interface ResumeSessionModalProps {
   hidden: ReadonlySet<string>;
   onResume: (row: Row) => void;
   onFocusTerminal: (terminalId: string) => void;
-  onForget: (row: Row) => void;
+  onHide: (row: Row) => void;
   onRestoreHidden: () => void;
   onClose: () => void;
 }
@@ -57,10 +60,11 @@ export function ResumeSessionModal({
   hidden,
   onResume,
   onFocusTerminal,
-  onForget,
+  onHide,
   onRestoreHidden,
   onClose,
 }: ResumeSessionModalProps) {
+  const canSearchChats = useCanSearchChats(projectName);
   const codexAccounts = useCodexAccountsOf(projectName)?.accounts;
   const [searchInput, setSearchInput] = useState("");
   // Both halves of the round trip in one state: a search that also reset the
@@ -163,9 +167,9 @@ export function ResumeSessionModal({
       // the top of the list loses the user's place.
       const index = rows.findIndex((r) => r.key === row.key);
       setActiveKey((rows[index + 1] ?? rows[index - 1])?.key ?? null);
-      onForget(row);
+      onHide(row);
     },
-    [rows, onForget],
+    [rows, onHide],
   );
 
   const move = useCallback(
@@ -246,7 +250,8 @@ export function ResumeSessionModal({
     [providers, filter],
   );
 
-  const searching = query.search.trim().length > 0;
+  const words = query.search.trim();
+  const searching = words.length > 0;
   const stale = loading && sessions !== null;
   const empty = rows.length === 0 && !loading;
   const skeleton = sessions === null || (stale && rows.length === 0);
@@ -254,6 +259,12 @@ export function ResumeSessionModal({
   const moreLabel = loading ? "Loading…" : searching ? "Search further back" : "Show older sessions";
   const showFilter = providers.length > 1 || filter !== "all";
   const hiddenCount = hidden.size;
+  const insideSearch = searching && canSearchChats && words.length >= CHAT_SEARCH_MIN;
+  const searchInside = () => {
+    onClose();
+    usePalette.getState().show("chats", words);
+  };
+  const where = projectName === GLOBAL_TERMINALS_KEY ? GLOBAL_TERMINALS_LABEL : "this project";
 
   return (
     <Modal
@@ -266,7 +277,7 @@ export function ResumeSessionModal({
         <div className="px-5 pt-5">
           <h3 className="text-base font-semibold text-[var(--text-primary)]">Resume session</h3>
           <p className="mt-1 text-[12px] text-[var(--text-secondary)]">
-            Continue any past agent conversation from this project in a new tab.
+            Continue any past agent conversation from {where} in a new tab.
           </p>
         </div>
 
@@ -323,13 +334,15 @@ export function ResumeSessionModal({
           ) : empty ? (
             <ResumeSessionEmpty
               searching={searching}
-              term={query.search.trim()}
+              term={words}
               provider={filter}
               failed={failed}
+              where={where}
               hiddenCount={hiddenCount}
               onShowAll={() => setFilter("all")}
               onMore={hasMore ? loadMore : undefined}
               moreLabel={moreLabel}
+              onSearchInside={insideSearch ? searchInside : undefined}
             />
           ) : (
             // Dimmed, not replaced: the rows on screen still answer the last
@@ -350,7 +363,7 @@ export function ResumeSessionModal({
                       domId={resumeRowDomId(row.key)}
                       onHover={handleHover}
                       onPick={pick}
-                      onForget={row.openInTerminalId === undefined ? hide : undefined}
+                      onHide={row.openInTerminalId === undefined ? hide : undefined}
                     />
                   ))}
                 </div>

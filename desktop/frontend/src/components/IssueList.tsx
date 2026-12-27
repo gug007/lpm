@@ -4,6 +4,8 @@ import { filterIssues, type OpenIssue } from "../issues";
 
 interface IssueListProps {
   root: string;
+  // The issues, where the dialog has read them already.
+  loaded?: OpenIssue[];
   onPick: (issue: OpenIssue) => void;
   onClose: () => void;
 }
@@ -11,8 +13,10 @@ interface IssueListProps {
 const NOTE = "px-3 py-2 text-[12px] text-[var(--text-muted)]";
 
 // A repository's open issues with a search box; ↑ ↓ and ↵ pick one.
-export function IssueList({ root, onPick, onClose }: IssueListProps) {
-  const { issues, error } = useOpenIssues(root, true);
+export function IssueList({ root, loaded, onPick, onClose }: IssueListProps) {
+  const read = useOpenIssues(root, !loaded);
+  const issues = loaded ?? read.issues;
+  const { error } = read;
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);

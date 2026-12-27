@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/react-virtual";
 import { holdsAnswer } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
@@ -352,16 +352,18 @@ export function ConversationRows({
           <ConversationPinnedPrompt
             item={prompt}
             pins={pinned}
-            steps={line.several ? line.shown : undefined}
+            steps={line.prompts.length > 1 ? line.shown : undefined}
+            prompts={line.prompts}
             zoom={zoom}
             onShow={() => showPrompt(said?.id)}
             onStep={moves.toPrompt}
+            onGo={showPrompt}
           />
         )}
       </div>
       <div ref={top}>{header}</div>
       <div ref={before}>{earlier}</div>
-      <div ref={container} data-rows className="relative isolate">
+      <div ref={container} data-rows className="@container relative isolate">
         {virtualizer.getVirtualItems().map((item) => {
           const row = rows[item.index];
           const space = spaceAbove(rows[item.index - 1], row, compact && row.id !== newRow);
@@ -375,7 +377,7 @@ export function ConversationRows({
             >
               <div
                 className={`${COLUMN} flex flex-col ${compact ? "gap-1.5" : "gap-2.5"} ${row.inWork ? "" : space}`}
-                style={{ zoom }}
+                style={{ zoom, "--zoom": zoom } as CSSProperties}
               >
                 {row.id === newRow && <ConversationNewDivider />}
                 {row.inWork ? (

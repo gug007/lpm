@@ -47,7 +47,6 @@ function mount(zone: ZoneInfo, display: ZoneDisplay, layers: ZoneLayerView[], pr
           display={display}
           layers={layers}
           projectName={projectName}
-          disabled={false}
           onRun={h.onRun}
           onZoneContextMenu={onZoneContextMenu}
         />
@@ -194,7 +193,6 @@ describe("a folded zone", () => {
               display="header"
               layers={foldedLayers()}
               projectName="app"
-              disabled={false}
               onRun={h.onRun}
               onZoneContextMenu={onZoneContextMenu}
             />

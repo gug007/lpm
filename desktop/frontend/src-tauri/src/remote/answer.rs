@@ -7,7 +7,9 @@ use super::RemoteHub;
 use crate::agent_box::BoxAgent;
 use crate::agentkind::AgentKind;
 use crate::rt::AppHandle;
-use crate::status::{is_live, now_millis, StatusEntry, StatusStore, STATUS_DONE, STATUS_WAITING};
+use crate::status::{
+    is_live, now_millis, StatusEntry, StatusStore, STATUS_DONE, STATUS_ERROR, STATUS_WAITING,
+};
 use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use std::sync::Arc;
@@ -170,8 +172,10 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
 
 /// Picks `option` of the dialog `dialog` (its id) on `terminal`, the way a
 /// phone's `pick` does: only while the report `key` from `ts` still waits there
-/// and the screen still shows that dialog. Otherwise nothing is typed, and what
+/// and the screen still shows that dialog. With `text`, writes it in the option's
+/// text box, as a phone's `input` does. Otherwise nothing is typed, and what
 /// moved on comes back in words.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn pick(
     hub: &RemoteHub,
     app: &AppHandle,
@@ -180,14 +184,15 @@ pub(super) fn pick(
     (key, ts): (&str, i64),
     dialog: &str,
     option: &str,
+    text: Option<&str>,
 ) -> Result<Option<String>, String> {
     let request = Request {
         project: project.to_string(),
         terminal: terminal.to_string(),
         key: key.to_string(),
         ts,
-        action: PICK.to_string(),
-        text: String::new(),
+        action: if text.is_some() { INPUT } else { PICK }.to_string(),
+        text: text.unwrap_or_default().to_string(),
         option: option.to_string(),
         dialog: dialog.to_string(),
         form: None,
@@ -197,12 +202,18 @@ pub(super) fn pick(
     };
     let entries = app.state::<Arc<StatusStore>>().list(project);
     let press = |keys: &str| crate::pty::remote_write(app, terminal, keys).map_err(|_| gone());
-    let keys = make_way(hub, &entries, &request, press)
-        .and_then(|()| super::dialog::still_shown(hub, terminal, dialog, option));
-    match keys {
-        Ok(keys) => crate::pty::remote_write(app, terminal, &keys)
-            .map(|_| None)
-            .map_err(|_| gone()),
+    let writes = make_way(hub, &entries, &request, press).and_then(|()| match text {
+        Some(text) => super::dialog::input_still_shown(hub, terminal, dialog, option, text, false),
+        None => super::dialog::still_shown(hub, terminal, dialog, option).map(|keys| vec![keys]),
+    });
+    match writes {
+        Ok(writes) => {
+            write_apart(app, terminal, &writes, FORM_WRITE_GAP)?;
+            if let Some(text) = text {
+                super::own_answer::note(terminal, text);
+            }
+            Ok(None)
+        }
         Err(moved_on) => Ok(Some(moved_on)),
     }
 }
@@ -391,8 +402,8 @@ fn ready_for_reply(entries: &[StatusEntry], terminal: &str) -> Result<(), String
 }
 
 /// Once the agent quits, its tab is a plain shell that would run the reply as a
-/// command. Where the shell can't be watched (an SSH or WSL tab), the finish the
-/// notification reported must still stand, as the notification itself does.
+/// command. Where the shell can't be watched (an SSH or WSL tab), the finish or
+/// problem the phone was told of must still stand, as its notification does.
 fn agent_still_there(
     shell_at_prompt: Option<bool>,
     entries: &[StatusEntry],
@@ -402,7 +413,7 @@ fn agent_still_there(
         entries.iter().any(|e| {
             e.key == r.key
                 && e.pane_id == r.terminal
-                && e.value == STATUS_DONE
+                && matches!(e.value.as_str(), STATUS_DONE | STATUS_ERROR)
                 && e.timestamp == r.ts
         })
     };

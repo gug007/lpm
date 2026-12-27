@@ -4,6 +4,7 @@ import { pastTabNamesFor } from "../pastTabNames";
 import { pinnedAgentTabsOf } from "../sidebarPinnedAgents";
 import { useKeptTerminalsStore } from "../store/keptTerminals";
 import { useSavedTabTitles } from "../store/savedTabTitles";
+import { useTabForks } from "../store/tabForks";
 import { useTerminalTargets } from "../store/terminalTargets";
 import { knownTabTitles, useTerminalTitles } from "../store/terminalTitles";
 import type { ProjectInfo, ProjectTab, StatusEntry } from "../types";
@@ -14,6 +15,11 @@ import { isPeerName } from "./markers";
 // the tabs knows those. So its project list carries them.
 
 function tabsOf(project: ProjectInfo): ProjectTab[] {
+  const forks = useTabForks.getState().byProject[project.name];
+  return listedTabs(project).map((t) => (t.id && forks?.[t.id] ? { ...t, fork: forks[t.id] } : t));
+}
+
+function listedTabs(project: ProjectInfo): ProjectTab[] {
   const open = useTerminalTargets.getState().byProject[project.name];
   const reporting = reportingPanes(project);
   if (!open) {
@@ -78,5 +84,8 @@ export function rememberProjectTabs(projects: ProjectInfo[]): void {
   for (const { name, tabs } of projects) {
     if (!tabs || !isPeerName(name) || name in openHere) continue;
     remember(name, Object.fromEntries(tabs.flatMap((t) => (t.id ? [[t.id, t.title]] : []))));
+    useTabForks
+      .getState()
+      .setProjectForks(name, Object.fromEntries(tabs.flatMap((t) => (t.id && t.fork ? [[t.id, t.fork]] : []))));
   }
 }

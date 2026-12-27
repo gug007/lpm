@@ -81,6 +81,29 @@ internal fun NewFolderAlert(onCreate: (String) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
+/** "Rename folder": its name, then Rename or Cancel. */
+@Composable
+internal fun RenameFolderAlert(
+    folder: HistoryFolder,
+    onRename: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var name by remember(folder.id) { mutableStateOf(folder.name) }
+    LpmAlert(
+        title = stringResource(R.string.history_rename_folder),
+        textField = {
+            AlertTextField(name, {
+                name = it
+            }, placeholder = stringResource(R.string.history_folder_name))
+        },
+        buttons = listOf(
+            AlertButton(stringResource(R.string.history_rename)) { onRename(name) },
+            AlertButton(stringResource(R.string.history_cancel), AlertRole.Cancel)
+        ),
+        onDismissRequest = onDismiss
+    )
+}
+
 /** "Move to folder": each folder, out of its folder, a new one, or Cancel. */
 @Composable
 internal fun MoveToFolderDialog(

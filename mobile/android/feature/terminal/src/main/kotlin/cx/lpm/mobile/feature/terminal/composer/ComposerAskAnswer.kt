@@ -6,9 +6,12 @@ import cx.lpm.mobile.core.data.agents.WriteOutcome
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.AgentDialog
+import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.amendBox
 import cx.lpm.mobile.core.model.answerBox
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
@@ -52,8 +55,17 @@ internal sealed interface AskReply {
     /** It is the answer of the question's text box. */
     data class Answer(val target: AskAnswerTarget) : AskReply
 
+    /** It goes with a yes or a no, whichever the reader says. */
+    data class Choose(val choice: AskChoice) : AskReply
+
     /** It stays in the message box until the question is answered. */
     data object Wait : AskReply
+}
+
+/** A question [agent] waits on a yes or a no to, which take a message with them. */
+data class AskChoice(val read: AgentDialogRead, val dialog: AgentDialog, val agent: String) {
+    /** The answers that take one. */
+    val answers: List<AgentDialogOption> = dialog.options.filter { it.amends }
 }
 
 /**
@@ -88,9 +100,27 @@ internal class ComposerAskAnswer(
     private val failure = MutableStateFlow<AskAnswerProblem?>(null)
     val problem: StateFlow<AskAnswerProblem?> = failure.asStateFlow()
 
+    private val offered = MutableStateFlow<AskChoice?>(null)
+
+    /** A message sent waits for the reader to say which answer it goes with. */
+    val choice: StateFlow<AskChoice?> = offered.asStateFlow()
+
     private var started: AskAnswerTarget? = null
 
     init {
+        if (dialogs != null && projects != null) {
+            scope.launch {
+                offered.flatMapLatest { choice ->
+                    if (choice == null) {
+                        flowOf(true)
+                    } else {
+                        combine(dialogs.state, projects.state) { d, p ->
+                            asked(choice.read, choice.dialog, d, p) != null
+                        }
+                    }
+                }.collect { asks -> if (!asks) offered.value = null }
+            }
+        }
         if (answers != null && dialogs != null && projects != null) {
             scope.launch {
                 answers.targets.map { it[termId] }.distinctUntilChanged()
@@ -99,7 +129,7 @@ internal class ComposerAskAnswer(
                             flowOf(null)
                         } else {
                             combine(dialogs.state, projects.state) { d, p ->
-                                target to asked(target, d, p)
+                                target to asked(target.read, target.dialog, d, p)
                             }
                         }
                     }
@@ -110,14 +140,15 @@ internal class ComposerAskAnswer(
 
     val active: Boolean get() = shown.value != null
 
-    /** The agent's name while it still asks [target]'s question on screen; null once it doesn't. */
+    /** The agent's name while it still asks [asked] of [of] on screen; null once it doesn't. */
     private fun asked(
-        target: AskAnswerTarget,
+        of: AgentDialogRead,
+        asked: AgentDialog,
         dialogs: AgentDialogState,
         projects: ProjectsState
     ): String? {
         val read = dialogs.reads[termId]
-        if (read?.key != target.read.key || read.dialog?.id != target.dialog.id) return null
+        if (read?.key != of.key || read.dialog?.id != asked.id) return null
         return asking(read, projects)
     }
 
@@ -140,6 +171,7 @@ internal class ComposerAskAnswer(
             started = null
         } else if (target != started) {
             started = target
+            offered.value = null
             val held = target.option.text.orEmpty()
             val empty = store?.current?.tabs?.all { it.text.isBlank() && it.attachments.isEmpty() }
             if (held.isNotEmpty() && empty == true) prefill(held)
@@ -165,7 +197,8 @@ internal class ComposerAskAnswer(
     /**
      * What a message sent now does, with no answer begun: while the agent's question waits,
      * as the Mac read it for the report standing now or before the agent starts, it answers
-     * the question's text box ([answerBox]), or with none it waits.
+     * the question's text box ([answerBox]), or with none goes with its yes or its no where
+     * they take one, or else waits.
      */
     fun reply(): AskReply {
         val dialogs = dialogs ?: return AskReply.Prompt
@@ -185,8 +218,32 @@ internal class ComposerAskAnswer(
 
     private fun answering(read: AgentDialogRead, writes: Boolean): AskReply {
         val dialog = read.dialog?.takeUnless { it.aside } ?: return AskReply.Prompt
-        val box = dialog.answerBox()?.takeIf { writes } ?: return AskReply.Wait
-        return AskReply.Answer(AskAnswerTarget(read, dialog, box))
+        if (!writes) return AskReply.Wait
+        dialog.answerBox()?.let { return AskReply.Answer(AskAnswerTarget(read, dialog, it)) }
+        val agent = projects?.state?.value?.let { asking(read, it) }
+        if (agent == null || dialogs?.amendAvailable != true) return AskReply.Wait
+        val choice = AskChoice(read, dialog, agent)
+        return if (choice.answers.isEmpty()) AskReply.Wait else AskReply.Choose(choice)
+    }
+
+    /** Asks which answer a message goes with, and keeps it meanwhile. Always false. */
+    fun offer(choice: AskChoice): Boolean {
+        failure.value = null
+        offered.value = choice
+        return false
+    }
+
+    /** Sends the message with [answer], as its note; true once it's on its way. */
+    fun sendWith(answer: AgentDialogOption, state: SendState, tab: ComposerTab): Boolean {
+        val choice = offered.value ?: return false
+        offered.value = null
+        val box = answer.amendBox(choice.agent)
+        return sendToQuestion(AskAnswerTarget(choice.read, choice.dialog, box), state, tab)
+    }
+
+    /** The message stays, with no answer to go with. */
+    fun cancelChoice() {
+        offered.value = null
     }
 
     /**

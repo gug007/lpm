@@ -44,7 +44,7 @@ export function ActionButton({
       className={`relative inline-flex h-8 shrink-0 cursor-grab select-none items-center whitespace-nowrap rounded-lg text-xs font-medium transition-all duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${actionStyles[variant]}`}
     >
       {label}
-      {runKey && <ActionRunMarkBadge runKey={runKey} />}
+      {runKey && <ActionRunMarkBadge runKeys={[runKey]} />}
     </button>
   );
 }

@@ -35,11 +35,13 @@ class TerminalScriptsTest {
         assertEquals("window.lpmSetInsets(0, 291)", TerminalScripts.setInsets(0, 291))
         assertEquals("window.lpmSetFontSize(14)", TerminalScripts.setFontSize(14))
         assertEquals(
-            "window.lpmSetTheme('#2b2b2b','#c8c8c8','#c8c8c8','#484848')",
+            "window.lpmSetTheme('#2b2b2b','#c8c8c8','#c8c8c8','#484848'," +
+                "'${TerminalTheme.ClaudeDark.ansi}')",
             TerminalScripts.setTheme(TerminalTheme.ClaudeDark)
         )
         assertEquals(
-            "window.lpmSetTheme('#282c34','#abb2bf','#528bff','#3e4451')",
+            "window.lpmSetTheme('#282c34','#abb2bf','#528bff','#3e4451'," +
+                "'${TerminalTheme.OneDark.ansi}')",
             TerminalScripts.setTheme(TerminalTheme.OneDark)
         )
         assertEquals("window.lpmCapture(200)", TerminalScripts.capture(200))

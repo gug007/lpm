@@ -300,7 +300,7 @@ private fun MarkdownBlockView(
             )
         }
 
-        is Kind.Table -> MarkdownTableView(kind.table, code, link, named)
+        is Kind.Table -> MarkdownTableView(kind.table, block.text, code, link, named)
 
         is Kind.Code -> MarkdownCodeBlock(
             block.text,

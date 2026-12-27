@@ -131,7 +131,8 @@ pub(super) fn note_tree(
                 item.get("canSwitchAccount"),
                 item.get("switchingTo"),
                 item.get("switchedFrom"),
-                item.get("forks")
+                item.get("forks"),
+                item.get("fork")
             ])
         })
         .collect();

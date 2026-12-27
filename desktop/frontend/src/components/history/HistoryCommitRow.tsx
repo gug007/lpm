@@ -4,6 +4,7 @@ import { commitCiMark, type CommitCiStates } from "../../commitCi";
 import { commitAgent, coAuthorName, type HistoryCommit } from "../../gitHistory";
 import { relativeAgo } from "../../relativeTime";
 import { CommitCiIcon } from "../CommitCiIcon";
+import { SearchHighlight } from "../SearchHighlight";
 import { AgentGlyph } from "../terminal/AgentGlyph";
 import { HistoryGraphCell } from "./HistoryGraphCell";
 import { DIM_OPACITY, ROW_H, isDimmed } from "./graphGeometry";
@@ -11,7 +12,10 @@ import { DIM_OPACITY, ROW_H, isDimmed } from "./graphGeometry";
 interface HistoryCommitRowProps {
   commit: HistoryCommit;
   ci: CommitCiStates;
-  graph: GraphRow;
+  // Unset for a commit a search found further back than the graph goes.
+  graph: GraphRow | undefined;
+  // The search the list is showing, marked in the text; the graph is out of it.
+  query?: string;
   lanes: number;
   // The branch whose line is hovered; every other commit fades.
   hover: number | null;
@@ -22,9 +26,9 @@ interface HistoryCommitRowProps {
 
 const MAX_REFS = 2;
 
-function rowLabels(commit: HistoryCommit, graph: GraphRow): string[] {
+function rowLabels(commit: HistoryCommit, graph: GraphRow | undefined): string[] {
   const labels = commit.refs.slice(0, MAX_REFS);
-  if (graph.label && !labels.includes(graph.label)) labels.push(graph.label);
+  if (graph?.label && !labels.includes(graph.label)) labels.push(graph.label);
   return labels;
 }
 
@@ -32,6 +36,7 @@ export const HistoryCommitRow = memo(function HistoryCommitRow({
   commit,
   ci,
   graph,
+  query = "",
   lanes,
   hover,
   selected,
@@ -40,8 +45,8 @@ export const HistoryCommitRow = memo(function HistoryCommitRow({
 }: HistoryCommitRowProps) {
   const agent = commitAgent(commit);
   const labels = rowLabels(commit, graph);
-  const textColor = branchTextColor(graph.branch);
-  const dimmed = isDimmed(graph.branch, hover);
+  const textColor = graph ? branchTextColor(graph.branch) : "var(--text-secondary)";
+  const dimmed = !query && !!graph && isDimmed(graph.branch, hover);
   return (
     <button
       type="button"
@@ -52,14 +57,16 @@ export const HistoryCommitRow = memo(function HistoryCommitRow({
         selected ? "bg-[var(--bg-active)]" : "hover:bg-[var(--bg-hover)]"
       }`}
     >
-      <span
-        aria-hidden
-        className="flex shrink-0 self-stretch"
-        onMouseEnter={() => onHover(graph.branch)}
-        onMouseLeave={() => onHover(null)}
-      >
-        <HistoryGraphCell row={graph} lanes={lanes} hover={hover} unpushed={commit.unpushed} />
-      </span>
+      {graph && !query && (
+        <span
+          aria-hidden
+          className="flex shrink-0 self-stretch"
+          onMouseEnter={() => onHover(graph.branch)}
+          onMouseLeave={() => onHover(null)}
+        >
+          <HistoryGraphCell row={graph} lanes={lanes} hover={hover} unpushed={commit.unpushed} />
+        </span>
+      )}
       <span
         className="flex min-w-0 flex-1 items-center gap-2.5 transition-opacity"
         style={{ opacity: dimmed ? DIM_OPACITY + 0.15 : 1 }}
@@ -71,14 +78,14 @@ export const HistoryCommitRow = memo(function HistoryCommitRow({
             style={{ color: textColor, backgroundColor: `color-mix(in srgb, ${textColor} 13%, transparent)` }}
             title={name}
           >
-            {name}
+            <SearchHighlight text={name} query={query} />
           </span>
         ))}
         <span
           className={`min-w-0 flex-1 truncate text-[13px] ${selected ? "text-[var(--text-primary)]" : "text-[var(--text-secondary)] group-hover:text-[var(--text-primary)]"}`}
           title={commit.subject}
         >
-          {commit.subject}
+          <SearchHighlight text={commit.subject} query={query} />
         </span>
         {agent && (
           <span title={`With ${coAuthorName(commit.coAuthors[0])}`} className="flex shrink-0">

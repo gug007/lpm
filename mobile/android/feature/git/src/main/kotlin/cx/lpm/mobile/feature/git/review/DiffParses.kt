@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.GitDiffResult
 import cx.lpm.mobile.core.ui.diff.ParsedDiff
 import cx.lpm.mobile.core.ui.diff.expandDiff
 import cx.lpm.mobile.core.ui.diff.extension
+import cx.lpm.mobile.core.ui.diff.hideWhitespace
 import cx.lpm.mobile.feature.git.data.OpenedGaps
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -33,6 +34,11 @@ internal class DiffParses(
     /** path → parse. */
     val parsed: StateFlow<Map<String, ParsedDiff>> = mutable.asStateFlow()
 
+    private val mutableQuiet = MutableStateFlow<Map<String, ParsedDiff>>(emptyMap())
+
+    /** path → the same without its whitespace changes, for the files that have any. */
+    val quiet: StateFlow<Map<String, ParsedDiff>> = mutableQuiet.asStateFlow()
+
     private val sources = mutableMapOf<String, Source>()
     private val jobs = mutableMapOf<String, Job>()
 
@@ -56,11 +62,18 @@ internal class DiffParses(
 
     private suspend fun build(path: String, source: Source) {
         val (file, ranges) = source.opened?.let { it.file to it.ranges } ?: (null to emptyList())
-        val (text, parse) = withContext(dispatcher) {
+        val (text, parse, still) = withContext(dispatcher) {
             val text = file?.let { expandDiff(source.diff, it, ranges) }
-            text to ParsedDiff.parse(text ?: source.diff, extension(path))
+            val shown = text ?: source.diff
+            val opened = if (text == null) emptyList() else ranges
+            Triple(
+                text,
+                ParsedDiff.parse(shown, extension(path)),
+                hideWhitespace(shown, opened)?.let { ParsedDiff.parse(it, extension(path)) }
+            )
         }
         if (sources[path] != source) return
+        mutableQuiet.update { if (still == null) it - path else it + (path to still) }
         mutable.update { it + (path to parse) }
         if (file != null) onOpened(path, text != null)
     }
@@ -68,6 +81,7 @@ internal class DiffParses(
     private fun forget(path: String) {
         jobs.remove(path)?.cancel()
         sources.remove(path)
+        if (path in mutableQuiet.value) mutableQuiet.update { it - path }
         if (path in mutable.value) mutable.update { it - path }
     }
 }

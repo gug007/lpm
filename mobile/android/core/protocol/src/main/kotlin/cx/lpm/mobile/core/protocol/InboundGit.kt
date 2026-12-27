@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.CommitFile
 import cx.lpm.mobile.core.model.CommitHookFailure
 import cx.lpm.mobile.core.model.GitAutoRun
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitDiffEntry
 import cx.lpm.mobile.core.model.GitDiffResult
@@ -19,6 +20,7 @@ import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
+import cx.lpm.mobile.core.model.objects
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.core.model.strings
 
@@ -134,6 +136,24 @@ internal val gitParsers = parsers {
     }
     put("gitMergeRun") { o -> Inbound.GitMergeStep(GitMergeRun.parse(o)) }
     put("git-changed") { o -> Inbound.GitChanged(o.str("project")) }
+    put("gitBranchPulls") { o ->
+        Inbound.GitBranchPulls(
+            project = o.str("project"),
+            pulls = if (o.ok) {
+                o.objects("pulls").orEmpty().mapNotNull(GitBranchPull::parse)
+            } else {
+                null
+            }
+        )
+    }
+    put("gitHistorySearch") { o ->
+        Inbound.GitHistorySearch(
+            project = o.str("project"),
+            query = o.str("query"),
+            page = if (o.ok) HistoryPage.parse(o) else null,
+            error = o.failure("Couldn't search the history.")
+        )
+    }
     put("gitHistory") { o ->
         Inbound.GitHistory(
             project = o.str("project"),

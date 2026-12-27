@@ -20,6 +20,7 @@ vi.mock("../../../bridge/runtime", () => ({
 }));
 
 import { DiffPoolRow } from "./DiffPoolRow";
+import { useDiffWhitespace } from "./diffWhitespace";
 import { createDiffRowsStore, type DiffRowsStore } from "./diffPoolRows";
 
 let container: HTMLDivElement;
@@ -85,6 +86,15 @@ describe("DiffPoolRow", () => {
     expect(tryAgain()).toBeUndefined();
     act(() => store.getState().patch("src/lib/billing.ts", { failure: undefined, retrying: false }));
     expect(container.textContent).not.toContain("Couldn't load");
+  });
+
+  it("says when only whitespace changed, while that is hidden", async () => {
+    store.getState().patch("src/lib/billing.ts", { onlyWhitespace: true });
+    await show();
+    expect(container.textContent).not.toContain("Only whitespace changed");
+    act(() => useDiffWhitespace.getState().setHidden(true));
+    expect(container.textContent).toContain("Only whitespace changed");
+    act(() => useDiffWhitespace.getState().setHidden(false));
   });
 
   it("names the computer it can't reach, and reads again once that is back", async () => {

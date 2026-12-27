@@ -47,7 +47,9 @@ data class GitHistoryState(
     /** How each project's recent pushed commits did on CI, by full hash. */
     val commitChecks: Map<String, Map<String, CiCheck.State>> = emptyMap(),
     val files: Map<CommitKey, HistoryFiles> = emptyMap(),
-    val patches: Map<PatchKey, HistoryPatch> = emptyMap()
+    val patches: Map<PatchKey, HistoryPatch> = emptyMap(),
+    /** What each project's History is searched for, and what that found. */
+    val searches: Map<String, GitHistorySearch> = emptyMap()
 ) {
     fun log(project: String): HistoryLog = logs[project] ?: HistoryLog()
 
@@ -71,12 +73,14 @@ class GitHistoryStore(private val session: MacSession) : SessionStore {
     private val client: LpmClient? get() = session.client
     private val timeout = GenerationTimeout<String>(session.scope)
     private val asked = mutableMapOf<PatchKey, CommitFile>()
+    private val searches = GitHistorySearches(session, mutable, timeout, LATE_ANSWER)
 
     override fun wire(client: LpmClient) {
         client.onGitHistory = ::applyHistory
         client.onGitCommitChecks = ::applyCommitChecks
         client.onGitCommitFiles = ::applyFiles
         client.onGitCommitPatch = ::applyPatch
+        client.onGitHistorySearch = searches::apply
     }
 
     override fun reset() {
@@ -93,11 +97,18 @@ class GitHistoryStore(private val session: MacSession) : SessionStore {
             if (entry.files == null && entry.error == null) loadFiles(key.project, key.hash)
         }
         asked.toMap().forEach { (key, file) -> loadPatch(key.project, key.hash, file) }
+        searches.onConnectionReset()
     }
 
     /** The Mac answers History, and the project is in a folder it can read. */
     fun canShowHistory(project: Project): Boolean =
         client?.hostFeatures?.contains(LpmClient.GIT_HISTORY_FEATURE) == true && !project.isRemote
+
+    /** The Mac looks through the branch's commits. */
+    val canSearch: Boolean get() = searches.available
+
+    /** Looks for [text] in the branch's commits; blank ends the search. */
+    fun search(project: String, text: String) = searches.search(project, text)
 
     /** The newest page again; what's listed stays until it lands. */
     fun load(project: String) = request(project, skip = 0)

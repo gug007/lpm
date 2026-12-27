@@ -489,6 +489,12 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
             s.copy(terminals = s.terminals + (project to reordered))
         }
         client?.reorderTerminals(project, order)
+        // The desktop keeps each pane's pinned tabs first, so it can settle on another
+        // order than this one, or on the one it had.
+        session.scope.launch {
+            delay(REORDER_SETTLE_MS)
+            loadTerminals(project)
+        }
     }
 
     /**
@@ -535,5 +541,6 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         const val CLOSED_BUFFER = 16
         const val QUEUED_PROMPT_DELAY_MS = 500L
         val RELOAD_DELAYS_MS = listOf(600L, 1_500L, 3_000L, 5_000L, 8_000L, 12_000L)
+        const val REORDER_SETTLE_MS = 1_500L
     }
 }

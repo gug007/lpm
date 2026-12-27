@@ -20,8 +20,27 @@ vi.mock("./files/FilesDiffEditor", () => ({
 import { CheckAICLIs } from "../../bridge/commands";
 import { AIGenerateModal } from "./AIGenerateModal";
 
-const CURRENT = "name: shop\nactions:\n  deploy-staging: ./deploy.sh\n  seed: npm run seed\n  test: npm test\n";
-const GENERATED = "name: shop\nactions:\n  test: npm test\n  lint: npm run lint\n";
+const CURRENT = `name: shop
+services:
+  web:
+    cmd: npm run dev
+    env:
+      API_KEY: sk-123
+actions:
+  deploy-staging: ./deploy.sh
+  seed: npm run seed
+  test: npm test
+profiles:
+  full: [web]
+`;
+const GENERATED = `name: shop
+services:
+  web:
+    cmd: npm run dev
+actions:
+  test: npm test
+  lint: npm run lint
+`;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -103,24 +122,25 @@ describe("AIGenerateModal", () => {
     await act(async () => button("Generate").click());
     await flush();
     expect(document.body.textContent).toContain(
-      "Replaces your current config: 2 actions you wrote aren't in the new one (deploy-staging, seed).",
+      "Replaces your current config. The new one leaves out 2 actions (deploy-staging, seed), 1 variable of web (API_KEY) and 1 profile (full).",
     );
-    expect(document.body.textContent).toContain("+1−2");
+    expect(document.body.textContent).not.toContain("sk-123");
+    expect(document.body.textContent).toContain("+1−6");
     expect(mocks.diff).toHaveBeenLastCalledWith(expect.objectContaining({ original: CURRENT, value: GENERATED }));
     await act(async () => button("Apply").click());
     expect(onApply).toHaveBeenCalledWith(GENERATED, false);
   });
 
-  it("puts the user's actions back on request, then saves", async () => {
+  it("puts back everything the user had on request, then saves", async () => {
     const { onApply } = await show(() => Promise.resolve(GENERATED));
     await act(async () => button("Generate").click());
     await flush();
     const keep = document.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     await act(async () => keep.click());
     const merged = mocks.diff.mock.calls.at(-1)![0].value;
-    expect(merged).toContain("deploy-staging: ./deploy.sh");
-    expect(merged).toContain("lint: npm run lint");
-    expect(document.body.textContent).toContain("Replaces your current config.");
+    expect(merged).toBe(CURRENT.replace("  test: npm test\n", "  test: npm test\n  lint: npm run lint\n"));
+    expect(document.body.textContent).toContain("Nothing goes missing");
+    expect(keep.checked).toBe(true);
     await act(async () => button("Apply & Save").click());
     expect(onApply).toHaveBeenCalledWith(merged, true);
   });

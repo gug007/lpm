@@ -50,6 +50,7 @@ function render(state: MergeState, sides: Map<string, ConflictSide> = new Map())
     root.render(
       <MergeConflictsPanel
         projectPath="/tmp/web"
+        target="feat/billing-flow"
         conflicts={conflicts}
         interactive
         aiBusy={false}
@@ -69,6 +70,37 @@ function render(state: MergeState, sides: Map<string, ConflictSide> = new Map())
 }
 
 describe("MergeConflictsPanel", () => {
+  it("names the branches on the buttons, and what each drops in the tooltip", () => {
+    const { button } = render({
+      merging: true,
+      source: "main",
+      files: [{ ...file("src/billing.ts", 2), oursOnly: 12, theirsOnly: 1 }],
+    });
+    expect(button("Keep billing-flow")[0].title).toBe("Use the whole file from feat/billing-flow. Drops 1 line of main");
+    expect(button("Take main")[0].title).toBe("Use the whole file from main. Drops 12 lines of feat/billing-flow");
+  });
+
+  it("keeps the branch's own side in a rebase, and continues that", () => {
+    const { button, conflicts, onContinue } = render({
+      merging: false,
+      rebasing: true,
+      branch: "feat/billing-flow",
+      source: "origin/feat/billing-flow",
+      files: [file("a.ts", 1)],
+    });
+    act(() => button("Keep billing-flow")[0].click());
+    expect(conflicts.takeSide).toHaveBeenCalledWith("a.ts", "theirs");
+    expect(button("Abort rebase")).toHaveLength(1);
+    expect(button("Continue rebase")[0].disabled).toBe(true);
+    expect(onContinue).not.toHaveBeenCalled();
+  });
+
+  it("offers no abort for conflicts no merge left", () => {
+    const { button } = render({ merging: false, source: "", files: [file("a.ts", 1)] });
+    expect(button("Abort merge")).toHaveLength(0);
+    expect(button("Take incoming")).toHaveLength(1);
+  });
+
   it("lists each file with its count and holds the merge until all are resolved", () => {
     const { button, conflicts } = render({
       merging: true,
@@ -80,7 +112,7 @@ describe("MergeConflictsPanel", () => {
     expect(container.textContent).toContain("resolved");
     expect(button("Continue merge")[0].disabled).toBe(true);
 
-    act(() => button("Use theirs")[0].click());
+    act(() => button("Take feature")[0].click());
     expect(conflicts.takeSide).toHaveBeenCalledWith("src/cart.ts", "theirs");
     act(() => button("Open")[0].click());
     expect(opened).toHaveBeenCalledWith("/tmp/web", "src/cart.ts", 7);
@@ -91,8 +123,8 @@ describe("MergeConflictsPanel", () => {
       { merging: true, source: "feature", files: [file("a.ts", 0, true)] },
       new Map([["a.ts", "theirs" as const]]),
     );
-    expect(container.textContent).toContain("resolved · used theirs");
-    expect(button("Use ours")).toHaveLength(0);
+    expect(container.textContent).toContain("resolved · took feature");
+    expect(button("Keep billing-flow")).toHaveLength(0);
     act(() => button("Continue merge")[0].click());
     expect(onContinue).toHaveBeenCalled();
   });

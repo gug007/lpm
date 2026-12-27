@@ -1,0 +1,50 @@
+# History finds a prompt by its words in any order, lists one sent twice once,
+# and gives a folder a new name.
+appId: cx.lpm.mobile
+name: 269-history-words-and-folders
+tags: [demo, terminal, composer]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Terminal 1"
+    timeout: 5000
+- tapOn: "Terminal 1"
+- extendedWaitUntil:
+    visible: "Message"
+    timeout: 10000
+- tapOn: "Add"
+- tapOn: "History"
+- extendedWaitUntil:
+    visible: "All projects"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- longPressOn: "Checkout"
+- extendedWaitUntil:
+    visible: "Rename"
+    timeout: 5000
+- takeScreenshot: 1-folder-menu
+- tapOn: "Rename"
+- extendedWaitUntil:
+    visible: "Rename folder"
+    timeout: 5000
+- eraseText
+- inputText: "Cart"
+- takeScreenshot: 2-rename-folder
+- tapOn: "Rename"
+- extendedWaitUntil:
+    visible: "Cart"
+    timeout: 5000
+- tapOn: "Cart"
+- extendedWaitUntil:
+    visible: "Write unit tests for lib/payments.ts"
+    timeout: 5000
+- tapOn: "All"
+- tapOn: "Search storefront"
+- inputText: "cart promo"
+- extendedWaitUntil:
+    visible: ".*sent 2 times.*"
+    timeout: 5000
+- assertVisible: "Add a promo code field to the cart summary"
+- takeScreenshot: 3-words-in-any-order

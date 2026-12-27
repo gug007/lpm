@@ -9,6 +9,11 @@ extension AppModel {
         client?.hostFeatures.contains(LpmClient.undoTurnFeature) == true
     }
 
+    /// The Mac undoes one file of a turn.
+    var canUndoFile: Bool {
+        client?.hostFeatures.contains(LpmClient.undoFileFeature) == true
+    }
+
     /// Asks the Mac what undoing `target`'s turn would do, then the reader whether to.
     func startUndoTurn(_ target: UndoTarget) {
         guard canUndoTurn, let client, !undoTurns.checking.contains(target.terminal) else { return }
@@ -17,11 +22,16 @@ extension AppModel {
             defer { undoTurns.checking.remove(target.terminal) }
             do {
                 let plan = try await undoTurns.plans.request {
-                    client.undoTurnPlan(checkpoint: target.checkpoint, paths: nil, reqId: $0)
+                    if let file = target.file {
+                        client.undoFilePlan(terminalId: target.terminal, checkpoint: target.checkpoint,
+                                            path: file.path, reqId: $0)
+                    } else {
+                        client.undoTurnPlan(checkpoint: target.checkpoint, paths: nil, reqId: $0)
+                    }
                 }
                 undoTurns.ask = UndoTurnAsk(target: target, plan: plan)
             } catch {
-                failed(target.terminal, error)
+                failed(target.terminal, error, file: target.file)
             }
         }
     }
@@ -40,18 +50,27 @@ extension AppModel {
         guard go, let client else { return }
         let target = ask.target
         let plan = ask.plan
-        undoTurns.show(TurnToast(terminal: target.terminal, text: UndoTurnText.busy(plan), busy: true))
+        undoTurns.show(TurnToast(terminal: target.terminal, text: UndoTurnText.busy(plan, file: target.file),
+                                 busy: true))
         Task {
             do {
                 let undo = try await undoTurns.undos.request {
-                    client.undoTurn(terminalId: target.terminal, checkpoint: target.checkpoint, whole: !plan.applies,
-                                    reqId: $0)
+                    if let file = target.file {
+                        client.undoFile(terminalId: target.terminal, checkpoint: target.checkpoint, path: file.path,
+                                        reqId: $0)
+                    } else {
+                        client.undoTurn(terminalId: target.terminal, checkpoint: target.checkpoint,
+                                        whole: !plan.applies, reqId: $0)
+                    }
                 }
                 Haptics.success()
-                undoTurns.show(TurnToast(terminal: target.terminal, text: UndoTurnText.done(plan),
-                                         undo: undo.isEmpty ? nil : undo, tell: target.prompt))
+                undoTurns.show(TurnToast(terminal: target.terminal, text: UndoTurnText.done(plan, file: target.file),
+                                         undo: undo.isEmpty ? nil : undo,
+                                         tell: target.prompt.map {
+                                             UndoTurnText.tellAgent($0, file: target.file?.from)
+                                         }))
             } catch {
-                failed(target.terminal, error)
+                failed(target.terminal, error, file: target.file)
             }
         }
     }
@@ -89,9 +108,11 @@ extension AppModel {
         return lpm?.covered == true ? plan : bare
     }
 
-    private func failed(_ terminal: String, _ error: Error) {
+    private func failed(_ terminal: String, _ error: Error, file: UndoTarget.File? = nil) {
         Haptics.warning()
-        undoTurns.show(TurnToast(terminal: terminal, text: error.localizedDescription))
+        let why = error.localizedDescription
+        undoTurns.show(file.map { TurnToast(terminal: terminal, text: UndoTurnText.failed($0), detail: why) }
+            ?? TurnToast(terminal: terminal, text: why))
     }
 
     func wireUndoTurn(_ c: LpmClient) {

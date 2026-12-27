@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyCloneProgress, countLabel, phaseMarks, type CloneProgressEvent } from "./cloneProgress";
+import { applyCloneProgress, clonePercent, countLabel, type CloneProgressEvent } from "./cloneProgress";
 
 const event = (over: Partial<CloneProgressEvent>): CloneProgressEvent => ({
   id: "c1",
@@ -38,30 +38,20 @@ describe("applyCloneProgress", () => {
   });
 });
 
-describe("phaseMarks", () => {
+describe("clonePercent", () => {
+  const at = (over: Partial<CloneProgressEvent>) => clonePercent(applyCloneProgress(null, event(over)));
+
+  it("goes from 0 to 100 once, over all of git's phases", () => {
+    expect(clonePercent(null)).toBeNull();
+    expect(at({ phase: "counting", percent: null })).toBe(0);
+    expect(at({ phase: "receiving", percent: 0 })).toBe(5);
+    expect(at({ phase: "receiving", percent: 50 })).toBe(42);
+    expect(at({ phase: "resolving", percent: 0 })).toBe(80);
+    expect(at({ phase: "checkout", percent: 100, finished: true })).toBe(100);
+  });
+
   it("ignores a phase this build doesn't know", () => {
-    const unknown = event({ phase: "verifying" as CloneProgressEvent["phase"] });
-    expect(applyCloneProgress(null, unknown)).toBeNull();
-  });
-
-  it("marks earlier phases done and the current one current", () => {
-    const p = applyCloneProgress(null, event({ phase: "receiving", percent: 5 }));
-    expect(phaseMarks(p)).toEqual({
-      counting: "done",
-      compressing: "done",
-      receiving: "current",
-      resolving: "todo",
-      checkout: "todo",
-    });
-  });
-
-  it("marks a finished phase done", () => {
-    const p = applyCloneProgress(null, event({ phase: "checkout", percent: 100, finished: true }));
-    expect(phaseMarks(p).checkout).toBe("done");
-  });
-
-  it("marks nothing before the first update", () => {
-    expect(Object.values(phaseMarks(null))).toEqual(["todo", "todo", "todo", "todo", "todo"]);
+    expect(at({ phase: "verifying" as CloneProgressEvent["phase"], percent: 50 })).toBeNull();
   });
 });
 

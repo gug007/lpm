@@ -16,17 +16,22 @@ export function partitionRemoval(projects: ProjectInfo[]): RemovalGroups {
   };
 }
 
-export function removalTitle(total: number): string {
-  return `Delete ${count(total, "project", "projects")}?`;
+/** "Delete" only when a folder goes from disk. */
+export const removalVerb = ({ deleted }: RemovalGroups): "Delete" | "Remove" => (deleted.length > 0 ? "Delete" : "Remove");
+
+const removalTotal = ({ deleted, kept }: RemovalGroups) => deleted.length + kept.length;
+
+export function removalTitle(groups: RemovalGroups): string {
+  const projects = count(removalTotal(groups), "project", "projects");
+  return groups.deleted.length > 0 ? `Delete ${projects}?` : `Remove ${projects} from lpm?`;
 }
 
 export function removalSummary({ deleted, kept }: RemovalGroups): string {
-  const parts: string[] = [];
-  if (deleted.length > 0) {
-    parts.push(
-      `${count(deleted.length, "folder", "folders")} ${deleted.length === 1 ? "is" : "are"} deleted from disk.`,
-    );
+  if (deleted.length === 0) {
+    if (kept.length === 1) return "Its folder stays on disk.";
+    return kept.length === 2 ? "Both folders stay on disk." : `All ${kept.length} folders stay on disk.`;
   }
+  const parts = [`${count(deleted.length, "folder", "folders")} ${deleted.length === 1 ? "is" : "are"} deleted from disk.`];
   if (kept.length > 0) {
     parts.push(
       kept.length === 1
@@ -37,7 +42,7 @@ export function removalSummary({ deleted, kept }: RemovalGroups): string {
   return parts.join(" ");
 }
 
-export const removalConfirmPhrase = (total: number) => `delete ${total}`;
+export const removalConfirmPhrase = (groups: RemovalGroups) => `${removalVerb(groups).toLowerCase()} ${removalTotal(groups)}`;
 
 // Short labels for a row: what deleting this copy throws away.
 export function unsavedWorkPills(work: UnsavedWork): string[] {

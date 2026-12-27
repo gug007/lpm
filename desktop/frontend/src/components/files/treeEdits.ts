@@ -1,4 +1,4 @@
-import { childPath, parentPath, type Item, type Listing, type TreeRow } from "./treeModel";
+import { parentPath, type Item, type Listing, type TreeRow } from "./treeModel";
 
 // A name being typed into the tree: a new entry's, or an existing one's new name.
 export type NameEdit =
@@ -59,10 +59,4 @@ export function namesIn(listings: ReadonlyMap<string, Listing>, dir: string): st
 // doesn't reach it.
 export function renamedPath(path: string, from: string, to: string): string | null {
   return isUnder(path, from) ? to + path.slice(from.length) : null;
-}
-
-export function nameTarget(edit: NameEdit, name: string): string {
-  return edit.kind === "create"
-    ? childPath(edit.dir, name)
-    : childPath(parentPath(edit.path), name);
 }

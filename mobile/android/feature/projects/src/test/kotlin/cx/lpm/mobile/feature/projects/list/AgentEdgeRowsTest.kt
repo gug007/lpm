@@ -1,19 +1,20 @@
 package cx.lpm.mobile.feature.projects.list
 
+import cx.lpm.mobile.core.model.AgentLimit
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AgentEdgeRowsTest {
-    private fun rows(vararg placed: Pair<List<AgentState>, Float>) = AgentEdgeRows().apply {
+    private fun rows(vararg placed: Pair<List<EdgeTone>, Float>) = AgentEdgeRows().apply {
         placed.forEachIndexed { index, (states, middle) ->
             setStates("row$index", states)
             placeAt("row$index", middle)
         }
     }
 
-    private val working = listOf(AgentState.Working)
+    private val working = listOf(EdgeTone.Working)
 
     private val row = ProjectAgentRow(
         id = "a",
@@ -28,16 +29,27 @@ class AgentEdgeRowsTest {
 
     @Test
     fun `a row speaks for every agent on its tab still going or waiting on someone`() {
-        assertEquals(listOf(AgentState.Error, AgentState.Working), row.edgeStates)
+        assertEquals(listOf(EdgeTone.Error, EdgeTone.Working), row.edgeStates)
         assertEquals(
-            emptyList<AgentState>(),
+            emptyList<EdgeTone>(),
             row.copy(state = AgentState.Done, shared = listOf(AgentState.Idle)).edgeStates
         )
     }
 
     @Test
+    fun `a used-up plan is told from a failure`() {
+        val limited = row.copy(limit = AgentLimit("Main login hit its weekly limit", 0))
+        assertEquals(listOf(EdgeTone.Limit, EdgeTone.Working), limited.edgeStates)
+        val rows = rows(limited.edgeStates to 10f, listOf(EdgeTone.Error) to 20f)
+        assertEquals(
+            listOf(EdgeTone.Error, EdgeTone.Limit, EdgeTone.Working),
+            rows.outOfView(scroll = 100, viewport = 400).above
+        )
+    }
+
+    @Test
     fun `a row already looked at says nothing, however it ended`() {
-        assertEquals(emptyList<AgentState>(), row.copy(seenAt = 1).edgeStates)
+        assertEquals(emptyList<EdgeTone>(), row.copy(seenAt = 1).edgeStates)
     }
 
     @Test
@@ -48,9 +60,9 @@ class AgentEdgeRowsTest {
 
     @Test
     fun `agents sort to the end they went past`() {
-        val rows = rows(working to 50f, listOf(AgentState.Error) to 900f)
+        val rows = rows(working to 50f, listOf(EdgeTone.Error) to 900f)
         assertEquals(
-            AgentsOutOfView(working, listOf(AgentState.Error)),
+            AgentsOutOfView(working, listOf(EdgeTone.Error)),
             rows.outOfView(scroll = 100, viewport = 400)
         )
     }
@@ -59,11 +71,11 @@ class AgentEdgeRowsTest {
     fun `every agent past an end counts, most urgent first`() {
         val rows = rows(
             working to 10f,
-            listOf(AgentState.Working, AgentState.NeedsYou) to 20f,
-            listOf(AgentState.Error) to 30f
+            listOf(EdgeTone.Working, EdgeTone.NeedsYou) to 20f,
+            listOf(EdgeTone.Error) to 30f
         )
         assertEquals(
-            listOf(AgentState.NeedsYou, AgentState.Error, AgentState.Working, AgentState.Working),
+            listOf(EdgeTone.NeedsYou, EdgeTone.Error, EdgeTone.Working, EdgeTone.Working),
             rows.outOfView(scroll = 100, viewport = 400).above
         )
     }
@@ -71,13 +83,13 @@ class AgentEdgeRowsTest {
     @Test
     fun `a row stays counted until less than half of it shows`() {
         val rows = rows(working to 100f)
-        assertEquals(emptyList<AgentState>(), rows.outOfView(scroll = 100, viewport = 400).above)
+        assertEquals(emptyList<EdgeTone>(), rows.outOfView(scroll = 100, viewport = 400).above)
         assertEquals(working, rows.outOfView(scroll = 101, viewport = 400).above)
     }
 
     @Test
     fun `rows with nothing to say and rows not yet placed are skipped`() {
-        val rows = rows(emptyList<AgentState>() to 10f)
+        val rows = rows(emptyList<EdgeTone>() to 10f)
         rows.setStates("unplaced", working)
         assertEquals(AgentsOutOfView(), rows.outOfView(scroll = 100, viewport = 400))
     }
@@ -92,16 +104,16 @@ class AgentEdgeRowsTest {
     @Test
     fun `a state change counts without the row moving`() {
         val rows = rows(working to 10f)
-        rows.setStates("row0", listOf(AgentState.NeedsYou))
+        rows.setStates("row0", listOf(EdgeTone.NeedsYou))
         assertEquals(
-            listOf(AgentState.NeedsYou),
+            listOf(EdgeTone.NeedsYou),
             rows.outOfView(scroll = 100, viewport = 400).above
         )
     }
 
     @Test
     fun `where a question is docked the line leaves out those waiting`() {
-        val both = listOf(AgentState.NeedsYou, AgentState.Working)
+        val both = listOf(EdgeTone.NeedsYou, EdgeTone.Working)
         assertEquals(
             AgentsOutOfView(above = working, below = both),
             AgentsOutOfView(both, both).leavingOut(AsksOutOfView(above = setOf("a")))

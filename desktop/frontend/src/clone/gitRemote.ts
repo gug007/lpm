@@ -22,7 +22,7 @@ const GITHUB_PAGES = new Set([
 ]);
 
 // What the desktop refuses in a clone URL (projects_crud validate_clone_url).
-const REFUSED = /[`$;&|<>()\\"']/;
+export const REFUSED_IN_CLONE_URL = /[`$;&|<>()\\"']/;
 const URL_FORM = /^(https?|ssh|git):\/\/(?:([^@/\s]+)@)?([^/:?#\s]+)(?::\d+)?(\/[^?#]*)?(?:[?#].*)?$/i;
 const SCP_FORM = /^[A-Za-z0-9._-]+@([A-Za-z0-9.-]+):(?!\/\/)([^\s?#]+)$/;
 
@@ -80,7 +80,7 @@ function fromScpForm(raw: string): GitRemote | null {
 export function parseGitRemote(text: string): GitRemote | null {
   if (text.length > 1000) return null;
   const { url: raw, branch } = cloneInput(text);
-  if (!raw || /\s/.test(raw) || REFUSED.test(raw)) return null;
+  if (!raw || /\s/.test(raw) || REFUSED_IN_CLONE_URL.test(raw)) return null;
   const remote = fromUrlForm(raw) ?? fromScpForm(raw);
   return remote && branch ? { ...remote, branch } : remote;
 }

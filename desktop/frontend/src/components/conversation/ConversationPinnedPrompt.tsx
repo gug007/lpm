@@ -1,31 +1,26 @@
+import { useMemo } from "react";
 import { ArrowUp, Video } from "lucide-react";
 import type { PromptItem } from "../../conversation/types";
-import { promptPreview } from "../../sendLater/preview";
+import { promptLabel } from "../../conversation/promptLabel";
 import { clockLabel } from "../../sendLater/time";
-import { readVideoRequest } from "../../videoRequest";
 import { ConversationPinsChip } from "./ConversationPinsChip";
+import { ConversationPromptList, type ListedPrompt } from "./ConversationPromptList";
 import { ConversationPromptStep } from "./ConversationPromptStep";
 import { COLUMN, HAIRLINE } from "./conversationScope";
 import type { ChatPins } from "./useChatPins";
 
-// A prompt's own words on one line, without the lines it quotes.
-const said = (text: string) => {
-  const own = text
-    .split("\n")
-    .filter((line) => !/^\s*>/.test(line))
-    .join(" ");
-  return promptPreview(own.trim() ? own : text, 240);
-};
-
 // One line across the top of the chat: the prompt of the turn being read, which
-// a click goes back to, the chat's pins, and the way to the prompts around it.
+// a click goes back to, the chat's pins, the list of its prompts and the way to
+// those around this one.
 export function ConversationPinnedPrompt({
   item,
   pins,
   steps,
+  prompts,
   zoom,
   onShow,
   onStep,
+  onGo,
 }: {
   /** None in a chat with pins and no prompt. */
   item?: PromptItem;
@@ -33,11 +28,16 @@ export function ConversationPinnedPrompt({
   pins?: ChatPins;
   /** Which way there's a prompt to step to; absent with a single one. */
   steps?: { before: boolean; after: boolean };
+  /** Every prompt loaded, to pick from beside the steps. */
+  prompts: ListedPrompt[];
   zoom: number;
   onShow: () => void;
   onStep: (by: 1 | -1) => void;
+  /** To the prompt in that row. */
+  onGo: (row: string) => void;
 }) {
-  const video = item && readVideoRequest(item.text);
+  const text = item?.text;
+  const said = useMemo(() => (text === undefined ? undefined : promptLabel(text)), [text]);
   return (
     <div
       data-prompt-line
@@ -54,8 +54,8 @@ export function ConversationPinnedPrompt({
               className="group flex h-full min-w-0 flex-1 items-center gap-2 text-left hover:text-[var(--text-primary)]"
             >
               <ArrowUp size={13} aria-hidden="true" className="shrink-0 text-[var(--text-muted)] group-hover:text-[var(--text-primary)]" />
-              {video && <Video size={12} aria-label="Video" className="-mr-0.5 shrink-0 text-[var(--accent-violet-text)]" />}
-              <span className="min-w-0 truncate">{!video ? said(item.text) : video.about ? said(video.about) : "Video"}</span>
+              {said?.video && <Video size={12} aria-label="Video" className="-mr-0.5 shrink-0 text-[var(--accent-violet-text)]" />}
+              <span className="min-w-0 truncate">{said?.label}</span>
             </button>
           ) : (
             <span className="flex-1" />
@@ -68,6 +68,7 @@ export function ConversationPinnedPrompt({
           )}
           {steps && (
             <span className={`-mr-1.5 flex shrink-0 items-center border-l pl-1.5 ${HAIRLINE}`}>
+              <ConversationPromptList prompts={prompts} reading={item?.id} onGo={onGo} />
               <ConversationPromptStep by={-1} enabled={steps.before} onStep={onStep} />
               <ConversationPromptStep by={1} enabled={steps.after} onStep={onStep} />
             </span>

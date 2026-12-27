@@ -27,6 +27,8 @@ fn prompts_and_replies_are_searched_and_what_tools_print_is_not() {
         .map(|hit| (hit.said_by, hit.found.as_str()))
         .collect();
     assert_eq!(said, [("prompt", "COUPON"), ("reply", "coupon")]);
+    let entries: Vec<&str> = found.hits.iter().map(|hit| hit.item.as_str()).collect();
+    assert_eq!(entries, ["msg_1", "msg_2:1"]);
     assert_eq!(found.hits[0].session.provider, "opencode");
     assert_eq!(found.hits[0].session.title.as_deref(), Some("Fix the cart"));
     assert_eq!(found.searched, 2);

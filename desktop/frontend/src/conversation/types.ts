@@ -46,6 +46,8 @@ export interface PromptItem extends Entry {
   origin?: PromptOrigin;
   /** The files as lpm saved them when its turn started, to undo the turn (agent_checkpoint_store.rs). */
   checkpoint?: string;
+  /** Files its turn changed that were undone by themselves since, as `path` on their edits. */
+  undoneFiles?: string[];
 }
 
 // A picture or video the reply names that is a file (agent_conversation_media.rs).
@@ -131,6 +133,10 @@ export interface ToolItem extends Entry {
   tail?: string[];
   /** On a command still running whose subject is what the agent said it's for: the command, on one line. */
   command?: string;
+  /** On a command still running that waited to start, for a yes or for the calls before it: when it did, epoch ms. */
+  began?: number;
+  /** On a command that's over: how many seconds it ran, when that was long. */
+  took?: number;
   /** On a thought ("Thought for 31s"): its words, when the transcript kept them. */
   thinking?: string;
   /** The web page it made or changed, to open: an artifact Claude published. */
@@ -203,7 +209,11 @@ export type PartStyle = "code" | "diff" | "markdown";
 export interface ConversationPart {
   label?: string;
   style: PartStyle;
+  /** Starts or ends with "…" where it's cut. */
   text: string;
+  /** How many characters were left out before `text`, and after it. */
+  earlier?: number;
+  later?: number;
 }
 
 export interface ConversationDetail {

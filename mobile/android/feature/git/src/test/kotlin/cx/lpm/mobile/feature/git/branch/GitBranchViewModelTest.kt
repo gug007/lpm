@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.git.branch
 
 import cx.lpm.mobile.core.data.git.GitStore
+import cx.lpm.mobile.core.model.GitBranchPull
 import cx.lpm.mobile.core.navigation.GitBranchKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -54,6 +55,30 @@ class GitBranchViewModelTest {
         t.settle()
         assertTrue(vm.uiState.value.switched)
         assertNull(vm.uiState.value.checkingOut)
+    }
+
+    @Test
+    fun `the pull requests behind the branches come after the list`() = runTest {
+        val pulls = branches(demoSession()).uiState.value.pulls
+        assertEquals(setOf("feat/checkout-redesign", "fix/cart-badge"), pulls.keys)
+        assertEquals(GitBranchPull.State.Open, pulls["feat/checkout-redesign"]?.state)
+        assertEquals(GitBranchPull.State.Merged, pulls["fix/cart-badge"]?.state)
+    }
+
+    @Test
+    fun `a branch for an issue keeps it, for its pull request to close`() = runTest {
+        val t = demoSession()
+        val vm = branches(t)
+        assertTrue(vm.uiState.value.canBranchFromIssue)
+        vm.createBranch("45-ship-to-several-addresses", 45)
+        t.settle()
+        assertTrue(vm.uiState.value.switched)
+        val git = t.store<GitStore>()
+        git.load("storefront")
+        t.settle()
+        val snapshot = git.state.value.snapshots.getValue("storefront")
+        assertEquals("45-ship-to-several-addresses", snapshot.branch)
+        assertEquals(45, snapshot.issue)
     }
 
     @Test

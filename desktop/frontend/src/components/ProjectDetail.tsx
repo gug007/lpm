@@ -43,6 +43,9 @@ import { EMPTY_SERVICES } from "./project-detail/constants";
 import { useActionsByDisplay } from "../hooks/useActionsByDisplay";
 import { useActionsDragging } from "../hooks/useActionsDragging";
 import { useDetailView } from "../hooks/useDetailView";
+import { useResumeSession } from "../hooks/useResumeSession";
+import { useStartStopKey } from "../hooks/useStartStopKey";
+import { headerRun } from "../headerRun";
 import { useEntityEditor } from "../hooks/useEntityEditor";
 import { useKeyboardShortcut } from "../hooks/useKeyboardShortcut";
 import { useActionShortcuts } from "../hooks/useActionShortcuts";
@@ -60,17 +63,10 @@ import { getSettings } from "../store/settings";
 import { openListKey } from "../store/zoneLayers";
 import { placeNewActionLast } from "../store/placeNewAction";
 import {
-  clearHiddenSessions,
   countPersistedTabs,
   getProjectTerminals,
-  hideSession,
-  removeHistoryEntry,
-  saveProjectTerminals,
-  subscribeTerminalsChanged,
-  type PersistedHistoryEntry,
 } from "../terminals";
 import { countPageTabs } from "../pageTabs";
-import { type SessionRow } from "../agentSessions";
 import { spawnPrompt } from "../spawnPrompt";
 import { reportOpenedTab, type OpenedTab } from "../tabClose/openedTab";
 import { useAppStore } from "../store/app";
@@ -103,7 +99,6 @@ import { peerSlugOf } from "../peer/markers";
 import { isWindows } from "../platform";
 import { wslDistroOf } from "../wslPath";
 import { peerAlias, usePeerState } from "../peer/usePeerState";
-import { liveServices } from "../serviceExit";
 import { useBrowserRequests } from "../hooks/useBrowserRequests";
 import { commandName } from "../tabCommand";
 import { useLaunchpadSeed } from "../store/launchpadSeed";
@@ -156,14 +151,6 @@ export function ProjectDetail({
   const rowMenu = useRowMenu();
   const [actionToDelete, setActionToDelete] = useState<ActionInfo | null>(null);
   const [deletingAction, setDeletingAction] = useState(false);
-  const [historyEntries, setHistoryEntries] = useState<PersistedHistoryEntry[]>(
-    () => getProjectTerminals(project.name).history ?? [],
-  );
-  const [showHistory, setShowHistory] = useState(false);
-  const [openSessions, setOpenSessions] = useState<Map<string, string>>(new Map());
-  const [hiddenSessions, setHiddenSessions] = useState<ReadonlySet<string>>(
-    () => new Set(getProjectTerminals(project.name).hiddenSessions ?? []),
-  );
   const profileMenuRef = useOutsideClick<HTMLDivElement>(
     () => setShowProfileMenu(false),
     showProfileMenu,
@@ -191,24 +178,10 @@ export function ProjectDetail({
     return (countPersistedTabs(saved.panes) || (saved.terminals?.length ?? 0)) + countPageTabs(project.name);
   });
 
-  useEffect(() => {
-    setHistoryEntries(getProjectTerminals(project.name).history ?? []);
-  }, [project.name, terminalCount]);
-
-  // A tab closed behind the undo toast files its session ~3s later, with no tree
-  // change to re-run the effect above.
-  useEffect(
-    () =>
-      subscribeTerminalsChanged(() => {
-        setHistoryEntries(getProjectTerminals(project.name).history ?? []);
-      }),
-    [project.name],
-  );
-
   const terminalRef = useRef<TerminalViewHandle>(null);
 
   const { theme: terminalTheme, themeStyle } = useTerminalTheme();
-  const { fontSize, zoomIn, zoomOut } = useTerminalFontSize();
+  const { fontSize } = useTerminalFontSize();
   const paneStatus = usePaneStatus(project.statusEntries, project.seenEntries);
   const actionsModel = useActionsByDisplay(project.actions, project.zones);
   const { layout: actionsLayout } = actionsModel;
@@ -238,7 +211,7 @@ export function ProjectDetail({
     terminalViewRef: terminalRef,
     onSwitchToTerminal: () => switchDetailView("terminal"),
   });
-  const { runningAction, handleRunAction, modals: actionModals } = projectActions;
+  const { handleRunAction, modals: actionModals } = projectActions;
   const runFromPage = usePageRunner(project.actions, handleRunAction);
 
   const actionWizardOpen = newActionAt !== null || editingAction !== null;
@@ -421,8 +394,8 @@ export function ProjectDetail({
     detailViewConsumed.current = pendingDetailView.nonce;
     const view = pendingDetailView.view;
     clearPendingDetailView();
-    // Memory, Notes and Automations are tabs of the terminal pane, so it comes
-    // back from whichever view covered it.
+    // These are tabs of the terminal pane, so it comes back from whichever view
+    // covered it.
     if (view === "memory") {
       switchDetailView("terminal");
       terminalRef.current?.openMemory();
@@ -432,11 +405,19 @@ export function ProjectDetail({
     } else if (view === "automations") {
       switchDetailView("terminal");
       void terminalRef.current?.openAutomationsTab();
+    } else if (view === "changes") {
+      switchDetailView("terminal");
+      void terminalRef.current?.openChangesTab();
+    } else if (view === "pulls") {
+      switchDetailView("terminal");
+      void terminalRef.current?.openPullsTab();
     } else switchDetailView(view);
   }, [pendingDetailView, selectedProject, project.name, switchDetailView, clearPendingDetailView]);
 
   useRemoteTerminalOps(project.name, terminalRef);
-  usePaletteRequests(project.name, selectedProject === project.name, terminalRef, switchDetailView);
+  const showTerminal = useCallback(() => switchDetailView("terminal"), [switchDetailView]);
+  const sessions = useResumeSession(project.name, terminalRef, terminalCount, showTerminal);
+  usePaletteRequests(project.name, selectedProject === project.name, terminalRef, switchDetailView, sessions.open);
 
   // A cross-project view asked to put one of our terminals on screen. The store
   // selected+mounted us; focus the tab once per nonce.
@@ -629,68 +610,12 @@ export function ProjectDetail({
     setShowProfileMenu(false);
     runAndShowTerminal(() => onStart(project.name, profile));
   };
-
-  // Snapshotted when the picker opens: which conversations are already on
-  // screen, so it can offer their tab instead of a duplicate agent, and which
-  // rows the user has hidden.
-  const handleOpenHistory = useCallback(() => {
-    setOpenSessions(terminalRef.current?.liveAgentSessions() ?? new Map());
-    setHiddenSessions(new Set(getProjectTerminals(project.name).hiddenSessions ?? []));
-    setShowHistory(true);
-  }, [project.name]);
-
-  const handleResumeSession = useCallback(
-    (row: SessionRow) => {
-      setShowHistory(false);
-      switchDetailView("terminal");
-      terminalRef.current?.resumeFromHistory({
-        label: row.label,
-        sessionTitle: row.title,
-        sessionTitleId: row.sessionTitleId,
-        sessionTitleSource: row.sessionTitleSource,
-        resumeCmd: row.resumeCmd,
-        actionName: row.actionName,
-        closedAt: row.updatedAt,
-      });
-    },
-    [switchDetailView],
-  );
-
-  const handleFocusTerminal = useCallback(
-    (terminalId: string) => {
-      setShowHistory(false);
-      switchDetailView("terminal");
-      terminalRef.current?.focusTerminalById(terminalId);
-    },
-    [switchDetailView],
-  );
-
-  // The transcript stays on disk and would be listed again, so the row key is
-  // what gets remembered; dropping the history entry too keeps a stale one from
-  // resurrecting the row under a different key.
-  const handleForgetHistory = useCallback(
-    async (row: SessionRow) => {
-      const next = removeHistoryEntry(
-        hideSession(getProjectTerminals(project.name), row.key),
-        row.resumeCmd,
-      );
-      await saveProjectTerminals(project.name, next);
-      setHiddenSessions(new Set(next.hiddenSessions ?? []));
-      setHistoryEntries(next.history ?? []);
-    },
-    [project.name],
-  );
-
-  const handleRestoreHidden = useCallback(async () => {
-    const next = clearHiddenSessions(getProjectTerminals(project.name));
-    await saveProjectTerminals(project.name, next);
-    setHiddenSessions(new Set(next.hiddenSessions ?? []));
-  }, [project.name]);
-
-  const runningServiceNames = useMemo(
-    () => (project.running ? new Set(liveServices(project).map((s) => s.name)) : null),
-    [project.running, project.services],
-  );
+  const handleRun = () => {
+    const { kind } = headerRun(project);
+    if (kind === "restart") handleRestart();
+    else void (kind === "stop" ? handleStop() : handleStart());
+  };
+  useStartStopKey(handleRun, keysActive && !loading && project.allServices.length > 0);
 
   // Side-by-side columns are told apart by their names, so they always show.
   const showProjectName = getSettings().showProjectName !== false || onCloseColumn !== undefined;
@@ -832,7 +757,6 @@ export function ProjectDetail({
       wrapped={actionsWrapped}
       alignTop={hasZones}
       projectName={project.name}
-      disabled={runningAction !== null}
       onRun={handleRunAction}
       onContextMenu={handleActionContextMenu}
       onZoneContextMenu={handleZoneContextMenu}
@@ -845,11 +769,10 @@ export function ProjectDetail({
       project={project}
       peerViaSsh={peerState.peers.some((p) => p.slug === projectPeerSlug && !!p.sshHost)}
       loading={loading}
-      runningServiceNames={runningServiceNames}
       showProfileMenu={showProfileMenu}
       profileMenuRef={profileMenuRef}
       onToggleProfileMenu={() => setShowProfileMenu((v) => !v)}
-      onStart={handleStart}
+      onRun={handleRun}
       onStop={handleStop}
       onRestart={handleRestart}
       onPickProfile={handlePickProfile}
@@ -1005,18 +928,15 @@ export function ProjectDetail({
             paneStatus={paneStatus}
             footerItems={actionsModel.footerItems}
             layout={actionsLayout}
-            disabled={runningAction !== null}
             onTerminalCountChange={setTerminalCount}
-            onZoomIn={zoomIn}
-            onZoomOut={zoomOut}
             onRunAction={handleRunAction}
             onActionContextMenu={handleActionContextMenu}
             onZoneContextMenu={handleZoneContextMenu}
             onFooterContextMenu={rowMenu.onFooterContextMenu}
-            onResumeSession={handleOpenHistory}
-            sessionHistory={historyEntries}
-            hiddenSessions={hiddenSessions}
-            onResumeRow={handleResumeSession}
+            onResumeSession={sessions.open}
+            sessionHistory={sessions.history}
+            hiddenSessions={sessions.hidden}
+            onResumeRow={sessions.resume}
           />
 
           {detailView === "config" && (
@@ -1072,19 +992,7 @@ export function ProjectDetail({
             onCreated={(key) => placeNewActionLast(project.name, key)}
           />
 
-          {showHistory && (
-            <ResumeSessionModal
-              projectName={project.name}
-              history={historyEntries}
-              openSessions={openSessions}
-              hidden={hiddenSessions}
-              onResume={handleResumeSession}
-              onFocusTerminal={handleFocusTerminal}
-              onForget={handleForgetHistory}
-              onRestoreHidden={handleRestoreHidden}
-              onClose={() => setShowHistory(false)}
-            />
-          )}
+          {sessions.list && <ResumeSessionModal {...sessions.list} />}
 
           {actionMenu && actionMenuMove && (
             <ActionContextMenu

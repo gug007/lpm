@@ -3,7 +3,7 @@ import { seedPartsToText } from "../../composerValue";
 import { isOneShotAgent } from "../../oneShotAgent";
 import { promptAgent, withoutTask } from "../../promptSlot";
 import { detectAICLI } from "../../slashCommands";
-import { type PaneLeaf, type TerminalInstance } from "../../paneTree";
+import { type CloseReach, type PaneLeaf, type TerminalInstance } from "../../paneTree";
 
 // Client-side id for panes + browser webview labels (terminal ids come from the backend).
 export function nextId(prefix: string): string {
@@ -13,10 +13,14 @@ export function nextId(prefix: string): string {
 // `background` adds the tab behind the one in view, for a tab someone else opened.
 export function appendTerminal(pane: PaneLeaf, term: TerminalInstance, background = false): PaneLeaf {
   if (background) return { ...pane, tabs: [...pane.tabs, term] };
+  return insertTerminal(pane, term, pane.tabs.length);
+}
+
+export function insertTerminal(pane: PaneLeaf, term: TerminalInstance, at: number): PaneLeaf {
   return {
     ...pane,
-    tabs: [...pane.tabs, term],
-    activeTabIdx: pane.tabs.length,
+    tabs: [...pane.tabs.slice(0, at), term, ...pane.tabs.slice(at)],
+    activeTabIdx: at,
     activeServiceName: undefined,
   };
 }
@@ -68,6 +72,14 @@ export function configLaunchCmds(launch: {
   if (launch.resumeCmd) return { startCmd: launch.startCmd, resumeCmd: launch.resumeCmd };
   if (detectAICLI(launch.startCmd)) return { startCmd: launch.startCmd };
   return {};
+}
+
+/** The pane once the tabs around `keptId` closed: on the kept tab, or still on
+ *  the one it showed when only the tabs to the right went and that one stayed. */
+export function viewAfterClose(now: PaneLeaf, was: PaneLeaf, keptId: string, reach: CloseReach): PaneLeaf {
+  const at = (id: string | undefined) => now.tabs.findIndex((t) => t.id === id);
+  const shown = reach === "right" ? at(was.tabs[was.activeTabIdx]?.id) : -1;
+  return { ...now, activeTabIdx: shown >= 0 ? shown : Math.max(0, at(keptId)) };
 }
 
 export function resolveActiveAfterClose(prevActive: number, removed: number, remaining: number): number {

@@ -106,6 +106,8 @@
     <string name="actions_editor_item_label">Label</string>
     <string name="actions_editor_item">Menu item</string>
     <string name="actions_editor_item_remove">Remove item</string>
+    <string name="actions_editor_item_no_command">Say what %1$s runs, or remove it</string>
+    <string name="actions_editor_item_file_only">Edit what %1$s opens in the configuration file, or remove it</string>
     <string name="actions_editor_item_add">Add item</string>
     <string name="actions_editor_items_footer">Each item runs its own command from the menu.</string>
     <string name="actions_editor_primary">Button runs</string>

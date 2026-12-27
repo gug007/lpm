@@ -397,6 +397,8 @@ export interface ProjectTab {
   reports?: boolean;
   /** The conversation its agent runs. Absent from a computer on an older lpm. */
   session?: AgentSessionRef | null;
+  /** On a forked session: its number. */
+  fork?: number;
 }
 
 // What a project's new Claude sessions use, as written by the project menu.

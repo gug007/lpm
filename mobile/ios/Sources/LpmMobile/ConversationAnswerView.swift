@@ -92,8 +92,8 @@ struct ConversationAnswer: View, Equatable {
                 }
                 AnswerVideoFigure(project: project, item: item)
                 if filesOpen, footer.shows(.files), let changes = meta?.changes, let source {
-                    ConversationChangesCard(changes: changes, source: source, onOpenPath: onOpenPath,
-                                            onReview: onReview)
+                    ConversationChangesCard(changes: changes, source: source, undo: meta?.undo, held: undoHeld,
+                                            onOpenPath: onOpenPath, onReview: onReview)
                         .padding(.top, 2)
                 }
             }

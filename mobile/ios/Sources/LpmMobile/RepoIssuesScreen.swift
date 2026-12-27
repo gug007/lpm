@@ -24,7 +24,10 @@ struct RepoIssuesScreen: View {
                 }
             }
         }
-        .overlay { placeholder }
+        .overlay {
+            RepoIssuesPlaceholder(issues: issues, error: model.gitExtras.issueErrors[project.name],
+                                  query: query, shown: shown.count)
+        }
         .navigationTitle("Issues")
         .navigationBarTitleDisplayMode(.inline)
         .searchable(text: $query, prompt: "Search issues")
@@ -32,27 +35,13 @@ struct RepoIssuesScreen: View {
         .task { await model.gitExtras.refreshIssues(project.name) }
         .sheet(item: $picked) { IssueStartSheet(project: project, issue: $0).environment(model) }
     }
-
-    @ViewBuilder private var placeholder: some View {
-        if let issues {
-            if issues.isEmpty {
-                ContentUnavailableView("No Open Issues", systemImage: "smallcircle.filled.circle",
-                                       description: Text("Issues opened on this repository show here."))
-            } else if shown.isEmpty {
-                ContentUnavailableView.search(text: query)
-            }
-        } else if let error = model.gitExtras.issueErrors[project.name] {
-            ContentUnavailableView("Couldn't Read the Issues", systemImage: "exclamationmark.triangle",
-                                   description: Text(error))
-        } else {
-            ProgressView()
-        }
-    }
 }
 
 /// "#431 Payout retries give up too early", and under it its labels and who opened it.
-private struct RepoIssueRow: View {
+struct RepoIssueRow: View {
     let issue: RepoIssue
+    /// Picking it goes on to another screen.
+    var opens = true
 
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 10) {
@@ -71,9 +60,11 @@ private struct RepoIssueRow: View {
                 }
             }
             Spacer(minLength: 8)
-            Image(systemName: "chevron.right")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.tertiary)
+            if opens {
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(.tertiary)
+            }
         }
         .padding(.vertical, 2)
         .contentShape(Rectangle())

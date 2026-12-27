@@ -57,7 +57,8 @@ import kotlinx.coroutines.withContext
  * A step's whole output, full screen: every line kept whole and scrolled sideways,
  * with find and copy. The conversation keeps its place behind it. A diff is parsed as it
  * opens, coloured as a file with extension [ext], and shows as lines until then. A
- * command's output ([tail]) opens at its end.
+ * command's output ([tail]) opens at its end. One that came cut says so at that side, where
+ * [rest] loads it; Copy reads it first.
  */
 @Composable
 internal fun ConversationOutputSheet(
@@ -65,8 +66,10 @@ internal fun ConversationOutputSheet(
     ext: String,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
-    tail: Boolean = false
+    tail: Boolean = false,
+    rest: ConversationPartRest? = null
 ) {
+    val load = rememberPartLoad()
     val diff = if (part.style == ConversationPart.Style.Diff) {
         rememberParsedDiff(part.text, ext)?.takeIf { it.blocks.isNotEmpty() }
     } else {
@@ -92,8 +95,10 @@ internal fun ConversationOutputSheet(
             leading = stringResource(
                 if (copied) R.string.conversation_copied else R.string.conversation_copy
             ) to {
-                copy(part.text)
-                copied = true
+                load.copy(part, rest) {
+                    copy(it)
+                    copied = true
+                }
             },
             trailing = stringResource(R.string.conversation_done) to { sheet.dismiss(onDismiss) }
         )
@@ -103,9 +108,13 @@ internal fun ConversationOutputSheet(
             placeholder = stringResource(R.string.conversation_find),
             modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 8.dp)
         )
+        val cut = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        if (part.earlier > 0) ConversationPartCut(part, rest, load, cut)
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (diff != null) DiffOutput(diff, find) else LinesOutput(lines, find, tail)
         }
+        if (part.earlier == 0) ConversationPartCut(part, rest, load, cut)
+        ConversationPartAlert(load)
         if (query.isNotEmpty()) {
             FindBar(
                 count = matches.size,
@@ -155,6 +164,15 @@ private fun LinesOutput(lines: List<String>, find: ConversationFind, tail: Boole
     )
     val colors = LpmTheme.colors
     val current = find.current
+    // The lines loaded before these leave the reader where they are.
+    var count by remember { mutableIntStateOf(lines.size) }
+    LaunchedEffect(lines) {
+        val added = lines.size - count
+        count = lines.size
+        if (tail && added > 0) {
+            list.scrollToItem(list.firstVisibleItemIndex + added, list.firstVisibleItemScrollOffset)
+        }
+    }
     LaunchedEffect(current) {
         val line = current?.unit ?: return@LaunchedEffect
         list.animateScrollToItem(line)

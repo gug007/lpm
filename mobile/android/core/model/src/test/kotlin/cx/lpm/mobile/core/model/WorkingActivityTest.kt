@@ -60,7 +60,12 @@ class WorkingActivityTest {
             tool("b", verb = "Running", subject = "npm test", code = true, state = running),
             ConversationItem("t", ConversationItem.Kind.Text("Running the tests."))
         )
-        assertEquals(WorkingActivity("Running", "npm test", true), WorkingActivity.of(items))
+        assertEquals(
+            WorkingActivity("Running", "npm test", true, command = true),
+            WorkingActivity.of(items)
+        )
+        val reading = listOf(prompt, tool("a", what = "read", verb = "Reading", state = running))
+        assertEquals(false, WorkingActivity.of(reading)?.command)
     }
 
     @Test

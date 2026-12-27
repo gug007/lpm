@@ -33,6 +33,9 @@ struct YamlConfigEditorSheet: View {
     @State private var discarding = false
     /// The file waiting for its turn while the edits to this one are asked about.
     @State private var nextLayer: ConfigLayer?
+    /// An empty shared file was started, from nothing or from the person's own setup.
+    @State private var sharedOpened = false
+    @State private var leftOutText: String?
 
     /// `shared` opens the repo's own .lpm.yml.
     init(project: Project, shared: Bool = false) {
@@ -41,6 +44,10 @@ struct YamlConfigEditorSheet: View {
     }
 
     private var dirty: Bool { loaded && model.configAvailable && editedText != originalText }
+
+    private var startingShared: Bool {
+        layer == .repo && loaded && !sharedOpened && [originalText, editedText].allSatisfy(\.isBlank)
+    }
 
     private var canSave: Bool {
         dirty && !model.configTextLoading && !model.configMutationInFlight
@@ -110,6 +117,15 @@ struct YamlConfigEditorSheet: View {
             infoState(systemImage: "lock",
                       title: "Not available for this project",
                       message: "This configuration can't be edited from here.")
+        } else if startingShared {
+            SharedConfigEmptyView(start: model.configShared) { setup in
+                Haptics.tap()
+                editedText = setup.yaml
+                leftOutText = setup.leftOutText
+                sharedOpened = true
+            } onStartEmpty: {
+                sharedOpened = true
+            }
         } else {
             editor
         }
@@ -123,6 +139,9 @@ struct YamlConfigEditorSheet: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal)
                     .padding(.top, 8)
+            }
+            if dirty, let leftOutText {
+                SharedLeftOutNote(text: leftOutText) { self.leftOutText = nil }
             }
             CodeEditorTextView(text: $editedText)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -176,6 +195,8 @@ struct YamlConfigEditorSheet: View {
 
     private func load() {
         loaded = false
+        sharedOpened = false
+        leftOutText = nil
         model.readConfig(project: projectName, layer: layer.rawValue)
     }
 
@@ -192,4 +213,8 @@ struct YamlConfigEditorSheet: View {
         pendingToken = model.configMutationDoneToken
         model.saveConfig(project: projectName, layer: layer.rawValue, content: editedText)
     }
+}
+
+private extension String {
+    var isBlank: Bool { allSatisfy(\.isWhitespace) }
 }

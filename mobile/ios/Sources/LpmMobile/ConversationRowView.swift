@@ -113,8 +113,8 @@ struct ConversationRowView: View, Equatable {
         case .proposal(let item):
             if let tool = item.tool, let plan = tool.plan {
                 switch ConversationProposal.state(tool, live: live) {
-                case .waiting: ConversationProposalCard(plan: plan)
-                case let state: ConversationProposalFold(plan: plan, state: state)
+                case .waiting: ConversationProposalCard(plan: plan, source: actions.source)
+                case let state: ConversationProposalFold(plan: plan, state: state, source: actions.source)
                 }
             }
         case .work(let work):
@@ -132,7 +132,7 @@ struct ConversationRowView: View, Equatable {
                                     onReview: actions.onReview)
         case .stopped(let item, let recap):
             if case .notice(let text, let kind) = item.kind {
-                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, actions: actions,
+                ConversationNoticeView(text: text, kind: kind, at: item.at, after: stoppedAfter, next: next, actions: actions,
                                        recap: recap)
             }
         case .item(let item):
@@ -154,7 +154,7 @@ struct ConversationRowView: View, Equatable {
             case .tool:
                 ConversationStepsCard(steps: [.tool(item)], live: live, actions: actions)
             case .notice(let text, let kind):
-                ConversationNoticeView(text: text, kind: kind, after: stoppedAfter, next: next, resumed: item.resumed,
+                ConversationNoticeView(text: text, kind: kind, at: item.at, after: stoppedAfter, next: next, resumed: item.resumed,
                                        actions: actions, meter: meter)
             case .teammate(let messages):
                 ConversationTeammates(messages: messages, at: item.at)
@@ -213,9 +213,13 @@ struct ConversationPendingPrompt: View {
     /// The agent, as the line names it.
     let agent: String
     var links = ConversationPromptLinks()
+    /// One of the tab's messages is on its way back from the agent's queue.
+    var takingBack = false
     var onRetry: () -> Void = {}
     var onCloseAndSend: () -> Void = {}
     var onEdit: () -> Void = {}
+    /// Takes it out of the agent's queue and back to the composer; nil where it can't.
+    var onTakeBack: (() -> Void)? = nil
     var onShowTerminal: () -> Void = {}
     var onDismiss: () -> Void = {}
 
@@ -250,20 +254,38 @@ struct ConversationPendingPrompt: View {
                 }
                 .font(.caption)
                 .padding(.trailing, 6)
+            } else if prompt.queued {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) { waiting; takeBack }
+                    VStack(alignment: .trailing, spacing: 4) { waiting; takeBack }
+                }
+                .font(.caption)
+                .padding(.trailing, 6)
             } else {
                 HStack(spacing: 4) {
-                    if prompt.queued {
-                        Image(systemName: "clock")
-                        Text("Sent · \(agent) reads it at its next step")
-                    } else {
-                        ProgressView().controlSize(.mini)
-                        Text("Sending…")
-                    }
+                    ProgressView().controlSize(.mini)
+                    Text("Sending…")
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .padding(.trailing, 6)
             }
+        }
+    }
+
+    private var waiting: some View {
+        HStack(spacing: 4) {
+            Image(systemName: "clock")
+            Text("Sent · \(agent) reads it at its next step")
+        }
+        .foregroundStyle(.secondary)
+    }
+
+    @ViewBuilder
+    private var takeBack: some View {
+        if let onTakeBack {
+            Button(action: onTakeBack) { Label("Edit", systemImage: "pencil") }
+                .disabled(takingBack)
         }
     }
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
+import cx.lpm.mobile.core.ui.agentLimitTint
 import cx.lpm.mobile.core.ui.pulseAlpha
 import cx.lpm.mobile.core.ui.sweepProgress
 import cx.lpm.mobile.core.ui.tint
@@ -43,18 +44,29 @@ import kotlin.math.roundToInt
 /** Each agent past an end of the list, most urgent first. */
 @Immutable
 internal data class AgentsOutOfView(
-    val above: List<AgentState> = emptyList(),
-    val below: List<AgentState> = emptyList()
+    val above: List<EdgeTone> = emptyList(),
+    val below: List<EdgeTone> = emptyList()
 ) {
     /** Without those waiting past an end where a question is docked. */
     fun leavingOut(docked: AsksOutOfView) = AgentsOutOfView(
-        if (docked.above.isEmpty()) above else above.filter { it != AgentState.NeedsYou },
-        if (docked.below.isEmpty()) below else below.filter { it != AgentState.NeedsYou }
+        if (docked.above.isEmpty()) above else above.filter { it != EdgeTone.NeedsYou },
+        if (docked.below.isEmpty()) below else below.filter { it != EdgeTone.NeedsYou }
     )
 }
 
-/** What the ends of the list speak up about, most urgent first. */
-private val EdgeTones = listOf(AgentState.NeedsYou, AgentState.Error, AgentState.Working)
+/**
+ * What the ends of the list speak up about, most urgent first. An agent its plan's limit
+ * stopped is told apart from one that failed.
+ */
+enum class EdgeTone { NeedsYou, Error, Limit, Working }
+
+private val AgentState.edgeTone: EdgeTone?
+    get() = when (this) {
+        AgentState.NeedsYou -> EdgeTone.NeedsYou
+        AgentState.Error -> EdgeTone.Error
+        AgentState.Working -> EdgeTone.Working
+        AgentState.Done, AgentState.Idle -> null
+    }
 
 /**
  * What an agent's own line says, for its tab's other agents too: the ones still
@@ -62,8 +74,12 @@ private val EdgeTones = listOf(AgentState.NeedsYou, AgentState.Error, AgentState
  * folder on the desktop, and a row already looked at waits on nobody, however it
  * ended.
  */
-internal val ProjectAgentRow.edgeStates: List<AgentState>
-    get() = if (seen) emptyList() else (listOf(state) + shared).filter { it in EdgeTones }
+internal val ProjectAgentRow.edgeStates: List<EdgeTone>
+    get() {
+        if (seen) return emptyList()
+        val own = if (limit == null) state.edgeTone else EdgeTone.Limit
+        return listOfNotNull(own) + shared.mapNotNull { it.edgeTone }
+    }
 
 /** One agent's piece of an end line, in pixels from the line's start. */
 internal data class EdgePiece(val start: Float, val end: Float)
@@ -100,13 +116,13 @@ private data class RowSpan(val middle: Float, val height: Float) {
 /** Where the list's agents sit in its scrolled column, and what each is doing. */
 @Stable
 class AgentEdgeRows {
-    private val states = mutableStateMapOf<String, List<AgentState>>()
+    private val states = mutableStateMapOf<String, List<EdgeTone>>()
     private val spans = mutableStateMapOf<String, RowSpan>()
 
     /** The column that scrolls, which every row is measured against. */
     internal var content: LayoutCoordinates? = null
 
-    internal fun setStates(key: String, agents: List<AgentState>) {
+    internal fun setStates(key: String, agents: List<EdgeTone>) {
         if (agents.isEmpty()) states.remove(key) else states[key] = agents
     }
 
@@ -130,8 +146,8 @@ class AgentEdgeRows {
 
     /** A row counts as gone once less than half of it shows. */
     internal fun outOfView(scroll: Int, viewport: Int): AgentsOutOfView {
-        val above = mutableListOf<AgentState>()
-        val below = mutableListOf<AgentState>()
+        val above = mutableListOf<EdgeTone>()
+        val below = mutableListOf<EdgeTone>()
         for ((key, agents) in states) {
             val middle = spans[key]?.middle ?: continue
             when {
@@ -139,8 +155,8 @@ class AgentEdgeRows {
                 middle > scroll + viewport -> below += agents
             }
         }
-        above.sortBy { it.rank }
-        below.sortBy { it.rank }
+        above.sort()
+        below.sort()
         return AgentsOutOfView(above, below)
     }
 
@@ -174,7 +190,7 @@ private const val CUT_SLACK = 1f
 internal fun AgentEdgeRow(
     rows: AgentEdgeRows,
     key: String,
-    states: List<AgentState>,
+    states: List<EdgeTone>,
     content: @Composable () -> Unit
 ) {
     DisposableEffect(rows, key) { onDispose { rows.remove(key) } }
@@ -213,7 +229,7 @@ internal fun AgentEdgeLines(
 }
 
 @Composable
-private fun AgentEdgeLine(states: List<AgentState>, modifier: Modifier = Modifier) {
+private fun AgentEdgeLine(states: List<EdgeTone>, modifier: Modifier = Modifier) {
     AnimatedVisibility(
         visible = states.isNotEmpty(),
         modifier = modifier.fillMaxWidth(),
@@ -232,18 +248,23 @@ private fun AgentEdgeLine(states: List<AgentState>, modifier: Modifier = Modifie
 
 /** [state]'s pieces of a line split for each agent in [states], drawn as one so they sweep and pulse together. */
 @Composable
-private fun AgentEdgeRun(state: AgentState, states: List<AgentState>) {
+private fun AgentEdgeRun(state: EdgeTone, states: List<EdgeTone>) {
     val tone = when (state) {
-        AgentState.Working -> Modifier.workingSweep(sweepProgress())
+        EdgeTone.Working -> Modifier.workingSweep(sweepProgress())
 
-        AgentState.NeedsYou -> {
+        EdgeTone.NeedsYou -> {
             val alpha = pulseAlpha()
             Modifier.graphicsLayer { this.alpha = alpha() }
         }
 
         else -> Modifier
     }
-    val color = if (state == AgentState.Working) Color.White else state.tint
+    val color = when (state) {
+        EdgeTone.NeedsYou -> AgentState.NeedsYou.tint
+        EdgeTone.Error -> AgentState.Error.tint
+        EdgeTone.Limit -> agentLimitTint
+        EdgeTone.Working -> Color.White
+    }
     Spacer(
         tone
             .fillMaxSize()

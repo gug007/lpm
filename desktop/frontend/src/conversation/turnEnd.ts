@@ -12,6 +12,8 @@ export interface ChangedFile {
   removed?: number;
   /** The turn made it. */
   created?: true;
+  /** What the turn did to it was undone. */
+  undone?: true;
   /** The turn's edits of it, oldest first, whose diffs open under its row. */
   edits?: string[];
 }
@@ -51,6 +53,8 @@ export function changedFiles(items: ConversationItem[], least = 2): ChangedFile[
     (item): item is ToolItem => item.kind === "tool" && item.what === "edit" && item.state === "done" && !!item.path,
   );
   if (edits.length < least) return undefined;
+  const [prompt] = items;
+  const undone = prompt?.kind === "prompt" ? prompt.undoneFiles : undefined;
   const files: ChangedFile[] = [];
   for (const edit of edits) {
     const path = edit.path!;
@@ -66,6 +70,7 @@ export function changedFiles(items: ConversationItem[], least = 2): ChangedFile[
         added: edit.added,
         removed: edit.removed,
         ...(edit.verb === "Created" ? { created: true as const } : {}),
+        ...(undone?.includes(path) ? { undone: true as const } : {}),
         edits: [edit.id],
       });
     }

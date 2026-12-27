@@ -3,6 +3,8 @@ import { copyToClipboard } from "../../copyToClipboard";
 import { useDetailedChat } from "../../conversation/chatView";
 import { showsDiff } from "../../conversation/preview";
 import type { ToolItem } from "../../conversation/types";
+import { formatDuration } from "../../jobsFormat";
+import { useAskedStep } from "../../store/askedStep";
 import { LineCounts } from "../LineCounts";
 import { ConversationMark, markTone } from "./ConversationMark";
 import { ConversationEditPreview } from "./ConversationEditPreview";
@@ -28,15 +30,21 @@ const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 // its mark is red, since most failures are ones the agent gets past. The
 // detailed chat opens an edit to its diff.
 export const ConversationStep = memo(function ConversationStep({ item, aside }: { item: ToolItem; aside?: ReactNode }) {
-  const { openFile, relative } = useConversationScope();
+  const { openFile, relative, terminalId = "" } = useConversationScope();
   const live = useConversationState((state) => state.live);
   const previewed = useConversationState((state) => state.preview === item.id);
-  const tone = markTone(item.state, live, item.retried);
+  const asked = useAskedStep((state) => (item.state === "running" ? state.asked[terminalId] : undefined));
+  const waits = asked === item.id && live;
+  const answeredAt = useAskedStep((state) => state.answeredAt[item.id]);
+  const since = item.began ?? answeredAt ?? item.at;
+  const tone = waits ? "waiting" : markTone(item.state, live, item.retried);
   const retried = tone === "retried";
   const running = tone === "running" && item.what === "run";
-  const verb = tone === "stopped" ? (item.past ?? item.verb) : item.verb;
+  const verb = waits ? "Waiting for approval" : tone === "stopped" ? (item.past ?? item.verb) : item.verb;
   const note = tone === "stopped" ? [item.note, "stopped"].filter(Boolean).join(" · ") : item.note;
-  const opens = useDetailedChat() && showsDiff(item);
+  // An edit still to approve shows whole on the card that asks, and only there.
+  const unapproved = asked !== undefined;
+  const opens = useDetailedChat() && showsDiff(item) && !unapproved;
   const [open, setOpen] = useKept(stepKey(item.id), opens);
   const tones = useStepTones();
   // A failure put right recedes.
@@ -65,7 +73,7 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
     <div>
       <ConversationFoldRow open={open} onToggle={() => setOpen(!open)} onContextMenu={onContextMenu} aside={ends}>
         <ConversationMark tone={tone} />
-        <span className={`shrink-0 ${lead}`}>{verb}</span>
+        <span className={`shrink-0 ${waits ? "text-[var(--accent-amber-text)]" : lead}`}>{verb}</span>
         {item.subject && (
           <span className={`min-w-0 truncate ${folder ? "max-w-[70%] shrink-0" : ""} ${subject} ${item.code ? MONO : ""}`}>
             {item.subject}
@@ -76,14 +84,22 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
             <bdi>{folder}</bdi>
           </span>
         )}
-        {note && <span className={`max-w-max shrink-0 grow basis-[35%] truncate ${tones.note}`}>· {note}</span>}
+        {running && since !== undefined && <ConversationStepClock since={since} lead={<span aria-hidden="true">· </span>} />}
+        {note && <span className={`max-w-max shrink-0 grow-[100] basis-[35%] truncate ${tones.note}`}>· {note}</span>}
         {(item.added !== undefined || item.removed !== undefined) && (
           <LineCounts added={item.added ?? 0} removed={item.removed ?? 0} className="shrink-0 font-mono text-xs font-semibold" />
         )}
-        {running && item.at !== undefined && <ConversationStepClock since={item.at} />}
+        {item.took !== undefined && (
+          <>
+            <span className="grow" />
+            <span title="How long it ran" className={`shrink-0 tabular-nums ${tones.note}`}>
+              {formatDuration(item.took)}
+            </span>
+          </>
+        )}
       </ConversationFoldRow>
       {running && <ConversationStepTail command={item.command} lines={item.tail ?? []} />}
-      {open ? <ConversationStepDetail item={item} calm={opens} /> : previewed && <ConversationEditPreview item={item} />}
+      {open ? <ConversationStepDetail item={item} calm={opens} /> : previewed && !unapproved && <ConversationEditPreview item={item} />}
       {menu(menuItems)}
     </div>
   );

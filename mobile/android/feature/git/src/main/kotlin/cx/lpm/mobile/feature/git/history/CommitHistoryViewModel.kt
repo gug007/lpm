@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.git.history
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.git.GitHistorySearch
 import cx.lpm.mobile.core.data.git.GitHistoryState
 import cx.lpm.mobile.core.data.git.GitHistoryStore
 import cx.lpm.mobile.core.data.git.GitState
@@ -17,11 +18,15 @@ import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** The History screen: the branch's commits as far as they're loaded, and how it's going. */
 data class CommitHistoryUiState(
@@ -41,7 +46,12 @@ data class CommitHistoryUiState(
     /** The session's link is up, so asking now gets an answer. */
     val ready: Boolean = false,
     /** Unix seconds the relative times count from. */
-    val now: Long = 0
+    val now: Long = 0,
+    /** The Mac looks through the branch's commits. */
+    val canSearch: Boolean = false,
+    val query: String = "",
+    /** What was found for [query]; null while nothing is typed. */
+    val search: GitHistorySearch? = null
 ) {
     /** A commit's checks are still going, so History asks again every so often. */
     val checksRunning: Boolean get() = CiCheck.State.PENDING in checks.values
@@ -64,11 +74,25 @@ class CommitHistoryViewModel @AssistedInject constructor(
     private val history: GitHistoryStore? = session?.store()
     private val git: GitStore? = session?.store()
 
+    private val query = MutableStateFlow("")
+    private var searching: Job? = null
+
+    init {
+        history?.search(project, "")
+    }
+
     val uiState: StateFlow<CommitHistoryUiState> = combine(
         history?.state ?: flowOf(GitHistoryState()),
         git?.state ?: flowOf(GitState()),
-        session?.state ?: flowOf(SessionState())
-    ) { h, g, s -> build(h, g, s) }
+        session?.state ?: flowOf(SessionState()),
+        query
+    ) { h, g, s, q ->
+        build(h, g, s).copy(
+            canSearch = history?.canSearch == true,
+            query = q,
+            search = if (q.isEmpty()) null else h.searches[project]
+        )
+    }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CommitHistoryUiState())
 
     private fun build(h: GitHistoryState, g: GitState, s: SessionState): CommitHistoryUiState {
@@ -101,6 +125,20 @@ class CommitHistoryViewModel @AssistedInject constructor(
         load()
     }
 
+    /** Typed in the search field: the Mac is asked once typing rests. */
+    fun search(text: String) {
+        query.value = text
+        searching?.cancel()
+        searching = viewModelScope.launch {
+            if (text.isNotEmpty()) delay(SEARCH_PAUSE_MS)
+            history?.search(project, text)
+        }
+    }
+
+    fun retrySearch() {
+        history?.search(project, query.value)
+    }
+
     /** The newest page; what's listed stays until it lands. */
     fun load() {
         history?.load(project)
@@ -121,5 +159,6 @@ class CommitHistoryViewModel @AssistedInject constructor(
 
     private companion object {
         const val MILLIS_PER_SECOND = 1_000L
+        const val SEARCH_PAUSE_MS = 250L
     }
 }

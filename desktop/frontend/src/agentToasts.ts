@@ -1,24 +1,19 @@
 import type { AgentState } from "./agentStatus";
+import { followAsk } from "./agentToastAsk";
+import { agentToastOf, isNotable, turnRan, type Notable } from "./agentToastNews";
 import { tabHomeName } from "./components/ProjectNameDisplay";
 import { toast } from "./notifications/toast";
-import type { NotificationEvent } from "./notifications/types";
 import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
+import { useAgentProblems, type AgentProblem } from "./store/agentProblems";
 import { useAppStore } from "./store/app";
 import { useGlobalAgentStatus } from "./store/globalAgentStatus";
 import { knownTabTitles, useTerminalTitles } from "./store/terminalTitles";
 import { inUseElsewhere, listenTerminalsInUse, useTerminalsInUse } from "./terminalInUse";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
 import { toastProject } from "./toastProject";
+import type { StatusEntry } from "./types";
 
-type Notable = Extract<AgentState, "needs-you" | "done" | "error">;
-
-const NOTABLE: Record<Notable, { event: NotificationEvent; kind: "warning" | "success" | "error"; verb: string }> = {
-  "needs-you": { event: "agentWaiting", kind: "warning", verb: "needs you" },
-  done: { event: "agentDone", kind: "success", verb: "finished" },
-  error: { event: "agentError", kind: "error", verb: "hit a problem" },
-};
-
-const isNotable = (state: AgentState): state is Notable => state in NOTABLE;
+type AgentProblems = Readonly<Record<string, AgentProblem>>;
 
 export interface ProjectAgents {
   project: string;
@@ -73,34 +68,74 @@ function projectLabel(project: string): string {
   return tabHomeName(project, useAppStore.getState().projects);
 }
 
-/** A toast for an agent that needs you, finished or stopped in a tab you're not
- *  in — the in-app counterpart of the system banner. Says whether one was told. */
-function announceAgent({ project, row }: AgentArrival): boolean {
-  const { event, kind, verb } = NOTABLE[row.state];
-  if (tabInUse(project, row.terminalId)) return false;
+interface Shown extends AgentArrival {
+  ran?: number;
+  question?: string;
+  /** Shows it, or shows it again with what has been learned since. */
+  draw: () => void;
+  /** Ends the reading of its question. */
+  stop?: () => void;
+}
+
+function draw({ project, row, ran, question }: Omit<Shown, "draw">, onClose: () => void) {
   const { terminalId } = row;
-  toast[kind](`${row.title} ${verb}`, {
+  const problem = terminalId ? useAgentProblems.getState().byTerminal[terminalId] : undefined;
+  const { kind, title, options } = agentToastOf({ row, where: projectLabel(project), ran, question, problem }, Date.now());
+  toast[kind](title, {
+    ...options,
     id: agentToastId(project, row.key),
-    event,
     project: toastProject(project),
-    description: `${projectLabel(project)} · ${row.provider}`,
     action: terminalId
       ? { label: "Open tab", onClick: () => useAppStore.getState().focusProjectTerminal(project, terminalId) }
       : undefined,
+    onClose,
   });
-  return true;
 }
 
 /** Watches every project's agents, from the stores the sidebar reads, and
- *  toasts their news. Works off the stores directly so nothing re-renders. A
- *  toast goes once its tab is opened: the tab says the same. */
+ *  toasts their news for the tabs you're not in: the in-app counterpart of the
+ *  system banner. Works off the stores directly so nothing re-renders. A toast
+ *  goes once its tab is opened: the tab says the same. */
 export function watchAgents(): () => void {
   const seen = new Map<string, AgentState>();
-  const shown = new Map<string, { project: string; terminalId: string | null }>();
+  const shown = new Map<string, Shown>();
   let inputs: unknown[] = [];
 
+  const forget = (id: string): boolean => {
+    shown.get(id)?.stop?.();
+    return shown.delete(id);
+  };
   const retire = (id: string) => {
-    if (shown.delete(id)) toast.dismiss(id);
+    if (forget(id)) toast.dismiss(id);
+  };
+
+  const announce = (arrival: AgentArrival, entries: StatusEntry[] | undefined) => {
+    const { project, row } = arrival;
+    const { terminalId } = row;
+    const id = agentToastId(project, row.key);
+    if (tabInUse(project, terminalId)) return retire(id);
+    forget(id);
+    const mine: Shown = {
+      project,
+      row,
+      ran: turnRan(entries?.find((entry) => entry.key === row.key)),
+      draw: () => draw(mine, () => shown.get(id) === mine && forget(id)),
+    };
+    shown.set(id, mine);
+    mine.draw();
+    if (row.state !== "needs-you" || !terminalId || shown.get(id) !== mine) return;
+    mine.stop = followAsk(project, terminalId, (question) => {
+      if (mine.question === question) return;
+      mine.question = question;
+      mine.draw();
+    });
+  };
+
+  const tellReasons = (now: AgentProblems, before: AgentProblems) => {
+    for (const { row, draw } of shown.values()) {
+      const problem = row.state === "error" && row.terminalId ? now[row.terminalId] : undefined;
+      if (problem && problem !== before[row.terminalId!]) draw();
+    }
   };
 
   const check = () => {
@@ -122,12 +157,10 @@ export function watchAgents(): () => void {
     ]);
     settled.forEach(retire);
     for (const arrival of arrivals) {
-      const { project, row } = arrival;
-      const id = agentToastId(project, row.key);
-      if (announceAgent(arrival)) shown.set(id, { project, terminalId: row.terminalId });
-      else retire(id);
+      const { project } = arrival;
+      announce(arrival, project === GLOBAL_TERMINALS_KEY ? entries : projects.find((p) => p.name === project)?.statusEntries);
     }
-    for (const [id, { project, terminalId }] of shown) if (tabInUse(project, terminalId)) retire(id);
+    for (const [id, { project, row }] of shown) if (tabInUse(project, row.terminalId)) retire(id);
   };
 
   check();
@@ -136,7 +169,11 @@ export function watchAgents(): () => void {
     useGlobalAgentStatus.subscribe(check),
     useTerminalTitles.subscribe(check),
     useTerminalsInUse.subscribe(check),
+    useAgentProblems.subscribe((now, before) => tellReasons(now.byTerminal, before.byTerminal)),
     listenTerminalsInUse(),
   ];
-  return () => unsubscribe.forEach((stop) => stop());
+  return () => {
+    unsubscribe.forEach((stop) => stop());
+    shown.forEach(({ stop }) => stop?.());
+  };
 }

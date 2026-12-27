@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitBranch
+import cx.lpm.mobile.core.model.GitBranchPull
 import java.time.Instant
 import java.time.ZoneOffset
 import org.junit.Assert.assertEquals
@@ -92,6 +93,60 @@ class GitBranchSheetTest {
     fun noBranches() {
         show(GitBranchUiState(branches = emptyList()))
         compose.onNodeWithText("No branches").assertExists()
+    }
+
+    private val pull = GitBranchPull(
+        "feat/x",
+        42,
+        "https://github.com/a/b/pull/42",
+        "Two steps",
+        GitBranchPull.State.Open
+    )
+
+    @Test
+    fun aBranchShowsThePullRequestMadeFromIt() {
+        show(
+            GitBranchUiState(
+                branches = branches,
+                current = "main",
+                pulls = mapOf("feat/x" to pull)
+            )
+        )
+        compose.onNodeWithContentDescription(
+            "Open pull request #42: Two steps",
+            useUnmergedTree = true
+        ).assertExists()
+    }
+
+    private fun ask(vararg agents: String) = compose.setContent {
+        LpmTheme {
+            BusySwitchAlert(
+                branch = "main",
+                agents = agents.toList(),
+                onSwitch = { events += "switch" },
+                onDismiss = { events += "dismiss" }
+            )
+        }
+    }
+
+    @Test
+    fun aSwitchAsksWhileAnAgentWorks() {
+        ask("Claude Code")
+        compose.onNodeWithText("Switch while Claude Code is working?").assertExists()
+        compose.onNodeWithText(
+            "The files here become those of main, and its next edits land there."
+        ).assertExists()
+        compose.onNodeWithText("Switch").performClick()
+        assertEquals("switch", events.first { it != "dismiss" })
+    }
+
+    @Test
+    fun severalWorkingAgentsAreAllNamed() {
+        ask("Claude Code", "Codex")
+        compose.onNodeWithText("Switch while Claude Code and Codex are working?").assertExists()
+        compose.onNodeWithText(
+            "The files here become those of main, and their next edits land there."
+        ).assertExists()
     }
 
     @Test

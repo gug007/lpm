@@ -9,6 +9,8 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     let running: Bool
     /// A failure a later run of the same step put right.
     var retried = false
+    /// It asks to be let run.
+    var waits = false
     let spoken: String
     var nested = false
     var thought: ConversationTool? = nil
@@ -56,10 +58,14 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
         }
     }
 
+    private var tone: ConversationMark.Tone {
+        waits ? .waiting : ConversationMark.tone(state: state, running: running, retried: retried)
+    }
+
     private var button: some View {
         Button { picked = !expanded } label: {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                ConversationMark(state: state, running: running, retried: retried)
+                ConversationMark(tone: tone)
                 line(expanded)
                 Spacer(minLength: 4)
                 trailing()
@@ -69,18 +75,8 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(ConversationMark.tone(state: state, running: running, retried: retried).word), \(spoken)")
+        .accessibilityLabel([tone.word, spoken].filter { !$0.isEmpty }.joined(separator: ", "))
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
-    }
-}
-
-extension ConversationStepLine where Trailing == EmptyView {
-    init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
-         thought: ConversationTool? = nil, link: ConversationStepLink? = nil, opens: Bool = false,
-         @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
-         @ViewBuilder detail: @escaping () -> Detail, @ViewBuilder folded: @escaping () -> Folded) {
-        self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
-                  link: link, opens: opens, line: line, trailing: { EmptyView() }, detail: detail, folded: folded)
     }
 }
 
@@ -95,11 +91,11 @@ extension ConversationStepLine where Folded == EmptyView {
 }
 
 extension ConversationStepLine where Trailing == EmptyView, Folded == EmptyView {
-    init(state: ConversationTool.State, running: Bool, retried: Bool = false, spoken: String, nested: Bool = false,
-         thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
+    init(state: ConversationTool.State, running: Bool, retried: Bool = false, waits: Bool = false, spoken: String,
+         nested: Bool = false, thought: ConversationTool? = nil, @ViewBuilder line: @escaping (_ expanded: Bool) -> Line,
          @ViewBuilder detail: @escaping () -> Detail) {
-        self.init(state: state, running: running, retried: retried, spoken: spoken, nested: nested, thought: thought,
-                  line: line, trailing: { EmptyView() }, detail: detail, folded: { EmptyView() })
+        self.init(state: state, running: running, retried: retried, waits: waits, spoken: spoken, nested: nested,
+                  thought: thought, line: line, trailing: { EmptyView() }, detail: detail, folded: { EmptyView() })
     }
 }
 

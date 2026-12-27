@@ -24,9 +24,11 @@ import {
 } from "./conversationScope";
 import { useChatFind } from "./useChatFind";
 import { usePromptKeys } from "./usePromptKeys";
+import { usePromptQuotes } from "./usePromptQuotes";
 import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useConversationScroll } from "./useConversationScroll";
 import { useEarlierNearTop } from "./useEarlierNearTop";
+import { useShowOnceLoaded } from "./useShowOnceLoaded";
 import { COLLAPSE_CHAT_CHORD, KeptFolds } from "./keptFolds";
 import { ConversationKeptContext } from "./useKept";
 
@@ -63,19 +65,22 @@ export function AgentConversationView({
     () => ({ provider, sessionId, forkedFrom, agent: agent.id }),
     [provider, sessionId, forkedFrom, agent.id],
   );
-  const { list, loadingEarlier, loadEarlier } = useConversationFeed(projectName, shown, { active, live: working });
+  const feed = useConversationFeed(projectName, shown, { active, live: working });
+  const { list, live, loadingEarlier, loadEarlier } = feed;
   const rows = useMemo(() => conversationRows(list.items, working), [list.items, working]);
   const scroller = useRef<HTMLDivElement>(null);
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
   const [kept] = useState(() => new KeptFolds());
   useKeyboardShortcut(COLLAPSE_CHAT_CHORD, () => kept.shut(), active && focused);
   const [drafts] = useState(() => new Map<string, ComposerValue>());
-  const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, active, zoom, rowsPlace);
+  const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, live, active, zoom, rowsPlace);
   const { find, focusKey } = useChatFind(scroller, rows, rowsPlace, scroll.leaveEnd, active && focused);
   usePromptKeys(rowsPlace, active && focused);
   const revealed = find.searching;
   const { view, shown: shownRows } = useChatRows(rows, kept, revealed);
   useChatViewPicked(kept, rowsPlace);
+  const { showItem } = usePromptQuotes(list.items, rows, shownRows, kept, rowsPlace, scroll.leaveEnd, "");
+  const goFar = useShowOnceLoaded(list.items, showItem);
   useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
   const scope = useMemo<ConversationScope>(
     () => ({
@@ -105,9 +110,8 @@ export function AgentConversationView({
               <ConversationFindBar
                 find={find}
                 focusKey={focusKey}
-                more={list.more}
-                loadingEarlier={loadingEarlier}
-                onEarlier={loadEarlier}
+                feed={feed}
+                goFar={goFar}
                 projectName={projectName}
                 sessionId={sessionId}
                 chats={undefined}

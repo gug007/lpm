@@ -19,6 +19,19 @@ internal data class ConversationPromptLine(
     data class Prompt(val row: String, val text: String, val at: Long?)
 
     companion object {
+        /** Every prompt in the chat, in its order. */
+        fun all(rows: List<ConversationRow>): List<Prompt> = rows.mapNotNull(::prompt)
+
+        /** Those of [prompts] holding every word of [query], in their order. */
+        fun having(query: String, prompts: List<Prompt>): List<Prompt> {
+            val words = query.lowercase().split(spaces).filter { it.isNotEmpty() }
+            if (words.isEmpty()) return prompts
+            return prompts.filter { prompt ->
+                val text = prompt.text.lowercase()
+                words.all { it in text }
+            }
+        }
+
         /**
          * For the turn the row [top] at the top of the screen is in. It stays while that
          * turn's prompt shows, so stepping from one to the next never takes the buttons
@@ -54,6 +67,8 @@ internal data class ConversationPromptLine(
                 several = several
             )
         }
+
+        private val spaces = Regex("\\s+")
 
         private fun prompt(row: ConversationRow): Prompt? {
             val item = (row as? ConversationRow.Entry)?.item ?: return null
