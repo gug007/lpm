@@ -65,7 +65,7 @@ Manual order. Each published lesson is appended here and to the playlist in the 
 - A Kanban Board for Your AI Coding Agents (Claude Code, Codex) | lpm — https://youtu.be/5ywd3YtNf8A
 - Let Claude Code and Codex Use Multiple Computers for Heavy Builds and Tests — https://youtu.be/TfRiVOWrGQo
 - Found a Bug in lpm? Let Your Agent Fix It — https://youtu.be/zQoeNveyx-Q
-- lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel — https://youtu.be/DN3ofCAi9uk
+- lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel — https://youtu.be/2bYHLQoEuhk
 - Make Claude Code and Codex Faster with Your Other Computers — https://youtu.be/wBPfwVvk14Y
 - Mac Storage Full? Free Up Space from Xcode, Docker & node_modules — https://youtu.be/xW-XbPxwmZY
 - Claude Code and Codex Reply with a Video Instead of Text — https://youtu.be/cMpDHIUvYr0

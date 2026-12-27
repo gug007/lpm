@@ -25,7 +25,7 @@ export const LESSONS: readonly Lesson[] = [
     published: "2026-12-25",
   },
   {
-    id: "DN3ofCAi9uk",
+    id: "2bYHLQoEuhk",
     title: "lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel",
     published: "2026-12-20",
   },

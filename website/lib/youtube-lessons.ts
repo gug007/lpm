@@ -353,11 +353,11 @@ const LESSONS = {
     uploadDate: "2026-12-19T09:00:00+00:00",
   },
   "lpm-full-tutorial": {
-    id: "DN3ofCAi9uk",
+    id: "2bYHLQoEuhk",
     name: "lpm Tutorial in 8 Minutes: Run Claude Code and Codex in Parallel",
     description:
       "One message to Claude Code starts six jobs at once, each in its own copy of your project. See how to follow every agent on one screen, compare the results side by side, and carry on from your phone.",
-    uploadDate: "2026-12-20T09:00:00+00:00",
+    uploadDate: "2026-12-27T09:00:00+00:00",
   },
   "lpm-run-heavy-work-on": {
     id: "wBPfwVvk14Y",

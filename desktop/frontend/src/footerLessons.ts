@@ -8,7 +8,7 @@ const FOOTER_SHORT: Record<string, string> = {
   "cMpDHIUvYr0": "Turn a wall of text into a short video",
   "xW-XbPxwmZY": "Storage full? Clear out old dev files",
   "wBPfwVvk14Y": "See the time your other computers saved",
-  "DN3ofCAi9uk": "Watch the full lpm tutorial",
+  "2bYHLQoEuhk": "Watch the full lpm tutorial",
   "zQoeNveyx-Q": "Found an lpm bug? Your agent can fix it",
   "TfRiVOWrGQo": "Let agents build and test on every computer",
   "5ywd3YtNf8A": "Take agent work from review to done",

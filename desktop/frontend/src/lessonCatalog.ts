@@ -35,7 +35,7 @@ const CATALOG: Record<string, CatalogEntry> = {
     seconds: 124,
     learn: "See the time your other computers saved, follow or stop a command on any of them, and choose which ones help your agents.",
   },
-  "DN3ofCAi9uk": {
+  "2bYHLQoEuhk": {
     topic: "get-started",
     name: "The full lpm tutorial",
     seconds: 466,
