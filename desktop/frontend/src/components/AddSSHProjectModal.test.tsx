@@ -62,6 +62,13 @@ const submit = () =>
     await new Promise((resolve) => setTimeout(resolve, 5));
   });
 
+/** What a refused submit says comes in a timer of its own. */
+const said = (check: () => void) =>
+  vi.waitFor(async () => {
+    await act(async () => {});
+    check();
+  });
+
 it("names the project after its folder until the person names it", async () => {
   mocks.taken.add("api");
   await open();
@@ -95,13 +102,13 @@ it("says a refused name at the name, and anything else on top", async () => {
   await type("dir", "/srv/web");
   mocks.state.addSSHProject.mockRejectedValueOnce(new Error('project "web" already exists'));
   await submit();
-  expect(note("name")).toBe("A project named “web” already exists. Choose another name.");
+  await said(() => expect(note("name")).toBe("A project named “web” already exists. Choose another name."));
   expect(document.activeElement).toBe(field("name"));
 
   mocks.state.addSSHProject.mockRejectedValueOnce("disk is full");
   await type("name", "web3");
   await submit();
-  expect(document.body.textContent).toContain("Couldn't add the SSH project. disk is full");
+  await said(() => expect(document.body.textContent).toContain("Couldn't add the SSH project. disk is full"));
   expect(mocks.state.addSSHProject).toHaveBeenLastCalledWith({
     name: "web3",
     host: "staging",

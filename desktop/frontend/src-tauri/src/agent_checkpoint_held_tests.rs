@@ -88,3 +88,18 @@ fn a_path_through_a_link_is_covered_where_the_link_leads() {
     assert!(of("linked/new.md").is_empty());
     assert_eq!(of("out.md"), ["out.md"]);
 }
+
+#[cfg(unix)]
+#[test]
+fn a_file_in_a_folder_that_is_gone_is_covered_from_a_linked_repo() {
+    let (dir, root, repo) = repo_dir();
+    let linked = dir.path().join("linked");
+    std::os::unix::fs::symlink(&root, &linked).unwrap();
+    let linked = linked.to_string_lossy().to_string();
+    let saved = snapshot(&root, &repo, None).unwrap();
+    let of = |path: &str| uncovered(&linked, &repo, &saved.tree, &[path.to_string()]);
+    assert!(of("a.txt").is_empty());
+    assert!(of("src/new.rs").is_empty());
+    assert!(of("src/deep/new.rs").is_empty());
+    assert_eq!(of("/somewhere/else.txt"), ["else.txt"]);
+}

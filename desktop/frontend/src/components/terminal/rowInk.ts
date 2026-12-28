@@ -1,10 +1,10 @@
 import type { IBufferCell, Terminal } from "@xterm/xterm";
 import type { Ink } from "../../agentDialogWrap";
 
-const MARKER = /[❯›>▶↑↓]/;
-// The highlight's marker is on a row or not, or an arrow where answers are left out,
-// whatever else it says.
-const unmarked = (row: string) => row.replace(MARKER, " ").trimEnd();
+const MARKERS = /[❯›>▶↑↓]/g;
+// The highlight's marker is on a row or not, or an arrow where answers are left out.
+// The answer's own arrows go too: with the marker off, one of them would be the first.
+const unmarked = (row: string) => row.replace(MARKERS, " ").trimEnd();
 
 /** What the characters of the rows on screen are drawn in, by a row's text: none for a
  *  row that isn't there, or is twice and not drawn alike. */

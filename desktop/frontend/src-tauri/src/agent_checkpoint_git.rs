@@ -180,16 +180,21 @@ pub(crate) fn rewind(scratch: &ScratchIndex, now: &str, target: &str) -> Result<
         .map(|_| ())
 }
 
-/// `path` with its folder's links resolved, as git names the repo's own top.
+/// `path` with its folder's links resolved, as git names the repo's own top. Where
+/// that folder is gone, those of the nearest one still there.
 pub(crate) fn real_path(path: &str) -> String {
     let path = Path::new(path);
-    let resolved = match (path.parent(), path.file_name()) {
-        (Some(parent), Some(name)) => dunce::canonicalize(parent).map(|p| p.join(name)),
-        _ => dunce::canonicalize(path),
+    let resolved = match path.file_name() {
+        Some(_) => path.ancestors().skip(1).find_map(|folder| {
+            let rest = path.strip_prefix(folder).ok()?;
+            Some(dunce::canonicalize(folder).ok()?.join(rest))
+        }),
+        None => dunce::canonicalize(path).ok(),
     };
     resolved
-        .map(|p| p.to_string_lossy().replace('\\', "/"))
-        .unwrap_or_else(|_| path.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|| path.to_path_buf())
+        .to_string_lossy()
+        .replace('\\', "/")
 }
 
 /// `path` from the worktree's top, where its links lead, its own included: git
