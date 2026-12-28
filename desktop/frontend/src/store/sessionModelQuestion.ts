@@ -1,6 +1,5 @@
 import { create } from "zustand";
 import type { ProjectInfo } from "../types";
-import { useAppStore } from "./app";
 import { useProjectClaudeTabs, type ProjectClaudeTabs } from "./projectClaudeTabs";
 
 export interface ProjectSessions {
@@ -9,45 +8,33 @@ export interface ProjectSessions {
   ids: string[];
 }
 
-interface SessionModelQuestionState {
-  asked: ProjectSessions[] | null;
+interface SessionModelQuestion {
+  // The projects it was asked for, those with no session to list included.
+  projectNames: string[];
+  sessions: ProjectSessions[];
 }
 
 /** The sessions the model dialog lists; null while it is closed. */
-export const useSessionModelQuestion = create<SessionModelQuestionState>(() => ({ asked: null }));
+export const useSessionModelQuestion = create<{ asked: SessionModelQuestion | null }>(() => ({ asked: null }));
 
-function familyOf(projectName: string, projects: ProjectInfo[]): string[] {
+/** A project and its copies, or those of the project it was copied from when it
+ *  is a copy. */
+export function familyOf(projectName: string, projects: ProjectInfo[]): string[] {
   const original = projects.find((p) => p.name === projectName)?.parentName || projectName;
   return [original, ...projects.filter((p) => p.parentName === original).map((p) => p.name)];
 }
 
-/** The open Claude sessions of a project and of its copies, the project's own
- *  first and those of the project it was copied from when it is a copy. */
-export function familySessions(
-  projectName: string,
-  projects: ProjectInfo[],
-  tabs: Record<string, ProjectClaudeTabs>,
-): ProjectSessions[] {
-  return familyOf(projectName, projects).flatMap((name) => {
-    const ids = tabs[name]?.ids ?? [];
-    return ids.length > 0 ? [{ projectName: name, ids }] : [];
+/** The open Claude sessions of these projects, in their order. */
+export function sessionsOf(projectNames: string[], tabs: Record<string, ProjectClaudeTabs>): ProjectSessions[] {
+  return projectNames.flatMap((projectName) => {
+    const ids = tabs[projectName]?.ids ?? [];
+    return ids.length > 0 ? [{ projectName, ids }] : [];
   });
 }
 
-/** How many of a project and its copies this window hasn't opened. It knows no
- *  sessions of theirs, so none is listed. */
-export function unopenedInFamily(
-  projectName: string,
-  projects: ProjectInfo[],
-  tabs: Record<string, ProjectClaudeTabs>,
-): number {
-  return familyOf(projectName, projects).filter((name) => !(name in tabs)).length;
-}
-
-export function askSessionModel(projectName: string): void {
-  const { byProject } = useProjectClaudeTabs.getState();
-  const asked = familySessions(projectName, useAppStore.getState().projects, byProject);
-  if (asked.length > 0) useSessionModelQuestion.setState({ asked });
+export function askSessionModel(projectNames: string[]): void {
+  const sessions = sessionsOf(projectNames, useProjectClaudeTabs.getState().byProject);
+  if (sessions.length > 0) useSessionModelQuestion.setState({ asked: { projectNames, sessions } });
 }
 
 export function closeSessionModel(): void {

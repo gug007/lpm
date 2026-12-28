@@ -20,7 +20,7 @@ import { chordLabel } from "../keys";
 import { useAppStore } from "../store/app";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
 import { openRowLayoutDialog } from "../store/rowLayoutDialog";
-import { askSessionModel, familySessions } from "../store/sessionModelQuestion";
+import { askSessionModel, familyOf, sessionsOf } from "../store/sessionModelQuestion";
 
 export interface ProjectMoreSubmenuProps {
   projectName: string;
@@ -72,8 +72,11 @@ export function ProjectMoreSubmenu({
   onRemoveFromDisk,
   onClose,
 }: ProjectMoreSubmenuProps) {
-  const projects = useAppStore((s) => s.projects);
-  const hasClaudeSessions = useProjectClaudeTabs((s) => familySessions(projectName, projects, s.byProject).length > 0);
+  const family = familyOf(
+    projectName,
+    useAppStore((s) => s.projects),
+  );
+  const hasClaudeSessions = useProjectClaudeTabs((s) => sessionsOf(family, s.byProject).length > 0);
   const close = (fn: () => void) => () => {
     fn();
     onClose();
@@ -116,7 +119,7 @@ export function ProjectMoreSubmenu({
         <ContextMenuItem
           label="Model & Level…"
           icon={<Cpu size={14} />}
-          onClick={close(() => askSessionModel(projectName))}
+          onClick={close(() => askSessionModel(family))}
         />
       )}
       {onOpenSites && (

@@ -46,6 +46,7 @@ const rows = () => labels().filter((l) => /working|idle/.test(l.textContent!));
 const project = (name: string) => labels().find((l) => l.textContent === name)!.querySelector("input")!;
 const click = (el: Element) => act(() => (el as HTMLElement).click());
 
+const NAMES = ["storefront", "storefront-a"];
 const ASKED = [
   { projectName: "storefront", ids: ["t1", "t2"] },
   { projectName: "storefront-a", ids: ["t3"] },
@@ -59,7 +60,7 @@ async function open(...panes: string[]) {
   mocks.screens = Object.fromEntries(panes.map((text, i) => [`t${i + 1}`, text]));
   act(() => root.unmount());
   root = createRoot(host);
-  await act(async () => root.render(<SessionModelDialog asked={ASKED} />));
+  await act(async () => root.render(<SessionModelDialog projectNames={NAMES} asked={ASKED} />));
 }
 const checked = (level: string) => document.getElementById(`session-effort-${level}`)!.getAttribute("aria-checked") === "true";
 const sent = () => mocks.change.mock.calls[0][1];
@@ -84,8 +85,8 @@ beforeEach(async () => {
       "storefront-a": { ids: ["t3"], selected: "t3", working: [] },
     },
   });
-  useSessionModelQuestion.setState({ asked: ASKED });
-  await act(async () => root.render(<SessionModelDialog asked={ASKED} />));
+  useSessionModelQuestion.setState({ asked: { projectNames: NAMES, sessions: ASKED } });
+  await act(async () => root.render(<SessionModelDialog projectNames={NAMES} asked={ASKED} />));
 });
 
 afterEach(() => {
@@ -323,8 +324,7 @@ describe("SessionModelDialog", () => {
 
   it("counts the copies whose sessions it can't list", () => {
     expect(document.body.textContent).not.toContain("Not listed");
-    mocks.projects = [...mocks.projects, { name: "storefront-b", parentName: "storefront" }];
-    act(() => root.render(<SessionModelDialog asked={[...ASKED]} />));
+    act(() => root.render(<SessionModelDialog projectNames={[...NAMES, "storefront-b"]} asked={ASKED} />));
     expect(document.body.textContent).toContain("Not listed: 1 project not open in this window.");
   });
 

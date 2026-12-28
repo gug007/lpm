@@ -8,7 +8,7 @@ import { isImeComposing } from "../imeComposing";
 import { plural } from "../projectArchive";
 import { useAppStore } from "../store/app";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
-import { closeSessionModel, unopenedInFamily, type ProjectSessions } from "../store/sessionModelQuestion";
+import { closeSessionModel, type ProjectSessions } from "../store/sessionModelQuestion";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 import { SessionModelList } from "./SessionModelList";
 import { SessionModelPicker, ultracodeToSend, type SessionPick } from "./SessionModelPicker";
@@ -27,8 +27,14 @@ function confirmLabel(kind: SessionChange["kind"], count: number): string {
 }
 
 /** Changes the model, the level, or types one command, in every ticked Claude
- *  session of a project and its copies. */
-export function SessionModelDialog({ asked }: { asked: ProjectSessions[] }) {
+ *  session of the projects asked for. */
+export function SessionModelDialog({
+  projectNames,
+  asked,
+}: {
+  projectNames: string[];
+  asked: ProjectSessions[];
+}) {
   const projects = useAppStore((s) => s.projects);
   const first = asked[0].projectName;
   useAgentModelCatalog(first);
@@ -48,7 +54,7 @@ export function SessionModelDialog({ asked }: { asked: ProjectSessions[] }) {
   const runs = ticked.map(runOf);
   const change: SessionChange =
     kind === "pick" ? { kind, pick: picked.pick, ultracode: ultracodeToSend(picked, runs) } : { kind, text };
-  const unopened = unopenedInFamily(first, projects, byProject);
+  const unopened = projectNames.filter((name) => !(name in byProject)).length;
   const all = ticked.length === tabs.length;
   const ready = ticked.length > 0 && changeCommands(change).length > 0;
   const toggle = (id: string) =>

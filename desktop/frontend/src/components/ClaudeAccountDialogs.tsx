@@ -17,7 +17,7 @@ export function ClaudeAccountDialogs() {
       <ClaudePoolConsentDialog />
       <ClaudeTabAccountQuestion />
       <ClaudeOrgAccountQuestion />
-      {changingModel && <SessionModelDialog asked={changingModel} />}
+      {changingModel && <SessionModelDialog projectNames={changingModel.projectNames} asked={changingModel.sessions} />}
     </>
   );
 }
