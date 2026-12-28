@@ -18,7 +18,7 @@ import cx.lpm.mobile.core.data.push.PushAsk
 internal fun Context.askActions(alert: PushAlert, tag: String): List<NotificationCompat.Action> {
     val ask = alert.ask ?: return emptyList()
     val presses = ask.presses
-    val fitted = if (presses.size <= MAX_ASK_BUTTONS) {
+    val fitted = if (ask.fitsButtons) {
         presses
     } else {
         val words = presses.filter { it == PushAsk.Press.Words }
@@ -43,7 +43,7 @@ internal fun Context.askAction(
     val mutability = if (written) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
     val pending = PendingIntent.getBroadcast(
         this,
-        "$tag|ask|${press.wire}".hashCode(),
+        "$tag|ask|${press.wire}|${alert.question}".hashCode(),
         intent,
         mutability or PendingIntent.FLAG_UPDATE_CURRENT
     )
@@ -60,6 +60,9 @@ internal fun Context.askAction(
     }
     return builder.build()
 }
+
+/** Whether every answer has a button of its own. */
+internal val PushAsk.fitsButtons: Boolean get() = presses.size <= MAX_ASK_BUTTONS
 
 private const val MAX_ASK_BUTTONS = 3
 

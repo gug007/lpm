@@ -2,8 +2,6 @@ import SwiftUI
 import UIKit
 
 private let followBottomID = "following-bottom"
-// How far above the end still counts as reading it: a couple of lines.
-private let followSlack: CGFloat = 40
 // What came before is asked for while this many screens are still above the
 // reader, so a fast scroll back doesn't wait at the start for it.
 private let aheadScreens: CGFloat = 3
@@ -18,9 +16,9 @@ private let withinFrames = 10
 struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// Changes whenever new output lands.
     let follow: Key
-    /// Turning true takes the reader back to the end wherever they are, as
-    /// sending a reply does.
-    var returnToEnd = false
+    /// What's sent and on its way, oldest first. One more takes the reader back to the
+    /// end wherever they are.
+    var sending: [String] = []
     /// What's listed, oldest first. Given, a button back to the end shows while the
     /// reader is away from it, with how many of these came in since they left.
     var entries: [String]?
@@ -82,7 +80,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
         ScrollViewReader { proxy in
             ScrollView {
                 VStack(spacing: 0) {
-                    content()
+                    content().environment(\.readerToggles, ReaderToggles(list: scroller))
                     Color.clear.frame(height: 1).id(followBottomID)
                 }
                 .background(ScrollerFinder(scroller: scroller))
@@ -100,20 +98,26 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     placedRoom = now.room
                     defer { settle() }
                     let first = entries?.first
-                    // On its way to a row, there's no place to keep.
-                    if onNearStart != nil, first != placedFirst, placedFirst != nil, let old, !follows, heading == nil {
-                        keepPlace(endAt: old.maxY, proxy)
+                    if onNearStart != nil, first != placedFirst, placedFirst != nil, let old {
+                        scroller.pushed(by: frame.height - old.height)
+                        // On its way to a row, there's no place to keep.
+                        if !follows, heading == nil { keepPlace(endAt: old.maxY, proxy) }
                     }
                     placedFirst = first
                     nearStart(frame, moved: old.map { $0.minY != frame.minY } ?? false)
                     if pastEnd(frame) { DispatchQueue.main.async { endIfPast(proxy) } }
                     // An entry that grows once it's drawn (a diff loading, a step opened)
-                    // keeps the end in view while the reader is at it.
-                    if let old, frame.height > old.height, frame.minY == old.minY, follows, heading == nil {
+                    // keeps the end in view while the reader is at it. What the reader opened
+                    // can grow in the middle of a scroll to the end.
+                    if let old, frame.height > old.height, frame.minY == old.minY || scroller.opens(),
+                       follows, heading == nil {
                         DispatchQueue.main.async {
-                            guard follows, heading == nil, !readerScrolls else { return }
+                            guard follows, heading == nil, !readerScrolls, !staysWithOpened() else { return }
                             pin(proxy, animated: Date.now.timeIntervalSince(redrawnAt) > ownScrollSpan)
                         }
+                    }
+                    if let old, heading == nil, Scroller.endReturns(frame, from: old, room: viewportHeight) {
+                        atEnd = true
                     }
                     // Turning the phone reflows the content and moves it too.
                     guard let old, frame.minY != old.minY, frame.width == old.width,
@@ -162,6 +166,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 if follows { pin(proxy, animated: false) }
             }
             .onChange(of: follow) { _, _ in
+                scroller.landed()
                 guard follows else { return }
                 // Laying it out can move the content before the scroll below does, which
                 // isn't the reader leaving the end.
@@ -173,8 +178,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     pin(proxy, animated: true)
                 }
             }
-            .onChange(of: returnToEnd) { _, now in
-                if now { toEnd(proxy) }
+            .onChange(of: sending) { was, now in
+                if let sent = now.last, !was.contains(sent) { toEnd(proxy) }
             }
             .onChange(of: atEnd) { _, now in leftAt = now ? nil : entries?.last }
             .onChange(of: seesEnd, initial: true) { _, now in onSeesEnd?(now) }
@@ -185,7 +190,16 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     private var follows: Bool { atEnd && heading != .start }
 
     private func nearEnd(_ frame: CGRect) -> Bool {
-        viewportHeight > 0 && frame.maxY - viewportHeight <= followSlack
+        Scroller.nearEnd(frame, room: viewportHeight)
+    }
+
+    /// Going to the end would take what the reader just opened off the top, so they stay
+    /// where they tapped it.
+    private func staysWithOpened() -> Bool {
+        guard let placed, scroller.leaves(placed, room: viewportHeight, above: above) else { return false }
+        scroller.rest()
+        atEnd = nearEnd(placed)
+        return true
     }
 
     /// How far the content is scrolled beyond its end: less than nothing short of it.
@@ -224,7 +238,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
         // The rows it passed learned their heights on the way, and a scroll asked for
         // while another moves doesn't take, so the end may not be where it stopped.
         DispatchQueue.main.asyncAfter(deadline: .now() + ownScrollSpan) {
-            guard follows, heading == nil, !readerScrolls, let placed, abs(beyondEnd(placed)) > 1 else { return }
+            guard follows, heading == nil, !readerScrolls, let placed, abs(beyondEnd(placed)) > 1,
+                  !staysWithOpened() else { return }
             pinnedAt = .now
             proxy.scrollTo(followBottomID, anchor: .bottom)
         }
@@ -256,6 +271,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     }
 
     private func toEnd(_ proxy: ScrollViewProxy) {
+        scroller.letGo()
         heading = .end
         atEnd = true
         settle()
@@ -312,36 +328,6 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
         let most = view.contentSize.height + insets.bottom - view.bounds.height
         guard view.contentOffset.y < most - 1 else { return }
         view.contentOffset.y = max(-insets.top, view.contentOffset.y - above)
-    }
-}
-
-/// The UIKit scroll view a SwiftUI one is drawn in.
-private final class Scroller {
-    weak var view: UIScrollView?
-}
-
-/// Behind a scroll view's content: finds the scroll view it's in.
-private struct ScrollerFinder: UIViewRepresentable {
-    let scroller: Scroller
-
-    func makeUIView(context: Context) -> FinderView {
-        let view = FinderView()
-        view.isUserInteractionEnabled = false
-        view.scroller = scroller
-        return view
-    }
-
-    func updateUIView(_ view: FinderView, context: Context) {
-        view.scroller = scroller
-    }
-
-    final class FinderView: UIView {
-        var scroller: Scroller?
-
-        override func didMoveToWindow() {
-            super.didMoveToWindow()
-            if window != nil { scroller?.view = conversationScrollView }
-        }
     }
 }
 

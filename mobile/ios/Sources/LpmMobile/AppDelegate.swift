@@ -285,7 +285,10 @@ final class AppDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCent
             MainActor.assumeIsolated {
                 let live = answerLive
                 Task { @MainActor in
-                    await answers.send(answer, live: live, notification: response.notification)
+                    let outcome = await answers.send(answer, live: live, notification: response.notification)
+                    if outcome == .refused(AskWords.tooLong), let words = answer.text {
+                        model?.keepWords(words, of: answer)
+                    }
                     completionHandler()
                 }
             }

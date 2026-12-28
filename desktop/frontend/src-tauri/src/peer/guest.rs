@@ -288,8 +288,11 @@ fn handle<L: GuestLink>(
             let answer = match str_field("cmd").as_str() {
                 "write_terminal" if tabshare::may_type(session, id) => {
                     answer_soon(ECHO_WITHIN);
-                    let data = args.get("data").and_then(Value::as_str).unwrap_or_default();
-                    let written = pty::remote_write(app, id, data).map(|_| Value::Null);
+                    let written = match args.get("again").and_then(Value::as_bool) {
+                        Some(again) => crate::remote::press_for_guest(app, id, again),
+                        None => pty::remote_input(app, &args),
+                    }
+                    .map(|()| Value::Null);
                     tabshare::typed(app, session);
                     written
                 }

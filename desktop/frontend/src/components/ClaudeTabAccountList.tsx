@@ -24,11 +24,16 @@ export function ClaudeTabAccountList({
   onToggle,
 }: ClaudeTabAccountListProps) {
   const { projectName, tabs, selected } = project;
-  const working = useProjectClaudeTabs((s) => s.byProject[projectName]?.working);
+  const claudeTabs = useProjectClaudeTabs((s) => s.byProject[projectName]);
   const names = useTabNames(
     projectName,
     tabs.map((t) => t.id),
   );
+
+  const doing = (id: string) => {
+    if (claudeTabs?.waiting.includes(id)) return "waiting for your answer";
+    return claudeTabs?.working.includes(id) ? "working" : "idle";
+  };
 
   return (
     <div>
@@ -57,7 +62,7 @@ export function ClaudeTabAccountList({
             <span className="shrink-0 text-xs text-[var(--text-secondary)]">
               {already
                 ? `Already on ${labelOf(account)}`
-                : `${t.from ? labelOf(t.from) : "Another account"} · ${working?.includes(t.id) ? "working" : "idle"}`}
+                : `${t.from ? labelOf(t.from) : "Another account"} · ${doing(t.id)}`}
             </span>
           </label>
         );

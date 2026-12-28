@@ -9,8 +9,12 @@ import { focusComposer } from "../../store/composerDrafts";
 import { ConversationProposalDocument } from "./ConversationProposalDocument";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
 
-const screen = vi.hoisted(() => ({ dialog: null as AgentDialog | null, answer: vi.fn(async () => "sent" as "sent" | "changed") }));
-vi.mock("../../agentDialogScreen", () => ({ useAgentDialog: () => screen.dialog, answerAgentDialog: screen.answer }));
+const screen = vi.hoisted(() => ({ dialog: null as AgentDialog | null, answer: vi.fn(async () => "sent" as "sent" | "changed"), write: vi.fn(async () => "sent" as const) }));
+vi.mock("../../agentDialogScreen", () => ({
+  useAgentDialog: () => screen.dialog,
+  answerAgentDialog: screen.answer,
+  writeAgentDialog: screen.write,
+}));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../../bridge/commands", () => ({ AgentConversationDetail: vi.fn() }));
 vi.mock("../../store/composerDrafts", () => ({ focusComposer: vi.fn(() => true) }));
@@ -79,6 +83,23 @@ it("goes to the message box for what to change", async () => {
   expect(useAskAnswer.getState().targets.t?.option.key).toBe("3");
   expect(focusComposer).toHaveBeenCalledWith("t");
   expect(screen.answer).not.toHaveBeenCalled();
+  expect(onClose).toHaveBeenCalledTimes(1);
+});
+
+it("takes what to change on the page itself with no message box to write in", async () => {
+  vi.mocked(focusComposer).mockReturnValueOnce(false);
+  show();
+  await act(async () => button("Tell Claude").click());
+  expect(onClose).not.toHaveBeenCalled();
+  const field = document.querySelector<HTMLInputElement>("footer input")!;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Keep the old total 1");
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "1", bubbles: true, cancelable: true }));
+  });
+  expect(screen.answer).not.toHaveBeenCalled();
+  await act(async () => void field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true })));
+  expect(screen.write).toHaveBeenCalledWith("t", plan, plan.options[2], "Keep the old total 1", false);
   expect(onClose).toHaveBeenCalledTimes(1);
 });
 

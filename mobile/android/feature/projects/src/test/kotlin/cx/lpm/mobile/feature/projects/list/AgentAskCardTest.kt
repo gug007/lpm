@@ -58,7 +58,7 @@ class AgentAskCardTest {
         LpmTheme {
             AgentAskCard(
                 ask = ask,
-                onPick = { events += "pick ${it.key}" },
+                onPick = { option, _ -> events += "pick ${option.key}" },
                 onOpen = { events += "open" },
                 agent = "Claude"
             )
@@ -99,7 +99,7 @@ class AgentAskCardTest {
                             )
                         )
                     ),
-                    onPick = {},
+                    onPick = { _, _ -> },
                     onOpen = {},
                     agent = "Claude",
                     modifier = Modifier.width(200.dp)
@@ -117,7 +117,7 @@ class AgentAskCardTest {
                 AskListRoom {
                     AgentAskCard(
                         ask = AgentAsk(read.copy(dialog = dialog.copy(details = lines))),
-                        onPick = {},
+                        onPick = { _, _ -> },
                         onOpen = {},
                         agent = "Claude"
                     )
@@ -169,7 +169,7 @@ class AgentAskCardTest {
             LpmTheme {
                 AgentAskCard(
                     ask = ask,
-                    onPick = {},
+                    onPick = { _, _ -> },
                     onOpen = {},
                     agent = "Claude",
                     onForm = { events += "$it" }
@@ -234,7 +234,7 @@ class AgentAskCardTest {
                     asking = DeckAsking(
                         asks = asks,
                         follow = { r, terminal -> events += "follow $terminal ${r.id}" },
-                        pick = { _, option -> events += "pick ${option.key}" }
+                        pick = { _, option, _ -> events += "pick ${option.key}" }
                     )
                 )
             }

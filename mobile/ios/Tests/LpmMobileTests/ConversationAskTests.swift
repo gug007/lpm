@@ -159,4 +159,12 @@ final class ConversationAskTests: XCTestCase {
         XCTAssertNil(older.submit)
         XCTAssertFalse(older.options.contains(where: \.toggles))
     }
+
+    @MainActor
+    func testVoiceOverReadsWhatAnAnswerMeans() {
+        let red = AgentDialogOption(key: "1", label: "Red (Recommended)", description: "Bold and loud", typed: false,
+                                    selected: true)
+        let row = AgentAskOption(option: red, writesHere: true, hint: "") {}
+        XCTAssertEqual(row.spoken(recommended: true), "Bold and loud, Recommended, Highlighted")
+    }
 }

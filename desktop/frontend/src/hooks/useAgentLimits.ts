@@ -131,13 +131,3 @@ export function useAgentLimits(host: string | null = null): AgentLimitsState {
 
   return { limits, loading, error, refresh };
 }
-
-// Each Claude account reports its own snapshot; this is the one heard from last.
-export function newestClaudeLimits(map: AgentLimitsMap): ProviderLimits | undefined {
-  let best: ProviderLimits | undefined;
-  for (const v of Object.values(map)) {
-    if (v.provider !== "claude") continue;
-    if (!best || v.updatedAt > best.updatedAt) best = v;
-  }
-  return best;
-}

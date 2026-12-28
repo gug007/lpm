@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.agents
 
 import cx.lpm.mobile.core.model.AgentAskTicks
+import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.HapticCue
 
@@ -17,7 +18,7 @@ data class AgentDialogState(
     /** Why the last pick didn't land. */
     val errors: Map<String, String> = emptyMap(),
     /** The dialog a pick that reached the Mac answered, until the agent moves on. */
-    val answered: Map<String, String> = emptyMap(),
+    val answered: Map<String, AskedDialog> = emptyMap(),
     /** The last answer written in a box that the Mac took, by its request id: its field closes. */
     val written: Map<String, String> = emptyMap(),
     /** A warning to feel each time the Mac turns a pick down. */
@@ -33,18 +34,60 @@ data class AgentDialogState(
 
     /** Whether a pick of this dialog went through and the agent hasn't moved on yet. */
     fun isAnswered(read: AgentDialogRead): Boolean {
-        val id = read.dialog?.id ?: return false
-        return answered[read.terminalId] == id
+        val asked = read.asked ?: return false
+        return answered[read.terminalId] == asked
     }
+
+    /** The answer [terminal] waited on failed with [error]: its card can be answered again. */
+    internal fun failed(terminal: String, error: String) = copy(
+        picking = picking - terminal,
+        acting = acting - terminal,
+        ticks = ticks - terminal,
+        errors = errors + (terminal to error)
+    )
+
+    /** After the link dropped: only the answers of [going] are still on their way. */
+    internal fun dropped(going: Set<String>, lost: Map<String, String>) = copy(
+        picking = picking.filterKeys { it in going },
+        acting = acting.intersect(going),
+        ticks = ticks.filterKeys { it in going },
+        answered = emptyMap(),
+        errors = errors + lost
+    )
 }
+
+/**
+ * A dialog as one wait showed it: the same question asked again reads the same, and only
+ * the wait's [ts] tells them apart.
+ */
+data class AskedDialog(val id: String, val ts: Long)
+
+internal val AgentDialogRead.asked: AskedDialog? get() = dialog?.let { AskedDialog(it.id, ts) }
 
 /** What became of an answer written in a dialog's box. */
 sealed interface WriteOutcome {
     data object Taken : WriteOutcome
 
     /** The Mac turned it down, with why. */
-    data class Refused(val error: String) : WriteOutcome
+    data class Refused(val error: String) : WriteOutcome {
+        /**
+         * Whether that is because its question has gone from the screen or another took its
+         * place, rather than something the user can put right (PROTOCOL.md, `answerAgent`).
+         */
+        val gone: Boolean get() = GONE.any { it in error }
+
+        private companion object {
+            val GONE = listOf("already answered", "question changed", "isn't on the screen")
+        }
+    }
 
     /** The Mac never answered. */
     data class Unreached(val error: String) : WriteOutcome
 }
+
+/** An own choice written for a pick-many question, not added yet; [done] hears how it went. */
+class AskWords(
+    val option: AgentDialogOption,
+    val text: String,
+    val done: (WriteOutcome) -> Unit = {}
+)

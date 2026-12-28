@@ -9,6 +9,7 @@
 // `lpm project` renders as `pane_title`, and the status a pane's shell reports
 // before each prompt (panehook.rs).
 use crate::termgrid::Grid;
+use crate::termwidth::char_width;
 
 #[derive(Clone, Copy, PartialEq)]
 enum State {
@@ -101,12 +102,10 @@ impl Parser {
                 self.utf8.len += 1;
                 self.utf8.need -= 1;
                 if self.utf8.need == 0 {
-                    let text =
-                        String::from_utf8_lossy(&self.utf8.buf[..self.utf8.len]).into_owned();
-                    self.utf8.len = 0;
-                    for ch in text.chars() {
+                    for ch in String::from_utf8_lossy(&self.utf8.buf[..self.utf8.len]).chars() {
                         print_char(ch, grid);
                     }
+                    self.utf8.len = 0;
                 }
                 return;
             }
@@ -381,37 +380,14 @@ fn tab(grid: &mut Grid) {
     grid.move_to(grid.cursor_row, next.min(grid.cols - 1));
 }
 
-fn print_char(ch: char, grid: &mut Grid) {
-    let width = char_width(ch);
-    if width == 0 {
-        grid.combine(ch); // belongs to the glyph already placed, not a cell of its own
-        return;
-    }
-    grid.put(ch, width);
-}
+/// A hint of where a word may break, which a terminal draws nothing for.
+const SOFT_HYPHEN: char = '\u{AD}';
 
-/// Cell width. Full Unicode width tables are a library of their own; these are
-/// the ranges that actually reach a service pane — CJK text and the emoji dev
-/// servers print in their banners — and everything else is one cell.
-pub(crate) fn char_width(ch: char) -> usize {
-    let c = ch as u32;
-    match c {
-        0x0300..=0x036F | 0x200B..=0x200F | 0xFE00..=0xFE0F | 0xFEFF => 0,
-        0x1100..=0x115F
-        | 0x2E80..=0x303E
-        | 0x3041..=0x33FF
-        | 0x3400..=0x4DBF
-        | 0x4E00..=0x9FFF
-        | 0xA000..=0xA4CF
-        | 0xAC00..=0xD7A3
-        | 0xF900..=0xFAFF
-        | 0xFE30..=0xFE6F
-        | 0xFF00..=0xFF60
-        | 0xFFE0..=0xFFE6
-        | 0x1F300..=0x1F64F
-        | 0x1F900..=0x1F9FF
-        | 0x20000..=0x3FFFD => 2,
-        _ => 1,
+fn print_char(ch: char, grid: &mut Grid) {
+    match char_width(ch) {
+        0 if ch == SOFT_HYPHEN || ch.is_control() => {}
+        0 => grid.combine(ch), // belongs to the glyph already placed, not a cell of its own
+        width => grid.put(ch, width),
     }
 }
 

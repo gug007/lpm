@@ -2,9 +2,11 @@ package cx.lpm.mobile.core.push.watch
 
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.PushAlert
+import cx.lpm.mobile.core.model.AgentAskDetails
 import cx.lpm.mobile.core.watch.WatchButton
 import cx.lpm.mobile.core.watch.WatchItem
 import cx.lpm.mobile.core.watch.WatchKind
+import cx.lpm.mobile.core.watch.WatchQuestion
 
 /**
  * Who needs you, as lpm Link on the watch lists it (iOS `WatchItems`): the notifications
@@ -47,8 +49,11 @@ internal object WatchItems {
     fun code(details: List<String>): Int? {
         details.indexOfFirst { it.startsWith("$ ") }.takeIf { it >= 0 }?.let { return it }
         if (details.firstOrNull()?.endsWith(" command") != true) return null
-        return details.indexOfLast { !it.startsWith("Allow picks") }.takeIf { it > 0 }
+        return AgentAskDetails.of(details).about.lastIndex.takeIf { it > 0 }
     }
+
+    /** The question [alert] asks, as its buttons answer it. */
+    fun asked(alert: PushAlert): WatchQuestion = WatchQuestion(alert.questionId, alert.ts)
 
     private fun item(shown: Shown): WatchItem {
         val alert = shown.alert
@@ -64,7 +69,8 @@ internal object WatchItems {
             code = if (kind == WatchKind.Permission) code(details) else null,
             date = shown.date,
             buttons = shown.buttons,
-            demo = shown.demo
+            demo = shown.demo,
+            asked = if (kind == WatchKind.Finished) null else asked(alert)
         )
     }
 

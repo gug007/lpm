@@ -2,11 +2,11 @@ import { forEachAction } from "./actionTree";
 import { launchMode } from "./agentLaunchMode";
 import { isResumableProvider } from "./agentSession";
 import { mergeSessionRows } from "./agentSessions";
+import { closedSessions } from "./closedSessions";
 import type { TerminalViewHandle } from "./components/TerminalView";
 import type { TerminalStartOpts } from "./hooks/terminals/types";
 import { promptAgent } from "./promptSlot";
 import { findAICLI } from "./slashCommands";
-import { getProjectTerminals } from "./terminals";
 import { AI_CLI_OPTIONS, aiEfforts, aiModels, type ActionInfo, type AICLI } from "./types";
 
 // A phone's New Tab sheet asked for an agent, with the model, level, permission
@@ -127,7 +127,7 @@ export function resumeRemoteSession(
 ): void {
   if (!view || !isResumableProvider(resume.provider)) return;
   const row = mergeSessionRows({
-    history: getProjectTerminals(projectName).history ?? [],
+    history: closedSessions(projectName),
     sessions: [
       { provider: resume.provider, sessionId: resume.sessionId, title: resume.title, updatedAt: 0 },
     ],

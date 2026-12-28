@@ -13,6 +13,12 @@ function wordsOf(item: ConversationItem): string[] {
   );
 }
 
+/** What the host says of an entry the conversation doesn't hold (agent_conversation_feed.rs). */
+export const NOT_THERE = "This isn't in the conversation any more.";
+
+/** Whether going back to an entry got there, found it gone, or couldn't be read. */
+export type LoadedBack = "there" | "gone" | "failed";
+
 /** An entry find would find `words` in, whether as they're written or as they read. */
 export function saysWords(words: string): (item: ConversationItem) => boolean {
   const needle = findNeedle(words);

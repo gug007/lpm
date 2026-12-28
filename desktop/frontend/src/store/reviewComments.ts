@@ -12,11 +12,12 @@ interface ReviewCommentsState {
   byProject: Record<string, readonly ReviewComment[]>;
   /** What's typed in each open box, by comment; a comment without one shows as saved. */
   drafts: Record<string, string>;
-  /** Opens a box for a new comment, or the open one already on those lines, to take the keyboard. */
-  start: (project: string, comment: Omit<ReviewComment, "id" | "body">) => string;
+  /** Opens a box for a new comment, or the open one already on those lines, to take
+   *  the keyboard: the copy of it drawn in `within`, when that's given. */
+  start: (project: string, comment: Omit<ReviewComment, "id" | "body">, within?: Element) => string;
   type: (id: string, text: string) => void;
-  /** Opens a saved comment's box, to take the keyboard. */
-  edit: (project: string, id: string) => void;
+  /** Opens a saved comment's box, to take the keyboard as `start` does. */
+  edit: (project: string, id: string, within?: Element) => void;
   save: (project: string, id: string) => void;
   /** Closes a box: a comment never saved goes with it. */
   cancel: (project: string, id: string) => void;
@@ -28,9 +29,15 @@ interface ReviewCommentsState {
 
 let seq = 0;
 
-// The box just opened by a click takes the keyboard; one drawn again on
-// scrolling back to it doesn't.
-const wantsFocus = new Set<string>();
+// The box just opened by a click takes the keyboard, in the diff that was clicked;
+// one drawn again on scrolling back to it doesn't.
+const wantsFocus = new Map<string, Element | undefined>();
+
+// Whether `open`, on the same lines as `comment`, is drawn where that's being left: the
+// diffs of two edits each have their own, and share with the file those that say its line.
+const drawnWith = (open: ReviewComment, comment: Omit<ReviewComment, "id" | "body">) =>
+  open.edit === comment.edit ||
+  ((open.edit === undefined || comment.edit === undefined) && open.code === comment.code);
 
 function without(drafts: Record<string, string>, ids: Iterable<string>): Record<string, string> {
   const next = { ...drafts };
@@ -42,7 +49,7 @@ export const useReviewComments = create<ReviewCommentsState>((set, get) => ({
   byProject: {},
   drafts: {},
 
-  start: (project, comment) => {
+  start: (project, comment, within) => {
     const list = get().byProject[project] ?? NONE;
     const open = list.find(
       (c) =>
@@ -50,14 +57,15 @@ export const useReviewComments = create<ReviewCommentsState>((set, get) => ({
         c.path === comment.path &&
         c.side === comment.side &&
         c.line === comment.line &&
-        c.endLine === comment.endLine,
+        c.endLine === comment.endLine &&
+        drawnWith(c, comment),
     );
     if (open) {
-      wantsFocus.add(open.id);
+      wantsFocus.set(open.id, within);
       return open.id;
     }
     const id = `rc${Date.now().toString(36)}-${++seq}`;
-    wantsFocus.add(id);
+    wantsFocus.set(id, within);
     set((s) => ({
       byProject: { ...s.byProject, [project]: [...list, { ...comment, id, body: "" }] },
       drafts: { ...s.drafts, [id]: "" },
@@ -67,11 +75,11 @@ export const useReviewComments = create<ReviewCommentsState>((set, get) => ({
 
   type: (id, text) => set((s) => (s.drafts[id] === text ? s : { drafts: { ...s.drafts, [id]: text } })),
 
-  edit: (project, id) => {
+  edit: (project, id, within) => {
     const { byProject, drafts } = get();
     const c = byProject[project]?.find((x) => x.id === id);
     if (!c || drafts[id] !== undefined) return;
-    wantsFocus.add(id);
+    wantsFocus.set(id, within);
     set((s) => ({ drafts: { ...s.drafts, [id]: c.body } }));
   },
 
@@ -136,7 +144,10 @@ export function useSavedCount(project: string): number {
   return useReviewComments((s) => (s.byProject[project] ?? NONE).filter((c) => c.body !== "").length);
 }
 
-export function takeFocus(id: string): boolean {
+/** Whether the box drawn as `field` takes the keyboard. */
+export function takeFocus(id: string, field?: Element): boolean {
+  const within = wantsFocus.get(id);
+  if (within?.isConnected && field && !within.contains(field)) return false;
   return wantsFocus.delete(id);
 }
 

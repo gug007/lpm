@@ -77,6 +77,13 @@ class MarkdownCalloutTest {
             listOf("Split the module", "Rename it"),
             followUps("Done.\n\n- Split the module\n- Rename it\n\nWant me to do either?")
         )
+        assertEquals(
+            listOf("Add tests Cover the parser.", "Update the docs Mention the flag."),
+            followUps(
+                "Next steps:\n\n1. **Add tests**\n   Cover the parser.\n" +
+                    "2. **Update the docs**\n   Mention the flag."
+            )
+        )
     }
 
     @Test

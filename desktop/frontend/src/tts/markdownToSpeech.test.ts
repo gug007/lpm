@@ -47,6 +47,10 @@ describe("markdownToSpeech", () => {
     expect(out).not.toContain("---");
   });
 
+  it("reads a range written with a tilde as one, not as one number", () => {
+    expect(markdownToSpeech("It takes 5~10 min, ~~not~~ ~20.")).toBe("It takes 5–10 min, not 20.");
+  });
+
   it("drops decorative symbols and emoji", () => {
     const out = markdownToSpeech("🚀 Shipped ✅ verified. Progress: ████░░ 50%");
     expect(out).toContain("Shipped");

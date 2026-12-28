@@ -22,8 +22,6 @@ import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.ui.R as UiR
 import cx.lpm.mobile.core.ui.limitWhenWords
 import cx.lpm.mobile.feature.terminal.R
-import java.time.Instant
-import java.time.ZoneId
 import kotlinx.coroutines.delay
 
 /**
@@ -82,9 +80,7 @@ private fun nowUntil(at: Long): Long {
             while (true) {
                 val current = System.currentTimeMillis()
                 value = current
-                val midnight = Instant.ofEpochMilli(current).atZone(ZoneId.systemDefault())
-                    .toLocalDate().plusDays(1).atStartOfDay(ZoneId.systemDefault())
-                    .toInstant().toEpochMilli()
+                val midnight = nextMidnight(current)
                 delay((if (at > current) minOf(at, midnight) else midnight) - current)
             }
         }

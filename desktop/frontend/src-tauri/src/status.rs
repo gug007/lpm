@@ -11,6 +11,9 @@ use std::sync::{Arc, RwLock};
 use std::time::{SystemTime, UNIX_EPOCH};
 use tauri::{Emitter, State};
 
+pub use askers::Asker;
+
+mod askers;
 mod moving;
 pub mod saved;
 pub mod schedules;
@@ -78,15 +81,23 @@ pub struct StatusEntry {
     /// and a fullscreen agent scrolled away from its spinner draws nothing at all.
     #[serde(skip)]
     pub tool: bool,
-    /// Who a Waiting is waiting for: `main`, or the id of the sub-agent that
-    /// asked. Empty when the report didn't say (a Notification).
+    /// Who a Waiting is waiting for, the one whose question is on screen first.
+    /// Empty when the report didn't say (a Notification).
     #[serde(skip)]
-    pub askers: Vec<String>,
+    pub askers: Vec<Asker>,
     /// A Waiting for a dialog of several steps (questions, plan feedback): an
     /// answer to one step is not the end of it: the hooks say when it is, or the
     /// transcript when one called it off (agentturn.rs).
     #[serde(skip)]
     pub form: bool,
+    /// A Waiting whose question took over from an answered one, so it is news
+    /// though the agent was waiting already.
+    #[serde(skip)]
+    pub follows: bool,
+    /// A Waiting whose question came up behind an answered one, and which nobody
+    /// has been told of yet (nextask.rs).
+    #[serde(skip)]
+    pub untold: bool,
     /// A Running a manual /compact started, which its PostCompact takes back.
     #[serde(skip)]
     pub compact: bool,
@@ -117,7 +128,7 @@ impl StatusEntry {
     /// A Waiting a sub-agent raised, which the main thread's own reports don't
     /// answer.
     pub fn sub_agent_asking(&self) -> bool {
-        self.value == STATUS_WAITING && self.askers.iter().any(|a| a != MAIN_ASKER)
+        self.value == STATUS_WAITING && self.askers.iter().any(|a| a.id != MAIN_ASKER)
     }
 
     /// How long the turn has run: up to its end once it ended, up to `now`
@@ -337,24 +348,6 @@ impl StatusStore {
         let Some(e) = m.get_mut(project).and_then(|b| b.get_mut(key)) else {
             return false;
         };
-        change(e);
-        true
-    }
-
-    /// [`Self::amend`], under the condition of [`Self::clear_if_unchanged`].
-    pub fn amend_if_unchanged(
-        &self,
-        project: &str,
-        seen: &StatusEntry,
-        change: impl FnOnce(&mut StatusEntry),
-    ) -> bool {
-        let mut m = self.entries.write().unwrap();
-        let Some(e) = m.get_mut(project).and_then(|b| b.get_mut(&seen.key)) else {
-            return false;
-        };
-        if !same_report(e, seen) {
-            return false;
-        }
         change(e);
         true
     }

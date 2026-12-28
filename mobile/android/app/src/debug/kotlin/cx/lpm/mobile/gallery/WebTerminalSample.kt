@@ -67,6 +67,7 @@ internal fun WebTerminalSample(onBack: () -> Unit, modifier: Modifier = Modifier
             TerminalWebView(
                 controller = controller,
                 onInput = shell::input,
+                onEnter = { shell.input("\r") },
                 onResize = { cols, rows -> Log.d("WebTerminalSample", "resize $cols×$rows") },
                 modifier = Modifier
                     .weight(1f)

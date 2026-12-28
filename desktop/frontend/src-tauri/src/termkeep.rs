@@ -59,6 +59,7 @@ pub fn start(app: &AppHandle) {
         restore_statuses(&app, &adopted);
         adoption_done();
         crate::tell_when::restore(&app, &adopted);
+        crate::agent_checkpoint_lost::end_lost(&adopted);
     });
 }
 
@@ -165,7 +166,12 @@ pub fn unclaimed_terminals(state: State<'_, PtyState>, project: String) -> Vec<S
 #[tauri::command]
 pub fn terminals_survive_quit(app: AppHandle) -> bool {
     let state = app.state::<PtyState>();
-    let all_hosted = state.sessions.lock().unwrap().values().all(|s| s.outlives_app());
+    let all_hosted = state
+        .sessions
+        .lock()
+        .unwrap()
+        .values()
+        .all(|s| s.outlives_app());
     hosting() && all_hosted
 }
 
@@ -206,6 +212,7 @@ fn agents_at_work(app: &AppHandle) -> bool {
 /// note of what their agents were doing for the next lpm.
 pub fn end_terminals(app: &AppHandle, keep: bool) {
     if keep {
+        crate::status::schedules::save(&app.state::<Arc<StatusStore>>());
         save_statuses(app);
     }
     pty::end_terminals(&app.state::<PtyState>(), keep);
@@ -215,9 +222,18 @@ fn statuses_path() -> PathBuf {
     crate::config::lpm_dir().join("kept-agents.json")
 }
 
+static SAVED: LazyLock<Mutex<Vec<u8>>> = LazyLock::new(Mutex::default);
+
+/// Keep what the agents are doing written down as it changes: the terminals outlive
+/// an lpm that crashed too. Not before the last run's note was read.
+pub fn note_statuses(app: &AppHandle) {
+    if *ADOPTED.0.lock().unwrap() {
+        save_statuses(app);
+    }
+}
+
 /// Write down what the agents in kept terminals were doing, for the next lpm.
 fn save_statuses(app: &AppHandle) {
-    crate::status::schedules::save(&app.state::<Arc<StatusStore>>());
     let state = app.state::<PtyState>();
     let kept: Vec<(String, StatusEntry)> = app
         .state::<Arc<StatusStore>>()
@@ -225,16 +241,19 @@ fn save_statuses(app: &AppHandle) {
         .into_iter()
         .filter(|(_, entry)| pty::is_hosted(&state, &entry.pane_id))
         .collect();
+    let mut saved = SAVED.lock().unwrap();
     if kept.is_empty() {
-        let _ = std::fs::remove_file(statuses_path());
+        if !saved.is_empty() && std::fs::remove_file(statuses_path()).is_ok() {
+            saved.clear();
+        }
         return;
     }
-    if let Ok(bytes) = serde_json::to_vec(&kept) {
-        let _ = crate::fsatomic::write(
-            &statuses_path(),
-            &bytes,
-            crate::fsatomic::Mode::Exact(0o600),
-        );
+    let Ok(bytes) = serde_json::to_vec(&kept) else {
+        return;
+    };
+    let mode = crate::fsatomic::Mode::Exact(0o600);
+    if *saved != bytes && crate::fsatomic::write(&statuses_path(), &bytes, mode).is_ok() {
+        *saved = bytes;
     }
 }
 

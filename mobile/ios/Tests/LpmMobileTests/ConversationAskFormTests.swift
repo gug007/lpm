@@ -42,6 +42,23 @@ final class ConversationAskFormTests: XCTestCase {
     func testAQuestionSaysHowMuchOfItsStartIsCutOff() {
         XCTAssertEqual(dialog(["folded": 6]).folded, 6)
         XCTAssertEqual(dialog([:]).folded, 0)
+        XCTAssertEqual(dialog(["folded": 6]).cutOff, "The start is cut off: 6 more lines above.")
+        XCTAssertEqual(dialog(["folded": 1]).cutOff, "The start is cut off: 1 more line above.")
+        XCTAssertNil(dialog([:]).cutOff)
+    }
+
+    func testAQuestionSaysHowManyOfItsAnswersAreInTheTerminal() {
+        XCTAssertEqual(dialog(["unlisted": 3]).cutOff, "3 more answers are in the terminal.")
+        XCTAssertEqual(dialog(["unlisted": 1, "folded": 2]).cutOff,
+                       "The start is cut off: 2 more lines above. 1 more answer is in the terminal.")
+    }
+
+    func testAQuestionWithOneAnswerInViewStillShows() {
+        let one: [String: Any] = ["id": "0123456789abcdef", "options": [["key": "4", "label": "Later"]]]
+        XCTAssertNil(AgentDialog(one))
+        let cut = AgentDialog(one.merging(["unlisted": 3]) { $1 })
+        XCTAssertEqual(cut?.options.map(\.key), ["4"])
+        XCTAssertEqual(cut?.unlisted, 3)
     }
 
     func testOnlyAPickOnTheReviewStepEndsAForm() {

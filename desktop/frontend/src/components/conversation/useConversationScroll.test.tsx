@@ -26,10 +26,13 @@ Object.defineProperty(el, "scrollHeight", { get: total });
 const place = {
   current: {
     toEnd: () => put(total()),
+    toOffset: put,
+    hold: () => {},
     toEntry: (id: string) => {
       put(startOf(id));
       return true;
     },
+    startOfEntry: startOf,
   } as unknown as ConversationRowsPlace,
 };
 
@@ -63,6 +66,66 @@ beforeEach(() => {
 });
 
 afterEach(() => act(() => root.unmount()));
+
+describe("a list opened under its button", () => {
+  const LINE = 60;
+  // The files list `under` px down from the newest entry's top, `height` tall.
+  function open(height: number, under: number, linked = true) {
+    const last = shown.at(-1)!;
+    el.innerHTML = `<div data-rows><button aria-expanded="false">2 files</button></div>`;
+    document.body.append(el);
+    const button = el.querySelector("button")!;
+    const at = (top: number, tall: number) => () => DOMRect.fromRect({ y: top, height: tall });
+    el.getBoundingClientRect = at(0, PANE);
+    button.getBoundingClientRect = () => at(startOf(last.id) + under - 20 - el.scrollTop, 20)();
+    act(() => button.click());
+    const list = document.createElement("div");
+    list.id = "files";
+    list.getBoundingClientRect = () => at(startOf(last.id) + under - el.scrollTop, height)();
+    if (linked) button.setAttribute("aria-controls", "files");
+    el.append(list);
+    heights.set(last.id, heights.get(last.id)! + height);
+    act(() => scroll.onRowsResize());
+  }
+  afterEach(() => {
+    el.remove();
+    heights.set("w1", 60);
+  });
+
+  it("comes into view for a reader at the end, who stays there", () => {
+    open(150, LINE);
+    expect(el.scrollTop).toBe(total() - PANE);
+    expect(scroll.atEnd).toBe(true);
+    draw([...working, entry("w2", "text", 90)], true);
+    expect(el.scrollTop).toBe(total() - PANE);
+  });
+
+  it("stops with its own top under the prompt line when it's taller than the pane", () => {
+    open(900, LINE);
+    expect(startOf("w1") + LINE - el.scrollTop).toBe(12 + 33);
+    expect(scroll.atEnd).toBe(false);
+    scrollTo(200);
+    act(() => scroll.onRowsResize());
+    expect(el.scrollTop).toBe(200);
+  });
+
+  it("moves a reader away from the end only as far as it's hidden", () => {
+    heights.set("w1", 700);
+    scrollTo(startOf("w1") - 100);
+    open(100, 80);
+    expect(el.scrollTop).toBe(startOf("w1") - 100);
+    scrollTo(startOf("w1") - 280);
+    open(100, 80);
+    expect(startOf("w1") + 180 - el.scrollTop).toBe(PANE - 48);
+  });
+
+  it("leaves a step the reader opens where they clicked it", () => {
+    const was = el.scrollTop;
+    open(150, LINE, false);
+    expect(el.scrollTop).toBe(was);
+    expect(scroll.atEnd).toBe(false);
+  });
+});
 
 describe("a reply that ends a turn", () => {
   it("lands on its first line when it's taller than the pane", () => {
@@ -100,6 +163,14 @@ describe("a reply that ends a turn", () => {
     expect(el.scrollTop).toBe(total() - PANE);
   });
 
+  it("leaves a reader who has read on into it where they are when the next prompt lands", () => {
+    const done = [...working, entry("a1", "text", 1000)];
+    draw(done, false);
+    scrollTo(startOf("a1") + 250);
+    draw([...done, entry("p2", "prompt", 50)], true);
+    expect(el.scrollTop).toBe(startOf("a1") + 250);
+  });
+
   it("opens a finished chat at its end", () => {
     act(() => root.unmount());
     root = createRoot(document.createElement("div"));
@@ -107,5 +178,35 @@ describe("a reply that ends a turn", () => {
     put(total());
     draw(shown, false);
     expect(el.scrollTop).toBe(total() - PANE);
+  });
+});
+
+describe("a prompt that lands", () => {
+  it("is watched by a reader at the end", () => {
+    draw([...working, entry("p2", "prompt", 500)], true);
+    expect(el.scrollTop).toBe(total() - PANE);
+  });
+
+  it("leaves one who has scrolled up where they are", () => {
+    scrollTo(300);
+    const landed = [...working, entry("p2", "prompt", 50)];
+    draw(landed, true);
+    draw([...landed, entry("w2", "text", 60)], true);
+    expect([el.scrollTop, scroll.atEnd, scroll.newCount]).toEqual([300, false, 2]);
+  });
+
+  it("isn't one that was only loaded above, with the earlier entries", () => {
+    act(() => root.unmount());
+    root = createRoot(document.createElement("div"));
+    const steps = [entry("s1", "text", 700), entry("s2", "text", 700)];
+    shown = steps;
+    put(total());
+    draw(steps, true);
+    act(() => scroll.onScroll());
+    scrollTo(200);
+    const loaded = [...earlier, ...steps];
+    draw(loaded, true);
+    draw([...loaded, entry("s3", "text", 60)], true);
+    expect(el.scrollTop).toBe(200);
   });
 });

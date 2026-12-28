@@ -1,7 +1,9 @@
 import { TerminalForegroundCommand } from "../../bridge/commands";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
 import { buildTerminalPayload } from "../composerPayload";
+import { typedMessage } from "../conversation/agentsTray";
 import { openPanelEsc } from "../conversation/heldFromPanel";
+import { sendWhenDue } from "../conversation/pending";
 import { notePromptOrigin } from "../conversation/promptOrigin";
 import { isSwitchingModel } from "../hooks/useAgentModelSwitch";
 import { derivePaneStatus, paneAgentStatus } from "../hooks/usePaneStatus";
@@ -201,7 +203,8 @@ export function startSendLaterRunner(): () => void {
       }
       const still = current(item.id);
       if (!still || still.state !== "due" || still.editing) return;
-      if (!sendToTerminal(still.projectName, target.id, payload)) {
+      const send = () => sendToTerminal(still.projectName, target.id, payload);
+      if (!(still.force ? send() : sendWhenDue(send))) {
         refused(still.id);
         return;
       }
@@ -212,7 +215,7 @@ export function startSendLaterRunner(): () => void {
       setHold(still.id, null);
       sentLog.sent(still.projectName, still.historyKey, Date.now(), agent?.state);
       recordMessage({
-        text,
+        text: typedMessage(text),
         projectName: still.projectName,
         terminalId: still.historyKey,
         terminalLabel: target.label || still.terminalLabel,

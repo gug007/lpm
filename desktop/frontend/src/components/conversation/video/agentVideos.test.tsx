@@ -131,6 +131,16 @@ it("plays where it was made, and never by itself", () => {
   expect(container.querySelector("video")).toBeNull();
 });
 
+it("waits to be played again once it's made again", () => {
+  show(finished);
+  click(button("Play Turn an answer into a video"));
+  const again = { runAt: making.runAt + 60_000 };
+  show({ ...making, ...again });
+  show({ ...finished, ...again });
+  expect(container.querySelector("video")).toBeNull();
+  expect(button("Play Turn an answer into a video")).toBeDefined();
+});
+
 it("goes on in the reply that takes its place, from where it was", () => {
   const reply = <MediaVideo media={media} src={(path) => path} onOpen={() => {}} />;
   const at = (seconds: number, paused: boolean) => {

@@ -79,6 +79,7 @@
     <string name="ui_agent_ask_preview_below">Preview the answer below</string>
     <string name="ui_agent_ask_preview_hint">preview</string>
     <string name="ui_agent_ask_cancel_questions">Cancel the questions</string>
+    <string name="ui_agent_ask_cancel_question">Cancel the question</string>
     <string name="ui_agent_ask_write_note">Write a note</string>
     <string name="ui_agent_ask_edit_note">Edits the note</string>
     <string name="ui_agent_ask_close_note">Close the note</string>
@@ -100,12 +101,19 @@
     <string name="ui_agent_ask_what_to_do_instead">What to do instead</string>
     <string name="ui_agent_ask_own_choice">Your own choice</string>
     <string name="ui_agent_ask_add_own_choice">Add your own choice…</string>
+    <string name="ui_agent_ask_clear_own_choice">Send it empty to remove your choice…</string>
+    <string name="ui_agent_ask_too_long">That answer is too long. Keep it under 1,000 characters.</string>
+    <string name="ui_agent_ask_note_too_long">That note is too long. Keep it under 1,000 characters.</string>
     <string name="ui_agent_ask_tell_what_to_do_next">Tell %1$s what to do next…</string>
     <string name="ui_mcp_form_from">From the %1$s MCP server</string>
     <string name="ui_mcp_form_url_hint">Accept opens it in your Mac’s browser.</string>
     <plurals name="ui_ask_folded">
         <item quantity="one">The start is cut off: %1$d more line above.</item>
         <item quantity="other">The start is cut off: %1$d more lines above.</item>
+    </plurals>
+    <plurals name="ui_ask_unlisted">
+        <item quantity="one">%1$d more answer is in the terminal.</item>
+        <item quantity="other">%1$d more answers are in the terminal.</item>
     </plurals>
     <plurals name="ui_mcp_form_more_above">
         <item quantity="one">%1$d more above</item>
@@ -117,6 +125,7 @@
     </plurals>
     <string name="ui_mcp_form_not_set">Not set</string>
     <string name="ui_mcp_form_placeholder">Type something</string>
+    <string name="ui_mcp_form_cut">Too long to show in full. Write it again to change it.</string>
     <string name="ui_mcp_form_set">Set</string>
     <string name="ui_mcp_form_choose">Choose…</string>
     <string name="ui_mcp_form_clear">Clear</string>

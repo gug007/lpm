@@ -9,7 +9,8 @@ export type SplitDirection = "row" | "col";
 // literal name collides.
 export const ALL_SERVICES = "__lpm_all__";
 
-export type SessionTitleSource = "vendor" | "manual";
+/** Who named the tab: its agent's conversation, the user, or the computer it runs on. */
+export type SessionTitleSource = "vendor" | "manual" | "host";
 
 // Where a forked session came from: the tab's name at the time and when.
 export interface TabFork {
@@ -133,6 +134,7 @@ export interface AdoptedTabOpts {
   emoji?: string;
   color?: string;
   restoreHere?: boolean;
+  sessionTitleSource?: SessionTitleSource;
 }
 
 // True for real PTY-backed terminal tabs (the default kind). Browser and review
@@ -257,9 +259,10 @@ export function withoutForkSuffix(label: string): string {
 }
 
 // False once the user names a tab themselves — their label outranks whatever
-// the agent calls the conversation, and stays put.
+// the agent calls the conversation, and stays put — and for a tab that goes by
+// the name another computer gives it.
 export function followsAgentTitle(t: TerminalInstance): boolean {
-  return t.sessionTitleSource !== "manual";
+  return t.sessionTitleSource !== "manual" && t.sessionTitleSource !== "host";
 }
 
 // The name a tab launched under, once a conversation title or a rename has
@@ -301,7 +304,7 @@ export function applyManualTerminalRename(
 export function clearManualTerminalTitle(
   terminal: TerminalInstance,
 ): TerminalInstance {
-  if (terminal.sessionTitleSource !== "manual") return terminal;
+  if (followsAgentTitle(terminal)) return terminal;
   const { sessionTitleSource: _source, ...rest } = terminal;
   return rest;
 }

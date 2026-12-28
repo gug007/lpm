@@ -26,13 +26,12 @@ fn marked(choices: &[McpFormChoice]) -> usize {
 }
 
 /// What the phone may type into a text field: one line, without control keys or
-/// spaces at its ends, at most `MAX_TEXT_CHARS`.
+/// spaces at its ends.
 pub fn plain_text(text: &str) -> String {
     let line: String = text
         .chars()
         .map(|c| if c == '\r' || c == '\n' { ' ' } else { c })
         .filter(|c| !c.is_control())
-        .take(MAX_TEXT_CHARS)
         .collect();
     line.trim().to_string()
 }
@@ -65,7 +64,12 @@ pub fn writes(form: &McpForm, action: &McpFormAction) -> Option<Vec<String>> {
         McpFormAction::Text { text } => {
             let field = field.filter(|_| kind == Some(McpFieldKind::Text))?;
             let text = plain_text(text);
-            // The row shows only the end of a longer text, so clear all it could hold.
+            // Words added at the end go in there, whatever the row has no room to show.
+            let shown = Some(field.value.as_str()).filter(|value| !value.is_empty() && !field.cut);
+            if let Some(added) = shown.and_then(|value| text.strip_prefix(value)) {
+                let added = (!added.is_empty()).then(|| added.to_string());
+                return Some(added.into_iter().collect());
+            }
             let clear = (!field.value.is_empty()).then(|| BACKSPACE.repeat(MAX_TEXT_CHARS));
             clear
                 .into_iter()

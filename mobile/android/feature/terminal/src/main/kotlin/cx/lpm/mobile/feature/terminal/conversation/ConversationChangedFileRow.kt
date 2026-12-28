@@ -33,6 +33,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationChanges
 import cx.lpm.mobile.core.ui.diff.DiffStat
@@ -64,8 +65,13 @@ internal fun ConversationChangedFileRow(
     val new = stringResource(R.string.conversation_new_file)
     val undone = stringResource(R.string.undo_files_undone)
     val made = file.created && !file.undone
+    val toggle = rememberReaderToggle()
+    val tap = {
+        if (open != null) toggle(opens = !open)
+        onTap()
+    }
     Row(
-        Modifier.fillMaxWidth().heightIn(min = 40.dp),
+        toggle.place.fillMaxWidth().heightIn(min = 40.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -73,7 +79,7 @@ internal fun ConversationChangedFileRow(
             Modifier
                 .weight(1f)
                 .heightIn(min = 40.dp)
-                .clickableNoIndication(onTap)
+                .clickableNoIndication(tap)
                 .clearAndSetSemantics {
                     contentDescription = listOfNotNull(
                         folder + file.name,
@@ -83,7 +89,7 @@ internal fun ConversationChangedFileRow(
                     ).joinToString(", ")
                     role = Role.Button
                     onClick(hint) {
-                        onTap()
+                        tap()
                         true
                     }
                 },

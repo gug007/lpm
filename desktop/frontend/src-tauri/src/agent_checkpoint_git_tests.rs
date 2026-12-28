@@ -1,4 +1,5 @@
 use super::*;
+use crate::agent_checkpoint_patch::{apply, apply_in, patch};
 use crate::git::git_out_env;
 use crate::gitworkstate::LPM_IDENTITY;
 
@@ -36,9 +37,21 @@ fn files_in(root: &str, commit: &str) -> Vec<String> {
         .collect()
 }
 
-fn undo(root: &str, repo: &Repo, from: &Snap, to: &Snap, check: bool) -> Result<(), String> {
-    let patch = patch(root, &from.commit, &to.commit, &[]).unwrap();
-    apply(root, repo, &patch, check)
+pub(crate) fn undo(
+    root: &str,
+    repo: &Repo,
+    from: &Snap,
+    to: &Snap,
+    check: bool,
+) -> Result<(), String> {
+    let files = changed_files(root, &from.commit, &to.commit).unwrap();
+    let patch = patch(root, &from.commit, &to.commit, &files).unwrap();
+    let (scratch, _) = working_tree(root, repo).unwrap();
+    apply_in(&scratch, repo, &patch)?;
+    if check {
+        return Ok(());
+    }
+    apply(root, repo, &patch)
 }
 
 #[test]
@@ -202,19 +215,4 @@ fn a_big_untracked_file_stays_out_and_stays_put() {
     rewind(&scratch, &now, &start.tree).unwrap();
     assert!(Path::new(&root).join("huge.bin").exists());
     assert_eq!(read(&root, "small.txt"), None);
-}
-
-#[test]
-fn ignored_or_outside_paths_are_not_covered() {
-    let (_d, root, repo) = repo_dir();
-    let at = |p: &str| vec![format!("{root}/{p}")];
-    assert!(!uncovered(&root, &repo, &at("a.txt")));
-    assert!(!uncovered(&root, &repo, &["src/new.rs".to_string()]));
-    assert!(uncovered(&root, &repo, &at("node_modules/x.js")));
-    assert!(uncovered(&root, &repo, &at("debug.log")));
-    assert!(uncovered(
-        &root,
-        &repo,
-        &["/somewhere/else.txt".to_string()]
-    ));
 }

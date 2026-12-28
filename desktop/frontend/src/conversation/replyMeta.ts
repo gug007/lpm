@@ -46,7 +46,7 @@ export function replyMetaOf(
   if (worked !== undefined) meta.worked = worked;
   const files = started && withFiles ? changedFiles(turn, 1) : undefined;
   if (files) meta.files = files;
-  const undo = turnUndoOf(turn[0]);
+  const undo = turnUndoOf(turn[0], turn, files);
   if (undo) meta.undo = undo;
   if (Object.keys(meta).length === 0) return undefined;
   if (workLine) meta.workLine = true;

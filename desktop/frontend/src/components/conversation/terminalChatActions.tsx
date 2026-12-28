@@ -1,5 +1,6 @@
 import { toast } from "../../notifications/toast";
 import { joinAbs, relTo } from "../../path";
+import { stripMarker } from "../../peer/markers";
 import { useComposerStore } from "../../store/composer";
 import { insertComposerText } from "../../store/composerDrafts";
 import { openFileViewer } from "../../store/fileViewer";
@@ -33,7 +34,8 @@ export function terminalChatActions(chat: TerminalChat): TerminalChatActions {
   return {
     openFile: (path) => open(path, false),
     openDiff: (path) => open(path, true),
-    relative: (path) => relTo(path, cwd),
+    // An agent on a connected computer names its files without that computer's marker.
+    relative: (path) => stripMarker(relTo(joinAbs(cwd, path), cwd)),
     resolve: (path) => joinAbs(cwd, path),
     openPath: (path) => void openPrinted(path, cwd, sshRoot),
     isFile: async ({ raw, bare }) =>

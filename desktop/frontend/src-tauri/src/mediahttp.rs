@@ -21,6 +21,13 @@ pub fn media_http_base(app: AppHandle) -> Result<String, String> {
     }
 }
 
+/// The media path of a request. What follows its "?" only tells one version of
+/// the file from another.
+#[cfg(any(target_os = "linux", test))]
+fn segment<'a>(target: &'a str, prefix: &str) -> Option<&'a str> {
+    target.split('?').next()?.strip_prefix(prefix)
+}
+
 #[cfg(target_os = "linux")]
 fn start(app: AppHandle) -> Result<String, String> {
     use crate::loopbackhttp::{self, empty};
@@ -30,7 +37,7 @@ fn start(app: AppHandle) -> Result<String, String> {
     let token = hex::encode(raw);
     let prefix = format!("/{token}/");
     let port = loopbackhttp::start("media-http", move |asked| {
-        match asked.target.strip_prefix(&prefix) {
+        match segment(&asked.target, &prefix) {
             Some(segment) => {
                 let range = asked.range.as_deref();
                 let mut media = crate::mediaproto::serve_path(&app, segment, asked.head, range);
@@ -44,4 +51,17 @@ fn start(app: AppHandle) -> Result<String, String> {
         }
     })?;
     Ok(format!("http://127.0.0.1:{port}/{token}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::segment;
+
+    #[test]
+    fn leaves_the_version_out_of_the_path() {
+        let of = |target| segment(target, "/token/");
+        assert_eq!(of("/token/%2Fp%2Fa.png"), Some("%2Fp%2Fa.png"));
+        assert_eq!(of("/token/%2Fp%2Fa%3F.png?v=17"), Some("%2Fp%2Fa%3F.png"));
+        assert_eq!(of("/other/%2Fp%2Fa.png?v=17"), None);
+    }
 }

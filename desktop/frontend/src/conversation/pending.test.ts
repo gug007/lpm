@@ -4,6 +4,7 @@ import {
   onPromptSent,
   picturesOf,
   promptToEdit,
+  sendWhenDue,
   sendWithoutScrolling,
   sentPrompt,
   sentText,
@@ -97,6 +98,21 @@ describe("settlePending", () => {
     expect(settlePending(pending, [prompt("a"), prompt("b", "next, reworded")], "a")).toEqual([failed]);
   });
 
+  it("keeps a failed prompt when another lands and nothing else is on its way", () => {
+    const pending = [{ ...sent("lost words"), failed: true }];
+    expect(settlePending(pending, [prompt("a"), prompt("b", "typed somewhere else")], "a")).toBe(pending);
+    expect(settlePending(pending, [prompt("a"), prompt("b", "lost words")], "a")).toEqual([]);
+  });
+
+  it("takes the one on its way before one that failed with the same words", () => {
+    const failed = { ...sent("again"), id: "failed", failed: true };
+    expect(settlePending([failed, sent("again")], [prompt("a"), prompt("b", "again")], "a")).toEqual([failed]);
+  });
+
+  it("knows a shell command however its mark is spaced", () => {
+    expect(settlePending([sent("!npm test")], [prompt("a", "! npm test")], undefined)).toEqual([]);
+  });
+
   it("leaves pending prompts when only the agent wrote", () => {
     const pending = [sent("next")];
     expect(settlePending(pending, [prompt("a"), reply("b")], "a")).toBe(pending);
@@ -135,5 +151,14 @@ describe("notePromptSent", () => {
     notePromptSent("t1", "again");
     stop();
     expect(here.mock.calls).toEqual([[{ text: "stay" }, true], [{ text: "go" }, false], [{ text: "again" }, false]]);
+  });
+
+  it("marks one that waited for its time, and none after it", () => {
+    const here = vi.fn();
+    const stop = onPromptSent("t1", here);
+    sendWhenDue(() => notePromptSent("t1", "queued"));
+    notePromptSent("t1", "go");
+    stop();
+    expect(here.mock.calls).toEqual([[{ text: "queued", later: true }, false], [{ text: "go" }, false]]);
   });
 });

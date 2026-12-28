@@ -25,7 +25,7 @@ static PANEL_HINT: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)\besc (?:to )?(?:go )?(?:back|close|cancel|exit)\b"));
 const HINT_ROWS: usize = 2;
 /// The top of a panel, whose hint is out of sight in one taller than the screen.
-static PANEL_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*▔{20,}\s*$"));
+pub(crate) static PANEL_EDGE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*▔{20,}\s*$"));
 /// Codex shows this under an empty box only.
 const CODEX_EMPTY: &str = "? for shortcuts";
 

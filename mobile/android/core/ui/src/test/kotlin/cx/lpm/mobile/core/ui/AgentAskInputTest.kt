@@ -68,7 +68,7 @@ class AgentAskInputTest {
         LpmTheme {
             AgentAskCard(
                 ask = ask,
-                onPick = { events += "pick ${it.key}" },
+                onPick = { option, _ -> events += "pick ${option.key}" },
                 onOpen = { events += "open" },
                 agent = "Claude",
                 onWrite = { option, text, approve ->
@@ -162,7 +162,8 @@ class AgentAskInputTest {
         val field = compose.onNodeWithContentDescription("Your own choice")
         field.assertTextEquals("Teal")
         field.performTextReplacement("")
-        compose.onNodeWithText("Add your own choice", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Send it empty to remove your choice", useUnmergedTree = true)
+            .assertExists()
         compose.onNodeWithText("Add").assertIsEnabled().performClick()
         assertEquals(listOf("write 3  false"), events)
     }
@@ -174,7 +175,7 @@ class AgentAskInputTest {
             LpmTheme {
                 AgentAskCard(
                     ask = current,
-                    onPick = {},
+                    onPick = { _, _ -> },
                     onOpen = {},
                     agent = "Claude",
                     end = {}

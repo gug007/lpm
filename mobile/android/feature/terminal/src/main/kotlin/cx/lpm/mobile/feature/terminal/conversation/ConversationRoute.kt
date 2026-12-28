@@ -56,6 +56,12 @@ internal fun ConversationRoute(
         item: String,
         images: Int
     ) -> Unit = { text, _, _ -> onCompose(text) },
+    /** Puts a prompt Claude went back to before in the composer, by the same. */
+    onPutBack: (
+        text: String,
+        item: String,
+        images: Int
+    ) -> Unit = { text, _, _ -> onCompose(text) },
     onFocusComposer: () -> Unit = {},
     onSend: (String) -> Boolean = { false },
     /** Closes what the agent has open in its terminal first. */
@@ -132,7 +138,7 @@ internal fun ConversationRoute(
     val undoChecking = undoModel.checking.collectAsStateWithLifecycle()
     val canUndo = undoModel.canUndoTurn()
     val canUndoFile = canUndo && undoModel.canUndoFile()
-    val rewind = rememberConversationRewind(viewModel, undoModel::withLpmFiles, onCompose)
+    val rewind = rememberConversationRewind(viewModel, undoModel::withLpmFiles, onPutBack)
     val items by rememberUpdatedState(state.items)
     val rows by rememberUpdatedState(state.rows)
     val quoteWords = remember { ConversationQuoteWords() }
@@ -212,6 +218,7 @@ internal fun ConversationRoute(
             onLoadDetail = viewModel::loadDetail,
             detail = { viewModel.detail(details, held, it) },
             onLoadWhole = viewModel::loadWhole,
+            onCommandUnread = undoModel::commandUnread,
             onOpenPath = onOpenPath,
             onReview = onReview,
             projectPath = projectPath,
@@ -229,14 +236,12 @@ internal fun ConversationRoute(
                 null
             },
             cut = { item ->
-                if (item.cut) {
-                    CutPrompt(viewModel.wholePrompt(held, item), item.closed) { quiet ->
-                        viewModel.readWholePrompt(item)
-                            ?: null.also { if (!quiet) undoModel.promptUnread() }
-                    }
-                } else {
-                    null
-                }
+                CutPrompt.of(
+                    item,
+                    whole = { viewModel.wholePrompt(held, item) },
+                    read = { viewModel.readWholePrompt(item) },
+                    onUnread = undoModel::promptUnread
+                )
             },
             onUndoTurn = if (canUndo) undoModel::undo else null,
             undoChecking = { undoChecking.value },
@@ -245,7 +250,7 @@ internal fun ConversationRoute(
             onForkCopy = onForkCopy,
             onAskAside = onAskAside,
             onRunCommand = onRunCommand,
-            onPick = { option -> ask?.let { viewModel.pick(it, option) } },
+            onPick = { option, adding -> ask?.let { viewModel.pick(it, option, adding) } },
             onAnswerInComposer = { option ->
                 ask?.let { viewModel.answerInComposer(it, option) } == true
             },
@@ -258,7 +263,7 @@ internal fun ConversationRoute(
             showsImages = showsImages,
             image = { item, index -> viewModel.image(images, item, index) },
             onLoadImage = viewModel::loadImage,
-            picture = { path -> pictures.value[path] },
+            picture = { file -> pictures.value[file] },
             onLoadPicture = viewModel.media::load,
             reading = reading,
             provider = provider,
@@ -359,14 +364,14 @@ internal fun ConversationRoute(
             }
         }
         val question = rememberClosingQuestion(state)
-        val asking = opened == null && asks(state, question)
+        val asking = asks(state, question, away = opened != null)
         if (tray.isNotEmpty()) {
-            val mainStep = remember(tray, state.working, state.items) {
+            val mainStep = remember(tray, state.working, state.needsYou, state.items) {
                 val activity = WorkingActivity.of(state.items)
                     ?.let {
                         listOf(it.verb, it.subject).filter(String::isNotEmpty).joinToString(" ")
                     }
-                ConversationAgentsTray.mainStep(tray, state.working, activity)
+                ConversationAgentsTray.mainStep(tray, state.working, activity, state.needsYou)
             }
             ConversationTray(
                 agents = tray,
@@ -383,14 +388,13 @@ internal fun ConversationRoute(
                     .verticalScroll(rememberScrollState())
             )
         }
-        if (opened == null) {
-            ConversationAskDock(
-                state,
-                actions,
-                Modifier.background(conversationSurface(background)),
-                question
-            )
-        }
+        ConversationAskDock(
+            state,
+            actions,
+            Modifier.background(conversationSurface(background)),
+            question,
+            away = opened != null
+        )
         slots.speechBar(conversationSurface(background))
     }
 }

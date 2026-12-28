@@ -57,7 +57,7 @@ fun LpmClient.answerJobQuestion(
     jobId: String,
     askId: String,
     answers: JsonObject
-) = send(Wire.answerJobQuestion(project, jobId, askId, answers))
+) = send(Wire.answerJobQuestion(project, jobId, askId, answers), askId)
 
 fun LpmClient.dismissJobQuestion(project: String, jobId: String, askId: String) =
     send(Wire.dismissJobQuestion(project, jobId, askId))

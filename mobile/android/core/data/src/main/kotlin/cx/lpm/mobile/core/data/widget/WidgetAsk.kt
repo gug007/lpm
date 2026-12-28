@@ -66,16 +66,13 @@ val AgentWidgetAsk.Action.answer: AgentAnswerAction
     }
 
 /** An option pressed on the Agents widget, as its Mac takes it. */
-internal fun AgentWidgetAnswer.toAgentAnswer(): AgentAnswer {
-    val deny = action == AgentWidgetAsk.Action.Deny
-    return AgentAnswer(
-        serverId = macId,
-        project = project,
-        terminalId = terminalId,
-        key = key,
-        ts = ts,
-        action = action.answer,
-        dialog = dialog.takeUnless { deny },
-        option = option.takeUnless { deny }
-    )
-}
+internal fun AgentWidgetAnswer.toAgentAnswer() = AgentAnswer(
+    serverId = macId,
+    project = project,
+    terminalId = terminalId,
+    key = key,
+    ts = ts,
+    action = action.answer,
+    dialog = dialog,
+    option = option.takeUnless { action == AgentWidgetAsk.Action.Deny }
+)

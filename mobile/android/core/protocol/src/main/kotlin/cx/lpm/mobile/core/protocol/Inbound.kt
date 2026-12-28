@@ -498,9 +498,14 @@ sealed interface Inbound {
     data class AnswerAgent(val reqId: String, val error: String?) : Inbound
 
     // How a rewind to before a prompt went; `error` is a sentence to show. `undo` brings
-    // back the files lpm put back, when it did.
-    data class RewindAgent(val reqId: String, val error: String?, val undo: String? = null) :
-        Inbound
+    // back the files lpm put back, when it did; `filesError` is why it couldn't, though
+    // Claude went back.
+    data class RewindAgent(
+        val reqId: String,
+        val error: String?,
+        val undo: String? = null,
+        val filesError: String? = null
+    ) : Inbound
 
     // A stop sent from a chat: whether the agent handed the prompt back; null when it
     // couldn't be stopped.

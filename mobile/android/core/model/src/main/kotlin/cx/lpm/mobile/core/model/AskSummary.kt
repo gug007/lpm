@@ -83,10 +83,10 @@ data class AskSummary(
          * elsewhere; null when they don't end in them.
          */
         private fun cutRemarks(lines: List<String>, remarks: List<String>): List<String>? {
-            val said = ConversationAsk.squeeze(remarks.joinToString(""))
+            val said = packed(remarks.joinToString(""))
             if (said.isEmpty()) return null
             for (i in lines.indices.reversed()) {
-                val tail = ConversationAsk.squeeze(lines.drop(i).joinToString(""))
+                val tail = packed(lines.drop(i).joinToString(""))
                 if (tail == said) return lines.take(i)
                 if (tail.length > said.length) return null
             }

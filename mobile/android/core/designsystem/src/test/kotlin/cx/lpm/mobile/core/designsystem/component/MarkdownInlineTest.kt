@@ -72,6 +72,29 @@ class MarkdownInlineTest {
     }
 
     @Test
+    fun linksHoldBracketsOfTheirOwn() {
+        val said = "I changed [page.tsx](/app/(marketing)/page.tsx:12) and see " +
+            "[Mercury](https://en.wikipedia.org/wiki/Mercury_(planet)) for the name."
+        assertEquals("I changed page.tsx and see Mercury for the name.", parse(said).text)
+        assertEquals(
+            listOf(
+                "page.tsx" to "/app/(marketing)/page.tsx:12",
+                "Mercury" to "https://en.wikipedia.org/wiki/Mercury_(planet)"
+            ),
+            links(said)
+        )
+        assertEquals(
+            listOf("app/[id]/page.tsx" to "app/[id]/page.tsx"),
+            links("[app/[id]/page.tsx](app/[id]/page.tsx)")
+        )
+        assertEquals(
+            listOf("docs" to "https://a.co/x", "a" to "https://a.co/(b"),
+            links("list[ of [docs](https://a.co/x \"The docs\") and [a](https://a.co/\\(b)")
+        )
+        assertEquals("[a](https://a.co/(b", parse("[a](https://a.co/(b").text)
+    }
+
+    @Test
     fun unclosedMarkersAndEscapesStayLiteral() {
         assertEquals("2 * 3 = 6", parse("2 * 3 = 6").text)
         assertEquals("snake_case_name", parse("snake_case_name").text)

@@ -71,8 +71,9 @@ export function peerMediaBlock(path: string, kind: PlayableKind, peers: PeerClie
 // range at a time, and this only tracks what it reports back. The modal stays
 // mounted between files, so every field resets on a path change. `kind` is
 // null when the file is neither video nor audio. A file on an SSH host has
-// nothing to stream it from there.
-export function useMediaPreview(path: string, kind: PlayableKind | null, onHost = false): MediaPreview {
+// nothing to stream it from there. `version` tells a file from the one that was
+// at the same path before.
+export function useMediaPreview(path: string, kind: PlayableKind | null, onHost = false, version?: number): MediaPreview {
   const active = kind !== null;
   const [dims, setDims] = useState<{ w: number; h: number } | null>(null);
   const [duration, setDuration] = useState(0);
@@ -82,7 +83,7 @@ export function useMediaPreview(path: string, kind: PlayableKind | null, onHost 
     setDims(null);
     setDuration(0);
     setPlaybackError(null);
-  }, [path, kind]);
+  }, [path, kind, version]);
 
   const onLoadedMetadata = useCallback((e: SyntheticEvent<HTMLMediaElement>) => {
     const el = e.currentTarget;
@@ -123,7 +124,7 @@ export function useMediaPreview(path: string, kind: PlayableKind | null, onHost 
   const parts = [dims ? `${dims.w} × ${dims.h}` : "", formatDuration(duration)].filter(Boolean);
 
   return {
-    src: active && path && !error && !waiting ? mediaSrc(path, undefined, media.base) : null,
+    src: active && path && !error && !waiting ? mediaSrc(path, undefined, media.base, version) : null,
     error,
     meta: parts.length > 0 ? parts.join(" · ") : null,
     size: dims,

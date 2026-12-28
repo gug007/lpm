@@ -636,6 +636,26 @@ fn an_unknown_command_reads_as_typed_and_says_the_cli_did_not_know_it() {
 }
 
 #[test]
+fn a_prompt_a_hook_refused_says_why() {
+    let note = |uuid: &str, why: &str| json!({"type": "system", "subtype": "informational", "uuid": uuid, "content": format!("UserPromptSubmit operation blocked by hook:\n[check.sh]: {why}\n\n\nOriginal prompt: the key is 123")});
+    let items = parse(&[
+        said("u1", None, "Fix it"),
+        answer("a1", "u1", text("Fixed.")),
+        note("w1", "No secrets here"),
+        note("w2", "No stderr output"),
+    ]);
+    assert_eq!(
+        shown(&items),
+        [
+            "> Fix it",
+            "Fixed.",
+            "- Blocked by a hook: No secrets here",
+            "- Blocked by a hook",
+        ]
+    );
+}
+
+#[test]
 fn a_huge_prompt_is_cut() {
     let items = parse(&[untold(&"x".repeat(PROMPT_CHARS + 10))]);
     match &items[0].body {

@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.outbox
 
+import cx.lpm.mobile.core.data.agents.agentAsks
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.LpmClientFactory
 import cx.lpm.mobile.core.data.client.historySaveDraft
@@ -16,6 +17,7 @@ import cx.lpm.mobile.core.data.push.MacErrand
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.todos.TodosStore
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.KeptPrompt
 import cx.lpm.mobile.core.model.TerminalInfo
 import java.time.Clock
@@ -82,11 +84,12 @@ class KeptPromptsSender @Inject constructor(
     }
 
     /**
-     * Its terminal is on screen and it hasn't waited long: it's typed in there once the
-     * screen is back, as if it had just been sent.
+     * Its terminal is on screen with nothing asked there, and it hasn't waited long: it's
+     * typed in there once the screen is back, as if it had just been sent.
      */
     private fun typesSoon(prompt: KeptPrompt): Boolean =
         session.store<TerminalsStore>().screens.current(prompt.terminal) != null &&
+            !session.agentAsks(prompt.project, prompt.terminal) &&
             clock.millis() - prompt.queuedAt < QueuedAction.LIFETIME_MS
 
     private suspend fun sendLive(
@@ -153,7 +156,7 @@ class KeptPromptsSender @Inject constructor(
                     stop(News(prompt, mac.serverId, answer.reason), announce)
                 } else {
                     client.historySaveDraft(
-                        prompt.text,
+                        ConversationAgentsTray.typed(prompt.text),
                         prompt.project,
                         id = null,
                         label = prompt.label,

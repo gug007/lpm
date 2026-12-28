@@ -32,9 +32,9 @@ final class GenerationTimeout<Key: Hashable> {
     }
 
     /// Drop every key's generation, so any in-flight timeout is invalidated. Used
-    /// on a session reset where all pending work is abandoned at once.
-    func cancelAll() {
-        generation.removeAll()
+    /// on a session reset where all pending work is abandoned at once, but for `kept`.
+    func cancelAll(except kept: Set<Key> = []) {
+        generation = generation.filter { kept.contains($0.key) }
     }
 
     private func ticket() -> Int {

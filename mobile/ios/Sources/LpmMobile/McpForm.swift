@@ -23,6 +23,8 @@ struct McpFormField: Equatable {
     let required: Bool
     /// What it holds, "" while it holds nothing.
     let value: String
+    /// The Mac's screen has room for the start of `value` only, and "…" after it.
+    var cut = false
     let current: Bool
     /// How the highlighted field takes an answer; nil on the others.
     let kind: Kind?
@@ -34,6 +36,9 @@ struct McpFormField: Equatable {
     var choicesBelow = 0
     let description: String?
     let error: String?
+
+    /// What its text field starts out with: one cut short is only ever written again.
+    var written: String { cut ? "" : value }
 }
 
 struct McpFormChoice: Equatable {
@@ -98,7 +103,8 @@ extension McpForm {
 extension McpFormField {
     init(_ o: [String: Any]) {
         self.init(label: o["label"] as? String ?? "", required: o["required"] as? Bool ?? false,
-                  value: o["value"] as? String ?? "", current: o["current"] as? Bool ?? false,
+                  value: o["value"] as? String ?? "", cut: o["cut"] as? Bool ?? false,
+                  current: o["current"] as? Bool ?? false,
                   kind: (o["kind"] as? String).flatMap(Kind.init),
                   choices: (o["choices"] as? [[String: Any]])?.map {
                       McpFormChoice(label: $0["label"] as? String ?? "", picked: $0["picked"] as? Bool ?? false)

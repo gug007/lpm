@@ -91,6 +91,9 @@ export function canPlay(path: string, kind: PlayableKind): boolean {
 
 export const MEDIA_SCHEME = "lpm-media";
 
+/** Where a file loads from; null until that's known. */
+export type SrcOf = (path: string, version?: number) => string | null;
+
 const served = new Map<string, string>();
 
 /** Has a path play from an address of its own: the demo's samples, with no app to serve them. */
@@ -105,15 +108,18 @@ export function serveMedia(path: string, address: string): void {
 // what the handler decodes. WebView2 only routes a custom scheme as
 // http://<scheme>.localhost/ (wry maps it back before the handler runs).
 // WebKitGTK's player can't stream from a custom scheme at all, so Linux passes
-// the loopback endpoint that serves the same bytes (`httpBase`).
+// the loopback endpoint that serves the same bytes (`httpBase`). The webview keeps
+// what it loaded by its address, so a file written again at the same path needs
+// another: its `version`, which the handler leaves out.
 export function mediaSrc(
   absPath: string,
   windows: boolean = isWindows,
   httpBase: string | null = null,
+  version?: number,
 ): string {
   const own = served.get(absPath);
   if (own) return own;
-  const segment = encodeURIComponent(absPath);
+  const segment = encodeURIComponent(absPath) + (version === undefined ? "" : `?v=${version}`);
   if (httpBase) return `${httpBase}/${segment}`;
   return windows
     ? `http://${MEDIA_SCHEME}.localhost/${segment}`

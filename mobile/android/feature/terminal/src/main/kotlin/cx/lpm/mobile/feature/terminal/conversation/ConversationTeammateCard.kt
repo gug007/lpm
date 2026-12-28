@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationTeammateMessage
@@ -60,6 +61,7 @@ internal fun ConversationTeammateCard(
     val failed = message.state == ConversationTeammateMessage.State.Failed
     val long = !failed && (text.length > FOLD_CHARS || text.trim().any { it in "\n\r" })
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val toggle = rememberReaderToggle(foot = true)
     val shape = RoundedCornerShape(12.dp)
     val outline = if (failed) {
         Modifier.border(1.dp, colors.red.copy(alpha = 0.35f), shape)
@@ -146,8 +148,8 @@ internal fun ConversationTeammateCard(
                 Box(Modifier.heightIn(min = 24.dp), contentAlignment = Alignment.CenterStart) {
                     LinkButton(
                         text = stringResource(label),
-                        onClick = { expanded = !expanded },
-                        modifier = Modifier.semantics { stateDescription = said },
+                        onClick = { toggle.flip(expanded) { expanded = it } },
+                        modifier = toggle.place.semantics { stateDescription = said },
                         color = colors.blue,
                         textStyle = LpmTheme.typography.caption1
                     )

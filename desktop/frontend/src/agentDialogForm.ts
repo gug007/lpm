@@ -17,12 +17,15 @@ export interface AgentDialogTab {
 // "Ask · Color", or "Ask  Color   Size ✔   Submit".
 export const FORM_TABS = /^\s*(?:(?:←\s*)?[☐☒✔]\s|Ask(?: · | {2,})\S)/;
 export const ASK_TABS = /^\s*Ask(?: · | {2,})(?=\S)/;
+// Two spaces can stand in a label: Claude leaves two columns to an emoji newer than
+// the terminal's widths, which draws it over one.
+const ASK_GAP = /\s{3,}/;
 const TAB_SPLIT = /\s{2,}(?=[☐☒✔]\s)/;
 const NOTE = /^\s*Notes:\s?(.*?)\s*$/;
 // What the notes row says while it holds nothing: before n, and once open.
 const NO_NOTE = /^(?:press n to add notes|add notes on this design…?)$/i;
 // An answer already given, ticked after its label.
-const CHOSEN = /\s✔$/;
+const CHOSEN = /\s+✔$/;
 const REVIEW_QUESTION = /^\s*●\s+(.*)$/;
 const REVIEW_ANSWER = /^\s*→\s+(.*)$/;
 // "Color:  Red", under the "Ask" tabs.
@@ -54,7 +57,7 @@ export function wrappedTabs(lines: string[], row: number): number {
  *  can't tell which is (see withCurrentTab). */
 export function readTabs(row: string): AgentDialogTab[] {
   if (ASK_TABS.test(row)) {
-    const labels = row.replace(ASK_TABS, "").trim().split(/\s{2,}/);
+    const labels = row.replace(ASK_TABS, "").trim().split(ASK_GAP);
     return labels.map((tab, i) => {
       const { label, chosen } = chosenLabel(tab);
       return { label, done: chosen || i === labels.length - 1, current: false };
@@ -187,22 +190,32 @@ export type FormAction =
   | { kind: "note"; text: string }
   | { kind: "cancel" };
 
+interface Highlighted {
+  options?: { selected: boolean; unnumbered?: boolean; input?: boolean; checked?: boolean }[];
+  submit?: { selected: boolean };
+}
+
+/** How many rows up from the box highlighted, or from Submit, the nearest listed answer is. */
+function rowsToChoice({ options = [], submit }: Highlighted): number {
+  if (options.some((option) => option.selected && option.input)) return 1;
+  if (!submit?.selected) return 0;
+  const last = options.findLast((option) => option.checked !== undefined);
+  return last?.input ? 2 : 1;
+}
+
 /** The writes that do `action` on `dialog` as it shows now. A note can't be
  *  opened from a preview's "Chat about this", so the highlight leaves it first;
  *  nor can another question be gone to from the box of an answer in your own
- *  words, which takes the arrows and Tab as its own. */
-export function formWrites(
-  dialog: { tabs?: AgentDialogTab[]; options?: { selected: boolean; unnumbered?: boolean; input?: boolean }[] },
-  action: FormAction,
-): string[] {
-  const inBox = dialog.options?.some((option) => option.selected && option.input) ?? false;
+ *  words, which takes the arrows and Tab as its own, or from Submit under it. */
+export function formWrites(dialog: Highlighted & { tabs?: AgentDialogTab[] }, action: FormAction): string[] {
+  const off = UP.repeat(rowsToChoice(dialog));
   switch (action.kind) {
     case "tab": {
       const keys = tabKeys(dialog.tabs, action.to);
-      return keys ? (inBox ? [UP, keys] : [keys]) : [];
+      return keys ? [off, keys].filter(Boolean) : [];
     }
     case "step":
-      return inBox ? [UP, action.by > 0 ? "\t" : LEFT] : [action.by > 0 ? "\t" : LEFT];
+      return [off, action.by > 0 ? "\t" : LEFT].filter(Boolean);
     case "move":
       return [action.by > 0 ? DOWN : UP];
     case "note":

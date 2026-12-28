@@ -2,6 +2,7 @@ import type { IBufferCell, Terminal } from "@xterm/xterm";
 import { parseAgentDialog, type AgentDialog } from "../../agentDialog";
 import { FORM_TABS, withCurrentTab, wrappedTabs } from "../../agentDialogForm";
 import { screenLines } from "./consoleActions";
+import { rowInk } from "./rowInk";
 import { ownCols } from "./sidePanel";
 
 /** The text of the cells drawn on a coloured background in a form's tabs row
@@ -68,7 +69,7 @@ export function screenDialog(term: Terminal): AgentDialog | null {
   const cols = ownCols(term);
   let red: Set<string> | undefined;
   const isWrong = (line: string) => (red ??= redRows(term, top, cols)).has(line.trim());
-  const dialog = parseAgentDialog(screenLines(term, cols), cols, isWrong);
+  const dialog = parseAgentDialog(screenLines(term, cols), cols, isWrong, rowInk(term, cols));
   if (!dialog?.tabs || dialog.tabs.some((tab) => tab.current)) return dialog;
   const { lit, before } = litTab(term, top, cols);
   return { ...dialog, tabs: withCurrentTab(dialog.tabs, lit, before) };

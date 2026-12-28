@@ -4,6 +4,7 @@ import SwiftUI
 /// read only then. The first few show until the reader asks for all.
 struct ConversationChangesCard: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.readerToggles) private var readerToggles
     let changes: ConversationChanges
     let source: AnswerSource
     /// Given when lpm saved the files before the turn, so each can be undone alone.
@@ -32,7 +33,10 @@ struct ConversationChangesCard: View {
                 Divider()
                 ConversationChangedFileRow(file: file, source: source, undo: undo, held: held,
                                            open: opened.contains(file.path),
-                                           onFold: { opened.formSymmetricDifference([file.path]) },
+                                           onFold: {
+                                               readerToggles(opens: !opened.contains(file.path))
+                                               opened.formSymmetricDifference([file.path])
+                                           },
                                            onOpenPath: onOpenPath, onReview: onReview)
                 if opened.contains(file.path), !file.edits.isEmpty {
                     diff(file)
@@ -40,11 +44,13 @@ struct ConversationChangesCard: View {
             }
             if changes.files.count > Self.folded {
                 Divider()
-                Button(expanded ? "Show Less" : "Show All \(changes.files.count) Files") { expanded.toggle() }
-                    .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 36)
+                Button(expanded ? "Show Less" : "Show All \(changes.files.count) Files") {
+                    readerToggles.flip($expanded)
+                }
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .buttonStyle(.plain)
+                .frame(minHeight: 36)
             }
         }
         .padding(.horizontal, 12)

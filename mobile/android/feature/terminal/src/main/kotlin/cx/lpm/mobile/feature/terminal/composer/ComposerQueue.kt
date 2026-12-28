@@ -47,7 +47,7 @@ internal class ComposerQueue(
         queued?.let { q ->
             scope.launch {
                 q.refused.filter { it.terminal == target.termId }.collect {
-                    takeBack(it.text)
+                    store?.takeBack(it.text)
                     onRefused(it.error)
                 }
             }
@@ -79,7 +79,7 @@ internal class ComposerQueue(
 
     fun edit(prompt: QueuedPrompt) {
         queued?.remove(prompt)
-        takeBack(prompt.text)
+        store?.takeBack(prompt.text)
         store?.nameTodo(prompt.todo, queuedAt = prompt.at)
         store?.tie(prompt.draft)
     }
@@ -94,13 +94,6 @@ internal class ComposerQueue(
 
     fun resume(tabKey: String) {
         queued?.resume(tabKey)
-    }
-
-    /** Words back in the field, in a tab of their own when it holds a draft. */
-    private fun takeBack(text: String) {
-        val store = store ?: return
-        if (store.current.text.isNotBlank()) store.newTab()
-        store.setText(text)
     }
 
     private fun stateOf(

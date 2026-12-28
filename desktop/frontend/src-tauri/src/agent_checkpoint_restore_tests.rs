@@ -1,7 +1,9 @@
 use super::*;
-use crate::agent_checkpoint_git::{repo as repo_at, snapshot};
+use crate::agent_checkpoint::keep;
+use crate::agent_checkpoint_git::{repo as repo_at, snapshot, Snap};
 use crate::git::{git_out, git_out_env};
 use crate::gitworkstate::LPM_IDENTITY;
+use crate::status::now_millis;
 use std::path::Path;
 
 pub(crate) fn setup() -> (tempfile::TempDir, String, Repo) {
@@ -53,13 +55,17 @@ pub(crate) fn turn(root: &str, repo: &Repo, ago: i64, start: Snap, end: Option<S
         undone: false,
         safety: false,
         undid: Vec::new(),
-        undid_file: None,
+        undid_files: Vec::new(),
     });
     id
 }
 
 pub(crate) fn undone(id: &str) -> bool {
     store::find(id).unwrap().undone
+}
+
+pub(crate) fn change_turn(id: &str, f: impl FnOnce(&mut Record)) {
+    store::change(|records| f(records.iter_mut().find(|r| r.id == id).unwrap()));
 }
 
 fn named(plan: &UndoPlan) -> Vec<&str> {
@@ -87,10 +93,8 @@ fn undoing_a_turn_takes_back_its_changes_alone_and_undo_brings_them_back() {
                 ..Changed::default()
             }],
             applies: true,
-            later: 0,
-            head_moved: false,
-            others: false,
             covered: true,
+            ..UndoPlan::default()
         }
     );
     let done = undo("pane", &id, false).unwrap();
@@ -186,6 +190,68 @@ fn commits_since_the_turn_and_uncovered_paths_are_said() {
     let plan = plan(&id, &outside).unwrap();
     assert!(plan.head_moved);
     assert!(!plan.covered);
+    assert_eq!(plan.uncovered, ["notes.md"]);
+}
+
+#[test]
+fn a_turn_already_undone_is_refused_instead_of_undone_again() {
+    let (_d, root, repo) = setup();
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "by the turn\n");
+    let end = snapshot(&root, &repo, Some(&start)).unwrap();
+    let id = turn(&root, &repo, 60_000, start, Some(end));
+    undo("pane", &id, false).unwrap();
+    write(&root, "a.txt", "by hand since\n");
+
+    assert_eq!(plan(&id, &[]).unwrap_err(), ALREADY);
+    assert_eq!(undo("pane", &id, false).unwrap_err(), ALREADY);
+    assert_eq!(undo("pane", &id, true).unwrap_err(), ALREADY);
+    assert_eq!(read(&root, "a.txt").as_deref(), Some("by hand since\n"));
+}
+
+#[test]
+fn a_file_already_back_is_left_out_of_what_goes_back() {
+    let (_d, root, repo) = setup();
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "by the turn\n");
+    write(&root, "b.txt", "by the turn\n");
+    write(&root, "made.txt", "made\n");
+    let end = snapshot(&root, &repo, Some(&start)).unwrap();
+    let id = turn(&root, &repo, 60_000, start, Some(end));
+    write(&root, "a.txt", "a\n");
+    std::fs::remove_file(Path::new(&root).join("made.txt")).unwrap();
+
+    let asked = plan(&id, &[]).unwrap();
+    assert!(asked.applies);
+    assert_eq!(named(&asked), vec!["b.txt"]);
+    undo("pane", &id, false).unwrap();
+    assert_eq!(read(&root, "b.txt").as_deref(), Some("b\n"));
+
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "by the next turn\n");
+    let end = snapshot(&root, &repo, Some(&start)).unwrap();
+    let id = turn(&root, &repo, 30_000, start, Some(end));
+    write(&root, "a.txt", "a\n");
+    assert_eq!(plan(&id, &[]).unwrap_err(), ALREADY);
+    assert_eq!(undo("pane", &id, false).unwrap_err(), ALREADY);
+}
+
+#[test]
+fn a_chat_that_goes_on_in_another_tab_is_not_another_agent() {
+    let (_d, root, repo) = setup();
+    let start = snapshot(&root, &repo, None).unwrap();
+    write(&root, "a.txt", "by the turn\n");
+    let end = snapshot(&root, &repo, Some(&start)).unwrap();
+    let id = turn(&root, &repo, 60_000, start, Some(end.clone()));
+    let resumed = turn(&root, &repo, 30_000, end.clone(), Some(end.clone()));
+    change_turn(&resumed, |r| r.pane = "pane-new".into());
+    assert!(!plan(&id, &[]).unwrap().others);
+    let beside = turn(&root, &repo, 20_000, end.clone(), Some(end));
+    change_turn(&beside, |r| {
+        r.pane = "pane-beside".into();
+        r.session = "codex/beside".into();
+    });
+    assert!(plan(&id, &[]).unwrap().others);
 }
 
 #[test]
@@ -203,9 +269,8 @@ fn undoing_a_turn_leaves_what_an_agent_beside_it_edited() {
     write(&root, "made [x].txt", "made beside it\n");
     let end = snapshot(&root, &repo, Some(&start)).unwrap();
     let id = turn(&root, &repo, 60_000, start, Some(end));
-    store::change(|records| {
-        let r = records.iter_mut().find(|r| r.id == id).unwrap();
-        r.theirs = vec!["b.txt".into(), "made [x].txt".into()];
+    change_turn(&id, |r| {
+        r.theirs = vec!["b.txt".into(), "made [x].txt".into()]
     });
 
     let plan = plan(&id, &[]).unwrap();

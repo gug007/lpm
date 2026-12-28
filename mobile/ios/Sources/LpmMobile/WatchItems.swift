@@ -54,7 +54,7 @@ enum WatchItems {
     static func code(in details: [String]) -> Int? {
         if let line = details.firstIndex(where: { $0.hasPrefix("$ ") }) { return line }
         guard details.first?.hasSuffix(" command") == true,
-              let line = details.lastIndex(where: { !$0.hasPrefix("Allow picks") }), line > 0
+              case let line = AgentAskDetails(details).about.count - 1, line > 0
         else { return nil }
         return line
     }
@@ -85,7 +85,19 @@ enum WatchItems {
         if headline.isEmpty { headline = "Waiting for you" }
         return WatchItem(id: note.id, kind: kind, title: content.title, from: from, headline: headline,
                          details: details, code: kind == .permission ? code(in: details) : nil,
-                         date: note.date, buttons: buttons, demo: note.demo ? true : nil)
+                         date: note.date, buttons: buttons, demo: note.demo ? true : nil,
+                         asked: kind == .finished ? nil : asked(content.userInfo))
+    }
+
+    /// The question a notification asks, as its buttons answer it.
+    static func asked(_ info: [AnyHashable: Any]) -> WatchQuestion {
+        WatchQuestion(dialog: AgentAlertChoices.dialogId(in: info) ?? AgentAlertAsk.id(in: info),
+                      ts: info["ts"] as? Int)
+    }
+
+    /// Whether what the Watch showed, `asked`, isn't what's asked `now`. An older Watch doesn't say.
+    static func changed(_ asked: WatchQuestion?, now: WatchQuestion) -> Bool {
+        asked.map { $0 != now } ?? false
     }
 
     private static func unprefixed(_ text: String, by from: String) -> String {

@@ -129,6 +129,22 @@ class ConversationStayUiTest {
     }
 
     @Test
+    fun `another sent while the first still waits takes the reader to the end too`() {
+        val first = PendingPrompt("s", "Question 21", queued = true)
+        state = state(earlier).copy(sending = listOf(first))
+        readUp()
+        val reading = shownAnswer()
+
+        state = state.copy(sending = listOf(first, PendingPrompt("t", "Quietly", stay = true)))
+        compose.waitForIdle()
+        assertEquals(reading, shownAnswer())
+
+        state = state.copy(sending = state.sending + PendingPrompt("u", "Question 22"))
+        compose.onNodeWithText("Question 22").assertIsDisplayed()
+        jump().assertDoesNotExist()
+    }
+
+    @Test
     fun `one that never reached the agent says so from up there`() {
         readUp()
         state = sending(stay = true, failed = true)

@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.clears
 import cx.lpm.mobile.core.model.refuses
 
 /**
@@ -29,6 +30,7 @@ fun AgentDialogOption.answerPlaceholder(agent: String): String = when {
     approves -> stringResource(R.string.ui_agent_ask_tell_what_to_change, agent)
     amends && refuses -> stringResource(R.string.ui_agent_ask_tell_what_to_do_instead, agent)
     amends -> stringResource(R.string.ui_agent_ask_tell_what_to_do_next, agent)
+    clears -> stringResource(R.string.ui_agent_ask_clear_own_choice)
     checked != null -> stringResource(R.string.ui_agent_ask_add_own_choice)
     else -> stringResource(R.string.ui_agent_ask_type_own_answer)
 }

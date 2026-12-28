@@ -4,6 +4,7 @@ import {
   findAgent,
   forwardedTo,
   hasChat,
+  hasReported,
   isOut,
   shownAgents,
   trayAgents,
@@ -11,6 +12,7 @@ import {
   trayMainStep,
   traySince,
   trayTally,
+  typedMessage,
   WORKFLOW,
   type TrayAgent,
 } from "./agentsTray";
@@ -69,6 +71,22 @@ describe("trayAgents", () => {
     expect(trayTally(listed)).toBe("2 working, 1 back");
   });
 
+  it("tells one cut off from one that's back", () => {
+    const left = agent("a", { state: "running", agent: { steps: 4 } });
+    const quiet = agent("q", { note: AWAY, agent: { ended: true, quiet: true } });
+    const finished = agent("f", { note: AWAY, agent: { ended: true } });
+    const state = (item: ToolItem, live: boolean) => findAgent([item], item.id, live)?.state;
+    expect(state(left, false)).toBe("stopped");
+    expect(state(left, true)).toBe("working");
+    expect(state(quiet, true)).toBe("stopped");
+    expect(state(finished, true)).toBe("back");
+    expect(state(agent("b", { state: "running", agent: { ended: true } }), true)).toBe("back");
+    expect([left, quiet, finished, agent("b")].map(hasReported)).toEqual([false, false, false, true]);
+    expect(trayTally(trayAgents([prompt("p"), away("w"), left, quiet, agent("b")], false))).toBe(
+      "1 working, 1 back, 2 stopped",
+    );
+  });
+
   it("marks one that failed", () => {
     const listed = trayAgents([prompt("p"), away("a"), agent("b", { state: "failed" })], true);
     expect(listed.map((a) => a.state)).toEqual(["working", "failed"]);
@@ -108,16 +126,24 @@ describe("forwardedTo", () => {
       'Pass this message on to the "Find callers" agent with SendMessage, word for word:\n\nAlso check tests',
     );
   });
+
+  it("asks once for a message passed on before", () => {
+    const before = forwardedTo('Find "all" callers', "Also check tests\n\nand docs");
+    expect(typedMessage(before)).toBe("Also check tests\n\nand docs");
+    expect(forwardedTo("Find callers", before)).toBe(forwardedTo("Find callers", "Also check tests\n\nand docs"));
+    expect(typedMessage("Pass this message on to the team")).toBe("Pass this message on to the team");
+  });
 });
 
 describe("trayMainStep", () => {
   it("says what main is at", () => {
     const working: TrayAgent = { id: "a", name: "a", state: "working", item: agent("a") };
     const back: TrayAgent = { ...working, id: "b", state: "back" };
-    expect(trayMainStep([working, back], true, { verb: "Waiting", subject: "on 3 agents" })).toBe("Waiting on 3 agents");
-    expect(trayMainStep([working, back], true, null)).toBe("Working");
-    expect(trayMainStep([working, back], false, null)).toBe("Waiting on 1 agent");
-    expect(trayMainStep([back], false, null)).toBe("All agents are back");
+    expect(trayMainStep([working, back], { busy: true, asking: false, activity: { verb: "Waiting", subject: "on 3 agents" } })).toBe("Waiting on 3 agents");
+    expect(trayMainStep([working, back], { busy: true, asking: false, activity: null })).toBe("Working");
+    expect(trayMainStep([working, back], { busy: false, asking: false, activity: null })).toBe("Waiting on 1 agent");
+    expect(trayMainStep([back], { busy: false, asking: false, activity: null })).toBe("All agents are back");
+    expect(trayMainStep([working, back], { busy: false, asking: true, activity: null })).toBe("Waiting for your answer");
   });
 });
 

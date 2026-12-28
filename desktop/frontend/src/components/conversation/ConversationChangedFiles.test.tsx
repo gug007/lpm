@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AgentConversationDetail } from "../../../bridge/commands";
 import type { ChangedFile } from "../../conversation/rows";
+import { projectComments, useReviewComments } from "../../store/reviewComments";
 import { ConversationChangedFiles } from "./ConversationChangedFiles";
 import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
 
@@ -66,6 +67,84 @@ describe("ConversationChangedFiles", () => {
     expect(scope.openDiff).toHaveBeenCalledWith("src/a.ts");
     act(() => row("src/a.ts")?.click());
     expect(container.textContent).not.toContain("const a = 2;");
+  });
+
+  describe("with a file edited twice", () => {
+    const diffs: Record<string, string> = {
+      first: "@@ -10,3 +10,4 @@\n import a\n+import b\n run()\n end()\n",
+      second: "@@ -10,4 +10,5 @@\n+// header\n import a\n import b\n run()\n end()\n",
+    };
+    const shown = () => [...container.querySelectorAll<HTMLElement>("[data-code-rows]")];
+    const boxes = () => shown().map((diff) => diff.querySelectorAll("textarea").length);
+    const comment = (diff: number, line: number) =>
+      act(async () => shown()[diff].querySelector<HTMLElement>(`[data-comment][data-line="${line}"]`)!.click());
+    const under = (id: string) =>
+      [...container.querySelectorAll("p")].filter((p) => p.textContent === id).map((p) => p.closest(".sticky")?.previousElementSibling?.textContent);
+
+    beforeEach(async () => {
+      useReviewComments.setState({ byProject: {}, drafts: {} });
+      vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
+      detail.mockImplementation(async (...call) => ({ ok: true, parts: [{ style: "diff", text: diffs[call[3]] }] }) as never);
+      show([{ path: "a.ts", name: "a.ts", added: 2, edits: ["first", "second"] }]);
+      await act(async () => row("a.ts")?.click());
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("opens a comment only in the edit it's left on, with the keyboard in it", async () => {
+      await comment(1, 11);
+      expect(boxes()).toEqual([0, 1]);
+      expect(document.activeElement).toBe(shown()[1].querySelector("textarea"));
+      const [{ id }] = projectComments("app");
+      await act(async () => {
+        useReviewComments.getState().type(id, "why?");
+        useReviewComments.getState().save("app", id);
+      });
+      expect(under("why?")).toEqual(["import a"]);
+
+      await comment(0, 11);
+      expect(boxes()).toEqual([1, 0]);
+      expect(projectComments("app").map((c) => c.code)).toEqual(["import a", "import b"]);
+    });
+
+    it("shows one left in Review changes only under the line it's about", async () => {
+      await act(async () => {
+        const { start, type, save } = useReviewComments.getState();
+        const id = start("app", { path: "a.ts", side: "new", line: 11, code: "import a" });
+        type(id, "needed?");
+        save("app", id);
+      });
+      expect(under("needed?")).toEqual(["import a"]);
+    });
+  });
+
+  it("puts the keyboard in the box that was clicked when an edit shows twice", async () => {
+    useReviewComments.setState({ byProject: {}, drafts: {} });
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(40);
+    const file = { path: "a.ts", name: "a.ts", added: 1, edits: ["e1"] };
+    act(() =>
+      root.render(
+        <ConversationScopeContext.Provider value={scope}>
+          <ConversationChangedFiles id="turn" files={[file]} />
+          <ConversationChangedFiles id="all" files={[file]} />
+        </ConversationScopeContext.Provider>,
+      ),
+    );
+    for (const button of container.querySelectorAll<HTMLButtonElement>('button[title="What changed in a.ts"]')) {
+      await act(async () => button.click());
+    }
+    const diffs = [...container.querySelectorAll<HTMLElement>("[data-code-rows]")];
+    expect(diffs).toHaveLength(2);
+    await act(async () => diffs[1].querySelector<HTMLElement>("[data-comment]")!.click());
+    expect(diffs.map((diff) => diff.contains(document.activeElement))).toEqual([false, true]);
+    const [{ id }] = projectComments("app");
+    await act(async () => {
+      useReviewComments.getState().type(id, "why?");
+      useReviewComments.getState().save("app", id);
+    });
+    await act(async () => diffs[1].querySelector<HTMLElement>('button[aria-label="Edit comment"]')!.click());
+    expect(diffs.map((diff) => diff.contains(document.activeElement))).toEqual([false, true]);
+    vi.restoreAllMocks();
   });
 
   it("still opens the file from the icon, and the whole diff for a file it knows no edits of", () => {

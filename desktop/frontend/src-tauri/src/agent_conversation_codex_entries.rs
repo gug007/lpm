@@ -2,7 +2,7 @@
 //! said twice, as the model's traffic and as the typed record the chat reads its
 //! entries from (agent_conversation_codex.rs), a line or two apart in either order.
 use crate::agent_conversation::str_of;
-use crate::agent_conversation_codex::{first_untyped_id, item_id};
+use crate::agent_conversation_codex::{asked, first_untyped_id, injected, item_id};
 use crate::agent_conversation_search::ConversationHit;
 use serde_json::Value;
 
@@ -12,6 +12,18 @@ struct Entry {
     said_by: &'static str,
     id: String,
     line: u32,
+}
+
+/// A prompt that reads like what Codex sends ahead of one, and the entry it is:
+/// only the typed record tells that a person wrote it.
+pub(crate) fn marked_up(record: &Value) -> Option<(String, String)> {
+    let payload = record.get("payload")?;
+    let item = payload.get("item")?;
+    if str_of(payload, "type") != "item_completed" || str_of(item, "type") != "UserMessage" {
+        return None;
+    }
+    let (text, _) = asked(item);
+    injected(&text).then(|| (text, item_id(payload, item)))
 }
 
 #[derive(Default)]

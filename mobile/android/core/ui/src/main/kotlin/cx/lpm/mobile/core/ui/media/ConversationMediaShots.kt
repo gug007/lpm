@@ -35,7 +35,7 @@ fun ConversationMediaShots(
         media.forEach { shot ->
             val width = (HEIGHT * (shot.aspect ?: (3f / 4f))).coerceIn(90f, 300f)
             ConversationMediaPictureView(
-                path = shot.path,
+                file = shot.file,
                 actions = actions,
                 small = true,
                 opens = shot,

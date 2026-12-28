@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { registerChatCommands } from "../../conversation/chatCommands";
+import { driving } from "../../conversation/driving";
 import { readStatus } from "../../conversation/readStatus";
 import type { PromptItem } from "../../conversation/types";
 import { toast } from "../../notifications/toast";
@@ -36,7 +37,7 @@ export function useChatCommands({ terminalId, active, rewind }: ChatCommandsTab)
     setStatus({ state: "reading" });
     // Closed meanwhile, the dialog stays closed.
     try {
-      const groups = await readStatus(terminalId);
+      const groups = await driving(terminalId, () => readStatus(terminalId));
       setStatus((shown) => shown && { state: "read", groups });
     } catch (error) {
       setStatus((shown) => shown && { state: "failed", error: (error as Error).message });

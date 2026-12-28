@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import type { WorkingActivity } from "../../conversation/activity";
-import { findAgent, hasChat, trayAgents, trayMainStep, type TrayAgent } from "../../conversation/agentsTray";
+import { findAgent, hasChat, trayAgents, trayMainStep, type MainAt, type TrayAgent } from "../../conversation/agentsTray";
 import type { ConversationItem } from "../../conversation/types";
 import { setOpenAgent, setTrayFolded, useOpenAgent, useTrayFolded, type OpenAgent } from "../../store/agentTray";
 import { focusComposer } from "../../store/composerDrafts";
@@ -30,9 +29,7 @@ export function useAgentTray(
   terminalId: string,
   items: ConversationItem[],
   live: boolean,
-  /** Claude is at work itself, and on what when a step says. */
-  busy: boolean,
-  activity: WorkingActivity | null,
+  main: MainAt,
 ): AgentTray {
   const agents = useMemo(() => trayAgents(items, live), [items, live]);
   const listed = useMemo(() => new Set(agents.map((agent) => agent.id)), [agents]);
@@ -62,6 +59,6 @@ export function useAgentTray(
   );
   const close = useCallback(() => setOpenAgent(terminalId, null), [terminalId]);
   const onFold = useCallback((fold: boolean) => setTrayFolded(terminalId, fold), [terminalId]);
-  const mainStep = trayMainStep(agents, busy, activity);
+  const mainStep = trayMainStep(agents, main);
   return { agents, listed, open, folded, mainStep, openAgent, close, onFold };
 }

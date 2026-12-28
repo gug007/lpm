@@ -21,6 +21,7 @@ export function ConversationReplyParts({
   leads,
   follows,
   filesOpen,
+  filesId,
   onFiles,
 }: {
   parts: MetaPart[];
@@ -29,6 +30,7 @@ export function ConversationReplyParts({
   leads?: boolean;
   follows?: boolean;
   filesOpen?: boolean;
+  filesId?: string;
   onFiles?: () => void;
 }) {
   return (
@@ -61,6 +63,7 @@ export function ConversationReplyParts({
                   <button
                     type="button"
                     aria-expanded={!!filesOpen}
+                    aria-controls={filesOpen ? filesId : undefined}
                     onClick={onFiles}
                     className="-mx-1 flex h-5 items-center gap-1 rounded px-1 hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)] hover:text-[var(--text-primary)]"
                   >

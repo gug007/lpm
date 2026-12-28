@@ -3,6 +3,7 @@ import { EMPTY_PICK, switchableCLI } from "../../agentModelSwitch";
 import type { AgentSessionRef } from "../../agentSession";
 import { buildTerminalPayload, toastUploadFailed } from "../../composerPayload";
 import type { ComposerValue } from "../../composerValue";
+import { typedMessage } from "../../conversation/agentsTray";
 import { heldBySwitch, useAgentModelSwitch } from "../../hooks/useAgentModelSwitch";
 import { noteSentPrompt } from "../../hooks/useAgentStop";
 import { terminalFontSizeOf } from "../../hooks/useTerminalFontSize";
@@ -85,16 +86,20 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
       toast.error("Couldn't send it: the terminal isn't running");
       return false;
     }
-    recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: tab.label(), images });
+    recordMessage({ text: typedMessage(text), projectName, terminalId: historyKey, terminalLabel: tab.label(), images });
     noteSentPrompt(terminalId, { text, images });
     return true;
   };
 
-  const whenDone: Hand = (text, images) =>
-    queueWhenDone(
-      { projectName, historyKey, terminalLabel: tab.label(), agent: session.provider, text, images },
-      copy.queued,
-    );
+  // Queued, it would go in at the chat's end: one that takes a sent prompt's
+  // place isn't offered it.
+  const whenDone: Hand | undefined = edit.before
+    ? undefined
+    : (text, images) =>
+        queueWhenDone(
+          { projectName, historyKey, terminalLabel: tab.label(), agent: session.provider, text, images },
+          copy.queued,
+        );
 
   const keepAsDraft: Hand = async (text, images) => {
     try {
@@ -117,7 +122,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
     e.preventDefault();
     e.stopPropagation();
     if (draft) void hand(keepAsDraft);
-    else if (e.shiftKey) void hand(whenDone);
+    else if (e.shiftKey && whenDone) void hand(whenDone);
   };
 
   return (
@@ -152,10 +157,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
             busy={busy}
             onSend={() => void hand(send)}
             onSaveDraft={() => void hand(keepAsDraft)}
-            sendWhenDone={{
-              run: () => void hand(whenDone),
-              hint: copy.hint,
-            }}
+            sendWhenDone={whenDone && { run: () => void hand(whenDone), hint: copy.hint }}
           />
         }
       />

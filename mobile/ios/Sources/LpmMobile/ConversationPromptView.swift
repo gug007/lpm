@@ -107,6 +107,7 @@ struct CutPrompt {
 /// twelve lines with how many more there are.
 struct ConversationPromptBubble: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.readerToggles) private var readerToggles
     let text: String
     var images = 0
     var image: (source: AnswerSource, item: String)?
@@ -149,7 +150,9 @@ struct ConversationPromptBubble: View {
                     }
             }
             if hidden > 0 {
-                Button { expanded.toggle() } label: {
+                Button {
+                    readerToggles.flip($expanded)
+                } label: {
                     Label(expanded ? "Show Less" : unread ? "Show More" : "Show \(hidden) More Lines",
                           systemImage: expanded ? "chevron.up" : "chevron.down")
                         .labelStyle(TrailingIconLabelStyle())
@@ -159,6 +162,7 @@ struct ConversationPromptBubble: View {
                 .buttonStyle(.plain)
             }
         }
+        .fills(expanded && !unread)
         .task(id: unread && (expanded || cut?.closed != nil)) {
             guard unread, expanded || cut?.closed != nil else { return }
             _ = await cut?.read(!expanded)

@@ -56,11 +56,13 @@ function Harness({ chats }: { chats: ConversationActions["chats"] }) {
     count: 0,
     current: -1,
     matches: { current: [] },
+    marked: { current: 0 },
     show: () => {},
     close,
     search: setQuery,
     step: () => {},
     aim: () => {},
+    again: () => {},
   };
   return (
     <ConversationFindBar

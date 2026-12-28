@@ -37,6 +37,9 @@ fn a_name_the_user_gave_the_tab_wins() {
     let history = vec![json!({ "resumeCmd": "claude --resume 4f1c",
         "sessionTitle": "My name", "sessionTitleSource": "manual" })];
     assert_eq!(SessionRow::new(&s, &history).title, "My name");
+    let renamed = vec![json!({ "resumeCmd": "claude --resume 4f1c",
+        "label": "Checkout work", "sessionTitleSource": "manual" })];
+    assert_eq!(SessionRow::new(&s, &renamed).title, "Checkout work");
 }
 
 #[test]

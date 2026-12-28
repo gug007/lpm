@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, type Dispatch, type SetStateAction } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type Dispatch, type SetStateAction } from "react";
 import type { PendingPrompt } from "../../conversation/pending";
 import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import type { ConversationScroll } from "./useConversationScroll";
@@ -9,26 +9,33 @@ export const NO_TURNS: ReadonlySet<string> = new Set();
 export type SentNote = "sent" | "failed" | null;
 
 // Where the reader is once a prompt goes out: at the end, to watch it land, or
-// where they were when it was sent without scrolling. The turn going on then,
-// `liveTurn`, would fold its work away from under them as the prompt lands, so
-// it's kept `unfolded` until they're back at the end.
+// where they were when it was sent without scrolling, or by lpm once its time
+// came. The turn going on, `liveTurn`, would fold its work away from under a reader
+// who isn't at the end as a prompt lands, so it's kept `unfolded` until they are.
 export function useSentPrompts(
   pending: PendingPrompt[],
-  { atEnd, jumpToEnd, stay }: ConversationScroll,
+  { atEnd, jumpToEnd, keepToEnd, stay }: ConversationScroll,
   liveTurn: string | undefined,
   setUnfolded: Dispatch<SetStateAction<ReadonlySet<string>>>,
 ): SentNote {
   const [sent, flashSent] = useConfirmFlash();
-  const shown = useRef(pending.length);
+  const shown = useRef(pending);
   useLayoutEffect(() => {
-    const grew = pending.length > shown.current;
-    shown.current = pending.length;
-    if (!grew) return;
-    if (!pending[pending.length - 1].stay || !stay()) return jumpToEnd();
+    const newest = pending[pending.length - 1];
+    // By which one it is: one sent again takes the place of the one that failed.
+    const sentNow = newest && !shown.current.some((prompt) => prompt.id === newest.id);
+    shown.current = pending;
+    if (!sentNow) return;
+    if (newest.later) return keepToEnd();
+    if (!newest.stay || !stay()) return jumpToEnd();
     flashSent();
-    if (liveTurn !== undefined) setUnfolded((was) => new Set([...was, liveTurn]));
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- the turn is the one going on as the prompt goes out
-  }, [pending.length, jumpToEnd, stay]);
+  }, [pending, jumpToEnd, keepToEnd, stay, flashSent]);
+  const [turn, setTurn] = useState(liveTurn);
+  if (turn !== liveTurn) {
+    setTurn(liveTurn);
+    const landed = liveTurn !== undefined || pending.some((prompt) => !prompt.failed);
+    if (turn !== undefined && landed && !atEnd) setUnfolded((was) => new Set([...was, turn]));
+  }
   useEffect(() => {
     if (atEnd) setUnfolded(NO_TURNS);
   }, [atEnd, setUnfolded]);

@@ -20,16 +20,21 @@ const OFFER = /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:do you want me to|would yo
 const VERBS =
   "add|apply|archive|build|bump|check|clean|close|commit|continue|convert|copy|create|delete|deploy|disable|draft|drop|enable|expand|extend|extract|finish|fit|fix|generate|go|implement|include|install|investigate|keep|leave|make|merge|migrate|move|open|patch|proceed|publish|push|rebase|refactor|remove|rename|replace|reset|restart|restore|retry|revert|rewrite|roll|run|save|score|ship|simplify|skip|split|squash|start|stash|stop|swap|switch|tackle|test|tidy|trim|try|turn|undo|update|upgrade|use|verify|wait|wire|write";
 const OFFERS_TO = new RegExp(`^(?:(?:so|ok(?:ay)?|now|then|also),?\\s+)?(?=(?:re-?)?(?:${VERBS})\\b)`, "i");
+// Asks the reader for something said or sent, which yes or no wouldn't answer.
+const ASKS =
+  /^(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:tell|share|paste|send|give|show|provide|describe|explain|clarify|specify|name|pick|choose|list|say|point|upload|attach|let me know)\b/i;
+// A second question rather than the second way: "or is it fine as it is?".
+const ASKS_AGAIN = /^(?:which|what|how|where|when|who|whom|whose|why|is|are|was|were|does|did|can|could|would|will|should|shall|do\s+(?:i|you|we|they))\b/i;
 const MAX_WORDS = 7;
 const MAX_CHARS = 400;
 
 export function closingQuestion(text: string): ClosingQuestion | null {
   const blocks = text.trim().split(/\n\s*\n/);
   const last = blocks.at(-1)?.trim() ?? "";
-  if (!last || last.length > MAX_CHARS || /^(?:[-*+>#|]|\d+[.)]\s|```)/.test(last)) return null;
+  if (!last || last.length > MAX_CHARS || /^(?:[-*+]\s|[>#|]|\d+[.)]\s|```)/.test(last)) return null;
   const words = plain(last);
   if (!words.endsWith("?")) return null;
-  const question = words.split(/(?<=[.!?])\s+(?=\S)/).at(-1) ?? words;
+  const question = words.split(/(?<=[.!?])(?<!\b(?:e\.g|i\.e|vs)\.)\s+(?=\S)/i).at(-1) ?? words;
   const afterList = blocks.length > 1 && /^\s*(?:[-*+]|\d+[.)])\s/m.test(blocks.at(-2) ?? "");
   return { question, options: afterList ? [] : optionsOf(question) };
 }
@@ -44,18 +49,24 @@ function optionsOf(question: string): string[] {
   const body = question.slice(0, -1).trim();
   const ors = body.split(/,?\s+or\s+/i);
   if (ors.length === 2) {
-    const [first, second] = ors.map((part) => part.trim());
-    if (/^not$/i.test(second)) return yesNo(first);
+    const [first, last] = ors.map((part) => part.trim());
+    if (/^not$/i.test(last)) return yesNo(first);
+    const second = last.replace(OFFER, "");
     const lead = first.match(LEAD) ?? first.match(OFFERS_TO);
     const a = lead ? first.slice(lead[0].length) : "";
-    return a && fits(a) && fits(second) && !WH.test(a) ? [capital(a), capital(second)] : [];
+    return a && fits(a) && fits(second) && !WH.test(a) && !ASKS_AGAIN.test(second) ? [capital(a), capital(second)] : [];
   }
   return ors.length === 1 ? yesNo(body) : [];
 }
 
-const yesNo = (body: string) => ((YES_NO.test(body) || OFFERS_TO.test(body)) && !WH.test(body) ? ["Yes", "No"] : []);
+const yesNo = (body: string) =>
+  (YES_NO.test(body) || OFFERS_TO.test(body)) && !ASKS.test(body) && !WH.test(body) ? ["Yes", "No"] : [];
 
-const fits = (part: string) => part.length > 0 && !part.includes(",") && part.split(/\s+/).length <= MAX_WORDS;
+const fits = (part: string) =>
+  part.length > 0 &&
+  !part.includes(",") &&
+  part.split("(").length === part.split(")").length &&
+  part.split(/\s+/).length <= MAX_WORDS;
 
 const capital = (part: string) => part.charAt(0).toUpperCase() + part.slice(1).replace(/[.,;:]+$/, "");
 

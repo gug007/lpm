@@ -16,6 +16,7 @@ struct ConversationAskMcpForm: View {
     @State private var text = ""
     /// The field picked here, whose text field takes the keyboard once it is current.
     @State private var focusOn: String?
+    @State private var saysCutOff = false
     @FocusState private var focused: Bool
 
     private var store: AgentDialogStore { model.agentDialogs }
@@ -24,13 +25,13 @@ struct ConversationAskMcpForm: View {
     private var busy: Bool { store.acting.contains(read.terminalId) || answered }
     /// The words written in the current text field, while they're not sent.
     private var typed: String? {
-        guard let current = form.current, current.kind == .text, text != current.value else { return nil }
+        guard let current = form.current, current.kind == .text, text != current.written else { return nil }
         return text
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            if let folded = read.dialog?.folded, folded > 0 { ConversationAskFolded(rows: folded) }
+            if saysCutOff, let cutOff = read.dialog?.cutOff { ConversationAskFolded(cutOff: cutOff) }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     Text(form.message)
@@ -94,8 +95,9 @@ struct ConversationAskMcpForm: View {
         }
         .accessibilityElement(children: .contain)
         .onChange(of: "\(form.current?.label ?? "")\u{0}\(form.current?.value ?? "")", initial: true) {
-            text = form.current?.value ?? ""
+            text = form.current?.written ?? ""
         }
+        .waitsForRoom(read.dialog, shows: $saysCutOff)
     }
 
     private func act(_ action: McpFormAction) {
@@ -189,6 +191,13 @@ struct ConversationAskMcpForm: View {
                         focused = true
                     }
                 button("Set") { set() }
+                if field.cut { button("Clear", quiet: true) { act(.text("")) } }
+            }
+            if field.cut {
+                Text("Too long to show in full. Write it again to change it.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         } else if let choices = field.choices {
             if field.choicesAbove > 0 {

@@ -1,10 +1,13 @@
 package cx.lpm.mobile.core.data.agents
 
+import cx.lpm.mobile.core.data.agents.AgentDialogSent.After
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.actOnAgentDialog
 import cx.lpm.mobile.core.data.client.actOnMcpForm
+import cx.lpm.mobile.core.data.client.isQueued
 import cx.lpm.mobile.core.data.client.pickAgentDialog
 import cx.lpm.mobile.core.data.client.requestAgentDialog
+import cx.lpm.mobile.core.data.client.withdraw
 import cx.lpm.mobile.core.data.client.writeAgentDialog
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
@@ -15,6 +18,7 @@ import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.McpFormAction
+import cx.lpm.mobile.core.model.holds
 import cx.lpm.mobile.core.model.next
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -28,14 +32,16 @@ import kotlinx.coroutines.flow.update
  * agent's row is on screen, and answered from it with one of their options — the
  * desktop sidebar's question card (SidebarAgentAsk.tsx).
  */
-class AgentDialogStore(private val session: MacSession) : SessionStore {
+class AgentDialogStore(private val session: MacSession) :
+    AgentDialogFeatures(session),
+    SessionStore {
     private val mutable = MutableStateFlow(AgentDialogState())
     val state: StateFlow<AgentDialogState> = mutable.asStateFlow()
 
     private val timers = GenerationTimeout<String>(session.scope)
 
     /** Picks and form actions sent, by request id. */
-    private val sent = mutableMapOf<String, Sent>()
+    private val sent = mutableMapOf<String, AgentDialogSent>()
 
     /** Terminals whose form action went through, waiting on the screen's next read. */
     private val redrawing = mutableSetOf<String>()
@@ -43,68 +49,18 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /** An MCP form action waiting on the words written before it to show, by terminal id. */
     private val queued = mutableMapOf<String, McpFormAction>()
 
+    /** The own choice among a terminal's [AgentDialogState.ticks]. */
+    private val words = mutableMapOf<String, AskWords>()
+
     private val start = AgentDialogStart(timers) { project, terminal ->
         client?.requestAgentDialog(project, terminal, start = true)
     }
 
     private val wait = AgentDialogWait(
         timers,
-        session.foreground,
+        session,
         busy = { terminal -> mutable.value.let { terminal in it.picking || terminal in it.acting } }
     ) { project, terminal -> client?.requestAgentDialog(project, terminal) }
-
-    /**
-     * A pick, written answer or form action: its terminal, the dialog it was made in, what
-     * it leaves, whether it was written, and who waits on the Mac's word.
-     */
-    private data class Sent(
-        val terminal: String,
-        val dialog: String,
-        val after: After,
-        val written: Boolean = false,
-        val done: ((WriteOutcome) -> Unit)? = null
-    )
-
-    private enum class After {
-        /** The dialog goes: the agent moves on. */
-        Ends,
-
-        /** A pick that leaves the dialog changed: a box ticked, a form's next question. */
-        Changes,
-
-        /**
-         * A form action, or an answer written in a box that doesn't end the dialog, which
-         * may leave its id as it was.
-         */
-        Redraws
-    }
-
-    private val client: LpmClient? get() = session.client
-
-    val available: Boolean
-        get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_FEATURE) == true
-
-    /** The Mac takes a form's tabs, steps, moves, notes and cancel. */
-    val formAvailable: Boolean
-        get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_FORM_FEATURE) == true
-
-    /** The Mac writes an answer in a dialog's text box, so the card does without the tab. */
-    val inputAvailable: Boolean
-        get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_INPUT_FEATURE) == true
-
-    /** The Mac reads an MCP server's form and fills it in. */
-    val mcpFormAvailable: Boolean
-        get() = client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_MCP_FORM_FEATURE) == true
-
-    /** The Mac reads the question an agent asks before it starts, and answers it. */
-    val startAvailable: Boolean
-        get() = available &&
-            client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_START_FEATURE) == true
-
-    /** The Mac takes words with a permission prompt's yes and no, as Tab amends them. */
-    val amendAvailable: Boolean
-        get() = inputAvailable &&
-            client?.hostFeatures?.contains(LpmClient.AGENT_DIALOG_AMEND_FEATURE) == true
 
     override fun wire(client: LpmClient) {
         client.onAgentDialog = ::apply
@@ -120,18 +76,42 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         sent.clear()
         redrawing.clear()
         queued.clear()
+        words.clear()
         start.reset()
         wait.reset()
         mutable.value = AgentDialogState()
     }
 
     /**
+     * The link dropped, and with it what the Mac was still to say: a card waiting on that
+     * can be answered again. An answer that never left the phone still waits for the link,
+     * until it's called failed.
+     */
+    override fun onConnectionReset() {
+        val client = client
+        val lost = sent.filterKeys { client?.isQueued(it) != true }
+        sent -= lost.keys
+        val going = sent.values.map { it.terminal }.toSet()
+        timers.cancelAll { it !in sent }
+        redrawing.clear()
+        queued.keys.retainAll(going)
+        words.keys.retainAll(going)
+        start.reset()
+        wait.reset()
+        mutable.update { s ->
+            s.dropped(going, lost.values.associate { it.terminal to UNREACHED_ERROR })
+        }
+        lost.values.forEach { it.done?.invoke(WriteOutcome.Unreached(UNREACHED_ERROR)) }
+    }
+
+    /**
      * Asks for the dialog while the agent waits and its row is on screen. A CLI can
      * draw it a moment after its hook reports the wait, so a read with no dialog is
      * tried again a few times, and while the row stays, again after the terminal draws
-     * ([AgentDialogWait]), all while the app is on screen.
+     * ([AgentDialogWait]), all while the app is on screen and the link is up.
      */
     suspend fun follow(project: String, terminal: String, key: String) {
+        wait.shown()
         if (!available) return
         wait.follow(project, terminal, key) {
             for (seconds in FOLLOW_DELAYS_S) {
@@ -166,6 +146,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     /** The agent was stopped: what it asked is gone. */
     fun forget(terminal: String) {
         queued -= terminal
+        words -= terminal
         if (terminal in mutable.value.reads) {
             mutable.update { it.copy(reads = it.reads - terminal, ticks = it.ticks - terminal) }
         }
@@ -181,10 +162,12 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         // going says the agent moved on.
         val reportEnded = read.key.isEmpty() && terminal !in start
         val answered = mutable.value.answered[terminal]
-        val movedOn = answered != null && (reportEnded || read.dialog?.id != answered)
-        val tick = if (movedOn) mutable.value.ticks[terminal]?.next(read.dialog) else null
+        val ticks = mutable.value.ticks[terminal]
+        val movedOn = answered != null &&
+            (reportEnded || read.asked != answered || ticks?.wrote(read.dialog) == true)
+        val tick = ticks?.takeIf { movedOn && answered.ts == read.ts }?.next(read.dialog)
         mutable.update { s ->
-            val changed = s.reads[terminal]?.dialog?.id != read.dialog?.id
+            val changed = s.reads[terminal]?.asked != read.asked
             s.copy(
                 reads = s.reads + (terminal to read),
                 answered = if (movedOn) s.answered - terminal else s.answered,
@@ -197,29 +180,66 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
                 }
             )
         }
-        if (tick != null) send(tick.second, read)
+        val own = words[terminal]
+        when {
+            tick == null -> if (movedOn) words -= terminal
+            tick.first.text != null && own != null -> add(own, read)
+            else -> send(tick.second, read)
+        }
         if (next != null && read.dialog?.mcpForm != null) send(next, read)
     }
 
-    /** Boxes ticked one right after another, and then Submit, go in their order. */
-    fun pick(option: AgentDialogOption, read: AgentDialogRead) {
+    /**
+     * Boxes ticked one right after another, and then Submit, go in their order. [adding], a
+     * pick-many question's own choice written and not added yet, goes in before Submit.
+     * [done] hears what became of a pick that goes at once.
+     */
+    fun pick(
+        option: AgentDialogOption,
+        read: AgentDialogRead,
+        adding: AskWords? = null,
+        done: ((WriteOutcome) -> Unit)? = null
+    ) {
+        val dialog = read.dialog ?: return
         val terminal = read.terminalId
-        val ticks = state.value.ticks[terminal]
-        if (ticks != null) {
-            val more = ticks + option ?: return
+        // Words its box holds already have nothing to add.
+        val own = adding?.takeUnless { it.option.holds(it.text) }
+        if (own == null) adding?.done?.invoke(WriteOutcome.Taken)
+        val going = state.value.ticks[terminal]
+        if (going != null) {
+            val row = if (own == null) going else going.adding(own.text, own.option) ?: return
+            val more = row + option ?: return
+            if (own != null) words[terminal] = own
             mutable.update { it.copy(ticks = it.ticks + (terminal to more)) }
             return
         }
-        val first = read.dialog?.let { AgentAskTicks.of(option, it) }
-        if (send(option, read) && first != null) {
+        if (own != null) {
+            val row = AgentAskTicks.writing(own.text, own.option, dialog)?.plus(option) ?: return
+            if (!add(own, read)) return
+            words[terminal] = own
+            mutable.update { it.copy(ticks = it.ticks + (terminal to row)) }
+            return
+        }
+        val first = AgentAskTicks.of(option, dialog)
+        if (send(option, read, done) && first != null) {
             mutable.update { it.copy(ticks = it.ticks + (terminal to first)) }
         }
     }
 
-    private fun send(option: AgentDialogOption, read: AgentDialogRead): Boolean {
+    /** Puts [own] in its box, one of the row of ticks. */
+    private fun add(own: AskWords, read: AgentDialogRead): Boolean =
+        answer(own.option, read, After.Changes, written = true, done = own.done) { client, reqId ->
+            client.writeAgentDialog(read, own.option.key, own.text, approve = false, reqId)
+        }
+
+    private fun send(
+        option: AgentDialogOption,
+        read: AgentDialogRead,
+        done: ((WriteOutcome) -> Unit)? = null
+    ): Boolean {
         val dialog = read.dialog ?: return false
         val after = if (dialog.ends(option)) After.Ends else After.Changes
-        return answer(option, read, after) { client, reqId ->
+        return answer(option, read, after, done = done) { client, reqId ->
             client.pickAgentDialog(read, option.key, reqId)
         }
     }
@@ -255,12 +275,12 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         done: ((WriteOutcome) -> Unit)? = null,
         send: (LpmClient, String) -> Unit
     ): Boolean {
-        val dialog = read.dialog ?: return false
+        val asked = read.asked ?: return false
         val terminal = read.terminalId
         if (terminal in state.value.picking || terminal in state.value.acting) return false
         val client = client ?: return false
         val reqId = UUID.randomUUID().toString()
-        sent[reqId] = Sent(terminal, dialog.id, after, written, done)
+        sent[reqId] = AgentDialogSent(terminal, asked, after, written, done)
         mutable.update {
             it.copy(picking = it.picking + (terminal to option.key), errors = it.errors - terminal)
         }
@@ -269,16 +289,23 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         return true
     }
 
-    /** Works the form [read] shows the way its keys do. Cancel ends it, as an answer does. */
-    fun act(action: AgentFormAction, read: AgentDialogRead) {
-        val dialog = read.dialog ?: return
+    /**
+     * Works the form [read] shows the way its keys do. Cancel ends it, as an answer does.
+     * [done] hears what became of it.
+     */
+    fun act(
+        action: AgentFormAction,
+        read: AgentDialogRead,
+        done: ((WriteOutcome) -> Unit)? = null
+    ) {
+        val asked = read.asked ?: return
         val terminal = read.terminalId
         val s = state.value
         if (!formAvailable || terminal in s.picking || terminal in s.acting) return
         val client = client ?: return
         val reqId = UUID.randomUUID().toString()
         val after = if (action == AgentFormAction.Cancel) After.Ends else After.Redraws
-        sent[reqId] = Sent(terminal, dialog.id, after)
+        sent[reqId] = AgentDialogSent(terminal, asked, after, done = done)
         mutable.update { it.copy(acting = it.acting + terminal, errors = it.errors - terminal) }
         client.actOnAgentDialog(read, action, reqId)
         expire(reqId, terminal)
@@ -299,33 +326,33 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
     }
 
     private fun send(action: McpFormAction, read: AgentDialogRead) {
-        val dialog = read.dialog ?: return
-        val form = dialog.mcpForm ?: return
+        val asked = read.asked ?: return
+        val form = read.dialog?.mcpForm ?: return
         val client = client ?: return
         val terminal = read.terminalId
         val reqId = UUID.randomUUID().toString()
         // The agent keeps up an accepted form it can't take, with a field missing or
         // wrong, so it only counts as answered once it has gone from the screen.
         val after = if (action == McpFormAction.Decline) After.Ends else After.Redraws
-        sent[reqId] = Sent(terminal, dialog.id, after)
+        sent[reqId] = AgentDialogSent(terminal, asked, after)
         mutable.update { it.copy(acting = it.acting + terminal, errors = it.errors - terminal) }
         client.actOnMcpForm(read, action, reqId)
         // The Mac types the keys a fifth of a second apart before it answers.
         expire(reqId, terminal, PICK_TIMEOUT_MS + KEY_MS * action.keys(form))
     }
 
+    /** What was to go once the answer on its way had: that one failed. */
+    private fun forgetNext(terminal: String) {
+        queued -= terminal
+        words -= terminal
+    }
+
     private fun expire(reqId: String, terminal: String, ms: Long = PICK_TIMEOUT_MS) {
         timers.arm(reqId, ms) {
             val gone = sent.remove(reqId) ?: return@arm
-            queued -= terminal
-            mutable.update {
-                it.copy(
-                    picking = it.picking - terminal,
-                    acting = it.acting - terminal,
-                    ticks = it.ticks - terminal,
-                    errors = it.errors + (terminal to UNREACHED_ERROR)
-                )
-            }
+            client?.withdraw(reqId)
+            forgetNext(terminal)
+            mutable.update { it.failed(terminal, UNREACHED_ERROR) }
             gone.done?.invoke(WriteOutcome.Unreached(UNREACHED_ERROR))
         }
     }
@@ -339,15 +366,9 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         timers.cancel(reqId)
         val terminal = pick.terminal
         if (error != null) {
-            queued -= terminal
+            forgetNext(terminal)
             mutable.update {
-                it.copy(
-                    picking = it.picking - terminal,
-                    acting = it.acting - terminal,
-                    ticks = it.ticks - terminal,
-                    errors = it.errors + (terminal to error),
-                    feedback = it.feedback.next(Haptic.Error)
-                )
+                it.failed(terminal, error).copy(feedback = it.feedback.next(Haptic.Error))
             }
             refresh(terminal)
             pick.done?.invoke(WriteOutcome.Refused(error))
@@ -372,7 +393,7 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
             it.copy(
                 picking = it.picking - terminal,
                 acting = it.acting - terminal,
-                answered = it.answered + (terminal to pick.dialog),
+                answered = it.answered + (terminal to pick.asked),
                 written = it.written + written
             )
         }
@@ -382,8 +403,8 @@ class AgentDialogStore(private val session: MacSession) : SessionStore {
         timers.arm("$reqId/refresh", NO_EFFECT_MS) { refresh(terminal) }
         timers.arm("$reqId/check", NO_EFFECT_MS + RECHECK_MS) {
             val s = state.value
-            val stillShown = s.reads[terminal]?.dialog?.id == pick.dialog
-            if (s.answered[terminal] != pick.dialog || !stillShown) return@arm
+            val stillShown = s.reads[terminal]?.asked == pick.asked
+            if (s.answered[terminal] != pick.asked || !stillShown) return@arm
             mutable.update {
                 it.copy(
                     answered = it.answered - terminal,

@@ -59,8 +59,8 @@ internal fun ConversationAskCard(
     val ext = remember(tool?.path) { extension(tool?.path.orEmpty()) }
     AgentAskCard(
         ask = ask,
-        onPick = { option ->
-            actions.onPick(option)
+        onPick = { option, adding ->
+            actions.onPick(option, adding)
             val dialog = ask.read.dialog
             if (dialog != null && !option.typed && dialog.ends(option) &&
                 (dialog.tabs != null || option.refuses)

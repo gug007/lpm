@@ -2516,7 +2516,11 @@ fn fast_path(
         "write_terminal" => {
             // The echo comes back from the terminal's reader thread.
             answer_soon(ECHO_WITHIN);
-            Some(pty::remote_write(app, &s("id"), &s("data")).map(|_| Value::Null))
+            let written = match args.get("again").and_then(Value::as_bool) {
+                Some(again) => crate::remote::press_message_enter(app, &s("id"), again),
+                None => pty::remote_input(app, args),
+            };
+            Some(written.map(|()| Value::Null))
         }
         "resize_terminal" => {
             let id = s("id");

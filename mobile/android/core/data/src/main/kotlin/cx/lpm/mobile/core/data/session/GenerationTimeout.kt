@@ -27,8 +27,12 @@ class GenerationTimeout<K>(private val scope: CoroutineScope) {
         jobs.remove(key)?.cancel()
     }
 
-    fun cancelAll() {
-        jobs.values.forEach { it.cancel() }
-        jobs.clear()
+    fun cancelAll() = cancelAll { true }
+
+    fun cancelAll(which: (K) -> Boolean) {
+        jobs.filterKeys(which).forEach { (key, job) ->
+            job.cancel()
+            jobs -= key
+        }
     }
 }

@@ -33,10 +33,10 @@ export async function bringBack(target: Pick<UndoTarget, "projectName" | "termin
 export const bringBackAction = (target: Pick<UndoTarget, "projectName" | "terminalId">, undo?: string): ToastAction[] =>
   undo ? [{ label: "Undo", onClick: () => void bringBack(target, undo) }] : [];
 
-const planOf = ({ projectName, terminalId, checkpoint, file }: UndoTarget): Promise<UndoPlan> =>
+const planOf = ({ projectName, terminalId, checkpoint, paths, file }: UndoTarget): Promise<UndoPlan> =>
   file
     ? AgentCheckpointFilePlan(projectName, terminalId, checkpoint, file.path)
-    : AgentCheckpointPlan(projectName, terminalId, checkpoint, null);
+    : AgentCheckpointPlan(projectName, terminalId, checkpoint, paths ?? null);
 
 const restore = ({ projectName, terminalId, checkpoint, file }: UndoTarget, plan: UndoPlan): Promise<Undone> =>
   file

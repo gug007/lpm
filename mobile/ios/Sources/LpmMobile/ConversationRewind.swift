@@ -18,6 +18,22 @@ enum ConversationRewind {
         /// lpm's copy of the files from before the prompt's turn, kept only when it holds
         /// every one of `paths`: lpm puts them back, Claude only the conversation.
         var checkpoint: String?
+        /// What lpm puts back for it.
+        var files: Files?
+        /// The pictures the prompt holds.
+        var images = 0
+
+        /// Files going back to before the prompt puts back.
+        var count: Int { files?.count ?? changed }
+    }
+
+    struct Files: Equatable {
+        let count: Int
+        /// Every file goes back, what was changed outside the chat included, as the
+        /// chat's changes won't come off alone.
+        let whole: Bool
+        /// Another tab's agent has worked in the folder since.
+        let others: Bool
     }
 
     static func plan(_ items: [ConversationItem], id: String) -> Plan? {
@@ -26,11 +42,20 @@ enum ConversationRewind {
         let later = items[(at + 1)...]
         let line = firstLine(prompt)
         let skip = later.filter { $0.prompt.map(firstLine) == line }.count
-        var edited: [String] = []
-        for path in later.compactMap(editedPath) where !edited.contains(path) { edited.append(path) }
+        let edited = editedPaths(later)
         let ran = later.contains { $0.tool?.what == "run" }
+        var images = 0
+        if case .prompt(_, let count) = items[at].kind { images = count }
         return Plan(item: id, prompt: prompt, skip: skip, changed: edited.count, ran: ran, paths: edited,
-                    checkpoint: items[at].checkpoint)
+                    checkpoint: items[at].checkpoint, images: images)
+    }
+
+    /// The files finished edits among `items` changed, each once: those of `changes`, where
+    /// they were added up already.
+    static func editedPaths(_ items: ArraySlice<ConversationItem>, _ changes: ConversationChanges? = nil) -> [String] {
+        if let changes { return changes.files.map(\.path) }
+        var seen = Set<String>()
+        return items.compactMap(editedPath).filter { seen.insert($0).inserted }
     }
 
     /// A prompt Claude's /rewind can go back to before, and the files changed since.

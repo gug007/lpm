@@ -31,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.detectHold
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.PromptOrigin
@@ -50,7 +51,22 @@ internal class CutPrompt(
     val whole: String?,
     val closed: String?,
     val read: suspend (quiet: Boolean) -> String?
-)
+) {
+    companion object {
+        /** For [item], null when the list has all of it; [onUnread] says it couldn't be read. */
+        fun of(
+            item: ConversationItem,
+            whole: () -> String?,
+            read: suspend () -> String?,
+            onUnread: () -> Unit
+        ): CutPrompt? {
+            if (!item.cut) return null
+            return CutPrompt(whole(), item.closed) { quiet ->
+                read() ?: null.also { if (!quiet) onUnread() }
+            }
+        }
+    }
+}
 
 /**
  * What the person asked and what they attached, with when they asked it beside it and

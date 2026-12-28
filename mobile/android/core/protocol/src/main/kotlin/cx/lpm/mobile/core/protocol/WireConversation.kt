@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.ConversationKept
 import kotlinx.serialization.json.put
 
 /** An agent tab's conversation. Only for a Mac whose `features` has "agentConversation". */
@@ -24,6 +25,16 @@ sealed interface WireConversation {
     fun conversationUnwatch(id: String, agent: String? = null): String =
         frame("conversationUnwatch") {
             put("id", id)
+            agent?.let { put("agent", it) }
+        }
+
+    /** What the phone holds from before a watch's list, from a Mac that marks its entries. */
+    fun conversationKept(id: String, kept: ConversationKept, agent: String? = null): String =
+        frame("conversationKept") {
+            put("id", id)
+            put("from", kept.from)
+            put("before", kept.before)
+            putStrings("marks", kept.marks)
             agent?.let { put("agent", it) }
         }
 
@@ -168,13 +179,21 @@ sealed interface WireConversation {
         put("reqId", reqId)
     }
 
-    /** What undoing the turn from [checkpoint] would do; [paths], whether lpm keeps those files. */
-    fun undoTurnPlan(checkpoint: String, reqId: String, paths: List<String>? = null): String =
-        frame("undoTurnPlan") {
-            put("checkpoint", checkpoint)
-            paths?.let { putStrings("paths", it) }
-            put("reqId", reqId)
-        }
+    /**
+     * What undoing the turn from [checkpoint] would do or, with [since], rewinding its chat to
+     * before it; [paths], whether lpm keeps those files.
+     */
+    fun undoTurnPlan(
+        checkpoint: String,
+        reqId: String,
+        paths: List<String> = emptyList(),
+        since: Boolean = false
+    ): String = frame("undoTurnPlan") {
+        put("checkpoint", checkpoint)
+        if (paths.isNotEmpty()) putStrings("paths", paths)
+        if (since) put("since", true)
+        put("reqId", reqId)
+    }
 
     /** Takes back the turn's changes, or with [whole] puts every file back as it was before it. */
     fun undoTurn(terminalId: String, checkpoint: String, whole: Boolean, reqId: String): String =

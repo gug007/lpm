@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.feature.terminal.R
@@ -132,15 +133,20 @@ private fun StepLineRow(
     val state = stringResource(
         if (expanded) R.string.conversation_expanded else R.string.conversation_collapsed
     )
+    val toggle = rememberReaderToggle()
     Row(
         modifier = modifier
+            .then(toggle.place)
             .combinedClickable(
                 interactionSource = null,
                 indication = null,
                 enabled = enabled,
                 role = Role.Button,
                 onLongClick = onLongClick,
-                onClick = onClick
+                onClick = {
+                    toggle(opens = !expanded)
+                    onClick()
+                }
             )
             .clearAndSetSemantics {
                 contentDescription = said

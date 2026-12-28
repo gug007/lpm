@@ -14,7 +14,9 @@ struct ComposerResendPrompt: ViewModifier {
         content
             .confirmationDialog("Rewind and resend this prompt?", isPresented: asking, titleVisibility: .visible,
                                 presenting: resend) { request in
-                Button("Code and Chat") { run(request, code: true) }
+                Button("Code and Chat", role: request.plan.files?.whole == true ? .destructive : nil) {
+                    run(request, code: true)
+                }
                 Button("Chat Only") { run(request, code: false) }
                 Button("Cancel", role: .cancel) {}
             } message: { request in

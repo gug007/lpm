@@ -19,10 +19,12 @@ fun AnswerRoute(
     viewModel: AnswerViewModel = hiltViewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val glance by viewModel.glance.collectAsStateWithLifecycle()
     PlayFeedback(state.feedback)
     AnswerScreen(
         item = item,
         state = state,
+        changed = glance?.asksAnother(item) == true,
         onPress = { if (it.written) onWrite(it) else viewModel.press(item, it) },
         onDone = onDone,
         modifier = modifier

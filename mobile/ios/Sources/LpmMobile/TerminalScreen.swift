@@ -192,6 +192,7 @@ struct TerminalScreen: View {
             .animation(.easeOut(duration: 0.2), value: reopened)
             .animation(.easeOut(duration: 0.2), value: accountMove)
             .undoTurnHost(term: term, picking: $pickingTurn)
+            .modifier(TerminalAskWatch(term: term, chat: conversation != nil))
             // A conversation's error card offers the move itself.
             if ended == nil, accountMove == nil, let stop = model.limitStop(for: term),
                !(stop.kind == "limit" && conversation.map(model.limitCardOffersMove) == true) {

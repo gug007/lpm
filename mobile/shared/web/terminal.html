@@ -453,10 +453,11 @@
   // A send jumps to the live end: left scrolled back, the reply lands out of
   // sight and the viewport, pinned to the oldest retained line once scrollback
   // trims, reads as a frozen terminal.
+  const typed = (data, again) => again === undefined ? post('input', data) : post('enter', { again });
   window.lpmSubmit = (b64, agent, covered, ended) => {
     term.scrollToBottom();
     const send = () => parsed().then(() =>
-      LpmSubmit(term, b64ToStr(b64), agent, data => post('input', data), () => lastOutputAt, covered, ended));
+      LpmSubmit(term, b64ToStr(b64), agent, typed, () => lastOutputAt, covered, ended));
     delivering = delivering.then(send, send).then(held => post('submitted', held ? { held } : {}), () => post('submitted', {}));
   };
 

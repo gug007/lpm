@@ -101,7 +101,7 @@ export function ConversationAskOption({
             {badge}
           </span>
           {meaning && (
-            <span className={`break-words leading-snug text-[var(--text-muted)] ${size.meaning}`}>{meaning}</span>
+            <span className={`whitespace-pre-line break-words leading-snug text-[var(--text-muted)] ${size.meaning}`}>{meaning}</span>
           )}
         </span>
         {icon ||

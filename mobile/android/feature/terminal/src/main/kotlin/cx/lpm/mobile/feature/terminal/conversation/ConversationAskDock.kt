@@ -37,7 +37,8 @@ private const val TRAY_SHARE = 0.35f
  * at hand wherever the reader has scrolled to: the question on its terminal, or the one
  * its reply ends on when there are answers to pick from. A long one keeps to part of the
  * screen and scrolls, with the chat still above. A reply's question stays folded once the
- * agent goes from finished to waiting on it, and the next one comes unfolded. iOS
+ * agent goes from finished to waiting on it, and the next one comes unfolded. Over the chat
+ * of an agent it sent off ([away]), only what the terminal asks shows. iOS
  * `ConversationAskDock`, the desktop's ConversationAskDock.
  */
 @Composable
@@ -45,12 +46,13 @@ internal fun ConversationAskDock(
     state: ConversationUiState,
     actions: ConversationActions,
     modifier: Modifier = Modifier,
-    question: ClosingQuestion? = rememberClosingQuestion(state)
+    question: ClosingQuestion? = rememberClosingQuestion(state),
+    away: Boolean = false
 ) {
     var foldedOn by rememberSaveable { mutableStateOf<String?>(null) }
     val asked = rememberAskedStep(state)
     AskedStepWatch(asked?.id, actions)
-    if (!asks(state, question)) return
+    if (!asks(state, question, away)) return
     val waiting = state.agent?.takeIf { state.needsYou }
     val start = state.start?.takeIf { state.items.isNotEmpty() }
     val ask = state.ask?.takeIf { waiting != null }
@@ -103,14 +105,20 @@ internal fun ConversationAskDock(
     }
 }
 
-/** There is something to show here: a question on the agent's terminal, or [question]. */
-internal fun asks(state: ConversationUiState, question: ClosingQuestion?): Boolean =
-    if (state.agent != null && state.needsYou) {
-        state.ask != null || !state.awaiting
-    } else {
-        (state.start != null && state.items.isNotEmpty()) ||
-            question?.options?.isNotEmpty() == true
-    }
+/**
+ * There is something to show here: a question on the agent's terminal, or [question] unless
+ * the chat it's in is [away].
+ */
+internal fun asks(
+    state: ConversationUiState,
+    question: ClosingQuestion?,
+    away: Boolean = false
+): Boolean = if (state.agent != null && state.needsYou) {
+    state.ask != null || (!state.awaiting && (!away || question == null))
+} else {
+    (state.start != null && state.items.isNotEmpty()) ||
+        (!away && question?.options?.isNotEmpty() == true)
+}
 
 /** The list of agents, which scrolls to leave a question under it its room. */
 internal fun Modifier.trayRoom(asking: Boolean): Modifier = layout { measurable, constraints ->

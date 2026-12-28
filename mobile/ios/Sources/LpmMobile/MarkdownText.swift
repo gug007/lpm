@@ -44,7 +44,10 @@ struct MarkdownText: View {
             case .rule: return ""
             case .listItem(let marker, let depth): return String(repeating: "  ", count: depth) + marker + " " + words
             case .callout(let kind): return kind.label + ": " + words
-            case .table(let table): return ([table.header] + table.rows).map { $0.joined(separator: "\t") }.joined(separator: "\n")
+            case .table(let table):
+                return ([table.header] + table.rows)
+                    .map { $0.map { String(MarkdownInline.render($0).characters) }.joined(separator: "\t") }
+                    .joined(separator: "\n")
             case .heading, .paragraph, .quote: return words
             }
         }
@@ -195,7 +198,8 @@ extension MarkdownBlock {
     /// GitHub's alerts, `> [!WARNING]`, is a callout; given `labels`, so is a
     /// paragraph that opens with a kind's name and a colon, as an agent writes one.
     /// A paragraph's line followed by a delimiter row opens a table, which runs
-    /// while lines have cells.
+    /// while lines have cells. An indented line under a list item, or an indented
+    /// paragraph a blank line below it, goes on with the item.
     static func parse(_ source: String, labels: Bool = false) -> [MarkdownBlock] {
         var blocks: [MarkdownBlock] = []
         var paragraph: [String] = []
@@ -203,6 +207,11 @@ extension MarkdownBlock {
         var fenced: [String]?
         var fenceOpening = ""
         var fenceMarks = ""
+        var fenceIndent = ""
+        var itemColumn = 0
+        var afterBlank = false
+        /// What joins the paragraph to the list item it goes on with.
+        var joint: String?
         var table: (rows: MarkdownTable, lines: [String])?
         var nextId = 0
 
@@ -211,14 +220,20 @@ extension MarkdownBlock {
             nextId += 1
         }
         func flushParagraph() {
+            defer {
+                paragraph = []
+                joint = nil
+            }
             guard !paragraph.isEmpty else { return }
             let text = paragraph.joined(separator: "\n")
-            if labels, let callout = CalloutKind.labeled(text) {
+            if let joint, let item = blocks.popLast() {
+                let whole = item.text.isEmpty ? text : item.text + joint + text
+                blocks.append(MarkdownBlock(id: item.id, kind: item.kind, text: whole))
+            } else if labels, let callout = CalloutKind.labeled(text) {
                 emit(.callout(callout.kind), callout.text)
             } else {
                 emit(.paragraph, text)
             }
-            paragraph = []
         }
         func flushQuote() {
             guard let first = quote.first else { return }
@@ -259,7 +274,7 @@ extension MarkdownBlock {
                     emit(codeKind(fenceOpening), open.joined(separator: "\n"))
                     fenced = nil
                 } else {
-                    fenced?.append(line)
+                    fenced?.append(String(line.dropFirst(line.commonPrefix(with: fenceIndent).count)))
                 }
                 continue
             }
@@ -268,10 +283,12 @@ extension MarkdownBlock {
                 fenced = []
                 fenceOpening = trimmed
                 fenceMarks = marks
+                fenceIndent = String(indent(line))
                 continue
             }
             if trimmed.isEmpty {
                 flushParagraph()
+                afterBlank = true
                 continue
             }
             if let header = paragraph.last, let opened = MarkdownTable.opening(header: header, delimiter: trimmed) {
@@ -293,7 +310,13 @@ extension MarkdownBlock {
             if let item = listItem(line) {
                 flushParagraph()
                 emit(.listItem(marker: item.marker, depth: item.depth), item.text)
+                itemColumn = item.column
+                afterBlank = false
                 continue
+            }
+            if paragraph.isEmpty, case .listItem? = blocks.last?.kind,
+               indent(line).count >= (afterBlank ? itemColumn : 1) {
+                joint = afterBlank ? "\n\n" : "\n"
             }
             paragraph.append(trimmed)
         }
@@ -333,8 +356,11 @@ extension MarkdownBlock {
         return (level, rest.trimmingCharacters(in: .whitespaces))
     }
 
-    private static func listItem(_ line: String) -> (marker: String, depth: Int, text: String)? {
-        let indent = line.prefix { $0 == " " || $0 == "\t" }.count
+    private static func indent(_ line: String) -> Substring { line.prefix { $0 == " " || $0 == "\t" } }
+
+    /// `column` is where its words start.
+    private static func listItem(_ line: String) -> (marker: String, depth: Int, column: Int, text: String)? {
+        let indent = Self.indent(line).count
         let body = line.dropFirst(indent)
         let depth = min(3, indent / 2)
 
@@ -344,16 +370,16 @@ extension MarkdownBlock {
             let text = rest.trimmingCharacters(in: .whitespaces)
             for (box, marker) in [("[ ]", openMarker), ("[x]", doneMarker), ("[X]", doneMarker)]
                 where text == box || text.hasPrefix(box + " ") {
-                return (marker, depth, text.dropFirst(box.count).trimmingCharacters(in: .whitespaces))
+                return (marker, depth, indent + 2, text.dropFirst(box.count).trimmingCharacters(in: .whitespaces))
             }
-            return ("•", depth, text)
+            return ("•", depth, indent + 2, text)
         }
 
         let digits = body.prefix { $0.isNumber }
         guard !digits.isEmpty else { return nil }
         let afterDigits = body.dropFirst(digits.count)
         guard afterDigits.first == ".", afterDigits.dropFirst().first == " " else { return nil }
-        return (String(digits) + ".", depth,
+        return (String(digits) + ".", depth, indent + digits.count + 2,
                 afterDigits.dropFirst().trimmingCharacters(in: .whitespaces))
     }
 }

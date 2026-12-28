@@ -198,4 +198,28 @@ class TerminalsStoreTest {
         settle(1_000)
         assertEquals("a prompt goes in once", listOf("seed:screen", "submit:explain this"), sink)
     }
+
+    @Test
+    fun `a queued prompt is never typed into the question its agent asks`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        socket.terminals("t1")
+        socket.receive(
+            """{"t":"projects","projects":[{"name":"storefront","running":true,""" +
+                """"statusEntries":[{"key":"k","value":"Waiting","priority":30,""" +
+                """"timestamp":1792089000123,"paneID":"t1"}]}]}"""
+        )
+        settle()
+        val store = h.terminals
+        val typed = mutableListOf<String>()
+        store.openTerminalScreen(
+            "t1",
+            Any(),
+            TerminalHooks({ _, _, _, _ -> }, {}, { typed += it }, { _, done -> done("") })
+        )
+        store.queuePrompt("t1", "explain this")
+        store.contentShown("t1")
+        settle(1_000)
+        assertEquals(emptyList<String>(), typed)
+    }
 }

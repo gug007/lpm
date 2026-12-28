@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ComposerValue } from "../../composerValue";
+import { forwardedTo } from "../../conversation/agentsTray";
 import type { PromptEdit } from "./conversationScope";
 
 const calls = vi.hoisted(() => ({
@@ -44,12 +45,21 @@ vi.mock("../../store/sendLater", () => ({
 }));
 vi.mock("../../notifications/toast", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 vi.mock("../ComposerModelButton", () => ({ ComposerModelButton: () => null }));
-vi.mock("../SendSplitButton", () => ({ SendSplitButton: () => null }));
+vi.mock("../SendSplitButton", () => ({
+  SendSplitButton: (props: { sendWhenDone?: { run: () => void } }) =>
+    props.sendWhenDone && (
+      <button type="button" aria-label="Send when done" onClick={props.sendWhenDone.run} />
+    ),
+}));
 vi.mock("../InputComposer", () => ({
-  InputComposer: (props: { defaultValue: ComposerValue; onSubmit: () => void }) => (
-    <button type="button" onClick={props.onSubmit}>
-      {props.defaultValue.text}
-    </button>
+  InputComposer: (props: { defaultValue: ComposerValue; onSubmit: () => void; footer: ReactNode }) => (
+    <>
+      <button type="button" onClick={props.onSubmit}>
+        {props.defaultValue.text}
+      </button>
+      <div contentEditable suppressContentEditableWarning />
+      {props.footer}
+    </>
   ),
 }));
 
@@ -70,11 +80,22 @@ const tab: PromptComposerTab = {
   agentAway: () => away,
 };
 
-async function sendPrompt(text: string, before?: PromptEdit["before"]) {
+function open(text: string, before?: PromptEdit["before"]) {
   const edit: PromptEdit = { seed: { text, images: [], pending: false }, fresh: true, onChange: () => {}, onDone, before };
   act(() => root.render(<TabPromptComposer edit={edit} tab={tab} />));
+}
+
+async function sendPrompt(text: string, before?: PromptEdit["before"]) {
+  open(text, before);
   await act(async () => container.querySelector("button")!.click());
 }
+
+const whenDone = () => container.querySelector<HTMLButtonElement>('[aria-label="Send when done"]');
+const pressWhenDone = () =>
+  act(async () => {
+    const keys = { key: "Enter", altKey: true, shiftKey: true, bubbles: true, cancelable: true };
+    container.querySelector("[contenteditable]")!.dispatchEvent(new KeyboardEvent("keydown", keys));
+  });
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -102,6 +123,12 @@ describe("TabPromptComposer", () => {
     expect(calls.recorded).toEqual([expect.objectContaining({ text: "make the icon 14 px", terminalId: "tab" })]);
     expect(calls.queued).toEqual([]);
     expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it("passes an edited message on again, and keeps what was written in the history", async () => {
+    await sendPrompt(forwardedTo("reviewer", "check the footer"));
+    expect(calls.sent).toEqual([forwardedTo("reviewer", "check the footer")]);
+    expect(calls.recorded).toEqual([expect.objectContaining({ text: "check the footer" })]);
   });
 
   it("stays open when the prompt couldn't go", async () => {
@@ -143,6 +170,28 @@ describe("TabPromptComposer", () => {
     expect(calls.sent).toEqual([]);
     expect(calls.recorded).toEqual([]);
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it("doesn't queue one that takes a sent prompt's place, from the menu or its shortcut", async () => {
+    const before = vi.fn(async () => true);
+    open("make the icon 14 px", before);
+    expect(whenDone()).toBeNull();
+    await pressWhenDone();
+    expect(calls.queued).toEqual([]);
+    expect(calls.sent).toEqual([]);
+    expect(before).not.toHaveBeenCalled();
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the menu", () => act(async () => whenDone()!.click())],
+    ["its shortcut", pressWhenDone],
+  ])("queues one that goes in as a new prompt, from %s", async (_from, queue) => {
+    open("make the icon 14 px");
+    await queue();
+    expect(calls.queued.map((prompt) => prompt.text)).toEqual(["make the icon 14 px"]);
+    expect(calls.sent).toEqual([]);
+    expect(onDone).toHaveBeenCalledOnce();
   });
 
   it("sends nothing blank", async () => {

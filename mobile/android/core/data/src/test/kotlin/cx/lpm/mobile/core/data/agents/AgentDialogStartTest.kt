@@ -130,7 +130,7 @@ class AgentDialogStartTest {
 
         socket.shows(trust)
         settle()
-        assertEquals("d-1", store.state.value.answered["t-1"])
+        assertEquals("d-1", store.state.value.answered["t-1"]?.id)
         settle(4_500)
         assertNull(store.state.value.answered["t-1"])
         assertEquals(

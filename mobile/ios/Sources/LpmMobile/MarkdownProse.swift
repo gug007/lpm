@@ -136,22 +136,14 @@ enum MarkdownProse {
 
     /// A block's words as `attributed` draws them, without their styles.
     static func plain(_ text: String) -> String {
-        String(parse(text).characters).replacingOccurrences(of: "\n", with: "\u{2028}")
+        String(MarkdownInline.parse(text).characters).replacingOccurrences(of: "\n", with: "\u{2028}")
     }
 
-    /// Emphasis, code and links, read by Foundation's own Markdown parser as
-    /// `MarkdownText` reads them. A soft break stays inside its paragraph.
-    private static func parse(_ text: String) -> AttributedString {
-        let options = AttributedString.MarkdownParsingOptions(
-            allowsExtendedAttributes: true,
-            interpretedSyntax: .inlineOnlyPreservingWhitespace,
-            failurePolicy: .returnPartiallyParsedIfPossible)
-        return (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
-    }
-
+    /// Emphasis, code and links, read as `MarkdownText` reads them. A soft break stays
+    /// inside its paragraph.
     private static func inline(_ text: String, font: UIFont, body: UIFont, color: UIColor,
                                link: ((String) -> URL?)?) -> NSAttributedString {
-        let parsed = parse(text)
+        let parsed = MarkdownInline.parse(text)
         let out = NSMutableAttributedString()
         for run in parsed.runs {
             let words = String(parsed[run.range].characters).replacingOccurrences(of: "\n", with: "\u{2028}")

@@ -30,6 +30,18 @@ struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
         let text: String
     }
 
+    /// A newer one that was to take this one's place and didn't finish, until it's dismissed.
+    struct Unfinished: Equatable {
+        let id: String
+        let why: String
+
+        init?(_ value: Any?) {
+            guard let o = value as? [String: Any], let id = o["id"] as? String, let why = o["why"] as? String else { return nil }
+            self.id = id
+            self.why = why
+        }
+    }
+
     /// What it's doing now, as far as the Mac can tell: a share of the step it's on, and
     /// when the video will be ready.
     struct Now: Equatable {
@@ -62,6 +74,7 @@ struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
     let title: String?
     let still: String?
     let error: String?
+    let unfinished: Unfinished?
     let media: ConversationMedia?
     let chapters: [Mark]
     /// What it says.
@@ -81,6 +94,7 @@ struct AnswerVideo: Equatable, Identifiable, VideoInProgress {
         title = o["title"] as? String
         still = o["still"] as? String
         error = o["error"] as? String
+        unfinished = Unfinished(o["unfinished"])
         let media = o["media"] as? [String: Any]
         self.media = media.flatMap(ConversationMedia.init)
         chapters = Self.marks(media?["chapters"], "title")

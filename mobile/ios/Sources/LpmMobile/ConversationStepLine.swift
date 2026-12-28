@@ -27,6 +27,7 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     /// What shows under the line while it's shut.
     @ViewBuilder var folded: () -> Folded
     @Environment(\.detailedChat) private var detailed
+    @Environment(\.readerToggles) private var readerToggles
     /// What the reader made of it and of its thought; nil leaves them as the view of
     /// the chat draws them.
     @State private var picked: Bool?
@@ -63,7 +64,10 @@ struct ConversationStepLine<Line: View, Trailing: View, Detail: View, Folded: Vi
     }
 
     private var button: some View {
-        Button { picked = !expanded } label: {
+        Button {
+            readerToggles(opens: !expanded)
+            picked = !expanded
+        } label: {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
                 ConversationMark(tone: tone)
                 line(expanded)

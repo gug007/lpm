@@ -26,7 +26,7 @@ struct ConversationReplyMeta: Equatable {
         at = last.at
         self.worked = worked
         changes = started && files ? ConversationChanges(items[...], least: 1) : nil
-        undo = started ? TurnUndo(prompt) : nil
+        undo = started ? TurnUndo(prompt, paths: ConversationRewind.editedPaths(items[...], changes)) : nil
         guard turn != nil || at != nil || worked != nil || changes != nil || undo != nil else { return nil }
         self.workLine = workLine
     }

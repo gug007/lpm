@@ -15,6 +15,7 @@ vi.mock("../conversation/takeBack", () => ({ takeBackPrompt, noteHandedBack }));
 vi.mock("../conversation/ownAnswer", () => ownAnswer);
 vi.mock("../store/composerDrafts", () => ({ insertComposerText }));
 
+import { forwardedTo } from "../conversation/agentsTray";
 import { noteSentPrompt, stopAgentTab, useAgentStop } from "./useAgentStop";
 
 let root: Root;
@@ -110,8 +111,32 @@ describe("useAgentStop", () => {
     render(true, true);
     stop.sent(sent);
     await act(async () => stop.stop());
-    expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent);
+    expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent, expect.any(Function));
     expect(insertComposerText).toHaveBeenCalledWith("t1", "h1", "fix the typo", true, {});
+  });
+
+  it("says how the stop goes to what looks for the prompt", async () => {
+    const sent = { text: "fix the typo", images: {} };
+    takeBackPrompt.mockResolvedValue(null);
+    render(true, true);
+    stop.sent(sent);
+    await act(async () => stop.stop());
+    const how = takeBackPrompt.mock.calls[0][2];
+    expect(how()).toBe("landing");
+    render(false, true);
+    expect(how()).toBe("landed");
+    stop.sent({ text: "another", images: {} });
+    expect(how()).toBe("past");
+  });
+
+  it("puts a message for an agent at work back as it was written", async () => {
+    const sent = { text: forwardedTo("reviewer", "check the footer"), images: {} };
+    takeBackPrompt.mockResolvedValue(sent);
+    render(true, true);
+    stop.sent(sent);
+    await act(async () => stop.stop());
+    expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent, expect.any(Function));
+    expect(insertComposerText).toHaveBeenCalledWith("t1", "h1", "check the footer", true, {});
   });
 
   it("tells the chat what Claude handed back, and when a new prompt went since", async () => {
@@ -138,7 +163,7 @@ describe("useAgentStop", () => {
     noteSentPrompt("t1", sent);
     noteSentPrompt("other", { text: "elsewhere", images: {} });
     await act(async () => stop.stop());
-    expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent);
+    expect(takeBackPrompt).toHaveBeenCalledWith("t1", sent, expect.any(Function));
     expect(insertComposerText).toHaveBeenCalledWith("t1", "h1", sent.text, true, sent.images);
   });
 

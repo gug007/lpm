@@ -4,13 +4,14 @@ import type { PromptItem } from "../../conversation/types";
 import { isImeComposing } from "../../imeComposing";
 import { clockLabel } from "../../sendLater/time";
 import { useConversationScope, useConversationState } from "./conversationScope";
+import { withImageChips } from "./promptImages";
 import { usePromptImages } from "./usePromptImages";
 
-// The prompt as the composer holds it: each picture a chip ahead of the words.
-function promptSeed(text: string, images: ComposerImage[]): ComposerValue {
-  const chips = images.map((image) => `[Image #${image.token}]`);
-  return { text: [...chips, text].filter(Boolean).join(" "), images, pending: false };
-}
+const promptSeed = (text: string, images: ComposerImage[]): ComposerValue => ({
+  text: withImageChips(text, images),
+  images,
+  pending: false,
+});
 
 // A sent prompt open in the tab's composer where its bubble was, its pictures
 // in it to keep or remove: sending it rewinds Claude Code to before the prompt,

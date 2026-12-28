@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.outbox
 
+import cx.lpm.mobile.core.data.agents.agentAsks
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.link.QueuedAction
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -7,10 +8,8 @@ import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
-import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.KeptPrompt
 import cx.lpm.mobile.core.model.TerminalInfo
-import cx.lpm.mobile.core.model.agentRow
 import java.util.UUID
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -75,18 +74,30 @@ class KeptPromptsStore(private val session: MacSession, private val outbox: Prom
 
     /**
      * Whether a kept prompt goes through the Mac's own queue rather than being typed into
-     * the terminal on screen: one that has waited a while finds the agent anywhere, a
-     * question included, which the queue holds it for. A Mac without that queue gets it
-     * typed in while nothing is asked there.
+     * the terminal on screen: while the agent asks something, which would take it as its
+     * answer, and once it has waited a while, as the agent may then be anywhere. The queue
+     * holds it for the question. A Mac without that queue gets it typed in while nothing is
+     * asked there, and it goes back in the message box otherwise.
      */
     fun leavesToOutbox(id: String, terminal: String, project: String): Boolean {
         if (id in outbox.sending) return true
         val prompt = outbox.prompts.value.firstOrNull { it.id == id } ?: return true
-        if (session.env.clock.millis() - prompt.queuedAt < QueuedAction.LIFETIME_MS) return false
-        if (session.store<QueuedPromptsStore>().state.value.available) return true
-        val shown = session.store<ProjectsStore>().state.value.project(project) ?: return false
-        return agentRow(shown, terminal, now = 0)?.state == AgentState.NeedsYou
+        if (!session.store<QueuedPromptsStore>().state.value.available) return false
+        return session.env.clock.millis() - prompt.queuedAt >= QueuedAction.LIFETIME_MS ||
+            session.agentAsks(project, terminal)
     }
+
+    /** True while the agent a waiting prompt is for asks something, so the Mac's queue takes it. */
+    fun held(): Flow<Boolean> = combine(
+        outbox.prompts,
+        session.store<ProjectsStore>().state,
+        session.state
+    ) { kept, _, state ->
+        kept.any {
+            keeps && it.failure == null && it.mac == state.activeMacId &&
+                session.agentAsks(it.project, it.terminal)
+        }
+    }.distinctUntilChanged()
 
     /** Takes one back; false when it's on its way to the Mac. */
     fun take(id: String): Boolean {

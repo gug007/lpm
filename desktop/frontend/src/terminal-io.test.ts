@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("../bridge/commands", () => ({ WriteTerminal: vi.fn() }));
+const WriteTerminal = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const notePeerStopKey = vi.hoisted(() => vi.fn());
+vi.mock("../bridge/commands", () => ({ WriteTerminal }));
+vi.mock("./peer/stopKey", () => ({ notePeerStopKey }));
 
-import { shellQuote } from "./terminal-io";
+import { copyInAgent, sendMessageEnter, sendTerminalInput, shellQuote } from "./terminal-io";
 
 // The same texts and quoting as config.rs's shell_quote tests.
 const QUOTED: [text: string, quoted: string][] = [
@@ -31,6 +34,13 @@ function read(quoted: string, fish: boolean): string {
   return out;
 }
 
+it("says which Enter sends a message, and which is pressed again", () => {
+  void sendMessageEnter("t1", false);
+  void sendMessageEnter("t1", true);
+  void sendTerminalInput("t1", "\r");
+  expect(WriteTerminal.mock.calls).toEqual([["t1", "\r", false], ["t1", "\r", true], ["t1", "\r"]]);
+});
+
 describe("shellQuote", () => {
   it.each(QUOTED)("quotes %j", (text, quoted) => {
     expect(shellQuote(text)).toBe(quoted);
@@ -49,5 +59,17 @@ describe("shellQuote", () => {
 
   it("leaves plain words alone", () => {
     expect(shellQuote("src/app.ts")).toBe("src/app.ts");
+  });
+});
+
+describe("copyInAgent", () => {
+  it("says its Ctrl+C copies, so it doesn't read as a stop like one that was typed", async () => {
+    await copyInAgent("t1");
+    expect(WriteTerminal.mock.calls).toEqual([["t1", "\x03", undefined, true]]);
+    expect(notePeerStopKey).not.toHaveBeenCalled();
+
+    await sendTerminalInput("t1", "\x03");
+    expect(WriteTerminal).toHaveBeenLastCalledWith("t1", "\x03");
+    expect(notePeerStopKey).toHaveBeenCalledWith("t1", "\x03");
   });
 });

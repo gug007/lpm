@@ -1,3 +1,4 @@
+import { typedMessage } from "../conversation/agentsTray";
 import { toast } from "../notifications/toast";
 import { saveDraft, type SavedDraftRow } from "../store/messageHistory";
 import { removePrompt, useSendLater, type ScheduledPrompt } from "../store/sendLater";
@@ -16,7 +17,7 @@ export function enableCloseout(): () => void {
 
 function saveAsDraft(item: ScheduledPrompt): Promise<SavedDraftRow> {
   return saveDraft({
-    text: item.text,
+    text: typedMessage(item.text),
     projectName: item.projectName,
     terminalId: item.historyKey,
     terminalLabel: item.terminalLabel,

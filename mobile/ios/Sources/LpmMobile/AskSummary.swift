@@ -61,10 +61,10 @@ struct AskSummary {
     /// `lines` without the remarks they end in, which the screen may have wrapped
     /// elsewhere; nil when they don't end in them.
     private static func cutRemarks(_ lines: [String], _ remarks: [String]) -> [String]? {
-        let said = ConversationAsk.squeeze(remarks.joined())
+        let said = AskWords.packed(remarks.joined())
         guard !said.isEmpty else { return nil }
         for i in lines.indices.reversed() {
-            let tail = ConversationAsk.squeeze(lines[i...].joined())
+            let tail = AskWords.packed(lines[i...].joined())
             if tail == said { return Array(lines[..<i]) }
             if tail.count > said.count { return nil }
         }

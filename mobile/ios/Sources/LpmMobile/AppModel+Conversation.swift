@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 extension AppModel {
     /// The terminal whose conversation the screen can show, on a Mac that reads it.
@@ -15,9 +15,11 @@ extension AppModel {
     /// How full a conversation's context window is, once a frame has said.
     func conversationMeter(_ source: AnswerSource) -> ConversationMeter? {
         conversations.list(source.terminal).usage.map {
-            ConversationMeter(
-                usage: $0, provider: conversationProvider(source),
-                codexAccount: terminals[source.project]?.first { $0.id == source.terminal }?.codexAccount)
+            let provider = conversationProvider(source)
+            let tab = terminals[source.project]?.first { $0.id == source.terminal }
+            return ConversationMeter(
+                usage: $0, provider: provider,
+                account: provider == "codex" ? tab?.codexAccount : tab?.claudeAccount)
         }
     }
 
@@ -26,6 +28,11 @@ extension AppModel {
         guard let project = projects.first(where: { $0.name == name }) else { return nil }
         let rows = projectAgentRows(project, now: Int(Date().timeIntervalSince1970 * 1000), tabTitles: [:])
         return agentRowsByTerminal(rows)[id]
+    }
+
+    /// Whether the agent in `terminal` waits for an answer.
+    func waitsOnYou(_ terminal: TerminalInfo) -> Bool {
+        agentRow(terminal: terminal.id, project: terminal.project)?.state == .needsYou
     }
 
     /// All a prompt says, to copy or send again. Says so when it couldn't be read, rather
@@ -37,6 +44,25 @@ extension AppModel {
             undoTurns.show(TurnToast(terminal: source.terminal, text: "Couldn't read the whole prompt. Try again in a moment."))
         }
         return text
+    }
+
+    /// What reads the rest of a prompt the list has only the start of; nil for any other entry.
+    func cutPrompt(_ source: AnswerSource, _ item: ConversationItem) -> CutPrompt? {
+        guard item.cut else { return nil }
+        return CutPrompt(whole: conversations.wholePrompt(source, item), closed: item.closed) { quiet in
+            quiet ? await self.conversations.readWholePrompt(source, item) : await self.wholePrompt(source, item)
+        }
+    }
+
+    /// Copies the command a step ran. Says so when it couldn't be read, rather than copy
+    /// what the agent said it's for.
+    func copyCommand(_ source: AnswerSource, _ item: ConversationItem) async {
+        if let command = await conversations.readCommand(source, item) {
+            UIPasteboard.general.string = command
+        } else {
+            Haptics.warning()
+            undoTurns.show(TurnToast(terminal: source.terminal, text: "Couldn't read the command. Try again in a moment."))
+        }
     }
 
     func wireConversations(_ c: LpmClient) {

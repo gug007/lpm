@@ -3,6 +3,7 @@
 //! is, then the video. The conversation's frames carry the list
 //! (agent_conversation_feed.rs).
 mod ask;
+mod kept;
 mod listed;
 mod progress;
 mod quality;
@@ -82,7 +83,8 @@ fn ready(project: &str, session: &AgentSession) -> Result<String, String> {
     Ok(crate::config::spawn_info(project)?.root)
 }
 
-/// Starts a video of answer `item`, in place of the last one made of it.
+/// Starts a video of answer `item`, in place of the last one made of it, which
+/// is back if this one is stopped or fails.
 /// `device` is the phone that asked. Without a `quality` it's the usual one.
 pub(crate) fn start(
     app: &AppHandle,
@@ -114,6 +116,7 @@ pub(crate) fn start(
         error: None,
         device,
         before: None,
+        unfinished: None,
     };
     crate::gallery::note_video_request(
         project.to_string(),
@@ -174,16 +177,16 @@ pub(crate) fn remake(
         path: None,
         error: None,
         device,
-        before: Some(Box::new(video.clone())),
+        unfinished: None,
         ..video
     };
     run::start(app, kept, &prompt, &root)?;
     Ok(store::of(session))
 }
 
-/// Stops a video being made, or takes a finished one off its answer. The
-/// finished file stays, in the Gallery, and one being made again goes back to
-/// what it was.
+/// Stops a video being made, takes a finished one off its answer, or dismisses
+/// word of one that didn't finish. The finished file stays, in the Gallery, and
+/// one being made again goes back to what it was.
 pub(crate) fn remove(session: &AgentSession, id: &str) -> Vec<AnswerVideo> {
     if let Some(run) = store::remove(session, id).and_then(|gone| gone.run) {
         if run::is_running(&run) {

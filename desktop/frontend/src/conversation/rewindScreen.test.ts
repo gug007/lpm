@@ -84,6 +84,8 @@ describe("rewindScreen", () => {
     const rows = ["❯ Fix it", "", "⏺ ok", rule, "❯\u00a0Bring the search box back", rule, "  rewind-demo · Haiku"];
     expect(agentInput(rows)).toBe("Bring the search box back");
     expect(agentInput(["❯ Fix it", rule, "❯\u00a0", rule])).toBeNull();
+    expect(agentInput(["❯ Fix it", rule, "!  echo cart ready", rule])).toBe("echo cart ready");
+    expect(agentInput(["❯ Fix it", rule, "! ", rule])).toBeNull();
     expect(showsRewind(rows)).toBe(false);
   });
 

@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
+import cx.lpm.mobile.core.model.ConversationKept
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.ConversationTodo
@@ -26,6 +27,11 @@ class ConversationFrameTest {
         assertFrame(
             """{"t":"conversationUnwatch","id":"p-1"}""",
             Wire.conversationUnwatch("p-1")
+        )
+        val kept = ConversationKept("a", "c", listOf("va", "vb"))
+        assertFrame(
+            """{"t":"conversationKept","id":"p-1","from":"a","before":"c","marks":["va","vb"]}""",
+            Wire.conversationKept("p-1", kept)
         )
         assertFrame(
             """{"t":"conversationPage","id":"p-1","project":"api","before":"e-9","reqId":"r"}""",

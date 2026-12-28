@@ -27,7 +27,7 @@ beforeEach(() => {
   mocks.setChoice.mockImplementation((names: string[]) => Promise.resolve(names));
   mocks.ok.mockResolvedValue(true);
   mocks.tabAccount.mockImplementation((id: string) => Promise.resolve(ACCOUNTS[id] ?? ""));
-  useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"] } } });
+  useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"], waiting: [] } } });
   useTabAccountQuestion.setState({ question: null });
 });
 
@@ -54,14 +54,14 @@ describe("pickClaudeAccount", () => {
   });
 
   it("pins straight away when every Claude tab already runs on the account", async () => {
-    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t3"], selected: null, working: [] } } });
+    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t3"], selected: null, working: [], waiting: [] } } });
     await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
     expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "side" });
     expect(useTabAccountQuestion.getState().question).toBeNull();
   });
 
   it("reads the main login as its own account", async () => {
-    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2"], selected: "t1", working: [] } } });
+    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t1", "t2"], selected: "t1", working: [], waiting: [] } } });
     await pickClaudeAccount(["lpm"], { kind: "pin", id: "" });
     expect(mocks.setChoice).toHaveBeenCalledWith(["lpm"], { kind: "pin", id: "" });
   });
@@ -89,7 +89,7 @@ describe("pickClaudeAccount", () => {
 
   it("counts a tab whose account can't be read as on another one", async () => {
     mocks.tabAccount.mockRejectedValue(new Error("gone"));
-    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t3"], selected: "t3", working: [] } } });
+    useProjectClaudeTabs.setState({ byProject: { lpm: { ids: ["t3"], selected: "t3", working: [], waiting: [] } } });
     await pickClaudeAccount(["lpm"], { kind: "pin", id: "side" });
     expect(useTabAccountQuestion.getState().question?.asked[0].tabs).toEqual([{ id: "t3", from: null }]);
   });
@@ -130,9 +130,9 @@ describe("several projects", () => {
   beforeEach(() =>
     useProjectClaudeTabs.setState({
       byProject: {
-        lpm: { ids: ["t1", "t3"], selected: "t1", working: [] },
-        "lpm-2": { ids: ["t2"], selected: null, working: [] },
-        "lpm-3": { ids: ["t3"], selected: null, working: [] },
+        lpm: { ids: ["t1", "t3"], selected: "t1", working: [], waiting: [] },
+        "lpm-2": { ids: ["t2"], selected: null, working: [], waiting: [] },
+        "lpm-3": { ids: ["t3"], selected: null, working: [], waiting: [] },
       },
     }),
   );
@@ -172,7 +172,7 @@ describe("several projects", () => {
 });
 
 describe("a project and its copies", () => {
-  const tabs = (id: string) => ({ ids: [id], selected: id, working: [] });
+  const tabs = (id: string) => ({ ids: [id], selected: id, working: [], waiting: [] });
 
   beforeEach(() => {
     mocks.projects = [

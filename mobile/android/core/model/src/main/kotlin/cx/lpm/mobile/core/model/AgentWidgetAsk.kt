@@ -73,7 +73,10 @@ data class AgentWidgetAsk(
                 id = dialog.id,
                 ts = read.ts,
                 question = dialog.question,
-                details = dialog.details.filter { it.isNotEmpty() }.joinToString("\n"),
+                details = (
+                    dialog.details.filter { it.isNotEmpty() } +
+                        listOfNotNull(AgentAskDetails.leftOut(dialog.more.size + dialog.folded))
+                    ).joinToString("\n"),
                 options = plain.map { Option(Action.Pick, it.key, it.label) },
                 written = dialog.options.any { it.input || it.amends }
             )

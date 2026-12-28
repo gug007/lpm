@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import type * as monacoNs from "monaco-editor";
 import { useAIGeneration } from "../../hooks/useAIGeneration";
 import { variableSpans } from "../../lpmCommands";
+import { WRITTEN_PLUGINS } from "../markdownPlugins";
 import { MessageMarkdown } from "../MessageMarkdown";
 import { MonacoEditor } from "../MonacoEditor";
 import { syncModelText } from "../review/modelText";
@@ -142,7 +143,7 @@ export function SkillPromptEditor({
             ) : (
               <div className="absolute inset-0 overflow-y-auto px-3 py-2" aria-labelledby="lpm-command-body-label">
                 {value.trim() ? (
-                  <MessageMarkdown text={value} />
+                  <MessageMarkdown text={value} remarkPlugins={WRITTEN_PLUGINS} />
                 ) : (
                   <p className="text-[12px] text-[var(--text-muted)]">Nothing to preview yet.</p>
                 )}

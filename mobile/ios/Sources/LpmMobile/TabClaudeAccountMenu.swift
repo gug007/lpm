@@ -2,17 +2,19 @@ import SwiftUI
 
 /// "Claude Account" in a Claude tab's menu, as on the desktop: the account the
 /// tab's conversation runs as, and the Mac's other accounts to continue it on,
-/// each with its usage. A turn in progress is interrupted and carried on there.
+/// each with its usage. A turn in progress is interrupted and carried on there, and a
+/// question that waits is closed.
 struct TabClaudeAccountMenu: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
     let working: Bool
+    let waiting: Bool
 
     var body: some View {
         if model.canSwitchTabAccounts, term.canSwitchAccount,
            let accounts = model.claudeAccounts, accounts.hasAdded {
             Menu {
-                TabClaudeAccountChoices(term: term, working: working, accounts: accounts)
+                TabClaudeAccountChoices(term: term, working: working, waiting: waiting, accounts: accounts)
             } label: {
                 Label {
                     Text("Claude Account")
@@ -31,10 +33,12 @@ struct TabClaudeAccountChoices: View {
     @Environment(AppModel.self) private var model
     let term: TerminalInfo
     let working: Bool
+    var waiting = false
     let accounts: ClaudeAccounts
 
     var body: some View {
-        Section(working ? "Interrupt this turn and continue it on" : "Continue this conversation on") {
+        Section(waiting ? "Close this question and continue on"
+                : working ? "Interrupt this turn and continue it on" : "Continue this conversation on") {
             ForEach(accounts.accounts) { a in
                 let current = a.id == term.claudeAccount
                 Button { model.switchTerminalAccount(term, to: a) } label: {

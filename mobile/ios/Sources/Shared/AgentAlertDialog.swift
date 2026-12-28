@@ -115,8 +115,11 @@ struct AgentAlertDialog: Codable, Equatable {
     /// The Live Activity's one line, which falls back on the question when no
     /// line is about it.
     var subject: String {
-        (details.isEmpty && !question.isEmpty ? [question] + lines : lines).joined(separator: " · ")
+        (details.isEmpty && !question.isEmpty ? [question] : AgentAskDetails(lines).about).joined(separator: " · ")
     }
+
+    /// What goes under that line, whole.
+    var kept: String { AgentAskDetails(lines).kept.joined(separator: " · ") }
 
     private var lines: [String] {
         var lines = details

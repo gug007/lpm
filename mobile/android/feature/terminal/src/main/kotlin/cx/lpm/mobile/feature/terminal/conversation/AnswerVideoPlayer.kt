@@ -99,7 +99,7 @@ internal fun AnswerVideoPlayer(
                     .aspectRatio(video.media?.aspect ?: (16f / 9f))
                     .clip(RoundedCornerShape(14.dp))
             ) {
-                video.media?.poster?.let {
+                video.media?.posterFile?.let {
                     ConversationMediaPictureView(it, media, Modifier.fillMaxSize())
                 }
             }

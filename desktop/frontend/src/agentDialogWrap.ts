@@ -15,6 +15,12 @@ const BROKEN_SLACK = 3;
 // What a row starts with before its text: its indent, and the gutter beside it.
 const LEAD = /^\s*(?:[│╭]\s*)?/;
 
+// A command, a table's row: nothing else starts a row so.
+const OWN_LINE = /^(?:\$ \S|\|)/;
+// A row that holds one path or link and nothing more.
+const LONE_PATH = /^\S*[^\s/]\/\S+$|^[~/]\S+$/;
+const SENTENCE_END = /[:?.!…]$/;
+
 const rowText = (row: string) => row.replace(LEAD, "").trimEnd();
 const firstWord = (row: string) => rowText(row).split(/\s/, 1)[0];
 const lastWord = (row: string) => row.trimEnd().split(/\s/).pop()!;
@@ -48,4 +54,37 @@ export function carriesOn(above: string, row: string, cols: number, asked = fals
   const start = rowText(row).match(/^./u)?.[0] ?? "";
   if (!wrapped(above, row, cols) || /\p{Lu}/u.test(start)) return false;
   return !asked || rowWidth(above) >= cols - (textWidth(start) > 1 ? EDGE_SLACK : WRAP_MARGIN);
+}
+
+/** Whether `row`, under `above` ("" for none), starts a line of its own, which a long
+ *  command, path or link in a list does though it wouldn't have fit up there.
+ *  `listed` is whether the line above is one. */
+export function startsLine(above: string, row: string, cols: number, listed: boolean): boolean {
+  if (above && brokeWord(above, row, cols)) return false;
+  const text = rowText(row);
+  if (OWN_LINE.test(text)) return true;
+  if (LONE_PATH.test(text)) return !above || listed || SENTENCE_END.test(above.trimEnd());
+  return listed && LONE_PATH.test(rowText(above)) && /^\p{Lu}/u.test(text);
+}
+
+/** What the character in column `at` of `row` is drawn in, its last one without;
+ *  undefined where the screen doesn't say. */
+export type Ink = (row: string, at?: number) => string | undefined;
+
+/** What the number of the answer in `row`, at column `number`, is drawn in, which
+ *  Claude also draws what describes the answer in. Undefined where its label, at
+ *  `label`, is too, and so says nothing. */
+export function describingInk(row: string, number: number, label: number, ink?: Ink): string | undefined {
+  const drawn = ink?.(row, number);
+  return drawn === ink?.(row, label) ? undefined : drawn;
+}
+
+/** Whether `row`, under `above`, carries a label on, by what it's drawn in;
+ *  undefined where that doesn't say. A label can end in the grey of `describing`
+ *  too: "Yes, and switch to auto mode · auto mode handles these prompts". */
+export function drawnOn(above: string, row: string, describing: string | undefined, ink?: Ink): boolean | undefined {
+  const drawn = describing && ink?.(row, row.search(/\S/));
+  if (!drawn) return undefined;
+  if (drawn !== describing) return true;
+  return ink?.(above) === describing ? undefined : false;
 }

@@ -289,6 +289,14 @@ describe("conversationRows", () => {
     const yesterday = [prompt("p", -24 * 60), text("t", 1)];
     expect(kinds(yesterday, true)).toEqual(["day:p", "p", "day:t", "t"]);
   });
+
+  it("names a day again once it's over", () => {
+    const items = [prompt("p", -24 * 60), prompt("t", 1)];
+    const [, , today] = conversationRows(items, false, { now });
+    const [, , past] = conversationRows(items, false, { now: at(24 * 60) });
+    expect([today, past].map((row) => row.kind === "day" && row.label)).toEqual(["Today", "Yesterday"]);
+    expect(sameRow(today, past)).toBe(false);
+  });
 });
 
 describe("changedFiles", () => {
@@ -308,6 +316,15 @@ describe("changedFiles", () => {
     expect(changedFiles([made, tool("e", "edit", { path: "a.ts", subject: "a.ts", added: 1 })])?.[0]).toEqual({
       path: "src/New.astro", name: "New.astro", added: 8, removed: undefined, created: true, edits: ["m"],
     });
+  });
+
+  it("marks every file of a turn undone whole, and none once it's back", () => {
+    const edits = ["a.ts", "b.ts"].map((path) => tool(path, "edit", { path, subject: path, verb: "Created", added: 4 }));
+    const undone = (undoneFiles?: string[]) =>
+      changedFiles([{ id: "p", kind: "prompt", text: "Make them", undoneFiles }, ...edits])?.map((file) => file.undone);
+    expect(undone(["a.ts", "b.ts"])).toEqual([true, true]);
+    expect(undone(["b.ts"])).toEqual([undefined, true]);
+    expect(undone()).toEqual([undefined, undefined]);
   });
 });
 

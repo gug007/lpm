@@ -38,14 +38,14 @@ function Quotes({ items, children }: { items: ConversationItem[]; children: (q: 
   return <>{children(usePromptQuotes(items, [], [], folds, { current: null }, () => {}, "Claude"))}</>;
 }
 
-function show(node: React.ReactNode, items: ConversationItem[] = []) {
+function show(node: React.ReactNode, items: ConversationItem[] = [], shown = state) {
   act(() =>
     root.render(
       <Quotes items={items}>
         {(quotes) => (
           <ConversationScopeContext.Provider value={{ ...scope, ...quotes }}>
             <ConversationKeptContext.Provider value={new KeptFolds()}>
-              <ConversationStateProvider value={state}>{node}</ConversationStateProvider>
+              <ConversationStateProvider value={shown}>{node}</ConversationStateProvider>
             </ConversationKeptContext.Provider>
           </ConversationScopeContext.Provider>
         )}
@@ -111,6 +111,18 @@ describe("a sent prompt", () => {
     readDetail.mockClear();
     show(<ConversationPrompt item={asked("A long story about the shop…", { cut: true, id: "story" })} />);
     expect(readDetail).not.toHaveBeenCalled();
+  });
+
+  it("has find look again once the rest of one it unfolded is drawn", async () => {
+    const start = "A long story about the shop";
+    readDetail.mockResolvedValue({ ok: true, item: "p1", parts: [{ style: "markdown", text: `${start} and its kiwifruit` }] });
+    const seen: boolean[] = [];
+    scope.onReadIn = () => seen.push(container.textContent!.includes("kiwifruit"));
+    const finding = { ...(state as object), revealed: true } as never;
+    show(<ConversationPrompt item={asked(`${start}…`, { cut: true, id: "fruit" })} />, [], finding);
+    expect(seen).toEqual([]);
+    await act(async () => {});
+    expect(seen).toEqual([true]);
   });
 
   it("reads a leading slash command in blue", () => {

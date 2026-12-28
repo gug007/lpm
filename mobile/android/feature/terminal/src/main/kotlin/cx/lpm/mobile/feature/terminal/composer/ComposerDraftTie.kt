@@ -22,3 +22,10 @@ fun ComposerStore.tie(draft: String?) = update { s ->
     if (s.activeIndex !in s.tabs.indices) return@update s
     s.copy(tabs = s.tabs.replaced(s.activeIndex) { it.copy(draft = draft) })
 }
+
+/** The prompt on screen in other words, the draft it was opened from still its own. */
+internal fun ComposerStore.reword(words: String) {
+    val draft = current.activeTab.draft
+    setText(words)
+    tie(draft)
+}

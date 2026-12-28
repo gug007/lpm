@@ -24,7 +24,8 @@ struct ConversationAskCard: View {
     var body: some View {
         if let form = dialog.mcpForm {
             ConversationAskMcpForm(read: read, form: form, end: end)
-                .id(dialog.id)
+                // Not the dialog's name, which a field's error changes: the next field would lose the keyboard.
+                .id("\(read.ts)\u{0}\(form.server)\u{0}\(form.message)")
         } else {
             card
         }

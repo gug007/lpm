@@ -22,9 +22,6 @@ struct UndoTurnHost: ViewModifier {
                         .transition(.opacity.combined(with: .offset(y: 8)))
                         .task(id: toast.id) {
                             UIAccessibility.post(notification: .announcement, argument: toast.spoken)
-                            guard !toast.busy else { return }
-                            try? await Task.sleep(for: toast.visibleFor)
-                            if !Task.isCancelled { model.undoTurns.dismiss(toast.id) }
                         }
                 }
             }

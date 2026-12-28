@@ -2,6 +2,7 @@ import { HOUR, startOfDay } from "../sendLater/time";
 import { markFailures } from "./failures";
 import { forkPlacer, type ForkMark } from "./forkMarks";
 import { replyMetaOf, type ReplyMeta } from "./replyMeta";
+import { dayLabel } from "./rowLabels";
 import { markOver } from "./stepsOver";
 import { markSharedNames } from "./sharedNames";
 import { stopRecap, type StopRecap } from "./stopRecap";
@@ -74,7 +75,7 @@ export type ConversationRow = RowPlace & (
   | { kind: "proposal"; id: string; item: ToolItem }
   /** `open` when what it holds is drawn under it as rows of their own. */
   | { kind: "work"; id: string; work: TurnWork; open?: true }
-  | { kind: "day"; id: string; day: number }
+  | { kind: "day"; id: string; label: string }
   | { kind: "gap"; id: string; hours: number }
   /** Where this chat and a fork of it part. */
   | { kind: "fork"; id: string; mark: ForkMark }
@@ -191,12 +192,12 @@ export function conversationRows(
 function dayMarks(now: number) {
   const today = startOfDay(now);
   let lastDay: number | undefined;
-  return (item: ConversationItem): number | undefined => {
+  return (item: ConversationItem): string | undefined => {
     if (item.at === undefined) return undefined;
     const day = startOfDay(item.at);
     const starts = day !== lastDay && (lastDay !== undefined || day !== today);
     lastDay = day;
-    return starts ? day : undefined;
+    return starts ? dayLabel(day, now) : undefined;
   };
 }
 
@@ -206,7 +207,7 @@ interface Reply {
 }
 
 interface Drawing {
-  dayOf: (item: ConversationItem) => number | undefined;
+  dayOf: (item: ConversationItem) => string | undefined;
   plan?: ToolItem;
   splitAt?: string;
   reply?: Reply;
@@ -239,7 +240,7 @@ function drawn(part: ConversationItem[], { dayOf, plan, splitAt, reply, work }: 
     const day = dayOf(item);
     if (day !== undefined) {
       flush();
-      rows.push({ kind: "day", id: `day:${item.id}`, day });
+      rows.push({ kind: "day", id: `day:${item.id}`, label: day });
     }
     const sentWith = day === undefined && item.id !== splitAt ? agents : [];
     agents = [];

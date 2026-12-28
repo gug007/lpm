@@ -245,6 +245,14 @@ impl ClaudeParser {
             }
             return;
         }
+        if let Some(why) = crate::claude_turn::refusal(record) {
+            let text = match why.as_str() {
+                "" => "Blocked by a hook".to_string(),
+                why => format!("Blocked by a hook: {why}"),
+            };
+            self.notice(record, NoticeKind::Warning, &text);
+            return;
+        }
         let Some(rest) = text.strip_prefix(UNKNOWN_COMMAND) else {
             self.limit_reset(text);
             return;
@@ -635,7 +643,7 @@ impl Said {
 
 /// Agents and background tasks speak in user records too. An older CLI says
 /// nothing of where a prompt came from; the text tells those apart.
-fn from_person(record: &Value) -> bool {
+pub(crate) fn from_person(record: &Value) -> bool {
     match record.get("origin").and_then(|origin| origin.get("kind")) {
         Some(kind) => kind == "human",
         None => true,

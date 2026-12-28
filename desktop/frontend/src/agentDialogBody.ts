@@ -3,13 +3,18 @@
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
 import { ASK_TABS, FORM_TABS, wrappedTabs } from "./agentDialogForm";
-import { joinWrapped, rowWidth, WRAP_MARGIN, wrapped } from "./agentDialogWrap";
+import { joinWrapped, rowWidth, startsLine, WRAP_MARGIN, wrapped } from "./agentDialogWrap";
 
 // A panel's top edge (▔) also starts a dialog: what Claude Code asks on resuming one.
 export const SOLID_RULE = /^\s*[─━═▔]{20,}\s*$/;
 export const ANY_RULE = /^\s*[─━═╌┄┈┅╍-]{8,}\s*$/;
+// The rule a named session's name is drawn in, under the dialog's hint.
+export const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
 export const TRANSCRIPT_LINE = /^\s*[•⏺✔✓✗✻✶▸]\s/;
 export const TYPED = /^(?:type something\.?|chat about this)$/i;
+export const CANCEL_HINT = /\besc to cancel\b/i;
+// The top of a panel, whose hint is out of sight in one taller than the screen.
+export const PANEL_EDGE = /^\s*▔{20,}\s*$/;
 export const KEY_HINT = /\s\((?:[a-z]|esc|shift\+tab|tab)\)$/i;
 const REFUSAL = /^(?:no|deny)\b/i;
 // Claude draws a question longer than one row beside a │ gutter, with a lone │
@@ -30,6 +35,7 @@ const MAX_BODY_LINES = 24;
 const MAX_DETAILS = 3;
 
 export const isBlank = (line: string) => line.trim() === "";
+const withoutHints = (row: string) => row.replace(REPORT_HINT, "").replace(COUNT_HINT, "");
 const saysNothing = (row: string) => isBlank(row.replace(GUTTER, ""));
 
 /** The row over the dialog whose options start at `first`: the full-width rule
@@ -71,6 +77,8 @@ export function readBody(lines: string[], first: number, folded = false): string
  *  it wrapped joined back. A card that shows the call itself in place of the
  *  details shows these with it. None without such a rule. */
 export function readRemarks(lines: string[], first: number, cols: number): string[] {
+  const titled = splitAskedInTitle(readBody(lines, first), cols);
+  if (titled) return titled.about;
   const rows: string[] = [];
   let ruled = false;
   const over = rowOver(lines, first, false);
@@ -118,16 +126,32 @@ function joinRows(rows: string[], cols: number): string[] {
 function joinLines(rows: string[], cols: number): string {
   const lines: string[] = [];
   let above = "";
+  let listed = false;
   for (const row of rows) {
     const text = row.replace(GUTTER, "");
-    if (above && text.trim() && !LISTED.test(text.trim()) && wrapped(above, row, cols)) {
+    const starts = startsLine(above, row, cols, listed);
+    if (above && text.trim() && !starts && !LISTED.test(text.trim()) && wrapped(above, row, cols)) {
       lines.push(joinWrapped(lines.pop()!, above, row, cols));
-    } else if (text.trim()) {
-      lines.push(GUTTER.test(row) ? text.trimEnd() : text.trim());
+      above = row;
+      continue;
     }
+    if (text.trim()) lines.push(GUTTER.test(row) ? text.trimEnd() : text.trim());
     above = text.trim() ? row : "";
+    listed = starts;
   }
   return lines.join("\n").trim();
+}
+
+/** The question, and what it is about, of a dialog that asks in its title over what
+ *  it asks about, beside a gutter: someone else's artifact, a worktree to remove. */
+function splitAskedInTitle(body: string[], cols: number): { question: string; about: string[] } | null {
+  const first = body.findIndex(Boolean);
+  let end = first;
+  while (body[end + 1] && !GUTTER.test(body[end + 1])) end++;
+  const title = body.slice(Math.max(first, 0), end + 1).map(withoutHints);
+  if (!title[title.length - 1]?.endsWith("?") || GUTTER.test(title[0])) return null;
+  if (!GUTTER.test(body.findLast(Boolean)!)) return null;
+  return { question: joinRows(title, cols).join(" "), about: joinRows(body.slice(end + 1), cols) };
 }
 
 /** Where the question sits in the body. Claude asks last, under the lines about
@@ -174,18 +198,24 @@ function joinPurpose(rows: string[], cols: number): string[] {
   return [...rows.slice(0, title + 1), purpose, ...rows.slice(end + 1)];
 }
 
+const withDetails = (question: string, about: string[]): Pick<AgentDialog, "question" | "details" | "more"> => {
+  const more = about.slice(MAX_DETAILS);
+  return { question, details: about.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
+};
+
 export function splitBody(body: string[], cols: number): Pick<AgentDialog, "question" | "details" | "more"> {
+  const titled = splitAskedInTitle(body, cols);
+  if (titled) return withDetails(titled.question, titled.about);
   const span = questionRows(body, cols);
   const inQuestion = (i: number) => !!span && i >= span[0] && i <= span[1];
   const question = span ? joinLines(body.slice(span[0], span[1] + 1), cols) : "";
   const about = joinPurpose(
-    body.map((row, i) => (inQuestion(i) ? "" : row.replace(REPORT_HINT, "").replace(COUNT_HINT, "").replace(GUTTER, "").trimEnd())),
+    body.map((row, i) => (inQuestion(i) ? "" : withoutHints(row).replace(GUTTER, "").trimEnd())),
     cols,
   )
     .filter(Boolean)
     .map((row) => row.trim());
-  const more = about.slice(MAX_DETAILS);
-  return { question, details: about.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
+  return withDetails(question, about);
 }
 
 /** Which of several prompts waiting this is, as its top row says: "1 of 3". */
@@ -212,8 +242,7 @@ export function splitTitled(body: string[], cols: number): Pick<AgentDialog, "qu
   const top = rows.findIndex((row) => !saysNothing(row));
   if (top < 0) return { question: "", details: [] };
   const details = joinRows(rows.slice(top + 1), cols);
-  const more = details.slice(MAX_DETAILS);
-  return { question: rows[top].replace(GUTTER, "").trim(), details: details.slice(0, MAX_DETAILS), ...(more.length > 0 && { more }) };
+  return withDetails(rows[top].replace(GUTTER, "").trim(), details);
 }
 
 /** Whether picking `option` says no to what the agent asked: the agent then

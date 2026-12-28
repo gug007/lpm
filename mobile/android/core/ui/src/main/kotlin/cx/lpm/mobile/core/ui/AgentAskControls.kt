@@ -39,7 +39,7 @@ import cx.lpm.mobile.core.model.AgentFormAction
 private val CapShape = RoundedCornerShape(6.dp)
 
 /**
- * What the terminal's keys do to a question form, as buttons: the previous and next
+ * What the terminal's keys do to a question, as buttons: a form's previous and next
  * question, the preview of the answer above or below, the note, and cancel (the
  * desktop's ConversationAskKeys, for a phone without them).
  */
@@ -101,7 +101,13 @@ internal fun AgentAskControls(
         Labeled(
             DesignR.drawable.ic_close,
             stringResource(R.string.ui_cancel),
-            stringResource(R.string.ui_agent_ask_cancel_questions),
+            stringResource(
+                if (dialog.tabs == null) {
+                    R.string.ui_agent_ask_cancel_question
+                } else {
+                    R.string.ui_agent_ask_cancel_questions
+                }
+            ),
             enabled,
             onClick = { onAct(AgentFormAction.Cancel) }
         )

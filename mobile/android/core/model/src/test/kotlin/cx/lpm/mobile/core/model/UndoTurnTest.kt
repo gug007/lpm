@@ -82,6 +82,19 @@ class UndoTurnTest {
             ),
             plan("{}")
         )
+        assertEquals(
+            UndoPlan(
+                3,
+                list = listOf(UndoFile("b.ts", from = "a.ts")),
+                uncovered = listOf(".env"),
+                covered = false,
+                since = true
+            ),
+            plan(
+                """{"files":3,"applies":true,"since":true,"uncovered":[".env"],""" +
+                    """"list":[{"path":"b.ts","from":"a.ts"}]}"""
+            )
+        )
         val turn = TurnCheckpoint.parse(
             Json.parseToJsonElement("""{"id":"cp","at":5}""").jsonObject
         )
@@ -91,7 +104,10 @@ class UndoTurnTest {
     @Test
     fun `a finished turn's reply carries its undo`() {
         val rows = rows(listOf(prompt("p", checkpoint = "cp-p"), edit("a"), text("t")))
-        assertEquals(TurnUndo("cp-p", "p"), (rows.last() as ConversationRow.Reply).meta?.undo)
+        assertEquals(
+            TurnUndo("cp-p", "p", listOf("a.ts")),
+            (rows.last() as ConversationRow.Reply).meta?.undo
+        )
         val none = rows(listOf(prompt("p"), edit("a"), text("t")))
         assertNull((none.last() as ConversationRow.Reply).meta?.undo)
     }
@@ -100,7 +116,7 @@ class UndoTurnTest {
     fun `a turn with no reply ends with its undo, even with nothing else to say`() {
         val rows = rows(listOf(prompt("p", checkpoint = "cp-p"), edit("a")))
         val end = (rows.last() as ConversationRow.TurnEnd).end
-        assertEquals(TurnUndo("cp-p", "p"), end.undo)
+        assertEquals(TurnUndo("cp-p", "p", listOf("a.ts")), end.undo)
         assertNull(end.changes)
         assertTrue(rows(listOf(prompt("p"), edit("a"))).none { it is ConversationRow.TurnEnd })
     }

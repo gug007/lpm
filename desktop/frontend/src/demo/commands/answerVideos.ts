@@ -16,7 +16,7 @@ export const PARTS = 3;
 // The first step with something to see.
 export const SCENES = 2;
 const kept = new Map<string, AnswerVideo[]>();
-// The finished video each one made again came from, back if that one is stopped.
+// The finished video each new one took the place of, back if that one is stopped.
 const before = new Map<string, AnswerVideo>();
 const NONE: AnswerVideo[] = [];
 let next = 0;
@@ -112,6 +112,8 @@ export const answerVideoCommands: CommandMap = {
       step: 0,
       startedAt: Date.now(),
     };
+    const was = demoVideos(sessionId).find((v) => v.item === item && v.stage === "ready");
+    if (was) before.set(video.id, was);
     kept.set(sessionId, [...demoVideos(sessionId).filter((v) => v.item !== item), video]);
     listDemoVideo(video, str(args.projectName), terminalOfSession(sessionId));
     advance(str(args.projectName), sessionId, video.id);

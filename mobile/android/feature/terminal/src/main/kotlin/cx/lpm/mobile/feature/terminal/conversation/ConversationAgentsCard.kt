@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
+import cx.lpm.mobile.core.model.agentState
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.terminal.R
 
@@ -73,7 +74,7 @@ internal fun ConversationAgentsCard(
 @Composable
 private fun agentsStatus(agents: List<ConversationRow.Agent>, live: Boolean): String {
     val tones = agents.map {
-        MarkTone.of(it.tool.state, running = ConversationAgentsTray.working(it.tool, live))
+        MarkTone.of(it.tool.agentState, running = ConversationAgentsTray.working(it.tool, live))
     }
     val status = listOf(MarkTone.Running, MarkTone.Failed, MarkTone.Stopped).mapNotNull { tone ->
         val n = tones.count { it == tone }

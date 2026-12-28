@@ -63,6 +63,9 @@ class LpmClient internal constructor(
 
     internal val pendingSends = PendingSends { onSendQueueFull?.invoke() }
 
+    /** The latest answer given in each terminal, by its request. */
+    internal val latestAnswers = HashMap<String, String>()
+
     // `wantConnected` is true between connect() and disconnect() and gates every
     // retry, so an intentional teardown never resurrects the socket.
     internal var wantConnected = false
@@ -336,6 +339,8 @@ class LpmClient internal constructor(
     fun showChat(id: String, chat: Boolean) = streams.showChat(id, chat)
 
     fun showsChat(id: String): Boolean = streams.showsChat(id)
+
+    fun leave(id: String) = streams.leave(id)
 
     fun watchGit(project: String) {
         watchedProjects += project

@@ -49,7 +49,11 @@ class UndoTurnViewModel @AssistedInject constructor(
 
     /** A finished turn's undo tapped; [held] while the agent works, which says to wait. */
     fun undo(undo: TurnUndo, held: Boolean) {
-        if (held) store?.hold(target.terminal) else start(undo.checkpoint, undo.prompt)
+        if (held) {
+            store?.hold(target.terminal)
+        } else {
+            start(undo.checkpoint, undo.prompt, paths = undo.paths)
+        }
     }
 
     /** The same for what it did to [file] alone. */
@@ -57,9 +61,17 @@ class UndoTurnViewModel @AssistedInject constructor(
         if (held) store?.hold(target.terminal) else start(undo.checkpoint, undo.prompt, file)
     }
 
-    /** Asks what undoing the turn from [checkpoint] would do, or its [file], then the reader. */
-    fun start(checkpoint: String, prompt: String? = null, file: UndoTarget.File? = null) {
-        store?.start(UndoTarget(target.project, target.terminal, checkpoint, prompt, file))
+    /**
+     * Asks what undoing the turn from [checkpoint] would do, or its [file], then the reader;
+     * [paths], the files its edits name.
+     */
+    fun start(
+        checkpoint: String,
+        prompt: String? = null,
+        file: UndoTarget.File? = null,
+        paths: List<String> = emptyList()
+    ) {
+        store?.start(UndoTarget(target.project, target.terminal, checkpoint, prompt, file, paths))
     }
 
     fun answer(ask: UndoTurnAsk, go: Boolean) {
@@ -81,7 +93,14 @@ class UndoTurnViewModel @AssistedInject constructor(
         store?.promptUnread(target.terminal)
     }
 
-    /** A rewind's plan, its checkpoint kept only when lpm can put back every file it names. */
+    fun commandUnread() {
+        store?.commandUnread(target.terminal)
+    }
+
+    /**
+     * A rewind's plan with what lpm puts back, its checkpoint kept only when that's every file
+     * it names.
+     */
     suspend fun withLpmFiles(plan: ConversationRewind.Plan): ConversationRewind.Plan =
         store?.withLpmFiles(plan) ?: plan.copy(checkpoint = null)
 

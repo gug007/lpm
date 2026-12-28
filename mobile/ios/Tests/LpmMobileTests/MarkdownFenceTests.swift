@@ -14,6 +14,12 @@ final class MarkdownFenceTests: XCTestCase {
         XCTAssertEqual(texts("~~~py\n\"\"\"\n```\n\"\"\"\n~~~"), ["\"\"\"\n```\n\"\"\""])
     }
 
+    func testAFenceInAListLosesTheListsSpaces() {
+        XCTAssertEqual(texts("1. Create it:\n\n   ```python\n   def a():\n       return 1\n\n   print(a())\n   ```\n2. Run it."),
+                       ["Create it:", "def a():\n    return 1\n\nprint(a())", "Run it."])
+        XCTAssertEqual(texts("  ```\n one\n    two\nthree\n  ```"), ["one\n  two\nthree"])
+    }
+
     func testCodeInBackticksThatOpensALineIsNoFence() {
         XCTAssertEqual(texts("```npm ci``` installs it.\n\nThen run."), ["```npm ci``` installs it.", "Then run."])
     }

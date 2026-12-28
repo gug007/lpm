@@ -93,6 +93,8 @@ struct AgentDialog: Equatable {
     var note: String? = nil
     /// How many rows of its start the terminal has no room to draw; 0 for none.
     var folded = 0
+    /// How many of its answers the terminal has no room to draw; 0 for none.
+    var unlisted = 0
     /// Asked beside the agent's message box, which still takes messages: Claude's
     /// sandbox, whether to let a command reach a site or a folder.
     var aside = false
@@ -138,7 +140,8 @@ extension AgentDialog {
         let options = (o["options"] as? [[String: Any]] ?? []).compactMap(AgentDialogOption.init)
         let mcpForm = McpForm(o["mcpForm"] as? [String: Any])
         let submit = (o["submit"] as? [String: Any]).flatMap(AgentDialogOption.init)
-        guard options.count >= 2 || submit != nil || mcpForm != nil else { return nil }
+        let unlisted = o["unlisted"] as? Int ?? 0
+        guard options.count + unlisted >= 2 || submit != nil || mcpForm != nil else { return nil }
         self.id = id
         self.mcpForm = mcpForm
         more = o["more"] as? [String] ?? []
@@ -152,6 +155,7 @@ extension AgentDialog {
         preview = o["preview"] as? [String]
         note = o["note"] as? String
         folded = o["folded"] as? Int ?? 0
+        self.unlisted = unlisted
         aside = o["aside"] as? Bool ?? false
         place = (o["place"] as? String).flatMap { $0.isEmpty ? nil : $0 }
     }

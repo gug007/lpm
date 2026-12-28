@@ -3,13 +3,16 @@ import SwiftUI
 /// A card's top line: what it holds, after `icon`. With `open` it's the button that
 /// shuts the card down to this line and opens it again.
 struct ConversationCardHeading<Header: View>: View {
+    @Environment(\.readerToggles) private var readerToggles
     let icon: String
     var open: Binding<Bool>? = nil
     @ViewBuilder let header: () -> Header
 
     var body: some View {
         if let open {
-            Button { open.wrappedValue.toggle() } label: {
+            Button {
+                readerToggles.flip(open)
+            } label: {
                 line(expanded: open.wrappedValue).contentShape(Rectangle())
             }
             .buttonStyle(.plain)

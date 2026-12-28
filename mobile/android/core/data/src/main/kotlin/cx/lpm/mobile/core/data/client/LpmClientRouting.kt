@@ -377,7 +377,7 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
                 onAnswerAgent?.invoke(frame.reqId, frame.error)
             }
 
-        is Inbound.RewindAgent -> onRewindAgent?.invoke(frame.reqId, frame.error, frame.undo)
+        is Inbound.RewindAgent -> onRewindAgent?.invoke(frame)
 
         is StartCheckReply -> onStartCheck?.invoke(frame)
 

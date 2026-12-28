@@ -51,8 +51,11 @@ internal fun ConversationNewDivider(modifier: Modifier = Modifier) {
 
 /** Where a day starts: "Today", "Yesterday", or the date. */
 @Composable
-internal fun ConversationDayDivider(day: LocalDate, modifier: Modifier = Modifier) {
-    val today = LocalDate.now()
+internal fun ConversationDayDivider(
+    day: LocalDate,
+    modifier: Modifier = Modifier,
+    today: LocalDate = rememberToday()
+) {
     val locale = LocalConfiguration.current.locales[0]
     val label = when (day) {
         today -> stringResource(R.string.conversation_today)

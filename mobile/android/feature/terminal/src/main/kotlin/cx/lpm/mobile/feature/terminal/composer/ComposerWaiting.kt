@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.composer
 import cx.lpm.mobile.core.data.link.QueuedAction
 import cx.lpm.mobile.core.data.outbox.KeptPromptsStore
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.KeptPrompt
 import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
@@ -42,8 +43,9 @@ data class WaitingPrompt(
 /**
  * Sends the terminal's waiting prompts, oldest first, once the Mac sends its screen
  * again, after a moment for the page to apply it (which turns on the running
- * program's bracketed paste) before the paste lands. [onSent] does what a send from
- * the field does: history, the slash menu's Most used, the prompt to recall.
+ * program's bracketed paste) before the paste lands. One whose agent [asks] something by
+ * then goes back in the field, as it would be taken for the answer. [onSent] does what a
+ * send from the field does: history, the slash menu's Most used, the prompt to recall.
  */
 internal class ComposerWaiting(
     private val store: ComposerStore?,
@@ -52,6 +54,10 @@ internal class ComposerWaiting(
     private val target: ComposerTarget,
     private val scope: CoroutineScope,
     private val linkReady: () -> Boolean,
+    /** What the agents do is the Mac's word on it now, not the one kept from before. */
+    private val listed: () -> Boolean,
+    private val asks: () -> Boolean,
+    private val onAsked: () -> Unit,
     private val onSent: (text: String, draft: String?) -> Unit
 ) {
     private val termId = target.termId
@@ -96,16 +102,19 @@ internal class ComposerWaiting(
         return true
     }
 
-    /** Take a prompt back into the field, after anything typed there since. */
-    fun edit(id: String) {
-        val store = store ?: return
-        val prompt = store.current.waiting.firstOrNull { it.id == id } ?: return
-        if (prompt.kept && kept?.take(id) != true) return
+    /**
+     * Take a prompt back into the field, after anything typed there since; [asWritten], without
+     * what asks Claude to pass it on.
+     */
+    fun edit(id: String, asWritten: Boolean = false): Boolean {
+        val store = store ?: return false
+        val prompt = store.current.waiting.firstOrNull { it.id == id } ?: return false
+        if (prompt.kept && kept?.take(id) != true) return false
         drop(store, id)
-        if (store.current.text.isNotBlank()) store.newTab()
-        store.setText(prompt.text)
+        store.takeBack(if (asWritten) ConversationAgentsTray.typed(prompt.text) else prompt.text)
         store.nameTodo(prompt.todo)
         store.tie(prompt.draft)
+        return true
     }
 
     fun retry(id: String) {
@@ -130,7 +139,13 @@ internal class ComposerWaiting(
             val prompt = store.current.waiting.firstOrNull {
                 !it.expired && !(it.kept && kept?.leavesToOutbox(it.id, termId, project) != false)
             } ?: return
-            if (terminals?.submit(termId, prompt.text, todo = prompt.todo) != true) {
+            val known = listed()
+            if (known && asks()) {
+                if (!edit(prompt.id, asWritten = true)) return
+                onAsked()
+                continue
+            }
+            if (!known || terminals?.submit(termId, prompt.text, todo = prompt.todo) != true) {
                 if (linkReady()) {
                     scope.launch {
                         delay(RETRY_MS)

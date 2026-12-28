@@ -45,7 +45,7 @@ class ConversationVideosViewModel @AssistedInject constructor(
     fun remake(video: AnswerVideo, quality: VideoQuality) =
         change { remakeVideo(target.terminal, target.project, video.id, quality) }
 
-    fun remove(video: AnswerVideo) = change { removeVideo(target.terminal, video.id) }
+    fun remove(video: String) = change { removeVideo(target.terminal, video) }
 
     fun refuse(why: String) {
         session?.alerts?.showError(why)

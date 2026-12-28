@@ -2,22 +2,29 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ConversationFrame } from "./types";
+import type { KeptEntries } from "./keptEntries";
+import type { ConversationFrame, ConversationItem, ConversationPage } from "./types";
 import { useConversationFeed, type ConversationFeed } from "./useConversationFeed";
 
 const polls = vi.hoisted(() => ({
   answer: [] as ((frame: ConversationFrame | null) => void)[],
-  poll: vi.fn((_watch: string) => new Promise<ConversationFrame | null>((resolve) => polls.answer.push(resolve))),
+  poll: vi.fn(
+    (_watch: string, ..._of: [string, string, string, string?, string?, KeptEntries?]) =>
+      new Promise<ConversationFrame | null>((resolve) => polls.answer.push(resolve)),
+  ),
+  page: vi.fn(async (): Promise<ConversationPage> => ({ ok: true, items: [], more: false })),
   close: vi.fn(async (_watch: string, _project: string) => {}),
 }));
 
 vi.mock("../../bridge/commands", () => ({
   AgentConversationPoll: polls.poll,
   AgentConversationClose: polls.close,
-  AgentConversationPage: async () => ({ ok: true, items: [], more: false }),
+  AgentConversationPage: polls.page,
 }));
 
 const session = { provider: "claude" as const, sessionId: "s" };
+const text = (id: string, v?: string): ConversationItem => ({ id, kind: "text", text: id, ...(v && { v }) });
+const lastKept = () => polls.poll.mock.lastCall![6];
 let feed: ConversationFeed;
 let root: Root;
 
@@ -106,6 +113,48 @@ describe("useConversationFeed", () => {
       expect(polls.answer).toHaveLength(0);
       await act(async () => root.render(<Probe live={false} once={false} />));
       expect(polls.answer).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("says what it scrolled back to with the next read, once", async () => {
+    vi.useFakeTimers();
+    try {
+      act(() => root.unmount());
+      polls.answer = [];
+      root = createRoot(document.createElement("div"));
+      await act(async () => root.render(<Probe live />));
+      await answer({ ok: true, reset: true, items: [text("c", "vc")], more: true });
+      polls.page.mockResolvedValueOnce({ ok: true, items: [text("a", "va"), text("b", "vb")], more: false });
+      await act(async () => feed.loadEarlier());
+      await act(async () => vi.advanceTimersByTime(500));
+      expect(lastKept()).toEqual({ from: "a", before: "c", marks: ["va", "vb"] });
+      await answer({ ok: true, reset: false, items: [{ ...text("a", "va2"), text: "changed" } as ConversationItem] });
+      expect(feed.list.items.map((item) => "text" in item && item.text)).toEqual(["changed", "b", "c"]);
+      await act(async () => vi.advanceTimersByTime(500));
+      expect(lastKept()).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("asks at once about what it kept from before a list sent again", async () => {
+    act(() => root.unmount());
+    polls.answer = [];
+    vi.useFakeTimers();
+    try {
+      root = createRoot(document.createElement("div"));
+      await act(async () => root.render(<Probe live={false} once />));
+      await answer({ ok: true, reset: true, items: [text("a", "va"), text("b", "vb")] });
+      await act(async () => root.render(<Probe live once={false} />));
+      // The host let the watch go meanwhile, and starts it over with the newest.
+      await answer({ ok: true, reset: true, items: [text("b", "vb"), text("c", "vc")] });
+      expect(feed.list.items.map((item) => item.id)).toEqual(["a", "b", "c"]);
+      expect(polls.answer).toHaveLength(1);
+      expect(lastKept()).toEqual({ from: "a", before: "b", marks: ["va"] });
+      await answer(null);
+      expect(polls.answer).toHaveLength(0);
     } finally {
       vi.useRealTimers();
     }

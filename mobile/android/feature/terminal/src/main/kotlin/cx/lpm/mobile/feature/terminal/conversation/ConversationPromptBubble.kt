@@ -43,8 +43,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.OpenedIsHere
 import cx.lpm.mobile.core.designsystem.component.TouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableTarget
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.VideoRequest
 import cx.lpm.mobile.feature.terminal.R
@@ -75,6 +77,7 @@ internal fun ConversationPromptBubble(
     if (unread && (expanded || cut.closed != null)) {
         LaunchedEffect(expanded) { cut.read(!expanded) }
     }
+    OpenedIsHere(expanded && !unread)
     val written = cut?.whole ?: cut?.closed ?: text
     // One that asks for a video says so in a line of its own, not by the command that does.
     val video = remember(written) { VideoRequest.read(written) }
@@ -142,9 +145,13 @@ private fun ShowLines(hidden: Int?, expanded: Boolean, onToggle: () -> Unit) {
     val target = remember { TouchTarget() }
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
+    val toggle = rememberReaderToggle(foot = true)
     Row(
-        Modifier
-            .clickableTarget(target, interaction, enabled = true, Role.Button, onClick = onToggle)
+        toggle.place
+            .clickableTarget(target, interaction, enabled = true, Role.Button, onClick = {
+                toggle(opens = !expanded)
+                onToggle()
+            })
             .alpha(if (pressed) 0.3f else 1f),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
         verticalAlignment = Alignment.CenterVertically

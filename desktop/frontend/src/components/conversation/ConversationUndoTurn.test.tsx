@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
+import type { TurnUndo } from "../../undoTurn/undoTurn";
 import { ConversationUndoTurn } from "./ConversationUndoTurn";
 import {
   ConversationScopeContext,
@@ -30,13 +31,13 @@ let container: HTMLDivElement;
 let root: Root;
 let scope: ConversationScope;
 
-function draw(live: boolean, terminalId: string | null = "term") {
+function draw(live: boolean, terminalId: string | null = "term", turn: TurnUndo = undo) {
   const state = createStore<ConversationState>(() => ({ live, revealed: false, stopped: new Map() }));
   act(() =>
     root.render(
       <ConversationScopeContext.Provider value={{ ...scope, terminalId: terminalId ?? undefined }}>
         <ConversationStateContext.Provider value={state}>
-          <ConversationUndoTurn undo={undo} />
+          <ConversationUndoTurn undo={turn} />
         </ConversationStateContext.Provider>
       </ConversationScopeContext.Provider>,
     ),
@@ -99,6 +100,15 @@ describe("ConversationUndoTurn", () => {
     expect(commands.AgentCheckpointRestore).toHaveBeenLastCalledWith("app", "term", "safe1", true);
     options.actions[1].onClick();
     expect(scope.edit).toHaveBeenCalledWith("I undid the changes from the turn starting “Fix the header”.");
+  });
+
+  it("asks about the files the turn edited, and says which one stays", async () => {
+    commands.AgentCheckpointPlan.mockResolvedValue({ ...plan, covered: false, uncovered: [".env"] });
+    draw(false, "term", { ...undo, paths: ["/app/.env", "/app/a.ts"] });
+    act(() => button("Undo this turn")!.click());
+    await flush();
+    expect(commands.AgentCheckpointPlan).toHaveBeenCalledWith("app", "term", "c1", ["/app/.env", "/app/a.ts"]);
+    expect(document.body.textContent).toContain("lpm has no copy of .env, so it stays as it is.");
   });
 
   it("rewinds every file when the turn's changes won't come off alone", async () => {

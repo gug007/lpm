@@ -39,9 +39,7 @@ enum MarkdownFollowUps {
 
     /// An item's words on one line, its code spans still in backticks.
     static func plain(_ text: String) -> String {
-        let options = AttributedString.MarkdownParsingOptions(
-            interpretedSyntax: .inlineOnlyPreservingWhitespace, failurePolicy: .returnPartiallyParsedIfPossible)
-        let parsed = (try? AttributedString(markdown: text, options: options)) ?? AttributedString(text)
+        let parsed = MarkdownInline.parse(text)
         let words = parsed.runs.map { run in
             let said = String(parsed[run.range].characters)
             return run.inlinePresentationIntent?.contains(.code) == true ? "`\(said)`" : said

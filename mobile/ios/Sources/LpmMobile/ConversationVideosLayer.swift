@@ -36,7 +36,7 @@ struct ConversationVideosLayer: ViewModifier {
             .sheet(item: $videos.watching) { video in
                 AnswerVideoPlayer(project: source.project, video: video, onCompose: onCompose,
                                   onAgain: { start(video.item, video.depth, video.quality) },
-                                  onRemake: { remake(video, $0) }, onRemove: { remove(video) })
+                                  onRemake: { remake(video, $0) }, onRemove: { remove(video.id) })
                     .environment(model)
             }
     }
@@ -49,8 +49,8 @@ struct ConversationVideosLayer: ViewModifier {
         change { await model.conversations.remakeVideo(source, video: video.id, quality: quality) }
     }
 
-    private func remove(_ video: AnswerVideo) {
-        change { await model.conversations.removeVideo(source, video: video.id) }
+    private func remove(_ video: String) {
+        change { await model.conversations.removeVideo(source, video: video) }
     }
 
     private func change(_ run: @escaping () async -> String?) {

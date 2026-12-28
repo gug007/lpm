@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationProposal
 import cx.lpm.mobile.core.model.ConversationRow
@@ -63,6 +64,7 @@ internal fun ConversationProposalCard(
     val held = remember(row.plan) { ConversationProposal.held(row.plan) }
     var shown by rememberSaveable(row.id) { mutableStateOf(false) }
     val clipped = held && !shown
+    val toggle = rememberReaderToggle(foot = true)
     Column(
         modifier
             .fillMaxWidth()
@@ -119,7 +121,8 @@ internal fun ConversationProposalCard(
                 text = stringResource(
                     if (shown) R.string.conversation_show_less else R.string.conversation_show_all
                 ),
-                onClick = { shown = !shown },
+                onClick = { toggle.flip(shown) { shown = it } },
+                modifier = toggle.place,
                 textStyle = style.copy(fontWeight = FontWeight.SemiBold)
             )
         }

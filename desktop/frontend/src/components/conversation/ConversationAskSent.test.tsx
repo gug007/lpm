@@ -113,7 +113,7 @@ describe("a form's last step", () => {
   it("hands an own answer back when it's cancelled", async () => {
     show(review);
     await press("Cancel");
-    expect(handBackOwnAnswer).toHaveBeenCalledWith("t");
+    expect(handBackOwnAnswer).toHaveBeenCalledWith("t", review);
     expect(forgetOwnAnswers).not.toHaveBeenCalled();
   });
 

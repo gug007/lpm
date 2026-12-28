@@ -36,7 +36,7 @@ vi.mock("../../terminals", () => ({
 import { BrowserOpenURL } from "../../../bridge/runtime";
 import { forkedSessionOf } from "../../forkSession";
 import { toast } from "../../notifications/toast";
-import { collectTerminals, makePaneLeaf, makeTerminal, type PaneLeaf } from "../../paneTree";
+import { collectTerminals, makePaneLeaf, makeTerminal, terminalDisplayLabel, type PaneLeaf } from "../../paneTree";
 import { tabAgent } from "../../tabAgent";
 import { loadComposerDraft } from "../../store/composerDrafts";
 import { sendTerminalInput } from "../../terminal-io";
@@ -213,6 +213,36 @@ describe("useTabCreation", () => {
     await act(() => tabs.createTerminal());
 
     expect(tabStrip().map(([id]) => id)).toEqual(["pty-1", "pty-2", "pty-3", "pty-9", "pty-4"]);
+  });
+
+  it("tells a paired computer what to call the tab a fork or a reopened chat opens there", async () => {
+    const look = { emoji: "✻", color: "claude", actionName: "claude" };
+    act(() =>
+      core.applyTree(
+        makePaneLeaf("p1", [
+          makeTerminal("pty-1", "Claude 2", { ...look, resumeCmd: "claude --resume src" }),
+          makeTerminal("pty-9", "Terminal 1", { resumeCmd: "claude --resume other" }),
+        ]),
+        "p1",
+      ),
+    );
+    bridge.CopyClaudeSessionForFork.mockResolvedValue(undefined);
+    bridge.StartTerminalForRestore.mockReset().mockResolvedValueOnce("pty-2").mockResolvedValueOnce("pty-4");
+    bridge.StartTerminal.mockReset().mockResolvedValueOnce("pty-3").mockResolvedValueOnce("pty-5").mockResolvedValueOnce("pty-6");
+
+    await act(() => tabs.forkTerminal("p1", "pty-1"));
+    expect(bridge.StartTerminalForRestore.mock.lastCall?.[4]).toEqual({ ...look, label: "Claude 2 · fork" });
+    await act(() => tabs.forkTerminal("p1", "pty-9"));
+    expect(bridge.StartTerminal.mock.lastCall?.[3]).toMatchObject({ label: "Terminal 1 · fork" });
+
+    const closed = { label: "Checkout work", resumeCmd: "claude --resume old", closedAt: 1 };
+    await act(() => tabs.resumeFromHistory({ ...closed, actionName: "claude" }));
+    expect(bridge.StartTerminalForRestore.mock.lastCall?.[4]).toEqual({ label: "Checkout work", actionName: "claude" });
+    await act(() => tabs.resumeFromHistory({ ...closed, sessionTitleSource: "manual" }));
+    expect(bridge.StartTerminal.mock.lastCall?.[3]).toMatchObject({ label: "Checkout work", named: true });
+    await act(() => tabs.resumeFromHistory({ ...closed, sessionTitle: "Say hi", sessionTitleSource: "host" }));
+    expect(bridge.StartTerminal.mock.lastCall?.[3]).toMatchObject({ label: "Checkout work", named: undefined });
+    expect(terminalDisplayLabel(collectTerminals(core.tree!).find((t) => t.id === "pty-6")!)).toBe("Say hi");
   });
 
   describe("a fork from one message", () => {

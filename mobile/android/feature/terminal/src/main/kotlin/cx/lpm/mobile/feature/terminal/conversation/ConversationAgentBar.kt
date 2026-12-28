@@ -27,6 +27,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationTool
 import cx.lpm.mobile.core.model.TrayAgent
+import cx.lpm.mobile.core.model.agentState
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.terminal.R
@@ -45,7 +46,8 @@ internal fun ConversationAgentBar(agent: TrayAgent, onBack: () -> Unit) {
         working -> agent.at?.let { formatDuration(maxOf(0L, (now - it) / 1000)) }
             ?: stringResource(MarkTone.Running.word)
 
-        agent.tool.state == ConversationTool.State.Running -> stringResource(MarkTone.Stopped.word)
+        agent.tool.agentState == ConversationTool.State.Running ->
+            stringResource(MarkTone.Stopped.word)
 
         else -> trayTook(agent)
     }

@@ -31,3 +31,17 @@ func unsentRemainder(sent: String, now: String) -> String {
     guard now.hasPrefix(gone) else { return now }
     return String(now.dropFirst(gone.count).drop(while: \.isWhitespace))
 }
+
+extension ComposerStore {
+    /// `prompt` takes the place of the `/name args` it was worked out from, for `send` to
+    /// send. What was typed after that meanwhile stays in the message box.
+    func workedOut(_ run: SentDraft, as prompt: String, send: () -> Void) {
+        guard let index = tabs.firstIndex(where: { $0.id == run.tab }) else { return }
+        switchTab(index)
+        let since = unsentRemainder(sent: run.text, now: text)
+        reword(prompt)
+        send()
+        guard !since.isEmpty else { return }
+        if activeTab.id == run.tab { reword("\(prompt) \(since)") } else { takeBack(since) }
+    }
+}

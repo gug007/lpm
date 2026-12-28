@@ -1,3 +1,4 @@
+use super::cut_short::{cut_short_in, REPORTED_AFTER_MS};
 use super::*;
 
 fn window(records: &[&str]) -> String {
@@ -230,4 +231,161 @@ fn a_queued_prompt_takes_over_from_a_stopped_turn() {
         !took_over(&window(&[&asked, &stopped, &at(TOOL_RESULT, 15)]), stop),
         "a tool's result is no prompt"
     );
+}
+
+// Claude 2.1.318: a UserPromptSubmit hook that exits with 2, lpm's own beside it.
+#[test]
+fn a_refused_prompt_and_a_stop_cut_the_turn_short() {
+    let note = |why: &str, second: u32| {
+        serde_json::json!({
+            "type": "system",
+            "subtype": "informational",
+            "timestamp": format!("2026-12-16T05:41:{second:02}.000Z"),
+            "content": format!("UserPromptSubmit operation blocked by hook:\n{why}\n\n\nOriginal prompt: the key is 123"),
+        })
+        .to_string()
+    };
+    let heard = timestamp_millis(&serde_json::json!({"timestamp": "2026-12-16T05:41:14.000Z"}));
+    let heard = heard.expect("a time") - REPORTED_AFTER_MS;
+    let refused = note("[~/check.sh]: No secrets here", 14);
+    let tail = [ANSWER, TURN_DURATION, refused.as_str(), METADATA[1]];
+
+    let cut_short = |tail: &[&str], since| read_cut_short(tail, since, None);
+
+    assert_eq!(verdict(&window(&tail)), Some(false));
+    assert!(cut_short(&tail, heard));
+    assert!(!cut_short(&tail, heard + 5_000), "an earlier prompt's");
+    assert!(
+        !cut_short(&[&refused, PROMPT], heard),
+        "one that went through"
+    );
+    assert!(!cut_short(&[PROMPT, TURN_DURATION], heard));
+
+    let stopped = r#"{"type":"user","timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":[{"type":"text","text":"[Request interrupted by user for tool use]"}]}}"#;
+    assert!(cut_short(&[PROMPT, stopped], heard));
+    assert!(!cut_short(&[PROMPT, stopped], heard + 5_000));
+    assert!(!cut_short(&[stopped, PROMPT], heard));
+
+    let why = |record: &str| refusal(&serde_json::from_str(record).expect("a record"));
+    assert_eq!(why(&refused).as_deref(), Some("No secrets here"));
+    assert_eq!(why(&note("Two\nlines", 14)).as_deref(), Some("Two lines"));
+    assert_eq!(
+        why(&note("[~/check.sh]: No stderr output", 14)).as_deref(),
+        Some("")
+    );
+    assert_eq!(why(PROMPT), None);
+}
+
+#[test]
+fn a_stop_before_the_first_word_leaves_the_prompt_unanswered() {
+    let prompt = r#"{"type":"user","timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":"keep busy"}}"#;
+    let sent = timestamp_millis(&serde_json::from_str(prompt).expect("a record")).expect("a time");
+    let cut_short = |tail: &[&str], stop| read_cut_short(tail, sent - 1_000, stop);
+
+    assert!(cut_short(&[ANSWER, prompt], Some(sent + 3_000)));
+    assert!(cut_short(&[ANSWER, prompt, REQUEST], Some(sent + 3_000)));
+    assert!(!cut_short(&[ANSWER, prompt], None));
+    assert!(
+        !cut_short(&[ANSWER, prompt], Some(sent - 500)),
+        "the key stopped the turn before"
+    );
+    assert!(
+        !cut_short(&[prompt, TOOL_RESULT, REQUEST], Some(sent + 3_000)),
+        "a turn past its first word says so itself"
+    );
+
+    let blob = long_request();
+    assert!(
+        cut_short(&[prompt, &blob, REQUEST], Some(sent + 3_000)),
+        "a chat's first request is long"
+    );
+    assert!(!cut_short(&[prompt, &blob, REQUEST], None));
+}
+
+// Claude 2.1.318: a skill, a woken session and a shell-mode line, each with the
+// request that follows it.
+#[test]
+fn a_turn_no_prompt_began_is_stopped_before_its_first_word_too() {
+    let skill = r#"{"type":"user","timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":"<command-message>tidy</command-message>\n<command-name>/tidy</command-name>"}}"#;
+    let body = r#"{"type":"user","isMeta":true,"timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":[{"type":"text","text":"Tidy the shop."}]}}"#;
+    let woken = r#"{"type":"user","timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":"<task-notification>build finished</task-notification>"}}"#;
+    let shell = r#"{"type":"user","timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":"<bash-stdout>hi</bash-stdout><bash-stderr></bash-stderr>"}}"#;
+    let began = timestamp_millis(&serde_json::from_str(skill).expect("a record")).expect("a time");
+    let blob = long_request();
+    let turns: [&[&str]; 4] = [
+        &[skill, body, METADATA[3]],
+        &[skill],
+        &[woken],
+        &[shell, REQUEST],
+    ];
+
+    for turn in turns {
+        for before in [&[][..], &[PROMPT, ANSWER, STOP_SUMMARY, TURN_DURATION]] {
+            for after in [&[REQUEST][..], &[blob.as_str(), REQUEST, METADATA[0]], &[]] {
+                let tail = [before, turn, after].concat();
+                let cut_short = |stop| read_cut_short(&tail, began - 1_000, stop);
+                assert!(cut_short(Some(began + 3_000)), "{turn:?} after {before:?}");
+                assert!(!cut_short(None), "{turn:?} not stopped");
+                assert!(!cut_short(Some(began - 500)), "{turn:?} began since");
+                let answered = [&tail[..], &[THINKING]].concat();
+                assert!(
+                    !read_cut_short(&answered, began - 1_000, Some(began + 3_000)),
+                    "{turn:?} past its first word"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_stop_of_the_prompt_before_is_not_the_skills() {
+    let prompt = r#"{"type":"user","timestamp":"2026-12-16T05:41:10.000Z","message":{"role":"user","content":"keep busy"}}"#;
+    let skill = r#"{"type":"user","timestamp":"2026-12-16T05:41:14.000Z","message":{"role":"user","content":"<command-message>tidy</command-message>"}}"#;
+    let began = timestamp_millis(&serde_json::from_str(skill).expect("a record")).expect("a time");
+    let tail = [ANSWER, prompt, REQUEST, skill, REQUEST];
+    let cut_short = |stop| read_cut_short(&tail, began - 2_000, Some(stop));
+    assert!(!cut_short(began - 1_000));
+    assert!(cut_short(began + 1_000));
+}
+
+// What Claude writes in the middle of a turn began none, and a command of its own
+// starts none.
+#[test]
+fn a_note_in_a_turn_or_after_one_is_not_a_turn_stopped() {
+    let at = "2026-12-16T05:41:14.000Z";
+    let user = |text: &str| {
+        serde_json::json!({"type": "user", "timestamp": at, "message": {"role": "user", "content": text}})
+            .to_string()
+    };
+    let note = serde_json::json!({"type": "user", "timestamp": at, "isMeta": true, "message": {"role": "user", "content": "[Image: 3000x2000]"}})
+        .to_string();
+    let model = user("<command-name>/model</command-name>");
+    let printed = user("<local-command-stdout>Set model</local-command-stdout>");
+    let woken = user("<task-notification>build finished</task-notification>");
+    let written = timestamp_millis(&serde_json::json!({"timestamp": at})).expect("a time");
+    let cut_short = |tail: &[&str]| read_cut_short(tail, written - 1_000, Some(written + 3_000));
+
+    for mid_turn in [&note, &model, &woken] {
+        assert!(
+            !cut_short(&[PROMPT, TOOL_USE, TOOL_RESULT, mid_turn, REQUEST]),
+            "{mid_turn}"
+        );
+    }
+    assert!(!cut_short(&[PROMPT, TOOL_USE, &woken]));
+    assert!(!cut_short(&[ANSWER, TURN_DURATION, &model, &printed]));
+    assert!(!cut_short(&[&note, &model, &printed]));
+}
+
+fn long_request() -> String {
+    format!(
+        r#"{{"type":"api-request-shape","content":"{}"}}"#,
+        "x".repeat(3 * TAIL_BYTES as usize)
+    )
+}
+
+fn read_cut_short(tail: &[&str], since: i64, stop: Option<i64>) -> bool {
+    let dir = tempfile::tempdir().expect("a folder");
+    let transcript = dir.path().join("chat.jsonl");
+    std::fs::write(&transcript, window(tail)).expect("a transcript");
+    cut_short_in(&transcript, since, stop)
 }

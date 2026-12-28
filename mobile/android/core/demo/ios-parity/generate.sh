@@ -14,7 +14,7 @@ trap 'rm -rf "$work"' EXIT
 
 cp "$ios"/Demo*.swift "$ios/WorkStatusModel.swift" "$ios/ActionInputDrafts.swift" "$ios/AgentCommand.swift" \
     "$ios/CommitChanges.swift" \
-    "$ios/AgentDialog.swift" "$ios/McpForm.swift" "$ios/OrderedJSON.swift" "$ios/TellWhenTypes.swift" \
+    "$ios/AgentDialog.swift" "$ios/AskWords.swift" "$ios/McpForm.swift" "$ios/OrderedJSON.swift" "$ios/TellWhenTypes.swift" \
     "$ios/VideoRequest.swift" "$ios/VideoQuality.swift" "$ios/HistorySearch.swift" \
     "$ios/../Shared/AgentState.swift" \
     "$work/"

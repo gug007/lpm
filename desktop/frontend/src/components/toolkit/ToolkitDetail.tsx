@@ -16,6 +16,7 @@ import {
 import { editableSkill } from "../../toolkitSkill";
 import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import { ChevronLeftIcon, PencilIcon, TrashIcon } from "../icons";
+import { WRITTEN_PLUGINS } from "../markdownPlugins";
 import { MessageMarkdown } from "../MessageMarkdown";
 import { OpenFileWithDropdown } from "../OpenFileWithDropdown";
 import { SegmentedControl } from "../ui/SegmentedControl";
@@ -245,7 +246,7 @@ export function ToolkitDetail({
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
           <ToolkitFrontmatter fields={parsed.fields} />
           {parsed.body.trim() ? (
-            <MessageMarkdown text={parsed.body} />
+            <MessageMarkdown text={parsed.body} remarkPlugins={WRITTEN_PLUGINS} />
           ) : (
             <p className="text-[12px] text-[var(--text-muted)]">
               No prose in this file — see Source for the full definition.

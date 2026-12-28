@@ -68,11 +68,13 @@ export function usePaneClose({
       const pane = findPane(current, paneId);
       if (!pane) return;
       const toastId = `close-pane-${paneId}`;
+      const undo = () => undoPendingPaneClose(paneId);
       registerPendingPaneClose({
         pane: { ...pane, tabs: pane.tabs.map(withoutCloseWhenDone) },
         spot: paneSpot(current, paneId),
         projectName,
         toastId,
+        undo,
       });
       for (const t of pane.tabs) {
         if (isTerminalTab(t)) HoldPaneStatus(projectName, t.id).catch(() => {});
@@ -83,7 +85,7 @@ export function usePaneClose({
         ...paneClosedMessage(pane.tabs, runningAgentCount(pane.tabs, running)),
         durationMs: UNDO_CLOSE_DURATION_MS,
         endsHidden: !pane.tabs.some((t) => hasUnsavedFiles(t.id)),
-        onUndo: () => undoPendingPaneClose(paneId),
+        onUndo: undo,
         onFinalize: () => finalizePendingPaneClose(paneId),
       });
       collapsePane(current, paneId);

@@ -55,7 +55,7 @@ object ConversationAsk {
         if (dialog.notice || dialog.details.any(fromHelper::containsMatchIn)) return null
         val aboutFile = AgentDialogCode.fileAsked(dialog.question) != null
         val shown = listOf(dialog.question) + dialog.details + dialog.more
-        val said = squeeze(if (aboutFile) dialog.question else shown.joinToString(""))
+        val said = packed(if (aboutFile) dialog.question else shown.joinToString(""))
         val asking = steps.filter { it.tool?.verb != QUESTION_VERB }
         val named = asking.maxByOrNull { namedIn(said, it) }?.takeIf { namedIn(said, it) > 0 }
         val only = asking.firstOrNull()?.takeIf {
@@ -72,7 +72,7 @@ object ConversationAsk {
         val tool = step.tool ?: return 0
         val names = listOf(tool.command, tool.subject, tool.path.substringAfterLast('/'))
         return names.maxOf { name ->
-            val key = squeeze(name)
+            val key = packed(name)
             when {
                 key.length <= 2 -> 0
                 key in said -> key.length
@@ -85,8 +85,6 @@ object ConversationAsk {
 
     /** How much of a long command the screen is sure to show, from its start or its end. */
     private const val NAMED_CHARS = 60
-
-    internal fun squeeze(text: String): String = text.filterNot(Char::isWhitespace)
 
     /** "Claude wants to edit deploy.yml", or null when the step doesn't say what it wants approved. */
     fun title(agent: String, tool: ConversationTool?): String? {

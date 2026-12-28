@@ -1,7 +1,8 @@
 import { CornerDownLeft, PenLine } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { keyLabel, type AgentDialogOption } from "../agentDialog";
-import { askDraft, keepAskDraft } from "../askDrafts";
+import { ANSWER_TOO_LONG, tooLong } from "../answerLength";
+import { askDraft, keepAskDraft, onAskDraftDropped } from "../askDrafts";
 import { isImeComposing } from "../imeComposing";
 import { askAnswerPlaceholder, askAnswerWhat } from "../store/askAnswer";
 import { CAP_OFF, CAP_ON, COMPACT_SIZE, KEY_CAP, OFF, ON } from "./conversation/askOptionTone";
@@ -17,11 +18,31 @@ interface SidebarAskOwnAnswerProps {
  *  and hands the keys back to where they were, Esc clears it. In a pick-many
  *  question it ticks the choice, and Submit still sends the answers. */
 export function SidebarAskOwnAnswer({ draftKey, option, disabled, onSend }: SidebarAskOwnAnswerProps) {
-  const [text, setText] = useState(() => askDraft(draftKey) ?? option.text ?? "");
+  const [draft, setDraft] = useState(() => askDraft(draftKey));
+  const text = draft ?? option.text ?? "";
+  // Words sent stay in the field until the agent's own box shows them.
+  const [sent, setSent] = useState(false);
+  const [held, setHeld] = useState(option.text);
+  if (held !== option.text) {
+    setHeld(option.text);
+    if (sent) setDraft(undefined);
+    setSent(false);
+  }
+  useEffect(
+    () =>
+      onAskDraftDropped((key) => {
+        if (key !== draftKey) return;
+        setDraft(undefined);
+        setSent(false);
+      }),
+    [draftKey],
+  );
   const cameFrom = useRef<HTMLElement | null>(null);
-  const ready = !disabled && (text.trim() !== "" || (option.checked !== undefined && !!option.text));
+  const long = tooLong(text);
+  const ready = !disabled && !long && (text.trim() !== "" || (option.checked !== undefined && !!option.text));
   const write = (next: string) => {
-    setText(next);
+    setDraft(next);
+    setSent(false);
     keepAskDraft(draftKey, next);
   };
   const leave = (field?: HTMLElement) => {
@@ -32,19 +53,21 @@ export function SidebarAskOwnAnswer({ draftKey, option, disabled, onSend }: Side
     if (!ready) return;
     keepAskDraft(draftKey, "");
     onSend(text);
+    setDraft(text);
+    setSent(true);
     leave();
   };
   const on = option.checked ?? option.selected;
   const Send = ready ? CornerDownLeft : PenLine;
   return (
     <div
-      className={`flex min-w-0 items-center focus-within:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_55%,transparent)] ${COMPACT_SIZE.row} ${COMPACT_SIZE.label} ${on ? ON : OFF}`}
+      className={`flex min-w-0 flex-wrap items-center focus-within:shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_55%,transparent)] ${COMPACT_SIZE.row} ${COMPACT_SIZE.label} ${on ? ON : OFF}`}
     >
       <kbd className={`${KEY_CAP} ${COMPACT_SIZE.cap} ${on ? CAP_ON : CAP_OFF}`}>{keyLabel(option)}</kbd>
       <input
         aria-label={askAnswerWhat(option)}
         title={option.label}
-        maxLength={1000}
+        aria-invalid={long || undefined}
         value={text}
         readOnly={disabled}
         placeholder={askAnswerPlaceholder(null, option)}
@@ -76,6 +99,11 @@ export function SidebarAskOwnAnswer({ draftKey, option, disabled, onSend }: Side
       >
         <Send size={COMPACT_SIZE.icon} aria-hidden="true" />
       </button>
+      {long && (
+        <p role="alert" className="w-full text-[10.5px] text-[var(--accent-red-text)]">
+          {ANSWER_TOO_LONG}
+        </p>
+      )}
     </div>
   );
 }

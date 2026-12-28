@@ -43,6 +43,8 @@ final class MarkdownCalloutTests: XCTestCase {
                        ["Add a test for `refresh()`", "Run the e2e suite"])
         XCTAssertEqual(followUps("Done.\n\n- Split the module\n- Rename it\n\nWant me to do either?"),
                        ["Split the module", "Rename it"])
+        XCTAssertEqual(followUps("Next steps:\n\n1. **Add tests**\n   Cover the parser.\n2. **Update the docs**\n   Mention the flag."),
+                       ["Add tests Cover the parser.", "Update the docs Mention the flag."])
     }
 
     func testLeavesAListOfWhatWasDoneAndAListMidReply() {

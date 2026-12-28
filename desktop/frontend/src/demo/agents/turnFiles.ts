@@ -7,7 +7,7 @@ export interface TurnFiles {
   at: number;
   /** What the turn did to each file it edited. */
   paths: Map<string, TurnEdit>;
-  /** Files undone by themselves. */
+  /** Files undone, by themselves or with the whole turn. */
   takenBack: Set<string>;
   undone: boolean;
 }

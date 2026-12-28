@@ -41,8 +41,9 @@ struct AgentAskCard: View {
     var answerInComposer: ((AgentDialogOption) -> Bool)?
     @State private var summaries = AskSummaryKept()
     @State private var noting = false
-    /// The text box whose field is open.
-    @State private var writing: String?
+    @State private var saysCutOff = false
+    /// The text box whose field was opened, and its question.
+    @State private var opened: (question: String, key: String)?
 
     private var store: AgentDialogStore { model.agentDialogs }
     private var picking: String? { store.picking[read.terminalId] }
@@ -81,7 +82,7 @@ struct AgentAskCard: View {
             } else if !inConversation, let step = dialog.step {
                 AgentAskStep(step: step)
             }
-            if dialog.folded > 0 { ConversationAskFolded(rows: dialog.folded) }
+            if saysCutOff, let cutOff = dialog.cutOff { ConversationAskFolded(cutOff: cutOff) }
             VStack(alignment: .leading, spacing: 4) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     HStack(alignment: .lastTextBaseline, spacing: 8) {
@@ -135,10 +136,11 @@ struct AgentAskCard: View {
                     .foregroundStyle(.secondary)
             }
             if writesHere, let box = (dialog.options + amends).first(where: { $0.input && $0.key == writing }) {
-                AgentAskInput(agent: agent, option: box, sending: picking == box.key) { text, approve in
+                AgentAskInput(agent: agent, option: box, sending: picking == box.key, text: draft(box),
+                              focuses: opened != nil) { text, approve in
                     write(box, text, approve: approve)
                 } onClose: {
-                    writing = nil
+                    close(box)
                 }
                 .id("\(dialog.question)\u{0}\(box.key)")
                 .disabled(busy || acting)
@@ -159,7 +161,7 @@ struct AgentAskCard: View {
                     .disabled(busy || acting)
                     .padding(.vertical, -4)
             }
-            if formOn, dialog.tabs != nil || dialog.preview != nil {
+            if formOn, dialog.asksQuestion {
                 ConversationAskControls(dialog: dialog, onAct: act) { noting = true }
                     .disabled(busy || acting)
             }
@@ -187,6 +189,7 @@ struct AgentAskCard: View {
         }
         .accessibilityElement(children: .contain)
         .onChange(of: dialog.id) { _, _ in noting = false }
+        .waitsForRoom(dialog, shows: $saysCutOff)
     }
 
     private func act(_ action: AgentDialogFormAction) {
@@ -195,15 +198,23 @@ struct AgentAskCard: View {
     }
 
     /// A text box is written in the message box below, or else opens its field;
-    /// any other answer is sent. On an older Mac a typed one is then answered in
-    /// the tab, as is "Chat about this" from the project list.
+    /// any other answer is sent, Submit with the own choice written and not added yet. On an
+    /// older Mac a typed one is then answered in the tab, as is "Chat about this" from the
+    /// project list.
     private func pick(_ option: AgentDialogOption) {
         if writesHere, option.input {
-            writing = answerInComposer?(option) == true ? nil : option.key
+            opened = answerInComposer?(option) == true ? nil : (dialog.question, option.key)
             return
         }
-        writing = nil
-        store.answers.clear(read.terminalId)
+        if option.key == AgentDialogOption.submitKey {
+            switch ownChoice {
+            case .held: return
+            case .none: store.pick(option, of: read)
+            case .words(let own): store.pick(option, of: read, adding: own)
+            }
+            return
+        }
+        putAway(option)
         store.pick(option, of: read)
         if option.typed, !(writesHere && option.chat && inConversation) {
             open()
@@ -214,9 +225,47 @@ struct AgentAskCard: View {
 
     private func write(_ option: AgentDialogOption, _ text: String, approve: Bool) {
         store.write(option, text: text, approve: approve, of: read) {
-            writing = nil
+            close(option)
             onPicked?(option)
         }
+    }
+
+    /// The text box whose field is open: the one opened, or the one words wait in.
+    private var writing: String? { opened?.question == dialog.question ? opened?.key : drafted?.key }
+
+    /// The text box a half-written answer waits in.
+    private var drafted: AgentDialogOption? { store.drafts.drafted(in: dialog, of: read.terminalId) }
+
+    /// What's written in `box`'s field so far, which starts from what the terminal's holds.
+    private func draft(_ box: AgentDialogOption) -> Binding<String> {
+        Binding {
+            store.drafts.text(box, of: dialog, in: read.terminalId) ?? box.text ?? ""
+        } set: {
+            store.drafts.keep($0, for: box, of: dialog, in: read.terminalId)
+        }
+    }
+
+    private func close(_ box: AgentDialogOption) {
+        opened = nil
+        store.drafts.keep(nil, for: box, of: dialog, in: read.terminalId)
+    }
+
+    /// The own choice of a pick-many question written and not added yet, here or in the message box.
+    private var ownChoice: BoxedWords {
+        if let own = drafted, own.checked != nil, let text = store.drafts.text(own, of: dialog, in: read.terminalId) {
+            // Its field says so.
+            if AskWords.isTooLong(text) { return .held }
+            return .words(AskWords(option: own, text: text, done: { close(own) }))
+        }
+        return store.answers.ownChoice(of: dialog, in: read.terminalId)
+    }
+
+    /// Words not sent yet go with a box ticked beside them, and not with another answer.
+    private func putAway(_ option: AgentDialogOption) {
+        guard !option.toggles else { return }
+        if let own = drafted { close(own) }
+        opened = nil
+        if store.answers.writing(dialog, in: read.terminalId) != nil { store.answers.clear(read.terminalId) }
     }
 
     private func hint(_ option: AgentDialogOption) -> String {

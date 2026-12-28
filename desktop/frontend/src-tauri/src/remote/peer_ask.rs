@@ -52,26 +52,30 @@ pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, S
             .get("to")
             .and_then(|to| serde_json::from_value(to.clone()).ok())
             .ok_or("That doesn't name a question.")?;
-        return super::answer::go_to_tab(
+        return super::one_answer::in_turn(terminal, || {
+            super::answer::go_to_tab(
+                &hub,
+                app,
+                project,
+                terminal,
+                (field("key"), ts),
+                field("dialog"),
+                to,
+            )
+        })
+        .map(|moved_on| json!(moved_on));
+    }
+    super::one_answer::in_turn(terminal, || {
+        super::answer::pick(
             &hub,
             app,
             project,
             terminal,
             (field("key"), ts),
             field("dialog"),
-            to,
+            field("option"),
+            args.get("text").and_then(Value::as_str),
         )
-        .map(|moved_on| json!(moved_on));
-    }
-    super::answer::pick(
-        &hub,
-        app,
-        project,
-        terminal,
-        (field("key"), ts),
-        field("dialog"),
-        field("option"),
-        args.get("text").and_then(Value::as_str),
-    )
+    })
     .map(|moved_on| json!(moved_on))
 }

@@ -30,30 +30,31 @@ export function holdTabs({
   onUndo,
   onEnd,
 }: HoldTabsOptions) {
-  for (const { pane, tabs } of taken) {
-    for (const { tab, idx } of tabs) {
-      registerPendingClose({ tab, paneId: pane.id, tabIdx: idx, projectName, toastId, finalized: false });
-      if (isTerminalTab(tab)) HoldPaneStatus(projectName, tab.id).catch(() => {});
-    }
-  }
   const ids = taken.flatMap((part) => part.tabs.map((t) => t.tab.id));
   // Whoever comes first, undo or the end, takes them; the other finds none.
   const claim = () => ids.flatMap((id) => takePendingClose(id)?.tab ?? []);
+  const undo = () => {
+    const back = claim();
+    toast.dismiss(toastId);
+    if (back.length === 0) return;
+    for (const t of back) {
+      if (isTerminalTab(t)) ReleasePaneStatus(projectName, t.id).catch(() => {});
+    }
+    onUndo();
+  };
+  for (const { pane, tabs } of taken) {
+    for (const { tab, idx } of tabs) {
+      registerPendingClose({ tab, paneId: pane.id, tabIdx: idx, projectName, toastId, finalized: false, undo });
+      if (isTerminalTab(tab)) HoldPaneStatus(projectName, tab.id).catch(() => {});
+    }
+  }
   showUndoCloseToast({
     toastId,
     title,
     detail,
     durationMs,
     endsHidden,
-    onUndo: () => {
-      const back = claim();
-      toast.dismiss(toastId);
-      if (back.length === 0) return;
-      for (const t of back) {
-        if (isTerminalTab(t)) ReleasePaneStatus(projectName, t.id).catch(() => {});
-      }
-      onUndo();
-    },
+    onUndo: undo,
     onFinalize: () => {
       const gone = claim();
       if (gone.length > 0) onEnd(gone, toastId);

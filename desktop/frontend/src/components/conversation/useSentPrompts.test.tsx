@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationList } from "../../conversation/list";
-import { notePromptSent, sendWithoutScrolling } from "../../conversation/pending";
+import { notePromptSent, sendWhenDue, sendWithoutScrolling, type PendingPrompt } from "../../conversation/pending";
 import type { ConversationItem } from "../../conversation/types";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 
@@ -24,6 +24,8 @@ vi.mock("../../conversation/useConversationFeed", () => ({
 
 import { fakeLayout } from "./fakeLayout";
 import { TabConversation } from "./TabConversation";
+import type { ConversationScroll } from "./useConversationScroll";
+import { useSentPrompts } from "./useSentPrompts";
 
 const VIEWPORT = 400;
 const ROW = 40;
@@ -165,6 +167,68 @@ describe("a prompt sent while scrolled up", () => {
     await settle(() => notePromptSent("term", "and the changelog"));
     expect(atEnd()).toBe(true);
   });
+});
+
+describe("a prompt that waited while the agent worked", () => {
+  it("leaves a reader who scrolled up since where they are, in the turn they read", async () => {
+    await settle(() => notePromptSent("term", "also the docs"));
+    expect(atEnd()).toBe(true);
+    await readAt("say24");
+    expect(rowTop("say24")).toBe(100);
+    await lands("queued", "also the docs");
+    expect(rowTop("say24")).toBe(100);
+    expect(atEnd()).toBe(false);
+
+    await settle(() => container.querySelector<HTMLButtonElement>('button[aria-label*="Scroll to latest"]')!.click());
+    expect(atEnd()).toBe(true);
+    expect(container.querySelector('[data-row="work:live"]')).not.toBeNull();
+  });
+
+  it("leaves them there for one sent from elsewhere too", async () => {
+    await readAt("say24");
+    await lands("phone", "from the phone");
+    expect(rowTop("say24")).toBe(100);
+  });
+
+  it("is shown landing to a reader who stayed at the end", async () => {
+    await settle(() => notePromptSent("term", "also the docs"));
+    await lands("queued", "also the docs");
+    expect(atEnd()).toBe(true);
+  });
+
+  it("goes out from lpm's queue without moving a reader who scrolled up", async () => {
+    await readAt("say24");
+    await settle(() => sendWhenDue(() => notePromptSent("term", "also the docs")));
+    expect(rowTop("say24")).toBe(100);
+    expect(pill()).not.toBe("Sent");
+    await lands("queued", "also the docs");
+    expect(rowTop("say24")).toBe(100);
+  });
+
+  it("goes out from lpm's queue in sight of a reader at the end", async () => {
+    await settle(() => (scroller().scrollTop = scroller().scrollHeight));
+    await settle(() => sendWhenDue(() => notePromptSent("term", "also the docs")));
+    expect(atEnd()).toBe(true);
+    await lands("queued", "also the docs");
+    expect(atEnd()).toBe(true);
+  });
+});
+
+it("takes the reader to the end for one sent again in place of the one that failed", () => {
+  const scroll = { atEnd: false, jumpToEnd: vi.fn(), keepToEnd: vi.fn(), stay: vi.fn() };
+  const prompt = (id: string, failed?: boolean): PendingPrompt => ({ id, text: "go", at: 0, queued: false, failed });
+  function Sent({ pending }: { pending: PendingPrompt[] }) {
+    useSentPrompts(pending, scroll as unknown as ConversationScroll, undefined, () => {});
+    return null;
+  }
+  const other = createRoot(document.createElement("div"));
+  act(() => other.render(<Sent pending={[prompt("pending:1", true)]} />));
+  expect(scroll.jumpToEnd).not.toHaveBeenCalled();
+  act(() => other.render(<Sent pending={[prompt("pending:2")]} />));
+  expect(scroll.jumpToEnd).toHaveBeenCalledTimes(1);
+  act(() => other.render(<Sent pending={[]} />));
+  expect(scroll.jumpToEnd).toHaveBeenCalledTimes(1);
+  act(() => other.unmount());
 });
 
 it("stays at the end when it's sent without scrolling from there", async () => {

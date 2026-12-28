@@ -23,6 +23,9 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 use std::time::SystemTime;
 
+mod cut_short;
+pub use cut_short::cut_short;
+
 /// The records that decide are the last few of the file; a tool result before
 /// them can be large, and the window widens until one is found — up to
 /// MAX_TAIL, past which the transcript says nothing.
@@ -33,6 +36,9 @@ const MAX_TAIL: u64 = 4 << 20;
 const STOP_KEY_KEPT_MS: i64 = 15 * 60_000;
 
 pub(crate) const INTERRUPTED: &str = "[Request interrupted by user";
+
+/// The note Claude leaves in place of a prompt one of the user's hooks refused.
+const REFUSED: &str = "UserPromptSubmit operation blocked by hook:";
 
 /// Whether the quiet turn of the Claude session reporting under `key` from
 /// `pane`, whose shell runs on Claude `account`, is still going, given that it
@@ -49,6 +55,25 @@ pub fn over(project: &str, key: &str, account: Option<&str>) -> bool {
     transcript_says(project, key, account) == Some(false)
 }
 
+/// Why a hook refused the prompt `record` stands for, empty when it didn't say.
+/// None for any other record.
+pub(crate) fn refusal(record: &Value) -> Option<String> {
+    let said = record.get("content")?.as_str()?.strip_prefix(REFUSED)?;
+    let said = said
+        .split_once("\n\nOriginal prompt:")
+        .map_or(said, |(why, _)| why)
+        .trim();
+    let why = match said
+        .strip_prefix('[')
+        .and_then(|rest| rest.split_once("]: "))
+    {
+        Some((_, "No stderr output")) => "",
+        Some((_, why)) => why,
+        None => said,
+    };
+    Some(why.split_whitespace().collect::<Vec<_>>().join(" "))
+}
+
 /// A key that can stop a turn (Esc, Ctrl+C) reached `pane` at `at`.
 pub fn stop_key(pane: &str, at: i64) {
     let mut keys = stop_keys().lock().unwrap();
@@ -61,19 +86,22 @@ fn stop_keys() -> &'static Mutex<HashMap<String, i64>> {
     STOP_KEYS.get_or_init(Default::default)
 }
 
+fn stop_key_at(pane: &str) -> Option<i64> {
+    stop_keys().lock().unwrap().get(pane).copied()
+}
+
 fn stop_key_since(pane: &str, since: i64) -> bool {
-    stop_keys()
-        .lock()
-        .unwrap()
-        .get(pane)
-        .is_some_and(|at| *at > since)
+    stop_key_at(pane).is_some_and(|at| at > since)
 }
 
 /// What the transcript of the session behind `key` says, by its tail. None when
 /// that can't be told: not a Claude session key, a remote project, no
 /// transcript, or no record that says.
 fn transcript_says(project: &str, key: &str, account: Option<&str>) -> Option<bool> {
-    let transcript = transcript_of(project, key, account)?;
+    says_in(transcript_of(project, key, account)?)
+}
+
+fn says_in(transcript: PathBuf) -> Option<bool> {
     let meta = std::fs::metadata(&transcript).ok()?;
     let stamp = (meta.len(), meta.modified().ok());
     if let Some(said) = read_before(&transcript, stamp) {
@@ -151,7 +179,7 @@ fn took_over(window: &str, since: i64) -> bool {
             return false;
         }
         if record.get("type").and_then(Value::as_str) != Some("user")
-            || record.get("isSidechain") == Some(&Value::Bool(true))
+            || flagged(&record, "isSidechain")
             || starts_no_turn(&record)
         {
             continue;
@@ -174,12 +202,10 @@ fn transcript_of(project: &str, key: &str, account: Option<&str>) -> Option<Path
     if !crate::socketsrv::valid_session_id(session) {
         return None;
     }
-    let info = crate::config::spawn_info(project)
-        .ok()
-        .filter(|info| !info.is_remote)?;
-    own_transcript(account, &info.root, session)
-        .or_else(|| crate::claude_dirs::find_transcript(&info.root, session).map(|(_, path)| path))
-        .or_else(|| profile_transcript(&info.root, session))
+    let root = crate::config::local_root(project)?;
+    own_transcript(account, &root, session)
+        .or_else(|| crate::claude_dirs::find_transcript(&root, session).map(|(_, path)| path))
+        .or_else(|| profile_transcript(&root, session))
 }
 
 /// Where the tab's own account keeps the session. A fork or a move to another
@@ -227,22 +253,24 @@ fn verdict(window: &str) -> Option<bool> {
     complete_lines(window).rev().find_map(record_says)
 }
 
+fn record_says(line: &str) -> Option<bool> {
+    says(&serde_json::from_str(line).ok()?)
+}
+
 /// What one record says, or None for one that says nothing about the turn:
 /// metadata, attachments, a sub-agent's records, or a user record that starts
 /// no turn.
-fn record_says(line: &str) -> Option<bool> {
-    let record: Value = serde_json::from_str(line).ok()?;
-    let flag = |name: &str| record.get(name) == Some(&Value::Bool(true));
-    if flag("isSidechain") {
+fn says(record: &Value) -> Option<bool> {
+    if flagged(record, "isSidechain") {
         return None;
     }
     match record.get("type").and_then(Value::as_str)? {
         "api-request" => Some(true),
-        "system" => matches!(
-            record.get("subtype").and_then(Value::as_str),
-            Some("turn_duration" | "stop_hook_summary")
-        )
-        .then_some(false),
+        "system" => match record.get("subtype").and_then(Value::as_str)? {
+            "turn_duration" | "stop_hook_summary" => Some(false),
+            "informational" => refusal(record).map(|_| false),
+            _ => None,
+        },
         "assistant" => Some(match record.pointer("/message/stop_reason") {
             None | Some(Value::Null) => true,
             Some(reason) => matches!(
@@ -250,7 +278,7 @@ fn record_says(line: &str) -> Option<bool> {
                 Some("tool_use" | "max_tokens" | "pause_turn")
             ),
         }),
-        "user" if starts_no_turn(&record) => None,
+        "user" if starts_no_turn(record) => None,
         "user" => Some(!interrupted(record.pointer("/message/content")?)),
         _ => None,
     }
@@ -266,7 +294,16 @@ const NO_TURN_TEXT: [&str; 3] = ["/", "<bash-", "<task-notification>"];
 /// shell-mode line and what it printed, a background task's report. A turn one
 /// of them starts shows its request to the API right after.
 fn starts_no_turn(record: &Value) -> bool {
-    let flag = |name: &str| record.get(name) == Some(&Value::Bool(true));
+    is_note(record)
+        || record
+            .pointer("/message/content")
+            .and_then(user_text)
+            .is_some_and(|text| {
+                is_injected(text) || NO_TURN_TEXT.iter().any(|start| text.starts_with(start))
+            })
+}
+
+fn is_note(record: &Value) -> bool {
     [
         "isMeta",
         "isCompactSummary",
@@ -274,13 +311,11 @@ fn starts_no_turn(record: &Value) -> bool {
         "queueTranscriptOnly",
     ]
     .into_iter()
-    .any(flag)
-        || record
-            .pointer("/message/content")
-            .and_then(user_text)
-            .is_some_and(|text| {
-                is_injected(text) || NO_TURN_TEXT.iter().any(|start| text.starts_with(start))
-            })
+    .any(|name| flagged(record, name))
+}
+
+fn flagged(record: &Value, name: &str) -> bool {
+    record.get(name) == Some(&Value::Bool(true))
 }
 
 /// The text a user record opens with: a prompt, or the first text block. None

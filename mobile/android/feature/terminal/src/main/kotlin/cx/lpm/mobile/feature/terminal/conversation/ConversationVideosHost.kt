@@ -66,7 +66,7 @@ internal fun ConversationVideosHost(
             onAsk = actions.onCompose,
             onAgain = { viewModel.start(open.item, open.depth, open.quality) },
             onRemake = { viewModel.remake(open, it) },
-            onRemove = { viewModel.remove(open) },
+            onRemove = { viewModel.remove(open.id) },
             onDismiss = { watching = null }
         ) { path, playback, modifier, still ->
             player(target.session, target.project, path, playback, modifier, still)

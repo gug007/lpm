@@ -5,9 +5,9 @@
 // the paste, or read together with it, is taken as part of the message.
 const LpmSubmit = (() => {
   const QUIET_MS = 100, SETTLE_MS = 1500, POLL_MS = 20;
-  // How long, on a busy computer, an agent may take to start, Claude to draw a
-  // message in its box, and to take its Enter while it loads.
-  const START_MS = 30000, BOX_MS = 10000, TAKES_MS = 30000;
+  // How long, on a busy computer, an agent may take to start, to draw its box
+  // cleared, Claude to draw a message in it, and to take its Enter while it loads.
+  const START_MS = 30000, CLEAR_MS = 4000, BOX_MS = 10000, TAKES_MS = 30000;
   // How long the box may be missing before a panel is taken to be in its place.
   const PANEL_MS = 1500, STEADY_MS = 400;
   // A message the box doesn't show this long after the terminal went quiet isn't
@@ -22,7 +22,7 @@ const LpmSubmit = (() => {
   // where a message would run as a command. On an empty box PUT_AWAY would stop
   // Codex's turn, so the hint it shows under one is checked too.
   const DETAILED_VIEW = /\bctrl\+o to toggle\b/i, CODEX_EMPTY = /\? for shortcuts/;
-  const LEAVE_VIEW = '\x0f', SET_ASIDE = '\x13', PUT_AWAY = '\x03', LEAVE_SHELL = '\x7f', CLEAR_MS = 1000;
+  const LEAVE_VIEW = '\x0f', SET_ASIDE = '\x13', PUT_AWAY = '\x03', LEAVE_SHELL = '\x7f';
   const MARKS_PASTES = ['claude', 'codex', 'opencode'];
 
   const RULE = /^\s*[─━]{20,}\s*$/;
@@ -32,6 +32,17 @@ const LpmSubmit = (() => {
   const LEAVES = /\besc (?:to )?(close|cancel|exit|(?:go )?back)\b/i, HINT_ROWS = 2;
   // The top of a panel, whose hint is out of sight in one taller than the screen.
   const EDGE = /^\s*▔{20,}\s*$/;
+  // The choice a question marks, its last one, which may end the screen, and what it
+  // says its keys do. A notice marks none, and answers to the keys it names.
+  const CHOICE = /^\s+[❯›>▶]\s+\S|^[❯›>▶](?:\s+\d{1,2}\.\s|\s{2,}\S)/;
+  const NUMBERED = /^\s*(?:[❯›>▶]\s+)?\d{1,2}\.\s+\S/, KEY_ROWS = 3;
+  const KEYS = /\besc to (?:cancel|decline|reject)\b|\benter to (?:confirm|select|submit)\b/i;
+  const NOTICE_KEYS = /\benter to .* shift\+tab to leave\b/i;
+  // Claude's list of messages to go back to marks one as well, and asks nothing.
+  const REWIND_KEYS = /\benter to continue\b/i;
+  // Over a message box that holds a draft, Claude marks none of its choices.
+  const OVER_DRAFT = /^\s*Send or clear your message to\b/;
+  const BARRED = /^\s*┃/, BARRED_KEYS = /△|⇆|[↑↓].*select|esc dismiss/;
 
   // The screen, a wrapped line as one row, with faint text blanked out if asked to.
   const screenRows = (term, blanksDim) => {
@@ -88,6 +99,27 @@ const LpmSubmit = (() => {
     return rows.some(row => EDGE.test(row)) ? 'close' : null;
   };
 
+  const lastKeys = rows => rows.slice(-KEY_ROWS).map(row => row.trim()).join(' ');
+  const listsMessages = term => REWIND_KEYS.test(lastKeys(screenRows(term, false).filter(row => row.trim())));
+
+  // Whether the agent waits on a question, as the desktop reads it before it types a
+  // message (deliverInput.ts): it would take the letters as its keys and the Enter as
+  // its answer.
+  const asks = (term, agent) => {
+    if (!MARKS_PASTES.includes(agent) || !reportsFocus(term)) return false;
+    const rows = screenRows(term, false).filter(row => row.trim());
+    if (agent === 'opencode') {
+      const end = rows.findLastIndex(row => BARRED.test(row)) + 1;
+      const start = rows.slice(0, end).findLastIndex(row => !BARRED.test(row)) + 1;
+      return rows.slice(start, end).some(row => BARRED_KEYS.test(row));
+    }
+    if (agent === 'claude' && typedInBox(term) !== null) return rows.some(row => OVER_DRAFT.test(row));
+    const under = rows.slice(rows.findLastIndex(row => EDGE.test(row)) + 1);
+    const says = lastKeys(under);
+    if (NOTICE_KEYS.test(says)) return true;
+    return under.some(row => CHOICE.test(row)) && (KEYS.test(says) || NUMBERED.test(under[under.length - 1]));
+  };
+
   const until = (done, ceiling) => new Promise(resolve => {
     const from = performance.now();
     const check = () => {
@@ -127,6 +159,7 @@ const LpmSubmit = (() => {
     const up = await until(() => {
       const now = performance.now();
       if (!marksPastes(term, agent)) { starting = true; since = now; return false; }
+      if (asks(term, agent)) return true;
       if (claude) return typedInBox(term) !== null || (!starting && now - since >= PANEL_MS);
       return !starting || now - since >= STEADY_MS;
     }, START_MS);
@@ -148,40 +181,49 @@ const LpmSubmit = (() => {
     return !covered || boxRow(term) !== null;
   };
 
-  // `lastOutputAt` tells when the terminal last drew. A message for a terminal nobody
-  // sees here (`covered`) stays out of a panel open in it, which would take it as keys:
-  // what Esc does there comes back instead. So does "quit" for an agent that has
-  // `ended`, unless it runs again, or that never came up: the shell would run the
-  // message as a command. In a terminal on screen it waits at the shell's prompt, on
-  // one line where the shell would take each line break as Enter.
+  // `lastOutputAt` tells when the terminal last drew. A message never answers a question
+  // that is up: "ask" comes back instead. One for a terminal nobody sees here (`covered`)
+  // stays out of a panel open in it, which would take it as keys: what Esc does there
+  // comes back instead. So does "quit" for an agent that has `ended`, unless it runs
+  // again, or that never came up: the shell would run the message as a command. In a
+  // terminal on screen it waits at the shell's prompt, on one line where the shell would
+  // take each line break as Enter. The Enter that sends it goes to `input` with whether
+  // it's pressed again: the Mac presses it by its own screen, which this one can lag.
   const submit = async (term, text, agent, input, lastOutputAt, covered, ended) => {
     if (covered && ended && !await until(() => term.modes.sendFocusMode, PANEL_MS)) return 'quit';
     const quiet = () => performance.now() - lastOutputAt() >= QUIET_MS;
     const up = await agentUp(term, agent, quiet);
+    if (!await until(() => !asks(term, agent), PANEL_MS))
+      return covered && listsMessages(term) ? panelEsc(term, agent) : 'ask';
     if (covered && !await until(() => !panelEsc(term, agent), PANEL_MS)) return panelEsc(term, agent);
     if (covered && !up && !term.modes.sendFocusMode) return 'quit';
     const body = text.replace(/\r?\n/g, '\r');
     if (!marksPastes(term, agent)) { input(up ? body + '\r' : body.replace(/\r/g, ' ')); return; }
     const box = () => agent === 'claude' && reportsFocus(term) ? typedInBox(term) : null;
-    if ((agent === 'claude' || agent === 'codex') && !await clearBox(term, agent, input)) return;
+    if ((agent === 'claude' || agent === 'codex') && !await clearBox(term, agent, input))
+      return asks(term, agent) ? 'ask' : undefined;
     const before = box(), sentAt = performance.now();
     // Claude takes a "\" right before Enter as a line break.
     const shut = agent === 'claude' && body.endsWith('\\') ? ' ' : '';
     input('\x1b[200~' + body.replace(/\x1b/g, '␛') + shut + '\x1b[201~');
     if (!up) return;
-    const unseen = () => lastOutputAt() >= sentAt && performance.now() - lastOutputAt() >= UNSEEN_MS;
-    const shown = before === ''
-      ? await until(() => box() !== '' || unseen(), BOX_MS) && box() !== ''
-      : await until(() => lastOutputAt() >= sentAt, SETTLE_MS);
+    const drew = () => lastOutputAt() >= sentAt;
+    // Added to a draft of a few lines, the message leaves the box's first row as it was.
+    const inBox = () => box() !== before || (before !== '' && drew());
+    const unseen = () => drew() && performance.now() - lastOutputAt() >= UNSEEN_MS;
+    const shown = before === null
+      ? await until(drew, SETTLE_MS)
+      : await until(() => inBox() || unseen(), BOX_MS) && inBox();
     const lag = performance.now() - sentAt;
     await until(quiet, SETTLE_MS);
     // Claude takes no Enter until it has loaded, so it goes again while the box still
     // holds the message, and never otherwise: a question that came up would take it
     // as an answer.
     const enterAt = performance.now();
-    for (;;) {
+    for (let again = false; ; again = true) {
+      if (asks(term, agent)) return;
       const held = box();
-      input('\r');
+      input('\r', again);
       if (!held || !shown) return;
       if (await until(() => box() !== held, ENTER_MS + 2 * lag)) return;
       if (performance.now() - enterAt >= TAKES_MS) return;

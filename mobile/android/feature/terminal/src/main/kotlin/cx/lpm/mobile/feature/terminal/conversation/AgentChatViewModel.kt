@@ -80,6 +80,14 @@ internal class AgentChatViewModel @AssistedInject constructor(
     fun detail(state: AgentChatState, item: ConversationItem): ConversationDetail? =
         ConversationStore.detail(state.details, state.held, key, item)
 
+    /** All a prompt says, once read: the list has only the start of a long one. */
+    fun wholePrompt(state: AgentChatState, item: ConversationItem): String? =
+        ConversationStore.wholePrompt(state.held, key, item)
+
+    /** The same, read first when it has to be; null when it couldn't be. */
+    suspend fun readWholePrompt(item: ConversationItem): String? =
+        conversations?.readWholePrompt(key, target.project, item)
+
     fun loadImage(item: String, index: Int) {
         conversations?.loadImage(key, target.project, item, index)
     }

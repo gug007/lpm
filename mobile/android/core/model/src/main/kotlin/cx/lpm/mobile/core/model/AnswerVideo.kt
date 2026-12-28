@@ -37,9 +37,13 @@ data class AnswerVideo(
     /** What it says. */
     val lines: List<Mark> = emptyList(),
     /** Null from a Mac that can't be asked for one. */
-    val quality: VideoQuality? = null
+    val quality: VideoQuality? = null,
+    /** A newer one that was to take this one's place and didn't finish, until it's dismissed. */
+    val unfinished: Unfinished? = null
 ) : VideoInProgress {
     enum class Stage { Making, Ready, Failed }
+
+    data class Unfinished(val id: String, val why: String)
 
     /**
      * What it's doing now, as far as the Mac can tell: a share of the step it's on, 100
@@ -90,10 +94,14 @@ data class AnswerVideo(
                 media = media?.let(ConversationMedia::parse),
                 chapters = media.marks("chapters", "title"),
                 lines = o.marks("lines", "text"),
-                quality = VideoQuality.of(o.string("quality"))
+                quality = VideoQuality.of(o.string("quality")),
+                unfinished = o.obj("unfinished")?.let(::unfinished)
             )
             return video.takeUnless { stage == Stage.Ready && it.media == null }
         }
+
+        private fun unfinished(o: JsonObject): Unfinished? =
+            Unfinished(o.string("id") ?: return null, o.string("why") ?: return null)
 
         /** The videos under `videos`; null in a frame without them. */
         fun list(o: JsonObject): List<AnswerVideo>? = o.objects("videos")?.mapNotNull(::parse)

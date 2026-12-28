@@ -53,7 +53,7 @@ internal fun ConversationProposalAnswers(
                         onClose(actions.onAnswerInComposer?.invoke(option) == true)
 
                     option.typed && !option.chat -> {
-                        actions.onPick(option)
+                        actions.onPick(option, null)
                         onClose(false)
                         actions.onShowTerminal()
                     }
@@ -61,7 +61,7 @@ internal fun ConversationProposalAnswers(
                     else -> {
                         sent = false
                         picked = option
-                        actions.onPick(option)
+                        actions.onPick(option, null)
                     }
                 }
             },

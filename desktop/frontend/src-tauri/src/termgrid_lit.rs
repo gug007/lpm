@@ -3,6 +3,7 @@
 // marks the question on screen that way); every other grid skips SGR. Faint
 // cells likewise, for an agent's input box, where Claude shows a suggestion faint,
 // and red ones, for what a form says is wrong with a field.
+use super::ink::{ink_of, PALETTE};
 use super::{Grid, WIDE_CONTINUATION};
 
 /// How far a theme's red stands out from its green and blue.
@@ -39,7 +40,7 @@ impl Grid {
     /// numbers (`38;2;r;g;b`, `48;5;n`) are skipped, so none of them reads as a
     /// code of its own.
     pub fn sgr(&mut self, params: &[u16]) {
-        if !self.track_lit && !self.track_faint && !self.track_red {
+        if !self.track_lit && !self.track_faint && !self.track_red && !self.track_ink {
             return;
         }
         if params.is_empty() {
@@ -55,13 +56,18 @@ impl Grid {
                 27 => self.pen_inverse = false,
                 40..=47 | 100..=107 => self.pen_bg = true,
                 49 => self.pen_bg = false,
-                30..=37 | 90..=97 => self.pen_red = self.track_red && params[i] % 10 == 1,
-                39 => self.pen_red = false,
+                n @ (30..=37 | 90..=97) => {
+                    self.pen_red = self.track_red && n % 10 == 1;
+                    let bright = if n >= 90 { 8 } else { 0 };
+                    self.pen_ink = PALETTE | u32::from(n % 10 + bright);
+                }
+                39 => (self.pen_red, self.pen_ink) = (false, 0),
                 n @ (38 | 48 | 58) => {
                     if n == 48 {
                         self.pen_bg = true;
                     } else if n == 38 {
                         self.pen_red = self.track_red && is_red(&params[i + 1..]);
+                        self.pen_ink = ink_of(&params[i + 1..]);
                     }
                     i += match params.get(i + 1) {
                         Some(5) => 2,
@@ -77,7 +83,7 @@ impl Grid {
 
     fn reset_pen(&mut self) {
         (self.pen_bg, self.pen_inverse, self.pen_faint) = (false, false, false);
-        self.pen_red = false;
+        (self.pen_red, self.pen_ink) = (false, 0);
     }
 
     /// Keep, from now on, which cells are drawn red.
@@ -116,10 +122,14 @@ impl Grid {
         cols.retain(|col| *col < own);
         cols.sort_unstable();
         cols.dedup();
-        cols.into_iter()
-            .filter_map(|col| row.cells.get(col))
-            .filter(|ch| **ch != WIDE_CONTINUATION)
-            .collect()
+        let mut lit = String::new();
+        for col in cols {
+            if let Some(ch) = row.cells.get(col).filter(|ch| **ch != WIDE_CONTINUATION) {
+                lit.push(*ch);
+                lit.extend(row.marks_on(col));
+            }
+        }
+        lit
     }
 }
 

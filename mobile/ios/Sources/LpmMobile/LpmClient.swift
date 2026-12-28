@@ -216,7 +216,7 @@ final class LpmClient: NSObject {
     // The desktop acknowledged (or rejected) an apnsToken registration.
     var onApnsToken: ((_ ok: Bool, _ count: AgentIconCount.Count?) -> Void)?
     var onAnswerAgent: ((_ reqId: String, _ error: String?) -> Void)?
-    var onRewindAgent: ((_ reqId: String, _ error: String?, _ undo: String?) -> Void)?
+    var onRewindAgent: ((_ reqId: String, _ reply: RewindReply) -> Void)?
     var onStartCheck: ((_ project: String, _ profile: String, _ service: String, _ items: [StartItem]?) -> Void)?
     var onStartFix: ((_ project: String, _ profile: String, _ items: [StartItem]?, _ open: String?, _ error: String?) -> Void)?
     var onStopAgent: ((_ reqId: String, _ back: Bool?, _ error: String?) -> Void)?
@@ -357,6 +357,8 @@ final class LpmClient: NSObject {
     private var subscribed = Set<String>() // termIds we auto-re-sub on reconnect
     // Terminals the phone shows as a chat, which reads without holding control.
     private var chatViews = Set<String>()
+    // Terminals still read though nobody sees them, which don't hold control either.
+    private var unseen = Set<String>()
     private var watchedProjects = Set<String>() // projects we auto-re-watch on reconnect
     // How far into each terminal's output stream this phone has applied, so a
     // re-subscribe (reconnect, unlock, dropped frames) asks for the missed slice
@@ -551,15 +553,7 @@ final class LpmClient: NSObject {
     // `historyRenameFolder`: a new name for a folder of prompts.
     static let historyRenameFolderFeature = "historyRenameFolder"
 
-    // Requests made while the link is down or half-dead, delivered on the next
-    // `ready`. iOS kills the socket seconds after backgrounding and the
-    // heartbeat can take a while to notice, so the tap that comes right after
-    // reopening the app (often the very send that exposes the dead socket)
-    // would otherwise vanish silently. Live traffic (keystrokes, resizes,
-    // subscriptions) is deliberately excluded: replaying stale input after a
-    // reconnect is worse than dropping it, and subscriptions re-send on ready.
-    private var pendingSends: [String] = []
-    private let maxPendingSends = 32
+    private var pending = PendingSends()
 
     // Reconnection. Over a cellular Tailscale path the tunnel flaps (direct ↔
     // DERP), so a connection can establish and drop within seconds; the client
@@ -908,7 +902,7 @@ final class LpmClient: NSObject {
         pairGuard?.cancel(); pairGuard = nil
         cancelReconnect()
         teardownTask()
-        pendingSends.removeAll()
+        pending.clear()
         set(.idle)
     }
 
@@ -994,7 +988,7 @@ final class LpmClient: NSObject {
         wantConnected = false
         cancelReconnect()
         teardownTask()
-        pendingSends.removeAll()
+        pending.clear()
         set(.idle)
         onPairDenied?(reason, message)
     }
@@ -1078,7 +1072,7 @@ final class LpmClient: NSObject {
         wantConnected = false
         cancelReconnect()
         teardownTask()
-        pendingSends.removeAll()
+        pending.clear()
         set(.failed(msg))
     }
 
@@ -1209,7 +1203,7 @@ final class LpmClient: NSObject {
             guard let self, opened === self.task,
                   let frame = self.pendingHandshakeFrame else { return }
             self.pendingHandshakeFrame = nil
-            self.transmit(frame, requeueOnFailure: false)
+            self.transmit(PendingSends.Frame(text: frame), requeueOnFailure: false)
             if self.handshakeIsAuth { self.authSentAt = Date() }
         }
     }
@@ -1258,6 +1252,9 @@ final class LpmClient: NSObject {
     }
     func unwatchConversation(id: String, agent: String? = nil) {
         sendLive(Wire.conversationUnwatch(id: id, agent: agent))
+    }
+    func keepConversation(id: String, _ kept: ConversationKept, agent: String? = nil) {
+        sendLive(Wire.conversationKept(id: id, kept, agent: agent))
     }
     func requestConversationPage(id: String, project: String, before: String, until: String? = nil, reqId: String,
                                  agent: String? = nil) {
@@ -1520,7 +1517,9 @@ final class LpmClient: NSObject {
                             notifyCount: notifyCount,
                             notifyProjects: notifyProjects))
     }
-    func answerAgent(_ answer: AgentAnswer, reqId: String) { send(Wire.answerAgent(answer, reqId: reqId)) }
+    func answerAgent(_ answer: AgentAnswer, reqId: String) {
+        send(Wire.answerAgent(answer, reqId: reqId), answering: answer.question, reqId: reqId)
+    }
     func sendLiveActivity(on: Bool, token: String?, startToken: String? = nil, dismissed: Bool = false,
                           env: String) {
         send(Wire.liveActivity(on: on, token: token, startToken: startToken, dismissed: dismissed, env: env))
@@ -1812,26 +1811,28 @@ final class LpmClient: NSObject {
         case .markResolved(let path): sendLive(Wire.gitConflictResolved(project: project, path: path))
         }
     }
+    /// Read again once the link is back rather than queued: only the screen as it is then counts.
     func requestAgentDialog(project: String, terminalId: String, start: Bool = false) {
-        send(Wire.agentDialog(project: project, terminalId: terminalId, start: start))
+        sendLive(Wire.agentDialog(project: project, terminalId: terminalId, start: start))
     }
     func pickAgentDialog(_ read: AgentDialogRead, option: String, reqId: String) {
-        send(Wire.pickAgentDialog(read, option: option, reqId: reqId))
+        send(Wire.pickAgentDialog(read, option: option, reqId: reqId), answering: read.question, reqId: reqId)
     }
     func actOnAgentDialog(_ read: AgentDialogRead, form: AgentDialogFormAction, reqId: String) {
-        send(Wire.actOnAgentDialog(read, form: form, reqId: reqId))
+        send(Wire.actOnAgentDialog(read, form: form, reqId: reqId), answering: read.question, reqId: reqId)
     }
     func actOnMcpForm(_ read: AgentDialogRead, _ action: McpFormAction, reqId: String) {
-        send(Wire.actOnMcpForm(read, action, reqId: reqId))
+        send(Wire.actOnMcpForm(read, action, reqId: reqId), answering: read.question, reqId: reqId)
     }
     func writeAgentDialog(_ read: AgentDialogRead, option: String, text: String, approve: Bool, reqId: String) {
-        send(Wire.writeAgentDialog(read, option: option, text: text, approve: approve, reqId: reqId))
+        send(Wire.writeAgentDialog(read, option: option, text: text, approve: approve, reqId: reqId),
+             answering: read.question, reqId: reqId)
     }
     func rewindAgent(project: String, terminalId: String, plan: ConversationRewind.Plan, code: Bool,
                      stop: Bool = false, reqId: String) {
         send(Wire.rewindAgent(project: project, terminalId: terminalId, item: plan.item, prompt: plan.prompt,
                               skip: plan.skip, code: code, stop: stop, checkpoint: plan.checkpoint, paths: plan.paths,
-                              reqId: reqId))
+                              whole: plan.files?.whole ?? true, reqId: reqId))
     }
     func stopAgent(project: String, terminalId: String, prompt: String, reqId: String) {
         send(Wire.stopAgent(project: project, terminalId: terminalId, prompt: prompt, reqId: reqId))
@@ -1845,8 +1846,8 @@ final class LpmClient: NSObject {
     func undoTurns(terminalId: String, reqId: String) {
         send(Wire.undoTurns(terminalId: terminalId, reqId: reqId))
     }
-    func undoTurnPlan(checkpoint: String, paths: [String]?, reqId: String) {
-        send(Wire.undoTurnPlan(checkpoint: checkpoint, paths: paths, reqId: reqId))
+    func undoTurnPlan(checkpoint: String, paths: [String], since: Bool = false, reqId: String) {
+        send(Wire.undoTurnPlan(checkpoint: checkpoint, paths: paths, since: since, reqId: reqId))
     }
     func undoTurn(terminalId: String, checkpoint: String, whole: Bool, reqId: String) {
         send(Wire.undoTurn(terminalId: terminalId, checkpoint: checkpoint, whole: whole, reqId: reqId))
@@ -1950,7 +1951,7 @@ final class LpmClient: NSObject {
         subscribed.insert(id)
         streamOffset[id] = nil
         awaitingSeed.insert(id)
-        sendLive(Wire.sub(id: id, chat: chatViews.contains(id)))
+        sendLive(Wire.sub(id: id, chat: readsOnly(id)))
     }
 
     /// Catch a terminal already on screen back up (the app was backgrounded, or
@@ -1961,12 +1962,13 @@ final class LpmClient: NSObject {
     func resync(_ id: String) {
         guard subscribed.contains(id), !awaitingSeed.contains(id) else { return }
         awaitingSeed.insert(id)
-        sendLive(Wire.sub(id: id, from: streamOffset[id], chat: chatViews.contains(id)))
+        sendLive(Wire.sub(id: id, from: streamOffset[id], chat: readsOnly(id)))
     }
 
     /// Switch a terminal between its chat and its terminal view. Only the terminal
     /// view holds control, as opening it does: a chat draws no screen to size.
     func showChat(_ id: String, _ chat: Bool) {
+        unseen.remove(id)
         guard chatViews.contains(id) != chat else { return }
         if chat { chatViews.insert(id) } else { chatViews.remove(id) }
         guard subscribed.contains(id) else { return }
@@ -1974,9 +1976,20 @@ final class LpmClient: NSObject {
     }
     func showsChat(_ id: String) -> Bool { chatViews.contains(id) }
 
+    /// Nobody here sees the terminal any more, though its stream goes on: its size is
+    /// up to whoever still shows it.
+    func leave(_ id: String) {
+        guard subscribed.contains(id), !readsOnly(id) else { return }
+        unseen.insert(id)
+        sendLive(Wire.release(id: id))
+    }
+
+    private func readsOnly(_ id: String) -> Bool { chatViews.contains(id) || unseen.contains(id) }
+
     func unsubscribe(_ id: String) {
         subscribed.remove(id)
         chatViews.remove(id)
+        unseen.remove(id)
         streamOffset[id] = nil
         awaitingSeed.remove(id)
         sendLive(Wire.unsub(id: id))
@@ -2005,20 +2018,39 @@ final class LpmClient: NSObject {
         didSet { if inForeground != oldValue { sendLive(Wire.presence(active: inForeground)) } }
     }
     func sendInput(_ id: String, _ data: String) { sendLive(Wire.input(id: id, data: data)) }
+    func sendEnter(_ id: String, again: Bool) { sendLive(Wire.enter(id: id, again: again)) }
     func resize(_ id: String, cols: Int, rows: Int) { sendLive(Wire.resize(id: id, cols: cols, rows: rows)) }
 
     // MARK: plumbing
 
     /// Reliable request send: queued while the link isn't ready, re-queued when
     /// the socket turns out to be dead, flushed on the next `ready`.
-    private func send(_ text: String) {
-        if let demoServer { demoServer.receive(text); return }
+    private func send(_ text: String) { send(PendingSends.Frame(text: text)) }
+
+    /// An answer to `question`, sent as `reqId`, which `withdraw` can take back.
+    private func send(_ text: String, answering question: String, reqId: String) {
+        send(PendingSends.Frame(text: text, answer: .init(reqId: reqId, question: question)))
+    }
+
+    private func send(_ frame: PendingSends.Frame) {
+        if let demoServer { demoServer.receive(frame.text); return }
+        pending.begin(frame)
         guard task != nil, case .ready = state else {
-            enqueue(text)
+            enqueue(frame)
             return
         }
-        transmit(text, requeueOnFailure: true)
+        transmit(frame, requeueOnFailure: true)
     }
+
+    /// Takes back the answer sent as `reqId`, so it doesn't reach the Mac later on; one
+    /// that has left the phone can't be.
+    func withdraw(_ reqId: String) { pending.withdraw(reqId) }
+
+    /// Whether another answer was given in `terminal` after the one sent as `reqId`.
+    func answered(_ terminal: String, since reqId: String) -> Bool { pending.answered(terminal, since: reqId) }
+
+    /// Whether the answer sent as `reqId` is still on the phone, to go out once the link is back.
+    func holds(_ reqId: String) -> Bool { pending.holds(reqId) }
 
     /// Fire-and-forget send for live traffic (keystrokes, resizes, sub/unsub):
     /// dropped rather than replayed stale after a reconnect. Requires a live,
@@ -2027,45 +2059,38 @@ final class LpmClient: NSObject {
     private func sendLive(_ text: String, sent: (@MainActor () -> Void)? = nil) {
         if let demoServer { demoServer.receive(text); return }
         guard task != nil, case .ready = state else { return }
-        transmit(text, requeueOnFailure: false, sent: sent)
+        transmit(PendingSends.Frame(text: text), requeueOnFailure: false, sent: sent)
     }
 
-    private func transmit(_ text: String, requeueOnFailure: Bool, sent: (@MainActor () -> Void)? = nil) {
-        if let demoServer { demoServer.receive(text); return }
+    private func transmit(_ frame: PendingSends.Frame, requeueOnFailure: Bool, sent: (@MainActor () -> Void)? = nil) {
+        if let demoServer { demoServer.receive(frame.text); return }
         guard let t = task else {
-            if requeueOnFailure { enqueue(text) }
+            if requeueOnFailure { enqueue(frame) }
             return
         }
-        t.send(.string(text)) { [weak self] err in
+        t.send(.string(frame.text)) { [weak self] err in
             guard err != nil else {
+                if frame.answer != nil { self?.main { self?.pending.left(frame) } }
                 if let sent { self?.main { MainActor.assumeIsolated { sent() } } }
                 return
             }
             self?.main {
                 guard let self else { return }
-                if requeueOnFailure { self.enqueue(text) }
+                if requeueOnFailure { self.enqueue(frame) }
                 guard t === self.task else { return } // ignore a stale task's send
                 self.transientFailure("send failed", error: err)
             }
         }
     }
 
-    private func enqueue(_ text: String) {
-        guard wantConnected else { return }
-        // At the cap, drop this new send rather than silently evicting an older
-        // queued request (which could be an important one, e.g. a git commit).
-        guard pendingSends.count < maxPendingSends else {
-            onSendQueueFull?()
-            return
-        }
-        pendingSends.append(text)
+    private func enqueue(_ frame: PendingSends.Frame) {
+        guard wantConnected else { return pending.left(frame) }
+        if !pending.queue(frame) { onSendQueueFull?() }
     }
 
     private func flushPending() {
-        guard case .ready = state, !pendingSends.isEmpty else { return }
-        let queued = pendingSends
-        pendingSends.removeAll()
-        for frame in queued { transmit(frame, requeueOnFailure: true) }
+        guard case .ready = state, !pending.isEmpty else { return }
+        for frame in pending.take() { transmit(frame, requeueOnFailure: true) }
     }
 
     private func receiveLoop(_ task: URLSessionWebSocketTask) {
@@ -2376,7 +2401,7 @@ final class LpmClient: NSObject {
                 self.onGitAutoSwitchBase?(proj, base, error, pullError)
             case .apnsToken(let ok, let count): self.onApnsToken?(ok, count)
             case .answerAgent(let reqId, let error): self.onAnswerAgent?(reqId, error)
-            case .rewindAgent(let reqId, let error, let undo): self.onRewindAgent?(reqId, error, undo)
+            case .rewindAgent(let reqId, let reply): self.onRewindAgent?(reqId, reply)
             case .startCheck(let project, let profile, let service, let items):
                 self.onStartCheck?(project, profile, service, items)
             case .startFix(let project, let profile, let items, let open, let error):

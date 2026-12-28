@@ -3,6 +3,9 @@
 //! notification names the status report it was sent for, and the Mac types into
 //! the terminal only while that report still stands — a late tap must never land
 //! in whatever the agent shows by then.
+use super::agent_screen::gone;
+use super::shells_turn::{type_for_agent, EXITED};
+use super::typed_answer::{write_apart, AskedIn, WRITE_GAP};
 use super::RemoteHub;
 use crate::agent_box::BoxAgent;
 use crate::agentkind::AgentKind;
@@ -30,13 +33,10 @@ const PICK: &str = "pick";
 /// A form's tabs, highlight, note or cancel (`FormAction`).
 const FORM: &str = "form";
 /// An answer written in one of the dialog's text boxes.
-const INPUT: &str = "input";
+pub(super) const INPUT: &str = "input";
 /// A field of an MCP server's form filled in, or the form sent (`McpFormAction`).
 const MCP_FORM: &str = "mcpForm";
 
-/// Between the writes of one form action or written answer, so the terminal
-/// reads each key apart.
-const FORM_WRITE_GAP: Duration = Duration::from_millis(60);
 /// An MCP form works out what a key does from what it drew for the key before.
 const MCP_FORM_WRITE_GAP: Duration = Duration::from_millis(200);
 
@@ -51,18 +51,18 @@ const QUIET_CEILING: Duration = Duration::from_millis(1500);
 const ENTER_VERIFY: Duration = Duration::from_millis(500);
 
 #[derive(Default)]
-struct Request {
+pub(super) struct Request {
     project: String,
     terminal: String,
     key: String,
     ts: i64,
-    action: String,
-    text: String,
+    pub(super) action: String,
+    pub(super) text: String,
     /// For a pick: the option's key, and the id of the dialog it was picked from.
     option: String,
     dialog: String,
-    form: Option<crate::agent_dialog::FormAction>,
-    mcp_form: Option<crate::agent_dialog::McpFormAction>,
+    pub(super) form: Option<crate::agent_dialog::FormAction>,
+    pub(super) mcp_form: Option<crate::agent_dialog::McpFormAction>,
     /// For an input: send the text with a yes (a plan approved with feedback).
     approve: bool,
     /// For a pick: the question the agent asks before it starts, which no report
@@ -159,7 +159,9 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
     std::thread::spawn(move || {
-        let mut reply = match answer(&hub, &app, &request) {
+        let answered =
+            super::one_answer::in_turn(&request.terminal, || answer(&hub, &app, &request));
+        let mut reply = match answered {
             Ok(()) => json!({ "ok": true }),
             Err(e) => json!({ "ok": false, "error": e }),
         };
@@ -198,14 +200,10 @@ pub(super) fn pick(
         dialog: dialog.to_string(),
         ..Default::default()
     };
-    let moved_on = type_if_shown(hub, app, &request, || match text {
-        Some(text) => super::dialog::input_still_shown(hub, terminal, dialog, option, text, false),
-        None => super::dialog::still_shown(hub, terminal, dialog, option).map(|keys| vec![keys]),
-    })?;
-    if let (None, Some(text)) = (&moved_on, text) {
-        super::own_answer::note(terminal, text);
-    }
-    Ok(moved_on)
+    if_still_asked(hub, app, &request, || match text {
+        Some(_) => type_answer(hub, app, &request),
+        None => pick_listed(hub, app, &request),
+    })
 }
 
 /// Goes to question `to` of the form `dialog`, the way a phone's `form` does,
@@ -229,24 +227,26 @@ pub(super) fn go_to_tab(
         dialog: dialog.to_string(),
         ..Default::default()
     };
-    type_if_shown(hub, app, &request, || {
-        super::dialog::form_still_shown(hub, terminal, dialog, &action)
+    if_still_asked(hub, app, &request, || {
+        let writes = super::dialog::form_still_shown(hub, terminal, dialog, &action)?;
+        let press = |keys: &str| type_for_agent(app, terminal, keys);
+        write_apart(press, &writes, WRITE_GAP)
     })
 }
 
-/// Types what `writes` works out from the dialog still on `r`'s screen, or says in
-/// words what moved on.
-fn type_if_shown(
+/// Runs `act` while the question `r` answers still waits, or says in words what
+/// moved on.
+fn if_still_asked(
     hub: &RemoteHub,
     app: &AppHandle,
     r: &Request,
-    writes: impl FnOnce() -> Result<Vec<String>, String>,
+    act: impl FnOnce() -> Result<(), String>,
 ) -> Result<Option<String>, String> {
     let entries = app.state::<Arc<StatusStore>>().list(&r.project);
-    let press = |keys: &str| crate::pty::remote_write(app, &r.terminal, keys).map_err(|_| gone());
-    match make_way(hub, &entries, r, press).and_then(|()| writes()) {
-        Ok(writes) => write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP).map(|()| None),
-        Err(moved_on) => Ok(Some(moved_on)),
+    let press = |keys: &str| type_for_agent(app, &r.terminal, keys);
+    match make_way(hub, &entries, r, press).and_then(|()| act()) {
+        Err(e) if e == gone() => Err(e),
+        answered => Ok(answered.err()),
     }
 }
 
@@ -255,10 +255,9 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         return Err("This notification doesn't name a terminal.".into());
     }
     let entries = app.state::<Arc<StatusStore>>().list(&r.project);
+    let press = |keys: &str| type_for_agent(app, &r.terminal, keys);
     if r.action != REPLY {
-        make_way(hub, &entries, r, |keys| {
-            crate::pty::remote_write(app, &r.terminal, keys).map_err(|_| gone())
-        })?;
+        make_way(hub, &entries, r, press)?;
     }
     match r.action.as_str() {
         ALLOW | DENY => {
@@ -267,13 +266,15 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
             if r.action == ALLOW && !r.dialog.is_empty() {
                 super::dialog::allow_still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             }
+            if r.action == DENY {
+                super::alerted::may_deny(hub, &r.terminal, &r.dialog, r.ts)?;
+            }
             let key = if r.action == ALLOW { "\r" } else { "\x1b" };
-            crate::pty::remote_write(app, &r.terminal, key).map_err(|_| gone())
+            press(key)
         }
         PICK => {
-            let keys = super::dialog::still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
             let dropped = super::dialog::drops_answers(hub, &r.terminal, &r.option);
-            crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())?;
+            pick_listed(hub, app, r)?;
             if dropped {
                 super::own_answer::clear(hub, app, &r.terminal);
             }
@@ -281,12 +282,12 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         }
         ALWAYS => {
             let keys = super::dialog::always_still_shown(hub, &r.terminal, &r.dialog, &r.option)?;
-            crate::pty::remote_write(app, &r.terminal, &keys).map_err(|_| gone())
+            press(&keys)
         }
         FORM => {
             let action = r.form.as_ref().ok_or("This answer isn't one lpm knows.")?;
             let writes = super::dialog::form_still_shown(hub, &r.terminal, &r.dialog, action)?;
-            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)?;
+            write_apart(press, &writes, WRITE_GAP)?;
             if matches!(action, crate::agent_dialog::FormAction::Cancel) {
                 super::own_answer::clear(hub, app, &r.terminal);
             }
@@ -298,21 +299,9 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
                 .as_ref()
                 .ok_or("This answer isn't one lpm knows.")?;
             let writes = super::dialog::mcp_form_still_shown(hub, &r.terminal, &r.dialog, action)?;
-            write_apart(app, &r.terminal, &writes, MCP_FORM_WRITE_GAP)
+            write_apart(press, &writes, MCP_FORM_WRITE_GAP)
         }
-        INPUT => {
-            let writes = super::dialog::input_still_shown(
-                hub,
-                &r.terminal,
-                &r.dialog,
-                &r.option,
-                &r.text,
-                r.approve,
-            )?;
-            write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP)?;
-            super::own_answer::note(&r.terminal, &r.text);
-            Ok(())
-        }
+        INPUT => type_answer(hub, app, r),
         REPLY => {
             let text = reply_text(&r.text)?;
             ready_for_reply(&entries, &r.terminal)?;
@@ -327,6 +316,46 @@ fn answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     }
 }
 
+/// Runs `act` with the terminal the answer goes to.
+fn asked_in<T>(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    terminal: &str,
+    act: impl FnOnce(&AskedIn) -> T,
+) -> T {
+    let session = crate::pty::session(&app.state::<crate::pty::PtyState>(), terminal);
+    act(&AskedIn {
+        read: &|| super::dialog::on_screen(hub, terminal),
+        rows: &|| super::agent_screen::on_screen(hub, terminal),
+        press: &|keys| type_for_agent(app, terminal, keys),
+        drew_at: &|| session.as_ref().map_or(0, |s| s.last_output()),
+    })
+}
+
+fn pick_listed(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
+    asked_in(hub, app, &r.terminal, |at| {
+        let dialog = at.empty_box(&r.dialog, &r.option)?;
+        let keys = super::dialog::still_shown(hub, &r.terminal, &dialog, &r.option)?;
+        (at.press)(&keys)
+    })
+}
+
+fn type_answer(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
+    let (asked, writes) = super::dialog::input_still_shown(
+        hub,
+        &r.terminal,
+        &r.dialog,
+        &r.option,
+        &r.text,
+        r.approve,
+    )?;
+    asked_in(hub, app, &r.terminal, |at| {
+        at.send(&asked, &r.option, &r.text, writes)
+    })?;
+    super::own_answer::note(&r.terminal, &r.text);
+    Ok(())
+}
+
 /// Readies the terminal for an answer to what it still asks. Text in the message box
 /// is put away for that one only: a late answer types nothing at all.
 fn make_way(
@@ -336,7 +365,12 @@ fn make_way(
     press: impl Fn(&str) -> Result<(), String>,
 ) -> Result<(), String> {
     still_open(entries, r)?;
-    super::agent_screen::put_draft_away(hub, &r.terminal, &r.dialog, press)
+    super::answer_length::check(r)?;
+    let told = (r.action == DENY && r.dialog.is_empty())
+        .then(|| super::alerted::shown(&r.terminal, r.ts))
+        .flatten();
+    let dialog = told.as_deref().unwrap_or(&r.dialog);
+    super::agent_screen::put_draft_away(hub, &r.terminal, dialog, press)
 }
 
 fn still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String> {
@@ -345,25 +379,6 @@ fn still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String> {
         PICK | FORM | INPUT => still_asked(entries, r),
         _ => Err("This answer isn't one lpm knows.".into()),
     }
-}
-
-fn write_apart(
-    app: &AppHandle,
-    terminal: &str,
-    writes: &[String],
-    gap: Duration,
-) -> Result<(), String> {
-    for (i, keys) in writes.iter().enumerate() {
-        if i > 0 {
-            std::thread::sleep(gap);
-        }
-        crate::pty::remote_write(app, terminal, keys).map_err(|_| gone())?;
-    }
-    Ok(())
-}
-
-fn gone() -> String {
-    "The terminal is closed.".into()
 }
 
 fn prompt_still_open(entries: &[StatusEntry], r: &Request) -> Result<(), String> {
@@ -450,12 +465,14 @@ fn agent_still_there(
         })
     };
     match shell_at_prompt {
-        Some(true) => Err("The agent has exited. Open the tab to reply.".into()),
+        Some(true) => Err(EXITED.into()),
         Some(false) => Ok(()),
         None if reported() => Ok(()),
         None => Err("This notification is out of date. Open the tab to reply.".into()),
     }
 }
+
+const ASKING: &str = "The agent is asking something. Open the tab to answer.";
 
 /// Types `text` into the agent in `terminal` and submits it, the way a reply
 /// from a notification goes (ci_fix_loop.rs sends the next failing check so).
@@ -465,7 +482,7 @@ pub(crate) fn type_prompt(app: &AppHandle, terminal: &str, text: &str) -> Result
 }
 
 fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> Result<(), String> {
-    let write = |data: &str| crate::pty::remote_write(app, terminal, data).map_err(|_| gone());
+    let write = |data: &str| type_for_agent(app, terminal, data);
     if !hub.bracketed_paste(terminal) {
         let line = text.split_whitespace().collect::<Vec<_>>().join(" ");
         return write(&format!("{line}\r"));
@@ -480,11 +497,12 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
     } else {
         ""
     };
-    if let Some(agent) = provider.as_deref().and_then(BoxAgent::of) {
+    let boxed = provider.as_deref().and_then(BoxAgent::of);
+    if let Some(agent) = boxed {
         super::agent_screen::clear_box(hub, terminal, agent, write)?;
         // The view just left may have covered a question.
         if super::dialog::asks_on_screen(app, terminal) {
-            return Err("The agent is asking something. Open the tab to answer.".into());
+            return Err(ASKING.into());
         }
         if super::agent_screen::behind_panel(hub, terminal, agent) {
             let agent = agent.name();
@@ -498,8 +516,16 @@ fn type_reply(hub: &RemoteHub, app: &AppHandle, terminal: &str, text: &str) -> R
     if let Some(s) = &session {
         wait_quiet(|| s.last_output());
     }
+    if boxed.is_some() && super::dialog::asks_on_screen(app, terminal) {
+        return Err(ASKING.into());
+    }
     let enter_at = now_millis();
-    write("\r")?;
+    if let Err(e) = write("\r") {
+        if e == EXITED {
+            super::shells_turn::drop_line(app, terminal);
+        }
+        return Err(e);
+    }
     if let Some(s) = &session {
         std::thread::sleep(ENTER_VERIFY);
         if s.last_output() < enter_at && !super::dialog::asks_on_screen(app, terminal) {

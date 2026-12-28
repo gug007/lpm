@@ -6,6 +6,7 @@ import type { SidebarAgentRow } from "../sidebarAgents";
 import { AgentAskStep } from "./AgentAskStep";
 import { AskInFullButton } from "./askInFull/AskInFullButton";
 import { AskInFullLoaded, loadAskInFull } from "./askInFull/AskInFullLoaded";
+import { ConversationAskFolded } from "./conversation/ConversationAskFolded";
 import { ConversationAskTabs } from "./conversation/ConversationAskTabs";
 import { ASK_SURFACE } from "./conversation/conversationScope";
 import { LineCounts } from "./LineCounts";
@@ -85,6 +86,7 @@ export function SidebarAgentAskCard({
             </div>
           )}
         </div>
+        <ConversationAskFolded dialog={dialog} />
         <SidebarAskAbout {...about} />
         <SidebarAskAnswers
           // What was written in the other goes on here once it closes.

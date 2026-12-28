@@ -27,6 +27,8 @@ interface Options {
   edited: EditedTiming | undefined;
   // The prompt in the input, or null when there's nothing to send.
   readPrompt: () => ComposerPrompt | null;
+  // Its text as the agent is to get it, or null when it can't go yet.
+  ready: (prompt: ComposerPrompt) => Promise<string | null>;
   // Guard against a second send, save or schedule of the same prompt at once.
   claim: (id: string) => boolean;
   release: (id: string) => void;
@@ -61,6 +63,7 @@ export function useComposerSendLater({
   agent,
   edited,
   readPrompt,
+  ready,
   claim,
   release,
   retire,
@@ -136,14 +139,16 @@ export function useComposerSendLater({
       if (!prompt || !claim(prompt.id)) return false;
       try {
         const { images, todoId, draftId } = prompt;
-        const text = keepChangesFresh(prompt.text, terminalId);
+        const written = await ready(prompt);
+        if (written === null) return false;
+        const text = keepChangesFresh(written, terminalId);
         const input = { projectName, historyKey, terminalLabel: targetLabel, agent, text, images, todoId, draftId };
         return await put(input, () => retire(prompt.id), prompt.edited);
       } finally {
         release(prompt.id);
       }
     },
-    [readPrompt, claim, release, retire, projectName, terminalId, historyKey, targetLabel, agent],
+    [readPrompt, ready, claim, release, retire, projectName, terminalId, historyKey, targetLabel, agent],
   );
 
   const pick = useCallback(

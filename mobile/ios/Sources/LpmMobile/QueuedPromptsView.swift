@@ -74,7 +74,7 @@ private struct QueuedPromptRow: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Text(prompt.text)
+            Text(ConversationAgentsTray.typed(prompt.text))
                 .font(.subheadline)
                 .lineLimit(1)
                 .frame(maxWidth: .infinity, alignment: .leading)

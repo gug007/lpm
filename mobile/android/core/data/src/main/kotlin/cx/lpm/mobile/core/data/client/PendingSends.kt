@@ -9,17 +9,26 @@ package cx.lpm.mobile.core.data.client
  * is worse than dropping it.
  */
 internal class PendingSends(private val onFull: () -> Unit) {
-    private val queue = ArrayDeque<String>()
+    /** [reqId] names one its sender may still take back. */
+    data class Frame(val text: String, val reqId: String? = null)
+
+    private val queue = ArrayDeque<Frame>()
 
     val isEmpty: Boolean get() = queue.isEmpty()
 
     /** At the cap, drop the new send rather than evict an older (maybe important) one. */
-    fun add(text: String) {
+    fun add(frame: Frame) {
         if (queue.size >= MAX) return onFull()
-        queue.addLast(text)
+        queue.addLast(frame)
     }
 
-    fun drain(): List<String> = queue.toList().also { queue.clear() }
+    operator fun contains(reqId: String): Boolean = queue.any { it.reqId == reqId }
+
+    fun remove(reqId: String) {
+        queue.removeAll { it.reqId == reqId }
+    }
+
+    fun drain(): List<Frame> = queue.toList().also { queue.clear() }
 
     fun clear() = queue.clear()
 

@@ -1,6 +1,7 @@
 import { memo, useContext } from "react";
 import { count } from "../../count";
 import { capitalized } from "../../generate";
+import { hasChat } from "../../conversation/agentsTray";
 import { firstSentence } from "../../conversation/plainText";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationFoldRow } from "./ConversationFoldRow";
@@ -29,7 +30,8 @@ export const ConversationAgentRow = memo(function ConversationAgentRow({ item }:
         open={open}
         onToggle={() => setOpen(!open)}
         aside={
-          openAgent && (
+          openAgent &&
+          hasChat(item) && (
             <button
               type="button"
               onClick={() => openAgent(item.id)}

@@ -40,7 +40,8 @@ enum SpeechText {
             case .heading:
                 emit(text, block: block.id, pause: 0.5)
             case .listItem:
-                let parts = sentences(text)
+                let parts = text.components(separatedBy: "\n\n")
+                    .flatMap { sentences($0.replacingOccurrences(of: "\n", with: " ")) }
                 for (i, s) in parts.enumerated() {
                     emit(s, block: block.id, pause: i == parts.count - 1 ? 0.35 : 0.1)
                 }
@@ -135,6 +136,7 @@ enum SpeechText {
         s = s.replacingOccurrences(of: footnotePattern, with: " ", options: .regularExpression)
         s = s.replacingOccurrences(of: htmlTagPattern, with: " ", options: .regularExpression)
         s = s.replacingOccurrences(of: taskBoxPattern, with: " ", options: .regularExpression)
+        s = s.replacingOccurrences(of: rangePattern, with: "$1–", options: .regularExpression)
         return s
     }
 
@@ -144,6 +146,8 @@ enum SpeechText {
     private static let htmlTagPattern = "</?[A-Za-z][^>]*>"
     /// A task-list box at the start of a list item: `[ ]`, `[x]`, `[X]`.
     private static let taskBoxPattern = "^\\s*\\[[ xX]?\\]\\s*"
+    /// "5~10 min" is said as a range: without its "~" it would read as 510.
+    private static let rangePattern = "(\\d)~(?=\\d)"
     private static let linkDefinitionPattern = "^\\s*\\[[^\\]]+\\]:\\s*\\S*\\s*$"
 
     /// Markdown punctuation that glues to words (`**bold**`, `` `code` ``) is

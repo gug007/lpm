@@ -191,14 +191,11 @@ pub fn tap(ask: &Ask, picked: &[usize], tap: Tap) -> Outcome {
             Outcome::Draft(next)
         }
         (CHOICE, Tap::Send) if q.multiple => {
-            let labels: Vec<&str> = picked
-                .iter()
-                .filter_map(|&i| q.options.get(i).map(|o| o.label.as_str()))
-                .collect();
-            if labels.is_empty() {
+            let picks = labels(q, picked);
+            if picks.is_empty() {
                 Outcome::Refuse("Pick at least one option first.".into())
             } else {
-                submit(q, json!(labels))
+                submit(q, json!(picks))
             }
         }
         (CHOICE, Tap::Write) if q.other => Outcome::Prompt,
@@ -209,13 +206,37 @@ pub fn tap(ask: &Ask, picked: &[usize], tap: Tap) -> Outcome {
 
 /// What a reply to the question's message (or to the prompt for your own
 /// words) answers: yes or no, an option's label, or the text itself where the
-/// question takes text.
-pub fn reply(ask: &Ask, text: &str) -> Outcome {
+/// question takes text. On a question that takes several it joins the options
+/// `picked` so far, as it does in lpm.
+pub fn reply(ask: &Ask, picked: &[usize], text: &str) -> Outcome {
     let text = text.trim();
-    if text.is_empty() || text.starts_with('/') {
+    if text.is_empty() || is_command(text) {
         return Outcome::Ignore;
     }
-    submit(question(ask), json!(text))
+    let q = question(ask);
+    if q.kind != CHOICE || !q.multiple {
+        return submit(q, json!(text));
+    }
+    let mut picks = labels(q, picked);
+    picks.push(text);
+    submit(q, json!(picks))
+}
+
+fn labels<'a>(q: &'a Question, picked: &[usize]) -> Vec<&'a str> {
+    picked
+        .iter()
+        .filter_map(|&i| q.options.get(i).map(|o| o.label.as_str()))
+        .collect()
+}
+
+/// `/start` and the like are for the bot; a folder such as `/srv/www` is an answer.
+fn is_command(text: &str) -> bool {
+    let Some(rest) = text.strip_prefix('/') else {
+        return false;
+    };
+    let word = rest.split_whitespace().next().unwrap_or_default();
+    let name = word.split('@').next().unwrap_or_default();
+    (1..=32).contains(&name.len()) && name.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_')
 }
 
 #[cfg(test)]

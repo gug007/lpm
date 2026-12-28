@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchState
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.agents.AskWords
+import cx.lpm.mobile.core.data.agents.WriteOutcome
 import cx.lpm.mobile.core.data.conversation.AskedStepStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
@@ -61,6 +63,7 @@ import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.agentRow
+import cx.lpm.mobile.core.model.cancels
 import cx.lpm.mobile.core.model.finishedAgent
 import cx.lpm.mobile.core.model.lastReply
 import cx.lpm.mobile.core.model.livePlan
@@ -74,6 +77,7 @@ import cx.lpm.mobile.core.ui.resume.ResumeRow
 import cx.lpm.mobile.core.ui.resume.agentSessionTime
 import cx.lpm.mobile.feature.terminal.composer.AskAnswerStore
 import cx.lpm.mobile.feature.terminal.composer.AskAnswerTarget
+import cx.lpm.mobile.feature.terminal.composer.BoxedWords
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
@@ -380,7 +384,7 @@ class ConversationViewModel @AssistedInject constructor(
                     input = this.dialogs?.inputAvailable == true,
                     amend = this.dialogs?.amendAvailable == true,
                     composing = status.composing[target.terminal]
-                        ?.takeIf { it.dialog.id == ask.read.dialog?.id }?.option?.key,
+                        ?.takeIf { it.answers(ask.read) }?.option?.key,
                     composer = target.terminal in status.composers
                 )
             }
@@ -622,9 +626,21 @@ class ConversationViewModel @AssistedInject constructor(
         dialogs?.follow(target.project, target.terminal, key)
     }
 
-    fun pick(ask: AgentAsk, option: AgentDialogOption) {
-        answers?.clear(target.terminal)
-        dialogs?.pick(option, ask.read)
+    /**
+     * Words not sent yet stay beside a box ticked, go with Submit, and end with another
+     * answer. [adding]: the own choice written in the card, where the message box has none.
+     */
+    fun pick(ask: AgentAsk, option: AgentDialogOption, adding: AskWords? = null) {
+        val dialog = ask.read.dialog ?: return
+        val submits = option.key == AgentDialogOption.SUBMIT_KEY
+        val boxed = if (submits && adding == null) answers?.ownChoice(ask.read) else null
+        if (boxed == BoxedWords.Held) return
+        if (!submits && !option.toggles) answers?.clear(target.terminal)
+        val cancels = option.chat || dialog.cancels(option)
+        val words = adding ?: (boxed as? BoxedWords.Words)?.words
+        dialogs?.pick(option, ask.read, words) { outcome ->
+            if (cancels && outcome == WriteOutcome.Taken) answers?.handBack(ask.read)
+        }
     }
 
     /** Writes the answer to [option] in the tab's message box; false when no box is there to take it. */
@@ -632,7 +648,11 @@ class ConversationViewModel @AssistedInject constructor(
         answers?.answerInComposer(ask.read, option) == true
 
     fun act(ask: AgentAsk, action: AgentFormAction) {
-        dialogs?.act(action, ask.read)
+        dialogs?.act(action, ask.read) { outcome ->
+            if (action == AgentFormAction.Cancel && outcome == WriteOutcome.Taken) {
+                answers?.handBack(ask.read)
+            }
+        }
     }
 
     fun act(ask: AgentAsk, action: McpFormAction, first: McpFormAction?) {

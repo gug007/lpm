@@ -5,12 +5,20 @@
 // field to field, letters into a text field, → opening a list and ← closing it,
 // Space picking in a list or flipping a yes/no, Backspace clearing.
 
+import { joinWrapped, rowWidth, type Ink } from "./agentDialogWrap";
+import { textWidth } from "./charWidth";
+
 const HEADER = /^\s*MCP server [“"](.+?)[”"] (requests your input|wants to open a URL)\s*$/;
 const BUTTONS = /^\s*(❯\s+)?Accept\s+(❯\s+)?Decline\s*$/;
 const HINT = /^(?=.*\bEsc to cancel\b)(?=.*(↑\/↓ to navigate|←\/→ to switch))/i;
 // Its value is beside it, or on a screen too narrow for that, on the row below.
 const FIELD = /^(\s*)(❯\s+)?(\S.*?)(\*)?:(?:\s{2,}(\S.*?))?\s*$/;
 const VALUE_INDENT = 2;
+// A value the screen has no room for ends in "…" this close to its edge.
+const CUT_SLACK = 8;
+// While a text is written its rows end sooner, and hold only so much.
+const CURSOR_COLS = 5;
+const WRITING_COLS = 61;
 const CHOICE = /^\s*(❯\s+)?([◯◉☐☒])\s+(.+?)\s*$/;
 const MORE = /^\s*([↑↓]) (\d+) more\s*$/;
 const GUTTER = /^\s*│ ?/;
@@ -34,6 +42,8 @@ export interface McpFormField {
   required: boolean;
   /** What it holds, "" while it holds nothing. */
   value: string;
+  /** The screen has room for the start of `value` only, and "…" after it. */
+  cut?: true;
   current: boolean;
   /** How the highlighted field takes an answer; the others don't say. */
   kind?: "text" | "list" | "toggle";
@@ -77,11 +87,21 @@ export type McpFormAction =
 const indent = (line: string) => line.length - line.trimStart().length;
 
 /** The MCP form on screen, or null when there is none. `wrong` says whether a
- *  row is drawn red, as what's wrong with a field is and what it's for isn't. */
-export function readMcpForm(lines: string[], wrong: (line: string) => boolean = () => false): McpForm | null {
+ *  row is drawn red, as what's wrong with a field is and what it's for isn't, and
+ *  `ink` what its characters are drawn in: a text's rows are as its first is. A form
+ *  `held` over unsent text has another hint, already cut off `lines`. */
+export function readMcpForm(
+  lines: string[],
+  wrong: (line: string) => boolean = () => false,
+  cols = 0,
+  ink?: Ink,
+  held = false,
+): McpForm | null {
   const top = lines.findLastIndex((line) => HEADER.test(line));
   if (top < 0) return null;
-  const hint = lines.findIndex((line, i) => i > top && HINT.test(`${line.trimEnd()} ${lines[i + 1]?.trim() ?? ""}`));
+  const hint = held
+    ? lines.length
+    : lines.findIndex((line, i) => i > top && HINT.test(`${line.trimEnd()} ${lines[i + 1]?.trim() ?? ""}`));
   const buttons = lines.findIndex((line, i) => i > top && BUTTONS.test(line));
   if (hint < 0 || buttons < 0 || buttons > hint) return null;
   const [, server, asks] = HEADER.exec(lines[top])!;
@@ -99,12 +119,14 @@ export function readMcpForm(lines: string[], wrong: (line: string) => boolean = 
   }
   const form: McpForm = { server, message: message.join(" "), fields: [], above: 0, below: 0 };
   if (link) form.url = readLink(lines.slice(i, buttons));
-  else readFields(lines.slice(i, buttons), form, wrong);
+  else readFields(lines.slice(i, buttons), form, wrong, cols, ink, ink?.(lines[hint] ?? ""));
   const pressed = BUTTONS.exec(lines[buttons])!;
   if (pressed[1]) form.button = "accept";
   else if (pressed[2]) form.button = "decline";
   const current = form.fields.find((field) => field.current);
-  if (current) current.kind = current.choices || current.kind === "list" ? "list" : /\bSpace to toggle\b/i.test(`${lines[hint].trimEnd()} ${lines[hint + 1]?.trim() ?? ""}`) ? "toggle" : "text";
+  const says = `${lines[hint]?.trimEnd() ?? ""} ${lines[hint + 1]?.trim() ?? ""}`;
+  const toggles = held ? /^(?:Yes|No)$/.test(current?.value ?? "") : /\bSpace to toggle\b/i.test(says);
+  if (current) current.kind = current.choices || current.kind === "list" ? "list" : toggles ? "toggle" : "text";
   if (current?.choices) current.value = current.choices.filter((choice) => choice.picked).map((choice) => choice.label).join(", ");
   return form;
 }
@@ -120,9 +142,23 @@ function readLink(rows: string[]): string[] {
   return link;
 }
 
-function readFields(rows: string[], form: McpForm, wrong: (line: string) => boolean) {
+/** `grey` is what the hint is drawn in, as is what a field is for. */
+function readFields(
+  rows: string[],
+  form: McpForm,
+  wrong: (line: string) => boolean,
+  cols: number,
+  ink?: Ink,
+  grey?: string,
+) {
   let column = -1;
   let valueBelow = false;
+  // The last row of the text read last, while the rows under it may carry it on.
+  let text: { row: string; at: number; ink: string } | null = null;
+  const textFrom = (row: string, at: number, value: string) => {
+    const drawn = value ? ink?.(row, at) : undefined;
+    return drawn && drawn !== grey ? { row, at: textWidth(row.slice(0, at)), ink: drawn } : null;
+  };
   for (const line of rows) {
     if (!line.trim()) continue;
     const more = MORE.exec(line);
@@ -138,8 +174,10 @@ function readFields(rows: string[], form: McpForm, wrong: (line: string) => bool
     const at = field ? field[1].length + (field[2]?.length ?? 0) : -1;
     if (field && (column < 0 || at <= column)) {
       column = at;
-      form.fields.push(readField(field));
+      const added = readField(field);
+      form.fields.push(cutShort(added, line, cols));
       valueBelow = !field[5];
+      text = textFrom(line, line.trimEnd().length - (field[5]?.length ?? 0), added.value);
       continue;
     }
     const last = form.fields[form.fields.length - 1];
@@ -148,9 +186,18 @@ function readFields(rows: string[], form: McpForm, wrong: (line: string) => bool
       valueBelow = false;
       if (indent(line) <= column + VALUE_INDENT) {
         setValue(last, line.trim());
+        cutShort(last, line, cols);
+        text = textFrom(line, indent(line), last.value);
         continue;
       }
     }
+    if (text && indent(line) === text.at && ink?.(line, indent(line)) === text.ink) {
+      const edge = last.current ? Math.min(cols - CURSOR_COLS, text.at + WRITING_COLS) : cols;
+      last.value = joinWrapped(last.value, text.row, line, edge);
+      text = { ...text, row: line };
+      continue;
+    }
+    text = null;
     // Under a field: the choices of its open list, what it's for, or what is wrong with it.
     const choice = CHOICE.exec(line);
     if (choice) {
@@ -166,6 +213,12 @@ function readFields(rows: string[], form: McpForm, wrong: (line: string) => bool
 function readField(m: RegExpExecArray): McpFormField {
   const field: McpFormField = { label: m[3], required: !!m[4], value: "", current: !!m[2] };
   setValue(field, m[5] ?? "");
+  return field;
+}
+
+/** `field`, marked where `row`, the last of its value, has no room for the rest. */
+function cutShort(field: McpFormField, row: string, cols: number): McpFormField {
+  if (!field.current && field.kind !== "list" && field.value.endsWith("…") && rowWidth(row) >= cols - CUT_SLACK) field.cut = true;
   return field;
 }
 
@@ -193,7 +246,6 @@ const MAX_TEXT_CHARS = 1000;
 export function plainText(text: string): string {
   return [...text.replace(/[\r\n]/g, " ")]
     .filter((c) => !/\p{Cc}/u.test(c))
-    .slice(0, MAX_TEXT_CHARS)
     .join("")
     .trim();
 }
@@ -220,7 +272,8 @@ export function mcpFormWrites(form: McpForm, action: McpFormAction): string[] {
     case "text": {
       if (field?.kind !== "text") return [];
       const text = plainText(action.text);
-      // The row shows only the end of a longer text, so clear all it could hold.
+      // Words added at the end go in there, whatever the row has no room to show.
+      if (field.value && !field.cut && text.startsWith(field.value)) return text === field.value ? [] : [text.slice(field.value.length)];
       return [...(field.value ? [BACKSPACE.repeat(MAX_TEXT_CHARS)] : []), ...(text ? [text] : [])];
     }
     case "open":

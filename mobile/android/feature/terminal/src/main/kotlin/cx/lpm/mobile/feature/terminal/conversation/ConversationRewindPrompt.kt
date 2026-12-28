@@ -27,28 +27,13 @@ internal fun ConversationRewindPrompt(
     val cancel = AlertButton(stringResource(R.string.conversation_cancel), AlertRole.Cancel)
     LpmAlert(
         title = stringResource(title),
-        message = when {
-            plan.changed > 0 && plan.checkpoint != null -> pluralStringResource(
-                R.plurals.conversation_rewind_lpm_files,
-                plan.changed,
-                plan.changed
-            )
-
-            plan.changed > 0 -> pluralStringResource(
-                R.plurals.conversation_rewind_changed,
-                plan.changed,
-                plan.changed
-            ).let {
-                if (plan.ran) stringResource(R.string.conversation_rewind_commands_stay, it) else it
-            }
-
-            plan.ran -> stringResource(R.string.conversation_rewind_ran)
-
-            else -> stringResource(R.string.conversation_rewind_unchanged)
-        },
-        buttons = if (plan.changed > 0) {
+        message = plan.files?.let { rewindText(it) } ?: rewindText(plan),
+        buttons = if (plan.count > 0) {
             listOf(
-                AlertButton(stringResource(R.string.conversation_rewind_both)) { onRewind(true) },
+                AlertButton(
+                    stringResource(R.string.conversation_rewind_both),
+                    if (plan.files?.whole == true) AlertRole.Destructive else AlertRole.Default
+                ) { onRewind(true) },
                 AlertButton(stringResource(R.string.conversation_rewind_chat)) { onRewind(false) },
                 cancel
             )
@@ -62,6 +47,42 @@ internal fun ConversationRewindPrompt(
         },
         onDismissRequest = onDismiss
     )
+}
+
+/** What Claude alone puts back, from its own checkpoints. */
+@Composable
+private fun rewindText(plan: ConversationRewind.Plan): String = when {
+    plan.changed > 0 -> pluralStringResource(
+        R.plurals.conversation_rewind_changed,
+        plan.changed,
+        plan.changed
+    ).let {
+        if (plan.ran) stringResource(R.string.conversation_rewind_commands_stay, it) else it
+    }
+
+    plan.ran -> stringResource(R.string.conversation_rewind_ran)
+
+    else -> stringResource(R.string.conversation_rewind_unchanged)
+}
+
+/** What lpm puts back as Claude goes back, and whose changes go with it. */
+@Composable
+private fun rewindText(files: ConversationRewind.Files): String {
+    if (files.count == 0) return stringResource(R.string.conversation_rewind_already_back)
+    val text = pluralStringResource(
+        if (files.whole) {
+            R.plurals.conversation_rewind_every_file
+        } else {
+            R.plurals.conversation_rewind_lpm_files
+        },
+        files.count,
+        files.count
+    )
+    if (!files.others) return text
+    val others = stringResource(
+        if (files.whole) R.string.undo_turn_others_go else R.string.undo_turn_others_stay
+    )
+    return "$text $others"
 }
 
 /** Why a rewind didn't happen, felt as it shows. */

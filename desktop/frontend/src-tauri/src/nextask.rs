@@ -12,6 +12,7 @@
 // - The question was answered: a look at the screen says at once when the next one
 //   takes its place.
 use crate::agentkind::AgentKind;
+use crate::remote::Asked;
 use crate::rt::AppHandle;
 use crate::status::{
     now_millis, StatusEntry, StatusStore, MAIN_ASKER, STATUS_RUNNING, STATUS_WAITING,
@@ -23,28 +24,38 @@ use tauri::Manager;
 
 /// The looks, each this long after the last: past the moment the answered
 /// question takes to leave the screen, and again for a slow one to come up.
-const LOOKS: [Duration; 3] = [
+pub const LOOKS: [Duration; 3] = [
     Duration::from_millis(350),
     Duration::from_millis(500),
     Duration::from_millis(1_000),
 ];
 /// A question can still be drawn this long after the key that answered it.
-const REDRAW_MS: i64 = 300;
+pub(crate) const REDRAW_MS: i64 = 300;
 
 /// When a key that can answer a question last went to each terminal, and what its
 /// screen asked then.
-static ANSWERED: LazyLock<Mutex<HashMap<String, (i64, Option<String>)>>> =
+static ANSWERED: LazyLock<Mutex<HashMap<String, (i64, Option<Asked>)>>> =
     LazyLock::new(Default::default);
 
 pub fn answered(app: &AppHandle, pane: &str, at: i64) {
     let asked = crate::remote::asked_on_screen(app, pane);
-    ANSWERED
+    let before = ANSWERED
         .lock()
         .unwrap()
-        .insert(pane.to_string(), (at, asked));
+        .insert(pane.to_string(), (at, asked.clone()));
+    if let (Some((since, Some(before))), Some(asked)) = (before, asked) {
+        if asked.another(&before) {
+            crate::nextinline::answered_since(app, pane, since);
+        }
+    }
 }
 
-fn last_answer(pane: &str) -> (i64, Option<String>) {
+/// What `pane`'s screen asked when the last key that can answer it went in.
+pub fn last_asked(pane: &str) -> Option<Asked> {
+    last_answer(pane).1
+}
+
+fn last_answer(pane: &str) -> (i64, Option<Asked>) {
     ANSWERED
         .lock()
         .unwrap()
@@ -53,7 +64,7 @@ fn last_answer(pane: &str) -> (i64, Option<String>) {
         .unwrap_or_default()
 }
 
-fn answered_at(pane: &str) -> i64 {
+pub(crate) fn answered_at(pane: &str) -> i64 {
     last_answer(pane).0
 }
 
@@ -67,6 +78,12 @@ pub fn ends_wait(last: &StatusEntry, next: &StatusEntry) -> bool {
         && last.pane_id == next.pane_id
 }
 
+/// Whether the question `asked` waits for is on screen with nothing answered since.
+pub fn still_open(app: &AppHandle, asked: &StatusEntry) -> bool {
+    unanswered(asked, answered_at(&asked.pane_id))
+        && crate::remote::asks_on_screen(app, &asked.pane_id)
+}
+
 /// `working` ends the wait `asked` reported, unless its question is still open.
 /// A `prompt` the person sent always ends it.
 pub fn wait_ends(
@@ -77,10 +94,7 @@ pub fn wait_ends(
     working: StatusEntry,
     prompt: bool,
 ) {
-    let open = !prompt
-        && unanswered(&asked, answered_at(&asked.pane_id))
-        && crate::remote::asks_on_screen(app, &asked.pane_id);
-    if open {
+    if !prompt && still_open(app, &asked) {
         return follow(app, asked, Some(working));
     }
     crate::socketsrv::publish(app, store, project, working);
@@ -114,11 +128,11 @@ pub fn agent_asks(app: AppHandle, terminal_id: String) {
 /// Whether `pane` asks another question than the one last answered. That one can
 /// stay on screen for a while: until a slow terminal draws again, and while the
 /// agent runs its hooks.
-fn asks_next(app: &AppHandle, pane: &str) -> bool {
+pub fn asks_next(app: &AppHandle, pane: &str) -> bool {
     let (at, asked) = last_answer(pane);
     let drew = crate::pty::session(&app.state::<crate::pty::PtyState>(), pane)
         .is_none_or(|s| s.last_output() > at);
-    drew && crate::remote::asks_anew(app, pane, asked.as_deref())
+    drew && crate::remote::asks_anew(app, pane, asked.as_ref())
 }
 
 fn at_work(entry: &StatusEntry, since_answer: i64) -> bool {
@@ -186,11 +200,8 @@ fn due(held: bool, asks: bool, since_answer: i64) -> bool {
 
 /// The next question, from whoever asked the last one.
 fn asking(working: StatusEntry, last: &StatusEntry) -> StatusEntry {
-    let askers = if last.askers.is_empty() {
-        vec![MAIN_ASKER.into()]
-    } else {
-        last.askers.clone()
-    };
+    let asker = last.askers.first().map_or(MAIN_ASKER, |a| a.id.as_str());
+    let askers = vec![asker.into()];
     StatusEntry {
         key: working.key,
         value: STATUS_WAITING.into(),
@@ -208,6 +219,7 @@ fn asking(working: StatusEntry, last: &StatusEntry) -> StatusEntry {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::status::Asker;
 
     fn entry(key: &str, value: &str, pane: &str) -> StatusEntry {
         StatusEntry {
@@ -278,7 +290,7 @@ mod tests {
         let working = claude(STATUS_RUNNING);
         let asked = asking(working.clone(), &working);
         assert_eq!(asked.value, STATUS_WAITING);
-        assert_eq!(asked.askers, [MAIN_ASKER]);
+        assert_eq!(asked.askers, [Asker::from(MAIN_ASKER)]);
     }
 
     #[test]
@@ -286,13 +298,16 @@ mod tests {
         let next = asking(claude(STATUS_RUNNING), &claude(STATUS_WAITING));
         assert_eq!(next.value, STATUS_WAITING);
         assert_eq!(next.pane_id, "p-1");
-        assert_eq!(next.askers, [MAIN_ASKER]);
+        assert_eq!(next.askers, [Asker::from(MAIN_ASKER)]);
         assert!(!next.form && !next.held);
 
         let sub_agents = StatusEntry {
             askers: vec!["a7".into()],
             ..claude(STATUS_WAITING)
         };
-        assert_eq!(asking(claude(STATUS_RUNNING), &sub_agents).askers, ["a7"]);
+        assert_eq!(
+            asking(claude(STATUS_RUNNING), &sub_agents).askers,
+            [Asker::from("a7")]
+        );
     }
 }

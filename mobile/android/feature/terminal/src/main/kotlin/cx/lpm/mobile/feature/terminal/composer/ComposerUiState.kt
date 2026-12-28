@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SlashCommand
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.clears
 
 /**
  * What a composer writes to: a terminal, or — without [terminalTools] — a reply
@@ -101,6 +102,9 @@ data class ComposerUiState(
     val forwardTo: String?
         get() = openAgent?.takeIf { it.working && terminalCli == "claude" }?.name
 
+    /** Sent empty, the field takes back the own choice it added to the question. */
+    private val clearsChoice: Boolean get() = ask?.target?.option?.clears == true
+
     val hasText: Boolean get() = composer.text.isNotBlank()
 
     val takeActive: Boolean get() = dictation.isActive(dictationOwner)
@@ -123,11 +127,12 @@ data class ComposerUiState(
      * upload, when it has to stay.
      */
     fun micInSendSeat(enabled: Boolean): Boolean =
-        enabled && composer.sendState == SendState.Empty && !composer.transforming && !videoIdle
+        enabled && composer.sendState == SendState.Empty && !composer.transforming &&
+            !videoIdle && !clearsChoice
 
     /** Nothing to send while the agent works: Stop has the seat, as on desktop. */
     fun stopInSendSeat(enabled: Boolean): Boolean =
-        enabled && composer.sendState == SendState.Empty && !videoIdle
+        enabled && composer.sendState == SendState.Empty && !videoIdle && !clearsChoice
 
     /**
      * With something typed Stop keeps a small seat beside Send while the agent works: what's
@@ -142,7 +147,7 @@ data class ComposerUiState(
     val canSend: Boolean
         get() = when (composer.sendState) {
             is SendState.Ready, is SendState.DroppedFailures -> !composer.transforming
-            SendState.Empty -> videoIdle
+            SendState.Empty -> videoIdle || (clearsChoice && !composer.transforming)
             SendState.Pending -> false
         }
 

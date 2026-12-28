@@ -135,6 +135,70 @@ fn leaves_out_the_open_chat_tool_output_and_markup() {
 }
 
 #[test]
+fn finds_what_a_person_or_the_agent_wrote_in_markup() {
+    let dir = tempfile::tempdir().unwrap();
+    let pasted = "<div class=\"flamingo\">Why is this not centered?</div>";
+    let chat = transcript(
+        dir.path(),
+        "claude",
+        "html",
+        1,
+        &[
+            claude("user", json!(pasted)),
+            claude(
+                "assistant",
+                json!([{ "type": "text", "text": "<p class=\"flamingo\"> needs auto margins." }]),
+            ),
+            claude(
+                "user",
+                json!([
+                    { "type": "text", "text": "<system-reminder>flamingo</system-reminder>" },
+                    { "type": "text", "text": "And the other flamingo?" },
+                ]),
+            ),
+        ],
+    );
+    let left_out = transcript(
+        dir.path(),
+        "claude",
+        "cli",
+        2,
+        &[
+            claude("user", json!("<system-reminder>flamingo</system-reminder>")),
+            claude(
+                "user",
+                json!("<local-command-stdout>flamingo</local-command-stdout>"),
+            ),
+            claude("user", json!("<bash-stdout>flamingo</bash-stdout>")),
+            claude(
+                "user",
+                json!("<task-notification>flamingo</task-notification>"),
+            ),
+            claude("user", json!("<bash-input>echo flamingo</bash-input>")),
+            claude(
+                "user",
+                json!("<command-name>/find</command-name><command-args>flamingo</command-args>"),
+            ),
+            json!({ "type": "user", "origin": { "kind": "peer" }, "message": { "role": "user", "content": "flamingo" } }),
+        ],
+    );
+    let found = search(&[left_out, chat], "flamingo", None, NEVER);
+    let said: Vec<String> = found
+        .hits
+        .iter()
+        .map(|h| format!("{} {}{}{}", h.said_by, h.before, h.found, h.after))
+        .collect();
+    assert_eq!(
+        said,
+        [
+            format!("prompt {pasted}"),
+            "reply <p class=\"flamingo\"> needs auto margins.".to_string(),
+            "prompt And the other flamingo?".to_string(),
+        ]
+    );
+}
+
+#[test]
 fn keeps_a_few_hits_a_conversation_and_trims_long_words_around_them() {
     let dir = tempfile::tempdir().unwrap();
     let long = format!("{} needle {}", "word ".repeat(40), "tail ".repeat(60));

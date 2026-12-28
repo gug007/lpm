@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { forwardedTo } from "../conversation/agentsTray";
 import type { ScheduledPrompt } from "../store/sendLater";
 
 vi.mock("../sendLater/actions", () => ({ cancelScheduled: vi.fn(), editScheduled: vi.fn(), sendScheduledNow: vi.fn() }));
@@ -46,6 +47,11 @@ it("has no arrow on a prompt that fits", () => {
   expect(arrow()).toBeNull();
   act(() => words().click());
   expect(words().className).toContain("truncate");
+});
+
+it("shows a message for an agent at work as it was written", () => {
+  show(forwardedTo("reviewer", "Check the footer too"), false);
+  expect(words().textContent).toBe("Check the footer too");
 });
 
 it("shows what it carries as a chip among the words", () => {

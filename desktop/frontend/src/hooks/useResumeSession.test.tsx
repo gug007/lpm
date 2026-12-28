@@ -21,6 +21,8 @@ vi.mock("../terminals", async (original) => ({
 }));
 
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
+import type { TerminalInstance } from "../paneTree";
+import { registerPendingClose, takePendingClose } from "../pendingClose";
 import { useResumeSession } from "./useResumeSession";
 
 const row = { key: "claude:a", label: "Claude", title: "Fix the shell", resumeCmd: "claude --resume a", updatedAt: 5 } as SessionRow;
@@ -35,9 +37,9 @@ const showTerminal = vi.fn();
 let root: Root;
 let sessions: ReturnType<typeof useResumeSession>;
 
-function Harness() {
+function Harness({ tabs = 1 }: { tabs?: number }) {
   const terminalRef = useRef(view as unknown as TerminalViewHandle);
-  sessions = useResumeSession(GLOBAL_TERMINALS_KEY, terminalRef, 1, showTerminal);
+  sessions = useResumeSession(GLOBAL_TERMINALS_KEY, terminalRef, tabs, showTerminal);
   return null;
 }
 
@@ -54,6 +56,15 @@ it("lists what the closed tabs left, and the conversations already on screen", (
   act(() => sessions.open());
   expect(sessions.list).toMatchObject({ projectName: GLOBAL_TERMINALS_KEY, history: [entry] });
   expect(sessions.list!.openSessions.get("b")).toBe("__global__-2");
+});
+
+it("goes by the tabs there are when one comes back while the list is open", () => {
+  act(() => root.render(<Harness tabs={2} />));
+  expect(sessions.list).toBeNull();
+  act(() => sessions.open());
+  view.liveAgentSessions.mockReturnValueOnce(new Map([["a", "back"]]));
+  act(() => root.render(<Harness tabs={3} />));
+  expect([...sessions.list!.openSessions]).toEqual([["a", "back"]]);
 });
 
 it("resumes a pick in a new tab and closes the list", () => {
@@ -96,4 +107,22 @@ it("hears of a session filed after its tab closed", () => {
   h.state = { ...h.state, history: [entry, { ...entry, resumeCmd: "codex resume c" }] };
   act(() => h.changed());
   expect(sessions.history).toHaveLength(2);
+});
+
+it("lists a closing tab by its own name while Undo can still bring it back", () => {
+  const tab = { id: "t", label: "Checkout work", sessionTitleSource: "manual", resumeCmd: "claude --resume d" };
+  act(() =>
+    registerPendingClose({
+      tab: tab as TerminalInstance,
+      paneId: "p",
+      tabIdx: 0,
+      projectName: GLOBAL_TERMINALS_KEY,
+      toastId: "x",
+      finalized: false,
+      undo: () => {},
+    }),
+  );
+  expect(sessions.history.map((held) => held.label)).toEqual(["Checkout work", "Claude"]);
+  act(() => void takePendingClose("t"));
+  expect(sessions.history).toEqual([entry]);
 });

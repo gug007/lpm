@@ -14,6 +14,15 @@ describe("replyMedia", () => {
     expect(named.map((m) => m.path)).toEqual(["/p/shot.png"]);
   });
 
+  it("keeps a file named twice as it was last written, in its first place", () => {
+    const shot: ReplyMedia = { path: "/p/shot.png", kind: "image", version: 1, height: 10 };
+    const other: ReplyMedia = { path: "/p/two.png", kind: "image", version: 5 };
+    expect(replyMedia([shot, other, { ...shot, version: 2, height: 20 }, shot], same).named).toEqual([
+      { ...shot, version: 2, height: 20 },
+      other,
+    ]);
+  });
+
   it("reads each file and its still from where this window reaches them", () => {
     const video: ReplyMedia = { path: "/v/a.mp4", kind: "video", made: true, poster: "/v/thumbnail.jpg" };
     const { made } = replyMedia([video], (path) => `/@peer-mini${path}`);

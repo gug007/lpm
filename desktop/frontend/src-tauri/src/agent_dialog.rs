@@ -109,18 +109,27 @@ pub struct AgentDialog {
     /// whole (remote/chat_size.rs makes room). 0 for none.
     #[serde(skip_serializing_if = "is_zero")]
     pub folded: u16,
+    /// How many answers Claude left out for the same reason. 0 for none.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub unlisted: u16,
+    /// Words were typed in it, and it takes no Enter until an arrow key moves the
+    /// highlight (agent_dialog_unnumbered.rs).
+    #[serde(skip)]
+    pub stalled: bool,
 }
 
 fn is_zero(n: &u16) -> bool {
     *n == 0
 }
 
+pub use cover::cover_key;
 pub use draft::{above_draft, PUT_AWAY};
 pub use fold::folded_rows;
 #[cfg(test)]
 pub use form::read_screen;
 pub use form::{dialog_grid, form_writes, read_grid, AgentDialogTab, FormAction};
-pub use input::{input_writes, off_chat_row, off_own_answer};
+pub use holds::{holds, still_asks, unfolded, Holds};
+pub use input::{box_to_empty, input_writes, off_chat_row, off_own_answer, packed};
 pub use mcp::{McpForm, McpFormAction, McpFormField};
 pub use mcp_keys::{plain_text, writes as mcp_form_writes};
 pub use sandbox::read_sandbox_ask;
@@ -141,10 +150,10 @@ static ANY_RULE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[─━═╌┄┈
 static TRANSCRIPT_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*[•⏺✔✓✗✻✶▸]\s"));
 static TYPED: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(?:type something\.?|chat about this)$"));
+static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
 static KEY_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\s\((?:[a-z]|esc|shift\+tab|tab)\)$"));
 // A pick-many question's box before each label: "[ ] Red", "[✔] Green".
 static CHECKBOX: LazyLock<Regex> = LazyLock::new(|| re(r"^\[(.)\]\s+"));
-static SUBMIT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*([❯›>▶]\s*)?(Submit|Next)\s*$"));
 // A preview's box, drawn beside the options from option 1's row down.
 static PREVIEW_TOP: LazyLock<Regex> = LazyLock::new(|| re(r"\s┌─+┐\s*$"));
 static PREVIEW_BOTTOM: LazyLock<Regex> = LazyLock::new(|| re(r"\s└─+┘\s*$"));
@@ -158,7 +167,6 @@ static TIP: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*Tip:"));
 static PROMPT_ROW: LazyLock<Regex> = LazyLock::new(|| re(r"^[❯›](?:\s|$)"));
 // The keys a panel of Codex's says it takes, on its last rows.
 static PANEL_KEYS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\b(?:enter|esc)\b.* to\b"));
-static INDENTED: LazyLock<Regex> = LazyLock::new(|| re(r"^\s{2,}\S"));
 // The rule a named session's name is drawn in, under the dialog's hint.
 pub(crate) static NAMED_RULE: LazyLock<Regex> =
     LazyLock::new(|| re(r"^\s*[─━]{2,} \S.*? [─━]+\s*$"));
@@ -169,209 +177,17 @@ static REFUSAL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^(?:no|deny)\b"));
 // "Yes, allow all edits during this session".
 static ALWAYS: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^yes,\s+(?:and\s+)?(don['’]t ask again|always allow|allow all)\b"));
-// Under the "Ask" tabs the last option is the text box, whose text wraps over
-// as many rows as it needs, down to this hint.
-static ASK_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*↑/↓ to navigate · "));
 static SUBMIT_ANSWERS: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^submit answers$"));
 static CANCEL: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^cancel$"));
 
-const MAX_FOOTER_LINES: usize = 3;
-const MAX_BOX_LINES: usize = 20;
 const MAX_DETAILS: usize = 3;
 
 fn is_blank(line: &str) -> bool {
     line.trim().is_empty()
 }
 
-fn last_option_row<S: AsRef<str>>(lines: &[S]) -> Option<usize> {
-    let hint = lines
-        .iter()
-        .map(AsRef::as_ref)
-        .rfind(|line| !is_blank(line));
-    let most = if hint.is_some_and(|hint| ASK_HINT.is_match(hint)) {
-        MAX_BOX_LINES
-    } else {
-        MAX_FOOTER_LINES
-    };
-    let mut footer = 0;
-    for (i, line) in lines.iter().enumerate().rev() {
-        let line = line.as_ref();
-        if OPTION.is_match(line) && !describes(lines, i) {
-            return Some(i);
-        }
-        // A numbered message the user just sent reads like options, but has the
-        // prompt below it.
-        if PROMPT_ROW.is_match(line) {
-            return None;
-        }
-        if !is_blank(line) && !ANY_RULE.is_match(line) {
-            footer += 1;
-            if footer > most {
-                return None;
-            }
-        }
-    }
-    None
-}
-
-// The column an option's number starts in, past its indent and the highlight.
-fn number_column(m: &regex::Captures) -> usize {
-    m[1].chars().count() + m.get(2).map_or(0, |marker| marker.as_str().chars().count())
-}
-
-/// `line` as an option row whose number sits in `column`, the options' own: a
-/// description that starts "2. " is indented past the number of the option it
-/// describes. A number a digit wider may sit a column to the left.
-fn option_at(line: &str, column: usize) -> Option<regex::Captures<'_>> {
-    OPTION
-        .captures(line)
-        .filter(|m| number_column(m) <= column + 1)
-}
-
-/// Whether the numbered row `i` is the description of the option above it,
-/// over the rows that option's label and description wrap onto.
-fn describes<S: AsRef<str>>(lines: &[S], i: usize) -> bool {
-    for line in lines[..i].iter().rev().map(AsRef::as_ref) {
-        if is_blank(line) {
-            return false;
-        }
-        if let Some(m) = OPTION.captures(line) {
-            return option_at(lines[i].as_ref(), number_column(&m)).is_none();
-        }
-        if !INDENTED.is_match(line) {
-            return false;
-        }
-    }
-    false
-}
-
-fn option_number(line: &str, column: usize) -> Option<u32> {
-    option_at(line, column)?.get(3)?.as_str().parse().ok()
-}
-
-/// The row of option 1, walking up from the last option through the rows
-/// between them: descriptions, wrapped labels, rules and blank lines.
-fn first_option_row<S: AsRef<str>>(lines: &[S], last: usize) -> Option<usize> {
-    let m = OPTION.captures(lines[last].as_ref())?;
-    let column = number_column(&m);
-    let mut expected: u32 = m[3].parse().ok()?;
-    for i in (0..=last).rev() {
-        let line = lines[i].as_ref();
-        if let Some(number) = option_number(line, column) {
-            if number != expected {
-                return None;
-            }
-            if expected == 1 {
-                return Some(i);
-            }
-            expected = expected.checked_sub(1)?;
-        } else if !is_blank(line)
-            && !ANY_RULE.is_match(line)
-            && !INDENTED.is_match(line)
-            && !SUBMIT_ROW.is_match(line)
-        {
-            return None;
-        }
-    }
-    None
-}
-
-fn read_options<S: AsRef<str>>(
-    lines: &[S],
-    first: usize,
-    last: usize,
-    cols: usize,
-    ask: bool,
-    answered: bool,
-) -> (Vec<AgentDialogOption>, Option<AgentDialogOption>) {
-    let mut options: Vec<AgentDialogOption> = Vec::new();
-    let mut ruled = Vec::new();
-    let mut rule = false;
-    let mut submit = None;
-    let mut above = "";
-    let below = lines[last + 1..].iter();
-    let rest = below
-        .take_while(|line| ask && !is_blank(line.as_ref()))
-        .count();
-    let column = OPTION
-        .captures(lines[first].as_ref())
-        .map_or(0, |m| number_column(&m));
-    for line in &lines[first..=last + rest] {
-        let line = line.as_ref();
-        if let Some(m) = option_at(line, column) {
-            options.push(AgentDialogOption {
-                key: m[3].to_string(),
-                label: m[4].to_string(),
-                description: String::new(),
-                selected: m.get(2).is_some(),
-                ..Default::default()
-            });
-            ruled.push(std::mem::take(&mut rule));
-            above = line;
-            continue;
-        }
-        rule |= ANY_RULE.is_match(line);
-        let Some(option) = options.last_mut() else {
-            above = "";
-            continue;
-        };
-        if is_blank(line) || ANY_RULE.is_match(line) {
-            above = "";
-            continue;
-        }
-        if let Some(row) = SUBMIT_ROW.captures(line) {
-            if CHECKBOX.is_match(&option.label) {
-                submit = Some(AgentDialogOption {
-                    key: SUBMIT_KEY.into(),
-                    label: row[2].to_string(),
-                    description: String::new(),
-                    selected: row.get(1).is_some(),
-                    ..Default::default()
-                });
-                above = "";
-                continue;
-            }
-        }
-        if !option.description.is_empty() {
-            wrap::join_wrapped(&mut option.description, above, line, cols);
-        } else if wrap::carries_on(above, line, cols, ask) {
-            wrap::join_wrapped(&mut option.label, above, line, cols);
-        } else {
-            option.description = line.trim().to_string();
-        }
-        above = line;
-    }
-    // The agent's own words can end like a key hint or a tick, or start like a box:
-    // those are Claude's only where it draws them.
-    let boxes = !ask || options.iter().all(|o| CHECKBOX.is_match(&o.label));
-    for option in &mut options {
-        let hinted = if ask {
-            option.label.clone()
-        } else {
-            KEY_HINT.replace(&option.label, "").into_owned()
-        };
-        let (label, chosen) = if answered {
-            form::chosen_label(&hinted)
-        } else {
-            (hinted, false)
-        };
-        option.chosen = chosen;
-        let boxed = CHECKBOX
-            .captures(&label)
-            .filter(|_| boxes)
-            .map(|m| (&m[1] != " ", m[0].len()));
-        option.checked = boxed.map(|(checked, _)| checked);
-        option.label = boxed.map_or(label.clone(), |(_, len)| label[len..].to_string());
-    }
-    let options = input::with_inputs(options, &ruled, &lines[last + 1..], ask);
-    (options, submit)
-}
-
-/// Whether a dialog whose tabs are folded away is one of the "Ask" questions.
-fn ask_hinted<S: AsRef<str>>(lines: &[S]) -> bool {
-    let mut said = lines.iter().map(AsRef::as_ref);
-    said.rfind(|line| !is_blank(line))
-        .is_some_and(|hint| ASK_HINT.is_match(hint))
+fn indent(line: &str) -> usize {
+    line.chars().take_while(|c| c.is_whitespace()).count()
 }
 
 /// Whether the numbered rows are a list typed in the agent's own message box,
@@ -391,16 +207,24 @@ fn typed_in_box<S: AsRef<str>>(lines: &[S], first: usize, last: usize) -> bool {
     SOLID_RULE.is_match(above) || NAMED_RULE.is_match(above)
 }
 
-fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
+fn read_dialog<S: AsRef<str>>(
+    lines: &[S],
+    cols: usize,
+    lacks: Lacks,
+    ink: Ink,
+) -> Option<AgentDialog> {
     let last = last_option_row(lines)?;
-    let first = first_option_row(lines, last)?;
+    let first = first_option_row(lines, last, lacks.unlisted)?;
     if typed_in_box(lines, first, last) {
         return None;
     }
     let row = form::tabs_row(lines, first);
-    let ask = row
-        .as_deref()
-        .map_or_else(|| folded && ask_hinted(lines), form::is_ask);
+    let opening = OPTION.captures(lines[first].as_ref())?;
+    let boxed = CHECKBOX.is_match(&opening[4]);
+    let ask = row.as_deref().map_or_else(
+        || lacks.folded > 0 && fold::asks_under_hint(lines, boxed),
+        form::is_ask,
+    );
     let tabs = row.as_deref().map(form::read_tabs);
     // Of a form's questions, only one already answered has its answer ticked.
     let answered = !ask
@@ -409,23 +233,25 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<
             .is_none_or(|tabs| tabs.iter().rev().skip(1).any(|tab| tab.done));
     // The review ends at Cancel; a question whose first answer reads the same ends
     // at the box for one's own.
-    let labelled = |row: usize, label: &Regex| {
-        OPTION
-            .captures(lines[row].as_ref())
-            .is_some_and(|m| label.is_match(&m[4]))
-    };
-    let submits = ask && labelled(first, &SUBMIT_ANSWERS) && labelled(last, &CANCEL);
-    let (options, submit) = read_options(lines, first, last, cols, ask && !submits, answered);
+    let submits = ask
+        && SUBMIT_ANSWERS.is_match(&opening[4])
+        && OPTION
+            .captures(lines[last].as_ref())
+            .is_some_and(|m| CANCEL.is_match(&m[4]));
+    let number = opening[3].parse::<u16>().unwrap_or(1);
+    let goes_on = lacks.unlisted >= number;
+    let asks = ask && !submits;
+    let (options, submit) = read_options(lines, (first, last), cols, asks, answered, goes_on, ink);
     let options: Vec<AgentDialogOption> = options
         .into_iter()
         .filter(|option| option.key.chars().count() == 1)
         .collect();
     let selected = options.iter().any(|option| option.selected)
         || submit.as_ref().is_some_and(|submit| submit.selected);
-    if options.len() < 2 || !selected {
+    if options.len() + usize::from(lacks.unlisted) < 2 || !selected {
         return None;
     }
-    let body = read_body(lines, first, folded);
+    let body = read_body(lines, first, lacks.folded > 0);
     let tabs = tabs.filter(|tabs| tabs.len() > 1);
     let review = if submits {
         Some(form::read_ask_review(&body))
@@ -468,36 +294,58 @@ fn read_dialog<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<
 
 /// The dialog at the bottom of `lines` (the screen's rows, top first), or None
 /// when the screen ends in anything else. `cols` is the screen's width.
+#[cfg(test)]
 pub fn parse<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+    parse_inked(lines, cols, &|_, _| None)
+}
+
+/// `parse`, told what the rows are drawn in.
+fn parse_inked<S: AsRef<str>>(lines: &[S], cols: usize, ink: Ink) -> Option<AgentDialog> {
     match draft::asked_over_draft(lines) {
-        Some(rows) => parse_drawn(&rows, cols),
-        None => parse_drawn(lines, cols),
+        Some(rows) => parse_drawn(&rows, cols, ink),
+        None => parse_drawn(lines, cols, ink),
     }
 }
 
-fn parse_drawn<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialog> {
+fn parse_drawn<S: AsRef<str>>(lines: &[S], cols: usize, ink: Ink) -> Option<AgentDialog> {
     let end = lines
         .iter()
         .rposition(|line| !is_blank(line.as_ref()))
         .filter(|&at| NAMED_RULE.is_match(lines[at].as_ref()))
         .unwrap_or(lines.len());
-    let (rows, folded) = fold::cut_fold(&lines[..end]);
-    let dialog = parse_rows(&rows, cols, folded > 0)?;
-    Some(AgentDialog { folded, ..dialog })
+    let (rows, mut lacks) = fold::cut_fold(&lines[..end]);
+    let (rows, listed) = fold::cut_unlisted(&rows);
+    lacks.unlisted = lacks.unlisted.saturating_add(listed);
+    let dialog = parse_rows(&rows, cols, lacks, ink)?;
+    Some(AgentDialog {
+        folded: lacks.folded,
+        unlisted: lacks.unlisted,
+        ..dialog
+    })
 }
 
-fn parse_rows<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
+fn parse_rows<S: AsRef<str>>(
+    lines: &[S],
+    cols: usize,
+    lacks: Lacks,
+    ink: Ink,
+) -> Option<AgentDialog> {
     if let Some(chat) = input::cut_chat_row(lines) {
-        if let Some(dialog) = read_numbered(&chat.rows, cols, folded) {
+        if let Some(dialog) = read_numbered(&chat.rows, cols, lacks, ink) {
             return Some(input::with_chat_row(dialog, chat.selected));
         }
     }
-    read_numbered(lines, cols, folded).or_else(|| unnumbered::read(lines, cols))
+    read_numbered(lines, cols, lacks, ink).or_else(|| unnumbered::read(lines, cols))
 }
 
-fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Option<AgentDialog> {
+fn read_numbered<S: AsRef<str>>(
+    lines: &[S],
+    cols: usize,
+    lacks: Lacks,
+    ink: Ink,
+) -> Option<AgentDialog> {
     let beside = form::without_preview(lines)
-        .and_then(|cut| read_dialog(&cut.rows, cols, folded).map(|dialog| (dialog, cut)));
+        .and_then(|cut| read_dialog(&cut.rows, cols, lacks, ink).map(|dialog| (dialog, cut)));
     match beside {
         Some((dialog, cut)) => Some(AgentDialog {
             previews: true,
@@ -505,7 +353,7 @@ fn read_numbered<S: AsRef<str>>(lines: &[S], cols: usize, folded: bool) -> Optio
             note: cut.note,
             ..dialog
         }),
-        None => read_dialog(lines, cols, folded),
+        None => read_dialog(lines, cols, lacks, ink),
     }
 }
 
@@ -636,12 +484,27 @@ mod draft;
 
 #[path = "agent_dialog_fold.rs"]
 mod fold;
+use fold::Lacks;
+
+#[path = "agent_dialog_cover.rs"]
+mod cover;
 
 #[path = "agent_dialog_ticks.rs"]
 mod ticks;
 
+#[path = "agent_dialog_options.rs"]
+mod options;
+use options::{first_option_row, last_option_row, read_options};
+
 #[path = "agent_dialog_wrap.rs"]
 mod wrap;
+use wrap::Ink;
+
+#[path = "agent_dialog_label.rs"]
+mod label;
+
+#[path = "agent_dialog_holds.rs"]
+mod holds;
 
 #[path = "agent_dialog_sandbox.rs"]
 mod sandbox;
@@ -651,6 +514,9 @@ mod form;
 
 #[path = "agent_dialog_mcp.rs"]
 mod mcp;
+
+#[path = "agent_dialog_mcp_value.rs"]
+mod mcp_value;
 
 #[path = "agent_dialog_mcp_keys.rs"]
 mod mcp_keys;
@@ -682,6 +548,10 @@ mod ask_tests;
 #[cfg(test)]
 #[path = "agent_dialog_fold_tests.rs"]
 mod fold_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_captured_tests.rs"]
+mod captured_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_input_tests.rs"]
@@ -730,6 +600,14 @@ mod approval_tests;
 #[cfg(test)]
 #[path = "agent_dialog_wrap_tests.rs"]
 mod wrap_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_width_tests.rs"]
+mod width_tests;
+
+#[cfg(test)]
+#[path = "agent_dialog_answers_tests.rs"]
+mod answers_tests;
 
 #[cfg(test)]
 #[path = "agent_dialog_sandbox_tests.rs"]

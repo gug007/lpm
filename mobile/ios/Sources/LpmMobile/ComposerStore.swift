@@ -107,6 +107,8 @@ final class ComposerStore: ObservableObject {
     @Published var tabs: [ComposerTab] = [ComposerTab()]
     @Published var activeIndex: Int = 0
     var closed: ClosedPrompt?
+    /// What to say over the field about a prompt put back in it from elsewhere.
+    @Published var notice: ComposerToast?
     /// Prompts sent while the Mac was away, in the order they were sent.
     @Published var waiting: [WaitingPrompt] = []
     /// What the next prompt asks the agent for instead of a text answer.

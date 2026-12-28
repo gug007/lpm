@@ -24,6 +24,8 @@ struct ConversationProposalActions: View {
                 writing = $0
                 document = false
             }
+            // It's over the chat, so what opens in it moves nothing there.
+            .environment(\.readerToggles, ReaderToggles())
         }
     }
 

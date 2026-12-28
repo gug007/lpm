@@ -5,6 +5,7 @@ import SwiftUI
 struct ConversationProposalCard: View {
     let plan: String
     let source: AnswerSource
+    @Environment(\.readerToggles) private var readerToggles
     @State private var shown = false
 
     private var held: Bool { ConversationProposal.held(plan) }
@@ -36,9 +37,11 @@ struct ConversationProposalCard: View {
                     }
                 }
             if held {
-                Button(shown ? "Show Less" : "Show All") { shown.toggle() }
-                    .font(.footnote.weight(.semibold))
-                    .buttonStyle(.borderless)
+                Button(shown ? "Show Less" : "Show All") {
+                    readerToggles.flip($shown)
+                }
+                .font(.footnote.weight(.semibold))
+                .buttonStyle(.borderless)
             }
         }
         .padding(.vertical, 10)

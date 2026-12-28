@@ -109,18 +109,18 @@ fn a_run_says_how_many_agents_are_at_work_and_back_and_the_newest_at_work() {
         ],
     );
     let mut run = Run::default();
-    run.look(&transcript, "wf_1", None);
+    run.look(&transcript, "wf_1", None, &mut Runner::default());
     assert_eq!(run.now(), "2 working · map-routes");
     assert!(!run.moved());
 
     let mut file = fs::OpenOptions::new().append(true).open(&path).unwrap();
     writeln!(file, "{}", done("a2")).unwrap();
     assert!(run.moved());
-    run.look(&transcript, "wf_1", None);
+    run.look(&transcript, "wf_1", None, &mut Runner::default());
     assert_eq!(run.now(), "1 working, 1 back · map-schemas");
 
     journal(dir.path(), "wf_1", &[done("a1")]);
-    run.look(&transcript, "wf_1", None);
+    run.look(&transcript, "wf_1", None, &mut Runner::default());
     assert_eq!(run.now(), "2 back");
     assert!(!run.ended);
 }
@@ -129,7 +129,12 @@ fn a_run_says_how_many_agents_are_at_work_and_back_and_the_newest_at_work() {
 fn a_run_with_no_journal_long_after_its_call_has_ended() {
     let dir = tempfile::tempdir().unwrap();
     let mut run = Run::default();
-    run.look(&dir.path().join("s.jsonl"), "wf_1", Some(0));
+    run.look(
+        &dir.path().join("s.jsonl"),
+        "wf_1",
+        Some(0),
+        &mut Runner::default(),
+    );
     assert!(run.ended);
     assert_eq!(run.now(), "");
 }
@@ -151,4 +156,25 @@ fn a_workflow_away_is_followed_through_its_journal() {
     let run = call.agent.as_ref().unwrap();
     assert_eq!(run.now, "1 working · map-schemas");
     assert!(!run.ended);
+}
+
+#[test]
+fn a_workflow_that_went_quiet_is_at_work_again_once_its_run_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = journal(dir.path(), "wf_1", &[begun("a1", "map-schemas")]);
+    let long_ago = SystemTime::now() - std::time::Duration::from_secs(3600);
+    let file = fs::File::options().append(true).open(&path).unwrap();
+    file.set_modified(long_ago).unwrap();
+    let transcript = dir.path().join("s.jsonl");
+    let mut run = Run::default();
+    let mut runner = Runner::default();
+    run.look(&transcript, "wf_1", None, &mut runner);
+    assert!(run.ended && !run.moved());
+
+    fs::write(path.with_file_name("agent-a1.jsonl"), "{}\n").unwrap();
+    assert!(run.moved());
+    run.looked = None;
+    run.look(&transcript, "wf_1", None, &mut runner);
+    assert!(!run.ended);
+    assert_eq!(run.now(), "1 working · map-schemas");
 }

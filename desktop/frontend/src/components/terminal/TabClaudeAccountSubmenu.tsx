@@ -8,6 +8,7 @@ interface TabClaudeAccountSubmenuProps {
   projectName: string;
   terminalId: string;
   working: boolean;
+  waiting: boolean;
   onPick: (account: string, label: string) => void;
   onClose: () => void;
 }

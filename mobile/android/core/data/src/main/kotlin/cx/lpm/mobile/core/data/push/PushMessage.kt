@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.push
 
+import cx.lpm.mobile.core.model.AgentAskDetails
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.obj
@@ -101,6 +102,9 @@ data class PushAlert(
     /** Who the alert is from: the agent's tab ("Claude") or the automation. */
     val terminal: String = ""
 ) {
+    /** Which question the alert asks; null when it asks none. */
+    val questionId: String? get() = dialog?.id ?: choices?.id ?: ask?.id
+
     /**
      * What the Mac needs to take an answer to this alert. A question's button
      * names the choice or text box it answers (`option`).
@@ -132,7 +136,7 @@ data class PushAlert(
             ts = ts ?: return null,
             action = action,
             text = text,
-            dialog = dialog?.id?.takeIf { action == AgentAnswerAction.Allow },
+            dialog = dialog?.id?.takeUnless { action == AgentAnswerAction.Reply },
             option = dialog?.allowKey?.takeIf { action == AgentAnswerAction.Allow }
         )
     }
@@ -279,7 +283,6 @@ data class PushDialog(
         return if (terminal.isEmpty()) asked else "$terminal — $asked"
     }
 
-    /** The lines about what is asked, and what Allow picks when that isn't a plain "Yes". */
     val text: String
         get() = lines.joinToString("\n")
 
@@ -287,10 +290,13 @@ data class PushDialog(
     val subject: String
         get() {
             val asked = question.takeIf { details.isEmpty() && it.isNotEmpty() }
-            return (listOfNotNull(asked) + lines).joinToString(" · ")
+            val shown = AgentAskDetails.of(lines)
+            val about = asked ?: shown.aboutText(" · ", ABOUT_ROOM)
+            return shown.withKept(about).joinToString(" · ")
         }
 
-    private val lines: List<String>
+    /** The lines about what is asked, and what Allow picks when that isn't a plain "Yes". */
+    val lines: List<String>
         get() = if (allow.isNotEmpty() && !allow.equals("yes", ignoreCase = true)) {
             details + "Allow picks “$allow”"
         } else {
@@ -298,6 +304,9 @@ data class PushDialog(
         }
 
     companion object {
+        /** How much of what it's about shows where its last lines have to show too. */
+        const val ABOUT_ROOM = 320
+
         fun parse(o: JsonObject?): PushDialog? {
             o ?: return null
             val id = o.string("id")?.takeIf { it.isNotEmpty() } ?: return null

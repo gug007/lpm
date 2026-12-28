@@ -6,7 +6,7 @@ const NULL: string[] = [
   "support_github_status", "support_github_account", "support_pull", "support_copy_size", "delete_support_copy", "start_support_recording",
   "agent_ask_read", "agent_ask_pick", "agent_ask_tab", "watch_service_logs", "unwatch_service_logs",
   "accept_claude_pool_pick", "ack_terminal_data", "add_port_forward", "allow_repo_commands",
-  "agent_asks", "agent_session_title", "quick_terminal_project", "terminal_ending", "terminal_sign_in", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
+  "agent_asks", "agent_session_title", "quick_terminal_project", "terminal_at_prompt", "terminal_ending", "terminal_sign_in", "answer_tab_request", "apply_claude_limits", "apply_claude_statusline",
   "apply_claude_statusline_custom", "apply_codex_statusline", "attach_project",
   "branch_commit_checks", "pull_request_discussion", "inspect_browser", "page_errors", "clear_page_errors",
   "cancel_action_background", "cancel_file_download", "check_aicl_is", "check_claude_hooks", "check_for_update",

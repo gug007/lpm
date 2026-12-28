@@ -1944,6 +1944,17 @@ pub fn project_root(name: &str) -> Result<(String, bool), String> {
     Ok((expand_home(&y.root), is_remote))
 }
 
+/// Where a project on this computer is; None for one on another.
+pub fn local_root(name: &str) -> Option<String> {
+    if name == RESERVED_PROJECT_NAME {
+        return Some(global_root());
+    }
+    match project_root(name) {
+        Ok((root, false)) => Some(root),
+        _ => None,
+    }
+}
+
 pub struct TerminalSpawn {
     pub cmd: String,
     pub cwd: String,

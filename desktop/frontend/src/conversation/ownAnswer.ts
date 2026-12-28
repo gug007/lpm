@@ -1,8 +1,11 @@
+import type { AgentDialog } from "../agentDialog";
+import { packed } from "../agentDialogInput";
+import { sameForm } from "../agentDialogScreen";
 import { hasComposerText, insertComposerText, type ComposerHistoryEntry } from "../store/composerDrafts";
 import { takeBack } from "./takeBack";
 
 interface OwnAnswer {
-  question: string;
+  dialog: AgentDialog;
   /** The answer as the message box held it. */
   written: ComposerHistoryEntry;
   /** What was typed into the question: a picture goes as its file's path. */
@@ -13,13 +16,13 @@ interface OwnAnswer {
 // Of the questions a terminal's agent asks now, in the order they were answered.
 const given = new Map<string, OwnAnswer[]>();
 
-const packed = (text: string) => text.replace(/\s+/g, "");
-
 /** An answer in the user's own words went from the message box into a question
  *  on `terminalId` that still waits: in a form, or with more to pick. */
 export function noteOwnAnswer(terminalId: string, answer: OwnAnswer): void {
-  const others = given.get(terminalId)?.filter(({ question }) => question !== answer.question) ?? [];
-  given.set(terminalId, [...others, answer]);
+  const { question } = answer.dialog;
+  // Those of a form before it were sent with it.
+  const others = given.get(terminalId)?.filter((a) => a.dialog.question !== question && sameForm(a.dialog, answer.dialog)) ?? [];
+  given.set(terminalId, answer.typed ? [...others, answer] : others);
 }
 
 /** `held`, what a question's box shows, as it was written: the screen's rows
@@ -30,13 +33,15 @@ export function asWritten(terminalId: string, held: string): ComposerHistoryEntr
 }
 
 /** Claude puts the answers in the user's own words back in its input box when
- *  their questions are cancelled, behind the chat, where the next message would
+ *  their questions, `dialog`'s, are cancelled, behind the chat, where the next message would
  *  be added to them. They come out of there and go in the message box, unless
  *  something else is written in it by now. False when none were given. */
-export function handBackOwnAnswer(terminalId: string): boolean {
-  const answers = given.get(terminalId);
-  if (!answers) return false;
+export function handBackOwnAnswer(terminalId: string, dialog?: AgentDialog): boolean {
+  const answers = given
+    .get(terminalId)
+    ?.filter((answer) => !dialog || sameForm(answer.dialog, dialog) || answer.dialog.question === dialog.question);
   given.delete(terminalId);
+  if (!answers?.length) return false;
   void takeBack(
     terminalId,
     answers.map((answer) => ({ ...answer, text: answer.typed })),

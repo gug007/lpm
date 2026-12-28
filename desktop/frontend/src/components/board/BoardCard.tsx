@@ -190,7 +190,12 @@ export const BoardCard = memo(function BoardCard({ card, projectLabel, view, scr
             </div>
           ))}
         {agent.state === "needs-you" && agent.terminalId && !saved && (
-          <BoardCardReply terminalId={agent.terminalId} agentName={agent.provider} onOpen={() => void openBoardChat(card)} />
+          <BoardCardReply
+            terminalId={agent.terminalId}
+            since={agent.since}
+            agentName={agent.provider}
+            onOpen={() => void openBoardChat(card)}
+          />
         )}
         {lane && (
           <BoardLaneActions

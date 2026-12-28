@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AgentAskPick, AgentAskRead, AgentAskTab } from "../../bridge/commands";
-import type { AgentDialogOption } from "../agentDialog";
+import { SUBMIT_KEY, toggles, type AgentDialogOption } from "../agentDialog";
+import { askDraft, askDraftKey, draftedChoice, dropAskDrafts } from "../askDrafts";
 import { toast } from "../notifications/toast";
 import { shownAsk, type PeerAsk } from "../peerAgentAsk";
 import { errorText } from "./useJobCommands";
@@ -60,11 +61,13 @@ export function usePeerAgentAsk(
 
   const deliver = async (
     send: (at: [project: string, terminal: string, key: string, ts: number, dialog: string]) => Promise<string | null>,
+    from = ask,
     answers = true,
   ): Promise<boolean> => {
-    if (terminalId === null || !dialog || !ask?.key) return false;
+    const asked = shownAsk(from);
+    if (terminalId === null || !asked || !from?.key) return false;
     try {
-      const movedOn = await send([projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id]);
+      const movedOn = await send([projectName, terminalId, from.key, from.ts ?? 0, asked.id]);
       if (movedOn) {
         toast(movedOn);
         void read();
@@ -74,16 +77,29 @@ export function usePeerAgentAsk(
       toast.error(`Couldn't answer: ${errorText(err)}`);
       return false;
     }
-    if (answers) markSent(dialog.id);
+    if (answers) markSent(asked.id);
     for (const ms of REREAD_MS) later(ms, () => void read());
     return true;
   };
 
-  const pick = (option: AgentDialogOption, text?: string) =>
-    deliver((at) => AgentAskPick(...at, option.key, text));
+  const pick = (option: AgentDialogOption, text?: string, from = ask) =>
+    deliver((at) => AgentAskPick(...at, option.key, text), from);
+
+  // An own choice written but not added yet goes along with Submit.
+  const addDrafted = async () => {
+    const own = terminalId && dialog ? draftedChoice(terminalId, dialog) : undefined;
+    const text = own && dialog && terminalId && askDraft(askDraftKey(terminalId, dialog, own))?.trim();
+    if (!text || own.checked === undefined || !ask?.takesText) return ask;
+    if (!(await pick(own, text))) return null;
+    await new Promise((resolve) => setTimeout(resolve, REREAD_MS[0]));
+    return read();
+  };
 
   const answer = async (option: AgentDialogOption) => {
-    if ((await pick(option)) && option.typed) onOpen();
+    const from = option.key === SUBMIT_KEY ? await addDrafted() : ask;
+    if (!from || !(await pick(option, undefined, from))) return;
+    if (terminalId && dialog && !toggles(option)) dropAskDrafts(terminalId, dialog);
+    if (option.typed) onOpen();
   };
 
   const write = async (option: AgentDialogOption, text: string) => {
@@ -92,7 +108,7 @@ export function usePeerAgentAsk(
     if (live.current) setWriting(false);
   };
 
-  const goTo = (to: number) => deliver((at) => AgentAskTab(...at, to), false);
+  const goTo = (to: number) => deliver((at) => AgentAskTab(...at, to), ask, false);
 
   return {
     dialog,

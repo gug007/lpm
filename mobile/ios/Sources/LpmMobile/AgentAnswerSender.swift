@@ -117,6 +117,7 @@ final class AgentAnswerSender {
         defer {
             if background != .invalid { UIApplication.shared.endBackgroundTask(background) }
         }
+        if answer.action == .input, let text = answer.text, AskWords.isTooLong(text) { return .refused(AskWords.tooLong) }
         if let live, let sent = await live(answer) { return sent }
         return await viaErrand(answer)
     }
@@ -144,7 +145,7 @@ final class AgentAnswerSender {
                                userInfo: [AnyHashable: Any], thread: String = "") -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = answer.title
-        content.body = "Not sent: \(reason)"
+        content.body = "Not sent: \(reason)" + (reason == AskWords.tooLong ? "\n\n\(answer.text ?? "")" : "")
         content.sound = .default
         content.threadIdentifier = thread
         // The tap still goes to the tab; no buttons, since the answer didn't take.

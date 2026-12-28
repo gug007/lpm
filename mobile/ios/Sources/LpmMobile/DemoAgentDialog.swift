@@ -78,8 +78,8 @@ extension DemoServer {
     /// An answer written in the question's text box, which Claude takes as told.
     func answerDemoInput(_ o: [String: Any]) {
         let terminal = o["terminalId"] as? String ?? ""
-        let text = String((o["text"] as? String ?? "").components(separatedBy: .newlines).joined(separator: " ")
-            .trimmingCharacters(in: .whitespaces).prefix(1000))
+        let text = (o["text"] as? String ?? "").components(separatedBy: .newlines).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
         var reply: [String: Any] = ["t": "answerAgent", "ok": true]
         reply["reqId"] = o["reqId"]
         let shown = shownDialog(o)
@@ -107,6 +107,7 @@ extension DemoServer {
             return "That choice takes no text."
         }
         if o["approve"] as? Bool == true && !box.approves { return "That answer can't approve anything." }
+        if AskWords.isTooLong(text) { return AskWords.tooLong }
         return text.isEmpty && box.checked == nil ? "Write an answer first." : nil
     }
 
@@ -124,8 +125,15 @@ extension DemoServer {
                 reply["error"] = error
                 return reply
             }
-            guard var form = self.world.askForms[terminal] else { return reply }
-            let outcome = form.act(o["form"] as? [String: Any] ?? [:])
+            let action = o["form"] as? [String: Any] ?? [:]
+            guard var form = self.world.askForms[terminal] else {
+                if action["kind"] as? String == "cancel" {
+                    self.world.answeredDialogs.insert(terminal)
+                    self.endDemoForm(terminal, .cancelled)
+                }
+                return reply
+            }
+            let outcome = form.act(action)
             if case .refused(let why) = outcome {
                 reply["ok"] = false
                 reply["error"] = why

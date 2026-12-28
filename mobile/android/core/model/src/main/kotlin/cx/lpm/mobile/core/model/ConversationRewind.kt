@@ -9,6 +9,7 @@ object ConversationRewind {
      * [paths]: the files the agent edited since.
      * [checkpoint]: lpm's copy of the files from before the prompt's turn, kept only when
      * it holds every one of [paths]: lpm puts them back, Claude only the conversation.
+     * [files]: what lpm puts back for it. [images]: the pictures the prompt holds.
      */
     data class Plan(
         val item: String,
@@ -17,8 +18,20 @@ object ConversationRewind {
         val changed: Int,
         val ran: Boolean = false,
         val paths: List<String> = emptyList(),
-        val checkpoint: String? = null
-    )
+        val checkpoint: String? = null,
+        val files: Files? = null,
+        val images: Int = 0
+    ) {
+        /** Files going back to before the prompt puts back. */
+        val count: Int get() = files?.count ?: changed
+    }
+
+    /**
+     * [whole]: every file goes back, what was changed outside the chat included, as the
+     * chat's changes won't come off alone. [others]: another tab's agent has worked in the
+     * folder since.
+     */
+    data class Files(val count: Int, val whole: Boolean, val others: Boolean)
 
     fun plan(items: List<ConversationItem>, id: String): Plan? {
         val at = items.indexOfFirst { it.id == id }
@@ -26,10 +39,29 @@ object ConversationRewind {
         val later = items.drop(at + 1)
         val line = firstLine(prompt)
         val skip = later.count { item -> item.prompt?.let(::firstLine) == line }
-        val paths = later.mapNotNull(::editedPath).distinct()
+        val paths = editedPaths(later)
         val ran = later.any { it.tool?.what == "run" }
-        return Plan(id, prompt, skip, paths.size, ran, paths, items[at].checkpoint)
+        val images = (items[at].kind as? ConversationItem.Kind.Prompt)?.images ?: 0
+        return Plan(
+            id,
+            prompt,
+            skip,
+            paths.size,
+            ran,
+            paths,
+            items[at].checkpoint,
+            images = images
+        )
     }
+
+    /**
+     * The files finished edits among [items] changed, each once: those of [changes], where
+     * they were added up already.
+     */
+    fun editedPaths(
+        items: List<ConversationItem>,
+        changes: ConversationChanges? = null
+    ): List<String> = changes?.files?.map { it.path } ?: items.mapNotNull(::editedPath).distinct()
 
     /** A prompt Claude's /rewind can go back to before, and the files changed since. */
     data class Choice(val item: ConversationItem, val changed: Int)

@@ -48,6 +48,25 @@ final class ConversationAgentsTrayTests: XCTestCase {
         XCTAssertEqual(ConversationAgentsTray.tally(listed), "2 working, 1 back, 1 failed")
     }
 
+    func testTellsOneCutOffFromOneThatsBack() {
+        let left = agent("a", state: "running", run: ["steps": 4])
+        let quiet = agent("q", note: away, run: ["ended": true, "quiet": true])
+        let finished = agent("f", note: away, run: ["ended": true])
+        let state = { (item: ConversationItem, live: Bool) in ConversationAgentsTray.agent(item, live: live)?.state }
+        XCTAssertEqual(state(left, false), .stopped)
+        XCTAssertEqual(state(left, true), .working)
+        XCTAssertEqual(state(quiet, true), .stopped)
+        XCTAssertEqual(state(finished, true), .back)
+        XCTAssertEqual(state(agent("b", state: "running", run: ["ended": true]), true), .back)
+        XCTAssertEqual([left, quiet, finished, agent("b")].map { ConversationAgentsTray.hasReported($0.tool!) },
+                       [false, false, false, true])
+        XCTAssertEqual(ConversationAgentsTray.step(ConversationAgentsTray.agent(left, live: false)!), "Stopped · 4 steps")
+        XCTAssertEqual(quiet.tool!.agentMeta(since: nil, running: false), "Agent · Stopped")
+        let listed = ConversationAgentsTray.agents([prompt("p"), agent("w", note: away), left, quiet, agent("b")], live: false)
+        XCTAssertEqual(ConversationAgentsTray.tally(listed), "1 working, 1 back, 2 stopped")
+        XCTAssertEqual(agentsStatus([quiet, agent("b")], live: true), "1 stopped")
+    }
+
     func testKeepsTheOnesAtWorkAndTheOneOpenThenFillsWithTheOnesBack() {
         let states: [TrayAgent.State] = [.back, .back, .working, .back, .back, .working, .back]
         let agents = states.enumerated().map { i, state in
@@ -76,6 +95,8 @@ final class ConversationAgentsTrayTests: XCTestCase {
         XCTAssertEqual(ConversationAgentsTray.mainStep(agents, busy: true, activity: nil), "Working")
         XCTAssertEqual(ConversationAgentsTray.mainStep(agents, busy: false, activity: nil), "Waiting on 1 agent")
         XCTAssertEqual(ConversationAgentsTray.mainStep([agents[1]], busy: false, activity: nil), "All agents are back")
+        XCTAssertEqual(ConversationAgentsTray.mainStep(agents, busy: false, asking: true, activity: nil),
+                       "Waiting for your answer")
     }
 
     func testNamesTheKindMostAgentsShare() {
@@ -91,6 +112,14 @@ final class ConversationAgentsTrayTests: XCTestCase {
     func testWordsAMessageForAnAgent() {
         XCTAssertEqual(ConversationAgentsTray.forwarded(to: "Find callers", "Also tests"),
                        "Pass this message on to the \"Find callers\" agent with SendMessage, word for word:\n\nAlso tests")
+    }
+
+    func testAsksOnceForAMessagePassedOnBefore() {
+        let before = ConversationAgentsTray.forwarded(to: "Find \"all\" callers", "Also tests\n\nand docs")
+        XCTAssertEqual(ConversationAgentsTray.typed(before), "Also tests\n\nand docs")
+        XCTAssertEqual(ConversationAgentsTray.forwarded(to: "Find callers", before),
+                       ConversationAgentsTray.forwarded(to: "Find callers", "Also tests\n\nand docs"))
+        XCTAssertEqual(ConversationAgentsTray.typed("Pass this message on to the team"), "Pass this message on to the team")
     }
 
     func testAWorkflowIsOutInTheBackgroundAndSaysSoWithNoChatOfItsOwn() {

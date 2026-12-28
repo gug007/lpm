@@ -6,6 +6,7 @@ import SwiftUI
 struct ConversationPlanCard: View {
     let todos: [ConversationTodo]
     var live = false
+    @Environment(\.readerToggles) private var readerToggles
     @State private var expanded = false
 
     private var done: Int { todos.filter { $0.state == .done }.count }
@@ -15,7 +16,9 @@ struct ConversationPlanCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if finished {
-                Button { expanded.toggle() } label: {
+                Button {
+                    readerToggles.flip($expanded)
+                } label: {
                     HStack(alignment: .center, spacing: 6) {
                         line
                         ConversationChevron(expanded: expanded)

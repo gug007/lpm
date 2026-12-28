@@ -13,9 +13,12 @@ import android.text.style.TypefaceSpan
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.PushAlert
+import cx.lpm.mobile.core.data.push.PushAsk
 import cx.lpm.mobile.core.data.push.PushChangedFile
+import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.data.push.PushKind
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -104,6 +107,57 @@ class AnswerTextTest {
         assertEquals(
             "Claude — Agent finished · 4 files, +52 −5\nWant me to update the cart badge?",
             app.expandedText(older, older.body).toString()
+        )
+    }
+
+    @Test
+    fun aLongCommandLeavesRoomForHowMuchOfItIsMissing() {
+        val waiting = done.copy(
+            answer = null,
+            summary = null,
+            files = emptyList(),
+            changedFiles = 0
+        )
+        val prompt = PushDialog(
+            "d1",
+            "Do you want to proceed?",
+            listOf("Bash command", "x".repeat(200), "y".repeat(200), "… 3 more lines"),
+            "Yes",
+            "1"
+        )
+        val text = app.expandedText(waiting.copy(dialog = prompt), "Claude — Proceed?").toString()
+        assertTrue(text, text.length < 400 && text.endsWith("…\n… 3 more lines"))
+
+        val whole = prompt.copy(details = listOf("Bash command", "npm test"))
+        assertEquals(
+            "Claude — Proceed?\nBash command\nnpm test",
+            app.expandedText(waiting.copy(dialog = whole), "Claude — Proceed?").toString()
+        )
+    }
+
+    @Test
+    fun anAutomationsQuestionListsTheAnswersItsButtonsLeaveOut() {
+        fun asking(vararg options: String) = done.copy(
+            answer = null,
+            summary = null,
+            files = emptyList(),
+            changedFiles = 0,
+            ask = PushAsk(
+                id = "a1",
+                question = "q1",
+                kind = PushAsk.Kind.Choice,
+                text = "Which branch?",
+                options = options.toList()
+            )
+        )
+        val many = asking("main", "release/2.4", "next", "legacy", "None of them")
+        assertEquals(
+            "Nightly — Waiting\nWhich branch?\nmain\nrelease/2.4\nnext\nlegacy\nNone of them",
+            app.expandedText(many, "Nightly — Waiting").toString()
+        )
+        assertEquals(
+            "Nightly — Waiting\nWhich branch?",
+            app.expandedText(asking("main", "next"), "Nightly — Waiting").toString()
         )
     }
 

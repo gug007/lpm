@@ -49,6 +49,30 @@ class WatchGlanceTest {
     }
 
     @Test
+    fun anItemWhoseQuestionChangedHasNothingLeftToPress() {
+        val allow = WatchButton("allow", "Allow")
+        val shown = item("a", WatchKind.Permission)
+            .copy(buttons = listOf(allow), asked = WatchQuestion("d1", 42))
+        val same = WatchGlance(listOf(shown.copy(asOf = 9)), updated = 1)
+        assertFalse(same.asksAnother(shown))
+        assertTrue(same.offers(shown, allow))
+        for (asked in listOf(WatchQuestion("d2", 42), WatchQuestion("d1", 50))) {
+            val next = WatchGlance(listOf(shown.copy(asked = asked)), updated = 1)
+            assertTrue(next.asksAnother(shown))
+            assertFalse(next.offers(shown, allow))
+        }
+    }
+
+    @Test
+    fun anItemThatAsksNothingTheWatchKnowsOfStays() {
+        val shown = item("a", WatchKind.Question).copy(asked = WatchQuestion("d1", 42))
+        val older = shown.copy(asked = null)
+        assertFalse(WatchGlance(listOf(shown), updated = 1).asksAnother(older))
+        assertFalse(WatchGlance(listOf(older), updated = 1).asksAnother(shown))
+        assertFalse(WatchGlance(emptyList(), updated = 1).asksAnother(shown))
+    }
+
+    @Test
     fun aWaitReadsInItsLargestWholeUnit() {
         val now = 10L * 24 * 60 * 60_000
         assertEquals("now", waitedText(now - 59_000, now))

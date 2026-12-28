@@ -1,4 +1,5 @@
 import { expect, it } from "vitest";
+import { forwardedTo } from "../conversation/agentsTray";
 import { fencedBlock } from "../mentionGitCapture";
 import { promptPreview } from "./preview";
 
@@ -9,4 +10,5 @@ it("names what a prompt carries instead of spelling it out", () => {
   expect(promptPreview("Fix [Image #1]\n\n  the header")).toBe("Fix the header");
   expect(promptPreview("[Image #1]")).toBe("Image");
   expect(promptPreview("abcdefgh", 5)).toBe("abcd…");
+  expect(promptPreview(forwardedTo("reviewer", "Check the footer"))).toBe("Check the footer");
 });

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationShortPlan
 import cx.lpm.mobile.core.model.ConversationTodo
@@ -87,19 +88,18 @@ private fun Header(done: Int, total: Int, expanded: Boolean?, onToggle: () -> Un
     val state = stringResource(
         if (expanded == true) R.string.conversation_expanded else R.string.conversation_collapsed
     )
+    val toggle = rememberReaderToggle()
     val semantics = if (expanded == null) {
         Modifier.clearAndSetSemantics {
             contentDescription = spoken
             heading()
         }
     } else {
-        Modifier
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                role = Role.Button,
-                onClick = onToggle
-            )
+        toggle.place
+            .clickable(interactionSource = null, indication = null, role = Role.Button) {
+                toggle(opens = !expanded)
+                onToggle()
+            }
             .clearAndSetSemantics {
                 contentDescription = spoken
                 stateDescription = state

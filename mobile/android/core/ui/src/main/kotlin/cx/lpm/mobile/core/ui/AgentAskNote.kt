@@ -5,6 +5,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -45,6 +46,7 @@ import cx.lpm.mobile.core.designsystem.component.TouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.component.clickableTarget
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.isAnswerTooLong
 
 private val FieldShape = RoundedCornerShape(8.dp)
 
@@ -88,58 +90,68 @@ internal fun AgentAskNote(
     val focus = remember { FocusRequester() }
     LaunchedEffect(focus) { focus.requestFocus() }
     val style = typography.subheadline.copy(color = colors.label)
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .heightIn(min = 36.dp)
-            .background(colors.label.copy(alpha = 0.05f), FieldShape)
-            .border(1.dp, colors.orange.copy(alpha = 0.45f), FieldShape)
-            .padding(horizontal = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BasicTextField(
-            value = text,
-            onValueChange = { text = it },
+    val long = isAnswerTooLong(text)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
             modifier = Modifier
-                .weight(1f)
-                .focusRequester(focus)
-                .semantics { contentDescription = label },
-            textStyle = style,
-            singleLine = true,
-            cursorBrush = SolidColor(colors.tint),
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.Sentences,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(onDone = { onSave(text) }),
-            decorationBox = { field ->
-                Box(contentAlignment = Alignment.CenterStart) {
-                    if (text.isEmpty()) {
-                        Text(
-                            text = stringResource(R.string.ui_agent_ask_note_placeholder),
-                            style = style,
-                            color = colors.placeholderText,
-                            maxLines = 1
-                        )
+                .fillMaxWidth()
+                .heightIn(min = 36.dp)
+                .background(colors.label.copy(alpha = 0.05f), FieldShape)
+                .border(1.dp, colors.orange.copy(alpha = 0.45f), FieldShape)
+                .padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BasicTextField(
+                value = text,
+                onValueChange = { text = it },
+                modifier = Modifier
+                    .weight(1f)
+                    .focusRequester(focus)
+                    .semantics { contentDescription = label },
+                textStyle = style,
+                singleLine = true,
+                cursorBrush = SolidColor(colors.tint),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Sentences,
+                    imeAction = ImeAction.Done
+                ),
+                keyboardActions = KeyboardActions(onDone = { if (!long) onSave(text) }),
+                decorationBox = { field ->
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        if (text.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.ui_agent_ask_note_placeholder),
+                                style = style,
+                                color = colors.placeholderText,
+                                maxLines = 1
+                            )
+                        }
+                        field()
                     }
-                    field()
                 }
-            }
-        )
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_cancel_fill),
-            contentDescription = stringResource(R.string.ui_agent_ask_close_note),
-            modifier = Modifier
-                .clickableTarget(
-                    remember { TouchTarget() },
-                    remember { MutableInteractionSource() },
-                    enabled = true,
-                    role = Role.Button,
-                    onClick = onClose
-                )
-                .size(18.dp),
-            tint = colors.secondaryLabel
-        )
+            )
+            Icon(
+                painter = painterResource(DesignR.drawable.ic_cancel_fill),
+                contentDescription = stringResource(R.string.ui_agent_ask_close_note),
+                modifier = Modifier
+                    .clickableTarget(
+                        remember { TouchTarget() },
+                        remember { MutableInteractionSource() },
+                        enabled = true,
+                        role = Role.Button,
+                        onClick = onClose
+                    )
+                    .size(18.dp),
+                tint = colors.secondaryLabel
+            )
+        }
+        if (long) {
+            Text(
+                stringResource(R.string.ui_agent_ask_note_too_long),
+                style = typography.footnote,
+                color = colors.red
+            )
+        }
     }
 }

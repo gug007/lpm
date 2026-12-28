@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.ui
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -10,9 +11,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.feature.terminal.composer.QueuedPromptActions
 import cx.lpm.mobile.feature.terminal.composer.QueuedPrompts
+import cx.lpm.mobile.feature.terminal.composer.WaitingPrompt
+import cx.lpm.mobile.feature.terminal.composer.WaitingPrompts
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -53,6 +57,22 @@ class QueuedPromptsTest {
         compose.onAllNodesWithContentDescription("Edit")[0].performClick()
         compose.onAllNodesWithContentDescription("Remove")[1].performClick()
         assertEquals(listOf("now:b", "edit:a", "remove:b"), events)
+    }
+
+    @Test
+    fun `a message for an agent at work shows as it was written`() {
+        val text = ConversationAgentsTray.forwarded("reviewer", "Check the footer too")
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                QueuedPrompts(
+                    listOf(QueuedPrompt("a", "app", "k1", text, at = 1)),
+                    "Claude",
+                    QueuedPromptActions()
+                )
+                WaitingPrompts(listOf(WaitingPrompt(text, queuedAt = 1)), {}, {})
+            }
+        }
+        compose.onAllNodesWithText("Check the footer too").assertCountEquals(2)
     }
 
     @Test

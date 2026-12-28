@@ -10,7 +10,7 @@ const projects = [
   { name: "storefront-b", parentName: "storefront" },
   { name: "api" },
 ] as ProjectInfo[];
-const tabs = (...ids: string[]): ProjectClaudeTabs => ({ ids, selected: ids[0] ?? null, working: [] });
+const tabs = (...ids: string[]): ProjectClaudeTabs => ({ ids, selected: ids[0] ?? null, working: [], waiting: [] });
 const open = { storefront: tabs("t1", "t2"), "storefront-a": tabs("t3"), "storefront-b": tabs(), api: tabs("t9") };
 
 it("takes a project with its copies, whichever of them asks", () => {

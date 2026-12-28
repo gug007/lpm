@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.terminal
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.PromptHold
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
@@ -34,6 +35,7 @@ import cx.lpm.mobile.core.data.terminals.canTypeInNewTerminal
 import cx.lpm.mobile.core.data.terminals.canUseTabMenu
 import cx.lpm.mobile.core.data.terminals.cancelContinue
 import cx.lpm.mobile.core.data.terminals.closeTerminal
+import cx.lpm.mobile.core.data.terminals.composerPrompts
 import cx.lpm.mobile.core.data.terminals.continueAtReset
 import cx.lpm.mobile.core.data.terminals.continueInAgent
 import cx.lpm.mobile.core.data.terminals.continueTargets
@@ -60,6 +62,7 @@ import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.terminal.composer.ComposerSessions
 import cx.lpm.mobile.feature.terminal.composer.editPrompt
+import cx.lpm.mobile.feature.terminal.composer.putBackPrompt
 import cx.lpm.mobile.feature.terminal.composer.takeBack
 import cx.lpm.mobile.feature.terminal.conversation.quoted
 import cx.lpm.mobile.feature.terminal.settings.TerminalLook
@@ -82,6 +85,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
@@ -272,6 +276,12 @@ class TerminalViewModel @AssistedInject constructor(
         session?.editPrompt(term, text, item, images)
     }
 
+    /** Puts a prompt Claude went back to before in the composer: its words and pictures. */
+    fun putBackPrompt(text: String, item: String, images: Int) {
+        val term = uiState.value.terminal ?: return
+        session?.putBackPrompt(term, text, item, images)
+    }
+
     /** The tabs told to stop a moment ago. */
     val stopping: StateFlow<Set<String>> = stops?.stopping ?: MutableStateFlow(emptySet())
 
@@ -416,6 +426,18 @@ class TerminalViewModel @AssistedInject constructor(
         terminals?.openTerminalScreen(id, screen, hooks, uiState.value.showsConversation)
     }
 
+    /** The screen is out of sight, up only until its messages are in. */
+    fun leaveScreen(screen: Any) {
+        terminals?.leaveTerminalScreen(screenIds[screen] ?: return, screen)
+    }
+
+    fun mayType(screen: Any): Boolean =
+        terminals?.screens?.mayType(screenIds[screen] ?: currentId, screen) != false
+
+    fun typed(screen: Any) {
+        terminals?.screens?.typed(screenIds[screen] ?: return, screen)
+    }
+
     fun closeScreen(screen: Any) {
         terminals?.closeTerminalScreen(screenIds.remove(screen) ?: currentId, screen)
     }
@@ -431,9 +453,34 @@ class TerminalViewModel @AssistedInject constructor(
 
     fun showsConversation(): Boolean = uiState.value.showsConversation
 
-    /** The terminal's page kept a prompt out of the terminal, and says why. */
+    /**
+     * The terminal's page kept a prompt out of the terminal, and says why. One the agent's
+     * question would have taken goes back in the prompt box.
+     */
     fun promptHeld(text: String, held: String) {
-        session?.store<ConversationStore>()?.noteHeld(currentId, text, PromptHold.of(held))
+        val conversations = session?.store<ConversationStore>() ?: return
+        val prompts = session.composerPrompts()
+        val hold = PromptHold.of(held)
+        if (hold != PromptHold.Asks || prompts == null) {
+            conversations.noteHeld(currentId, text, hold)
+            return
+        }
+        conversations.dropSending(currentId, text.trim())
+        prompts.keep(currentId, key.project, text, asks = true)
+    }
+
+    /**
+     * Reads what the tab's agent asks while the terminal itself is on screen: a message
+     * written there meanwhile is its answer, or waits for one.
+     */
+    suspend fun followAsk() {
+        val dialogs = session?.store<AgentDialogStore>() ?: return
+        projects?.state?.map { state ->
+            state.project(key.project)?.let { agentRow(it, currentId, clock.millis()) }
+                ?.takeIf { it.state == AgentState.NeedsYou }?.let { it.id to it.since }
+        }?.distinctUntilChanged()?.collectLatest { asking ->
+            if (asking != null) dialogs.follow(key.project, currentId, asking.first)
+        }
     }
 
     fun closePanelAndSubmit(text: String): Boolean {
@@ -442,8 +489,13 @@ class TerminalViewModel @AssistedInject constructor(
     }
 
     /** What was typed into the terminal, with Control while the key bar's ctrl holds. */
-    fun input(data: String) {
-        terminals?.typeText(currentId, data)
+    fun input(data: String, id: String = currentId) {
+        terminals?.typeText(id, data)
+    }
+
+    /** The Enter that sends a message typed for an agent, or that one [again]. */
+    fun pressEnter(again: Boolean, id: String = currentId) {
+        terminals?.pressEnter(id, again)
     }
 
     fun resize(cols: Int, rows: Int) {

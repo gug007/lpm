@@ -34,6 +34,7 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
+import cx.lpm.mobile.core.model.AgentAskDetails
 import cx.lpm.mobile.core.model.AgentWidgetAnswer
 import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.model.AgentWidgetItem
@@ -95,15 +96,28 @@ private fun Question(text: String) = Text(
 )
 
 @Composable
-private fun Details(text: String, compact: Boolean) = Text(
-    text = text,
-    maxLines = AgentAskFit.detailLines(compact),
-    style = TextStyle(
-        color = Palette.secondary,
-        fontSize = 12.sp,
-        fontFamily = FontFamily.Monospace
-    )
-)
+private fun Details(text: String, compact: Boolean) {
+    val details = AgentAskDetails.of(text.lines())
+    Column(GlanceModifier.fillMaxWidth()) {
+        if (details.about.isNotEmpty()) {
+            Text(
+                text = details.about.joinToString("\n"),
+                maxLines = AgentAskFit.aboutLines(compact, details),
+                style = TextStyle(
+                    color = Palette.secondary,
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace
+                )
+            )
+        }
+        if (details.kept.isNotEmpty()) {
+            Text(
+                text = details.kept.joinToString("\n"),
+                style = TextStyle(color = Palette.secondary, fontSize = 12.sp)
+            )
+        }
+    }
+}
 
 @Composable
 private fun Failure(text: String) =

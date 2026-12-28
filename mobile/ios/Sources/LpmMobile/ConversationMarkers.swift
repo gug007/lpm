@@ -18,19 +18,31 @@ struct ConversationNewDivider: View {
 struct ConversationDayDivider: View {
     let day: Date
 
-    private var label: String {
-        let calendar = Calendar.current
-        if calendar.isDateInToday(day) { return "Today" }
-        if calendar.isDateInYesterday(day) { return "Yesterday" }
-        let thisYear = calendar.isDate(day, equalTo: .now, toGranularity: .year)
+    static func label(_ day: Date, now: Date, calendar: Calendar = .current) -> String {
+        if calendar.isDate(day, inSameDayAs: now) { return "Today" }
+        if let yesterday = calendar.date(byAdding: .day, value: -1, to: now),
+           calendar.isDate(day, inSameDayAs: yesterday) { return "Yesterday" }
+        let thisYear = calendar.isDate(day, equalTo: now, toGranularity: .year)
         return thisYear
             ? day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())
             : day.formatted(.dateTime.month(.abbreviated).day().year())
     }
 
     var body: some View {
-        ConversationRule(label: label)
-            .accessibilityAddTraits(.isHeader)
+        TimelineView(MidnightSchedule()) { context in
+            ConversationRule(label: Self.label(day, now: context.date))
+                .accessibilityAddTraits(.isHeader)
+        }
+    }
+}
+
+/// The start of today, then of each day after it: words that name a day change there.
+struct MidnightSchedule: TimelineSchedule {
+    func entries(from startDate: Date, mode: TimelineScheduleMode) -> UnfoldFirstSequence<Date> {
+        let calendar = Calendar.current
+        return sequence(first: calendar.startOfDay(for: startDate)) { day in
+            calendar.date(byAdding: .day, value: 1, to: day).map(calendar.startOfDay(for:))
+        }
     }
 }
 

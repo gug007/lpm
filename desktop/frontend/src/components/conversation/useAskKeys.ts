@@ -22,7 +22,7 @@ export function useAskKeys(terminalId: string, dialog: AgentDialog | null, on: A
   return (e: KeyboardEvent<HTMLElement>) => {
     if (!dialog) return;
     if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-    if (e.key === " " && e.target instanceof HTMLButtonElement) return;
+    if ((e.key === " " || e.key === "Enter") && e.target instanceof HTMLButtonElement) return;
     const { shiftKey, metaKey, ctrlKey, altKey } = e;
     const pressed = { key: e.key, shiftKey, metaKey, ctrlKey, altKey };
     const key = askKey(pressed, dialog);

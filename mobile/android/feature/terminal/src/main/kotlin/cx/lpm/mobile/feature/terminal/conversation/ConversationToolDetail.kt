@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
+import cx.lpm.mobile.core.designsystem.component.OpenedIsHere
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.reporting
 import cx.lpm.mobile.core.ui.diff.extension
@@ -46,6 +47,7 @@ internal fun ConversationToolDetail(
 ) {
     val change = (detail as? ConversationDetail.Parts)?.parts?.takeIf { file != null }
         ?.changeIndex()
+    OpenedIsHere(detail != null && detail != ConversationDetail.Loading)
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (detail) {
             ConversationDetail.Loading, null ->

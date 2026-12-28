@@ -16,9 +16,13 @@ class TerminalWebControllerTest {
     private val queue = ArrayDeque<() -> Unit>()
     private val surface = FakeSurface()
     private val events = mutableListOf<String>()
-    private val controller = TerminalWebController { queue.addLast(it) }.apply {
+    private val later = mutableListOf<() -> Unit>()
+    private val controller = TerminalWebController({ _, run -> later += run }) {
+        queue.addLast(it)
+    }.apply {
         callbacks = TerminalCallbacks(
             onInput = { events += "input:$it" },
+            onEnter = { events += "enter:$it" },
             onResize = { cols, rows -> events += "resize:${cols}x$rows" },
             onFirstContent = { events += "firstContent" },
             onOpenPath = { paths, line -> events += "openPath:${paths.joinToString(",")}:$line" },
@@ -183,6 +187,7 @@ class TerminalWebControllerTest {
     @Test
     fun pageMessagesReachTheCallbacks() {
         send("input", JsonPrimitive("ls\r"))
+        send("enter", """{"again":true}""")
         send("resize", """{"cols":54,"rows":38}""")
         send("openPath", """{"paths":["app/page.tsx","page.tsx"],"line":42}""")
         send("openPath", """{"paths":["a.ts"]}""")
@@ -196,6 +201,7 @@ class TerminalWebControllerTest {
         assertEquals(
             listOf(
                 "input:ls\r",
+                "enter:true",
                 "resize:54x38",
                 "openPath:app/page.tsx,page.tsx:42",
                 "openPath:a.ts:0",
@@ -337,6 +343,99 @@ class TerminalWebControllerTest {
         assertTrue(controller.submitting)
         send("submitted", "{}")
         assertFalse(controller.submitting)
+    }
+
+    @Test
+    fun aPageThatIsLeftClosesOnceItsMessagesAreIn() {
+        val closed = mutableListOf<String>()
+        controller.whenDelivered { closed += "nothing on its way" }
+        assertEquals(listOf("nothing on its way"), closed)
+
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        controller.submit("first")
+        controller.submit("second")
+        controller.whenDelivered { closed += "page" }
+        controller.whenDelivered { closed += "screen" }
+        send("submitted", "{}")
+        assertEquals(1, closed.size)
+        send("submitted", "{}")
+        assertEquals(listOf("nothing on its way", "page", "screen"), closed)
+        later.forEach { it() }
+        assertEquals(3, closed.size)
+    }
+
+    @Test
+    fun aPageThatIsLeftNoLongerSizesTheTerminal() {
+        controller.drivesSizeChanged(true)
+        send("ready", "{}")
+        send("resize", """{"cols":54,"rows":38}""")
+        controller.seed("live", reset = true, ptyCols = 54, ptyRows = 38)
+        controller.submit("first")
+        controller.leave {}
+        events.clear()
+        send("resize", """{"cols":54,"rows":12}""")
+        controller.seed("live", reset = true, ptyCols = 120, ptyRows = 40)
+        assertTrue(events.isEmpty())
+        assertTrue(surface.scripts.any { it.contains("120, 40") })
+    }
+
+    @Test
+    fun aPageLostOnceItsLeftIsClosedAndNotReseeded() {
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        controller.submit("first")
+        var closed = false
+        controller.leave { closed = true }
+        controller.pageLost()
+        assertTrue(closed)
+        assertTrue(events.none { it == "reseed" })
+    }
+
+    @Test
+    fun aLostPageGoesAtOnceAndItsScreenGetsAnother() {
+        send("ready", "{}")
+        controller.submit("first")
+        controller.pageLost()
+        var closed = false
+        controller.release(surface) { closed = true }
+        assertTrue(closed)
+        val next = FakeSurface()
+        controller.attach(next)
+        controller.drivesSizeChanged(true)
+        send("ready", "{}")
+        events.clear()
+        send("resize", """{"cols":54,"rows":12}""")
+        assertEquals(listOf("resize:54x12"), events)
+        controller.seed("live", reset = true, ptyCols = 54, ptyRows = 12)
+        assertEquals("first", decoded(next.scripts.last { it.startsWith("window.lpmSubmit") }))
+    }
+
+    @Test
+    fun aMessageWaitsWhileAnotherPageTypes() {
+        var mine = false
+        var ended = 0
+        controller.turn = TypingTurn({ mine }, { ended++ })
+        send("ready", "{}")
+        controller.seed("live", reset = true, ptyCols = 0, ptyRows = 0)
+        controller.submit("first")
+        assertTrue(controller.submitting)
+        assertTrue(surface.scripts.none { it.startsWith("window.lpmSubmit") })
+        mine = true
+        controller.sendUnsent()
+        assertEquals("first", decoded(surface.scripts.last()))
+        send("submitted", "{}")
+        assertEquals(1, ended)
+    }
+
+    @Test
+    fun aPageThatNeverSaysItDeliveredClosesInTheEnd() {
+        var closed = false
+        controller.submit("first")
+        controller.whenDelivered { closed = true }
+        assertFalse(closed)
+        later.single()()
+        assertTrue(closed)
     }
 
     @Test

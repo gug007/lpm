@@ -1,5 +1,5 @@
 import { basename } from "../path";
-import { DECORATIVE } from "./markdownToSpeech";
+import { DECORATIVE, sayRanges } from "./markdownToSpeech";
 import { lastAtOrBefore, SPEAKABLE, STOP } from "./timedWords";
 
 // A rendered message as the voice reads it: its words in order, each with the
@@ -137,7 +137,7 @@ export function wordAtPoint(speech: PageSpeech, x: number, y: number): PageWord 
 // is just its file — "src/components/App.tsx" reads as "App.tsx".
 function spokenForm(raw: string): string | null {
   if (URL.test(raw)) return null;
-  let word = raw.replace(DECORATIVE, "");
+  let word = sayRanges(raw.replace(DECORATIVE, ""));
   const file = basename(word, true);
   if (file !== word && FILE.test(file.replace(/[,.;:!?)]+$/, "")) && /\p{L}/u.test(file)) word = file;
   return SPEAKABLE.test(word) ? word : null;

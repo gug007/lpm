@@ -33,7 +33,7 @@ fun rememberTerminalWebController(): TerminalWebController = remember { Terminal
 /**
  * The terminal, rendered by xterm.js (web/terminal.html) in a WebView — the same
  * emulator the desktop uses, so rendering matches and scrollback works. Server
- * output goes in through [controller]; the page posts keystrokes ([onInput]) and
+ * output goes in through [controller]; the page posts keystrokes ([onInput]), the Enter that sends a message ([onEnter]) and
  * its fitted geometry ([onResize]) back out.
  *
  * @param controlled whether this phone owns the terminal.
@@ -63,6 +63,7 @@ fun rememberTerminalWebController(): TerminalWebController = remember { Terminal
 fun TerminalWebView(
     controller: TerminalWebController,
     onInput: (String) -> Unit,
+    onEnter: (again: Boolean) -> Unit,
     onResize: (cols: Int, rows: Int) -> Unit,
     modifier: Modifier = Modifier,
     controlled: Boolean = true,
@@ -91,6 +92,7 @@ fun TerminalWebView(
         controller.textExtent = textExtent
         controller.callbacks = TerminalCallbacks(
             onInput = onInput,
+            onEnter = onEnter,
             onResize = onResize,
             onFirstContent = onFirstContent,
             onSavedScreenShow = onSavedScreenShow,
@@ -115,10 +117,7 @@ fun TerminalWebView(
             },
             modifier = modifier,
             onRelease = { view ->
-                view.page?.let { page ->
-                    controller.detach(page)
-                    page.destroy()
-                }
+                view.page?.let { page -> controller.release(page, page::destroy) }
             },
             update = {
                 controller.applyFontSize(fontSize)

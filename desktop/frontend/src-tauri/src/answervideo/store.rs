@@ -1,6 +1,7 @@
 //! The videos made of answers, kept in ~/.lpm by the session each answer is in,
 //! so every window, connected computer and phone showing the chat has them.
 use super::ask::Depth;
+pub(super) use super::kept::{Kept, Run, Unfinished};
 use super::progress::{self, Line};
 use super::quality::Quality;
 use super::takes;
@@ -9,56 +10,12 @@ use crate::recent_folders::modified_ms;
 use crate::remote_answers::AgentSession;
 use crate::videomaking::progress_file::Now;
 pub(super) use crate::videomaking::Stage;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::cell::{LazyCell, OnceCell};
 use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 
 const KEEP: usize = 500;
-
-/// The process making a video, told from a later one with its number by when
-/// it started, so lpm finds it again after a restart.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub(super) struct Run {
-    pub(super) pid: u32,
-    pub(super) start: u64,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub(super) struct Kept {
-    pub(super) id: String,
-    /// "provider/session".
-    pub(super) session: String,
-    pub(super) project: String,
-    /// The answer's entry.
-    pub(super) item: String,
-    pub(super) depth: Depth,
-    #[serde(default)]
-    pub(super) quality: Quality,
-    pub(super) stage: Stage,
-    /// Which of progress::STEPS it's on, or stopped at.
-    #[serde(default)]
-    pub(super) step: usize,
-    /// In ms since the epoch.
-    pub(super) started: i64,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) run: Option<Run>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) folder: Option<PathBuf>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) path: Option<PathBuf>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) title: Option<String>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) error: Option<String>,
-    /// The phone that asked for it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) device: Option<String>,
-    /// The finished video this one is made from, back in its place if this one
-    /// is stopped or fails.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(super) before: Option<Box<Kept>>,
-}
 
 /// A video as a chat shows it under its answer.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -83,10 +40,20 @@ pub struct AnswerVideo {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub(super) unfinished: Option<Failure>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub(super) media: Option<Media>,
     /// What it says, to be read under it and quoted from.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(super) lines: Vec<Line>,
+}
+
+/// The newer one that didn't finish in its place, as its chat says it.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Failure {
+    /// Its own, which dismissing it names.
+    pub(super) id: String,
+    pub(super) why: String,
 }
 
 /// Its file's details are read once, when first asked for: a chat on screen asks
@@ -172,6 +139,10 @@ impl Row {
             title: kept.title.clone(),
             still: self.live.still.clone().or_else(|| still.clone()),
             error: kept.error.clone(),
+            unfinished: kept.unfinished.as_ref().map(|u| Failure {
+                id: u.id.clone(),
+                why: u.why.clone(),
+            }),
             media: media.clone(),
             lines: lines.clone(),
         })
@@ -229,9 +200,9 @@ pub(super) fn of(session: &AgentSession) -> Vec<AnswerVideo> {
     })
 }
 
-/// Adds a video, in place of the last one of its answer. Not while that one is
-/// still being made.
-pub(super) fn add(kept: Kept) -> Result<(), String> {
+/// Adds a video, in place of the last one of its answer: a finished one is kept
+/// to go back to. Not while that one is still being made.
+pub(super) fn add(mut kept: Kept) -> Result<(), String> {
     with(|rows| {
         let same = |row: &Row| row.kept.session == kept.session && row.kept.item == kept.item;
         if rows
@@ -240,7 +211,17 @@ pub(super) fn add(kept: Kept) -> Result<(), String> {
         {
             return Err("A video of this answer is already being made.".into());
         }
+        let finished = rows
+            .iter()
+            .find(|row| same(row) && row.kept.stage == Stage::Ready)
+            .map(|row| row.kept.clone());
         rows.retain(|row| !same(row));
+        kept.before = finished.map(|video| {
+            Box::new(Kept {
+                unfinished: None,
+                ..video
+            })
+        });
         rows.push(Row::new(kept));
         let over = rows.len().saturating_sub(KEEP);
         rows.drain(..over);
@@ -300,16 +281,26 @@ pub(super) fn all_since(since: i64) -> Vec<(Kept, Live)> {
             Some(row.live.ended.or(Some(made)))
         }
     };
+    let shown = |row: &Row| {
+        let ended = ended(row)?;
+        let live = Live {
+            ended,
+            ..row.live.clone()
+        };
+        Some((row.kept.clone(), live))
+    };
+    let failed = |row: &Row| {
+        let (kept, ended) = row.kept.failed()?;
+        let live = Live {
+            ended: Some(ended),
+            ..Live::default()
+        };
+        (kept.started >= since).then_some((kept, live))
+    };
     with(|rows| {
         rows.iter()
-            .filter_map(|row| {
-                let ended = ended(row)?;
-                let live = Live {
-                    ended,
-                    ..row.live.clone()
-                };
-                Some((row.kept.clone(), live))
-            })
+            .flat_map(|row| [shown(row), failed(row)])
+            .flatten()
             .collect()
     })
 }
@@ -330,9 +321,19 @@ pub(super) fn length(id: &str) -> Option<f64> {
     })
 }
 
+/// Takes video `id` out, or word of it once it didn't finish.
 pub(super) fn remove(session: &AgentSession, id: &str) -> Option<Kept> {
     let key = session.key();
     with(|rows| {
+        let said = |row: &Row| row.kept.unfinished.as_ref().is_some_and(|u| u.id == id);
+        if let Some(row) = rows
+            .iter_mut()
+            .find(|row| row.kept.session == key && said(row))
+        {
+            row.kept.unfinished = None;
+            save(rows);
+            return None;
+        }
         let at = rows
             .iter()
             .position(|row| row.kept.id == id && row.kept.session == key)?;
@@ -351,8 +352,9 @@ pub(super) fn forget(id: &str) {
     });
 }
 
-/// Puts back the video that a failed `id` was made from. With that one's file
-/// gone too, the failure stays, to try again from.
+/// Puts back the finished video that a failed `id` took the place of, with word
+/// of the failure. With that one's file gone too, the failure stays, to try
+/// again from.
 pub(super) fn fall_back(id: &str) {
     with(|rows| {
         let failed = rows
@@ -362,13 +364,23 @@ pub(super) fn fall_back(id: &str) {
             return;
         };
         if let Some(before) = made_from(&row.kept) {
-            *row = Row::new(before);
+            let unfinished = Some(Unfinished {
+                id: row.kept.id.clone(),
+                why: row.kept.why(),
+                step: row.kept.step,
+                started: row.kept.started,
+                ended: row.live.ended.unwrap_or(row.kept.started),
+            });
+            *row = Row::new(Kept {
+                unfinished,
+                ..before
+            });
             save(rows);
         }
     });
 }
 
-/// The finished video `kept` is made from, unless its file is gone. A new
+/// The finished video `kept` took the place of, unless its file is gone. A new
 /// picture that was already in when the run ended keeps its quality's name.
 fn made_from(kept: &Kept) -> Option<Kept> {
     let mut before = kept.before.as_deref()?.clone();
@@ -382,7 +394,7 @@ fn made_from(kept: &Kept) -> Option<Kept> {
     Some(before)
 }
 
-/// Takes a video out, leaving the one it was made from in its place.
+/// Takes a video out, leaving the finished one it took the place of there.
 fn take_out(rows: &mut Vec<Row>, at: usize) -> Kept {
     let gone = rows.remove(at).kept;
     if let Some(before) = made_from(&gone) {

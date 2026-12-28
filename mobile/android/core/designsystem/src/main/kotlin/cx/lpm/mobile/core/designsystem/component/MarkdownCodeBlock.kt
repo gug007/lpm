@@ -1,7 +1,6 @@
 package cx.lpm.mobile.core.designsystem.component
 
 import android.content.ClipData
-import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -86,6 +85,7 @@ fun MarkdownCodeBlock(
     var showsCode by rememberSaveable { mutableStateOf(false) }
     val wrap = LocalCodeWrap.current
     val offersWrap = remember(code) { MarkdownCodeInfo.offersWrap(code) }
+    val toggle = rememberReaderToggle()
     Column(
         modifier
             .fillMaxWidth()
@@ -103,17 +103,21 @@ fun MarkdownCodeBlock(
                 file,
                 run,
                 file?.let { link?.invoke(it.raw) },
-                onLink
+                onLink,
+                toggle.place
             ) {
                 if (draws) {
                     val other = when {
                         showsCode -> R.string.markdown_code_diagram
                         else -> R.string.markdown_code_code
                     }
-                    HeaderButton(stringResource(other)) { showsCode = !showsCode }
+                    HeaderButton(stringResource(other)) {
+                        toggle.flip(showsCode) { showsCode = it }
+                    }
                 }
                 if (wrap != null && !wraps && !(draws && !showsCode) && offersWrap) {
                     HeaderButton(stringResource(R.string.markdown_code_wrap), selected = wrap.on) {
+                        toggle(opens = !wrap.on)
                         wrap.toggle()
                     }
                 }
@@ -159,7 +163,6 @@ private fun ColumnScope.CodeLines(
     Box(
         Modifier
             .fillMaxWidth()
-            .animateContentSize()
             .then(if (folded) Modifier.heightIn(max = FOLDED_HEIGHT) else Modifier)
             .clipToBounds()
     ) {
@@ -185,8 +188,16 @@ private fun ColumnScope.CodeLines(
         }
     }
     if (folds) {
+        val toggle = rememberReaderToggle(foot = true)
         Rule()
-        DisableSelection { FoldButton(whole, lines) { whole = !whole } }
+        DisableSelection {
+            FoldButton(
+                whole,
+                lines,
+                onToggle = { toggle.flip(whole) { whole = it } },
+                modifier = toggle.place
+            )
+        }
     }
 }
 
@@ -199,12 +210,13 @@ private fun CodeHeader(
     run: ((String) -> Unit)?,
     opens: String?,
     onLink: (String) -> Unit,
+    modifier: Modifier = Modifier,
     extra: @Composable () -> Unit
 ) {
     val colors = LpmTheme.colors
     val mono = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .padding(start = 10.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -279,10 +291,15 @@ private fun HeaderButton(
 
 /** "Show All 40 Lines", or "Show Less" once they show. */
 @Composable
-private fun FoldButton(whole: Boolean, lines: Int, onToggle: () -> Unit) {
+private fun FoldButton(
+    whole: Boolean,
+    lines: Int,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val secondary = LpmTheme.colors.secondaryLabel
     Row(
-        Modifier
+        modifier
             .fillMaxWidth()
             .heightIn(min = 32.dp)
             .clickable(role = Role.Button, onClick = onToggle)

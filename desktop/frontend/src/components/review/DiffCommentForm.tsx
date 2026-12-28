@@ -34,7 +34,7 @@ export function DiffCommentForm({
   useLayoutEffect(() => {
     const el = field.current;
     if (!el) return;
-    const focus = takeFocus(id);
+    const focus = takeFocus(id, el);
     let frame = 0;
     let tries = 0;
     const settle = () => {

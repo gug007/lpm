@@ -76,6 +76,18 @@ final class ConversationStayLandingTests: XCTestCase {
         XCTAssertEqual(list.contentOffset.y, end(list), accuracy: 2, "done")
     }
 
+    func testAnotherSentWhileTheFirstStillWaitsTakesTheReaderToTheEndToo() async throws {
+        model.conversations.noteSent(source.terminal, "Next")
+        try await settle()
+        let list = try scroller
+        list.setContentOffset(CGPoint(x: 0, y: end(list) - 500), animated: false)
+        try await settle()
+        XCTAssertTrue(try isUp())
+        model.conversations.noteSent(source.terminal, "And then")
+        try await settle()
+        XCTAssertEqual(list.contentOffset.y, end(list), accuracy: 2)
+    }
+
     private var scene: UIWindowScene? { UIApplication.shared.connectedScenes.first as? UIWindowScene }
 
     private func settle() async throws { try await Task.sleep(for: .milliseconds(700)) }

@@ -57,6 +57,8 @@ final class MarkdownTableTests: XCTestCase {
 
     func testPlainTextKeepsTheCellsApartByTabs() {
         XCTAssertEqual(MarkdownText.plainText("| a | b |\n|---|---|\n| 1 | 2 |"), "a\tb\n1\t2")
+        XCTAssertEqual(MarkdownText.plainText("| Test | Result |\n|---|---|\n| **Login** | `passed` |"),
+                       "Test\tResult\nLogin\tpassed")
     }
 
     private func table(_ markdown: String) throws -> MarkdownTable {

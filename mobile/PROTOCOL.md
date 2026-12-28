@@ -145,8 +145,8 @@ ignores, so the phone sends them only where they will get a reply. Today:
 (`serviceLogsWatch` / `serviceLogsUnwatch`); `"serviceRestart"` — `restartService` /
 `stopService`, and an ended service reported as `exited`; `"agentAnswers"` — a terminal
 agent's answers for the copy key (`answers`); `"agentConversation"` — an agent tab's
-conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversationPage`,
-`conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
+conversation as a list (`conversationWatch`, `conversationUnwatch`, `conversationKept`,
+`conversationPage`, `conversationDetail`); `"conversationImages"` — the pictures pasted with a prompt in that
 list (`conversationImage`); `"conversationAgents"` — a Claude Code subagent's own
 conversation, named with `agent` on those requests (An agent's conversation);
 `"conversationPins"` — messages pinned in it (`conversationPin`, `conversationUnpin`, and
@@ -497,8 +497,8 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "sub", "id": "<termId>", "from": <streamOffset>?, "chat": true? }` | `{ "t": "seed", "id": "<termId>", "cols": N, "rows": N, "data": "<recent scrollback>", "off": <streamOffset>, "reset": bool, "owner": ControlOwner\|null, "draft": { "text": "…", "rev": N, "todo"?: "<id>" }? }`, then a live stream of `o` frames. A terminal the Mac no longer has gets `exit` with `gone: true` instead of a seed. Subscribing also *claims* the terminal (see control ownership below); `owner` tells the phone whether it may render live or must show a "take control" placeholder. With `chat: true` (the screen shows the terminal as a chat) it claims nothing and stops presenting the terminal if this phone was, so control stays with, or passes to, a surface that draws it; an older Mac ignores the field and claims. `cols`/`rows` are the PTY's current size, which can still be the previous owner's — an owning phone whose fitted size differs sends `resize` right after the seed. The optional `draft` carries the terminal composer's mirrored active-input text (see composer draft sync below); it is **present only** when a non-empty draft is stored, so on (re)open/reconnect the phone restores it — but only into an empty input, never clobbering a prompt in progress. **Resuming:** a phone that still has the terminal on screen (reconnect, unlock, a gap in `o` frames) sends `from` = the offset it last applied; when the Mac still holds that point the reply is `reset: false` and `data` is **only the missed slice**, appended to the live emulator. Otherwise (`from` omitted, or scrolled out of the ring) it is `reset: true`: reset the emulator and replay `data` as the whole screen. That `data` begins with the modes the program turned on before it (alternate screen, bracketed paste, focus reports); a Mac before that sends only the text, so a mode no output has named is unknown, not off. Prefer resuming — a replay only approximates the screen a running full-screen program believes it is drawing on, so its next incremental update lands on stale cells |
 | `{ "t": "unsub", "id": "<termId>" }` | — (also stops presenting the terminal) |
 | `{ "t": "claim", "id": "<termId>" }` | — (the "Take control" action, and switching a screen from its chat to its terminal view) takes ownership of the terminal; the previous owner is pushed a `control` frame and flips to its own placeholder |
-| `{ "t": "release", "id": "<termId>" }` | — (switching a screen from its terminal view to its chat) stops presenting the terminal while keeping its stream: control passes to the next presenter, as on `unsub`. An older Mac ignores it |
-| `{ "t": "in", "id": "<termId>", "d": "ls\r" }` | — (keystrokes; see hex framing) |
+| `{ "t": "release", "id": "<termId>" }` | — (switching a screen from its terminal view to its chat, and leaving one while a message it sent is still on its way: `unsub` follows once that has arrived or failed) stops presenting the terminal while keeping its stream: control passes to the next presenter, as on `unsub`. An older Mac ignores it |
+| `{ "t": "in", "id": "<termId>", "d": "ls\r", "again"?: bool }` | — (keystrokes; see hex framing). `again` goes only with the Enter that sends a message the phone typed for an agent (`"d": "\r"`): `false` the first time, `true` when the phone presses it again because the message still seems to be in the agent's box. What the phone sees can be old, so the Mac presses such an Enter only while its own screen shows no question from Claude, Codex or OpenCode (which would take it as the answer), and one with `again: true` only when Claude's box still holds that same message and the last such Enter is at least 0.5 s old. When the agent has just quit and its tab doesn't say `agentEnded` yet, the Mac clears the line instead, as the shell would run the message. An older Mac ignores the field and presses it |
 | `{ "t": "resize", "id": "<termId>", "cols": N, "rows": N }` | — (see note) |
 | `{ "t": "runAction", "project": "<name>", "action": "<actionName>", "inputValues": { "<key>": "<val>"… }, "confirmed": bool, "prompt"?: "<text>" }` | `{ "t": "runAction", "ok": true }` — relay for **terminal/command** actions: forwarded to the desktop's owner window, which runs the action in its normal terminal flow (needs the main window open). The phone now owns the inputs + confirm gauntlet, so it sends the collected `inputValues` and `confirmed: true` and the Mac runs the action **directly without re-prompting** (an omitted/`false` `confirmed` falls back to the Mac's own inputs/confirm dialogs). A non-empty `prompt` (only when `features` has `"actionPrompt"`) is submitted to the agent the action opens once it is ready, in place of the action's own `prompt`; one the agent can't be handed is left out, which the Mac's window says, so the phone offers no field for it — see [Agent tabs and files](#agent-tabs-and-files). An item of a header split button or menu opens in its group's colour when it has none of its own. The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "runActionBackground", "project": "<name>", "action": "<actionName>", "inputValues": { "<key>": "<val>"… }, "runId": "<uuid>" }` | `{ "t": "runActionBackground", "ok": true }` / `{ "ok": false, "runId": "<uuid>", "error": "…" }` — runs a **non-terminal** action (type `background` or the default headless type) entirely in Rust on a worker thread, so it works **even with the Mac's main window closed**. The caller-minted `runId` keys the run for polling/cancel; output + status stream into the background registry (poll with `actionBgOutput`). Also emits the desktop's `action-bg-output` event so a live Mac window shows its toast |
@@ -1423,7 +1423,7 @@ the title. Closed tabs with no transcript behind them aren't listed.
 | `{ "t": "agentOptions" }` | `{ "t": "agentOptions", "agents": [AgentOption…] }` — the agents a tab can start, in the desktop's order, with the models and levels its launch picker lists (see AgentOption below). `[]` until the Mac's main window has started. Arrives on the out-queue, up to 2 s later the first time, while the Mac reads which modes each CLI takes (`modes`); when that takes longer the list comes without them, and once more with them |
 | `{ "t": "agentSessions", "project": "<name>", "search"?: "<text>", "limit"?: N }` | `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": true, "sessions": [AgentSession…], "hasMore": bool }` / `{ "t": "agentSessions", "project": "<name>", "search": "<as asked>", "limit": N, "ok": false, "error": "…" }` — one page, newest first. `search` and `limit` echo the request (`""` and 40 when it left them out): replies can land out of order, so drop one whose `search` isn't the query on screen. `search` matches titles and opening prompts on the Mac; `limit` defaults to 40 (clamped 1–500). `hasMore` means older ones exist: ask again with a bigger `limit`. Reading transcripts takes a while, so the reply arrives on the out-queue |
 | `{ "t": "chatSearch", "project": "<name>", "query": "<words>" }` | `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": true, "chats": [ChatSearchHit…], "searched": N, "more": bool }` / `{ "t": "chatSearch", "project": "<name>", "query": "<as asked>", "ok": false, "error": "…" }` — the project's Claude Code, Codex and OpenCode conversations that say the words in what was asked or answered (case ignored; tool calls and their output aren't searched), newest first, at most 3 places in each and 40 in all. Fewer than 2 characters finds nothing. `searched` is how many conversations were read and `more` means older ones were left unread. Replies can land out of order, so drop one whose `query` isn't the words on screen; a newer `chatSearch` from the phone stops the one before it, which then answers with what it had found. It reads transcripts, so the reply arrives on the out-queue. Each conversation's `session` is its `agentSessions` row, so it resumes and opens like one |
-| `{ "t": "resumeSession", "project": "<name>", "provider": "claude"\|"codex"\|"gemini"\|"opencode"\|"cursor", "sessionId": "<id>", "title": "<row title>" }` | `{ "t": "resumeSession", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "Open the lpm app on your Mac to resume a session." }` — relay; continues the conversation in a new tab behind whatever the Mac shows, exactly as picking it in the desktop's Resume session does: the tab history's own resume command and name when the project closed that tab, else `claude --resume <id>` / `codex resume <id>` / `gemini --resume <id>` / `opencode --session <id>` / `cursor-agent --resume <id>` named `title`. A Mac older than the last three ignores them, so the phone sends one only from a row that Mac listed. A conversation already open in a tab (its row's `openIn`) gets no second one — open that tab instead. The new terminal appears on a subsequent `terminals` re-request |
+| `{ "t": "resumeSession", "project": "<name>", "provider": "claude"\|"codex"\|"gemini"\|"opencode"\|"cursor", "sessionId": "<id>", "title": "<row title>" }` | `{ "t": "resumeSession", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "Open the lpm app on your Mac to resume a session." }` — relay; continues the conversation in a new tab behind whatever the Mac shows, exactly as picking it in the desktop's Resume session does: the tab history's own resume command and name when the project closed that tab, else `claude --resume <id>` / `codex resume <id>` / `gemini --resume <id>` / `opencode --session <id>` / `cursor-agent --resume <id>` named `title`. A Mac older than the last three ignores them, so the phone sends one only from a row that Mac listed. A conversation already open in a tab (its row's `openIn`) gets no second one — open that tab instead. One whose tab was closed seconds ago, while the Mac still offers Undo, comes back in that tab under its old id, along with any tabs closed together with it. The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "listDir", "project": "<name>", "dir": "<relative dir>" }` | `{ "t": "listDir", "project": "<name>", "dir": "<dir>", "ok": true, "root": "<abs project root>", "entries": [DirEntry…] }` / `{ …, "ok": false, "error": "…" }` — one folder (`""` = the project root), as the desktop's Files tab lists it: folders first, then names in natural order regardless of case; `.git` and other VCS folders never listed. The path is confined to the project (`..` is refused). A file opens with `fileChunk` at `<dir>/<name>`; `root` joined with that is its absolute path (Copy Path). With `"locatePath"`, `dir` can also be absolute: a folder outside the project, as `locatePath` gave it in `at`, or one under it. Its entries carry no Git marks, and `<dir>/<name>` is already the absolute path. Out-queue |
 | `{ "t": "locatePath", "project": "<name>", "path": "<as typed>" }` | `{ "t": "locatePath", "project": "<name>", "path": "<as typed>", "ok": true, "kind": "file"\|"dir"\|"missing", "at": "<abs path>", "rel": "<relative path>"\|null }` / `{ …, "ok": false, "error": "…" }` — where a typed path leads on the machine. `path` is absolute, under the home folder (`~/`), or relative to the project (`./`, `../`); `rel` is its place in the project (`""` is the project's own folder), `null` outside it. `"missing"` covers what nothing can open, such as a socket. Out-queue |
 
@@ -1454,7 +1454,7 @@ message back, as Enter would pick the highlighted answer. A prompt to `opencode`
 in an `@` word goes out with a space after it, or OpenCode's file list takes its Enter.
 
 When `features` has `"conversationAgents"`, `conversationWatch`, `conversationUnwatch`,
-`conversationPage`, `conversationDetail` and `conversationImage` take an optional
+`conversationKept`, `conversationPage`, `conversationDetail` and `conversationImage` take an optional
 `"agent": "<entry id>"`: the id of a subagent's call in the tab's conversation (one
 whose entry carries `agent`). The request is then about that subagent's own
 conversation, read from the transcript Claude Code writes for it
@@ -1474,13 +1474,14 @@ agent as written.
 |---|---|
 | `{ "t": "conversationWatch", "id": "<termId>", "project": "<name>", "limit"?: N }` | Pushes `conversation` frames: the newest `limit` entries at once (80 when left out, clamped 1–200, fewer when they come to more than about 512 KiB; the newest always goes out), then what changes, checked every 500 ms — nothing while the conversation is quiet. Watching the same terminal again starts over with a whole list. The watch belongs to the connection: it ends on `conversationUnwatch` or when the socket closes, so the phone sends it again after a reconnect |
 | `{ "t": "conversationUnwatch", "id": "<termId>" }` | — (no reply) |
-| `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "until"?: "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. With `until` it goes back to that entry and 20 before it instead of `limit`, as many as fit in about 512 KiB: ask again from the first entry it brings until `until` is among them. Refused once `before` or `until` is no longer in the conversation. Worker thread |
+| `{ "t": "conversationKept", "id": "<termId>", "from": "<entry id>", "before": "<entry id>", "marks": ["<v>"…] }` | — (no reply) — what the phone holds from before its watch's list, so that is kept current too: `from` is the first entry it holds, `before` the one the list starts at, `marks` the `v` of each entry from `from` up to, not including, `before`. The next `conversation` frame (`reset: false`) has those of them that changed since, if any, and from then on the watch's list starts at `from`. Ignored when `before` isn't where the watch's list starts, or `from` is no longer in the conversation. See below |
+| `{ "t": "conversationPage", "id": "<termId>", "project": "<name>", "before": "<entry id>", "until"?: "<entry id>", "limit"?: N, "reqId": <any> }` | `{ "t": "conversationPage", "id": "<termId>", "ok": true, "items": [ConversationItem…], "more": bool, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the entries before `before`, oldest first; `more` is whether there are still earlier ones. With `until` it goes back to that entry and 20 before it instead of `limit`, as many as fit in about 512 KiB: ask again from the first entry it brings until `until` is among them. Its entries say all that a frame's do, and leave out the turns the person went back over. Refused once `before` or `until` is no longer in the conversation. Worker thread |
 | `{ "t": "conversationPin", "id": "<termId>", "project": "<name>", "item": "<entry id>", "at"?: N, "text": "…", "reqId": <any> }` | `{ "t": "conversationPin", "id": "<termId>", "ok": true, "pins": [ConversationPin…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — pins a `"prompt"` or `"text"` entry, for every device: `at` is the entry's and `text` all of the message's words, which the Mac makes the pin's `label` and `preview` from. A reply written in pieces is pinned by its last entry, with every piece's words. 50 a conversation at most. Only when `features` has `"conversationPins"`. Worker thread |
 | `{ "t": "conversationUnpin", "id": "<termId>", "project": "<name>", "item": "<entry id>", "reqId": <any> }` | `{ "t": "conversationUnpin", "id": "<termId>", "ok": true, "pins": [ConversationPin…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` |
-| `{ "t": "answerVideo", "id": "<termId>", "project": "<name>", "item": "<entry id>", "depth": "idea"\|"steps"\|"code", "quality"?: "low"\|"normal"\|"high", "reqId": <any> }` | `{ "t": "answerVideo", "id": "<termId>", "ok": true, "videos": [AnswerVideo…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — has the Mac make a video explaining the answer in entry `item`, in place of the one it has: the main idea, step by step, or through the code. Without `quality` it's the Mac's default one (`videoQuality` in `projects`). It's made in the background, so the reply has it at `"making"` and `conversation` frames carry what changes. A reply written in pieces goes by its last entry. Only when `features` has `"answerVideos"`. Worker thread |
+| `{ "t": "answerVideo", "id": "<termId>", "project": "<name>", "item": "<entry id>", "depth": "idea"\|"steps"\|"code", "quality"?: "low"\|"normal"\|"high", "reqId": <any> }` | `{ "t": "answerVideo", "id": "<termId>", "ok": true, "videos": [AnswerVideo…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — has the Mac make a video explaining the answer in entry `item`, in place of the one it has (stopped or failed, a finished one is back): the main idea, step by step, or through the code. Without `quality` it's the Mac's default one (`videoQuality` in `projects`). It's made in the background, so the reply has it at `"making"` and `conversation` frames carry what changes. A reply written in pieces goes by its last entry. Only when `features` has `"answerVideos"`. Worker thread |
 | `{ "t": "answerVideoRemake", "id": "<termId>", "project": "<name>", "video": "<video id>", "quality": "low"\|"normal"\|"high", "reqId": <any> }` | `{ "t": "answerVideoRemake", "id": "<termId>", "ok": true, "videos": [AnswerVideo…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — has the Mac make a `"ready"` video again at another quality, with the script and the voice it has. The new one, `"making"` under an id of its own, takes its place; stopped or failed, the finished one is back. Only for a video that has a `quality`. Worker thread |
-| `{ "t": "answerVideoRemove", "id": "<termId>", "video": "<video id>", "reqId": <any> }` | `{ "t": "answerVideoRemove", "id": "<termId>", "ok": true, "videos": [AnswerVideo…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — takes a video away, stopping one still being made (one being made again goes back to the finished one). The finished file stays on the Mac |
-| `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "whole"?: true, "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. For a `"prompt"` entry with `cut` it is one part, all the prompt says. `whole` asks for every part uncut, for Load All and Copy on a part that says `earlier` or `later`; a Mac that predates it ignores it and says neither. Worker thread |
+| `{ "t": "answerVideoRemove", "id": "<termId>", "video": "<video id>", "reqId": <any> }` | `{ "t": "answerVideoRemove", "id": "<termId>", "ok": true, "videos": [AnswerVideo…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — takes a video away, stopping one still being made (the finished one it was to replace is back), or puts away an `unfinished` one by its `id`. The finished file stays on the Mac |
+| `{ "t": "conversationDetail", "id": "<termId>", "project": "<name>", "item": "<entry id>", "whole"?: true, "reqId": <any> }` | `{ "t": "conversationDetail", "id": "<termId>", "ok": true, "item": "<entry id>", "parts": [ConversationPart…], "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what one tool call was given and what came back, read when its line is opened. `parts` is empty when the line says it all. A call still running has its input alone, so ask again once its `state` changes. For a `"prompt"` entry with `cut` it is one part, all the prompt says. `whole` asks for every part uncut, for Load All and Copy on a part that says `earlier` or `later`, and for a step's Copy Command, which copies the `"Command"` part; a Mac that predates it ignores it and says neither. Worker thread |
 | `{ "t": "conversationImage", "id": "<termId>", "project": "<name>", "item": "<entry id>", "index": N, "reqId": <any> }` | `{ "t": "conversationImage", "id": "<termId>", "ok": true, "mime": "image/png"\|"image/jpeg"\|…, "data": "<base64>", "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — picture `index` (from 0, below the prompt's `images`) of a `"prompt"` entry, so the list's frames never carry them. It comes as it was pasted, not scaled down: one over 2 MB is refused with "Too large to show here.", so draw it at the size the row needs. Claude Code keeps it in its transcript and Codex in a file it saved, which can be gone ("The image is no longer on this Mac."). Refused once `item` is no longer in the conversation. Only when `features` has `"conversationImages"`. Worker thread |
 
 **`conversation` frames**: `{ "t": "conversation", "id": "<termId>", "agent"?: "<entry id>", "project": "<name>", "ok": true, "reset": bool, "items": [ConversationItem…], "more"?: bool, "usage"?: ConversationUsage, "held"?: ConversationHeld, "mode"?: ConversationMode, "pins"?: [ConversationPin…], "videos"?: [AnswerVideo…], "videosOff"?: "…", "agentVideos"?: [AgentVideo…] }`,
@@ -1492,6 +1493,21 @@ phone holds from before the first of them stay when that first one is among them
 so a reconnect keeps what was scrolled back to. With `reset: false`, `items` are
 entries that changed or are new: replace those whose `id` the phone has, append the
 rest in order.
+
+A watch follows its own list alone: from the first entry of its `reset: true` frame on.
+What the phone holds from before that, scrolled back to with `conversationPage` or kept
+through a `reset: true` frame, can still change (an agent finishes, a turn is undone), so
+the phone says so with `conversationKept`, once each time its list's first entry isn't
+the one the watch starts at: right after a page was put before the list, and after a
+`reset: true` frame that left earlier entries in place. From then on the watch starts at
+`from`. Entries carry `v` for this, and a Mac that predates it sends none: tell it nothing.
+
+A prompt sent from the phone shows under the list until the agent writes it down. Each
+prompt entry that's new puts away the waiting one with its words (a failed one only when
+none on its way has them); else, when it comes after an entry the phone already had (or in
+a list that was empty), the oldest one still on its way, and never a failed one. Words are
+compared without the paths of attached pictures, which the agent lifts out, with any run
+of spaces as one, and with `! cmd` as `!cmd`.
 
 **ConversationUsage**: `{ "used": N, "window": N, "left": N, "cost"?: N }` — how full the
 agent's context window is after its newest reply: `used` tokens of a `window`, and the
@@ -1506,7 +1522,9 @@ one a frame carried. Left out until the conversation has a reply that says it, a
 Mac that predates it. The composer shows it beside the model: a ring with "70%", amber
 under 20%, that opens a card: "Context", "N% left", a bar, "61k of 200k tokens used",
 "This session" and the cost when there is one, the plan's weekly use from `limits`
-("Claude plan, this week" · "N% used") when the phone has it, and "Claude compacts the
+("Claude plan, this week" · "N% used") when the phone has it, read for the tab's own
+`claudeAccount` or `codexAccount` (the freshest reading only when the Terminal names
+none), and "Claude compacts the
 conversation on its own when context runs low." (Codex by name for Codex). The newest
 compacted notice ends in "N% left now", which opens the same card.
 
@@ -1529,7 +1547,8 @@ button beside it once Customize Footer switches it on.
 "quality"?: "low"|"normal"|"high",
 "stage": "making"|"ready"|"failed", "step": 0–3, "startedAt": N,
 "now"?: { "label": "…", "percent"?: 0–100, "endsAt"?: N }, "title"?: "…", "still"?: "…",
-"error"?: "…", "media"?: { "path": "…", "kind": "video", "made": true, "duration"?: N,
+"error"?: "…", "unfinished"?: { "id": "…", "why": "…" },
+"media"?: { "path": "…", "kind": "video", "version"?: N, "made": true, "duration"?: N,
 "poster"?: "…", "chapters"?: [{ "at": N, "title": "…" }] }, "lines"?: [{ "at": N, "text":
 "…" }] }` — a video explaining one answer, one at most for each. `step` is what it's on:
 writing the script, recording the voice, drawing the scenes, putting it together; a
@@ -1542,7 +1561,10 @@ current step then shows half full. `still` is a picture of one on its way, or th
 of a stopped one, read with `fileChunk`; there's none before its scenes are drawn, nor from
 an older Mac. A
 `"ready"` one has `media`, whose file and `poster` are read with `fileChunk`, and `lines`,
-what it says and from which second. The computer keeps them with the session, so every
+what it says and from which second. One with `unfinished` is back after a newer one that was
+to take its place failed: under it, say that the new video didn't finish, and `why`, with a
+Dismiss that sends `answerVideoRemove` with the `id` in it. It's left out once dismissed or
+made again, and by a Mac that predates it. The computer keeps them with the session, so every
 device shows the same ones: every `reset: true` frame carries them, `[]` when there are
 none, or `videosOff` with the reason when none can be made there, and so does the first
 frame after they change; keep the last ones a frame carried until the next `reset: true`.
@@ -1600,10 +1622,12 @@ as `"reset": false, "items": []`.
 
 Only for Claude Code, and left out by a Mac that predates it.
 
-**ConversationItem**: `{ "id": "…", "at"?: N, "kind": … }`, oldest first, where `at` is
-when the transcript says the entry was written, in epoch ms — for a `"tool"` when it was
-called, which stays as it finishes — left out when it gives no time (and by a Mac that
-predates it). And one of:
+**ConversationItem**: `{ "id": "…", "v"?: "…", "at"?: N, "kind": … }`, oldest first, where
+`at` is when the transcript says the entry was written, in epoch ms — for a `"tool"` when it
+was called, which stays as it finishes — left out when it gives no time (and by a Mac that
+predates it). `v` is the Mac's mark of what the entry says, which changes with it: keep it as
+it came and send it back only in `conversationKept`. Left out by a Mac that predates that.
+And one of:
 
 - `"kind": "prompt"`, `"text"`, `"cut"?: true`, `"images"?: N`, `"turn"?: TurnStats` — what
   the person asked, as they typed it (a slash command as `/name args`); `images` counts what
@@ -1635,18 +1659,21 @@ predates it). And one of:
   names: on a prompt of a turn that changed files in a Git repository, saved before the
   agent first edited or ran anything. Left out when lpm has none, once the turn has been
   undone, and by a Mac that predates it. `"undoneFiles"?: ["<path>"…]` are the files of the
-  turn undone one by one, as its `"edit"` entries name them: each row on the turn's list of
-  changed files then says "Undone".
-- `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video", "made"?: true,
-  "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` — what the agent said, as
-  markdown, and the pictures and videos it names that are files on the Mac, in the order it
-  names them (at most 8): a path on a line of its own or in a sentence, absolute, `~/…` or
-  relative to the project. `made` marks what lpm made — an image `lpm generate` saved, or a
+  turn undone one by one or with the whole turn, as its `"edit"` entries name them: each row
+  on the turn's list of changed files then says "Undone".
+- `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video",
+  "version"?: N, "made"?: true, "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` —
+  what the agent said, as markdown, and the pictures and videos it names that are files on
+  the Mac, in the order it names them (at most 8): a path on a line of its own or in a
+  sentence, absolute, `~/…` or relative to the project. `made` marks what lpm made — an image `lpm generate` saved, or a
   video — which shows large under the words; anything else (a screenshot the agent took)
   shows small after it. `width` and `height` are an image's pixels, `duration` a video's
-  seconds, `poster` the still explaincast keeps beside its video. The phone fetches each
-  file, and the poster, with `fileChunk`. Left out when it names none, and by a Mac that
-  predates it.
+  seconds, `poster` the still explaincast keeps beside its video. `version` is when the
+  file was last written, in epoch ms: keep a picture, or a video's poster, by its path and
+  `version` together, since the agent often writes a new one at the same path. Of a path
+  named twice in one reply, show the newest `version`. A Mac that predates it leaves it
+  out. The phone fetches each file, and the poster, with `fileChunk`. `media` is left out
+  when it names none, and by a Mac that predates it.
 - `"kind": "tool"`, `"what": "read"\|"search"\|"edit"\|"run"\|"other"\|"think"`, `"verb"`,
   `"past"?`, `"subject"?`, `"code"?: true`, `"path"?`, `"added"?: N`, `"removed"?: N`,
   `"note"?`, `"link"?`, `"state": "running"\|"done"\|"failed"` — one thing the agent did, worded by the Mac
@@ -1695,7 +1722,12 @@ predates it). And one of:
   newest turn read and wrote (Claude Code's own count): read from that transcript while
   it works, and from Claude Code's totals once it's back; a Mac that predates it and
   other agents leave it out. `"ended": true` says its own transcript is over
-  before the session heard back from it, so it no longer counts as at work.
+  before the session heard back from it, so it no longer counts as at work; with it,
+  `"quiet": true` when it's over only because it went quiet for half an hour in the
+  background; both go if it writes again. That one was cut off, as was one still
+  `running` in a conversation that isn't live: its card, its line and its chat say
+  "Stopped · N steps", and the tally "1 stopped". Its chat says "its
+  report went to …" only once its call is `done` and no longer notes `"in the background"`.
   A workflow Claude Code runs (its Workflow tool) is one such call too, of kind
   `"workflow"`: named after the workflow, it comes back at once with `note`
   `"in the background"` and is out until the session hears it ended. While it runs its
@@ -1710,8 +1742,8 @@ predates it). And one of:
   there's room, the time since the first agent was sent and an arrow that folds the card
   to one line (whose chat shows, the tally and a mark per agent). Then a line per agent:
   its mark, what it was asked, its time; where there's room also its kind when it
-  differs from the one most of them share, its `now` or "Back · N steps" / "Failed ·
-  note", and its tokens ("176k"). An agent's line opens its own conversation (`agent`
+  differs from the one most of them share, its `now` or "Back · N steps" / "Stopped · N
+  steps" / "Failed · note", and its tokens ("176k"). An agent's line opens its own conversation (`agent`
   above); main's, or the open agent's again, goes back to main, and the Working line
   says "Waiting on N agents".
   A Claude Code `"run"` still `running` carries `"tail": ["…"]`, up to the last three
@@ -2853,12 +2885,28 @@ approves, read off the terminal's screen (the Mac gives the agent up to 1.5 s to
 draw it) — `{ "id": "<AgentDialog id>", "question": "…", "details": ["…"],
 "allow": "<label of the highlighted choice>", "allowKey": "<its key>" }`
 (`question` cut to 300 characters, each of up to three `details` lines to 200,
-`allow` to 120). When the Mac can't read a plain choice there (nothing drawn
+`allow` to 120). A command or a change with more lines than that says how many are
+missing on a line of its own at the end of `details`: `… 3 more lines`, or `… 1 more
+line`. When the Mac can't read a plain choice there (nothing drawn
 yet, or the highlighted choice opens a text box or says no, as computer use's
 Deny does) the alert carries no `dialog` and no Allow or Deny, so a tap only
 opens the tab. The phone shows the question
 and its details in the notification, so nobody approves a command they never
-saw; an older Mac sends neither and keeps today's Allow and Deny.
+saw, and never cuts off or folds away that last line, in the notification, the Live
+Activity, the widget or the Watch: with less room it leaves out the lines before it.
+An older Mac sends neither and keeps today's Allow and Deny.
+
+**Deny names its question too**: it sends the `dialog`'s `id` whenever the alert or
+the item it was pressed on had one, and the Mac presses Esc only while the screen
+still shows that dialog. Without `dialog` (an older phone, or an alert with none)
+Deny is refused only when the Mac knows which dialog that alert showed and another
+one is on the screen now.
+
+**One question behind another.** Sub-agents and the main thread can each ask while a
+question is open; Claude Code shows them one after the other. The one that comes up
+once another is answered is a wait of its own, with its own `ts` and its own alert,
+which takes the place of the first one's (same `collapseId`). A phone hears of each
+question once. An answer that carries the first one's `ts` or `dialog` is refused.
 
 When the prompt also has a yes that stops the same question coming back
 (Claude Code's "Yes, and don't ask again for …" and "Yes, and always allow
@@ -2875,7 +2923,9 @@ with the dialog's `id` and `always.key` as `option`; like Allow it needs the
 phone unlocked. Android shows three notification buttons at most, so there it
 shows only on an alert without "Tell Claude…", and on the live update in place
 of Open. An older Mac never sends `always`, and an alert too long for one push
-gives it up before its `details`.
+gives it up before its `details`, whose lines then go from the last one, each
+counted in `… N more lines`. That line stays: the alert never offers Allow beside
+less than it says.
 
 When the prompt's no takes words (Claude Code's "Tab to amend"), the `dialog`
 also has `"inputKey": "<the no's key>"` and `"input": "Tell <agent>"`, and the
@@ -2897,8 +2947,9 @@ names the text box an answer can be written in ("Type something.", a plan's
 is one. "Chat about this" is never a button. A form of several questions, a
 pick-many question, a list of more than six choices, or nothing drawn within
 1.5 s offers neither, so a tap only opens the tab. When the alert is too long
-for one push, the choices lose their descriptions first, then `details` goes,
-then the `dialog` with its `actions`. A choice's button sends `answerAgent`
+for one push, the choices lose their descriptions first, then `details` its lines
+from the last one (counted in `… N more lines`), then the `dialog` goes with its
+`actions`. A choice's button sends `answerAgent`
 `pick` with the alert's `dialog` id and the choice's `key` as `option`, and
 the text box's sends `input` with `inputKey` as `option` and the words typed
 (see [Answering a dialog in the app](#answering-a-dialog-in-the-app)): the Mac
@@ -2908,12 +2959,22 @@ its text box and as many of its first choices as fit.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"always"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey, always.key or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." `always` types the key that picks `option`, only while that same report is still a plain permission prompt and the screen still shows the dialog `dialog` names with `option` one of its "don't ask again" yeses — otherwise "This prompt was already answered.", "The question changed. Check it again before answering.", "The question isn't on the screen any more. Open the tab to answer it." or "That choice isn't one the question offers." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the `Done` or `Error` report it answers (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command — and while a panel a command opened is up in the place of Claude's or Codex's input box, which would take it as keys. A draft in that box is set aside, and its shell mode or detailed view is left first. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
+| `{ "t": "answerAgent", "project": "<name>", "terminalId": "<id>", "key": "<status key>", "ts": N, "action": "allow"\|"always"\|"deny"\|"reply"\|"pick"\|"input", "text"?: "…", "dialog"?: "<id>", "option"?: "<allowKey, always.key or choice key>", "reqId"?: <any> }` | `{ "t": "answerAgent", "ok": true, "reqId": <any> }` / `{ "t": "answerAgent", "ok": false, "error": "…", "reqId": <any> }` — `project`, `terminalId`, `key` and `ts` are the alert's own. `allow` types Enter and `deny` Esc into the terminal, only while that same report (`key`, `terminalId`, `ts`) is still a plain permission prompt — otherwise `error: "This prompt was already answered."` and nothing is typed. An `allow` from an alert that carried `dialog` sends its `id` as `dialog` and its `allowKey` as `option`, and Enter is typed only while the screen still shows that dialog with that choice highlighted — otherwise `error` is "The question changed. Open the tab to answer it.", "Another choice is highlighted now. Open the tab to answer it." or "The question isn't on the screen any more. Open the tab to answer it." A `deny` sends the same `id` as `dialog`, and Esc is typed only while the screen still shows that dialog, with the first or the last of those errors otherwise; without `dialog` see **Deny names its question too** above. `always` types the key that picks `option`, only while that same report is still a plain permission prompt and the screen still shows the dialog `dialog` names with `option` one of its "don't ask again" yeses — otherwise "This prompt was already answered.", "The question changed. Check it again before answering.", "The question isn't on the screen any more. Open the tab to answer it." or "That choice isn't one the question offers." `reply` types `text` (trimmed; 1–4000 characters) into the agent and submits it, as the desktop composer does: bracketed paste when the program turned it on, then Enter as its own write once the screen is quiet, sent once more if nothing redrew. It's refused while the terminal has an agent `Waiting` or working on it, and once the agent has quit — the tab's shell back at its own prompt, or, where that can't be told (Windows, an SSH tab), the `Done` or `Error` report it answers (`key`, `terminalId`, `ts`) no longer standing — so a late reply never runs as a shell command — and while a panel a command opened is up in the place of Claude's or Codex's input box, which would take it as keys. A draft in that box is set aside, and its shell mode or detailed view is left first. The reply joins the shared prompt history. Runs off the read loop; `error` is a sentence to show the user |
 
 The phone sends it on its live connection to that Mac, or — when the app was
 woken in the background by the tap, or is talking to another Mac — on a
 short-lived connection of its own, as the push-registration sweep does, then
 tells the user how it went with a local notification only when it failed.
+
+**A phone never sends an answer it called failed.** One still waiting for a
+connection is withdrawn when its card or notification says it failed, and when the
+person gives another answer to the same question. A press in the widget or on the
+Watch carries the question that was showing there — its `dialog` id and its `ts`, as
+they were when the button was drawn, not as the app knows them now — so one pressed
+on a card out of date comes back as a question that changed. A widget or Watch item
+the phone builds from an `AgentDialog` (below) rather than an alert's `dialog` shows
+`details`, then `… N more lines` where the reply has `more` or `folded` (N is the two
+added up), as the Mac does in an alert.
 
 #### Answering an automation's question from a notification
 
@@ -2946,12 +3007,19 @@ and on any answer but a `reply` puts the text away first (Ctrl+S); Claude gives 
 back with the next message sent. When that doesn't work, nothing is typed and
 `error` is "There is unsent text in the terminal. Open the tab to answer."
 
+A question can also be up where the screen doesn't show it: behind Claude's
+detailed view or a panel somebody left open. When a phone asks for the dialog of a
+`Waiting` agent and none can be read, the Mac presses the key that takes that away,
+at most once every 1.5 s and never while somebody used that terminal in the last
+10 s, and the reply has the question when it comes up at once. Until then `dialog`
+is null, so the phone goes on asking as it does while none is drawn yet.
+
 | Request | Reply |
 |---|---|
 | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "start"?: true, "reqId"?: <any> }` | `{ "t": "agentDialog", "project": "<name>", "terminalId": "<id>", "key"?: "<status key>", "ts"?: N, "dialog": AgentDialog\|null, "screen"?: ["…"], "reqId"?: <any> }` — `key` and `ts` name the `Waiting` report on that terminal (absent when nothing waits there); `dialog` is what its screen shows, or null when it shows no choice (a plain prompt, or a dialog not drawn yet). With `dialog: null` while something waits, `screen` is how the screen ends: its last rows that hold words, at most 8, without the rules and box sides drawn around them and their shared indent (`agent_screen_tail.rs`, the desktop's `screenTail.ts`). The chat shows them under its "needs you" line, so a question the app can't read still says what it asks. Absent when the agent's own input box is at the bottom, and from an older Mac. Inline |
-| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
+| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "pick", "option": "<key>", "dialog": "<AgentDialog id>", "reqId"?: <any> }` | as `answerAgent` above — types the keys that pick `option` (an option's number, or `submit`'s key) into the terminal, after emptying a box for the person's own words that would go along as a note, except in a pick-many question, only while the same `Waiting` report (`key`, `ts`) stands and the screen still shows the dialog the phone was shown (`dialog` is its `id`); otherwise `error` says why: "This prompt was already answered.", "The question changed. Check it again before answering.", or "The question isn't on the screen any more. Open the tab to answer it." |
 
-`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "remarks"?: ["…"], "notice"?: true, "folded"?: <int>, "mcpForm"?: McpForm, "place"?: "1 of 3" }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
+`AgentDialog`: `{ "id": "<16 hex>", "question": "…", "details": ["…"], "options": [{ "key": "1", "label": "…", "description": "…", "typed": bool, "checked"?: bool, "chosen"?: true, "selected"?: true, "input"?: true, "text"?: "…", "approves"?: true, "chat"?: true, "amends"?: true }…], "submit"?: Option, "tabs"?: [Tab…], "preview"?: ["…"], "note"?: "…", "more"?: ["…"], "remarks"?: ["…"], "notice"?: true, "folded"?: <int>, "unlisted"?: <int>, "mcpForm"?: McpForm, "place"?: "1 of 3" }` (`submit`, `tabs`, `preview` and `note`, from a Mac with `"agentDialogForm"`: see A question form; `input`, `text`, `approves` and `chat`, from a Mac with `"agentDialogInput"`: see Answering in words; `mcpForm`, from a Mac with `"agentDialogMcpForm"`: see An MCP server's form).
 `id` changes when the question, details or options change, a box ticked
 included, not when the highlighted option moves. `details` are up to three lines about what is asked
 (the command, the file, the reason); `more` is the rest of them, for a card with
@@ -2961,15 +3029,19 @@ writes at the end of the dialog's top row: the card says it at the end of its fi
 ("Claude wants to run a command   1 of 3"). Absent when only one waits and from an older Mac. `folded` is how many rows of the dialog's start the
 terminal's screen has no room for, so the phone is missing them: where nothing
 shows that terminal, the Mac makes it taller as it answers `agentDialog`, and the
-dialog comes whole once redrawn. The chat's card and the one under an agent in
+dialog comes whole once redrawn. `unlisted` is how many of its answers are missing
+for the same reason, before or after the ones in `options`, whose keys still pick
+them: the card says "3 more answers are in the terminal." Absent when none is and
+from an older Mac. The chat's card and the one under an agent in
 the projects list say what a permission prompt asks in their title ("Claude wants
 to run a command", "Claude wants to edit cart.ts") and show `details` and `more`
 once, without the lines the title already says: what a command is for, then the
 command (after "Bash command" and its description, or from Codex's `$` line on)
 in a code box, or an edit's folder and its numbered lines as a diff. Any other
 question keeps its own words. One too long for its card scrolls and says how many
-lines are still below; an alert or a widget shows `details` alone. Both cards,
-the command or the diff drawn, show `remarks` under it: what Claude says about the call under its last dashed rule, above the
+lines are still below; an alert or a widget shows `details` alone, and says how
+many lines it leaves out. Both cards, the command or the diff drawn, show
+`remarks` under it: what Claude says about the call under its last dashed rule, above the
 question, such as why a command needs approval or an MCP tool's description,
 one line each, wrapped lines joined. Absent when there is none, for a question
 form, and from an older Mac. An option that is `typed` ("Type
@@ -3080,7 +3152,8 @@ review step ends the form.
   shows that option's preview without answering.
 - `{ "kind": "note", "text": "…" }` — make `text` (up to 1000 characters, trimmed,
   newlines read as spaces) the question's note: n, Ctrl+U, the text, then Esc,
-  each its own write. `""` clears it. Only where `note` is present.
+  each its own write. `""` clears it. Only where `note` is present. A longer one is
+  refused: "That note is too long. Keep it under 1,000 characters."
 - `{ "kind": "cancel" }` — Esc: Claude Code declines the whole form.
 
 After a `form` action, or a pick that doesn't end the dialog (a box ticked, a
@@ -3117,11 +3190,31 @@ desktop does, without opening the tab:
 A message sent from the reply field while a question with a text box is on
 screen is that box's answer, as on the desktop: the highlighted box, else the
 first. With no box, the phone keeps the message and says to answer the
-question first, since Enter would pick the highlighted answer.
+question first, since Enter would pick the highlighted answer. Two messages are
+never an answer:
+
+- One typed while the phone showed no question. When one came up since, the message
+  goes back to the reply field instead of being sent.
+- One written in a helper's chat (a sub-agent's conversation), which is for that
+  helper. Claude's own question shows its card over the helper's chat too, and the
+  agents list says "Waiting for your answer" on it.
+
+An answer in the person's own words, a note or a text field of an MCP form is at
+most 1,000 characters (Unicode code points, trimmed first). A longer one is never
+cut: the phone says "That answer is too long. Keep it under 1,000 characters." before
+sending, keeps the words and sends nothing, and a Mac that gets one anyway refuses it
+with the same `error` and types nothing. An older Mac cut it at 1,000 without a word.
+
+In a form of several questions, words half written stay with their question. Looking
+at another tab keeps them, and Send goes back to their own question first (a `form`
+`tab`) and answers that one, never the one now on screen. In a pick-many question an
+own choice that was typed but not added goes in with Submit: the phone sends the
+`input`, then picks `submit` once the dialog shows it ticked. One that was added is
+taken back by sending the `input` empty.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "input", "option": "<key>", "dialog": "<AgentDialog id>", "text": "…", "approve"?: bool, "reqId"?: <any> }` | as a `pick` — writes `text` (each line trimmed, empty lines left out, up to 1000 characters; several lines go in as one paste and stay lines) into the box `option` names and sends it: the arrow keys to the box, Ctrl+U until it is empty, the text, then Enter, or Shift+Tab with `approve` (only on a box that `approves`); on an option that `amends`, the arrow keys to it, Tab, the text, then Enter; in a pick-many question the text ticks the box and waits for Submit, with no Enter. Each is its own write. The same errors as a pick, and "That choice takes no text.", "That answer can't approve anything." or "Write an answer first." (an empty `text`, allowed only in a pick-many question, where it clears the box) |
+| `{ "t": "answerAgent", "project", "terminalId", "key", "ts", "action": "input", "option": "<key>", "dialog": "<AgentDialog id>", "text": "…", "approve"?: bool, "reqId"?: <any> }` | as a `pick` — writes `text` (each line trimmed, empty lines left out, up to 1000 characters, and refused past that; several lines go in as one paste and stay lines) into the box `option` names and sends it: the arrow keys to the box, Ctrl+U until it is empty, the text, then Enter, or Shift+Tab with `approve` (only on a box that `approves`); on an option that `amends`, the arrow keys to it, Tab, the text, then Enter; in a pick-many question the text ticks the box and waits for Submit, with no Enter. Each is its own write, and Enter waits until the box shows the text, 1.5 s at most, as an agent that is busy would miss it: the reply can take about 2 s longer then. The same errors as a pick, and "That choice takes no text.", "That answer can't approve anything." or "Write an answer first." (an empty `text`, allowed only in a pick-many question, where it clears the box) |
 
 A pick made while the highlight is in a text box (a number would be typed into
 it) or on the numberless "Chat about this" is typed as the arrow keys and Enter;
@@ -3143,14 +3236,18 @@ with no options, `question` the server's message, and `mcpForm`:
 `McpForm`: `{ "server": "<name>", "message": "…", "fields": [Field…], "above": N, "below": N, "button"?: "accept" | "decline", "url"?: ["…"] }`
 
 - `fields`: the fields on screen, top first:
-  `{ "label": "Size", "required": bool, "value": "…", "current": bool, "kind"?: "text" | "list" | "toggle", "choices"?: [{ "label", "picked": bool, "current": bool }…], "choicesAbove"?: N, "choicesBelow"?: N, "many"?: true, "description"?: "…", "error"?: "…" }`.
+  `{ "label": "Size", "required": bool, "value": "…", "cut"?: true, "current": bool, "kind"?: "text" | "list" | "toggle", "choices"?: [{ "label", "picked": bool, "current": bool }…], "choicesAbove"?: N, "choicesBelow"?: N, "many"?: true, "description"?: "…", "error"?: "…" }`.
   `value` is `""` while it holds nothing; `kind` is said only on the current
   field: written words, a list to pick from (`choices` while it's open, any
   number picked when `many`), or a yes/no. `choicesAbove` and `choicesBelow` are
   the choices of a longer list scrolled out of sight, absent when there are none
   and from an older Mac. `description` is what the server says the field is for,
   `error` what the form says is wrong with it. The terminal shows only a part of a
-  long text; one a phone wrote comes whole (`remote/mcp_text.rs`).
+  long text; one a phone wrote comes whole (`remote/mcp_text.rs`). One written in the
+  terminal comes as its start and "…", with `cut` (absent when whole and from an older
+  Mac): the phone says "Too long to show in full. Write it again to change it.", starts
+  its text field out empty, sends nothing while it stays so, and offers Clear (a `text`
+  of `""`).
 - `above` / `below`: fields scrolled out of sight.
 - `button`: the button highlighted, when no field is.
 - `url`: the link the server asks to open, whole, in place of fields (an older Mac
@@ -3171,8 +3268,9 @@ predates it still shows what it asks.
   hidden above, the field count the one hidden below): ↑/↓, after ← off an open
   list or off Decline.
 - `{ "kind": "text", "text": "…" }` — on a `text` field: Backspace over all it
-  holds, then `text` (up to 1000 characters, newlines read as spaces, control
-  keys dropped).
+  holds, then `text`, or only what `text` adds to the end of a `value` that isn't
+  `cut` (up to 1000 characters, newlines read as spaces, control
+  keys dropped; a longer one is refused).
 - `{ "kind": "open" }` / `{ "kind": "close" }` — open a `list` field (→) or close
   it (←).
 - `{ "kind": "choose", "to": N }` — in an open list, move to choice `N` and press
@@ -3199,12 +3297,13 @@ its file checkpoints go back together.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "rewindAgent", "project": "<name>", "terminalId": "<id>", "item": "<conversation entry id>", "prompt": "…", "skip": N, "restore": "both"\|"conversation", "stop"?: true, "reqId"?: <any> }` | `{ "t": "rewindAgent", "ok": true, "reqId": <any> }` / `{ "t": "rewindAgent", "ok": false, "error": "…", "reqId": <any> }` — `prompt` is the conversation prompt's text; Claude's list shows its first line. `skip` is how many later prompts read the same, passed on the way up the list. `both` restores the files from Claude's checkpoints as well as the conversation. Refused unless the tab runs Claude Code between turns (not working, not `Waiting`), or with `stop`: then a turn in progress is stopped first, as Esc does, and the Mac waits for it to end (an older Mac ignores `stop` and refuses). A prompt Claude handed back into its input as it stopped is cleared first; when that is `prompt` itself (`skip` 0), Claude has already let go of it and the Mac replies `ok` without a `/rewind`. Once Claude has gone back, the Mac clears the prompt it put back in the agent's input, and the phone puts it in its own composer instead. Runs off the read loop and can take several seconds; `error` is a sentence to show the user |
+| `{ "t": "rewindAgent", "project": "<name>", "terminalId": "<id>", "item": "<conversation entry id>", "prompt": "…", "skip": N, "restore": "both"\|"conversation", "stop"?: true, "reqId"?: <any> }` | `{ "t": "rewindAgent", "ok": true, "reqId": <any> }` / `{ "t": "rewindAgent", "ok": false, "error": "…", "reqId": <any> }` — `prompt` is the conversation prompt's text; Claude's list shows its first line. `skip` is how many later prompts read the same, passed on the way up the list. `both` restores the files from Claude's checkpoints as well as the conversation. Refused unless the tab runs Claude Code between turns (not working, not `Waiting`), or with `stop`: then a turn in progress is stopped first, as Esc does, and the Mac waits for it to end (an older Mac ignores `stop` and refuses). A prompt Claude handed back into its input as it stopped is cleared first; when that is `prompt` itself (`skip` 0), Claude has already let go of it and the Mac replies `ok` without a `/rewind`. Once Claude has gone back, the Mac clears the prompt it put back in the agent's input, and the phone puts it in its own composer instead. Runs off the read loop and can take several seconds, over a minute on a busy Mac: the phone waits 90 seconds, 110 with `stop`, as one it gave up on would still go ahead; `error` is a sentence to show the user |
 
 Claude writes nothing to its transcript when it goes back, so once it has, the
 Mac's conversation for that session stops short of `item` (a reset `conversation`
-frame to every watch) until the next prompt sent from there takes the later turns
-out of the transcript itself.
+frame to every watch) until the next prompt sent from there, and leaves those turns
+out from then on, in frames and pages alike. The Mac keeps where it went back to in
+`~/.lpm/chat-rewinds.json`, so that holds after lpm starts again.
 
 "Edit and Resend" on a Claude Code prompt sends `rewindAgent` with `stop` once
 the edited prompt is ready, then on `ok` sends the composer's text and pictures as
@@ -3213,14 +3312,37 @@ its Send does, so the edit takes the prompt's place, as the desktop's does.
 When `features` has `"undoTurn"` too, `rewindAgent` with `"restore": "both"` may
 also carry `"checkpoint": "<the prompt's checkpoint>"` and `"paths": ["<file>"…]`,
 the files the conversation's edit entries after the prompt name. When lpm keeps
-every one of them, Claude goes back in the conversation only and lpm puts every
-file back as it was before the prompt's turn (what commands changed included),
+every one of them, Claude goes back in the conversation only and lpm puts the
+files back as they were before the prompt's turn (what commands changed included),
 and the reply carries `"undo": "<id>"` for an Undo, as `undoTurnRedo` takes. Else
-Claude restores the files from its own checkpoints, as without them. When Claude
-went back but the files couldn't, `ok` is false and `error` begins "Claude went
-back, but lpm couldn't put the files back." The confirm then says: "N files
-changed since then. lpm puts every file back as it was before the prompt, what
-commands changed included, and Claude forgets everything after it."
+Claude restores the files from its own checkpoints, as without them.
+
+`"whole": false` puts back only what this chat's turns since changed, so what the
+user or another agent changed stays; `true`, every file. The phone asks which first,
+with `undoTurnPlan` and `"since": true`: `whole` is not its `applies`. When its plan
+comes back without `since`, from an older Mac, which ignores `whole` and puts every
+file back, the phone sends `true`. A Mac sent no `whole`, by an older phone, puts the
+chat's own changes back alone where it can, else every file.
+
+When Claude went back but the files couldn't, the reply to a request with `whole` is
+`ok` with `"filesError"`, which begins "Claude went back, but lpm couldn't put the
+files back." and says why: the prompt still goes to the composer, and a toast says
+it. Without `whole`, and from an older Mac, `ok` is false with that as `error`, which
+the phone reads the same way.
+
+The confirm then says "N files changed since then. lpm puts them back as they were
+before the prompt, what commands changed included, and Claude forgets everything
+after it." ("1 file changed since then. lpm puts it back as it was …"), or for
+`whole` "N files changed since then. lpm puts every file back as it was before the
+prompt, changes made outside this chat included, and Claude forgets everything after
+it.", with "Code and Chat" destructive. N is the plan's `files`. When `others`, it ends
+"Another agent has worked in this folder since. Its changes stay." ("Its changes go
+too." for `whole`). With no files left to put back it only offers "Rewind": "Claude
+forgets everything after the prompt. The files are already back to how they were
+before it."
+
+Once Claude has gone back, the prompt's pictures go to the composer with its words
+when `features` has `"conversationImages"`, each read with `conversationImage`.
 
 #### Stopping an agent from its chat
 
@@ -3230,13 +3352,18 @@ be sent glued to it. `remote/stop_agent.rs` stops it as the desktop's chat does.
 
 | Request | Reply |
 |---|---|
-| `{ "t": "stopAgent", "project": "<name>", "terminalId": "<id>", "prompt": "…", "reqId"?: <any> }` | `{ "t": "stopAgent", "ok": true, "back": bool, "reqId": <any> }` / `{ "t": "stopAgent", "ok": false, "error": "…", "reqId": <any> }` — sends Esc, then waits up to 1.5 s for Claude to hand `prompt` back. When it does, the Mac empties the input box, the conversation stops short of that prompt, and `back` is true: the phone puts the prompt's text and pictures in its own composer. `back` is false when Claude kept the prompt, when something was already typed in its input box, or for another agent; the agent was stopped either way. Runs off the read loop |
+| `{ "t": "stopAgent", "project": "<name>", "terminalId": "<id>", "prompt": "…", "reqId"?: <any> }` | `{ "t": "stopAgent", "ok": true, "back": bool, "reqId": <any> }` / `{ "t": "stopAgent", "ok": false, "error": "…", "reqId": <any> }` — sends Esc, then waits for Claude to hand `prompt` back: 1.5 s, and up to 3.3 s while Claude still works. It answers within 4.3 s, and the phone waits 5 s. When it does, the Mac empties the input box, the conversation stops short of that prompt, and `back` is true: the phone puts the prompt's text and pictures in its own composer. `back` is false when Claude kept the prompt, when something was already typed in its input box, or for another agent; the agent was stopped either way. Runs off the read loop |
 
 The phone sends it from a Claude Code tab's chat while its newest prompt has no answer
 yet (nothing after it but thoughts, and not one queued for after the turn), with that
 prompt's text. Anywhere else, and for a Mac without the feature, Stop is Esc in an `in`
 frame. Claude at its prompt opens its rewind list on two Escs, so the phone takes no
 second Stop for 2.5 s unless a message went out since.
+
+A `stopAgent` that comes while another on the same tab still waits, from the same phone or
+another, sends its own Esc and waits in its place: the earlier one gets `back` false at
+once. One that comes while the Mac already empties the input box gets `back` false itself.
+Either way only one of them has `back` true, so the prompt goes in one composer, once.
 
 #### Taking back a message Claude hasn't read
 
@@ -3292,9 +3419,9 @@ never touched. Every reply runs off the read loop; `error` is a sentence to show
 | Request | Reply |
 |---|---|
 | `{ "t": "undoTurns", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "undoTurns", "ok": true, "turns": [{ "id": "<checkpoint>", "at": <epoch ms>, "files"?: N }…], "reqId": <any> }` — the tab's turns lpm can undo, newest first, at most 20: `at` is when the turn started, `files` how many it changed (left out while it runs). For a tab with no chat to show the undo under each turn |
-| `{ "t": "undoTurnPlan", "checkpoint": "<id>", "paths"?: ["<file>"…], "reqId"?: <any> }` | `{ "t": "undoTurnPlan", "ok": true, "plan": { "files": N, "applies": bool, "later": N, "headMoved": bool, "others": bool, "covered": bool, "list"?: [UndoFile…] }, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what undoing would do, asked before the confirm: `applies` is false when the turn's changes can't come off alone, `later` the turns since that changed files too, `files` how many files undoing changes (with `applies` false, the later turns' too) and `list` the first six of them, left out by a Mac that predates it: **UndoFile** is `{ "path", "added": N, "removed": N, "created"?: true, "deleted"?: true }`, `path` from the repository's top and the rest what the turn did to it, `headMoved` that commits were made since, `others` that another tab's agent worked in the folder since, `covered` that lpm keeps every one of `paths` (true without them) |
-| `{ "t": "undoTurn", "terminalId": "<id>", "checkpoint": "<id>", "whole": bool, "reqId"?: <any> }` | `{ "t": "undoTurn", "ok": true, "undo": "<id>", "reqId": <any> }` / `{ …, "ok": false, "error": "…", "conflict"?: true }` — `whole` false takes back the turn's changes alone, true puts every file back as it was before it. `conflict` means its files were changed again since (send again with `whole`, after asking). Refused while the tab's agent is working ("Wait for the agent to finish."). The prompt loses its `checkpoint` in the next `conversation` frame |
-| `{ "t": "undoTurnRedo", "terminalId": "<id>", "undo": "<id>", "reqId"?: <any> }` | `{ "t": "undoTurnRedo", "ok": true, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the toast's Undo: the files go back as they were before the undo, and the turn's `checkpoint` comes back |
+| `{ "t": "undoTurnPlan", "checkpoint": "<id>", "paths"?: ["<file>"…], "since"?: true, "reqId"?: <any> }` | `{ "t": "undoTurnPlan", "ok": true, "plan": { "files": N, "applies": bool, "later": N, "headMoved": bool, "others": bool, "covered": bool, "uncovered"?: ["<name>"…], "list"?: [UndoFile…], "since"?: true }, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — what undoing would do, asked before the confirm: `applies` is false when the turn's changes can't come off alone, `later` the turns since that changed files too, `files` how many files undoing changes (with `applies` false, the later turns' too) and `list` the first six of them, left out by a Mac that predates it: **UndoFile** is `{ "path", "added": N, "removed": N, "created"?: true, "deleted"?: true, "from"?: "<path>" }`, `path` from the repository's top and the rest what the turn did to it, `from` the name it had before the turn renamed it, for one file undone alone, `headMoved` that commits were made since, `others` that another tab's agent worked in the folder since, `covered` that lpm keeps every one of `paths` (true without them), the files the turn's `"edit"` entries name, and `uncovered` the names of those it doesn't, such as an ignored `.env`. With `since` it's of every turn the tab's chat took from this one on, as a rewind goes back over, and the plan says `since` too; a Mac that predates it answers for the one turn. A turn already undone gives an `error`, "This turn's files are already back to how they were before it.", but with `since` |
+| `{ "t": "undoTurn", "terminalId": "<id>", "checkpoint": "<id>", "whole": bool, "reqId"?: <any> }` | `{ "t": "undoTurn", "ok": true, "undo": "<id>", "reqId": <any> }` / `{ …, "ok": false, "error": "…", "conflict"?: true }` — `whole` false takes back the turn's changes alone, true puts every file back as it was before it. `conflict` means its files were changed again since (send again with `whole`, after asking). Refused while the tab's agent is working ("Wait for the agent to finish."), and for a turn already undone, as its plan is. The prompt loses its `checkpoint` in the next `conversation` frame, as far back as the watch's list or `conversationKept` goes, and names the turn's files in `undoneFiles` |
+| `{ "t": "undoTurnRedo", "terminalId": "<id>", "undo": "<id>", "reqId"?: <any> }` | `{ "t": "undoTurnRedo", "ok": true, "reqId": <any> }` / `{ …, "ok": false, "error": "…" }` — the toast's Undo: what the undo changed goes back as it was before it, on top of what's there now, so anything changed since stays. The turn's `checkpoint` comes back, and its files leave `undoneFiles`. When those same files were changed again since, nothing is touched and `error` is "Files this undo changed were changed again since, so they can't be brought back." |
 | `{ "t": "undoFilePlan", "terminalId": "<id>", "checkpoint": "<id>", "path": "<file>", "reqId"?: <any> }` | `{ "t": "undoFilePlan", "ok": true, "plan": { … }, "reqId": <any> }` / `{ …, "ok": false, "error": "…", "conflict"?: true }` — only when `features` has `"undoFile"`: the same plan for one file of the turn, `path` as the turn's `"edit"` entries name it, with that file alone in `list`. `error` when it can't be taken back alone, such as "This file was changed again since, so this turn's changes to it can't be taken back alone." |
 | `{ "t": "undoFile", "terminalId": "<id>", "checkpoint": "<id>", "path": "<file>", "reqId"?: <any> }` | as `undoTurn` — takes back only the lines the turn changed in that file. The turn keeps its `checkpoint` for its other files, and its prompt says the file in `undoneFiles`, until its last file is taken back. `undoTurnRedo` with its `undo` brings the file back |
 
@@ -3303,10 +3430,10 @@ The phone shows "Undo this turn" as an icon (arrow curving back, like SF Symbol
 buttons (Copy, Read aloud, Quote, More) and before the turn's details, in their
 muted color, when the turn's prompt has `checkpoint`; under a turn with no reply it's a small text button "Undo this
 turn" under the changed files; on a turn the person stopped, the recap's row has
-it beside "Continue" (a Claude Code tab keeps "Undo edits…" there, which rewinds
-as above). While the tab's agent works it shows dimmed, and
+it beside "Continue", but where a Claude Code tab has "Undo Edits…" there, which
+rewinds as above, that's the only one. While the tab's agent works it shows dimmed, and
 a tap says "Wait for the agent to finish". A tap sends `undoTurnPlan`, then
-asks:
+asks, `paths` being the files the turn's `"edit"` entries name:
 
 - `applies`: title "Undo this turn?", text "5 files go back to how they were
   before “<the prompt's first line, cut at 60 characters>”. lpm keeps a copy, so
@@ -3319,8 +3446,10 @@ asks:
   turn changed files too. Its changes go as well.") when `later` > 0; buttons
   "Cancel" and "Rewind files", the latter destructive.
 - Then, when `others`: "Another agent has worked in this folder since. Its
-  changes stay." ("Its changes go too." when not `applies`), and when
-  `headMoved`: "Commits made since stay on the branch."
+  changes stay." ("Its changes go too." when not `applies`), for `uncovered` "lpm
+  has no copy of .env, so it stays as it is." ("… of .env and debug.log, so they stay
+  as they are.", "… of .env, debug.log and 2 more, so they stay as they are."), and
+  when `headMoved`: "Commits made since stay on the branch."
 - Under the text, a row for each file in `list`: its name in the monospaced font
   (the path where two names are the same), then "Deleted" in red for one the agent
   `created`, "Restored" in green for one it `deleted`, else its +N −M; and "and 4
@@ -3330,15 +3459,18 @@ On yes it sends `undoTurn` with `whole` = not `applies`, then shows a toast
 "Turn undone" ("Files rewound" for `whole`) with "Undo", which sends
 `undoTurnRedo` and on `ok` says "Files are back", and "Tell the agent", which
 puts "I undid the changes from the turn starting
-“<first line>”." in the composer.
+“<first line>”." in the composer. A toast goes after 6 seconds, 10 with "Undo", with
+its tab off screen too.
 
 With `"undoFile"` each file on the turn's list of changed files offers the same for
 itself ("Undo this file"), dimmed while the agent works. A tap sends `undoFilePlan`,
 whose `error` shows as "Couldn't undo app.css" with the reason, then asks "Undo this
 file?": "app.css goes back to how it was before “…”. The turn's other files stay as they
 are. lpm keeps a copy, so you can bring it back." ("app.css wasn't there before “…”, so
-it's deleted. lpm keeps a copy, so you can bring it back." for one it `created`), with
-"Undo file". The toast says "app.css undone", and "Tell the agent" writes "I undid the
+it's deleted. lpm keeps a copy, so you can bring it back." for one it `created`;
+"basket.py goes back to being cart.py, as it was before “…”. The turn's other files stay
+as they are. lpm keeps a copy, so you can bring it back." for one with `from`, whose old
+name takes its folder when only that changed), with "Undo file". The toast says "app.css undone", and "Tell the agent" writes "I undid the
 changes to app.css from the turn starting “<first line>”.".
 
 For a tab whose agent has no chat, the tab's
@@ -3401,11 +3533,11 @@ began, `turnStart` when the turn did (0 when unseen), `endedAt` when it ended.
 The first agent carries `dialog` while it is a `Waiting` that a Waiting alert
 would offer Allow and Deny for and the Mac could read its prompt off the screen —
 the same object and the same rules as that alert's `dialog` (Answering from a
-notification), `always` included. The phone shows Allow and Deny under it, and
-"Don't ask again" between them when the dialog has `always`, each needing the
+notification), `always` and the `… N more lines` that ends `details` included. The
+phone shows Allow and Deny under it, and "Don't ask again" between them when the dialog has `always`, each needing the
 phone unlocked, and sends them as `answerAgent` with that agent's `terminalId`,
-`key`, `since` as `ts`, and for Allow the dialog's `id` and `allowKey` (for
-"Don't ask again", `always` and `always.key`); the Mac's next update takes them
+`key`, `since` as `ts`, the dialog's `id` as `dialog` for both, and for Allow its
+`allowKey` (for "Don't ask again", `always` and `always.key`); the Mac's next update takes them
 away once the agent moves on.
 `staleAt`, 10 minutes after `ts` and only with `live: true`, is when the snapshot
 stops being true without another: the phone dims the card, says "Last heard at
