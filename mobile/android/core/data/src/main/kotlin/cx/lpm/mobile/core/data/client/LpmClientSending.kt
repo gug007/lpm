@@ -7,40 +7,48 @@ import java.io.IOException
 
 /**
  * Reliable request send: queued while the link isn't ready, re-queued when the
- * socket turns out to be dead, flushed on the next `ready`.
+ * socket turns out to be dead, flushed on the next `ready`. One sent with its [reqId]
+ * can be taken back while it's queued ([withdraw]).
  */
-internal fun LpmClient.send(text: String) {
+internal fun LpmClient.send(text: String, reqId: String? = null) {
     demoServer?.let { return it.receive(text) }
-    if (socket == null || state != LpmClient.State.Ready) return enqueue(text)
-    transmit(text, requeueOnFailure = true)
+    val frame = PendingSends.Frame(text, reqId)
+    if (socket == null || state != LpmClient.State.Ready) return enqueue(frame)
+    transmit(frame, requeueOnFailure = true)
 }
+
+/** Whether the request [reqId] still waits on the phone for the link. */
+internal fun LpmClient.isQueued(reqId: String): Boolean = reqId in pendingSends
+
+/** Takes the request [reqId] back, if it still waits on the phone for the link. */
+internal fun LpmClient.withdraw(reqId: String) = pendingSends.remove(reqId)
 
 /** Fire-and-forget live traffic (keystrokes, resizes, sub/unsub): never replayed. */
 internal fun LpmClient.sendLive(text: String) {
     demoServer?.let { return it.receive(text) }
     if (socket == null || state != LpmClient.State.Ready) return
-    transmit(text, requeueOnFailure = false)
+    transmit(PendingSends.Frame(text), requeueOnFailure = false)
 }
 
 /** Bytes sent and still waiting to leave the phone. */
 internal val LpmClient.backlog: Long get() = socket?.backlog ?: 0
 
-internal fun LpmClient.transmit(text: String, requeueOnFailure: Boolean) {
-    demoServer?.let { return it.receive(text) }
+internal fun LpmClient.transmit(frame: PendingSends.Frame, requeueOnFailure: Boolean) {
+    demoServer?.let { return it.receive(frame.text) }
     val s = socket
     if (s == null) {
-        if (requeueOnFailure) enqueue(text)
+        if (requeueOnFailure) enqueue(frame)
         return
     }
-    if (s.send(text)) return
+    if (s.send(frame.text)) return
     post {
-        if (requeueOnFailure) enqueue(text)
+        if (requeueOnFailure) enqueue(frame)
         if (s === socket) transientFailure(IOException("send failed"))
     }
 }
 
-private fun LpmClient.enqueue(text: String) {
-    if (wantConnected) pendingSends.add(text)
+private fun LpmClient.enqueue(frame: PendingSends.Frame) {
+    if (wantConnected) pendingSends.add(frame)
 }
 
 internal fun LpmClient.flushPending() {

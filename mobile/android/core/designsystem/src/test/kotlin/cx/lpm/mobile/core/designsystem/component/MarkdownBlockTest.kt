@@ -35,6 +35,68 @@ class MarkdownBlockTest {
     }
 
     @Test
+    fun anIndentedLineGoesOnWithItsItem() {
+        assertEquals(
+            listOf(
+                Kind.ListItem("1.", 0) to "**Add tests**\nCover the parser\nand the empty case.",
+                Kind.ListItem("2.", 0) to "Docs",
+                Kind.ListItem("•", 1) to "One\nmore"
+            ),
+            kinds(
+                "1. **Add tests**\n   Cover the parser\n   and the empty case.\n" +
+                    "2. Docs\n   - One\n     more"
+            )
+        )
+        assertEquals(
+            listOf(Kind.ListItem("•", 0) to "One", Kind.Paragraph to "Two"),
+            kinds("- One\nTwo")
+        )
+    }
+
+    @Test
+    fun anIndentedParagraphBelowABlankLineGoesOnWithItsItem() {
+        assertEquals(
+            listOf(
+                Kind.ListItem("1.", 0) to "One\n\nMore.\n\nStill.",
+                Kind.ListItem("2.", 0) to "Two",
+                Kind.Paragraph to "Short of it.",
+                Kind.Paragraph to "After."
+            ),
+            kinds("1. One\n\n   More.\n\n   Still.\n2. Two\n\n  Short of it.\n\nAfter.")
+        )
+        assertEquals(
+            listOf(
+                Kind.ListItem("•", 0) to "One",
+                Kind.ListItem("•", 1) to "In it",
+                Kind.Paragraph to "Of the first."
+            ),
+            kinds("- One\n  - In it\n\n  Of the first.")
+        )
+    }
+
+    @Test
+    fun aTableUnderAnItemIsStillATable() {
+        val blocks = MarkdownBlock.parse("- Pages\n  | A | B |\n  |---|---|\n  | 1 | 2 |")
+        assertEquals(listOf("Pages", "| A | B |\n|---|---|\n| 1 | 2 |"), blocks.map { it.text })
+        assertEquals(true, blocks[1].kind is Kind.Table)
+    }
+
+    @Test
+    fun aFenceInAListLosesTheListsSpaces() {
+        assertEquals(
+            listOf("Create it:", "def a():\n    return 1\n\nprint(a())", "Run it."),
+            kinds(
+                "1. Create it:\n\n   ```python\n   def a():\n       return 1\n\n" +
+                    "   print(a())\n   ```\n2. Run it."
+            ).map { it.second }
+        )
+        assertEquals(
+            "one\n  two\nthree",
+            kinds("  ```\n one\n    two\nthree\n  ```").single().second
+        )
+    }
+
+    @Test
     fun fencesSwallowEverythingUpToTheirClose() {
         val blocks = MarkdownBlock.parse(
             "Before\n```kotlin\n# not a heading\n\n- nor a list\n```\nAfter"

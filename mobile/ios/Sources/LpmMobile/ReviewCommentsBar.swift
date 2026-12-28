@@ -50,6 +50,9 @@ struct ReviewCommentsBar: View {
         }
     }
 
+    /// The agent they go to asks something, so they'd wait in its message box.
+    private var waits: Bool { target.map(model.waitsOnYou) ?? false }
+
     private var summary: some View {
         HStack(spacing: 8) {
             Image(systemName: "text.bubble.fill")
@@ -60,13 +63,17 @@ struct ReviewCommentsBar: View {
                 Text(comments.count == 1 ? "1 comment" : "\(comments.count) comments")
                     .font(.subheadline.weight(.medium))
                     .monospacedDigit()
-                if target == nil {
+                if waits {
+                    Text("Waiting for your answer")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                } else if target == nil {
                     Text("Start an agent to send \(comments.count == 1 ? "it" : "them") to")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
             }
-            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: true)
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize && !waits, vertical: true)
             if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
         }
     }
@@ -76,7 +83,10 @@ struct ReviewCommentsBar: View {
             if agents.count > 1 {
                 Section("Send to") {
                     ForEach(agents) { agent in
-                        Button(agent.emoji.isEmpty ? agent.label : "\(agent.emoji) \(agent.label)") { onSend(agent) }
+                        Button { onSend(agent) } label: {
+                            Text(agent.title)
+                            if model.waitsOnYou(agent) { Text("Waiting for your answer") }
+                        }
                     }
                 }
             }

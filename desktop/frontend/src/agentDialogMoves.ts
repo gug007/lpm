@@ -14,6 +14,8 @@ interface Moves {
   from: AgentDialog;
   /** How many rows down, or up when negative. */
   by: number;
+  /** The row they end on, where that's known: on Claude's own questions. */
+  to: number | null;
   /** Whether one went to another of a form's questions. */
   tabbed: boolean;
   at: number;
@@ -30,27 +32,45 @@ function pending(terminalId: string): Moves | undefined {
 
 const highlight = (dialog: AgentDialog) => arrowRows(dialog).findIndex((option) => option.selected);
 
-function landed({ from, by, tabbed, at }: Moves, now: AgentDialog): boolean {
+function landed({ from, by, to, tabbed, at }: Moves, now: AgentDialog): boolean {
   const since = Date.now() - at;
   if (!stillAnswers(now, from)) return since >= STEPS_MS;
   if (tabbed) return since >= STAYS_MS;
   const start = highlight(from);
   const on = highlight(now);
-  const rows = arrowRows(from).length;
   if (start < 0) return on >= 0 || since >= STAYS_MS;
-  const to = start + by;
-  if (on === ((to % rows) + rows) % rows) return true;
-  return since >= STAYS_MS && on === Math.max(0, Math.min(rows - 1, to));
+  if (on === to) return true;
+  if (to !== null && since < STAYS_MS) return false;
+  const rows = arrowRows(from).length;
+  const end = start + by;
+  if (on === ((end % rows) + rows) % rows) return true;
+  return since >= STAYS_MS && on === Math.max(0, Math.min(rows - 1, end));
+}
+
+/** The row `by` rows from `at` on Claude's own question, null on any other dialog:
+ *  ↑ on its first answer goes to the box for one's own words, over Submit where
+ *  several can be picked, and ↓ on its last row stays. */
+function rowFrom(dialog: AgentDialog, at: number, by: number): number | null {
+  const rows = arrowRows(dialog);
+  const box = dialog.submit ? rows.indexOf(dialog.submit) - 1 : rows.length - 1;
+  if (at < 0 || !rows[box]?.input || rows[box].approves) return null;
+  let row = at;
+  for (let i = 0; i < Math.abs(by); i++) {
+    if (by > 0) row = Math.min(row + 1, rows.length - 1);
+    else row = row ? row - 1 : box;
+  }
+  return row;
 }
 
 /** The arrow keys or a form's tabs moved `by` rows, or to another question
  *  (`tabbed`), on `now`, which may not have drawn the moves before yet. */
 export function noteMove(terminalId: string, now: AgentDialog, by: number, tabbed = false): void {
   const last = pending(terminalId);
-  const going = last && !landed(last, now) ? last : { from: now, by: 0, tabbed: false };
+  const going = last && !landed(last, now) ? last : { from: now, by: 0, to: null, tabbed: false };
   moves.set(terminalId, {
     from: going.from,
     by: going.by + by,
+    to: rowFrom(going.from, going.to ?? highlight(going.from), by),
     tabbed: going.tabbed || tabbed,
     at: Date.now(),
   });

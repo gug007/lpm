@@ -7,6 +7,9 @@ import SwiftUI
 struct ComposerAskAnswerWatch: ViewModifier {
     @Environment(AppModel.self) private var model
     let store: ComposerStore
+    /// What's written for the question, asked as its card sends it.
+    let words: () -> BoxedWords
+    @Binding var toast: ComposerToast?
 
     func body(content: Content) -> some View {
         let answers = model.agentDialogs.answers
@@ -17,11 +20,14 @@ struct ComposerAskAnswerWatch: ViewModifier {
             !$0.asks(model.asked(terminal: terminal, project: store.project)?.read)
         } ?? false
         content
-            .onAppear { answers.composerAppeared(terminal) }
+            .onAppear {
+                answers.composerAppeared(terminal)
+                answers.boxed[terminal] = words
+            }
             .onDisappear { answers.composerGone(terminal) }
-            .onChange(of: target) { old, new in
+            .onChange(of: target?.box) { _, _ in
                 let tabs = store.tabs
-                guard let new, new != old,
+                guard let new = target,
                       let held = new.prefill(draft: tabs.map(\.text).joined(),
                                              attachments: tabs.reduce(0) { $0 + $1.attachments.count }) else { return }
                 store.text = held
@@ -31,6 +37,11 @@ struct ComposerAskAnswerWatch: ViewModifier {
             }
             .onChange(of: past, initial: true) { _, past in
                 if past { answers.putOff(terminal) }
+            }
+            .onChange(of: store.notice, initial: true) { _, notice in
+                guard let notice else { return }
+                store.notice = nil
+                toast = notice
             }
     }
 }

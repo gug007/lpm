@@ -23,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
@@ -48,6 +49,7 @@ internal fun ConversationCardHeading(
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = LpmTheme.colors
+    val toggle = rememberReaderToggle()
     val state = stringResource(
         if (fold?.open == true) R.string.conversation_expanded else R.string.conversation_collapsed
     )
@@ -58,13 +60,16 @@ internal fun ConversationCardHeading(
                 if (fold == null) {
                     Modifier.semantics(mergeDescendants = true) {}
                 } else {
-                    Modifier
+                    toggle.place
                         .combinedClickable(
                             interactionSource = null,
                             indication = null,
                             role = Role.Button,
                             onLongClick = fold.onLongClick,
-                            onClick = fold.onToggle
+                            onClick = {
+                                toggle(opens = !fold.open)
+                                fold.onToggle()
+                            }
                         )
                         .semantics { stateDescription = state }
                 }

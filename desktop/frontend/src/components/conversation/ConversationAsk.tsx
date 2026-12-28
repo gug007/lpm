@@ -1,19 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { actOnAgentDialog, actOnMcpForm, answerAgentDialog, useAgentDialog, writeAgentDialog } from "../../agentDialogScreen";
-import { refuses, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
+import { refuses, SUBMIT_KEY, toggles, type AgentDialog, type AgentDialogOption } from "../../agentDialog";
 import { cancelsForm, type FormAction } from "../../agentDialogForm";
 import type { McpFormAction } from "../../agentDialogMcpForm";
 import { stillAnswers } from "../../agentDialogTicks";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
 import { listsOptions, sameQuestion, stepAsked } from "../../conversation/ask";
+import { addDraftedChoice } from "../../conversation/draftedChoice";
 import { forgetOwnAnswers, handBackOwnAnswer } from "../../conversation/ownAnswer";
 import type { ToolItem } from "../../conversation/types";
-import { askDraftKey, draftedChoice } from "../../askDrafts";
+import { askDraftKey, draftedChoice, dropAskDrafts, keepAskDraft } from "../../askDrafts";
 import { endsQuestion } from "../../conversation/endsQuestion";
 import { useAnswerClick } from "../../hooks/useAnswerClick";
 import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
+import { sendBoxedAnswer } from "../../store/boxedAnswer";
 import { focusComposer } from "../../store/composerDrafts";
 import { ConversationAskAmends } from "./ConversationAskAmends";
 import { ConversationAskFolded } from "./ConversationAskFolded";
@@ -32,6 +34,7 @@ import type { AskApart } from "./askApart";
 import { MORE_BELOW, PINNED, SCROLLING_CARD } from "./askPinned";
 import { useAskHighlight } from "./useAskHighlight";
 import { useAskKeys } from "./useAskKeys";
+import { useUncoverQuestion } from "./useUncoverQuestion";
 import { useNoteAskedStep } from "./useNoteAskedStep";
 
 const NO_STEPS: ToolItem[] = [];
@@ -96,9 +99,10 @@ export function ConversationAsk({
   const [sent, setSent] = useState(false);
   const [changed, setChanged] = useState(false);
   const [noting, setNoting] = useState(false);
-  const [writing, setWriting] = useState(() => (apart && dialog && draftedChoice(terminalId, dialog)?.key) ?? null);
+  const [opened, setOpened] = useState<{ question: string; key: string } | null>(null);
   const [accepting, setAccepting] = useState(false);
   const answered = useRef<AgentDialog | null>(null);
+  const inFlight = useRef(false);
   const formQueue = useRef<Promise<void>>(Promise.resolve());
   const boxed = useAskAnswer((s) => s.targets[terminalId] ?? null);
   useEffect(() => {
@@ -140,6 +144,7 @@ export function ConversationAsk({
     return () => clearTimeout(timer);
   }, [sent, dialog]);
   useAskHighlight(card, dialog);
+  useUncoverQuestion(terminalId, !dialog && !late && !apart);
   const shown = !!dialog && !sent;
   const step = shown ? stepAsked(steps, dialog) : undefined;
   useNoteAskedStep(apart ? null : terminalId, step?.id);
@@ -161,16 +166,27 @@ export function ConversationAsk({
     if (focus) focusComposer(terminalId);
   };
 
+  // Words not sent yet go with a box ticked beside them, and not with another answer.
+  const putAway = (from: AgentDialog, option: AgentDialogOption) => {
+    if (toggles(option)) return;
+    setOpened(null);
+    dropAskDrafts(terminalId, from);
+    if (boxed && stillAnswers(from, boxed.dialog, boxed.option)) clearAskAnswer(terminalId);
+  };
+
   /** Answers `from`, and says whether that ended the question. */
   const pick = async (option: AgentDialogOption, from: AgentDialog): Promise<boolean> => {
     if (option.input) {
-      setWriting(!apart && answerInComposer(terminalId, from, option) ? null : option.key);
+      setOpened(!apart && answerInComposer(terminalId, from, option) ? null : { question: from.question, key: option.key });
       return true;
     }
-    setWriting(null);
-    clearAskAnswer(terminalId);
     try {
-      if ((await answerAgentDialog(terminalId, from, option)) === "changed") {
+      const inBox = option.key === SUBMIT_KEY && boxed?.option.checked !== undefined && stillAnswers(from, boxed.dialog, boxed.option);
+      if (inBox && !(await sendBoxedAnswer(terminalId))) return false;
+      const added = await addDraftedChoice(terminalId, from, option);
+      if (added === "long") return false;
+      putAway(from, option);
+      if (added === "changed" || (await answerAgentDialog(terminalId, from, option)) === "changed") {
         setChanged(true);
         return false;
       }
@@ -180,7 +196,7 @@ export function ConversationAsk({
     }
     if (!endsQuestion(from, option)) return false;
     close(from, !!option.chat || refuses(option) || !!from.tabs, option);
-    if (option.chat || cancelsForm(from.tabs, option)) handBackOwnAnswer(terminalId);
+    if (option.chat || cancelsForm(from.tabs, option)) handBackOwnAnswer(terminalId, from);
     else forgetOwnAnswers(terminalId);
     return true;
   };
@@ -195,7 +211,7 @@ export function ConversationAsk({
     }
     if (action.kind !== "cancel") return;
     close(dialog, true);
-    handBackOwnAnswer(terminalId);
+    handBackOwnAnswer(terminalId, dialog);
   };
 
   const onKeyDown = useAskKeys(terminalId, dialog, {
@@ -243,14 +259,20 @@ export function ConversationAsk({
   const refocus = () => card.current?.focus({ preventScroll: true });
 
   const write = (option: AgentDialogOption, text: string, approve: boolean) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
     writeAgentDialog(terminalId, dialog, option, text, approve)
       .then((result) => {
         if (result === "changed") return setChanged(true);
-        setWriting(null);
+        setOpened(null);
+        keepAskDraft(askDraftKey(terminalId, dialog, option), "");
         if (!endsQuestion(dialog, option)) return refocus();
         close(dialog, !!dialog.tabs, option);
       })
-      .catch(failed);
+      .catch(failed)
+      .finally(() => {
+        inFlight.current = false;
+      });
   };
 
   // One at a time, so one action's keys never land among another's.
@@ -278,7 +300,7 @@ export function ConversationAsk({
         className={SCROLLING_CARD}
       >
         {header}
-        {!!dialog.folded && <ConversationAskFolded rows={dialog.folded} />}
+        <ConversationAskFolded dialog={dialog} />
         <ConversationAskMcpForm form={dialog.mcpForm} busy={accepting} onAct={actOnForm} />
         {changed && (
           <p className="text-xs text-[var(--accent-red-text)]">The form changed on screen. Look again.</p>
@@ -293,6 +315,7 @@ export function ConversationAsk({
   };
 
   const amends = dialog.options.filter((option) => option.amends).map((option) => amendBox(option, agent));
+  const writing = opened?.question === dialog.question ? opened.key : draftedChoice(terminalId, dialog)?.key;
   const box = [...dialog.options, ...amends].find((option) => option.input && option.key === writing);
   const inBox = !apart && boxed && stillAnswers(dialog, boxed.dialog, boxed.option) ? boxed.option.key : null;
   const { submit } = dialog;
@@ -311,7 +334,7 @@ export function ConversationAsk({
       {dialog.tabs && (
         <ConversationAskTabs tabs={dialog.tabs} onPick={(to) => act({ kind: "tab", to })} />
       )}
-      {!!dialog.folded && <ConversationAskFolded rows={dialog.folded} />}
+      <ConversationAskFolded dialog={dialog} />
       <ConversationAskStep agent={agent} step={step} dialog={dialog} />
       <ConversationAskOptions
         dialog={dialog}
@@ -327,10 +350,10 @@ export function ConversationAsk({
           key={`${dialog.question}\0${box.key}`}
           agent={agent}
           option={box}
-          draftKey={apart && askDraftKey(terminalId, dialog, box)}
+          draftKey={askDraftKey(terminalId, dialog, box)}
           onSend={(text, approve) => write(box, text, approve)}
           onClose={() => {
-            setWriting(null);
+            setOpened(null);
             refocus();
           }}
         />

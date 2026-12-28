@@ -11,7 +11,7 @@ vi.mock("../InteractivePane", () => ({
 }));
 vi.mock("../terminal/screenDialog", () => ({ screenDialog: () => parseAgentDialog(term.rows, 80) }));
 vi.mock("../terminal/unfoldDialog", () => ({ unfoldDialog: vi.fn(async () => false) }));
-vi.mock("../../conversation/agentScreen", () => ({ screenRows: () => term.rows, screenCols: () => 80 }));
+vi.mock("../../conversation/agentScreen", () => ({ screenRows: () => term.rows, screenCols: () => 80, isDelivering: () => false }));
 vi.mock("../../terminal-io", () => ({ sendTerminalInput: async (_id: string, data: string) => term.type(data) }));
 vi.mock("../../../bridge/commands", () => ({ AgentConversationDetail: vi.fn() }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -146,6 +146,16 @@ describe("a card's keys, pressed faster than the screen draws", () => {
     await wait(4_000);
     expect(claude.answer).toBeNull();
     expect(container.textContent).toContain("The question changed on screen. Look again.");
+  });
+
+  it("leaves Enter on a button to that button, whichever row is highlighted", async () => {
+    const claude = await show(new Claude());
+    const keep = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("Keep them"))!;
+    const enter = new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true });
+    await act(async () => void keep.dispatchEvent(enter));
+    await wait(1_000);
+    expect(enter.defaultPrevented).toBe(false);
+    expect(claude.answer).toBeNull();
   });
 
   it("takes no key after the one that answers", async () => {

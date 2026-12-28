@@ -6,6 +6,7 @@ import type { TrayAgent } from "../../conversation/agentsTray";
 import { conversationRows } from "../../conversation/rows";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
+import { useToday } from "../../hooks/useToday";
 import { ConversationAgentBar } from "./ConversationAgentBar";
 import { ConversationAgentStatus } from "./ConversationAgentStatus";
 import { ConversationEarlier } from "./ConversationEarlier";
@@ -67,7 +68,8 @@ export function AgentConversationView({
   );
   const feed = useConversationFeed(projectName, shown, { active, live: working });
   const { list, live, loadingEarlier, loadEarlier } = feed;
-  const rows = useMemo(() => conversationRows(list.items, working), [list.items, working]);
+  const today = useToday();
+  const rows = useMemo(() => conversationRows(list.items, working, { now: today }), [list.items, working, today]);
   const scroller = useRef<HTMLDivElement>(null);
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
   const [kept] = useState(() => new KeptFolds());
@@ -94,8 +96,9 @@ export function AgentConversationView({
       session: shown,
       scroller,
       drafts,
+      onReadIn: find.again,
     }),
-    [actions, projectName, shown, drafts],
+    [actions, projectName, shown, drafts, find.again],
   );
   const newest = list.items[list.items.length - 1]?.id;
   const state = useMemo<ConversationState>(() => ({ live: working, revealed, newest, stopped: NONE }), [working, revealed, newest]);

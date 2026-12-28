@@ -28,7 +28,7 @@ describe("a permission prompt's Tab to amend", () => {
     expect(inputWrites(dialog, no, "  Use printf\n instead ")).toEqual([`${DOWN}${DOWN}${DOWN}`, "\t", "\x1b[200~Use printf\rinstead\x1b[201~", "\r"]);
     const yes = amendBox(dialog.options[0], "Claude");
     expect(yes.label).toBe("Yes, and tell Claude what to do next");
-    expect(inputWrites(dialog, yes, "then commit")).toEqual(["\t", "then commit", "\r"]);
+    expect(inputWrites(dialog, yes, "then commit")).toEqual(["\t", "\x1b[200~then commit\x1b[201~", "\r"]);
     expect(inputWrites(dialog, yes, " ")).toEqual([]);
   });
 

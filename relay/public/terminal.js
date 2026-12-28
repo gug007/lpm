@@ -82,7 +82,8 @@ export function createTerminal(host, onInput) {
         return;
       }
       send(`\x1b[200~${body.replace(/\x1b/g, "␛")}\x1b[201~`);
-      setTimeout(() => send("\r"), PASTE_SETTLE_MS);
+      // The host leaves this Enter out while the agent asks something: it would answer.
+      setTimeout(() => send("\r", false), PASTE_SETTLE_MS);
     },
   };
 }

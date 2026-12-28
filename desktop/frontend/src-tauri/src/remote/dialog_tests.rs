@@ -53,7 +53,7 @@ fn an_alert_names_the_no_that_tells_the_agent_what_to_do_instead() {
         Ok(vec![
             "\x1b[B".into(),
             "\t".into(),
-            "Use the clean script".into(),
+            "\x1b[200~Use the clean script\x1b[201~".into(),
             "\r".into()
         ])
     );
@@ -311,7 +311,7 @@ fn a_written_answer_goes_in_its_box_only_while_shown() {
         Ok(vec![
             "\x1b[B\x1b[B".into(),
             "\x15".into(),
-            "Lisbon".into(),
+            "\x1b[200~Lisbon\x1b[201~".into(),
             "\r".into()
         ])
     );
@@ -341,7 +341,7 @@ fn a_plan_takes_feedback_or_a_yes_with_it() {
         Ok(vec![
             "\x1b[B\x1b[B".into(),
             "\x15".into(),
-            "Say hi".into(),
+            "\x1b[200~Say hi\x1b[201~".into(),
             "\x1b[Z".into()
         ])
     );
@@ -366,7 +366,7 @@ fn a_permission_prompts_no_takes_what_to_do_instead() {
         Ok(vec![
             "\x1b[B".into(),
             "\t".into(),
-            "Use printf".into(),
+            "\x1b[200~Use printf\x1b[201~".into(),
             "\r".into()
         ])
     );

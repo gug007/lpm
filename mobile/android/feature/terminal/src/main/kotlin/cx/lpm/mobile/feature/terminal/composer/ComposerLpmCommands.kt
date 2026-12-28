@@ -26,8 +26,14 @@ internal interface CommandField {
 
     fun replace(text: String)
 
-    /** Sends what the field holds now, as Send does. */
-    fun send(way: SendWay = SendWay.Now)
+    /** The message in the field as it goes out; null once its machine's visit has ended. */
+    fun outgoing(): SentDraft?
+
+    /**
+     * [prompt] takes the place of the `/name args` it was worked out from, [run], and goes
+     * [way], as Send would send it, or with none stays in the field to finish by hand.
+     */
+    fun workedOut(run: SentDraft, prompt: String, way: SendWay?)
 }
 
 /**
@@ -92,17 +98,14 @@ internal class ComposerLpmCommands(
     // It goes to the agent as a skill when the agent can start one, else as its prompt
     // like a typed message, every variable given; one still unfilled leaves the prompt
     // in the field to finish by hand.
-    private fun run(name: String, args: String, cli: String, way: SendWay) = expand(
-        name,
-        args,
-        cli
-    ) { expanded ->
-        field.replace(expanded.text)
-        if (expanded.missing.isEmpty()) {
-            field.send(way)
-        } else {
-            mutableNotice.value =
-                CommandNotice.FillIn(expanded.missing.joinToString(", ") { "{{$it}}" })
+    private fun run(name: String, args: String, cli: String, way: SendWay) {
+        val run = field.outgoing() ?: return
+        expand(name, args, cli) { expanded ->
+            field.workedOut(run, expanded.text, way.takeIf { expanded.missing.isEmpty() })
+            if (expanded.missing.isNotEmpty()) {
+                mutableNotice.value =
+                    CommandNotice.FillIn(expanded.missing.joinToString(", ") { "{{$it}}" })
+            }
         }
     }
 

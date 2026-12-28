@@ -10,6 +10,7 @@ import type { JobAccountDialog } from "./JobAccountDialogs";
 import type { JobDraft } from "../../../jobsFormat";
 import { isIssueEvent } from "../../../jobsEvents";
 import { agentIgnoringReadOnly } from "../../../jobRunProblems";
+import { namesInShort } from "../../../namesInShort";
 import type { ProjectOption } from "../../../projectOptions";
 import {
   LPM_DESTINATION,
@@ -95,7 +96,7 @@ export function JobScopeRow({
   const unrestrained = agentIgnoringReadOnly(draft, defaultAgent);
   const notes = [
     skippedCopies.length > 0 &&
-      `An automation that runs in more than one project skips copies — it won't run in ${listNames(skippedCopies)}.`,
+      `An automation that runs in more than one project skips copies — it won't run in ${namesInShort(skippedCopies)}.`,
     canDuplicate && draft.duplicateMode !== "none" && copyNote(draft),
     draft.runMode === "prompt" &&
       draft.quiet &&
@@ -227,12 +228,6 @@ export function JobScopeRow({
       })}
     </div>
   );
-}
-
-// "Foo", "Foo and Bar", "Foo, Bar and 3 more".
-function listNames(names: string[]): string {
-  if (names.length <= 2) return names.join(" and ");
-  return `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 }
 
 function copyNote(draft: JobDraft): string {

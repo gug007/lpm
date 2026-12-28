@@ -12,7 +12,7 @@ struct ConversationMediaShots: View {
     var body: some View {
         FlowLayout(spacing: 10) {
             ForEach(media) { shot in
-                ConversationMediaPictureView(project: project, path: shot.path, small: true)
+                ConversationMediaPictureView(project: project, path: shot.path, version: shot.version, small: true)
                     .frame(width: min(max(Self.height * (shot.aspect ?? 3 / 4), 90), 300), height: Self.height)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)

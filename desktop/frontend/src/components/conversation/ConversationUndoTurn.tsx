@@ -37,7 +37,7 @@ export function ConversationUndoTurn({
           aria-label={LABEL}
           aria-disabled={held}
           onClick={() => {
-            if (!held) void start({ projectName, terminalId, checkpoint: undo.checkpoint, prompt: undo.prompt });
+            if (!held) void start({ projectName, terminalId, ...undo });
           }}
           className={`flex shrink-0 items-center text-[var(--text-muted)] ${look} ${
             held ? "cursor-default opacity-50" : "hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"

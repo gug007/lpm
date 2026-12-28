@@ -6,6 +6,7 @@ struct ConversationProposalFold: View {
     let plan: String
     let state: ConversationProposal.State
     let source: AnswerSource
+    @Environment(\.readerToggles) private var readerToggles
     @State private var expanded = false
 
     var body: some View {
@@ -13,7 +14,9 @@ struct ConversationProposalFold: View {
         let steps = gist.steps > 0 ? "\(gist.steps) steps" : ""
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Button { expanded.toggle() } label: {
+                Button {
+                    readerToggles.flip($expanded)
+                } label: {
                     HStack(spacing: 6) {
                         Image(systemName: "doc.text").foregroundStyle(.secondary)
                         Text("Plan").fontWeight(.semibold)

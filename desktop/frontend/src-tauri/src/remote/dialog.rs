@@ -3,7 +3,8 @@
 //! and answered with the keys the terminal takes for the option — only while the
 //! same report is still waiting and the screen still shows the dialog the phone
 //! was shown.
-use super::RemoteHub;
+use super::asked::Asked;
+use super::{alert_details, uncover, RemoteHub};
 use crate::action_exec::clip;
 use crate::agent_dialog::{self, AgentDialog, FormAction, McpFormAction};
 use crate::rt::AppHandle;
@@ -78,9 +79,13 @@ const WINDOW_WAIT: Duration = Duration::from_millis(500);
 /// terminal says (src/conversation/screenAskRequests.ts); false without one.
 pub(crate) fn asks_on_screen(app: &AppHandle, terminal: &str) -> bool {
     match kept(app) {
-        Some(hub) => unreported(&hub, terminal).is_some(),
+        Some(hub) => asks_now(&hub, terminal),
         None => window_says(app, json!({ "terminalId": terminal })),
     }
+}
+
+pub(super) fn asks_now(hub: &RemoteHub, terminal: &str) -> bool {
+    unreported(hub, terminal).is_some()
 }
 
 /// Whether Claude's sandbox still asks something on `terminal`'s screen.
@@ -93,22 +98,21 @@ pub(crate) fn sandbox_asks(app: &AppHandle, terminal: &str) -> bool {
 
 /// Whether it asks something other than `answered` (`asked_on_screen`), which can
 /// stay drawn a while after its answer. The window knows what was answered there.
-pub(crate) fn asks_anew(app: &AppHandle, terminal: &str, answered: Option<&str>) -> bool {
+pub(crate) fn asks_anew(app: &AppHandle, terminal: &str, answered: Option<&Asked>) -> bool {
     match kept(app) {
         Some(hub) => unreported(&hub, terminal)
-            .is_some_and(|d| Some(agent_dialog::fingerprint(&d).as_str()) != answered),
+            .is_some_and(|d| answered.is_none_or(|answered| !answered.names(&d))),
         None => window_says(app, json!({ "terminalId": terminal, "anew": true })),
     }
 }
 
 /// What `terminal` asks on its screen now, where screens are kept.
-pub(crate) fn asked_on_screen(app: &AppHandle, terminal: &str) -> Option<String> {
+pub(crate) fn asked_on_screen(app: &AppHandle, terminal: &str) -> Option<Asked> {
     let hub = kept(app)?;
-    let dialog = unreported(&hub, terminal)?;
-    Some(agent_dialog::fingerprint(&dialog))
+    unreported(&hub, terminal).map(|dialog| Asked::of(&dialog))
 }
 
-fn kept(app: &AppHandle) -> Option<State<'_, RemoteHub>> {
+pub(super) fn kept(app: &AppHandle) -> Option<State<'_, RemoteHub>> {
     app.try_state::<RemoteHub>()
         .filter(|hub| super::keeps_output(app, hub))
 }
@@ -140,8 +144,10 @@ const REDRAW_WAIT: Duration = Duration::from_millis(600);
 /// was given to, and the whole one is another.
 fn unfold(hub: &RemoteHub, app: &AppHandle, terminal: &str) {
     let folded = || {
-        hub.on_screen(terminal, |grid| agent_dialog::folded_rows(&grid.drawn_rows()))
-            .unwrap_or(0)
+        hub.on_screen(terminal, |grid| {
+            agent_dialog::folded_rows(&grid.drawn_rows())
+        })
+        .unwrap_or(0)
     };
     let cut = folded();
     if cut == 0 || !super::chat_size::unfold(app, terminal, cut) {
@@ -176,7 +182,13 @@ pub(super) fn reply(hub: &RemoteHub, app: &AppHandle, v: &Value) -> Value {
         out["key"] = json!(entry.key);
         out["ts"] = json!(entry.timestamp);
         unfold(hub, app, terminal);
-        if let Some(dialog) = on_screen(hub, terminal).or_else(aside) {
+        let mut shown = on_screen(hub, terminal);
+        let hidden = shown.is_none() && sandbox_ask(hub, terminal).is_none();
+        if hidden && uncover::press(hub, app, terminal, &entry.key) {
+            unfold(hub, app, terminal);
+            shown = on_screen(hub, terminal);
+        }
+        if let Some(dialog) = shown.or_else(aside) {
             out["dialog"] = dialog_json(&dialog);
             // A phone that predates MCP forms reads none of it: it shows the screen.
             if dialog.mcp_form.is_some() {
@@ -252,7 +264,7 @@ fn check_form(
     let moving = matches!(action, FormAction::Tab { .. } | FormAction::Step { .. });
     if let Some(off) = agent_dialog::off_own_answer(dialog).filter(|_| moving && !writes.is_empty())
     {
-        writes.insert(0, off.into());
+        writes.insert(0, off);
     }
     Ok(writes)
 }
@@ -289,8 +301,8 @@ fn check_mcp_form(
 }
 
 /// The writes that answer with `text` in the text box `option` names, while
-/// `terminal` still shows the dialog a phone was shown (`shown`, its id);
-/// `approve` sends it with a yes, where the box takes one.
+/// `terminal` still shows the dialog a phone was shown (`shown`, its id), with that
+/// dialog as it is now; `approve` sends it with a yes, where the box takes one.
 pub(super) fn input_still_shown(
     hub: &RemoteHub,
     terminal: &str,
@@ -298,10 +310,11 @@ pub(super) fn input_still_shown(
     option: &str,
     text: &str,
     approve: bool,
-) -> Result<Vec<String>, String> {
+) -> Result<(AgentDialog, Vec<String>), String> {
     let dialog = on_screen(hub, terminal)
         .ok_or("The question isn't on the screen any more. Open the tab to answer it.")?;
-    check_input(&dialog, shown, option, text, approve)
+    let writes = check_input(&dialog, shown, option, text, approve)?;
+    Ok((dialog, writes))
 }
 
 fn check_input(
@@ -330,21 +343,22 @@ fn check_input(
 }
 
 /// A Waiting report can land before the agent has drawn its dialog.
-const ALERT_READ: Duration = Duration::from_millis(1500);
+pub(super) const ALERT_READ: Duration = Duration::from_millis(1500);
 
 /// What a Waiting alert says about its dialog (PROTOCOL.md, `dialog`): for a
 /// permission prompt, what Allow approves and where `agent` can be told what to
 /// do instead (`alert_json`); for a question form, the choices its buttons pick
-/// (`choices_json`). None when the screen shows nothing the alert can answer,
-/// and then a tap can only open the tab.
+/// (`choices_json`). None when the screen shows nothing the alert can answer
+/// `within` that long, and then a tap can only open the tab.
 pub(super) fn for_alert(
     hub: &RemoteHub,
     app: &AppHandle,
     terminal: &str,
     choices: bool,
     agent: Option<&str>,
+    within: Duration,
 ) -> Option<Value> {
-    let deadline = Instant::now() + ALERT_READ;
+    let deadline = Instant::now() + within;
     loop {
         unfold(hub, app, terminal);
         if let Some(dialog) = on_screen(hub, terminal) {
@@ -369,7 +383,7 @@ fn alert_json(dialog: &AgentDialog, agent: Option<&str>) -> Option<Value> {
     let mut out = json!({
         "id": agent_dialog::fingerprint(dialog),
         "question": clip(&dialog.question, 300),
-        "details": dialog.details.iter().map(|d| clip(d, 200)).collect::<Vec<_>>(),
+        "details": alert_details::of(dialog),
         "allow": clip(&allow.label, 120),
         "allowKey": allow.key,
     });
@@ -423,7 +437,7 @@ fn choices_json(dialog: &AgentDialog) -> Option<Value> {
     let mut out = json!({
         "id": agent_dialog::fingerprint(dialog),
         "question": clip(&dialog.question, 300),
-        "details": dialog.details.iter().map(|d| clip(d, 200)).collect::<Vec<_>>(),
+        "details": alert_details::of(dialog),
         "choices": choices,
     });
     if let Some(input) = dialog.options.iter().find(|o| o.input) {

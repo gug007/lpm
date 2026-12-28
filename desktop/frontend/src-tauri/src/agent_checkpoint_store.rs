@@ -3,7 +3,7 @@
 //! prompt text. The conversation feed gives each prompt its turn's checkpoint
 //! from here by time, a lookup and never a git call.
 use crate::agent_checkpoint_git::Snap;
-use crate::agent_checkpoint_whose::changes_files;
+use crate::agent_checkpoint_whose::{among, changes_files};
 use crate::agent_conversation::{Body, Item, What};
 use crate::remote_answers::AgentSession;
 use serde::{Deserialize, Serialize};
@@ -22,12 +22,13 @@ const SKEW_MS: i64 = 5_000;
 /// A turn's start is reported as its prompt goes in, not long before it.
 const EARLY_MS: i64 = 60_000;
 
-/// A file put back to how it was before a turn, on its own.
+/// A file put back to how it was before a turn.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct TakenBack {
     /// From the worktree's top, as git names it.
     pub(crate) file: String,
-    /// As the agent's transcript names it.
+    /// As the agent's transcript names it; empty when it went back with others.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub(crate) path: String,
 }
 
@@ -50,6 +51,7 @@ pub(crate) struct Record {
     /// When its start was saved: anything the agent did before this is in it.
     pub(crate) taken: i64,
     pub(crate) start: Snap,
+    /// On a safety copy: the files as the undo left them.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) end: Option<Snap>,
     /// When its end was saved.
@@ -62,7 +64,8 @@ pub(crate) struct Record {
     /// top (agent_checkpoint_whose.rs): undoing it leaves them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) theirs: Vec<String>,
-    /// Files it changed that were put back by themselves: undoing it leaves them.
+    /// Files it changed that were put back, by themselves or with the whole turn:
+    /// undoing it leaves them.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) taken_back: Vec<TakenBack>,
     /// It ended where a stop left it, which the agent's own word on its end moves.
@@ -77,13 +80,12 @@ pub(crate) struct Record {
     /// Not a turn: the files as they were before an undo, for its Undo.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub(crate) safety: bool,
-    /// On a safety copy: the turns that undo took back.
+    /// On a safety copy: the turns that undo left nothing of.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(crate) undid: Vec<String>,
-    /// On a safety copy from before a single file went back: that file, and the
-    /// turn it went back to before.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(crate) undid_file: Option<(String, String)>,
+    /// On a safety copy: each file that went back, after the turn it was of.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(crate) undid_files: Vec<(String, String)>,
 }
 
 impl Record {
@@ -95,6 +97,20 @@ impl Record {
     pub(crate) fn left(&self) -> Vec<String> {
         let taken = self.taken_back.iter().map(|taken| &taken.file);
         self.theirs.iter().chain(taken).cloned().collect()
+    }
+
+    /// Whether both are of one chat, which goes on in another tab after a restart.
+    pub(crate) fn same_chat(&self, other: &Record) -> bool {
+        if self.session.is_empty() || other.session.is_empty() {
+            self.pane == other.pane
+        } else {
+            self.session == other.session
+        }
+    }
+
+    /// Whether it is a later turn of `other`'s chat, in the same worktree.
+    pub(crate) fn follows(&self, other: &Record) -> bool {
+        !self.safety && self.top == other.top && self.at > other.at && self.same_chat(other)
     }
 }
 
@@ -240,8 +256,9 @@ pub(crate) fn agents_on(records: &[Record], pane: &str) -> BTreeSet<(String, Str
 }
 
 /// Gives each prompt in `items` the checkpoint its turn started at, when one
-/// was saved before the agent did anything.
-pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
+/// was saved before the agent did anything. `rest` is what comes after `items`,
+/// where the last turn may go on.
+pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item], rest: &[Item]) {
     let Some(session) = session else {
         return;
     };
@@ -258,6 +275,7 @@ pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
     }
     turns.sort_by_key(|r| r.at);
     for (at, turn) in paired(&turns, items) {
+        let undone = undone_files(turn, items[at + 1..].iter().chain(rest));
         if let Body::Prompt {
             checkpoint,
             undone_files,
@@ -265,9 +283,40 @@ pub(crate) fn fill(session: Option<&AgentSession>, items: &mut [Item]) {
         } = &mut items[at].body
         {
             *checkpoint = turn.offered().then(|| turn.id.clone());
-            *undone_files = turn.taken_back.iter().map(|t| t.path.clone()).collect();
+            *undone_files = undone;
         }
     }
+}
+
+/// The files of `turn` that went back, as the transcript names them in `after`,
+/// which starts with what the turn did.
+fn undone_files<'a>(turn: &Record, after: impl Iterator<Item = &'a Item>) -> Vec<String> {
+    let taken = &turn.taken_back;
+    let mut paths: Vec<String> = taken
+        .iter()
+        .filter(|t| !t.path.is_empty())
+        .map(|t| t.path.clone())
+        .collect();
+    if taken.is_empty() {
+        return paths;
+    }
+    let mut looked_at = HashSet::new();
+    let edits = after
+        .take_while(|item| !matches!(item.body, Body::Prompt { .. }))
+        .filter_map(|item| match &item.body {
+            Body::Tool(call) if call.what == What::Edit && !call.path.is_empty() => {
+                Some(&call.path)
+            }
+            _ => None,
+        })
+        .filter(|path| looked_at.insert(path.as_str()));
+    for path in edits {
+        let went_back = |file: &str| taken.iter().any(|t| t.file == file);
+        if !paths.contains(path) && among(&turn.top, &turn.dir, path, went_back).is_some() {
+            paths.push(path.clone());
+        }
+    }
+    paths
 }
 
 /// Each prompt in `items` that a turn in `turns` (oldest first) started at, with

@@ -31,7 +31,9 @@ pub struct Row {
     /// one `char`, but a grapheme can be several — "e" plus U+0301 is one cell
     /// showing "é", and macOS hands out decomposed text like that in file paths,
     /// so dropping the mark would quietly turn "Café" into "Cafe" in a log.
-    /// Empty (and unallocated) for the rows that have none, which is nearly all.
+    /// Sorted by cell, so the ones of a row in Hindi or Thai, which has a mark on
+    /// every other letter, are found without a look through them all. Empty (and
+    /// unallocated) for the rows that have none, which is nearly all.
     marks: Vec<(usize, char)>,
     /// Cells drawn on a coloured background or in reverse video, only on a grid
     /// that tracks them (`track_highlight`): empty everywhere else.
@@ -41,6 +43,9 @@ pub struct Row {
     faint: Vec<bool>,
     /// Cells drawn red, only on a grid that tracks them (`track_red`).
     red: Vec<usize>,
+    /// What each cell is drawn in, by column, only on a grid that tracks it
+    /// (`track_ink`). A blank one says what was drawn there before.
+    ink: Vec<u32>,
 }
 
 impl Row {
@@ -53,6 +58,7 @@ impl Row {
             lit: Vec::new(),
             faint: Vec::new(),
             red: Vec::new(),
+            ink: Vec::new(),
         }
     }
 
@@ -71,13 +77,16 @@ impl Row {
     fn text_before(&self, end: usize, blank_faint: bool) -> String {
         let end = end.min(self.used).min(self.cells.len());
         let mut out = String::with_capacity(end);
+        let mut marks = self.marks.iter().peekable();
         for (col, ch) in self.cells[..end].iter().enumerate() {
             let faint = blank_faint && (self.is_faint(col) || self.is_cursor_on_faint(col));
             if *ch != WIDE_CONTINUATION {
                 out.push(if faint { ' ' } else { *ch });
             }
-            if !faint && !self.marks.is_empty() {
-                out.extend(self.marks.iter().filter(|(c, _)| *c == col).map(|(_, m)| m));
+            while let Some((_, mark)) = marks.next_if(|(on, _)| *on <= col) {
+                if !faint {
+                    out.push(*mark);
+                }
             }
         }
         out
@@ -97,25 +106,6 @@ impl Row {
                 .is_some_and(|left| self.lit.contains(&left))
     }
 
-    /// Attach a combining mark to a cell, bounded so a stream of marks aimed at
-    /// one cell cannot grow the row without limit.
-    fn add_mark(&mut self, col: usize, mark: char) {
-        const MAX_MARKS: usize = 8;
-        if self.marks.iter().filter(|(c, _)| *c == col).count() < MAX_MARKS {
-            self.marks.push((col, mark));
-        }
-    }
-
-    fn clear_marks(&mut self, from: usize, to: usize) {
-        self.marks.retain(|(col, _)| *col < from || *col >= to);
-        self.lit.retain(|col| *col < from || *col >= to);
-        self.red.retain(|col| *col < from || *col >= to);
-        let end = to.min(self.faint.len());
-        if from < end {
-            self.faint[from..end].fill(false);
-        }
-    }
-
     fn clear(&mut self) {
         self.cells.iter_mut().for_each(|c| *c = ' ');
         self.used = 0;
@@ -124,6 +114,7 @@ impl Row {
         self.lit.clear();
         self.faint.clear();
         self.red.clear();
+        self.ink.clear();
     }
 }
 
@@ -178,6 +169,9 @@ pub struct Grid {
     /// The same, of cells drawn red.
     track_red: bool,
     pen_red: bool,
+    /// The same, of the color each is drawn in.
+    track_ink: bool,
+    pen_ink: u32,
 }
 
 impl Grid {
@@ -211,6 +205,8 @@ impl Grid {
             pen_faint: false,
             track_red: false,
             pen_red: false,
+            track_ink: false,
+            pen_ink: 0,
         }
     }
 
@@ -239,7 +235,10 @@ impl Grid {
         }
         if self.cursor_col + width > cols {
             if self.autowrap {
-                self.screen[self.cursor_row].wrapped = true;
+                let row = &mut self.screen[self.cursor_row];
+                row.erase(self.cursor_col, cols);
+                row.used = row.used.min(self.cursor_col);
+                row.wrapped = true;
                 self.cursor_col = 0;
                 self.next_row();
             } else {
@@ -249,6 +248,8 @@ impl Grid {
         }
         let col = self.cursor_col;
         let row = &mut self.screen[self.cursor_row];
+        row.split_glyph(col);
+        row.split_glyph(col + width);
         row.cells[col] = ch;
         for pad in 1..width {
             row.cells[col + pad] = WIDE_CONTINUATION;
@@ -267,6 +268,13 @@ impl Grid {
             }
             row.faint[col..col + width].fill(true);
         }
+        if self.track_ink {
+            if row.ink.len() < col + width {
+                row.ink.resize(col + width, 0);
+            }
+            let faint = if self.pen_faint { ink::FAINT } else { 0 };
+            row.ink[col..col + width].fill(self.pen_ink | faint);
+        }
         self.last_drawn = Some((self.cursor_row, col));
         if col + width >= cols {
             // Park on the last cell; the wrap happens when the next glyph lands.
@@ -278,11 +286,18 @@ impl Grid {
     }
 
     /// Attach a zero-width combining mark to the cell just drawn. With nothing
-    /// drawn yet there is nothing to combine with, and the mark is dropped —
-    /// which is what a terminal does with a mark that opens a line.
+    /// drawn yet, or the cursor somewhere else since, there is nothing to combine
+    /// with, and the mark is dropped — which is what a terminal does with a mark
+    /// that opens a line.
     pub fn combine(&mut self, mark: char) {
-        if let Some((row, col)) = self.last_drawn {
-            self.screen[row].add_mark(col, mark);
+        let Some((at, col)) = self.last_drawn else {
+            return;
+        };
+        let row = &mut self.screen[at];
+        let wide = row.cells.get(col + 1) == Some(&WIDE_CONTINUATION);
+        let next = (col + 1 + usize::from(wide)).min(self.cols - 1);
+        if (self.cursor_row, self.cursor_col) == (at, next) {
+            row.add_mark(col, mark);
         }
     }
 
@@ -344,20 +359,22 @@ impl Grid {
 
     // ---- erasing -------------------------------------------------------------
 
-    /// Erase within the cursor's row. `mode`: 0 to end, 1 to start, 2 all.
+    /// Erase within the cursor's row. `mode`: 0 to end, 1 to start, 2 all. After
+    /// a character in the last column the end is past it: that one stays.
     pub fn erase_in_line(&mut self, mode: u16) {
-        let col = self.cursor_col;
         let cols = self.cols;
-        let row = &mut self.screen[self.cursor_row];
-        let range = match mode {
-            1 => 0..(col + 1).min(cols),
-            2 => 0..cols,
-            _ => col..cols,
+        let col = if self.wrap_pending {
+            cols
+        } else {
+            self.cursor_col
         };
-        for c in range.clone() {
-            row.cells[c] = ' ';
-        }
-        row.clear_marks(range.start, range.end);
+        let row = &mut self.screen[self.cursor_row];
+        let (from, to) = match mode {
+            1 => (0, (col + 1).min(cols)),
+            2 => (0, cols),
+            _ => (col, cols),
+        };
+        row.erase(from, to);
         row.wrapped = false;
         row.used = match mode {
             0 => row.used.min(col),
@@ -398,35 +415,25 @@ impl Grid {
     pub fn erase_chars(&mut self, n: usize) {
         let col = self.cursor_col;
         let end = (col + n.max(1)).min(self.cols);
-        let row = &mut self.screen[self.cursor_row];
-        for c in col..end {
-            row.cells[c] = ' ';
-        }
-        row.clear_marks(col, end);
+        self.screen[self.cursor_row].erase(col, end);
     }
 
     pub fn insert_chars(&mut self, n: usize) {
         let col = self.cursor_col;
         let cols = self.cols;
+        let n = n.max(1).min(cols - col);
         let row = &mut self.screen[self.cursor_row];
-        for _ in 0..n.max(1).min(cols - col) {
-            row.cells.insert(col, ' ');
-            row.cells.truncate(cols);
-        }
-        row.clear_marks(col, cols);
-        row.used = (row.used + n.max(1)).min(cols);
+        row.insert(col, n);
+        row.used = (row.used + n).min(cols);
     }
 
     pub fn delete_chars(&mut self, n: usize) {
         let col = self.cursor_col;
         let cols = self.cols;
+        let n = n.max(1).min(cols - col);
         let row = &mut self.screen[self.cursor_row];
-        for _ in 0..n.max(1).min(cols - col) {
-            row.cells.remove(col);
-            row.cells.push(' ');
-        }
-        row.clear_marks(col, cols);
-        row.used = row.used.saturating_sub(n.max(1)).max(col);
+        row.delete(col, n);
+        row.used = row.used.saturating_sub(n).max(col);
     }
 
     /// IL/DL operate inside the scroll region, below the cursor row.
@@ -663,8 +670,14 @@ impl Grid {
     }
 }
 
+#[path = "termgrid_glyph.rs"]
+mod glyph;
+
 #[path = "termgrid_lit.rs"]
 mod lit;
+
+#[path = "termgrid_ink.rs"]
+mod ink;
 
 #[path = "termgrid_panel.rs"]
 mod panel;

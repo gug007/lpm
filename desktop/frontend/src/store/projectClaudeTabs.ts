@@ -3,12 +3,14 @@ import { create } from "zustand";
 
 // Each mounted project's Claude tabs that lpm can move to another account, in
 // tab-strip order, with the one selected in its focused pane (null when that
-// isn't one of them) and the ones Claude is working in. Published for the
-// sidebar's account menus, which offer to move them along with a new pick.
+// isn't one of them), the ones Claude is working in and the ones where it waits
+// for an answer. Published for the sidebar's account menus, which offer to move
+// them along with a new pick.
 export interface ProjectClaudeTabs {
   ids: string[];
   selected: string | null;
   working: string[];
+  waiting: string[];
 }
 
 interface ProjectClaudeTabsState {

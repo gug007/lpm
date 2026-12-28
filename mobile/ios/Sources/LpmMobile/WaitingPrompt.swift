@@ -102,12 +102,22 @@ extension ComposerStore {
     }
 
     /// While the link is up but a check or the screen is still on its way, try
-    /// again shortly; the link coming back sends the screen again in any case.
-    private func sendWaiting() {
+    /// again shortly; the link coming back sends the screen again in any case. A question
+    /// that came up meanwhile is never answered by them: the Mac's queue holds them for it,
+    /// or they go back in the field.
+    func sendWaiting() {
         guard let model else { return }
+        let asked = model.holdsPrompts(terminal: termId, project: project)
+        if asked, waiting.contains(where: { !$0.expired && $0.kept }) { Task { await model.sendKeptPrompts() } }
         while let prompt = waiting.first(where: {
             !$0.expired && !model.leavesToOutbox($0, terminal: termId, project: project)
         }) {
+            guard !asked else {
+                waiting.removeAll { $0.id == prompt.id }
+                if prompt.kept { model.outbox.remove(prompt.id) }
+                keepForLater(prompt.text, todo: prompt.todo, draft: prompt.draft)
+                continue
+            }
             guard model.submit(termId, prompt.text, todo: prompt.todo) else {
                 if model.connection == .ready {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in self?.sendWaiting() }
@@ -124,7 +134,8 @@ extension ComposerStore {
     /// What a prompt that went out leaves behind: history and the slash menu's Most
     /// used. `label` is the tab's name as it shows now, and `draft` the saved draft it was
     /// opened from.
-    func noteSent(_ text: String, label: String, draft: String? = nil) {
+    func noteSent(_ sent: String, label: String, draft: String? = nil) {
+        let text = ConversationAgentsTray.typed(sent)
         if !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             model?.recordHistory(project: project, id: termId, label: label, text: text, draft: draft)
         }
@@ -168,6 +179,7 @@ private struct WaitingPromptRow: View {
     let onEdit: () -> Void
     let onRetry: () -> Void
 
+    private var text: String { ConversationAgentsTray.typed(prompt.text) }
     private var tint: Color { prompt.expired ? .red : .orange }
     private var status: String {
         if prompt.expired { return "Prompt wasn't sent" }
@@ -177,7 +189,7 @@ private struct WaitingPromptRow: View {
 
     var body: some View {
         VStack(alignment: .trailing, spacing: 4) {
-            Text(prompt.text)
+            Text(text)
                 .font(.body)
                 .lineLimit(3)
                 .foregroundStyle(.secondary)
@@ -189,7 +201,7 @@ private struct WaitingPromptRow: View {
                         .strokeBorder(tint.opacity(0.55), style: StrokeStyle(lineWidth: 1, dash: [4, 3]))
                 }
                 .frame(maxWidth: 320, alignment: .trailing)
-                .accessibilityLabel("Waiting prompt: \(prompt.text)")
+                .accessibilityLabel("Waiting prompt: \(text)")
             HStack(spacing: 4) {
                 Image(systemName: prompt.expired ? "exclamationmark.circle" : "clock")
                 Text(status)

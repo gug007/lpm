@@ -4,6 +4,7 @@ import android.content.Context
 import cx.lpm.mobile.core.data.outbox.KeptPromptsSender
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -19,6 +20,7 @@ class KeptPromptNotices @Inject constructor(
 ) {
     fun show(news: KeptPromptsSender.News) {
         val prompt = news.prompt
+        val text = ConversationAgentsTray.typed(prompt.text)
         val project = session.store<ProjectsStore>().state.value.projectLabel(prompt.project)
         val title = if (news.failure == null) R.string.prompt_sent else R.string.prompt_not_sent
         val tag = "prompt-${prompt.id}"
@@ -27,7 +29,7 @@ class KeptPromptNotices @Inject constructor(
                 news.serverId,
                 target = "terminal",
                 title = context.getString(title, project),
-                body = listOfNotNull(news.failure, prompt.text.take(PREVIEW)).joinToString("\n"),
+                body = listOfNotNull(news.failure, text.take(PREVIEW)).joinToString("\n"),
                 channel = PROMPTS_CHANNEL,
                 tag = tag,
                 quiet = false,

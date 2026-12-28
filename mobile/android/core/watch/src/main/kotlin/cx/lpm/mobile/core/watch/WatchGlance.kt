@@ -19,6 +19,16 @@ data class WatchGlance(
     /** The prompts and questions an agent or automation can't go on without. */
     val blocking: Int get() = items.count { it.kind.blocks }
 
+    /** Whether the phone lists [item] with another question by now. */
+    fun asksAnother(item: WatchItem): Boolean = item.asked != null &&
+        items.any { it.id == item.id && it.asked != null && it.asked != item.asked }
+
+    /** Whether [button] still answers what [item] asked. */
+    fun offers(item: WatchItem, button: WatchButton): Boolean = items.any { listed ->
+        listed.id == item.id && listed.asked == item.asked &&
+            listed.buttons.any { it.id == button.id }
+    }
+
     /** When the tile and complication stop trusting the list and mark it as old. */
     val staleAt: Long get() = updated + FRESH_FOR_MS
 

@@ -3,8 +3,8 @@ import { useMediaPreview } from "../../mediaPreview";
 
 // The video's own picture at second `at`, over its still. A seek waits for the
 // one before it, so a pointer moving fast skips what it has already passed.
-export function MediaVideoPeek({ path, at }: { path: string; at: number }) {
-  const preview = useMediaPreview(path, "video");
+export function MediaVideoPeek({ path, version, at }: { path: string; version?: number; at: number }) {
+  const preview = useMediaPreview(path, "video", false, version);
   const video = useRef<HTMLVideoElement>(null);
   const wanted = useRef(at);
   const [shown, setShown] = useState(false);

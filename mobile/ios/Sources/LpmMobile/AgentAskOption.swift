@@ -99,12 +99,18 @@ struct AgentAskOption: View {
         .buttonStyle(.plain)
         .opacity(dimmed ? 0.5 : 1)
         .accessibilityLabel(submits ? words.label : "Option \(option.key): \(words.label)")
-        .accessibilityValue([option.boxed ? (option.checked == true ? "Ticked" : "Not ticked") : "",
-                             words.recommended ? "Recommended" : "",
-                             inConversation && option.chosen ? "Your answer" : "",
-                             inConversation && option.selected ? "Highlighted" : ""]
-                                .filter { !$0.isEmpty }.joined(separator: ", "))
+        .accessibilityValue(spoken(recommended: words.recommended))
         .accessibilityHint(hint)
+    }
+
+    /// What VoiceOver says after its words: how it stands and what it means.
+    func spoken(recommended: Bool) -> String {
+        [option.boxed ? (option.checked == true ? "Ticked" : "Not ticked") : "",
+         meaning,
+         recommended ? "Recommended" : "",
+         inConversation && option.chosen ? "Your answer" : "",
+         inConversation && option.selected ? "Highlighted" : ""]
+            .filter { !$0.isEmpty }.joined(separator: ", ")
     }
 
     /// The number that picks an option: in the sidebar's amber, or in a conversation

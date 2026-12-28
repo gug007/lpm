@@ -30,7 +30,7 @@ struct ComposerResend: Equatable {
     var rewinding = false
 
     /// Files changed since, so it asks whether to restore them too.
-    var asks: Bool { plan.changed > 0 }
+    var asks: Bool { plan.count > 0 }
 }
 
 extension ComposerStore {

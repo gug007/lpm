@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
@@ -46,8 +47,12 @@ class ProjectRowActions(
     val retryQueued: (id: String) -> Unit = {},
     /** Asks for a waiting agent's dialog while its row is on screen. */
     val followDialog: suspend (Project, terminal: String, key: String) -> Unit = { _, _, _ -> },
-    /** Answers a waiting agent's dialog with one of its options. */
-    val pickDialog: (AgentDialogRead, AgentDialogOption) -> Unit = { _, _ -> },
+    /**
+     * Answers a waiting agent's dialog with one of its options; `adding`, a pick-many
+     * question's own choice, written and not added yet, goes with its Submit.
+     */
+    val pickDialog: (AgentDialogRead, AgentDialogOption, adding: AskWords?) -> Unit =
+        { _, _, _ -> },
     /** Answers a waiting agent's dialog with text written in one of its boxes. */
     val writeDialog: (
         AgentDialogRead,

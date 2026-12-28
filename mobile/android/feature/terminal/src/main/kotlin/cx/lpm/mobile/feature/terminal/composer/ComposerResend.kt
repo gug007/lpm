@@ -72,7 +72,11 @@ internal class ComposerResend(
             scope.launch {
                 val asked = undoTurns?.withLpmFiles(plan) ?: plan.copy(checkpoint = null)
                 checking = false
-                mutable.update { it.copy(asking = asked) }
+                if (asked.count > 0) {
+                    mutable.update { it.copy(asking = asked) }
+                } else {
+                    rewind(asked, code = false)
+                }
             }
         } else {
             rewind(plan, code = false)

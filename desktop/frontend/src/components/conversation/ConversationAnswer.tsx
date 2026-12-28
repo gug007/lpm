@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import { Ellipsis, GitFork, Quote } from "lucide-react";
 import { answerText } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
@@ -88,6 +88,7 @@ export function ConversationAnswer({
   const footer = useReplyFooter();
   const [filesOpen, setFilesOpen] = useKept(id && `files:${id}`);
   const files = reply && footer.shown.files ? meta?.files : undefined;
+  const filesId = useId();
   const { openMore, customize, panel, open: customizing } = useFooterPanel({
     row,
     footer,
@@ -130,7 +131,11 @@ export function ConversationAnswer({
     >
       <ConversationPinMark pin={pin} />
       <div ref={shown} data-answer className={`${TABLE_ROOM} ${lead ? "flex flex-col gap-2.5" : ""}`}>
-        {lead?.map((piece, i) => <ConversationMarkdown key={i} text={piece} answer />)}
+        {lead?.map((piece, i) => (
+          <div key={i} data-entry={leadIds?.[i]}>
+            <ConversationMarkdown text={piece} answer />
+          </div>
+        ))}
         <NextStepsContext.Provider value={latest ? nextSteps : null}>
           <ConversationMarkdown text={text} answer followUps={reply} />
         </NextStepsContext.Provider>
@@ -159,12 +164,13 @@ export function ConversationAnswer({
             meta={meta}
             shown={footer.shown}
             filesOpen={filesOpen}
+            filesId={filesId}
             onFiles={() => setFilesOpen(!filesOpen)}
           />
         )}
       </div>
       {files && filesOpen && (
-        <div className="mt-2">
+        <div id={filesId} className="mt-2">
           <ConversationChangedFiles id={`allFiles:${id}`} files={files} undo={meta?.undo} />
         </div>
       )}

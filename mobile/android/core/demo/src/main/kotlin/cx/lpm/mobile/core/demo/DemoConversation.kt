@@ -46,7 +46,12 @@ internal fun DemoServer.registerConversationHandlers() {
         val reply = mutableMapOf<String, Any?>("t" to "rewindAgent", "reqId" to (o["reqId"] ?: ""))
         val error = demoRewind(o)
         reply["ok"] = error == null
-        if (error != null) reply["error"] = error
+        if (error != null) {
+            reply["error"] = error
+        } else {
+            o.string("checkpoint")?.let { demoTakeBack(it, since = true) }
+                ?.let { reply["undo"] = it }
+        }
         pushAfter(1.2, reply)
     }
     register("conversationDetail") { o ->

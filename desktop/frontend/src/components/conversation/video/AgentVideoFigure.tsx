@@ -18,7 +18,8 @@ const NONE: ReplyMedia[] = [];
 export function AgentVideoFigure({ id, since, several }: { id: string; since: number; several: boolean }) {
   const { resolve } = useConversationScope();
   const video = useConversationState((state) => state.agentVideos?.get(id));
-  const [started, setStarted] = useState(false);
+  // The run it was played of: another making it again hasn't been.
+  const [playedRun, setPlayedRun] = useState<number>();
   const media = video?.media;
   const shown = useMemo(
     () => (media ? [{ ...media, path: resolve(media.path), poster: media.poster && resolve(media.poster) }] : NONE),
@@ -28,7 +29,7 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
   if (!video) return null;
   const [made] = shown;
   const still = video.still ? src(resolve(video.still)) : null;
-  const poster = made?.poster ? src(made.poster) : still;
+  const poster = made?.poster ? src(made.poster, made.version) : still;
   const caption = videoCaption(video, several);
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2 leading-normal">
@@ -37,11 +38,11 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
           <AgentVideoFailed video={video} still={still} />
         ) : !made ? (
           <VideoMakingFrame video={video} still={still} since={since} small={several} />
-        ) : started ? (
+        ) : playedRun === video.runAt ? (
           <MediaVideoPlayer
             media={made}
             poster={poster}
-            onOpen={(at) => open(0, at)}
+            onOpen={(at, back) => open(0, at, back)}
             onTime={(el) => keepPlaying(made.path, el)}
           />
         ) : (
@@ -49,7 +50,7 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
             name={video.title}
             media={made}
             poster={poster}
-            onPlay={() => setStarted(true)}
+            onPlay={() => setPlayedRun(video.runAt)}
           />
         )}
       </div>

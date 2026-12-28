@@ -33,7 +33,8 @@ struct ConversationAgentChat: View {
         let actions = ConversationRowActions(source: source, links: shown.links, onOpenPath: onOpenPath,
                                              onCompose: onCompose, onFork: nil, onForkCopy: nil, opened: $opened, shut: $shut,
                                              agent: "the agent", agentName: "Agent",
-                                             projectLabel: model.projectLabel(source.project), entries: list.items)
+                                             projectLabel: model.projectLabel(source.project), entries: list.items,
+                                             cut: { model.cutPrompt(source, $0) })
         VStack(spacing: 0) {
             bar
             Divider()
@@ -144,12 +145,17 @@ struct ConversationAgentChat: View {
             Label(agent.tool.note.isEmpty ? "Failed" : "Failed · \(agent.tool.note)", systemImage: "xmark")
                 .font(.subheadline)
                 .foregroundStyle(.red)
+        case .stopped:
+            Label(ConversationAgentsTray.step(agent), systemImage: "minus")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
         }
     }
 
     private var backLine: String {
-        let time = agent.tool.agentTime(since: agent.at, running: false).map { "Back after \($0)" } ?? "Back"
+        let time = agent.tool.agent?.tookText.map { "Back after \($0)" } ?? "Back"
         let steps = agent.tool.agent?.steps.map { conversationCount($0, "step", "steps") }
-        return [time, steps, "its report went to \(main)"].compactMap { $0 }.joined(separator: " · ")
+        let report = ConversationAgentsTray.hasReported(agent.tool) ? "its report went to \(main)" : nil
+        return [time, steps, report].compactMap { $0 }.joined(separator: " · ")
     }
 }

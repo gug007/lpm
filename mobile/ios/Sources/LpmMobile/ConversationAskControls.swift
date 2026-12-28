@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the terminal's keys do to a question form, as buttons: the previous and
+/// What the terminal's keys do to a question, as buttons: a form's previous and
 /// next question, the preview of the answer above or below, the note, and
 /// cancel — the desktop's ConversationAskKeys, for a phone without them.
 struct ConversationAskControls: View {
@@ -25,7 +25,9 @@ struct ConversationAskControls: View {
             if dialog.note != nil {
                 labeled("square.and.pencil", "Note", hint: "Write a note", action: onNote)
             }
-            labeled("xmark", "Cancel", hint: "Cancel the questions") { onAct(.cancel) }
+            labeled("xmark", "Cancel", hint: dialog.tabs == nil ? "Cancel the question" : "Cancel the questions") {
+                onAct(.cancel)
+            }
         }
         .font(.caption)
         .foregroundStyle(.secondary)
@@ -42,7 +44,8 @@ struct ConversationAskControls: View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.caption.weight(.semibold))
-                .frame(width: 32, height: 28)
+                .padding(4)
+                .frame(minWidth: 32, minHeight: 28)
                 .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .contentShape(Rectangle())
         }
@@ -57,7 +60,8 @@ struct ConversationAskControls: View {
                 .labelStyle(.titleAndIcon)
                 .font(.caption.weight(.medium))
                 .padding(.horizontal, 10)
-                .frame(height: 28)
+                .padding(.vertical, 4)
+                .frame(minHeight: 28)
                 .background(Color.primary.opacity(0.09), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 .contentShape(Rectangle())
         }

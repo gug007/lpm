@@ -75,6 +75,7 @@ fn a_video_started_before_the_mac_slept_is_still_made() {
         error: None,
         device: None,
         before: None,
+        unfinished: None,
     };
     store::add(kept.clone()).unwrap();
     let done = follow(kept, Some(agent), videos.path()).unwrap();

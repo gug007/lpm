@@ -40,7 +40,7 @@ beforeEach(() => {
   root = createRoot(document.body.appendChild(document.createElement("div")));
   onClose.mockClear();
   useSessionModelQuestion.setState({ asked: null });
-  const tabs = (...ids: string[]) => ({ ids, selected: null, working: [] });
+  const tabs = (...ids: string[]) => ({ ids, selected: null, working: [], waiting: [] });
   useProjectClaudeTabs.setState({ byProject: { api: tabs("t1"), shop: tabs("t2", "t3"), docs: tabs() } });
 });
 

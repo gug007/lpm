@@ -6,7 +6,7 @@
 //! for a prompt edited to take the place of one sent before.
 use super::agent_screen::{gone, input_on_screen, is_claude, on_screen, until, POLL};
 use super::RemoteHub;
-use crate::agent_checkpoint_restore as checkpoints;
+use crate::agent_checkpoint_restore::{self as checkpoints, Undone};
 use crate::agent_rewind::{self as screen, RESTORE_BOTH, RESTORE_CHAT};
 use crate::rt::AppHandle;
 use crate::status::{is_live, StatusStore, STATUS_WAITING};
@@ -26,7 +26,8 @@ const SHOWS: Duration = Duration::from_secs(4);
 /// The list is drawn a moment before it takes keys: one sent sooner goes to the
 /// input box under it.
 const TAKES_KEYS: Duration = Duration::from_millis(150);
-const MOVES: Duration = Duration::from_millis(1200);
+// A busy computer draws a key this late. Sent again too soon, it moves twice.
+const MOVES: Duration = Duration::from_millis(4000);
 const RESTORES: Duration = Duration::from_secs(20);
 /// Esc twice empties Claude's input box; Ctrl+C would too, but arms quitting.
 const SECOND_ESC: Duration = Duration::from_millis(100);
@@ -36,6 +37,9 @@ const STOP_AGAIN: Duration = Duration::from_secs(4);
 const STOPS: Duration = Duration::from_secs(15);
 /// Past this many rows up, the prompt isn't in the list.
 const MAX_ROWS: usize = 400;
+/// Every row, at the pace they're read. Longer, and the phone would stop waiting
+/// for a rewind that then goes ahead.
+const WALKS: Duration = Duration::from_secs(30);
 
 struct Request {
     project: String,
@@ -53,6 +57,9 @@ struct Request {
     checkpoint: String,
     /// The files the agent changed since, which lpm must hold to do that.
     paths: Vec<String>,
+    /// What the phone's question said of the files: every one goes back, or only
+    /// what this chat changed. An older phone doesn't say.
+    whole: Option<bool>,
 }
 
 pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>, v: &Value) {
@@ -81,6 +88,7 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
                     .collect()
             })
             .unwrap_or_default(),
+        whole: v.get("whole").and_then(Value::as_bool),
     };
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let (hub, app, out) = (hub.clone(), app.clone(), out.clone());
@@ -112,14 +120,32 @@ pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, out: &SyncSender<String>,
     });
 }
 
-/// Once Claude went back, every file goes back to before the prompt's turn.
+/// Once Claude went back, the files go back to before the prompt's turn: what this
+/// chat changed since, or every one.
 fn put_files_back(app: &AppHandle, r: &Request) -> Value {
-    match checkpoints::restore(app, &r.terminal, &r.checkpoint, true) {
+    files_back(r.whole, |whole| {
+        checkpoints::restore_since(app, &r.terminal, &r.checkpoint, whole, &r.paths)
+    })
+}
+
+/// A phone that doesn't say which way was told every file goes back, which it does
+/// when this chat's changes won't come off alone. It reads what went wrong only
+/// from a request that failed, though Claude did go back.
+fn files_back(asked: Option<bool>, back: impl Fn(bool) -> Result<Undone, String>) -> Value {
+    let done = match (asked, back(asked.unwrap_or(false))) {
+        (None, Err(e)) if e == checkpoints::CHANGED_SINCE => back(true),
+        (_, done) => done,
+    };
+    match done {
         Ok(done) => json!({ "ok": true, "undo": done.undo }),
-        Err(e) => json!({
-            "ok": false,
-            "error": format!("Claude went back, but lpm couldn't put the files back. {e}"),
-        }),
+        Err(e) => {
+            let error = format!("Claude went back, but lpm couldn't put the files back. {e}");
+            if asked.is_some() {
+                json!({ "ok": true, "filesError": error })
+            } else {
+                json!({ "ok": false, "error": error })
+            }
+        }
     }
 }
 
@@ -152,6 +178,14 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
     }
     super::answer::type_prompt(app, &r.terminal, "/rewind")?;
     let close = || {
+        // Esc would turn down a question that came up in the list's place.
+        let closes = |rows: &[String]| {
+            screen::shows_rewind(rows)
+                || (screen::shows_input(rows) && !super::dialog::asks_now(hub, &r.terminal))
+        };
+        if wait(Duration::from_millis(600), &closes).is_none() {
+            return;
+        }
         let _ = write(ESC);
         if wait(Duration::from_millis(600), &|rows| {
             !screen::shows_rewind(rows)
@@ -181,7 +215,14 @@ fn rewind(hub: &RemoteHub, app: &AppHandle, r: &Request) -> Result<(), String> {
         Ok(moved.and_then(|rows| screen::selected(&rows)))
     };
     let mut skip = r.skip;
+    let start = Instant::now();
     for n in 0..MAX_ROWS {
+        if start.elapsed() > WALKS {
+            close();
+            return Err(
+                "Claude is too slow right now to go back that far. Try again in a moment.".into(),
+            );
+        }
         let mut now = move_up()?;
         if now.is_none() && n == 0 {
             now = move_up()?;
@@ -284,3 +325,7 @@ fn stop_turn(app: &AppHandle, r: &Request) -> Result<(), String> {
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "rewind_tests.rs"]
+mod tests;

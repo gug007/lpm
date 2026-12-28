@@ -339,7 +339,7 @@ describe("SidebarUsage", () => {
       mocks.app.selected = "api";
       mocks.app.projects = [{ name: "api", isRemote: false, claudeAccount: "acc-home" }];
       mocks.terminalClaudeAccount.mockResolvedValue("acc-work");
-      useProjectClaudeTabs.setState({ byProject: { api: { ids: ["t1"], selected: "t1", working: [] } } });
+      useProjectClaudeTabs.setState({ byProject: { api: { ids: ["t1"], selected: "t1", working: [], waiting: [] } } });
       useTerminalTitles.setState({ focusedByProject: { api: "t1" }, onScreenByProject: { api: "t1" } });
       await render();
 

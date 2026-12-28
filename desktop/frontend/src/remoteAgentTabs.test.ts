@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { TerminalViewHandle } from "./components/TerminalView";
+import { makeTerminal } from "./paneTree";
+import { registerPendingClose, takePendingClose } from "./pendingClose";
 import {
   agentLaunchAction,
   agentOptionsForRemote,
@@ -183,8 +185,8 @@ describe("resumeRemoteSession", () => {
       detailView: "terminal",
       history: [
         {
-          label: "Claude",
-          sessionTitle: "My checkout fix",
+          label: "My checkout fix",
+          sessionTitle: "Agent title",
           sessionTitleSource: "manual",
           resumeCmd: `claude --resume ${SESSION} --permission-mode auto`,
           actionName: "claude",
@@ -196,10 +198,28 @@ describe("resumeRemoteSession", () => {
     resumeRemoteSession(asHandle(view), "named", { provider: "claude", sessionId: SESSION, title: "Agent title" });
     expect(view.resumeFromHistory).toHaveBeenCalledWith(
       expect.objectContaining({
+        label: "My checkout fix",
         sessionTitle: "My checkout fix",
         resumeCmd: `claude --resume ${SESSION} --permission-mode auto`,
         actionName: "claude",
       }),
+      true,
+    );
+  });
+
+  it("keeps the command and name of a tab Undo still holds", () => {
+    const tab = makeTerminal("t", "My checkout fix", {
+      sessionTitleSource: "manual",
+      resumeCmd: `claude --resume ${SESSION} --permission-mode auto`,
+      actionName: "claude",
+    });
+    const where = { paneId: "p", tabIdx: 0, projectName: "held", toastId: "x" };
+    registerPendingClose({ tab, ...where, finalized: false, undo: () => {} });
+    const view = fakeView();
+    resumeRemoteSession(asHandle(view), "held", { provider: "claude", sessionId: SESSION, title: "Agent title" });
+    takePendingClose("t");
+    expect(view.resumeFromHistory).toHaveBeenCalledWith(
+      expect.objectContaining({ label: "My checkout fix", resumeCmd: tab.resumeCmd, actionName: "claude" }),
       true,
     );
   });

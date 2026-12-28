@@ -20,11 +20,13 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationAgentRun
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.agentState
 import cx.lpm.mobile.core.model.firstSentence
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.feature.terminal.R
@@ -50,7 +52,8 @@ internal fun ConversationAgentRow(
     val run = agent.run
     val colors = LpmTheme.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
-    val tone = MarkTone.of(tool.state, running = ConversationAgentsTray.working(tool, live))
+    val toggle = rememberReaderToggle()
+    val tone = MarkTone.of(tool.agentState, running = ConversationAgentsTray.working(tool, live))
     val subject = tool.subject.ifEmpty { tool.verb }
     val kind = run.kind.takeIf { it.isNotEmpty() }?.replaceFirstChar { it.uppercase() }
     // The step it's on while it works, else how many it took.
@@ -142,7 +145,11 @@ internal fun ConversationAgentRow(
                 modifier = Modifier
                     .padding(start = 19.dp)
                     .clearAndSetSemantics {}
-                    .clickable(interactionSource = null, indication = null) { expanded = true },
+                    .then(toggle.place)
+                    .clickable(interactionSource = null, indication = null) {
+                        toggle(opens = true)
+                        expanded = true
+                    },
                 style = LpmTheme.typography.footnote,
                 color = colors.secondaryLabel,
                 maxLines = lines,

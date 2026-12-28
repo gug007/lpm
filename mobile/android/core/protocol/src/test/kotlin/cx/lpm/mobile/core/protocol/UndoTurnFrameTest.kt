@@ -23,6 +23,10 @@ class UndoTurnFrameTest {
             Wire.undoTurnPlan("cp-1", "r", listOf("a.ts", "b.ts"))
         )
         assertFrame(
+            """{"t":"undoTurnPlan","checkpoint":"cp-1","since":true,"reqId":"r"}""",
+            Wire.undoTurnPlan("cp-1", "r", since = true)
+        )
+        assertFrame(
             """{"t":"undoTurn","terminalId":"t-1","checkpoint":"cp-1","whole":false,"reqId":"r"}""",
             Wire.undoTurn("t-1", "cp-1", false, "r")
         )
@@ -36,7 +40,8 @@ class UndoTurnFrameTest {
     fun aRewindWithCodeNamesLpmsCheckpointAndItsFiles() {
         assertFrame(
             """{"t":"rewindAgent","project":"api","terminalId":"t-1","item":"e-1","prompt":"Fix",
-                "skip":0,"restore":"both","reqId":"r","checkpoint":"cp-1","paths":["a.ts"]}""",
+                "skip":0,"restore":"both","reqId":"r","checkpoint":"cp-1","paths":["a.ts"],
+                "whole":false}""",
             Wire.rewindAgent(
                 "api", "t-1", "e-1", "Fix", 0, true, "r",
                 checkpoint = "cp-1",
@@ -107,6 +112,12 @@ class UndoTurnFrameTest {
         assertEquals("u-2", rewound.undo)
         val plain = decode<Inbound.RewindAgent>("""{"t":"rewindAgent","ok":true,"reqId":"r"}""")
         assertNull(plain.undo)
+        assertNull(plain.filesError)
+        val stayed = decode<Inbound.RewindAgent>(
+            """{"t":"rewindAgent","ok":true,"reqId":"r","filesError":"The files stayed."}"""
+        )
+        assertNull(stayed.error)
+        assertEquals("The files stayed.", stayed.filesError)
     }
 
     @Test

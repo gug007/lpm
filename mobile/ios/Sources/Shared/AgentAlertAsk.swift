@@ -92,6 +92,11 @@ struct AgentAlertAsk: Equatable {
         info[Key.options] = options
     }
 
+    /// The question a notification carries.
+    static func id(in info: [AnyHashable: Any]) -> String? {
+        (info[Key.id] as? String).flatMap { $0.isEmpty ? nil : $0 }
+    }
+
     /// What a press on one of its buttons answers, as `answerJobQuestion` takes
     /// it: true or false, the picked option's label, or the words written. Nil
     /// for a press that answers nothing.

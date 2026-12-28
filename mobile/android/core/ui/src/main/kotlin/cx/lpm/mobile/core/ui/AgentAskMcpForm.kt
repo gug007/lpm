@@ -4,32 +4,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -40,7 +29,6 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -51,11 +39,11 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.McpForm
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.McpFormField
+import cx.lpm.mobile.core.model.isAnswerTooLong
 
 private val CardShape = RoundedCornerShape(14.dp)
 private val RowShape = RoundedCornerShape(10.dp)
 private val FieldShape = RoundedCornerShape(8.dp)
-private const val MAX_LENGTH = 1000
 
 /**
  * An MCP server's form in a conversation, filled in here as in the terminal: a field is
@@ -76,16 +64,22 @@ fun AgentAskMcpForm(
     val typography = LpmTheme.typography
     val current = form.current
     // The words in the current text field, as the terminal has them until written over.
-    var text by remember(current?.label, current?.value) {
-        mutableStateOf(current?.value.orEmpty())
+    var text by rememberSaveable(current?.label, current?.value) {
+        mutableStateOf(current?.written.orEmpty())
     }
     // The field picked here, whose text field takes the keyboard once it is current.
     var focusOn by remember { mutableStateOf<String?>(null) }
     val typed = current?.takeIf {
-        it.kind == McpFormField.Kind.Text && text != it.value
+        it.kind == McpFormField.Kind.Text && text != it.written
     }?.let { text }
+    // What it says under the field keeps the words from going, and Decline needs none of them.
+    val long = typed?.let(::isAnswerTooLong) == true
     val act = { action: McpFormAction ->
-        onAct(action, if (action is McpFormAction.Text) null else typed?.let(McpFormAction::Text))
+        when {
+            action is McpFormAction.Text -> if (!long) onAct(action, null)
+            long && action != McpFormAction.Decline -> Unit
+            else -> onAct(action, typed?.takeUnless { long }?.let(McpFormAction::Text))
+        }
     }
     val enabled = !ask.busy && !ask.acting
     Column(
@@ -97,8 +91,7 @@ fun AgentAskMcpForm(
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         header()
-        val folded = ask.read.dialog?.folded ?: 0
-        if (folded > 0) AgentAskFolded(folded)
+        ask.read.dialog?.let { AgentAskFolded(it) }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
                 form.message,
@@ -149,14 +142,16 @@ fun AgentAskMcpForm(
                 }
             ) {
                 when {
-                    field.kind == McpFormField.Kind.Text -> TextControls(
+                    field.kind == McpFormField.Kind.Text -> McpFormText(
                         text = text,
+                        long = long,
                         label = field.label,
                         enabled = enabled,
                         focus = focusOn == field.label,
                         onFocus = { focusOn = null },
                         onChange = { text = it },
-                        onSet = { typed?.let { act(McpFormAction.Text(it)) } }
+                        onSet = { typed?.let { act(McpFormAction.Text(it)) } },
+                        onClear = { act(McpFormAction.Text("")) }.takeIf { field.cut }
                     )
 
                     field.choices != null -> AgentAskMcpChoices(field, enabled, act)
@@ -307,69 +302,5 @@ private fun FieldRow(
         }
         if (field.current) controls()
         field.error?.let { Text(it, style = typography.caption1, color = colors.red) }
-    }
-}
-
-@Composable
-private fun TextControls(
-    text: String,
-    label: String,
-    enabled: Boolean,
-    focus: Boolean,
-    onFocus: () -> Unit,
-    onChange: (String) -> Unit,
-    onSet: () -> Unit
-) {
-    val colors = LpmTheme.colors
-    val style = LpmTheme.typography.subheadline.copy(color = colors.label)
-    val requester = remember { FocusRequester() }
-    val takeFocus by rememberUpdatedState(onFocus)
-    LaunchedEffect(focus) {
-        if (!focus) return@LaunchedEffect
-        takeFocus()
-        requester.requestFocus()
-    }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        BasicTextField(
-            value = text,
-            onValueChange = { onChange(it.replace('\n', ' ').replace('\r', ' ').take(MAX_LENGTH)) },
-            modifier = Modifier
-                .weight(1f)
-                .focusRequester(requester)
-                .semantics { contentDescription = label },
-            enabled = enabled,
-            textStyle = style,
-            singleLine = true,
-            cursorBrush = SolidColor(colors.tint),
-            keyboardOptions = KeyboardOptions(
-                autoCorrectEnabled = false,
-                imeAction = ImeAction.Done
-            ),
-            keyboardActions = KeyboardActions(onDone = { onSet() }),
-            decorationBox = { field ->
-                Box(
-                    modifier = Modifier
-                        .heightIn(min = 36.dp)
-                        .background(colors.label.copy(alpha = 0.05f), FieldShape)
-                        .border(1.dp, colors.orange.copy(alpha = 0.45f), FieldShape)
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    if (text.isEmpty()) {
-                        Text(
-                            stringResource(R.string.ui_mcp_form_placeholder),
-                            style = style,
-                            color = colors.placeholderText,
-                            maxLines = 1
-                        )
-                    }
-                    field()
-                }
-            }
-        )
-        McpFormButton(stringResource(R.string.ui_mcp_form_set), enabled, onClick = onSet)
     }
 }

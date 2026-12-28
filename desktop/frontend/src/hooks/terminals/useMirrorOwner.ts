@@ -1,8 +1,11 @@
 import { useRef, useEffect, type RefObject } from "react";
 import { useAppStore } from "../../store/app";
+import { closedSessions, subscribeClosedSessions } from "../../closedSessions";
 import { type PaneNode } from "../../paneTree";
+import { type PersistedHistoryEntry } from "../../terminals";
 import {
   IS_MIRROR_WINDOW,
+  broadcastMirrorClosed,
   broadcastMirrorTree,
   onMirrorTreeRequest,
   onMirrorAction,
@@ -27,6 +30,7 @@ export function useMirrorOwner({
 }: UseMirrorOwnerProps) {
   const mirrorActiveRef = useRef(false);
   const broadcastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const closedSentRef = useRef<PersistedHistoryEntry[] | null>(null);
 
   // Owner side of the mirror channel: answer a mirror window's request for the
   // current live tree, and lazily arm change-broadcasting (only once a mirror
@@ -35,9 +39,29 @@ export function useMirrorOwner({
     if (IS_MIRROR_WINDOW) return;
     return onMirrorTreeRequest(projectName, () => {
       mirrorActiveRef.current = true;
+      closedSentRef.current = closedSessions(projectName);
+      broadcastMirrorClosed(projectName, closedSentRef.current);
       broadcastMirrorTree(projectName, {
         tree: treeRef.current,
         focusedPaneId: focusedRef.current,
+      });
+    });
+  }, [projectName]);
+
+  // The chats its closed tabs left change with no tree change when Undo runs out.
+  // That lets go of the held tabs and then files them, so both are sent as one.
+  useEffect(() => {
+    if (IS_MIRROR_WINDOW) return;
+    let queued = false;
+    return subscribeClosedSessions(() => {
+      if (queued || !mirrorActiveRef.current) return;
+      queued = true;
+      queueMicrotask(() => {
+        queued = false;
+        const closed = closedSessions(projectName);
+        if (closed === closedSentRef.current) return;
+        closedSentRef.current = closed;
+        broadcastMirrorClosed(projectName, closed);
       });
     });
   }, [projectName]);

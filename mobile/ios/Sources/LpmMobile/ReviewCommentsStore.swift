@@ -71,7 +71,15 @@ final class ReviewCommentsStore {
         return ReviewComment.prompt(list)
     }
 
-    /// The terminal's screen took the message: what went in it goes, and a comment
+    /// The agent in `terminal` was sent `text`: the comments go once it is their message.
+    func went(_ text: String, in terminal: String) {
+        guard let sent = sending[terminal],
+              text.trimmingCharacters(in: .whitespacesAndNewlines) == ReviewComment.prompt(sent.comments)
+                .trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        delivered(terminal)
+    }
+
+    /// The terminal's agent has the message: what went in it goes, and a comment
     /// changed since stays.
     func delivered(_ terminal: String) {
         guard let sent = sending.removeValue(forKey: terminal) else { return }

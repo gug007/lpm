@@ -21,6 +21,12 @@ final class CutPartTests: XCTestCase {
         XCTAssertNil(part("a").missing)
     }
 
+    func testCopyCommandTakesWhatTheStepRan() {
+        let ran = ConversationPart(label: "Command", style: .code, text: "cd app && npm test")
+        XCTAssertEqual([ran, part("ok")].command, ran)
+        XCTAssertNil([part("ok")].command)
+    }
+
     func testAsksForTheWholeOnlyWhenAskedTo() throws {
         func frame(_ whole: Bool) throws -> [String: Any] {
             let text = Wire.conversationDetail(id: "t", project: "api", item: "e", whole: whole, reqId: "r")

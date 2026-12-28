@@ -8,9 +8,12 @@ vi.mock("../../platform", async (original) => ({
   isMac: true,
 }));
 vi.mock("../ui/blockingDialog", () => ({ blockingDialogOpen: () => false }));
-const found = vi.hoisted(() => ({ ranges: [] as Range[] }));
+const found = vi.hoisted(() => ({ list: [] as Range[] }));
 vi.mock("../../conversation/findHighlights", () => ({ setFindHighlights: () => {} }));
-vi.mock("../../conversation/findMatches", () => ({ matchRanges: () => found.ranges, findNeedle: (query: string) => query }));
+vi.mock("../../conversation/findMatches", () => ({
+  findMatches: () => ({ count: found.list.length, range: (at: number) => found.list[at], ranges: () => found.list }),
+  findNeedle: (query: string) => query,
+}));
 
 import type { ConversationRowsPlace } from "./ConversationRows";
 import { useChatFind } from "./useChatFind";
@@ -81,7 +84,7 @@ function Found({ place }: { place: RefObject<ConversationRowsPlace | null> }) {
 
 it("tells the list where a match far up took the reader, so it doesn't go back", () => {
   const at = (top: number, height: number) => ({ top, bottom: top + height, height }) as DOMRect;
-  found.ranges = [{ getBoundingClientRect: () => at(-5000, 20) } as Range];
+  found.list = [{ getBoundingClientRect: () => at(-5000, 20) } as Range];
   const toOffset = vi.fn();
   const place = { current: { toOffset, hold: noop, letGo: noop } as unknown as ConversationRowsPlace };
   const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(at(0, 600));
@@ -92,5 +95,5 @@ it("tells the list where a match far up took the reader, so it doesn't go back",
   expect(toOffset).toHaveBeenCalledWith(700);
   rect.mockRestore();
   scrollBy.mockRestore();
-  found.ranges = [];
+  found.list = [];
 });

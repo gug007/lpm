@@ -59,6 +59,17 @@ class DemoUndoTurnTest {
         val pushed = frames.single("conversation").dictList("items").single()
         assertEquals(prompt.string("id"), pushed.string("id"))
         assertFalse("checkpoint" in pushed)
+        assertEquals(edited.toSet(), (pushed["undoneFiles"] as List<*>).toSet())
+        val refused = demo.exchange(
+            0.4,
+            "undoTurnPlan",
+            "checkpoint" to checkpoint,
+            "reqId" to "r5"
+        ).single("undoTurnPlan")
+        assertEquals(
+            "This turn's files are already back to how they were before it.",
+            refused.string("error")
+        )
         assertEquals(before - edited.toSet(), demo.changedPaths())
         assertEquals(
             emptyList<Dict>(),
@@ -73,10 +84,9 @@ class DemoUndoTurnTest {
             "undo" to "demo-undo-1"
         )
         assertEquals(true, back.single("undoTurnRedo").bool("ok"))
-        assertEquals(
-            checkpoint,
-            back.single("conversation").dictList("items").single().string("checkpoint")
-        )
+        val restored = back.single("conversation").dictList("items").single()
+        assertEquals(checkpoint, restored.string("checkpoint"))
+        assertFalse("undoneFiles" in restored)
         assertEquals(before.toSet(), demo.changedPaths().toSet())
 
         val again = demo.exchange(

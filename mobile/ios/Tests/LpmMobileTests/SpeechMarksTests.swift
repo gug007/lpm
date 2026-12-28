@@ -67,6 +67,17 @@ final class SpeechMarksTests: XCTestCase {
         XCTAssertEqual(background(words + 10), MarkdownProse.spokenSentence)
     }
 
+    func testReadsARangeWrittenWithATildeAsOne() {
+        XCTAssertEqual(SpeechText.segments("It takes 5~10 min and 20~30 MB.").map(\.text), ["It takes 5–10 min and 20–30 MB."])
+    }
+
+    func testReadsAWrappedListItemWithoutStoppingAtItsLines() {
+        let text = "- Cover the parser\n  and the empty case.\n\n  Then ship it."
+        let segments = SpeechText.segments(text)
+        XCTAssertEqual(segments.map(\.text), ["Cover the parser and the empty case.", "Then ship it."])
+        XCTAssertEqual(segments.map(\.blockID), [0, 0])
+    }
+
     func testATapReadsOnFromTheSentenceItLandsIn() {
         let text = "First one here. Second one there.\n\n- An item"
         let marks = SpeechMarks(text, segments: SpeechText.segments(text))

@@ -1,11 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { answerKeys, parseAgentDialog, sameDialog } from "./agentDialog";
+import { formWrites } from "./agentDialogForm";
 import { inputWrites } from "./agentDialogInput";
 
 const COLS = 80;
 const RULE = "─".repeat(80);
 const UP = "\x1b[A";
 const DOWN = "\x1b[B";
+const PASTE = (text: string) => `\x1b[200~${text}\x1b[201~`;
 
 const CITY = (third: string, marked: 1 | 3 = 1) => [
   RULE,
@@ -134,6 +136,31 @@ describe("a preview's Chat about this", () => {
   });
 });
 
+describe("answering from a pick-many question's Submit", () => {
+  const onSubmit = () => {
+    const dialog = parseAgentDialog(EXTRAS, COLS)!;
+    const options = dialog.options.map((option) => ({ ...option, selected: false }));
+    return { ...dialog, options, submit: { ...dialog.submit!, selected: true } };
+  };
+
+  it("goes to the choice with the arrows, as a number does nothing there", () => {
+    const dialog = onSubmit();
+    expect(answerKeys(dialog, dialog.options[0])).toBe(`${UP}${UP}${UP}\r`);
+    expect(answerKeys(dialog, dialog.options[1])).toBe(`${UP}${UP}\r`);
+    expect(answerKeys(dialog, dialog.options[2])).toBe(UP);
+    expect(answerKeys(dialog, dialog.submit)).toBe("\r");
+  });
+
+  it("goes up past the box for one's own words before going to another question", () => {
+    const tabs = ["Extras", "Size", "Submit"].map((label, i) => ({ label, done: false, current: i === 0 }));
+    const dialog = { ...onSubmit(), tabs };
+    expect(formWrites(dialog, { kind: "tab", to: 1 })).toEqual([`${UP}${UP}`, "\x1b[C"]);
+    expect(formWrites(dialog, { kind: "step", by: 1 })).toEqual([`${UP}${UP}`, "\t"]);
+    const listed = { ...dialog, options: dialog.options.filter((option) => !option.input) };
+    expect(formWrites(listed, { kind: "tab", to: 1 })).toEqual([UP, "\x1b[C"]);
+  });
+});
+
 describe("answering from a text box", () => {
   it("moves off it with the arrows, where a number would be typed", () => {
     const dialog = parseAgentDialog(CITY("Lisb", 3), COLS)!;
@@ -156,12 +183,19 @@ describe("answering from a text box", () => {
     expect(inputWrites(dialog, dialog.options[2], " Lisbon,\r\n\n then  Porto\x1b ")).toEqual([
       `${DOWN}${DOWN}`,
       "\x15",
-      "\x1b[200~Lisbon,\rthen Porto\x1b[201~",
+      PASTE("Lisbon,\rthen Porto"),
       "\r",
     ]);
     const there = parseAgentDialog(CITY("Type something.", 3), COLS)!;
-    expect(inputWrites(there, there.options[2], " Lisbon\n")).toEqual(["\x15", "Lisbon", "\r"]);
-    expect(inputWrites(there, there.options[2], "C:\\work\\")).toEqual(["\x15", "C:\\work\\ ", "\r"]);
+    expect(inputWrites(there, there.options[2], " Lisbon\n")).toEqual(["\x15", PASTE("Lisbon"), "\r"]);
+    expect(inputWrites(there, there.options[2], "C:\\work\\")).toEqual(["\x15", PASTE("C:\\work\\ "), "\r"]);
+  });
+
+  it("types a picture's path, which goes as the picture when it's pasted", () => {
+    const dialog = parseAgentDialog(CITY("Type something.", 3), COLS)!;
+    expect(inputWrites(dialog, dialog.options[2], "/tmp/drop one.png")).toEqual(["\x15", "/tmp/drop one.png", "\r"]);
+    expect(inputWrites(dialog, dialog.options[2], " '/tmp/drop one.png' ")).toEqual(["\x15", "'/tmp/drop one.png'", "\r"]);
+    expect(inputWrites(dialog, dialog.options[2], "like /tmp/drop.png")).toEqual(["\x15", PASTE("like /tmp/drop.png"), "\r"]);
   });
 
   it("empties a box of many rows a few keys at a time, as a longer run would be pasted", () => {
@@ -173,9 +207,9 @@ describe("answering from a text box", () => {
 
   it("ticks a pick-many box without Enter, and approves a plan with Shift+Tab", () => {
     const many = parseAgentDialog(EXTRAS, COLS)!;
-    expect(inputWrites(many, many.options[2], "Bow tie and card")).toEqual(["\x15".repeat(3), "Bow tie and card"]);
+    expect(inputWrites(many, many.options[2], "Bow tie and card")).toEqual(["\x15".repeat(3), PASTE("Bow tie and card")]);
     const plan = parseAgentDialog(PLAN("Tell Claude what to change"), COLS)!;
-    expect(inputWrites(plan, plan.options[2], "Say hi", true)).toEqual(["\x15", "Say hi", "\x1b[Z"]);
-    expect(inputWrites(plan, plan.options[2], "Say hi")).toEqual(["\x15", "Say hi", "\r"]);
+    expect(inputWrites(plan, plan.options[2], "Say hi", true)).toEqual(["\x15", PASTE("Say hi"), "\x1b[Z"]);
+    expect(inputWrites(plan, plan.options[2], "Say hi")).toEqual(["\x15", PASTE("Say hi"), "\r"]);
   });
 });

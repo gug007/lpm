@@ -28,7 +28,7 @@ export function findMarks(scroller: HTMLElement, ranges: Range[], at: number): F
 // Measured once the matches are drawn, and again when what's shown gets taller
 // or shorter; nothing is measured as the reader scrolls.
 export function useFindMarks(scroller: RefObject<HTMLElement | null>, find: ConversationFind): FindMarks | null {
-  const { matches, query, searching, count, current } = find;
+  const { matches, marked, query, searching, count, current } = find;
   const [marks, setMarks] = useState<FindMarks | null>(null);
   useEffect(() => {
     const el = scroller.current;
@@ -36,7 +36,7 @@ export function useFindMarks(scroller: RefObject<HTMLElement | null>, find: Conv
     let frame = 0;
     const measure = () => {
       cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(() => setMarks(findMarks(el, matches.current, current)));
+      frame = requestAnimationFrame(() => setMarks(findMarks(el, matches.current, current - marked.current)));
     };
     measure();
     const resized = new ResizeObserver(measure);
@@ -46,6 +46,6 @@ export function useFindMarks(scroller: RefObject<HTMLElement | null>, find: Conv
       cancelAnimationFrame(frame);
       resized.disconnect();
     };
-  }, [scroller, matches, query, searching, count, current]);
+  }, [scroller, matches, marked, query, searching, count, current]);
   return searching && count > 0 ? marks : null;
 }

@@ -47,7 +47,7 @@ enum ConversationAsk {
     static func stepAsked(_ steps: [ConversationItem], _ dialog: AgentDialog) -> ConversationItem? {
         guard !dialog.notice, !dialog.details.contains(where: isFromHelper) else { return nil }
         let aboutFile = dialog.question.range(of: aboutFilePattern, options: [.regularExpression, .caseInsensitive]) != nil
-        let said = squeeze(aboutFile ? dialog.question : ([dialog.question] + dialog.details + dialog.more).joined())
+        let said = AskWords.packed(aboutFile ? dialog.question : ([dialog.question] + dialog.details + dialog.more).joined())
         let asking = steps.filter { $0.tool?.verb != questionVerb }
         var named: ConversationItem?
         var most = 0
@@ -71,7 +71,7 @@ enum ConversationAsk {
 
     /// How much of `name` is in `said`: 0 when it isn't there.
     private static func namedIn(_ said: String, _ name: String) -> Int {
-        let key = squeeze(name)
+        let key = AskWords.packed(name)
         if key.count <= 2 { return 0 }
         if said.contains(key) { return key.count }
         if key.count <= namedChars { return 0 }
@@ -80,8 +80,6 @@ enum ConversationAsk {
 
     /// How much of a long command the screen is sure to show, from its start or its end.
     private static let namedChars = 60
-
-    private static func squeeze(_ text: String) -> String { text.filter { !$0.isWhitespace } }
 
     /// "Claude wants to edit deploy.yml", or nil when the step doesn't say what it
     /// wants approved.

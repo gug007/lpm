@@ -70,14 +70,21 @@ final class PhoneLink {
     }
 
     /// Press `button` on `item`. A press that didn't go through leaves the item
-    /// to press again only while the iPhone still lists it with that button.
+    /// to press again only while the iPhone still lists it with that button and question.
     func answer(_ item: WatchItem, _ button: WatchButton, text: String?) async -> AnswerOutcome {
         if item.demo != true, let locked = await WristCheck.confirm() { return .retry(locked) }
-        let reply = await send(.answer(item: item.id, action: button.id, text: text))
+        let reply = await send(.answer(item: item.id, action: button.id, text: text, asked: item.asked))
         keep(reply)
         guard let error = reply.error else { return .sent }
-        let offered = items.contains { $0.id == item.id && $0.buttons.contains { $0.id == button.id } }
+        let offered = items.contains {
+            $0.id == item.id && $0.asked == item.asked && $0.buttons.contains { $0.id == button.id }
+        }
         return offered ? .retry(error) : .notSent(error)
+    }
+
+    /// Whether the iPhone lists `item` with another question by now.
+    func asksAnother(_ item: WatchItem) -> Bool {
+        items.contains { $0.id == item.id && $0.asked != item.asked }
     }
 
     func plan(_ text: String) async -> WatchReply {

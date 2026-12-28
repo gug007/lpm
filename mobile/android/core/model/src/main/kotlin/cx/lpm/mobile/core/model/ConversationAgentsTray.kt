@@ -8,7 +8,7 @@ data class TrayAgent(
     val at: Long?,
     val state: State
 ) {
-    enum class State { Working, Back, Failed }
+    enum class State { Working, Back, Failed, Stopped }
 
     val name: String get() = tool.subject.ifEmpty { tool.verb }
 }
@@ -28,7 +28,7 @@ data class OpenAgent(val id: String, val name: String, val working: Boolean) {
 /** Which agents the list over the composer shows, and how (iOS `ConversationAgentsTray`). */
 object ConversationAgentsTray {
     /** What a call sent to the background says until it's back. */
-    private const val AWAY = "in the background"
+    internal const val AWAY = "in the background"
 
     /** The most agent lines shown before the ones back fold into "Show N more". */
     const val LINES = 5
@@ -49,13 +49,25 @@ object ConversationAgentsTray {
 
     fun agent(item: ConversationItem, live: Boolean): TrayAgent? {
         val tool = item.tool?.takeIf { it.agent != null } ?: return null
-        val state = when {
-            isOut(tool, live) -> TrayAgent.State.Working
-            tool.state == ConversationTool.State.Failed -> TrayAgent.State.Failed
-            else -> TrayAgent.State.Back
-        }
-        return TrayAgent(item.id, tool, item.at, state)
+        return TrayAgent(item.id, tool, item.at, state(tool, live))
     }
+
+    private fun state(tool: ConversationTool, live: Boolean): TrayAgent.State = when {
+        isOut(tool, live) -> TrayAgent.State.Working
+
+        tool.state == ConversationTool.State.Failed -> TrayAgent.State.Failed
+
+        // Over by its own transcript, though its call hasn't come back yet.
+        tool.state == ConversationTool.State.Running && live -> TrayAgent.State.Back
+
+        tool.agentState == ConversationTool.State.Running -> TrayAgent.State.Stopped
+
+        else -> TrayAgent.State.Back
+    }
+
+    /** The agent that sent it off has its report. */
+    fun hasReported(tool: ConversationTool): Boolean =
+        tool.state == ConversationTool.State.Done && tool.note != AWAY
 
     /** The agent call [id] among [items], out or not. */
     fun find(items: List<ConversationItem>, id: String, live: Boolean): TrayAgent? =
@@ -102,8 +114,17 @@ object ConversationAgentsTray {
         return most
     }
 
-    /** What main, Claude itself, is at while its agents are out: its own step, else "Waiting on 3 agents". */
-    fun mainStep(agents: List<TrayAgent>, busy: Boolean, activity: String?): String {
+    /**
+     * What main, Claude itself, is at while its agents are out: [asking] for an answer, its
+     * own or an agent's, else its own step, else "Waiting on 3 agents".
+     */
+    fun mainStep(
+        agents: List<TrayAgent>,
+        busy: Boolean,
+        activity: String?,
+        asking: Boolean = false
+    ): String {
+        if (asking) return "Waiting for your answer"
         if (busy) return activity ?: "Working"
         val n = agents.count { it.state == TrayAgent.State.Working }
         if (n == 0) return "All agents are back"
@@ -112,8 +133,28 @@ object ConversationAgentsTray {
 
     /**
      * A message for an agent at work, as Claude gets it to pass on: Claude Code has no way
-     * in for one typed at the prompt unless the agent was named.
+     * in for one typed at the prompt unless the agent was named. One passed on before, back
+     * to be sent again, is asked for once.
      */
     fun forwarded(name: String, text: String): String =
-        "Pass this message on to the \"$name\" agent with SendMessage, word for word:\n\n$text"
+        "Pass this message on to the \"$name\" agent with SendMessage, word for word:\n\n" +
+            typed(text)
+
+    private val FORWARDED = Regex(
+        "^Pass this message on to the \".*\" agent with SendMessage, word for word:\n\n"
+    )
+
+    /** The message as it was written, without what asks Claude to pass it on. */
+    fun typed(text: String): String = text.replaceFirst(FORWARDED, "")
 }
+
+/**
+ * An agent's call as its card draws it: one in the background that went quiet was left
+ * running, though the call that sent it off came back at once.
+ */
+val ConversationTool.agentState: ConversationTool.State
+    get() = if (note == ConversationAgentsTray.AWAY && agent?.quiet == true) {
+        ConversationTool.State.Running
+    } else {
+        state
+    }

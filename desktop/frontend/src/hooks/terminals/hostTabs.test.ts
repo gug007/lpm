@@ -1,7 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { forkNumbers } from "../../forkNumbers";
 import { followHostTabs, withHostTabs, withReplacedHostTabs, withoutHostTabs } from "./hostTabs";
-import { type PaneLeaf, type PaneNode, makePaneLeaf, makeTerminal } from "../../paneTree";
+import { followsAgentTitle, type PaneLeaf, type PaneNode, makePaneLeaf, makeTerminal } from "../../paneTree";
 import { hostTerminalsOf } from "../../peer/hostTerminals";
 import { remoteTabOf } from "../../remoteTabs";
 
@@ -139,7 +139,8 @@ describe("followHostTabs", () => {
       ["server", true, "🚀"],
       ["Terminal 2", false, undefined],
     ]);
-    expect(pane.tabs[0].sessionTitleSource).toBe("manual");
+    expect(pane.tabs[0].sessionTitleSource).toBe("host");
+    expect(followsAgentTitle(pane.tabs[0])).toBe(false);
   });
 
   it("numbers the host's forks as the host does", () => {

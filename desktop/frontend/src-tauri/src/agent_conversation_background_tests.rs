@@ -151,11 +151,53 @@ fn a_report_sent_as_a_message_stands_in_for_the_word_that_it_was() {
     assert_eq!(unknown.agent.unwrap().report, "");
 
     let whole = handed["origin"]["handbackReportText"].as_str();
-    assert_eq!(report_in(&handed, "a1"), whole);
-    assert_eq!(report_in(&queued, "a1"), whole);
+    assert_eq!(report_in(&handed, "a1").as_deref(), whole);
+    assert_eq!(report_in(&queued, "a1").as_deref(), whole);
     assert_eq!(report_in(&handed, "a2"), None);
     let told = |text: &str| json!({"type": "user", "message": {"content": text}});
     assert_eq!(report_in(&told(&ended), "a1"), None);
     let result = notified("t1", "completed", "", "<result>All of it.</result>\n");
-    assert_eq!(report_in(&told(&result), "a1"), Some("All of it."));
+    assert_eq!(
+        report_in(&told(&result), "a1").as_deref(),
+        Some("All of it.")
+    );
+}
+
+#[test]
+fn a_report_and_its_notice_read_as_they_were_written() {
+    let text = notified(
+        "t1",
+        "completed",
+        "Agent \"Check the &lt;Button&gt; tag\" finished",
+        "<result>Use `&lt;Button&gt;` when `a &lt; b &amp;&amp; c`. Write &amp;lt; for a \"&lt;\".</result>\n",
+    );
+    let report = "Use `<Button>` when `a < b && c`. Write &lt; for a \"<\".";
+    let mut call = sent_off(
+        "Agent",
+        json!({"description": "Check"}),
+        json!({"isAsync": true}),
+    );
+    came_back(&mut call, &text, &HandedBack::default());
+    assert_eq!(call.agent.unwrap().report, report);
+    let told = json!({"type": "user", "message": {"content": text}});
+    assert_eq!(report_in(&told, "a1").as_deref(), Some(report));
+    assert_eq!(
+        summary(&text).as_deref(),
+        Some("Agent \"Check the <Button> tag\" finished")
+    );
+    // An older Claude Code writes them as they are.
+    for report in [
+        "<Button> takes &lt; as text.",
+        "In `a && b`, write &amp; for each.",
+        "Replaced: < -> &lt;",
+    ] {
+        let older = notified(
+            "t1",
+            "completed",
+            "",
+            &format!("<result>{report}</result>\n"),
+        );
+        let told = json!({"type": "user", "message": {"content": older}});
+        assert_eq!(report_in(&told, "a1").as_deref(), Some(report));
+    }
 }

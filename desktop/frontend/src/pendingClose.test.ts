@@ -1,10 +1,11 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   isPendingClose,
   pendingClosesForProject,
   pendingPaneClosesForProject,
   registerPendingClose,
   registerPendingPaneClose,
+  subscribePendingCloses,
   takePendingClose,
   takePendingPaneClose,
   type PendingClose,
@@ -23,6 +24,7 @@ function entry(id: string, project = "proj"): PendingClose {
     projectName: project,
     toastId: `close-tab-${id}`,
     finalized: false,
+    undo: () => {},
   };
 }
 
@@ -71,11 +73,27 @@ describe("pendingClose registry", () => {
   });
 });
 
+describe("subscribePendingCloses", () => {
+  it("hears a close being held and let go, once each", () => {
+    const heard = vi.fn();
+    const off = subscribePendingCloses(heard);
+    registerPendingClose(entry("t1"));
+    expect(heard).toHaveBeenCalledTimes(1);
+    takePendingClose("t1");
+    takePendingClose("t1");
+    expect(heard).toHaveBeenCalledTimes(2);
+    off();
+    registerPendingClose(entry("t1"));
+    expect(heard).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("pending pane close", () => {
   const pane = makePaneLeaf("pane-7", [tab("a"), tab("b")], 1);
+  const undo = () => {};
 
   function registerPane() {
-    registerPendingPaneClose({ pane, spot: null, projectName: "proj", toastId: "close-pane-pane-7" });
+    registerPendingPaneClose({ pane, spot: null, projectName: "proj", toastId: "close-pane-pane-7", undo });
   }
 
   it("holds every tab of the pane under the pane's toast", () => {
@@ -86,6 +104,11 @@ describe("pending pane close", () => {
       ["a", 0, "close-pane-pane-7"],
       ["b", 1, "close-pane-pane-7"],
     ]);
+  });
+
+  it("gives each of its tabs the pane's Undo", () => {
+    registerPane();
+    expect(pendingClosesForProject("proj").map((e) => e.undo)).toEqual([undo, undo]);
   });
 
   it("take claims the pane and releases its tabs, once", () => {

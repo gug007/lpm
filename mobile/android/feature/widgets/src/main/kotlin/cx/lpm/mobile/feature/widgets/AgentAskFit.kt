@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.widgets
 
 import android.content.Context
 import cx.lpm.mobile.core.designsystem.widget.WidgetText
+import cx.lpm.mobile.core.model.AgentAskDetails
 import cx.lpm.mobile.core.model.AgentWidgetAsk
 import kotlin.math.ceil
 import kotlin.math.max
@@ -33,7 +34,9 @@ internal data class AgentAskFit(
         private const val CHAT_LINE_DP = 20f
         private const val CARD_TOP_DP = 4f
 
-        fun detailLines(compact: Boolean): Int = if (compact) 2 else 4
+        /** How many lines of what it's about show, beside those that always do. */
+        fun aboutLines(compact: Boolean, details: AgentAskDetails): Int =
+            max(1, (if (compact) 2 else 4) - details.kept.size)
 
         /** [heightDp] and [widthDp] are what's under the header. */
         fun of(
@@ -49,9 +52,17 @@ internal data class AgentAskFit(
             val always = ask.options.any { it.action == AgentWidgetAsk.Action.Always }
             fun card(compact: Boolean, options: Int): Float {
                 val question = lines(context, ask.question, 14f, text, 2) * QUESTION_LINE_DP * scale
-                val details =
-                    lines(context, ask.details, 12f, text, detailLines(compact)) *
-                        DETAIL_LINE_DP * scale
+                val about = AgentAskDetails.of(ask.details.lines())
+                val kept = lines(context, about.kept.joinToString("\n"), 12f, text, Int.MAX_VALUE)
+                val details = DETAIL_LINE_DP * scale * (
+                    kept + lines(
+                        context,
+                        about.about.joinToString("\n"),
+                        12f,
+                        text,
+                        aboutLines(compact, about)
+                    )
+                    )
                 val answers = when {
                     ask.options.isEmpty() -> 0f
 

@@ -63,11 +63,12 @@ struct WebTerminalView: UIViewRepresentable {
     /// The screen shows the terminal as a chat over this view.
     var chat = false
 
-    func makeCoordinator() -> Coordinator { Coordinator(model: model, termId: term.id) }
+    func makeCoordinator() -> Coordinator { Coordinator(model: model, termId: term.id, project: term.project) }
 
     func makeUIView(context: Context) -> WKWebView {
         let controller = WKUserContentController()
         controller.add(context.coordinator, name: "input")
+        controller.add(context.coordinator, name: "enter")
         controller.add(context.coordinator, name: "resize")
         controller.add(context.coordinator, name: "ready")
         controller.add(context.coordinator, name: "submitted")
@@ -128,6 +129,7 @@ struct WebTerminalView: UIViewRepresentable {
             submit: { [coordinator] text in coordinator.submit(text) },
             capture: { [coordinator] lines, done in coordinator.capture(lines, done) },
             submitting: { [coordinator] in coordinator.submitting },
+            resume: { [coordinator] in coordinator.sendUnsent() },
             size: { [coordinator] cols, rows in coordinator.sized(cols: cols, rows: rows) }
         ), chat: chat)
         return web
@@ -150,16 +152,16 @@ struct WebTerminalView: UIViewRepresentable {
 
     static func dismantleUIView(_ web: WKWebView, coordinator: Coordinator) {
         coordinator.keeper.save()
-        let c = web.configuration.userContentController
-        ["input", "resize", "ready", "submitted", "openPath", "openURL", "extent", "find", "selection"].forEach {
-            c.removeScriptMessageHandler(forName: $0)
+        TerminalSendOff.close(web, coordinator) {
+            web.configuration.userContentController.removeAllScriptMessageHandlers()
+            coordinator.model?.closeTerminalScreen(coordinator.termId, key: coordinator)
         }
-        coordinator.model?.closeTerminalScreen(coordinator.termId, key: coordinator)
     }
 
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         weak var model: AppModel?
         let termId: String
+        let project: String
         weak var web: WKWebView?
         weak var find: TerminalFind?
         var hiddenInsets = EdgeInsets()
@@ -178,8 +180,11 @@ struct WebTerminalView: UIViewRepresentable {
         private var drawn = false
         private var unsent: [String] = []
         /// The messages the page, or this view before it, still has to deliver.
-        private var delivering: [String] = []
+        private var delivering: [String] = [] {
+            didSet { if delivering.isEmpty { delivered() } }
+        }
         var submitting: Bool { !delivering.isEmpty }
+        private var onDelivered: (() -> Void)?
         // Live output is coalesced: instead of one evaluateJavaScript per server
         // message (each a cross-process hop to WebContent), we accumulate bytes and
         // flush a single write per runloop tick. Big win under bursty output.
@@ -193,6 +198,8 @@ struct WebTerminalView: UIViewRepresentable {
         private var lastCols = 0
         private var lastRows = 0
         private var drove = false
+        /// Nobody sees the page any more: it's only up until its messages are in.
+        private var left = false
         // The size the PTY has, and the one the page was told to keep to.
         private var ptySize = (cols: 0, rows: 0)
         private var followed = (cols: 0, rows: 0)
@@ -209,9 +216,10 @@ struct WebTerminalView: UIViewRepresentable {
         private var lifecycleObservers: [NSObjectProtocol] = []
         private var backgrounded = false
 
-        init(model: AppModel, termId: String) {
+        init(model: AppModel, termId: String, project: String = "") {
             self.model = model
             self.termId = termId
+            self.project = project
             keeper = TerminalScreenKeeper(model: model, terminal: termId)
             super.init()
             observeLifecycle()
@@ -271,6 +279,14 @@ struct WebTerminalView: UIViewRepresentable {
             model?.resize(termId, cols: lastCols, rows: lastRows)
         }
 
+        /// From here on the terminal's size is up to whoever still shows it.
+        func leave() {
+            left = true
+            drove = false
+            follow()
+            model?.leaveTerminalScreen(termId, key: self)
+        }
+
         func sized(cols: Int, rows: Int) {
             ptySize = (cols, rows)
             follow()
@@ -291,8 +307,22 @@ struct WebTerminalView: UIViewRepresentable {
             sendUnsent()
         }
 
-        private func sendUnsent() {
-            guard !unsent.isEmpty, ready, drawn else { return }
+        /// Runs `done` once every message sent here is in, or after `limit` seconds.
+        func whenDelivered(within limit: TimeInterval, _ done: @escaping () -> Void) {
+            onDelivered = done
+            DispatchQueue.main.asyncAfter(deadline: .now() + limit) { [weak self] in self?.delivered() }
+        }
+
+        private func delivered() {
+            let done = onDelivered
+            onDelivered = nil
+            done?()
+            model?.terminalScreens.typed(termId, key: self)
+        }
+
+        fileprivate func sendUnsent() {
+            guard !unsent.isEmpty, ready, drawn,
+                  model?.terminalScreens.mayType(termId, key: self) != false else { return }
             let cli = model?.agentCli(termId) ?? ""
             let agent = (try? JSONEncoder().encode(cli)).map { String(decoding: $0, as: UTF8.self) } ?? "''"
             // A chat hides the terminal, so the message is held from a panel open in there,
@@ -333,7 +363,7 @@ struct WebTerminalView: UIViewRepresentable {
         /// the PTY while the phone is away. xterm only reports a size when its own
         /// fit changes, so re-send ours.
         private func matchPtySize(cols: Int, rows: Int) {
-            guard lastCols > 0, lastRows > 0, cols != lastCols || rows != lastRows else { return }
+            guard !left, lastCols > 0, lastRows > 0, cols != lastCols || rows != lastRows else { return }
             model?.resize(termId, cols: lastCols, rows: lastRows)
         }
 
@@ -376,11 +406,9 @@ struct WebTerminalView: UIViewRepresentable {
         /// screen has seeded — a short delay lets xterm apply the seed (which turns
         /// on the running program's bracketed-paste mode) before the paste lands.
         private func flushPendingPrompt() {
-            guard let model, let prompt = model.pendingAgentPrompt[termId] else { return }
-            model.pendingAgentPrompt[termId] = nil
-            model.reviewComments.delivered(termId)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
-                self?.submit(prompt)
+            guard let model, let prompt = model.pendingAgentPrompt.removeValue(forKey: termId) else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak model, termId, project] in
+                model?.sendWritten(prompt, to: termId, project: project)
             }
         }
 
@@ -453,13 +481,17 @@ struct WebTerminalView: UIViewRepresentable {
             switch msg.name {
             case "input":
                 if let text = msg.body as? String { model?.typeText(termId, text) }
+            case "enter":
+                if let d = msg.body as? [String: Any], let again = d["again"] as? Bool {
+                    model?.pressEnter(termId, again: again)
+                }
             case "resize":
                 if let d = msg.body as? [String: Any],
                    let cols = d["cols"] as? Int, let rows = d["rows"] as? Int {
                     lastCols = cols
                     lastRows = rows
                     if drove { ptySize = (cols, rows) }
-                    model?.resize(termId, cols: cols, rows: rows)
+                    if !left { model?.resize(termId, cols: cols, rows: rows) }
                 }
             case "openPath":
                 if let d = msg.body as? [String: Any], let paths = d["paths"] as? [String], !paths.isEmpty {
@@ -485,9 +517,8 @@ struct WebTerminalView: UIViewRepresentable {
             case "submitted":
                 guard delivering.count > unsent.count else { break }
                 let text = delivering.removeFirst()
-                if let held = (msg.body as? [String: Any])?["held"] as? String {
-                    model?.conversations.noteHeld(termId, text, PromptHold(page: held))
-                }
+                let held = (msg.body as? [String: Any])?["held"] as? String
+                model?.promptWent(text, in: termId, project: project, heldBy: held.map(PromptHold.init(page:)))
             case "ready":
                 ready = true
                 delivering = unsent

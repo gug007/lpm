@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { FIELD_TOO_LONG, fieldTooLong } from "../../answerLength";
 import type { McpForm, McpFormAction } from "../../agentDialogMcpForm";
 import { isImeComposing } from "../../imeComposing";
 import { BUTTON, MAIN, MORE, OTHER, PICKED, QUIET } from "./askFormStyle";
 import { PINNED } from "./askPinned";
+import { ConversationAskAlert } from "./ConversationAskAlert";
 import { ConversationAskMcpChoices } from "./ConversationAskMcpChoices";
 
 const ROW = "flex flex-col gap-2 rounded-[10px] px-3 py-2";
@@ -29,12 +31,16 @@ export function ConversationAskMcpForm({
   const [draft, setDraft] = useState<{ label: string; text: string } | null>(null);
   const current = form.fields.find((field) => field.current);
   const typed = draft && current?.kind === "text" && draft.label === current.label ? draft.text : null;
+  const long = typed !== null && fieldTooLong(typed);
+  // One cut short is only ever written again, so its field starts out empty.
+  const wrote = typed !== null && typed !== (current?.cut ? "" : current?.value);
   const act = (action: McpFormAction) => {
-    if (typed !== null && typed !== current?.value && action.kind !== "text") onAct({ kind: "text", text: typed });
+    if (long && action.kind !== "decline") return;
+    if (!long && wrote && action.kind !== "text") onAct({ kind: "text", text: typed });
     setDraft(null);
     onAct(action);
   };
-  const set = () => typed !== null && typed !== current?.value && act({ kind: "text", text: typed });
+  const set = () => wrote && act({ kind: "text", text: typed });
   return (
     <>
       <p className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]">{form.message}</p>
@@ -73,12 +79,12 @@ export function ConversationAskMcpForm({
               <p className="-mt-1 text-xs text-[var(--text-muted)]">{field.description}</p>
             )}
             {field.current && field.kind === "text" && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <input
                   autoFocus
                   aria-label={field.label}
-                  maxLength={1000}
-                  value={typed ?? field.value}
+                  aria-invalid={long || undefined}
+                  value={typed ?? (field.cut ? "" : field.value)}
                   placeholder="Type something"
                   onChange={(e) => setDraft({ label: field.label, text: e.target.value.replace(/[\r\n]+/g, " ") })}
                   onKeyDown={(e) => {
@@ -86,11 +92,20 @@ export function ConversationAskMcpForm({
                     e.preventDefault();
                     set();
                   }}
-                  className={INPUT}
+                  className={`${INPUT} flex-1`}
                 />
-                <button type="button" className={OTHER} onClick={set}>
+                <button type="button" className={`${OTHER} disabled:opacity-45`} disabled={long} onClick={set}>
                   Set
                 </button>
+                {field.cut && (
+                  <button type="button" className={QUIET} onClick={() => act({ kind: "text", text: "" })}>
+                    Clear
+                  </button>
+                )}
+                {field.cut && !long && (
+                  <p className="w-full text-xs text-[var(--text-muted)]">Too long to show in full. Write it again to change it.</p>
+                )}
+                {long && <ConversationAskAlert text={FIELD_TOO_LONG} wide />}
               </div>
             )}
             {field.current && field.kind === "list" && !field.choices && (
@@ -136,7 +151,7 @@ export function ConversationAskMcpForm({
         )}
       </div>
       <div className={`flex flex-wrap gap-1.5 ${PINNED}`}>
-        <button type="button" className={MAIN} disabled={busy} onClick={() => act({ kind: "accept" })}>
+        <button type="button" className={`${MAIN} disabled:opacity-45`} disabled={busy || long} onClick={() => act({ kind: "accept" })}>
           {busy ? "Sending…" : "Accept"}
         </button>
         <button type="button" className={OTHER} disabled={busy} onClick={() => act({ kind: "decline" })}>

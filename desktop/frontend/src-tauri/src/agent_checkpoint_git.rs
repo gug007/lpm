@@ -6,9 +6,10 @@
 use crate::git::{git_command, git_out};
 use crate::gitscratch::{commit_tree, local, now_ms, ScratchIndex};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::io::Write;
 use std::path::Path;
-use std::process::Stdio;
+use std::process::{Output, Stdio};
 
 pub(crate) const REF_PREFIX: &str = "refs/worktree/lpm-checkpoints/";
 /// Untracked files bigger than this stay out: a video or a database dump would
@@ -72,15 +73,13 @@ fn big_untracked(cwd: &str, repo: &Repo, scratch: &ScratchIndex) -> Vec<String> 
         "--",
         ":/",
     ];
-    let out = scratch.git(&args).unwrap_or_default();
-    out.split('\0')
-        .filter(|path| !path.is_empty())
-        .filter(|path| {
-            std::fs::symlink_metadata(Path::new(&repo.top).join(path))
-                .is_ok_and(|meta| meta.is_file() && meta.len() > BIG_UNTRACKED)
-        })
-        .map(String::from)
-        .collect()
+    let out = run_in(scratch, &args, None).unwrap_or_default();
+    listed(&out).filter(|path| big(repo, path)).collect()
+}
+
+fn big(repo: &Repo, path: &str) -> bool {
+    std::fs::symlink_metadata(Path::new(&repo.top).join(path))
+        .is_ok_and(|meta| meta.is_file() && meta.len() > BIG_UNTRACKED)
 }
 
 pub(crate) fn head(cwd: &str) -> String {
@@ -140,58 +139,35 @@ pub(crate) const DIFF: [&str; 4] = [
     "--no-color",
 ];
 
+/// What git lists with `-z`: a name can start or end with a space.
+pub(crate) fn names(out: &[u8]) -> impl Iterator<Item = &[u8]> {
+    out.split(|byte| *byte == 0).filter(|name| !name.is_empty())
+}
+
+pub(crate) fn listed(out: &[u8]) -> impl Iterator<Item = String> + '_ {
+    names(out).map(|name| String::from_utf8_lossy(name).into_owned())
+}
+
 /// The files that differ between two saved copies.
 pub(crate) fn changed_files(cwd: &str, from: &str, to: &str) -> Result<Vec<String>, String> {
     let mut args = vec!["diff-tree", "--name-only", "-z"];
     args.extend(DIFF);
     args.extend([from, to]);
-    let out = git_out(cwd, &args)?;
-    Ok(out
-        .split('\0')
-        .filter(|p| !p.is_empty())
-        .map(String::from)
-        .collect())
+    Ok(listed(&run(cwd, &args, None)?).collect())
 }
 
-/// What turns `from` into `to`, as a patch `git apply` takes, but for the files
-/// in `leave`, named from the worktree's top.
-pub(crate) fn patch(cwd: &str, from: &str, to: &str, leave: &[String]) -> Result<Vec<u8>, String> {
-    let left = leave
-        .iter()
-        .map(|file| format!(":(exclude,top,literal){file}"));
-    patch_of(cwd, from, to, [":(top)".to_string()].into_iter().chain(left))
-}
-
-/// The same patch for one file alone.
-pub(crate) fn file_patch(cwd: &str, from: &str, to: &str, file: &str) -> Result<Vec<u8>, String> {
-    patch_of(cwd, from, to, [format!(":(top,literal){file}")].into_iter())
-}
-
-fn patch_of(
-    cwd: &str,
-    from: &str,
-    to: &str,
-    specs: impl Iterator<Item = String>,
-) -> Result<Vec<u8>, String> {
-    let mut args = vec!["diff-tree", "-p", "--binary", "--full-index"];
-    args.extend(DIFF);
-    args.extend([from, to, "--"]);
-    let specs: Vec<String> = specs.collect();
-    args.extend(specs.iter().map(String::as_str));
-    run(cwd, &args, None)
-}
-
-/// Applies `patch` to the working copy alone, all of it or none.
-pub(crate) fn apply(cwd: &str, repo: &Repo, patch: &[u8], check: bool) -> Result<(), String> {
-    if patch.is_empty() {
-        return Ok(());
-    }
-    let mut args = vec!["-C", repo.top.as_str(), "apply", "--whitespace=nowarn"];
-    if check {
-        args.push("--check");
-    }
-    args.push("-");
-    run(cwd, &args, Some(patch)).map(|_| ())
+/// The files, from the worktree's top, that `scratch` holds otherwise than `tree`.
+pub(crate) fn differing(scratch: &ScratchIndex, tree: &str) -> Result<HashSet<String>, String> {
+    let args = [
+        "diff-index",
+        "--cached",
+        "--name-only",
+        "-z",
+        "--no-renames",
+        "--ignore-submodules=all",
+        tree,
+    ];
+    Ok(listed(&run_in(scratch, &args, None)?).collect())
 }
 
 /// Puts the working copy that `scratch` holds as `now` back to `target`: files
@@ -204,49 +180,38 @@ pub(crate) fn rewind(scratch: &ScratchIndex, now: &str, target: &str) -> Result<
         .map(|_| ())
 }
 
-/// Whether any of `paths` (the agent's own, absolute or from `cwd`) is somewhere
-/// a checkpoint doesn't hold: outside the repo, or ignored.
-pub(crate) fn uncovered(cwd: &str, repo: &Repo, paths: &[String]) -> bool {
-    let top = format!("{}/", repo.top.replace('\\', "/").trim_end_matches('/'));
-    let mut inside = Vec::new();
-    for path in paths {
-        let slashed = path.replace('\\', "/");
-        let absolute = slashed.starts_with('/') || slashed.chars().nth(1) == Some(':');
-        if !absolute {
-            inside.push(slashed);
-            continue;
-        }
-        let real = if slashed.starts_with(&top) || !local(cwd) {
-            slashed
-        } else {
-            real_path(&slashed)
-        };
-        if !real.starts_with(&top) {
-            return true;
-        }
-        inside.push(real);
-    }
-    if inside.is_empty() {
-        return false;
-    }
-    let mut args = vec!["check-ignore", "--"];
-    args.extend(inside.iter().map(String::as_str));
-    match git_command(cwd, &args, &[]).output() {
-        Ok(out) => out.status.code() != Some(1),
-        Err(_) => true,
-    }
-}
-
-/// `path` with its folder's links resolved, as git names the repo's own top.
+/// `path` with its folder's links resolved, as git names the repo's own top. Where
+/// that folder is gone, those of the nearest one still there.
 pub(crate) fn real_path(path: &str) -> String {
     let path = Path::new(path);
-    let resolved = match (path.parent(), path.file_name()) {
-        (Some(parent), Some(name)) => dunce::canonicalize(parent).map(|p| p.join(name)),
-        _ => dunce::canonicalize(path),
+    let resolved = match path.file_name() {
+        Some(_) => path.ancestors().skip(1).find_map(|folder| {
+            let rest = path.strip_prefix(folder).ok()?;
+            Some(dunce::canonicalize(folder).ok()?.join(rest))
+        }),
+        None => dunce::canonicalize(path).ok(),
     };
     resolved
-        .map(|p| p.to_string_lossy().replace('\\', "/"))
-        .unwrap_or_else(|_| path.to_string_lossy().replace('\\', "/"))
+        .unwrap_or_else(|| path.to_path_buf())
+        .to_string_lossy()
+        .replace('\\', "/")
+}
+
+/// `path` from the worktree's top, where its links lead, its own included: git
+/// holds what a link points to under its own name. None outside the worktree.
+pub(crate) fn held_at(top: &str, path: &str) -> Option<String> {
+    let real = |path: &str| {
+        dunce::canonicalize(path)
+            .map(|p| p.to_string_lossy().replace('\\', "/"))
+            .unwrap_or_else(|_| real_path(path))
+    };
+    let path = real(path);
+    from_top(top, &path).or_else(|| from_top(&real(top), &path))
+}
+
+pub(crate) fn from_top(top: &str, path: &str) -> Option<String> {
+    let top = format!("{}/", top.replace('\\', "/").trim_end_matches('/'));
+    path.strip_prefix(&top).map(String::from)
 }
 
 /// The checkpoints kept in this worktree, by id.
@@ -272,7 +237,26 @@ pub(crate) fn forget(cwd: &str, ids: &[String]) {
 
 /// Raw stdout of git, `input` on its stdin; stderr as the error.
 pub(crate) fn run(cwd: &str, args: &[&str], input: Option<&[u8]>) -> Result<Vec<u8>, String> {
-    let mut cmd = git_command(cwd, args, &[]);
+    done(output(cwd, args, &[], input)?)
+}
+
+/// [`run`] on the files `scratch` holds.
+pub(crate) fn run_in(
+    scratch: &ScratchIndex,
+    args: &[&str],
+    input: Option<&[u8]>,
+) -> Result<Vec<u8>, String> {
+    let envs = [("GIT_INDEX_FILE", scratch.path.as_str())];
+    done(output(scratch.cwd(), args, &envs, input)?)
+}
+
+pub(crate) fn output(
+    cwd: &str,
+    args: &[&str],
+    envs: &[(&str, &str)],
+    input: Option<&[u8]>,
+) -> Result<Output, String> {
+    let mut cmd = git_command(cwd, args, envs);
     cmd.stdin(if input.is_some() {
         Stdio::piped()
     } else {
@@ -294,7 +278,10 @@ pub(crate) fn run(cwd: &str, args: &[&str], input: Option<&[u8]>) -> Result<Vec<
     if let Some(writer) = writer {
         let _ = writer.join();
     }
-    let out = out?;
+    out
+}
+
+fn done(out: Output) -> Result<Vec<u8>, String> {
     if out.status.success() {
         return Ok(out.stdout);
     }

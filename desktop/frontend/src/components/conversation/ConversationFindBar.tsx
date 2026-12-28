@@ -105,7 +105,7 @@ export function ConversationFindBar({
         {!everywhere && find.searching && (
           <span aria-live="polite" className="flex shrink-0 items-center gap-1.5 px-1 text-xs tabular-nums text-[var(--text-muted)]">
             {back.looking && <Loader2 size={12} aria-hidden="true" className="animate-spin" />}
-            {back.note ?? findResultsLabel({ index: find.current, count: find.count })}
+            {back.note ?? findResultsLabel({ index: find.current, count: find.count, capped: false })}
           </span>
         )}
         {everywhere && search.searching && (

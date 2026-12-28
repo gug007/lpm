@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { stopAgent } from "../agentStop";
 import { interactivePaneOutputAt } from "../components/InteractivePane";
+import { typedMessage } from "../conversation/agentsTray";
 import { forgetOwnAnswers, handBackOwnAnswer } from "../conversation/ownAnswer";
 import { noteHandedBack, takeBackPrompt } from "../conversation/takeBack";
 import { insertComposerText, type ComposerHistoryEntry } from "../store/composerDrafts";
@@ -17,6 +18,8 @@ export interface AgentStop {
   stop: () => void;
   /** A prompt this composer delivered to the agent. */
   sent: (prompt: ComposerHistoryEntry) => void;
+  /** One delivered from outside it, which its ↑ brings back too. */
+  sentOutside: (prompt: ComposerHistoryEntry) => void;
 }
 
 const composers = new Map<string, AgentStop>();
@@ -25,7 +28,7 @@ const pressedAt = new Map<string, number>();
 /** A prompt delivered to the agent in `terminalId` from outside its input, such
  *  as a sent one edited in its place: a stop hands it back like the input's own. */
 export function noteSentPrompt(terminalId: string, prompt: ComposerHistoryEntry): void {
-  composers.get(terminalId)?.sent(prompt);
+  composers.get(terminalId)?.sentOutside(prompt);
 }
 
 /** Stops `agent` in `terminalId` from outside its tab, as the composer's Stop
@@ -47,6 +50,7 @@ export function useAgentStop(
   working: boolean,
   takeBack: boolean,
   agent?: string,
+  remember?: (prompt: ComposerHistoryEntry) => void,
 ): AgentStop & { stopping: boolean } {
   // Pressed and not stopped yet, for as long as another press is dropped.
   const [stopping, setStopping] = useState(false);
@@ -54,6 +58,8 @@ export function useAgentStop(
   const prompt = useRef<ComposerHistoryEntry | null>(null);
   const backToComposer = useRef(takeBack);
   backToComposer.current = takeBack;
+  const rememberLatest = useRef(remember);
+  rememberLatest.current = remember;
 
   useEffect(() => {
     if (working) return;
@@ -68,14 +74,19 @@ export function useAgentStop(
     return () => window.clearTimeout(landed);
   }, [stopping]);
 
-  const agentStop = useMemo<AgentStop>(
-    () => ({
-      sent: (sent) => {
-        prompt.current = sent;
-        stoppedAt.current = null;
-        setStopping(false);
-        forgetOwnAnswers(terminalId);
-        noteHandedBack(terminalId, null);
+  const agentStop = useMemo<AgentStop>(() => {
+    const delivered = (sent: ComposerHistoryEntry) => {
+      prompt.current = sent;
+      stoppedAt.current = null;
+      setStopping(false);
+      forgetOwnAnswers(terminalId);
+      noteHandedBack(terminalId, null);
+    };
+    return {
+      sent: delivered,
+      sentOutside: (sent) => {
+        delivered(sent);
+        rememberLatest.current?.(sent);
       },
       stop: () => {
         const now = performance.now();
@@ -86,15 +97,17 @@ export function useAgentStop(
         stopAgent(terminalId, agent);
         const sent = prompt.current;
         if (!backToComposer.current || handBackOwnAnswer(terminalId) || !sent) return;
-        void takeBackPrompt(terminalId, sent).then((back) => {
+        const stop = () => (prompt.current === sent ? "landing" : prompt.current ? "past" : "landed");
+        void takeBackPrompt(terminalId, sent, stop).then((back) => {
           if (!back) return;
-          insertComposerText(terminalId, historyKey, back.text, true, back.images);
+          // Claude's box can show it a moment longer, to a Stop pressed right now.
+          if (prompt.current === sent) prompt.current = null;
+          insertComposerText(terminalId, historyKey, typedMessage(back.text), true, back.images);
           noteHandedBack(terminalId, back.text);
         });
       },
-    }),
-    [terminalId, historyKey, agent],
-  );
+    };
+  }, [terminalId, historyKey, agent]);
 
   useEffect(() => {
     composers.set(terminalId, agentStop);

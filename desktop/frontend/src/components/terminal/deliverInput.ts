@@ -2,9 +2,9 @@
 // sessions, and a tab someone shared with this machine (SharedTabTerminal),
 // which mirrors the host's screen in an emulator of its own.
 import type { Terminal } from "@xterm/xterm";
-import { shellHasTab } from "../../agentAway";
+import { quitBeforeEnter, shellHasTab } from "../../agentAway";
 import { agentStarted, agentStarting, claudeStarting } from "../../agentStarting";
-import { sendTerminalInput } from "../../terminal-io";
+import { sendMessageEnter, sendTerminalInput } from "../../terminal-io";
 import { toast } from "../../notifications/toast";
 import { clearAgentBox, reportsFocus } from "./clearAgentBox";
 import { noteDelivering } from "./deliveries";
@@ -38,8 +38,10 @@ const answerFirst = (description: string) =>
 // while it loads on a busy computer.
 const BOX_CEILING_MS = 10_000;
 const TAKES_CEILING_MS = 30_000;
-// How long an agent may take to draw its box cleared.
-const CLEAR_CEILING_MS = 1000;
+// How long an agent may take to draw its box cleared, on a busy computer too.
+const CLEAR_CEILING_MS = 4000;
+/** Clears what was typed at a shell's prompt (remote/shells_turn.rs). */
+const DROP_LINE = "\x03\x15\x07";
 
 export const IMAGE_EXT_RE = /\.(png|jpe?g|gif|webp|bmp|tiff?|heic|heif)$/i;
 
@@ -213,8 +215,12 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
     const grace = CR_VERIFY_GRACE_MS + 2 * (lag ?? 0);
     for (let attempt = 0; ; attempt++) {
       if (session.sessionDead || asksOnScreen()) return;
+      if (forAgent && shellHasTab(terminalId)) {
+        await sendTerminalInput(terminalId, DROP_LINE);
+        return giveBack();
+      }
       const held = box();
-      await sendTerminalInput(terminalId, "\r");
+      await sendMessageEnter(terminalId, attempt > 0);
       const crSentAt = performance.now();
       const stillHeld = () => !!held && box() === held;
       const landed = () => !crWasSwallowed(session.lastOutputAt, crSentAt) && !stillHeld();
@@ -231,14 +237,22 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // rides the same delivery as one ungated part. A longer/multi-part body keeps
   // the per-part gate. (canGlueCr already peeled off the plain-shell case.)
   const skipPartGate = parts.length === 1 && canSkipQuietGate(parts[0], bracketed);
+  const agent = boxedAgent(terminalId);
+  const forAgent = !!agent && !shellHasTab(terminalId);
+  // The agent quit with the message on its way, and its shell would run it.
+  const giveBack = () => {
+    returnPrompt(terminalId, input);
+    toast.error("The agent quit before it got your message", {
+      description: "Nothing was sent. Your message is back in the message box.",
+    });
+  };
   const deliver = async () => {
-    const agent = boxedAgent(terminalId);
     if (agent) {
       await clearAgentBox(
         session,
         agent,
         (key) => sendTerminalInput(terminalId, key),
-        (done) => waitUntil(done, CLEAR_CEILING_MS, performance.now()),
+        (done) => waitUntil(() => done() || asksOnScreen(), CLEAR_CEILING_MS, performance.now()),
       );
       // The view just left may have covered a question.
       if (asksOnScreen()) {
@@ -279,7 +293,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
     await submitCr();
   };
   deliver()
-    .catch(fail)
+    .catch((error) => (quitBeforeEnter(error) ? giveBack() : fail()))
     .finally(() => setDelivering(false));
   return true;
 }

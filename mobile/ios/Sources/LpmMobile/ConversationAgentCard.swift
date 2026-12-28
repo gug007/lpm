@@ -13,6 +13,7 @@ struct ConversationAgentCard: View {
     let onOpenPath: (String) -> Void
     @Environment(\.openConversationAgent) private var openAgent
     @Environment(\.listedConversationAgents) private var listed
+    @Environment(\.readerToggles) private var readerToggles
     @State private var expanded = false
     @State private var unfolded = false
 
@@ -26,7 +27,7 @@ struct ConversationAgentCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(title).fontWeight(.semibold)
                     if folds {
-                        Text("· \(ConversationMark.tone(state: tool.state, running: running).word.lowercased())")
+                        Text("· \(ConversationMark.tone(state: tool.agentState, running: running).word.lowercased())")
                             .foregroundStyle(.secondary)
                             .fixedSize()
                     }
@@ -52,7 +53,7 @@ struct ConversationAgentCard: View {
         let report = MarkdownText.plainText(run.report).trimmingCharacters(in: .whitespacesAndNewlines)
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
-                ConversationMark(state: tool.state, running: running)
+                ConversationMark(state: tool.agentState, running: running)
                 Group {
                     if running, item.at != nil {
                         TimelineView(.periodic(from: .now, by: 1)) { context in meta(at: context.date) }
@@ -78,8 +79,10 @@ struct ConversationAgentCard: View {
                     .lineLimit(3)
             }
             HStack(spacing: 16) {
-                Button { expanded.toggle() } label: { ConversationLinkLabel(link(report: !report.isEmpty)) }
-                    .buttonStyle(.plain)
+                Button {
+                    readerToggles.flip($expanded)
+                } label: { ConversationLinkLabel(link(report: !report.isEmpty)) }
+                .buttonStyle(.plain)
                 if let openAgent, tool.agent?.hasChat != false {
                     Button { openAgent(item.id) } label: { ConversationLinkLabel("Open its chat") }
                         .buttonStyle(.plain)

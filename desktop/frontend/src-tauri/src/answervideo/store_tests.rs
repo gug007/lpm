@@ -25,6 +25,7 @@ fn kept(id: &str, session_id: &str, item: &str) -> Kept {
         error: None,
         device: None,
         before: None,
+        unfinished: None,
     }
 }
 
@@ -67,7 +68,7 @@ fn a_removed_video_takes_no_more_changes() {
     assert!(!change("r1", |k| k.step = 2));
 }
 
-/// A finished video in `dir`, and the one being made from it.
+/// A finished video in `dir`, and the one being made in its place.
 fn made_again(dir: &Path, chat: &str) -> (PathBuf, Kept) {
     let mp4 = dir.join("coupon.mp4");
     std::fs::write(&mp4, b"mp4").unwrap();
@@ -76,11 +77,10 @@ fn made_again(dir: &Path, chat: &str) -> (PathBuf, Kept) {
         path: Some(mp4.clone()),
         ..kept(&format!("{chat}-old"), chat, "a")
     };
-    add(done.clone()).unwrap();
+    add(done).unwrap();
     let again = Kept {
         started: i64::MAX,
         quality: Quality::High,
-        before: Some(Box::new(done)),
         ..kept(&format!("{chat}-new"), chat, "a")
     };
     add(again.clone()).unwrap();
@@ -110,6 +110,7 @@ fn stopping_a_video_made_again_brings_the_finished_one_back() {
         shown("stopped"),
         [("stopped-old".into(), Stage::Ready, Quality::Low)]
     );
+    assert_eq!(of(&session("stopped"))[0].unfinished, None);
     assert!(!change(&again.id, |k| k.step = 3));
 }
 
@@ -124,6 +125,55 @@ fn a_video_that_fails_the_second_time_goes_back_to_the_first() {
     assert_eq!(
         shown("fell-back"),
         [("fell-back-old".into(), Stage::Ready, Quality::Low)]
+    );
+}
+
+#[test]
+fn a_finished_video_says_the_newer_one_failed_until_thats_dismissed() {
+    let dir = tempfile::tempdir().unwrap();
+    let chat = session("said");
+    let (_, again) = made_again(dir.path(), "said");
+    let fails = |id: &str, error: Option<&str>| {
+        change(id, |k| {
+            k.stage = Stage::Failed;
+            k.step = 1;
+            k.error = error.map(str::to_string);
+        });
+        fall_back(id);
+    };
+    let said = || of(&chat)[0].unfinished.clone().map(|u| (u.id, u.why));
+    fails(&again.id, Some("You've hit your limit"));
+    assert_eq!(
+        said(),
+        Some(("said-new".into(), "You've hit your limit".into()))
+    );
+    let listed = |id: &str| {
+        let row = all_since(0).into_iter().find(|(k, _)| k.id == id)?;
+        Some((row.0.stage, row.0.error, row.1.ended.is_some()))
+    };
+    let failed = Some((Stage::Failed, Some("You've hit your limit".into()), true));
+    assert_eq!(listed("said-new"), failed);
+    assert_eq!(listed("said-old").unwrap().0, Stage::Ready);
+
+    add(kept("said-newer", "said", "a")).unwrap();
+    assert_eq!(said(), None);
+    fails("said-newer", None);
+    assert_eq!(
+        said(),
+        Some((
+            "said-newer".into(),
+            "It stopped while recording the voice".into()
+        ))
+    );
+
+    assert!(remove(&session("another"), "said-newer").is_none());
+    assert!(said().is_some());
+    assert!(remove(&chat, "said-newer").is_none());
+    assert_eq!(said(), None);
+    assert_eq!(listed("said-newer"), None);
+    assert_eq!(
+        shown("said"),
+        [("said-old".into(), Stage::Ready, Quality::Low)]
     );
 }
 

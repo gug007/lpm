@@ -10,6 +10,8 @@ struct ConversationAgentsLayer: ViewModifier {
     let live: Bool
     /// The tab's agent itself is at work, so main's line says on what.
     let busy: Bool
+    /// It waits for an answer, to its own question or an agent's.
+    let asking: Bool
     let surface: Color
     let onOpenPath: (String) -> Void
     let onCompose: (String) -> Void
@@ -21,7 +23,7 @@ struct ConversationAgentsLayer: ViewModifier {
 
     func body(content: Content) -> some View {
         let shows = shows
-        let agents = shows ? tray.read(items, live: live, busy: busy) : []
+        let agents = shows ? tray.read(items, live: live, busy: busy, asking: asking) : []
         let opened = shows ? open(agents) : nil
         content
             .overlay {
@@ -89,21 +91,24 @@ private final class ConversationTrayCache {
     private var items: [ConversationItem]?
     private var live = false
     private var busy = false
+    private var asking = false
     private var agents: [TrayAgent] = []
     /// The same agents, by call.
     private(set) var listed: Set<String> = []
     private(set) var mainStep = ""
 
-    func read(_ items: [ConversationItem], live: Bool, busy: Bool) -> [TrayAgent] {
+    func read(_ items: [ConversationItem], live: Bool, busy: Bool, asking: Bool) -> [TrayAgent] {
         // An unchanged list is the same array, which compares at once.
-        if let made = self.items, made == items, live == self.live, busy == self.busy { return agents }
+        if let made = self.items, made == items, live == self.live, busy == self.busy,
+           asking == self.asking { return agents }
         agents = ConversationAgentsTray.agents(items, live: live)
         listed = Set(agents.map(\.id))
         let doing = WorkingActivity.of(items).map { [$0.verb, $0.subject].filter { !$0.isEmpty }.joined(separator: " ") }
-        mainStep = agents.isEmpty ? "" : ConversationAgentsTray.mainStep(agents, busy: busy, activity: doing)
+        mainStep = agents.isEmpty ? "" : ConversationAgentsTray.mainStep(agents, busy: busy, asking: asking, activity: doing)
         self.items = items
         self.live = live
         self.busy = busy
+        self.asking = asking
         return agents
     }
 }

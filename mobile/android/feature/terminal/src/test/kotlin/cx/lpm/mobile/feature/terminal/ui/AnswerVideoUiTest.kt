@@ -58,7 +58,7 @@ class AnswerVideoUiTest {
         watch = { events += "watch ${it.id}" }
         start = { item, depth, quality -> events += "start $item ${depth.id} ${quality?.id}" }
         remake = { video, quality -> events += "remake ${video.id} ${quality.id}" }
-        remove = { events += "remove ${it.id}" }
+        remove = { events += "remove $it" }
     }
 
     private fun video(stage: Stage, step: Int = 0, quality: VideoQuality = VideoQuality.NORMAL) =
@@ -125,6 +125,21 @@ class AnswerVideoUiTest {
             listOf("ask a", "remove v", "watch v", "start a steps normal", "remove v"),
             events
         )
+    }
+
+    @Test
+    fun `a finished one that's back says the newer one didn't finish, until that's dismissed`() {
+        val unfinished = AnswerVideo.Unfinished("v2", "It stopped while recording the voice")
+        videos.made = mapOf("a" to video(Stage.Ready).copy(unfinished = unfinished))
+        showAnswer()
+        compose.onNodeWithContentDescription("Play Why twice").assertExists()
+        compose.onNodeWithText(
+            "The new video didn’t finish · It stopped while recording the voice"
+        ).assertExists()
+        compose.onNodeWithContentDescription("Dismiss").performClick()
+        videos.made = mapOf("a" to video(Stage.Ready))
+        compose.onNodeWithContentDescription("Dismiss").assertDoesNotExist()
+        assertEquals(listOf("remove v2"), events)
     }
 
     @Test

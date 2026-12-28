@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import type { AnswerVideo } from "../../conversation/answerVideo";
 import type { ConversationList } from "../../conversation/list";
 import type { ConversationItem, ToolItem } from "../../conversation/types";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
@@ -217,6 +218,33 @@ describe("ConversationView", () => {
     // Out of the list that scrolls, so it stays wherever the reader goes.
     expect(row()!.closest(".overflow-y-auto:not(section)")).toBeNull();
     act(() => probe.unmount());
+  });
+
+  it("leaves an agent's own chat for main's when an answer's video is asked for", async () => {
+    const { setOpenAgent, useOpenAgent } = await import("../../store/agentTray");
+    const { useAnswerVideoStore } = await import("../../store/answerVideo");
+    const agent: ConversationItem = {
+      id: "g1", kind: "tool", what: "other", verb: "Ran an agent", subject: "Check the viewer", state: "done", agent: { steps: 2 },
+    };
+    const video: AnswerVideo = { id: "v1", item: "a0", depth: "steps", quality: "normal", stage: "ready", step: 3, startedAt: 0 };
+    let open: string | undefined;
+    function Probe() {
+      open = useOpenAgent("term")?.id;
+      return null;
+    }
+    const probe = createRoot(document.createElement("div"));
+    await settle(() => {
+      seen.list = { ...seen.list, items: [...seen.list.items, agent], videos: [video] };
+      draw();
+      probe.render(<Probe />);
+    });
+    await settle(() => setOpenAgent("term", { id: "g1", name: "Check the viewer", working: false }));
+    expect(open).toBe("g1");
+    await settle(() => useAnswerVideoStore.setState({ open: "v1", find: "v1" }));
+    expect(open).toBeUndefined();
+    expect(useAnswerVideoStore.getState()).toEqual({ open: "v1", find: null });
+    act(() => probe.unmount());
+    useAnswerVideoStore.setState({ open: null });
   });
 
   it("leaves a prompt it opened on unanswered", async () => {

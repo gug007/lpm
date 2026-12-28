@@ -260,6 +260,8 @@ struct DemoWorld {
     /// The videos made of each tab's answers, and how many there have been.
     var answerVideos: [String: [[String: Any]]] = [:]
     var answerVideosMade = 0
+    /// The finished video each new one took the place of, back if that one is stopped.
+    var answerVideosBefore: [String: [String: Any]] = [:]
     /// The videos each tab's own agent makes, as its conversation carries them.
     var agentVideos: [String: [[String: Any]]] = [:]
     /// The subagents' own conversations watched, as "terminal/call".

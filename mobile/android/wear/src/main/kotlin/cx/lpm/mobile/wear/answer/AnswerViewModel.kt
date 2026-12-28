@@ -3,6 +3,7 @@ package cx.lpm.mobile.wear.answer
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.watch.WatchButton
+import cx.lpm.mobile.core.watch.WatchGlance
 import cx.lpm.mobile.core.watch.WatchItem
 import cx.lpm.mobile.wear.data.AnswerOutcome
 import cx.lpm.mobile.wear.data.PhoneLink
@@ -34,6 +35,9 @@ data class AnswerUiState(
 class AnswerViewModel @Inject constructor(private val phone: PhoneLink) : ViewModel() {
     private val mutable = MutableStateFlow(AnswerUiState())
     val uiState: StateFlow<AnswerUiState> = mutable.asStateFlow()
+
+    /** What the phone lists by now, which may ask something else than the item opened. */
+    val glance: StateFlow<WatchGlance?> get() = phone.glance
 
     fun press(item: WatchItem, button: WatchButton) {
         if (mutable.value.pressed != null) return

@@ -54,6 +54,14 @@ describe("askKey", () => {
     expect(press("Escape", prompt)).toEqual({ form: { kind: "cancel" } });
   });
 
+  it("answers a question beside the message box by its number alone", () => {
+    const option = (key: string, press: string) => ({ key, label: key, description: "", selected: false, typed: false, press });
+    const sandbox = { question: "Allow example.org?", details: [], options: [option("1", "\x18o"), option("2", "\x18d")] };
+    const press = (key: string) => askKey({ key, shiftKey: false, metaKey: false, ctrlKey: false, altKey: false }, sandbox);
+    expect(press("2")).toEqual({ pick: sandbox.options[1] });
+    for (const key of ["Escape", "ArrowDown", "ArrowUp", "Tab", "Enter", " "]) expect(press(key)).toBeNull();
+  });
+
   it("leaves chords to the app", () => {
     expect(press("1", prompt, { metaKey: true })).toBeNull();
     expect(press("Tab", form, { ctrlKey: true })).toBeNull();

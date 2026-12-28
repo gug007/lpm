@@ -10,6 +10,7 @@ import SwiftUI
 struct ConversationWorkRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.detailedChat) private var detailed
+    @Environment(\.readerToggles) private var readerToggles
     let id: String
     let work: ConversationWork
     var edits: ConversationEditsSum?
@@ -100,6 +101,7 @@ struct ConversationWorkRow: View {
     }
 
     private func toggle() {
+        readerToggles(opens: !expanded)
         let kept = detailed ? actions.shut : actions.opened
         if kept.wrappedValue.contains(id) { kept.wrappedValue.remove(id) } else { kept.wrappedValue.insert(id) }
     }

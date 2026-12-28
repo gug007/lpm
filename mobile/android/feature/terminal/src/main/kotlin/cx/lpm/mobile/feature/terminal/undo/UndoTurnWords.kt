@@ -39,6 +39,12 @@ internal fun undoLines(plan: UndoPlan, prompt: String?, file: UndoTarget.File?):
         ?: stringResource(R.string.undo_turn_before_this)
     if (file != null) {
         val created = plan.list.firstOrNull()?.created == true
+        val from = plan.list.firstOrNull()?.from
+        if (from != null) {
+            // The old name, with its folder when only that changed.
+            val old = from.substringAfterLast('/').takeIf { it != file.name } ?: from
+            return listOf(stringResource(R.string.undo_file_renamed, file.name, old, before))
+        }
         return listOf(
             stringResource(
                 if (created) R.string.undo_file_created else R.string.undo_file_text,
@@ -65,7 +71,24 @@ internal fun undoLines(plan: UndoPlan, prompt: String?, file: UndoTarget.File?):
         null
     }
     val moved = if (plan.headMoved) stringResource(R.string.undo_turn_head_moved) else null
-    return listOfNotNull(first, later, others, moved)
+    return listOfNotNull(first, later, others, uncovered(plan.uncovered), moved)
+}
+
+/** The files the turn changed that lpm can't put back, if any. */
+@Composable
+private fun uncovered(names: List<String>): String? = when (names.size) {
+    0 -> null
+
+    1 -> stringResource(R.string.undo_turn_uncovered, names[0])
+
+    2 -> stringResource(R.string.undo_turn_uncovered_two, names[0], names[1])
+
+    else -> stringResource(
+        R.string.undo_turn_uncovered_more,
+        names[0],
+        names[1],
+        (names.size - 2).toString()
+    )
 }
 
 /** A turn in the list to pick from: what it changed. */
@@ -93,6 +116,8 @@ internal fun toastText(toast: TurnToast): String = when (toast.says) {
     TurnToast.Says.FilesBack -> stringResource(R.string.undo_turn_files_back)
 
     TurnToast.Says.Rewound -> stringResource(R.string.undo_turn_rewound)
+
+    TurnToast.Says.FilesStayed -> stringResource(R.string.undo_turn_files_stayed)
 
     TurnToast.Says.Wait -> stringResource(R.string.undo_turn_wait)
 

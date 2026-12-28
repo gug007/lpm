@@ -62,8 +62,8 @@ pub(crate) enum Body {
         /// (agent_checkpoint_store.rs).
         #[serde(skip_serializing_if = "Option::is_none")]
         checkpoint: Option<String>,
-        /// Files its turn changed that were put back by themselves since, as
-        /// the transcript names them.
+        /// Files its turn changed that were put back since, by themselves or
+        /// with the whole turn, as the transcript names them.
         #[serde(rename = "undoneFiles", skip_serializing_if = "Vec::is_empty")]
         undone_files: Vec<String>,
     },
@@ -207,6 +207,9 @@ pub(crate) struct AgentRun {
     /// session heard back from it.
     #[serde(skip_serializing_if = "is_false")]
     pub(crate) ended: bool,
+    /// It's over only because it went quiet: cut off, so it reported nothing.
+    #[serde(skip_serializing_if = "is_false")]
+    pub(crate) quiet: bool,
     /// A workflow's run, the folder its agents work in.
     #[serde(skip)]
     pub(crate) workflow: String,

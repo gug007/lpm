@@ -58,8 +58,11 @@ function fences(text: string, skip: Span[]): Span[] {
   return out;
 }
 
-// Words between the other pieces: runs of quoted lines come apart from the rest.
-function words(text: string): PromptPiece[] {
+// The words of `text` from `from` to `to`, between the other pieces: runs of
+// quoted lines come apart from the rest. A ">" after a command or a chip starts
+// no line, so it quotes nothing.
+function words(text: string, from: number, to?: number): PromptPiece[] {
+  const midLine = from > 0 && text[from - 1] !== "\n";
   const out: PromptPiece[] = [];
   let run: string[] = [];
   let quoting = false;
@@ -69,8 +72,8 @@ function words(text: string): PromptPiece[] {
     out.push(quoting ? { kind: "quote", text: joined } : { kind: "text", text: joined });
     run = [];
   };
-  for (const line of text.split("\n")) {
-    const quoted = QUOTE_RE.test(line);
+  for (const [i, line] of text.slice(from, to).split("\n").entries()) {
+    const quoted = QUOTE_RE.test(line) && !(i === 0 && midLine);
     if (quoted !== quoting) {
       flush();
       quoting = quoted;
@@ -134,10 +137,10 @@ export function promptPieces(text: string, ctx: ChipContext): PromptPiece[] {
   }
   for (const span of spans) {
     if (span.start < at) continue;
-    if (span.start > at) pieces.push(...words(text.slice(at, span.start)));
+    if (span.start > at) pieces.push(...words(text, at, span.start));
     pieces.push(span.piece);
     at = span.end;
   }
-  if (at < text.length) pieces.push(...words(text.slice(at)));
+  if (at < text.length) pieces.push(...words(text, at));
   return tidy(pieces);
 }

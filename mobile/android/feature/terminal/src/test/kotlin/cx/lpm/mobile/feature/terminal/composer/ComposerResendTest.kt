@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
+import cx.lpm.mobile.core.data.conversation.UnansweredPrompt
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
@@ -14,6 +15,7 @@ import cx.lpm.mobile.core.data.services.ServiceLogsStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -243,6 +245,35 @@ class ComposerResendTest {
     }
 
     @Test
+    fun `Send when done waits for the edit, which would rewind, to be over`() = runTest {
+        val s = setup(features = listOf(LpmClient.REWIND_AGENT_FEATURE, "queuedPrompts"))
+        val now = System.currentTimeMillis()
+        receive(s, """{"t":"projects","projects":[{"name":"storefront","running":true}]}""")
+        receive(
+            s,
+            """{"t":"terminals","project":"storefront","terminals":[{"id":"t1",""" +
+                """"label":"Claude","project":"storefront","cli":"claude"}]}"""
+        )
+        receive(
+            s,
+            """{"t":"status","project":"storefront","status":[{"key":"claude_code_t1",""" +
+                """"value":"Running","timestamp":$now,"paneID":"t1","turnStart":$now}]}"""
+        )
+        assertTrue(s.vm.uiState.value.queue.canQueue)
+        assertFalse(s.vm.sendWhenDone())
+        testScheduler.runCurrent()
+        assertTrue(s.socket.sentOf("queuePrompt").isEmpty())
+        assertEquals("Fix the badge", s.composer.text)
+
+        s.vm.cancelEdit()
+        type(s, "Also bump the version")
+        assertTrue(s.vm.sendWhenDone())
+        testScheduler.runCurrent()
+        val queued = s.socket.sentOf("queuePrompt").single()
+        assertEquals("Also bump the version", queued.string("text"))
+    }
+
+    @Test
     fun `edit and resend focuses the message box`() = runTest {
         val s = setup()
         assertEquals(1, s.composer.focusAsked)
@@ -256,6 +287,39 @@ class ComposerResendTest {
         testScheduler.runCurrent()
         assertEquals("check the totals", s.composer.text)
     }
+
+    @Test
+    fun `a prompt Claude went back to before comes with its pictures`() = runTest {
+        val s = setup(
+            features = listOf(
+                LpmClient.REWIND_AGENT_FEATURE,
+                LpmClient.CONVERSATION_IMAGES_FEATURE
+            )
+        )
+        s.vm.cancelEdit()
+        testScheduler.runCurrent()
+        s.t.session.putBackPrompt(terminal("claude"), "Fix the badge", "t1/p1", images = 2)
+        testScheduler.runCurrent()
+        assertEquals("Fix the badge", s.composer.text)
+        assertNull(s.composer.editing)
+        assertEquals(2, s.composer.attachments.size)
+        assertEquals(
+            listOf("t1/p1", "t1/p1"),
+            s.socket.sentOf("conversationImage").map { it.string("item") }
+        )
+    }
+
+    @Test
+    fun `a message for an agent at work that Claude hands back comes as it was written`() =
+        runTest {
+            val s = setup()
+            s.vm.cancelEdit()
+            testScheduler.runCurrent()
+            val sent = ConversationAgentsTray.forwarded("reviewer", "Also tests")
+            s.t.session.takeBack(terminal("claude"), UnansweredPrompt(sent))
+            testScheduler.runCurrent()
+            assertEquals("Also tests", s.composer.text)
+        }
 
     @Test
     fun `cancel puts the message box back as it was before the edit`() = runTest {

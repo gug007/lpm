@@ -14,6 +14,8 @@ interface Entry {
   id: string;
   /** Epoch ms; for a tool call, when it was called. */
   at?: number;
+  /** The host's mark of what it says; absent from a host that keeps no older entries current (keptEntries.ts). */
+  v?: string;
 }
 
 // What a turn ran on and took, kept on its prompt (agent_conversation_turn.rs):
@@ -46,7 +48,7 @@ export interface PromptItem extends Entry {
   origin?: PromptOrigin;
   /** The files as lpm saved them when its turn started, to undo the turn (agent_checkpoint_store.rs). */
   checkpoint?: string;
-  /** Files its turn changed that were undone by themselves since, as `path` on their edits. */
+  /** Files its turn changed that were undone since, one by one or with the whole turn, as `path` on their edits. */
   undoneFiles?: string[];
 }
 
@@ -54,6 +56,9 @@ export interface PromptItem extends Entry {
 export interface ReplyMedia {
   path: string;
   kind: "image" | "video";
+  /** When the file was last written, in epoch ms: one written again at the same
+   *  path is another. Absent from a host that doesn't say. */
+  version?: number;
   /** lpm made it, so it shows as the reply rather than small under its words. */
   made?: boolean;
   width?: number;
@@ -104,6 +109,8 @@ export interface AgentRun {
   tokens?: number;
   /** Its own transcript says it's over, before the session heard back from it. */
   ended?: boolean;
+  /** It's over only because it went quiet: cut off, so it reported nothing. */
+  quiet?: boolean;
 }
 
 export interface ToolItem extends Entry {

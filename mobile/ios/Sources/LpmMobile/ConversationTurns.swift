@@ -178,7 +178,7 @@ extension ConversationRow {
     private static func turnEnd(_ turn: ArraySlice<ConversationItem>, worked: TimeInterval?) -> ConversationTurnEnd? {
         guard let prompt = turn.first, prompt.startsTurn, turn.count > 1 else { return nil }
         let changes = ConversationChanges(turn)
-        let undo = TurnUndo(prompt)
+        let undo = TurnUndo(prompt, paths: ConversationRewind.editedPaths(turn, changes))
         // The stop it ends on says how long it took.
         var worked = worked
         if case .notice(_, .interrupted?)? = turn.last?.kind { worked = nil }

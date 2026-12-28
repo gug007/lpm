@@ -90,7 +90,7 @@ describe("auto mode", () => {
     const [no, yes] = dialog.options;
     expect(answerKeys(dialog, no)).toBe("\r");
     expect(answerKeys(dialog, yes)).toBe(`${DOWN}\r`);
-    expect(inputWrites(dialog, amendBox(yes, "Claude"), "be quick")).toEqual([DOWN, "\t", "be quick", "\r"]);
+    expect(inputWrites(dialog, amendBox(yes, "Claude"), "be quick")).toEqual([DOWN, "\t", "\x1b[200~be quick\x1b[201~", "\r"]);
   });
 
   it("writes in the box Tab opened on its answer", () => {

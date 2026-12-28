@@ -3,12 +3,13 @@ import { RevealInFinder } from "../../../../bridge/commands";
 import type { AnswerVideo } from "../../../conversation/answerVideo";
 import { revealLabel } from "../../../machineWords";
 import { toast } from "../../../notifications/toast";
+import { isPeerMarked } from "../../../peer/markers";
 import { betterThan, VIDEO_QUALITY_INFO } from "../../../videoQuality";
 import { useConversationScope } from "../conversationScope";
 import { useConversationMenu } from "../useConversationMenu";
 
-// The ⋯ beside a finished video: where its file is, and making it again, as it
-// is or better.
+// The ⋯ beside a finished video: where its file is, when that's on this
+// computer, and making it again, as it is or better.
 export function AnswerVideoMenu({ video, path, onAgain }: { video: AnswerVideo; path: string; onAgain: () => void }) {
   const { video: actions } = useConversationScope();
   const { onMore, fromMore, menu } = useConversationMenu({ folds: false });
@@ -26,10 +27,14 @@ export function AnswerVideoMenu({ video, path, onAgain }: { video: AnswerVideo; 
         <Ellipsis size={13} aria-hidden />
       </button>
       {menu([
-        {
-          label: revealLabel(),
-          onClick: () => void RevealInFinder(path).catch((err: unknown) => toast.error(String(err))),
-        },
+        ...(isPeerMarked(path)
+          ? []
+          : [
+              {
+                label: revealLabel(),
+                onClick: () => void RevealInFinder(path).catch((err: unknown) => toast.error(String(err))),
+              },
+            ]),
         {
           label: "Make it again",
           group: true,

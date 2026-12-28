@@ -8,6 +8,8 @@ export interface ReviewComment {
   /** Absent where the diff doesn't number its lines. */
   line?: number;
   endLine?: number;
+  /** The agent's edit whose own diff it was left on: its lines are numbered as the file was then. */
+  edit?: string;
   /** The lines commented on, as they read then, so the agent finds them even if they moved. */
   code: string;
   body: string;

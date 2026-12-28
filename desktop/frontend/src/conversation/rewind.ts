@@ -1,8 +1,9 @@
+import { aboveDraft } from "../agentDialogDraft";
 import { plural } from "../projectArchive";
 import { sendTerminalInput } from "../terminal-io";
 import { heldInput, screenRows, sleep, until } from "./agentScreen";
 import { emptyInput } from "./emptyInput";
-import { editedPath } from "./rewindChoices";
+import { editedPaths } from "./rewindChoices";
 import { typeCommand } from "./typeCommand";
 import {
   RESTORE_BOTH,
@@ -12,23 +13,36 @@ import {
   rewindOption,
   rewindQuote,
   rewindSelected,
+  showsInput,
   showsPrompt,
   showsRewind,
   showsRewindMenu,
 } from "./rewindScreen";
 import type { ConversationItem } from "./types";
 
+const COMMAND = "/rewind";
 const UP = "\x1b[A";
 const ESC = "\x1b";
 const CLEAR_INPUT = "\x03";
+const BACKSPACE = "\x7f";
 const SHOWS_MS = 4000;
 // The list is drawn a moment before it takes keys: one sent sooner goes to the
 // input box under it.
 const TAKES_KEYS_MS = 150;
-const MOVES_MS = 1200;
+// A busy computer draws a key this late. Sent again too soon, it moves twice.
+const MOVES_MS = 4000;
 const RESTORES_MS = 20_000;
 // Past this many rows up, the prompt isn't in the list.
 const MAX_ROWS = 400;
+
+/** What lpm puts back when a chat is rewound. */
+export interface RewindFiles {
+  count: number;
+  /** Every file goes back, what was changed outside the chat included, as the chat's changes won't come off alone. */
+  whole: boolean;
+  /** Another tab's agent has worked in the folder since. */
+  others: boolean;
+}
 
 export interface RewindPlan {
   prompt: string;
@@ -42,12 +56,23 @@ export interface RewindPlan {
   paths: string[];
   /** lpm saved the files before the prompt's turn, so it puts them back rather than Claude. */
   checkpoint?: string;
+  files?: RewindFiles;
 }
 
+/** Files a rewind to before the prompt puts back. */
+export const rewindCount = ({ changed, files }: RewindPlan): number => files?.count ?? changed;
+
 /** What the dialog says a rewind to before the prompt undoes, and what it leaves. */
-export function rewindText({ changed, ran, checkpoint }: RewindPlan): string {
-  if (changed > 0 && checkpoint) {
-    return `${plural(changed, "file")} changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it.`;
+export function rewindText({ changed, ran, files }: RewindPlan): string {
+  if (files) {
+    const { count, whole, others } = files;
+    if (count === 0) return "Claude forgets everything after the prompt. The files are already back to how they were before it.";
+    const them = count === 1 ? "it back as it was" : "them back as they were";
+    const back = whole
+      ? "every file back as it was before the prompt, changes made outside this chat included"
+      : `${them} before the prompt, what commands changed included`;
+    const text = `${plural(count, "file")} changed since then. lpm puts ${back}, and Claude forgets everything after it.`;
+    return others ? `${text} Another agent has worked in this folder since. ${whole ? "Its changes go too." : "Its changes stay."}` : text;
   }
   if (changed > 0) {
     const restored = `${plural(changed, "file")} changed since then. Claude restores ${changed === 1 ? "it" : "them"} from its checkpoints, and forgets everything after the prompt.`;
@@ -65,11 +90,10 @@ export function rewindPlan(items: ConversationItem[], id: string): RewindPlan | 
   const target = items[at];
   if (target?.kind !== "prompt" || !target.text.trim()) return null;
   const later = items.slice(at + 1);
-  const paths = later.flatMap((item) => editedPath(item) || []);
+  const paths = editedPaths(later);
   const ran = later.some((item) => item.kind === "tool" && item.what === "run");
   const prompts = later.flatMap((item) => (item.kind === "prompt" ? [item.text] : []));
-  const edited = [...new Set(paths)];
-  return { prompt: target.text, later: prompts, changed: edited.length, ran, paths: edited, checkpoint: target.checkpoint };
+  return { prompt: target.text, later: prompts, changed: paths.length, ran, paths, checkpoint: target.checkpoint };
 }
 
 /** Goes back to before the plan's prompt with Claude Code's own /rewind, driven
@@ -81,6 +105,12 @@ export async function rewindAgent(terminalId: string, plan: RewindPlan, code: bo
   const rows = () => screenRows(terminalId);
   const send = (data: string) => sendTerminalInput(terminalId, data);
   const close = async () => {
+    // Esc would turn down a question that came up in the list's place.
+    const closes = () => showsRewind(rows()) || (showsInput(rows()) && aboveDraft(rows()) === null);
+    if (!(await until(closes, 600))) {
+      if (heldInput(terminalId) === COMMAND) await send(BACKSPACE.repeat(COMMAND.length));
+      return;
+    }
     await send(ESC);
     if (!(await until(() => !showsRewind(rows()), 600))) await send(ESC);
     // A key the list missed may have put an old prompt in the input box.
@@ -91,7 +121,8 @@ export async function rewindAgent(terminalId: string, plan: RewindPlan, code: bo
     throw new Error(why);
   };
 
-  await typeCommand(terminalId, "/rewind");
+  await emptyInput(terminalId);
+  await typeCommand(terminalId, COMMAND);
   if (!(await until(() => rewindSelected(rows()), SHOWS_MS))) return fail("Claude didn't open its rewind list.");
 
   await sleep(TAKES_KEYS_MS);

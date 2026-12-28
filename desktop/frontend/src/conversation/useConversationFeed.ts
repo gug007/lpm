@@ -5,8 +5,9 @@ import { toast } from "../notifications/toast";
 import type { AnswerVideo } from "./answerVideo";
 import type { ChatPin } from "./chatPins";
 import type { ConversationItem } from "./types";
+import { keptBefore } from "./keptEntries";
 import { applyFrame, EMPTY_LIST, prependPage, type ConversationList } from "./list";
-import { loadBackTo, saysWords } from "./loadBack";
+import { type LoadedBack, loadBackTo, NOT_THERE, saysWords } from "./loadBack";
 
 // The cadence lpm Link's watch keeps while the agent works: it appends all the
 // time, and only what it appended is read. A finished agent writes nothing until
@@ -37,7 +38,7 @@ export interface ConversationFeed {
   loadingEarlier: boolean;
   loadEarlier: () => void;
   /** Loads back as far as entry `id`; false when it isn't there any more. */
-  loadBack: (id: string) => Promise<boolean>;
+  loadBack: (id: string) => Promise<LoadedBack>;
   /**
    * Looks back for an entry, which `show` then loads back to. Null when it
    * couldn't be read, or once `wanted` says nobody waits for it.
@@ -62,6 +63,11 @@ interface FeedPace {
 // One tab's conversation, read while the view shows it.
 export function useConversationFeed(projectName: string, session: AgentSessionRef, pace: FeedPace): ConversationFeed {
   const [list, setList] = useState<ConversationList>(EMPTY_LIST);
+  const latest = useRef(list);
+  const change = useCallback((to: (now: ConversationList) => ConversationList) => {
+    latest.current = to(latest.current);
+    setList(latest.current);
+  }, []);
   const [readLive, setReadLive] = useState(pace.live);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const paceRef = useRef(pace);
@@ -73,14 +79,17 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
 
   useEffect(() => {
     let watch: string | undefined;
+    // The entry the watch keeps the list current from.
+    let start: string | undefined;
     let stopped = false;
     let asking = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
-    setList(EMPTY_LIST);
+    change(() => EMPTY_LIST);
     readOnce.current = false;
     const closeWatch = () => {
       if (watch) AgentConversationClose(watch, projectName).catch(() => {});
       watch = undefined;
+      start = undefined;
     };
     const wanted = () => {
       const { active, once } = paceRef.current;
@@ -90,12 +99,19 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       if (!wanted() || document.hidden) return;
       const { live, once } = paceRef.current;
       watch ??= crypto.randomUUID();
-      const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent);
+      const kept = keptBefore(latest.current.items, start);
+      const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent, kept);
       if (stopped) return;
-      if (frame) setList((current) => applyFrame(current, frame));
+      if (kept) start = kept.from;
+      if (frame) change((now) => applyFrame(now, frame));
+      setReadLive(live);
+      if (frame?.reset) {
+        start = frame.items?.[0]?.id;
+        // What it kept from before a whole list can have changed too.
+        if (keptBefore(latest.current.items, start)) return read();
+      }
       // A still chat that couldn't be read is asked again.
       if (once && frame?.ok !== false) readOnce.current = true;
-      setReadLive(live);
     };
     const tick = async () => {
       if (asking || !wanted()) return;
@@ -109,7 +125,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
         if (stopped) return;
         // The host may already have advanced its cursor past the lost reply.
         closeWatch();
-        setList((current) => applyFrame(current, { ok: false, error: String(err) }));
+        change((now) => applyFrame(now, { ok: false, error: String(err) }));
         setReadLive(live);
         wait = RETRY_MS;
       }
@@ -125,7 +141,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       clearTimeout(timer);
       closeWatch();
     };
-  }, [projectName, provider, sessionId, forkedFrom, agent]);
+  }, [projectName, provider, sessionId, forkedFrom, agent, change]);
 
   // A still chat shown again hasn't changed; one that stirred or went still has.
   useEffect(() => {
@@ -142,12 +158,12 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
     if (!list.more || !first || loadingEarlier) return;
     setLoadingEarlier(true);
     AgentConversationPage(projectName, provider, sessionId, first, agent)
-      .then((page) => setList((now) => prependPage(now, first, page)))
+      .then((page) => change((now) => prependPage(now, first, page)))
       .catch((err) => toast.error(String(err)))
       .finally(() => setLoadingEarlier(false));
   };
 
-  const lookBack = async (what: Sought, wanted?: () => boolean): Promise<LookedBack | null> => {
+  const look = async (what: Sought, wanted?: () => boolean): Promise<LookedBack | null> => {
     const id = "entry" in what ? what.entry : undefined;
     const sought = "entry" in what ? (item: ConversationItem) => item.id === what.entry : saysWords(what.words);
     const first = list.items[0]?.id;
@@ -164,23 +180,31 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       return {
         id: page.hit,
         entries: page.items.length + list.items.length,
-        show: () => setList((now) => prependPage(now, first, page)),
+        show: () => change((now) => prependPage(now, first, page)),
       };
-    } catch (err) {
-      toast.error(String(err));
-      return null;
     } finally {
       setLoadingEarlier(false);
     }
   };
-  const loadBack = async (id: string) => {
-    const back = await lookBack({ entry: id });
-    back?.show();
-    return back?.id !== undefined;
+  const lookBack = (what: Sought, wanted?: () => boolean) =>
+    look(what, wanted).catch((err: unknown) => {
+      toast.error(String(err));
+      return null;
+    });
+  const loadBack = async (id: string): Promise<LoadedBack> => {
+    try {
+      const back = await look({ entry: id });
+      back?.show();
+      return back?.id === undefined ? "gone" : "there";
+    } catch (err) {
+      if (String(err).includes(NOT_THERE)) return "gone";
+      toast.error(String(err));
+      return "failed";
+    }
   };
-  const setPins = useCallback((pins: ChatPin[]) => setList((now) => ({ ...now, pins })), []);
+  const setPins = useCallback((pins: ChatPin[]) => change((now) => ({ ...now, pins })), [change]);
 
-  const setVideos = useCallback((videos: AnswerVideo[]) => setList((now) => ({ ...now, videos })), []);
+  const setVideos = useCallback((videos: AnswerVideo[]) => change((now) => ({ ...now, videos })), [change]);
 
   return { list, live: readLive, loadingEarlier, loadEarlier, loadBack, lookBack, setPins, setVideos };
 }

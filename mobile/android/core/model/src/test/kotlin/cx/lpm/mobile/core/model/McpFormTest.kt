@@ -43,6 +43,19 @@ class McpFormTest {
     }
 
     @Test
+    fun `a text cut short is only written again`() {
+        val cut = McpFormField.parse(
+            Json.parseToJsonElement(
+                """{"label": "Name", "current": true, "kind": "text",
+                "value": "The big spring …", "cut": true}"""
+            ).jsonObject
+        )
+        assertEquals(true, cut.cut)
+        assertEquals("", cut.written)
+        assertEquals("Spring", McpFormField("Name", value = "Spring").written)
+    }
+
+    @Test
     fun `a longer list says how many choices are out of sight`() {
         val field = McpFormField.parse(
             Json.parseToJsonElement(

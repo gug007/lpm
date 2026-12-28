@@ -3,7 +3,9 @@ package cx.lpm.mobile.core.push.watch
 import android.content.Context
 import cx.lpm.mobile.core.data.di.ApplicationScope
 import cx.lpm.mobile.core.data.push.AgentAnswer
+import cx.lpm.mobile.core.data.push.AgentAnswerAction
 import cx.lpm.mobile.core.data.push.AnswerOutcome
+import cx.lpm.mobile.core.model.isAnswerTooLong
 import cx.lpm.mobile.core.push.AnswerHandler
 import cx.lpm.mobile.core.push.R
 import cx.lpm.mobile.core.watch.WatchReply
@@ -61,10 +63,17 @@ class WatchLink @Inject constructor(
 
     /** Presses the button; null once the Mac took the answer, else why not. */
     private suspend fun answer(request: WatchRequest.Answer): String? {
+        val press = WatchPress.of(request.action)
+        val writes = (press as? WatchPress.Answer)?.action == AgentAnswerAction.Input
+        if (writes && isAnswerTooLong(request.text.orEmpty())) {
+            return context.getString(R.string.answer_too_long)
+        }
         if (isAgentItem(request.item)) return answerAgent(request)
         val shown = feed.shown().firstOrNull { it.id == request.item }
             ?: return context.getString(R.string.watch_answered_already)
-        val press = WatchPress.of(request.action)
+        if (request.asked != null && request.asked != WatchItems.asked(shown.alert)) {
+            return context.getString(R.string.watch_question_changed)
+        }
         if (press == null || shown.buttons.none { it.id == request.action }) {
             return context.getString(R.string.watch_button_gone)
         }
@@ -82,7 +91,11 @@ class WatchLink @Inject constructor(
     private suspend fun answerAgent(request: WatchRequest.Answer): String? {
         val agent = feed.agents().waiting.firstOrNull { it.itemId == request.item }
             ?: return context.getString(R.string.watch_answered_already)
-        val button = agent.row.ask?.let(context::waitingButtons)
+        val ask = agent.row.ask
+        if (request.asked != null && ask != null && request.asked != asked(ask)) {
+            return context.getString(R.string.watch_question_changed)
+        }
+        val button = ask?.let(context::waitingButtons)
             ?.firstOrNull { it.id == request.action }
             ?: return context.getString(R.string.watch_button_gone)
         val press = WatchPress.of(request.action) as? WatchPress.Answer

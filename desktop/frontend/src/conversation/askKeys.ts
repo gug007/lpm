@@ -1,5 +1,6 @@
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
 import type { FormAction } from "../agentDialogForm";
+import { isSandboxAsk } from "../agentDialogSandbox";
 
 export type AskKey = { pick: AgentDialogOption } | { form: FormAction } | { note: true } | null;
 
@@ -17,6 +18,8 @@ interface Pressed {
  *  ↑/↓ move the highlight, Space ticks the highlighted box, n writes a preview's note and Esc cancels. */
 export function askKey(e: Pressed, dialog: AgentDialog): AskKey {
   if (e.metaKey || e.ctrlKey || e.altKey) return null;
+  // It has no highlight to move, and Esc would stop the agent's turn.
+  if (isSandboxAsk(dialog)) return pickOf(dialog.options.find((o) => o.key === e.key));
   const form = !!dialog.tabs;
   switch (e.key) {
     case "Tab":

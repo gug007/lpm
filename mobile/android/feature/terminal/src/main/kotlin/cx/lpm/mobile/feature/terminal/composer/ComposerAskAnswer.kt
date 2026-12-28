@@ -2,77 +2,46 @@ package cx.lpm.mobile.feature.terminal.composer
 
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.data.agents.WriteOutcome
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
-import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.agentRow
 import cx.lpm.mobile.core.model.amendBox
 import cx.lpm.mobile.core.model.answerBox
+import cx.lpm.mobile.core.model.clears
+import cx.lpm.mobile.core.model.currentTab
+import cx.lpm.mobile.core.model.isAnswerTooLong
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-
-/** The question the message box writes an answer for, and the agent asking it, by name. */
-data class ComposerAsk(val target: AskAnswerTarget, val agent: String)
-
-/** Why an answer written in the message box didn't go. */
-sealed interface AskAnswerProblem {
-    /** The question on screen is no longer the one the box was answering. */
-    data object Changed : AskAnswerProblem
-
-    /** It didn't reach the agent, for this reason. */
-    data class Failed(val error: String) : AskAnswerProblem
-
-    /** A message waits: Enter would pick the question's highlighted answer. */
-    data object Unanswered : AskAnswerProblem
-}
-
-/**
- * What a message sent now from a terminal's message box does while its agent waits on a
- * question and no answer is being written there (PROTOCOL.md, Answering in words; iOS
- * AskReply). Pasted into the question it would only pick the highlighted answer.
- */
-internal sealed interface AskReply {
-    /** It goes out as a prompt: no question is known, or the Mac writes no answers. */
-    data object Prompt : AskReply
-
-    /** It is the answer of the question's text box. */
-    data class Answer(val target: AskAnswerTarget) : AskReply
-
-    /** It goes with a yes or a no, whichever the reader says. */
-    data class Choose(val choice: AskChoice) : AskReply
-
-    /** It stays in the message box until the question is answered. */
-    data object Wait : AskReply
-}
-
-/** A question [agent] waits on a yes or a no to, which take a message with them. */
-data class AskChoice(val read: AgentDialogRead, val dialog: AgentDialog, val agent: String) {
-    /** The answers that take one. */
-    val answers: List<AgentDialogOption> = dialog.options.filter { it.amends }
-}
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * A terminal's message box writing the answer to a question's text box (see
  * [AskAnswerStore]; the desktop's useComposerAskAnswer): it starts from what the box
  * already holds, ends when the question leaves the screen or the agent moves on, and
- * [send] writes the message into the question in place of sending it as a prompt. A
+ * [send] writes the message into the question in place of sending it as a prompt. Another
+ * question of the same form can be looked at meanwhile: the answer goes to its own. A
  * message sent while the question waits with no answer begun is its box's answer too, or
  * waits ([reply]). A picture goes as its file's path, as it does in a prompt.
  */
@@ -82,7 +51,7 @@ internal class ComposerAskAnswer(
     private val project: String,
     session: MacSession?,
     private val store: ComposerStore?,
-    scope: CoroutineScope,
+    private val scope: CoroutineScope,
     private val prefill: (String) -> Unit,
     private val warn: (Int) -> Unit,
     /** The answer went in: it leaves the message box. */
@@ -107,6 +76,8 @@ internal class ComposerAskAnswer(
 
     private var started: AskAnswerTarget? = null
 
+    private var goingBack: Job? = null
+
     init {
         if (dialogs != null && projects != null) {
             scope.launch {
@@ -115,7 +86,7 @@ internal class ComposerAskAnswer(
                         flowOf(true)
                     } else {
                         combine(dialogs.state, projects.state) { d, p ->
-                            asked(choice.read, choice.dialog, d, p) != null
+                            asked(d, p) { choice.asks(it) } != null
                         }
                     }
                 }.collect { asks -> if (!asks) offered.value = null }
@@ -129,28 +100,30 @@ internal class ComposerAskAnswer(
                             flowOf(null)
                         } else {
                             combine(dialogs.state, projects.state) { d, p ->
-                                target to asked(target.read, target.dialog, d, p)
+                                target to asked(d, p) {
+                                    target.answers(it) || target.sharesForm(it)
+                                }
                             }
                         }
                     }
                     .collect { pair -> show(pair?.first, pair?.second) }
+            }
+            scope.launch {
+                answers.handedBack.filter { it.terminal == termId }.collect {
+                    if (isEmpty()) prefill(it.text)
+                }
             }
         }
     }
 
     val active: Boolean get() = shown.value != null
 
-    /** The agent's name while it still asks [asked] of [of] on screen; null once it doesn't. */
+    /** The agent's name while what it asks on screen is [ours]; null once it isn't. */
     private fun asked(
-        of: AgentDialogRead,
-        asked: AgentDialog,
         dialogs: AgentDialogState,
-        projects: ProjectsState
-    ): String? {
-        val read = dialogs.reads[termId]
-        if (read?.key != of.key || read.dialog?.id != asked.id) return null
-        return asking(read, projects)
-    }
+        projects: ProjectsState,
+        ours: (AgentDialogRead) -> Boolean
+    ): String? = dialogs.reads[termId]?.takeIf(ours)?.let { asking(it, projects) }
 
     /** The agent's name while it waits on [read]'s report; null once it doesn't. */
     private fun asking(read: AgentDialogRead, projects: ProjectsState): String? {
@@ -173,21 +146,23 @@ internal class ComposerAskAnswer(
             started = target
             offered.value = null
             val held = target.option.text.orEmpty()
-            val empty = store?.current?.tabs?.all { it.text.isBlank() && it.attachments.isEmpty() }
-            if (held.isNotEmpty() && empty == true) prefill(held)
+            if (held.isNotEmpty() && isEmpty()) prefill(held)
         }
     }
 
+    private fun isEmpty(): Boolean =
+        store?.current?.tabs?.all { it.text.isBlank() && it.attachments.isEmpty() } == true
+
     /** The message box came on screen, or left it. */
-    fun composerShown(on: Boolean) {
-        answers?.composerShown(termId, on)
+    fun composerShown(on: Boolean, words: () -> BoxedWords) {
+        answers?.composerShown(termId, on, words)
     }
 
     /**
      * Writes the [tab]'s message, as [state] composes it, in the question's box, with a yes
      * when [approve]; true once it's on its way. The message leaves the box once the Mac
-     * took it, and stays when it didn't, with why: a refusal means the question changed, and
-     * puts the answer away. Nothing happens while another answer is on its way.
+     * took it, and stays when it didn't, with why. A question that changed or has gone
+     * puts the answer away too. Nothing happens while another answer is on its way.
      */
     fun send(state: SendState, tab: ComposerTab, approve: Boolean): Boolean {
         val target = shown.value?.target ?: return false
@@ -273,7 +248,27 @@ internal class ComposerAskAnswer(
         tab: ComposerTab,
         approve: Boolean
     ): Boolean {
-        val body = when (state) {
+        val body = words(target, state) ?: return false
+        val dialogs = dialogs ?: return false
+        val now = dialogs.state.value
+        if (termId in now.picking || termId in now.acting || goingBack?.isActive == true) {
+            return false
+        }
+        failure.value = null
+        val written = Written(target, body, SentDraft(tab), tab.draft, approve)
+        val read = now.reads[termId]
+        if (read != null && target.answers(read)) return write(written, read)
+        if (read == null || !dialogs.formAvailable || !target.sharesForm(read)) {
+            changed()
+            return false
+        }
+        goingBack = scope.launch { goBack(written, read) }
+        return true
+    }
+
+    /** What a message says as an answer; null when it can't go, which the message box says. */
+    private fun words(target: AskAnswerTarget, state: SendState): String? {
+        val text = when (state) {
             is SendState.Ready -> state.body
 
             is SendState.DroppedFailures -> {
@@ -283,36 +278,90 @@ internal class ComposerAskAnswer(
 
             SendState.Pending -> {
                 warn(R.string.composer_still_uploading)
-                return false
+                return null
             }
 
-            SendState.Empty -> return false
+            SendState.Empty -> if (target.option.clears) "" else return null
         }
-        val dialogs = dialogs ?: return false
-        val now = dialogs.state.value
-        if (termId in now.picking || termId in now.acting) return false
-        val read = now.reads[termId]?.takeIf {
-            it.key == target.read.key && it.dialog?.id == target.dialog.id
+        if (isAnswerTooLong(text)) {
+            failure.value = AskAnswerProblem.TooLong
+            return null
         }
+        return text
+    }
+
+    /** The own choice in [tab], as the card sends the question it's written for. */
+    fun boxed(state: SendState, tab: ComposerTab): BoxedWords {
+        val target = shown.value?.target ?: return BoxedWords.None
+        if (state == SendState.Empty && !target.option.clears) return BoxedWords.None
+        val body = words(target, state) ?: return BoxedWords.Held
         failure.value = null
-        val sent = SentDraft(tab)
-        val went = read != null &&
-            dialogs.write(target.option, body, approve, read) { outcome ->
-                when (outcome) {
-                    WriteOutcome.Taken -> {
-                        answers?.clear(termId)
-                        settle(sent)
-                        onSent(body, tab.draft)
-                    }
+        val written = Written(target, body, SentDraft(tab), tab.draft, approve = false)
+        return BoxedWords.Words(
+            AskWords(target.option, body) { landed(written, target.read, it) }
+        )
+    }
 
-                    is WriteOutcome.Refused -> changed()
+    private class Written(
+        val target: AskAnswerTarget,
+        val body: String,
+        val sent: SentDraft,
+        val draft: String?,
+        val approve: Boolean
+    )
 
-                    is WriteOutcome.Unreached ->
-                        failure.value = AskAnswerProblem.Failed(outcome.error)
-                }
-            }
+    /** Puts what was [written] in its question's box, on screen in [read]. */
+    private fun write(written: Written, read: AgentDialogRead): Boolean {
+        val went = dialogs?.write(
+            written.target.option,
+            written.body,
+            written.approve,
+            read
+        ) { landed(written, read, it) } == true
         if (!went) changed()
         return went
+    }
+
+    private fun landed(written: Written, read: AgentDialogRead, outcome: WriteOutcome) {
+        when (outcome) {
+            WriteOutcome.Taken -> {
+                answers?.answered(read, written.target.option, written.body)
+                answers?.clear(termId)
+                settle(written.sent)
+                if (written.body.isNotEmpty()) onSent(written.body, written.draft)
+            }
+
+            is WriteOutcome.Refused -> if (outcome.gone) {
+                changed()
+            } else {
+                failure.value = AskAnswerProblem.Failed(outcome.error)
+            }
+
+            is WriteOutcome.Unreached -> failure.value = AskAnswerProblem.Failed(outcome.error)
+        }
+    }
+
+    /** Another question of the form is on screen in [read]: back to its own, to answer that. */
+    private suspend fun goBack(written: Written, read: AgentDialogRead) {
+        val dialogs = dialogs ?: return
+        val target = written.target
+        dialogs.act(AgentFormAction.Tab(target.dialog.currentTab), read)
+        val now = withTimeoutOrNull(BACK_MS) {
+            dialogs.state.first {
+                val shown = it.reads[termId]
+                val settled = shown == null || target.answers(shown) || !target.sharesForm(shown)
+                termId !in it.acting && (settled || it.errors[termId] != null)
+            }
+        }
+        // Put away meanwhile, it isn't sent after all.
+        if (answers?.targets?.value?.get(termId) != target) return
+        val back = now?.reads?.get(termId)?.takeIf(target::answers)
+        val error = now?.errors?.get(termId)
+        when {
+            back != null -> write(written, back)
+            error != null -> failure.value = AskAnswerProblem.Failed(error)
+            else -> changed()
+        }
     }
 
     private fun changed() {
@@ -327,5 +376,10 @@ internal class ComposerAskAnswer(
 
     fun dismissProblem() {
         failure.value = null
+    }
+
+    private companion object {
+        // The Mac has ten seconds to say it went back, and a moment to read the screen again.
+        const val BACK_MS = 12_000L
     }
 }

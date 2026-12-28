@@ -67,6 +67,10 @@ class AnswerHandler @Inject constructor(
      */
     internal suspend fun send(request: AnswerRequest, notice: Boolean = true): AnswerOutcome? {
         val answer = request.answer
+        if (answer?.isTooLong == true) {
+            answers.keep(answer)
+            return notices.tooLong(request, answer.text.orEmpty())
+        }
         val jobAnswer = request.jobAnswer
         val outcome = when {
             answer != null -> send(answer)

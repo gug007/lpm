@@ -6,6 +6,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
+import cx.lpm.mobile.core.data.agents.agentAsks
 import cx.lpm.mobile.core.data.commands.LpmCommandsStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
@@ -32,6 +33,7 @@ import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.MachineNoun
 import cx.lpm.mobile.core.model.MentionAgent
 import cx.lpm.mobile.core.model.MentionPlace
+import cx.lpm.mobile.core.model.OpenAgent
 import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.core.model.RepoIssue
 import cx.lpm.mobile.core.model.ServiceInfo
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -119,8 +122,18 @@ class ComposerViewModel @AssistedInject constructor(
             store?.tie(draft)
         }
 
-        override fun send(way: SendWay) {
-            sendComposed(onSend = null, askReply(null), way)
+        override fun outgoing(): SentDraft? {
+            pushInput(currentText)
+            return store?.current?.activeTab?.let { SentDraft(it) }
+        }
+
+        override fun workedOut(run: SentDraft, prompt: String, way: SendWay?) {
+            pushInput(currentText)
+            store?.workedOut(run, prompt) {
+                showStoreText()
+                if (way != null) sendComposed(onSend = null, replyTo(way), way)
+            }
+            showStoreText()
         }
     }
 
@@ -143,6 +156,12 @@ class ComposerViewModel @AssistedInject constructor(
         target,
         viewModelScope,
         linkReady = { session?.state?.value?.isReady == true },
+        listed = { session?.link?.state?.value?.listAsOf == null },
+        asks = {
+            session?.agentAsks(target.project, target.termId) == true ||
+                askAnswer.reply() != AskReply.Prompt
+        },
+        onAsked = { askAnswer.hold() },
         onSent = ::noteSent
     )
 
@@ -319,6 +338,15 @@ class ComposerViewModel @AssistedInject constructor(
                 .distinctUntilChanged()
                 .collect { open -> if (open && lpmCommandsHere()) lpmCommands.menuOpened() }
         }
+        composers?.let { composers ->
+            viewModelScope.launch {
+                composers.keptBack.map { it[target.termId] }.distinctUntilChanged()
+                    .filterNotNull().collect { asks ->
+                        if (asks) askAnswer.hold() else warning.value = R.string.composer_not_sent
+                        composers.saidKept(target.termId)
+                    }
+            }
+        }
         store?.let { store ->
             viewModelScope.launch {
                 store.state.map { it.text }.distinctUntilChanged().collect { text ->
@@ -480,14 +508,22 @@ class ComposerViewModel @AssistedInject constructor(
     }
 
     /** The composer came on screen or left it, where the chat's question card can write. */
-    fun composerShown(on: Boolean) = askAnswer.composerShown(on)
+    fun composerShown(on: Boolean) = askAnswer.composerShown(on) {
+        pushInput(input.text.toString())
+        store?.current?.let { askAnswer.boxed(it.sendState, it.activeTab) } ?: BoxedWords.None
+    }
 
     /** Hold the active tab on the Mac until the agent at work is done. */
     fun sendWhenDone(): Boolean {
         if (lpmCommands.expanding || dictation.state.value.isActive(dictationOwner)) return false
-        if (!queue.canQueue()) return false
-        return sendComposed(onSend = null, AskReply.Prompt, SendWay.WhenDone)
+        // Queued, it would go in at the chat's end, not in the edited prompt's place.
+        if (!queue.canQueue() || store?.current?.editing != null) return false
+        return sendAs(onSend = null, replyTo(SendWay.WhenDone), SendWay.WhenDone)
     }
+
+    /** What a message sent [way] does while the agent's question waits: a queued one waits too. */
+    private fun replyTo(way: SendWay): AskReply =
+        if (way == SendWay.WhenDone) AskReply.Prompt else askReply(null)
 
     /** [reply] is what the message does while the agent's question waits, read once per Send. */
     private fun sendComposed(
@@ -531,12 +567,23 @@ class ComposerViewModel @AssistedInject constructor(
     fun sendVideo(subject: VideoSubject, onSend: ((String) -> Unit)? = null): Boolean =
         deliver(answers.outgoing(subject.prompt), onSend)
 
-    /** What a message does now; one with its own destination is never the question's. */
+    /**
+     * What a message does now; one with its own destination is never the question's, nor one
+     * written in a helper's chat, which waits for the question to be answered.
+     */
     private fun askReply(onSend: ((String) -> Unit)?): AskReply = when {
         onSend != null -> AskReply.Prompt
+
         openCodeAsks() -> AskReply.Wait
-        else -> askAnswer.reply()
+
+        else -> askAnswer.reply().let {
+            if (it != AskReply.Prompt && helper() != null) AskReply.Wait else it
+        }
     }
+
+    /** The agent whose own chat shows over the tab's. */
+    private fun helper(): OpenAgent? = conversations?.state?.value?.openAgents?.get(target.termId)
+        ?.takeIf { inChat.value }
 
     /** What OpenCode asks isn't read, but Enter picks its highlighted answer too. */
     private fun openCodeAsks(): Boolean =
@@ -598,7 +645,7 @@ class ComposerViewModel @AssistedInject constructor(
             chatCommand(body, onSend)?.let { return askChat(it, body, draft) }
         }
         when {
-            way == SendWay.WhenDone -> queue.queue(body, todo, draft)
+            way == SendWay.WhenDone -> queue.queue(forwarded(body), todo, draft)
 
             reply != AskReply.Prompt -> {
                 warning.value = null
@@ -607,7 +654,7 @@ class ComposerViewModel @AssistedInject constructor(
 
             sendNow(body, onSend, stay = way == SendWay.Staying, todo) -> noteSent(body, draft)
 
-            waits && waiting.queueIfAway(body, todo, draft) -> Unit
+            waits && waiting.queueIfAway(forwarded(body), todo, draft) -> Unit
 
             else -> {
                 warning.value = R.string.composer_not_sent
@@ -627,10 +674,13 @@ class ComposerViewModel @AssistedInject constructor(
             onSend(text)
             return true
         }
-        val agent = conversations?.state?.value?.openAgents?.get(target.termId)
-            ?.takeIf { inChat.value && it.working && terminalCli() == "claude" }
-        val sent = agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
-        return terminals?.submit(target.termId, sent, stay, todo) == true
+        return terminals?.submit(target.termId, forwarded(text), stay, todo) == true
+    }
+
+    /** A prompt as the terminal gets it, for Claude to pass on while an agent at work is open. */
+    private fun forwarded(text: String): String {
+        val agent = helper()?.takeIf { it.working && terminalCli() == "claude" }
+        return agent?.let { ConversationAgentsTray.forwarded(it.name, text) } ?: text
     }
 
     /** /rewind or /status sent while the tab shows its chat, which answers it there. */
@@ -668,14 +718,17 @@ class ComposerViewModel @AssistedInject constructor(
     }
 
     /** What a prompt that went out leaves behind: history and Most used. */
-    private fun noteSent(body: String, draft: String?) {
+    private fun noteSent(sent: String, draft: String?) {
+        val body = ConversationAgentsTray.typed(sent)
         if (body.isNotBlank()) {
             terminals?.recordHistory(target.project, target.termId, target.label, body, draft)
         }
         noteSentCommand(body)
     }
 
-    fun editWaiting(id: String) = waiting.edit(id)
+    fun editWaiting(id: String) {
+        waiting.edit(id)
+    }
 
     fun retryWaiting(id: String) = waiting.retry(id)
 

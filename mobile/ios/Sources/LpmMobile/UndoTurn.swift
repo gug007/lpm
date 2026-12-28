@@ -11,18 +11,14 @@ struct TurnCheckpoint: Equatable, Identifiable {
     let at: Date
     /// Files it changed; nil while it runs.
     let files: Int?
+}
 
+extension TurnCheckpoint {
     init?(_ o: [String: Any]) {
         guard let id = o["id"] as? String, !id.isEmpty else { return nil }
         self.id = id
         at = Date(timeIntervalSince1970: ((o["at"] as? NSNumber)?.doubleValue ?? 0) / 1000)
         files = (o["files"] as? NSNumber)?.intValue
-    }
-
-    init(id: String, at: Date, files: Int?) {
-        self.id = id
-        self.at = at
-        self.files = files
     }
 }
 
@@ -35,15 +31,11 @@ struct UndoFile: Equatable {
     var created = false
     /// The agent deleted it: undoing brings it back.
     var deleted = false
+    /// The name it had before the agent renamed it: undoing gives it back.
+    var from: String?
+}
 
-    init(path: String, added: Int = 0, removed: Int = 0, created: Bool = false, deleted: Bool = false) {
-        self.path = path
-        self.added = added
-        self.removed = removed
-        self.created = created
-        self.deleted = deleted
-    }
-
+extension UndoFile {
     init?(_ o: [String: Any]) {
         guard let path = o["path"] as? String, !path.isEmpty else { return nil }
         self.path = path
@@ -51,6 +43,7 @@ struct UndoFile: Equatable {
         removed = (o["removed"] as? NSNumber)?.intValue ?? 0
         created = o["created"] as? Bool ?? false
         deleted = o["deleted"] as? Bool ?? false
+        from = o["from"] as? String
     }
 
     /// Each file by its name, or by its path where two have the same one.
@@ -77,18 +70,14 @@ struct UndoPlan: Equatable {
     var others = false
     /// lpm keeps every one of the paths asked about.
     var covered = true
+    /// Those it doesn't, which stay as they are.
+    var uncovered: [String] = []
+    /// It is of every turn the chat took from this one on, as asked: an older Mac answers
+    /// for this turn alone.
+    var since = false
+}
 
-    init(files: Int = 0, list: [UndoFile] = [], applies: Bool = true, later: Int = 0, headMoved: Bool = false,
-         others: Bool = false, covered: Bool = true) {
-        self.files = files
-        self.list = list
-        self.applies = applies
-        self.later = later
-        self.headMoved = headMoved
-        self.others = others
-        self.covered = covered
-    }
-
+extension UndoPlan {
     init(_ o: [String: Any]) {
         files = (o["files"] as? NSNumber)?.intValue ?? 0
         list = (o["list"] as? [[String: Any]] ?? []).compactMap(UndoFile.init)
@@ -97,6 +86,8 @@ struct UndoPlan: Equatable {
         headMoved = o["headMoved"] as? Bool ?? false
         others = o["others"] as? Bool ?? false
         covered = o["covered"] as? Bool ?? false
+        uncovered = o["uncovered"] as? [String] ?? []
+        since = o["since"] as? Bool ?? false
     }
 }
 
@@ -104,12 +95,15 @@ struct UndoPlan: Equatable {
 struct TurnUndo: Equatable {
     let checkpoint: String
     let prompt: String
+    /// The files the agent says it edited, of which lpm may not have a copy.
+    let paths: [String]
 
     /// The undo a turn starting at `item` offers, when lpm saved the files before it.
-    init?(_ item: ConversationItem?) {
+    init?(_ item: ConversationItem?, paths: @autoclosure () -> [String] = []) {
         guard let item, let text = item.prompt, let checkpoint = item.checkpoint else { return nil }
         self.checkpoint = checkpoint
         prompt = UndoTurnText.firstLine(text)
+        self.paths = paths()
     }
 }
 
@@ -126,6 +120,8 @@ struct UndoTarget: Equatable {
     let terminal: String
     let checkpoint: String
     var prompt: String?
+    /// The files the turn's edits name.
+    var paths: [String] = []
     /// The one file to undo; nil for the whole turn.
     var file: File?
 }
@@ -177,10 +173,27 @@ enum UndoTurnText {
         prompt.map { "before “\($0)”" } ?? "before this turn"
     }
 
+    /// A renamed file's old name, with its folder when only that changed.
+    private static func oldName(_ name: String, _ from: String) -> String {
+        let old = (from as NSString).lastPathComponent
+        return old == name ? from : old
+    }
+
+    /// The files the turn changed that lpm can't put back.
+    private static func uncovered(_ names: [String]) -> String {
+        if names.count == 1 { return "lpm has no copy of \(names[0]), so it stays as it is." }
+        let more = names.count - 2
+        let all = more > 0 ? "\(names[0]), \(names[1]) and \(more) more" : "\(names[0]) and \(names[1])"
+        return "lpm has no copy of \(all), so they stay as they are."
+    }
+
     /// What the question says, a sentence or two to a line.
     static func text(_ plan: UndoPlan, prompt: String?, file: UndoTarget.File? = nil) -> [String] {
         let kept = "lpm keeps a copy, so you can bring it back."
         if let file {
+            if let from = plan.list.first?.from {
+                return ["\(file.name) goes back to being \(oldName(file.name, from)), as it was \(before(prompt)). The turn's other files stay as they are. \(kept)"]
+            }
             return [plan.list.first?.created == true
                 ? "\(file.name) wasn't there \(before(prompt)), so it's deleted. \(kept)"
                 : "\(file.name) goes back to how it was \(before(prompt)). The turn's other files stay as they are. \(kept)"]
@@ -197,6 +210,7 @@ enum UndoTurnText {
         if plan.others {
             lines.append("Another agent has worked in this folder since. \(plan.applies ? "Its changes stay." : "Its changes go too.")")
         }
+        if !plan.uncovered.isEmpty { lines.append(uncovered(plan.uncovered)) }
         if plan.headMoved { lines.append("Commits made since stay on the branch.") }
         return lines
     }

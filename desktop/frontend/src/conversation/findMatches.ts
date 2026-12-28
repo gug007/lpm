@@ -1,5 +1,3 @@
-import { FIND_RESULT_LIMIT } from "../components/terminal/terminalFind";
-
 // What runs on within a line: words around it read on into it. Anything else
 // starts a line of its own, so no match joins two paragraphs, rows or cells.
 const INLINE = new Set(
@@ -26,6 +24,42 @@ export const findable = (text: string): string => lowered(text).replace(/\s/g, "
 /** What to look for, from what was typed. */
 export const findNeedle = (query: string): string => findable(query.trim()).replace(/ +/g, " ");
 
+/** Every match in what was looked through, down the page, as what it starts and
+ *  ends in. Ranges are made for those asked for: the page keeps each range there
+ *  is right through every change to it, and a letter has matches by the thousand. */
+export class FoundMatches {
+  private nodes: Text[] = [];
+  private offsets: number[] = [];
+
+  get count(): number {
+    return this.nodes.length / 2;
+  }
+
+  add(from: Text, start: number, to: Text, end: number): void {
+    this.nodes.push(from, to);
+    this.offsets.push(start, end);
+  }
+
+  range(at: number): Range {
+    const range = document.createRange();
+    range.setStart(this.nodes[2 * at], this.offsets[2 * at]);
+    range.setEnd(this.nodes[2 * at + 1], this.offsets[2 * at + 1]);
+    return range;
+  }
+
+  ranges(from = 0, to = this.count): Range[] {
+    return Array.from({ length: Math.max(0, Math.min(to, this.count) - from) }, (_, i) => this.range(from + i));
+  }
+
+  /** The first that starts in `within`, at `offset` when that's given; -1 with none. */
+  startingIn(within: (node: Text) => boolean, offset?: number): number {
+    for (let at = 0; at < this.count; at++) {
+      if ((offset === undefined || this.offsets[2 * at] === offset) && within(this.nodes[2 * at])) return at;
+    }
+    return -1;
+  }
+}
+
 // A line of the page as it reads, and which text node each part of it is.
 class Line {
   private nodes: Text[] = [];
@@ -35,7 +69,7 @@ class Line {
 
   constructor(
     private readonly needle: string,
-    private readonly ranges: Range[],
+    private readonly found: FoundMatches,
   ) {}
 
   space(): void {
@@ -62,26 +96,23 @@ class Line {
   }
 
   private find(): void {
-    const { needle, ranges, nodes, starts, text } = this;
+    const { needle, found, nodes, starts, text } = this;
     let at = text.indexOf(needle);
     let i = 0;
-    while (at !== -1 && ranges.length < FIND_RESULT_LIMIT) {
+    while (at !== -1) {
       const last = at + needle.length;
       while (i + 1 < nodes.length && starts[i + 1] <= at) i++;
       let j = i;
       while (j + 1 < nodes.length && starts[j + 1] < last) j++;
-      const range = document.createRange();
-      range.setStart(nodes[i], at - starts[i]);
-      range.setEnd(nodes[j], last - starts[j]);
-      ranges.push(range);
+      found.add(nodes[i], at - starts[i], nodes[j], last - starts[j]);
       at = text.indexOf(needle, last);
     }
   }
 }
 
-function look(within: Element, line: Line, ranges: Range[], code: boolean): void {
+function look(within: Element, line: Line, code: boolean): void {
   let apart: boolean | undefined;
-  for (let node = within.firstChild; node && ranges.length < FIND_RESULT_LIMIT; node = node.nextSibling) {
+  for (let node = within.firstChild; node; node = node.nextSibling) {
     if (node.nodeType === Node.TEXT_NODE) {
       line.add(node as Text, code);
       continue;
@@ -94,11 +125,11 @@ function look(within: Element, line: Line, ranges: Range[], code: boolean): void
     } else if (inline) {
       apart ??= APART.test(within.className);
       if (apart) line.space();
-      look(element, line, ranges, code);
+      look(element, line, code);
       if (apart) line.space();
     } else {
       line.end();
-      look(element, line, ranges, code || element.nodeName === "PRE");
+      look(element, line, code || element.nodeName === "PRE");
       line.end();
     }
   }
@@ -107,10 +138,10 @@ function look(within: Element, line: Line, ranges: Range[], code: boolean): void
 // Where `needle` (`findNeedle`) shows in what `root` says, line by line as it
 // reads, code and bold words in it included. What's marked `data-find-skip` is
 // left out.
-export function matchRanges(root: HTMLElement, needle: string): Range[] {
-  const ranges: Range[] = [];
-  const line = new Line(needle, ranges);
-  look(root, line, ranges, false);
+export function findMatches(root: HTMLElement, needle: string): FoundMatches {
+  const found = new FoundMatches();
+  const line = new Line(needle, found);
+  look(root, line, false);
   line.end();
-  return ranges;
+  return found;
 }

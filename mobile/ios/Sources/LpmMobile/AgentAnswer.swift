@@ -15,7 +15,8 @@ struct AgentAnswer: Equatable {
     let text: String?
     /// For Allow: the dialog the notification showed and the choice it named,
     /// so the Mac presses Enter only while that choice is still highlighted. For
-    /// a question's button: the dialog and the choice or text box it answers.
+    /// Deny: the dialog, so Esc turns down no other. For a question's button: the
+    /// dialog and the choice or text box it answers.
     let dialog: String?
     let option: String?
 
@@ -33,7 +34,7 @@ struct AgentAnswer: Equatable {
               let ts = info["ts"] as? Int else { return nil }
         let written = action == .reply || action == .input
         if written, text?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true { return nil }
-        let shown: (dialog: String, option: String)?
+        let shown: (dialog: String, option: String?)?
         switch action {
         case .allow:
             shown = AgentAlertDialog(userInfo: info).map { ($0.id, $0.allowKey) }
@@ -45,7 +46,9 @@ struct AgentAnswer: Equatable {
             guard let dialog = AgentAlertChoices.dialogId(in: info),
                   let option = AgentAnswerAction.option(in: identifier) else { return nil }
             shown = (dialog, option)
-        case .deny, .reply:
+        case .deny:
+            shown = AgentAlertDialog(userInfo: info).map { ($0.id, nil) }
+        case .reply:
             shown = nil
         }
         serverId = (info["serverId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -73,7 +76,7 @@ struct AgentAnswer: Equatable {
         ts = intent.ts
         action = AgentAnswerAction(rawValue: intent.action) ?? (intent.allow ? .allow : .deny)
         text = nil
-        dialog = action == .deny ? nil : intent.dialog
+        dialog = intent.dialog
         option = action == .deny ? nil : intent.option
     }
 
@@ -88,7 +91,7 @@ struct AgentAnswer: Equatable {
         ts = answer.ts
         action = answer.action
         text = nil
-        dialog = answer.action == .deny ? nil : answer.dialog
+        dialog = answer.dialog
         option = answer.action == .deny ? nil : answer.option
     }
 

@@ -15,7 +15,7 @@ export interface TrayAgent {
   /** What it was asked. */
   name: string;
   item: ToolItem;
-  state: "working" | "back" | "failed";
+  state: "working" | "back" | "failed" | "stopped";
 }
 
 /** The kind of a workflow Claude ran: one line for all of its agents, each
@@ -34,6 +34,16 @@ export function isOut(item: ToolItem, live: boolean): boolean {
   return item.note === AWAY || (item.state === "running" && live);
 }
 
+/** Cut off before it was done: left running by an agent that's no longer live,
+ *  or gone quiet in the background. */
+export function isCutOff(item: ToolItem, live: boolean): boolean {
+  if (item.state === "running") return !live;
+  return item.note === AWAY && item.agent?.quiet === true;
+}
+
+/** The agent that sent it off has its report. */
+export const hasReported = (item: ToolItem): boolean => item.state === "done" && item.note !== AWAY;
+
 /** The agents to list while any is out: every one sent off from the turn the
  *  earliest still out was sent in. Empty once all are back. */
 export function trayAgents(items: ConversationItem[], live: boolean): TrayAgent[] {
@@ -48,8 +58,14 @@ export function trayAgents(items: ConversationItem[], live: boolean): TrayAgent[
 // draw again.
 const made = new WeakMap<ToolItem, TrayAgent>();
 
+function trayState(item: ToolItem, live: boolean): TrayAgent["state"] {
+  if (isOut(item, live)) return "working";
+  if (item.state === "failed") return "failed";
+  return isCutOff(item, live) ? "stopped" : "back";
+}
+
 function trayAgent(item: ToolItem, live: boolean): TrayAgent {
-  const state = isOut(item, live) ? "working" : item.state === "failed" ? "failed" : "back";
+  const state = trayState(item, live);
   const known = made.get(item);
   if (known?.state === state) return known;
   const agent: TrayAgent = { id: item.id, name: item.subject || item.verb, item, state };
@@ -80,7 +96,7 @@ export function traySince(agents: TrayAgent[]): number | undefined {
   return agents.find((a) => a.item.at !== undefined)?.item.at;
 }
 
-const TALLY: TrayAgent["state"][] = ["working", "back", "failed"];
+const TALLY: TrayAgent["state"][] = ["working", "back", "failed", "stopped"];
 
 /** "3 working, 1 back, 1 failed". */
 export function trayTally(agents: TrayAgent[]): string {
@@ -105,9 +121,18 @@ export function trayKind(agents: TrayAgent[]): string | undefined {
   return most;
 }
 
+export interface MainAt {
+  /** Claude is at work itself, and on what when a step says. */
+  busy: boolean;
+  activity: WorkingActivity | null;
+  /** It waits for an answer, to its own question or an agent's. */
+  asking: boolean;
+}
+
 /** What main, Claude itself, is at while its agents are out: its own step, else
  *  "Waiting on 3 agents". */
-export function trayMainStep(agents: TrayAgent[], busy: boolean, activity: WorkingActivity | null): string {
+export function trayMainStep(agents: TrayAgent[], { busy, activity, asking }: MainAt): string {
+  if (asking) return "Waiting for your answer";
   if (busy) return activity ? [activity.verb, activity.subject].filter(Boolean).join(" ") : "Working";
   const working = agents.filter((agent) => agent.state === "working").length;
   return working > 0 ? `Waiting on ${count(working, "agent", "agents")}` : "All agents are back";
@@ -123,8 +148,14 @@ export function agentMeta(item: ToolItem, time: string | undefined): string {
     .join(" · ");
 }
 
+const FORWARDED = /^Pass this message on to the ".*" agent with SendMessage, word for word:\n\n/;
+
 /** A message for an agent at work, as Claude gets it to pass on: Claude Code
- *  has no way in for one typed at the prompt unless the agent was named. */
+ *  has no way in for one typed at the prompt unless the agent was named. One
+ *  passed on before, back to be sent again, is asked for once. */
 export function forwardedTo(name: string, text: string): string {
-  return `Pass this message on to the "${name}" agent with SendMessage, word for word:\n\n${text}`;
+  return `Pass this message on to the "${name}" agent with SendMessage, word for word:\n\n${typedMessage(text)}`;
 }
+
+/** The message as it was written, without what asks Claude to pass it on. */
+export const typedMessage = (text: string): string => text.replace(FORWARDED, "");

@@ -24,6 +24,7 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Val
     let checkpoint = field("checkpoint");
     let (undo, path) = (field("undo"), field("path"));
     let whole = v.get("whole").and_then(Value::as_bool).unwrap_or(false);
+    let since = v.get("since").and_then(Value::as_bool).unwrap_or(false);
     let paths: Vec<String> = v
         .get("paths")
         .and_then(Value::as_array)
@@ -40,7 +41,12 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Val
         let mut reply = match t.as_str() {
             "undoTurns" => json!({ "ok": true, "turns": checkpoints::list(&app, &terminal) }),
             "undoTurnPlan" => {
-                answer(checkpoints::plan(&checkpoint, &paths).map(|p| json!({ "plan": p })))
+                let plan = if since {
+                    checkpoints::rewind_plan(&checkpoint, &paths)
+                } else {
+                    checkpoints::plan(&checkpoint, &paths)
+                };
+                answer(plan.map(|p| json!({ "plan": p })))
             }
             "undoFilePlan" => answer(files::plan(&checkpoint, &path).map(|p| json!({ "plan": p }))),
             "undoFile" => answer(

@@ -33,6 +33,17 @@ sealed interface WireTerminals {
         put("d", data)
     }
 
+    /**
+     * The Enter that sends a message typed for an agent. This phone's screen can lag, so
+     * the Mac leaves out one that would answer a question, or that comes [again] for
+     * nothing. An older Mac just presses it.
+     */
+    fun enter(id: String, again: Boolean): String = frame("in") {
+        put("id", id)
+        put("d", "\r")
+        put("again", again)
+    }
+
     fun resize(id: String, cols: Int, rows: Int): String = frame("resize") {
         put("id", id)
         put("cols", cols)

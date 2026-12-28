@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef } from "react";
-import { readAgentDialog, useAgentDialog, writeAgentDialog } from "../agentDialogScreen";
+import { ANSWER_TOO_LONG, tooLong } from "../answerLength";
+import { readAgentDialog, sameForm, showAgentDialog, useAgentDialog, writeAgentDialog } from "../agentDialogScreen";
 import { stillAnswers } from "../agentDialogTicks";
+import { endsQuestion } from "../conversation/endsQuestion";
 import { asWritten, forgetOwnAnswers, noteOwnAnswer } from "../conversation/ownAnswer";
 import { toast } from "../notifications/toast";
 import { clearAskAnswer, dropAskAnswer, settleAskAnswer, useAskAnswer } from "../store/askAnswer";
@@ -11,8 +13,9 @@ type Build = (text: string, images: Record<string, string>) => Promise<string | 
 // A terminal's message box writing the answer to a question's text box (see
 // store/askAnswer.ts): it starts from what the box already holds, ends when
 // the question leaves the screen or the box goes, and `send` writes the
-// message into the question in place of sending it as a prompt. A picture goes
-// as its file's path, as it does in a prompt.
+// message into the question in place of sending it as a prompt. Another question
+// of the same form can be looked at meanwhile: the answer still goes to its own.
+// A picture goes as its file's path, as it does in a prompt.
 export function useComposerAskAnswer(terminalId: string, historyKey: string, build: Build) {
   const target = useAskAnswer((s) => s.targets[terminalId] ?? null);
   const dialog = useAgentDialog(target ? terminalId : null);
@@ -20,7 +23,7 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
   useEffect(() => {
     if (!target) return;
     const now = dialog ?? readAgentDialog(terminalId);
-    if (!now || !stillAnswers(now, target.dialog, target.option)) clearAskAnswer(terminalId);
+    if (!now || !(stillAnswers(now, target.dialog, target.option) || sameForm(now, target.dialog))) clearAskAnswer(terminalId);
   }, [target, dialog, terminalId]);
   useEffect(
     () => () => {
@@ -49,9 +52,15 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
       try {
         const payload = await latest.current(text, images);
         const line = typeof payload === "string" ? payload : payload.join("");
-        const result = await writeAgentDialog(terminalId, now.dialog, now.option, line, approve);
+        if (tooLong(line)) {
+          toast.error(ANSWER_TOO_LONG);
+          return false;
+        }
+        const shown = await showAgentDialog(terminalId, now.dialog);
+        const result = shown ? await writeAgentDialog(terminalId, now.dialog, now.option, line, approve) : "changed";
         if (result === "sent") {
-          noteOwnAnswer(terminalId, { question: now.dialog.question, written: { text, images }, typed: line, historyKey });
+          if (endsQuestion(now.dialog, now.option)) forgetOwnAnswers(terminalId);
+          else noteOwnAnswer(terminalId, { dialog: now.dialog, written: { text, images }, typed: line, historyKey });
           settleAskAnswer(terminalId, now);
           return true;
         }
@@ -66,5 +75,8 @@ export function useComposerAskAnswer(terminalId: string, historyKey: string, bui
   );
   const cancel = useCallback(() => clearAskAnswer(terminalId), [terminalId]);
 
-  return { target, send, cancel };
+  // An own choice added before, which goes once its box is left empty.
+  const clears = target?.option.checked !== undefined && !!target.option.text;
+
+  return { target, send, cancel, clears };
 }

@@ -53,7 +53,7 @@ class ConversationProposalUiTest {
                     background = Color.Black,
                     actions = ConversationActions(
                         ask = ask,
-                        onPick = { events += "pick ${it.key}" },
+                        onPick = { option, _ -> events += "pick ${option.key}" },
                         onAnswerInComposer = {
                             events += "write ${it.key}"
                             true

@@ -1,0 +1,927 @@
+[
+ {
+  "name": "an answer that fills its row over a small-letter description",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0;38;2;168;168;168m · \u001b[0mEndpoint",
+   "",
+   "  What should I do with the old endpoint?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m \u001b[0;38;2;177;185;249mKeep the old endpoint for one more release and log every call\u001b[0m",
+   "       \u001b[0;38;2;168;168;168mnothing breaks today, but the cleanup waits\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m Remove it now",
+   "       \u001b[0;38;2;168;168;168mbreaks clients that never update\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. Type something else\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "What should I do with the old endpoint?",
+  "options": [
+   {
+    "label": "Keep the old endpoint for one more release and log every call",
+    "description": "nothing breaks today, but the cleanup waits"
+   },
+   {
+    "label": "Remove it now",
+    "description": "breaks clients that never update"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "an answer over two rows, a capital on the second",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0;38;2;168;168;168m · \u001b[0mUploads",
+   "",
+   "  Where should uploads go?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m \u001b[0;38;2;177;185;249mSend the uploads straight from the browser to a private bucket on \u001b[0m",
+   "       \u001b[0;38;2;177;185;249mAmazon S3\u001b[0m",
+   "       \u001b[0;38;2;168;168;168mNeeds a signed link\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m Through the API",
+   "       \u001b[0;38;2;168;168;168mSlower, but simple\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. Type something else\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "Where should uploads go?",
+  "options": [
+   {
+    "label": "Send the uploads straight from the browser to a private bucket on Amazon S3",
+    "description": "Needs a signed link"
+   },
+   {
+    "label": "Through the API",
+    "description": "Slower, but simple"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "a description that starts with a path",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0;38;2;168;168;168m · \u001b[0mRetry",
+   "",
+   "  Where should the retry go?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m \u001b[0;38;2;177;185;249mPut the retry in the payments client (Recommended)\u001b[0m",
+   "       \u001b[0;38;2;168;168;168msrc/services/payments/client.ts already has a timeout\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m In the queue",
+   "       \u001b[0;38;2;168;168;168mIt survives a restart\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. Type something else\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "Where should the retry go?",
+  "options": [
+   {
+    "label": "Put the retry in the payments client (Recommended)",
+    "description": "src/services/payments/client.ts already has a timeout"
+   },
+   {
+    "label": "In the queue",
+    "description": "It survives a restart"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "pick-many answers",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0;38;2;168;168;168m · \u001b[0mShip",
+   "",
+   "  Which of these should ship?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m [ ] \u001b[0;38;2;177;185;249mKeep the old endpoint for one more release and log every call that \u001b[0m",
+   "           \u001b[0;38;2;177;185;249mis made\u001b[0m",
+   "           \u001b[0;38;2;168;168;168mnothing breaks today, but the cleanup waits\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m [ ] Remove it now",
+   "           \u001b[0;38;2;168;168;168mbreaks clients that never update\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. \u001b[0m[ ] \u001b[0;38;2;168;168;168mType something else\u001b[0m",
+   "       \u001b[0;1mSubmit\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · space to toggle · esc to cancel\u001b[0m"
+  ],
+  "question": "Which of these should ship?",
+  "options": [
+   {
+    "label": "Keep the old endpoint for one more release and log every call that is made",
+    "description": "nothing breaks today, but the cleanup waits"
+   },
+   {
+    "label": "Remove it now",
+    "description": "breaks clients that never update"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "a chosen answer over two rows",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0m \u001b[0;1;7m Endpoint ✔ \u001b[0m  Font   Submit",
+   "",
+   "  What should I do with the old endpoint?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m \u001b[0;38;2;78;186;101mKeep the old endpoint for one more release and log every call that \u001b[0m   \u001b[0;38;2;78;186;101m✔\u001b[0m",
+   "       \u001b[0;38;2;78;186;101mcomes in\u001b[0m",
+   "       \u001b[0;38;2;168;168;168mnothing breaks today, but the cleanup waits\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m Remove it now",
+   "       \u001b[0;38;2;168;168;168mbreaks clients that never update\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. Type something else\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "What should I do with the old endpoint?",
+  "options": [
+   {
+    "label": "Keep the old endpoint for one more release and log every call that comes in",
+    "description": "nothing breaks today, but the cleanup waits",
+    "chosen": true
+   },
+   {
+    "label": "Remove it now",
+    "description": "breaks clients that never update"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "an own answer over rows, chosen",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0m \u001b[0;1;7m Endpoint ✔ \u001b[0m  Font   Submit",
+   "",
+   "  What should I do with the old endpoint?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m \u001b[0;38;2;177;185;249mKeep the old endpoint for one more release and log every call that \u001b[0m",
+   "       \u001b[0;38;2;177;185;249mcomes in\u001b[0m",
+   "       \u001b[0;38;2;168;168;168mnothing breaks today, but the cleanup waits\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m Remove it now",
+   "       \u001b[0;38;2;168;168;168mbreaks clients that never update\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. \u001b[0mLeave it, but log every call that still comes in so that we know who  \u001b[0;38;2;78;186;101m✔\u001b[0m",
+   "       to write to before it goes",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "What should I do with the old endpoint?",
+  "options": [
+   {
+    "label": "Keep the old endpoint for one more release and log every call that comes in",
+    "description": "nothing breaks today, but the cleanup waits"
+   },
+   {
+    "label": "Remove it now",
+    "description": "breaks clients that never update"
+   },
+   {
+    "label": "Type something.",
+    "text": "Leave it, but log every call that still comes in so that we know who to write to before it goes",
+    "chosen": true
+   }
+  ]
+ },
+ {
+  "name": "the plain colors of a light terminal",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0m \u001b[0;1;7m Endpoint \u001b[0m  Font   Submit",
+   "",
+   "  What should I do with the old endpoint?",
+   "  \u001b[0;38;5;4m❯\u001b[0m \u001b[0;38;5;8m1.\u001b[0m \u001b[0;38;5;4mKeep the old endpoint for one more release and log every call that \u001b[0m",
+   "       \u001b[0;38;5;4mcomes in\u001b[0m",
+   "       \u001b[0;38;5;8mnothing breaks today, but the cleanup waits\u001b[0m",
+   "    \u001b[0;38;5;8m2.\u001b[0m Remove it now",
+   "       \u001b[0;38;5;8mbreaks clients that never update\u001b[0m",
+   "    \u001b[0;38;5;8m3. Type something else\u001b[0m",
+   "",
+   "  \u001b[0;38;5;8m↑/↓ to navigate · ←/→ to switch · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "What should I do with the old endpoint?",
+  "options": [
+   {
+    "label": "Keep the old endpoint for one more release and log every call that comes in",
+    "description": "nothing breaks today, but the cleanup waits"
+   },
+   {
+    "label": "Remove it now",
+    "description": "breaks clients that never update"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "an answer whose end is grey",
+  "cols": 80,
+  "screen": [
+   "\u001b[0;38;2;177;185;249m────────────────────────────────────────────────────────────────────────────────\u001b[0m",
+   " \u001b[0;1;38;2;177;185;249mBash command\u001b[0m",
+   " \u001b[0;38;2;168;168;168mBuild the release\u001b[0m",
+   "",
+   "\u001b[0;38;2;80;80;80m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\u001b[0m",
+   " \u001b[0;2m│\u001b[0m npm run build -- --mode production --config vite.release.config.ts --outDir",
+   " \u001b[0;2m│\u001b[0m  dist/release",
+   "\u001b[0;38;2;80;80;80m╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌\u001b[0m",
+   "",
+   " Do you want to proceed?",
+   " \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1. \u001b[0;38;2;177;185;249mYes\u001b[0m",
+   "   \u001b[0;38;2;168;168;168m2. \u001b[0mYes, and don’t ask again for: npm run *",
+   "   \u001b[0;38;2;168;168;168m3. \u001b[0mYes, and switch to auto mode\u001b[0;38;2;168;168;168m · auto mode handles these prompts for you\u001b[0m",
+   "   \u001b[0;38;2;168;168;168m4. \u001b[0mNo",
+   "",
+   " \u001b[0;38;2;168;168;168mtab to amend · esc to cancel\u001b[0m"
+  ],
+  "question": "Do you want to proceed?",
+  "options": [
+   {
+    "label": "Yes"
+   },
+   {
+    "label": "Yes, and don’t ask again for: npm run *"
+   },
+   {
+    "label": "Yes, and switch to auto mode · auto mode handles these prompts for you"
+   },
+   {
+    "label": "No"
+   }
+  ]
+ },
+ {
+  "name": "commands under a question",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  │ Can I run this on the server?",
+   "  │",
+   "  │ $ docker compose -f docker-compose.prod.yml up -d --build --force-recreate",
+   "  │ $ docker system prune -af",
+   "  │",
+   "  │ It restarts the API.",
+   "  ❯ 1. Yes, go ahead",
+   "       Applies the change",
+   "    2. No, stop here",
+   "       Leaves everything as it is",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Can I run this on the server?\n$ docker compose -f docker-compose.prod.yml up -d --build --force-recreate\n$ docker system prune -af\nIt restarts the API.",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "files, then a question",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  │ These files still use the old client:",
+   "  │ src/components/checkout/PaymentForm.tsx",
+   "  │ src/components/checkout/PaymentSummary.tsx",
+   "  │ src/services/billing/createInvoice.server.ts",
+   "  │ Should I move all of them to the new one?",
+   "  ❯ 1. Yes, go ahead",
+   "       Applies the change",
+   "    2. No, stop here",
+   "       Leaves everything as it is",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "These files still use the old client:\nsrc/components/checkout/PaymentForm.tsx\nsrc/components/checkout/PaymentSummary.tsx\nsrc/services/billing/createInvoice.server.ts\nShould I move all of them to the new one?",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "files, one over two rows",
+  "cols": 60,
+  "screen": [
+   "────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mAsk\u001b[0;38;2;168;168;168m · \u001b[0mFiles",
+   "",
+   "  \u001b[0;2m│\u001b[0m These files still use the old client:",
+   "  \u001b[0;2m│\u001b[0m src/components/checkout/PaymentForm.tsx",
+   "  \u001b[0;2m│\u001b[0m src/components/checkout/payment-providers/StripePaymen",
+   "  \u001b[0;2m│\u001b[0m tElementContainer.tsx",
+   "  \u001b[0;2m│\u001b[0m src/services/billing/createInvoice.server.ts",
+   "  \u001b[0;2m│\u001b[0m src/services/billing/refund.ts",
+   "  \u001b[0;2m│\u001b[0m Should I move all of them to the new one?",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;38;2;168;168;168m1.\u001b[0m \u001b[0;38;2;177;185;249mYes, go ahead\u001b[0m",
+   "       \u001b[0;38;2;168;168;168mApplies the change\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m2.\u001b[0m No, stop here",
+   "       \u001b[0;38;2;168;168;168mLeaves everything as it is\u001b[0m",
+   "    \u001b[0;38;2;168;168;168m3. Type something else\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · enter to select · esc to cancel\u001b[0m"
+  ],
+  "question": "These files still use the old client:\nsrc/components/checkout/PaymentForm.tsx\nsrc/components/checkout/payment-providers/StripePaymentElementContainer.tsx\nsrc/services/billing/createInvoice.server.ts\nsrc/services/billing/refund.ts\nShould I move all of them to the new one?",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "paths under a question",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  │ I need to delete these to free space, is that fine?",
+   "  │ /Users/me/Library/Developer/Xcode/DerivedData/Storefront-abc",
+   "  │ /Users/me/Library/Caches/Homebrew/downloads/node-22.tar.gz",
+   "  │ /Users/me/projects/storefront/node_modules/.cache",
+   "  ❯ 1. Yes, go ahead",
+   "       Applies the change",
+   "    2. No, stop here",
+   "       Leaves everything as it is",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "I need to delete these to free space, is that fine?\n/Users/me/Library/Developer/Xcode/DerivedData/Storefront-abc\n/Users/me/Library/Caches/Homebrew/downloads/node-22.tar.gz\n/Users/me/projects/storefront/node_modules/.cache",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "paths under a question, wide",
+  "cols": 120,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  │ I need to delete these to free space, is that fine?",
+   "  │ /Users/me/Library/Developer/Xcode/DerivedData/Storefront-abc",
+   "  │ /Users/me/Library/Caches/Homebrew/downloads/node-22.tar.gz",
+   "  │ /Users/me/projects/storefront/node_modules/.cache",
+   "  ❯ 1. Yes, go ahead",
+   "       Applies the change",
+   "    2. No, stop here",
+   "       Leaves everything as it is",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "I need to delete these to free space, is that fine?\n/Users/me/Library/Developer/Xcode/DerivedData/Storefront-abc\n/Users/me/Library/Caches/Homebrew/downloads/node-22.tar.gz\n/Users/me/projects/storefront/node_modules/.cache",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "a table",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  │ Here is how they compare:",
+   "  │",
+   "  │ | Option       | Build time | Bundle size | Notes                 |",
+   "  │ |--------------|------------|-------------|-----------------------|",
+   "  │ | Vite         | 4 s        | 210 KB      | already used by docs  |",
+   "  │ | Webpack      | 38 s       | 260 KB      | current setup         |",
+   "  │",
+   "  │ Which one should I set up?",
+   "  ❯ 1. Yes, go ahead",
+   "       Applies the change",
+   "    2. No, stop here",
+   "       Leaves everything as it is",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Here is how they compare:\n| Option       | Build time | Bundle size | Notes                 |\n|--------------|------------|-------------|-----------------------|\n| Vite         | 4 s        | 210 KB      | already used by docs  |\n| Webpack      | 38 s       | 260 KB      | current setup         |\nWhich one should I set up?",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "links",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  │ Which of these pages should I use as the source?",
+   "  │ https://docs.example.com/guides/getting-started/installation",
+   "  │ https://docs.example.com/reference/configuration-options",
+   "  ❯ 1. Yes, go ahead",
+   "       Applies the change",
+   "    2. No, stop here",
+   "       Leaves everything as it is",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Which of these pages should I use as the source?\nhttps://docs.example.com/guides/getting-started/installation\nhttps://docs.example.com/reference/configuration-options",
+  "options": [
+   {
+    "label": "Yes, go ahead",
+    "description": "Applies the change"
+   },
+   {
+    "label": "No, stop here",
+    "description": "Leaves everything as it is"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "line breaks in descriptions",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  Which one should I use?",
+   "  ❯ 1. Red",
+   "       Line one�Line two��Line four",
+   "    2. Blue",
+   "       - item a�- item b",
+   "    3. Green",
+   "       1. step one�2. step two�3. step three",
+   "    4. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Which one should I use?",
+  "options": [
+   {
+    "label": "Red",
+    "description": "Line one\nLine two\nLine four"
+   },
+   {
+    "label": "Blue",
+    "description": "- item a\n- item b"
+   },
+   {
+    "label": "Green",
+    "description": "1. step one\n2. step two\n3. step three"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "line breaks in answers",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  Which one should I use?",
+   "  ❯ 1. Red�and warm",
+   "       First",
+   "    2. Blue��and cool",
+   "       Second",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Which one should I use?",
+  "options": [
+   {
+    "label": "Red and warm",
+    "description": "First"
+   },
+   {
+    "label": "Blue and cool",
+    "description": "Second"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "characters nobody sees",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  Which zero<U+200B>width one should I use?",
+   "  ❯ 1. Zero<U+200B>width",
+   "       a<U+200D>b<U+FEFF>c",
+   "    2. Soft<U+00AD>hyphen",
+   "       nb space and em space",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Which zero<U+200B>width one should I use?",
+  "options": [
+   {
+    "label": "Zerowidth",
+    "description": "abc"
+   },
+   {
+    "label": "Softhyphen",
+    "description": "nb space and em space"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "color codes",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  Ask · Pick",
+   "",
+   "  Which �[31mred�[0m one should I use?",
+   "  ❯ 1. �[1mBold�[0m",
+   "       �[32mgreen�[0m text",
+   "    2. [31mBare",
+   "       plain",
+   "    3. Type something else",
+   "",
+   "  ↑/↓ to navigate · enter to select · esc to cancel"
+  ],
+  "question": "Which �[31mred�[0m one should I use?",
+  "options": [
+   {
+    "label": "Bold",
+    "description": "green text"
+   },
+   {
+    "label": "[31mBare",
+    "description": "plain"
+   },
+   {
+    "label": "Type something."
+   }
+  ]
+ },
+ {
+  "name": "leaving a worktree",
+  "cols": 80,
+  "screen": [
+   "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+   "  Exiting worktree session",
+   "  You have 1 uncommitted file. These will be lost if you remove the worktree.",
+   "",
+   "  ❯ 1. Keep worktree    Stays at /Users/sam/projects/acme/storefront-checkout-",
+   "                        ui/packages/web/.claude/worktrees/cart-fix",
+   "    2. Remove worktree  All changes and commits will be lost.",
+   "",
+   "  enter to confirm · esc to cancel"
+  ],
+  "question": "",
+  "options": [
+   {
+    "label": "Keep worktree",
+    "description": "Stays at /Users/sam/projects/acme/storefront-checkout-ui/packages/web/.claude/worktrees/cart-fix"
+   },
+   {
+    "label": "Remove worktree",
+    "description": "All changes and commits will be lost."
+   }
+  ]
+ },
+ {
+  "name": "leaving a worktree, wide",
+  "cols": 120,
+  "screen": [
+   "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+   "  Exiting worktree session",
+   "  You have 1 uncommitted file. These will be lost if you remove the worktree.",
+   "",
+   "  ❯ 1. Keep worktree    Stays at",
+   "                        /Users/sam/projects/acme/storefront-checkout-ui/packages/web/.claude/worktrees/cart-fix",
+   "    2. Remove worktree  All changes and commits will be lost.",
+   "",
+   "  enter to confirm · esc to cancel"
+  ],
+  "question": "",
+  "options": [
+   {
+    "label": "Keep worktree",
+    "description": "Stays at /Users/sam/projects/acme/storefront-checkout-ui/packages/web/.claude/worktrees/cart-fix"
+   },
+   {
+    "label": "Remove worktree",
+    "description": "All changes and commits will be lost."
+   }
+  ]
+ },
+ {
+  "name": "a long text in a form, being written",
+  "cols": 100,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mMCP server “cq” requests your input\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mTell me about the release before I tag it.\u001b[0m",
+   "",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;1;38;2;177;185;249mRelease name\u001b[0;38;2;168;168;168m*:\u001b[0m  https://github.com/acme/storefront/blob/main/packages/check",
+   "                    out/src/components/payment/providers/stripe/StripePaymentEl",
+   "                    ementContainer.tsx?plain=1\u001b[0;7m \u001b[0m",
+   "                    \u001b[0;38;2;168;168;168mShown on the download page\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Contact email\u001b[0;38;2;168;168;168m:\u001b[0m  \u001b[0;38;2;168;168;168mnot\u001b[0m \u001b[0;38;2;168;168;168mset\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Copies\u001b[0;38;2;168;168;168m:\u001b[0m         \u001b[0;38;2;168;168;168mnot\u001b[0m \u001b[0;38;2;168;168;168mset\u001b[0m",
+   "                    \u001b[0;38;2;168;168;168mHow\u001b[0m \u001b[0;38;2;168;168;168mmany builds to keep\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Channel\u001b[0;38;2;168;168;168m*:\u001b[0m       \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Platforms\u001b[0;38;2;168;168;168m:\u001b[0m      \u001b[0;38;2;168;168;168mnot\u001b[0m \u001b[0;38;2;168;168;168mset\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Notify users\u001b[0;38;2;168;168;168m:\u001b[0m   No",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Ship date\u001b[0;38;2;168;168;168m:\u001b[0m      \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "",
+   "  \u001b[0;38;2;78;186;101m \u001b[0;38;2;168;168;168m Accept  \u001b[0;38;2;255;107;128m \u001b[0;38;2;168;168;168m Decline\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mnavigate\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mbackspace\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168munset\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mesc\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mcancel\u001b[0m"
+  ],
+  "fields": [
+   {
+    "label": "Release name",
+    "value": "https://github.com/acme/storefront/blob/main/packages/checkout/src/components/payment/providers/stripe/StripePaymentElementContainer.tsx?plain=1",
+    "description": "Shown on the download page"
+   },
+   {
+    "label": "Copies",
+    "value": "",
+    "description": "How many builds to keep"
+   },
+   {
+    "label": "Notify users",
+    "value": "No"
+   }
+  ]
+ },
+ {
+  "name": "a long text in a form, on a narrow screen",
+  "cols": 48,
+  "screen": [
+   "────────────────────────────────────────────────",
+   "  \u001b[0;1mMCP server “cq” requests your input\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mTell me about the release before I tag it.\u001b[0m",
+   "",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m   \u001b[0;1;38;2;177;185;249mRelease name*:\u001b[0m",
+   "        See https://github.com/acme/stor",
+   "        efront/blob/main/packages/checko",
+   "        ut/src/components/payment/provid",
+   "        ers/stripe/StripePaymentElementC",
+   "        ontainer.tsx?plain=1 first\u001b[0;7m \u001b[0m",
+   "        \u001b[0;38;2;168;168;168mShown on the download page\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Contact email:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Copies:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "        \u001b[0;38;2;168;168;168mHow many builds to keep\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Channel*:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Platforms:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Notify users:",
+   "        No",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Ship date:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "",
+   "  \u001b[0;38;2;78;186;101m \u001b[0;38;2;168;168;168m Accept\u001b[0m  \u001b[0;38;2;255;107;128m \u001b[0;38;2;168;168;168m Decline\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mnavigate\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mbackspace\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168munset\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mesc\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mcancel\u001b[0m"
+  ],
+  "fields": [
+   {
+    "label": "Release name",
+    "value": "See https://github.com/acme/storefront/blob/main/packages/checkout/src/components/payment/providers/stripe/StripePaymentElementContainer.tsx?plain=1 first",
+    "description": "Shown on the download page"
+   },
+   {
+    "label": "Copies",
+    "value": "",
+    "description": "How many builds to keep"
+   },
+   {
+    "label": "Notify users",
+    "value": "No"
+   }
+  ]
+ },
+ {
+  "name": "a long text in a form, written",
+  "cols": 48,
+  "screen": [
+   "────────────────────────────────────────────────",
+   "  \u001b[0;1mMCP server “cq” requests your input\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mTell me about the release before I tag it.\u001b[0m",
+   "",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Release name*:",
+   "        See https://github.com/acme/storefront",
+   "        /blob/main/packages/checkout/src/compo",
+   "        nents/payment/providers/stripe/StripeP",
+   "        aymentElementContainer.tsx?plain=1",
+   "        first",
+   "        \u001b[0;38;2;168;168;168mShown on the download page\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m   \u001b[0;1;38;2;177;185;249mContact email:\u001b[0m",
+   "        \u001b[0;7mT\u001b[0;2mype something…\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Copies:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "        \u001b[0;38;2;168;168;168mHow many builds to keep\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Channel*:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Platforms:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Notify users:",
+   "        No",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Ship date:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "",
+   "  \u001b[0;38;2;78;186;101m \u001b[0;38;2;168;168;168m Accept\u001b[0m  \u001b[0;38;2;255;107;128m \u001b[0;38;2;168;168;168m Decline\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mnavigate\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mbackspace\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168munset\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mesc\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mcancel\u001b[0m"
+  ],
+  "fields": [
+   {
+    "label": "Release name",
+    "value": "See https://github.com/acme/storefront/blob/main/packages/checkout/src/components/payment/providers/stripe/StripePaymentElementContainer.tsx?plain=1 first",
+    "description": "Shown on the download page"
+   },
+   {
+    "label": "Copies",
+    "value": "",
+    "description": "How many builds to keep"
+   },
+   {
+    "label": "Notify users",
+    "value": "No"
+   }
+  ]
+ },
+ {
+  "name": "words over rows in a form",
+  "cols": 48,
+  "screen": [
+   "────────────────────────────────────────────────",
+   "  \u001b[0;1mMCP server “cq” requests your input\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mTell me about the release before I tag it.\u001b[0m",
+   "",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Release name*:",
+   "        Winter sale launch for every shop and",
+   "        every plan",
+   "        \u001b[0;38;2;168;168;168mShown on the download page\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m   \u001b[0;1;38;2;177;185;249mContact email:\u001b[0m",
+   "        \u001b[0;7mT\u001b[0;2mype something…\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Copies:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "        \u001b[0;38;2;168;168;168mHow many builds to keep\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Channel*:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Platforms:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Notify users:",
+   "        No",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m   Ship date:",
+   "        \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "",
+   "  \u001b[0;38;2;78;186;101m \u001b[0;38;2;168;168;168m Accept  \u001b[0;38;2;255;107;128m \u001b[0;38;2;168;168;168m Decline\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓ to navigate · backspace to unset · esc \u001b[0m",
+   "  \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mcancel\u001b[0m"
+  ],
+  "fields": [
+   {
+    "label": "Release name",
+    "value": "Winter sale launch for every shop and every plan",
+    "description": "Shown on the download page"
+   },
+   {
+    "label": "Copies",
+    "value": "",
+    "description": "How many builds to keep"
+   },
+   {
+    "label": "Notify users",
+    "value": "No"
+   }
+  ]
+ },
+ {
+  "name": "a text without spaces in a form",
+  "cols": 80,
+  "screen": [
+   "────────────────────────────────────────────────────────────────────────────────",
+   "  \u001b[0;1mMCP server “cq” requests your input\u001b[0m",
+   "  \u001b[0;38;2;168;168;168mTell me about the release before I tag it.\u001b[0m",
+   "",
+   "  \u001b[0;38;2;177;185;249m❯\u001b[0m \u001b[0;1;38;2;177;185;249mRelease name\u001b[0;38;2;168;168;168m*:\u001b[0m  在未来一周内逐步推出新的令牌，并让所有已登录的设备继",
+   "                    续正常工作，直到全部迁移完成为止并让所有已登录的设备",
+   "                    继续正常工作\u001b[0;7m \u001b[0m",
+   "                    \u001b[0;38;2;168;168;168mShown on the download page\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Contact email\u001b[0;38;2;168;168;168m:\u001b[0m  \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Copies\u001b[0;38;2;168;168;168m:\u001b[0m         \u001b[0;38;2;168;168;168mnot\u001b[0m \u001b[0;38;2;168;168;168mset\u001b[0m",
+   "                    \u001b[0;38;2;168;168;168mHow\u001b[0m \u001b[0;38;2;168;168;168mmany builds to keep\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Channel\u001b[0;38;2;168;168;168m*:\u001b[0m       \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Platforms\u001b[0;38;2;168;168;168m:\u001b[0m      \u001b[0;38;2;168;168;168mnot\u001b[0m \u001b[0;38;2;168;168;168mset\u001b[0m",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Notify users\u001b[0;38;2;168;168;168m:\u001b[0m   No",
+   "  \u001b[0;38;2;177;185;249m \u001b[0m Ship date\u001b[0;38;2;168;168;168m:\u001b[0m      \u001b[0;38;2;168;168;168mnot set\u001b[0m",
+   "",
+   "  \u001b[0;38;2;78;186;101m \u001b[0;38;2;168;168;168m Accept  \u001b[0;38;2;255;107;128m \u001b[0;38;2;168;168;168m Decline\u001b[0m",
+   "",
+   "  \u001b[0;38;2;168;168;168m↑/↓\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mnavigate\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mbackspace\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168munset\u001b[0m \u001b[0;38;2;168;168;168m·\u001b[0m \u001b[0;38;2;168;168;168mesc\u001b[0m \u001b[0;38;2;168;168;168mto\u001b[0m \u001b[0;38;2;168;168;168mcancel\u001b[0m"
+  ],
+  "fields": [
+   {
+    "label": "Release name",
+    "value": "在未来一周内逐步推出新的令牌，并让所有已登录的设备继续正常工作，直到全部迁移完成为止并让所有已登录的设备继续正常工作",
+    "description": "Shown on the download page"
+   },
+   {
+    "label": "Copies",
+    "value": "",
+    "description": "How many builds to keep"
+   },
+   {
+    "label": "Notify users",
+    "value": "No"
+   }
+  ]
+ }
+]

@@ -15,7 +15,7 @@ enum ConversationMediaPicture: Equatable {
 @Observable @MainActor
 final class ConversationMediaStore {
     @ObservationIgnored weak var model: AppModel?
-    /// By "project\0path".
+    /// By `key`.
     private(set) var pictures: [String: ConversationMediaPicture] = [:]
     @ObservationIgnored private var fetches: [String: FileFetch] = [:]
     /// The pictures kept and the bytes each holds decoded, oldest first.
@@ -26,12 +26,12 @@ final class ConversationMediaStore {
     /// Pixels on the long side: a full-width row at 3×.
     private nonisolated static let longSide: CGFloat = 1400
 
-    func picture(project: String, path: String) -> ConversationMediaPicture? {
-        pictures[key(project, path)]
+    func picture(project: String, path: String, version: Int?) -> ConversationMediaPicture? {
+        pictures[Self.key(project, path, version)]
     }
 
-    func load(project: String, path: String) {
-        let key = key(project, path)
+    func load(project: String, path: String, version: Int?) {
+        let key = Self.key(project, path, version)
         switch pictures[key] {
         case .loading, .loaded: return
         case .failed, nil: break
@@ -72,7 +72,10 @@ final class ConversationMediaStore {
         }
     }
 
-    private func key(_ project: String, _ path: String) -> String { project + "\u{0}" + path }
+    /// A file written again at the same path is another picture.
+    static func key(_ project: String, _ path: String, _ version: Int?) -> String {
+        [project, path, version.map(String.init) ?? ""].joined(separator: "\u{0}")
+    }
 
     private nonisolated static func scaled(_ url: URL) -> UIImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }

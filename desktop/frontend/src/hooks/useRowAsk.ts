@@ -10,7 +10,7 @@ export function useRowAsk(projectName: string, agent: SidebarAgentRow, onOpen: (
   const onPeer = isPeerName(projectName);
   const screen = useAgentDialog(onPeer ? null : agent.terminalId);
   const dialog = screen?.mcpForm ? null : screen;
-  const here = useAgentAnswer(agent.terminalId ?? "", dialog, onOpen);
+  const here = useAgentAnswer(agent.terminalId ?? "", dialog, onOpen, agent.since);
   const there = usePeerAgentAsk(projectName, onPeer ? agent.terminalId : null, agent.since, onOpen);
   return onPeer ? there : { dialog, ...here };
 }

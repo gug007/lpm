@@ -14,6 +14,7 @@ struct ConversationPartView: View {
     var onOpenPath: (String) -> Void = { _ in }
     var rest: ConversationPartRest?
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.readerToggles) private var readerToggles
     /// The diff parsed for the full screen, with the text it's of.
     @State private var parsed: (text: String, diff: ParsedDiff)?
     @State private var full = false
@@ -90,9 +91,11 @@ struct ConversationPartView: View {
     @ViewBuilder
     private var cut: some View {
         if let missing = part.missing {
-            ConversationPartCut(missing: missing, load: rest?.show) {
-                if part.style != .markdown { full = true }
-            }
+            // Words go on where they are; the rest opens over the chat.
+            let inPlace = part.style == .markdown
+            ConversationPartCut(missing: missing, load: rest?.show,
+                                onAsk: { if inPlace { readerToggles(opens: true) } },
+                                onLoaded: { if inPlace { readerToggles.filled() } else { full = true } })
         }
     }
 

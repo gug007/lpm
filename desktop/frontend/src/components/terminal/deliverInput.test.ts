@@ -9,14 +9,22 @@ let receiver: DeliveryTarget | null = null;
 // Every write draws on the receiver once the write has returned, the way a live
 // program's output arrives after its input. Stamping it during the write races
 // the CR check on a slow machine and reads as a swallowed Enter.
-vi.mock("../../terminal-io", () => ({
-  sendTerminalInput: vi.fn(async (_id: string, data: string) => {
+const entersAgain: boolean[] = [];
+let quitsBeforeEnter = false;
+vi.mock("../../terminal-io", () => {
+  const sendTerminalInput = vi.fn(async (_id: string, data: string) => {
     writes.push(data);
     writtenAt.push(performance.now());
     const r = receiver;
     if (r) setTimeout(() => { r.lastOutputAt = performance.now(); }, 0);
-  }),
-}));
+  });
+  const sendMessageEnter = (id: string, again: boolean) => {
+    entersAgain.push(again);
+    if (quitsBeforeEnter) return Promise.reject("The agent has exited. Open the tab to reply.");
+    return sendTerminalInput(id, "\r");
+  };
+  return { sendTerminalInput, sendMessageEnter };
+});
 
 const toastError = vi.fn();
 vi.mock("../../notifications/toast", () => ({ toast: { error: toastError } }));
@@ -51,7 +59,14 @@ function screen(rows: string[], bracketedPasteMode: boolean, faint = -1): Delive
           return {
             length: text.length,
             translateToString: () => text,
-            getCell: (x: number) => ({ getWidth: () => 1, getChars: () => text[x], isDim: () => i === faint, isInverse: () => false }),
+            getCell: (x: number) => ({
+              getWidth: () => 1,
+              getChars: () => text[x],
+              getFgColorMode: () => 0,
+              getFgColor: () => -1,
+              isDim: () => i === faint,
+              isInverse: () => false,
+            }),
           };
         },
       },
@@ -100,6 +115,8 @@ function target(bracketedPasteMode: boolean): DeliveryTarget {
 
 afterEach(() => {
   writes.length = 0;
+  entersAgain.length = 0;
+  quitsBeforeEnter = false;
   writtenAt.length = 0;
   receiver = null;
   toastError.mockClear();
@@ -289,6 +306,7 @@ describe("deliverInput", () => {
     still.lastOutputAt = performance.now();
     await vi.waitFor(() => expect(still.delivering).toBe(false), 5000);
     expect(enters()).toBe(3);
+    expect(entersAgain).toEqual([false, true, true]);
 
     writes.length = 0;
     const asked = target(true);
@@ -419,6 +437,38 @@ describe("deliverInput", () => {
       draw(t, box("❯ "));
       await vi.waitFor(() => expect(writes).toEqual(["\x7f", PASTED]));
       await sent(t);
+    });
+
+    afterEach(() => applyTerminalCommandEvent({ id: "cl", command: "claude", at: 3 }));
+
+    const backInField = async (t: DeliveryTarget) => {
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(activePrompt("cl")?.text).toBe("say hi");
+      expect(toastError).toHaveBeenCalledOnce();
+    };
+
+    it("gives the message back when the Mac finds the agent gone at the Enter", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      quitsBeforeEnter = true;
+      const t = showing(box("❯ "));
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes).toEqual([PASTED]));
+      draw(t, box("❯ say hi"));
+      await backInField(t);
+      expect(writes).toEqual([PASTED]);
+    });
+
+    it("drops the message instead of pressing Enter once the shell has the tab", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing(box("❯ "));
+      deliverInput(t, "cl", "say hi");
+      await vi.waitFor(() => expect(writes).toEqual([PASTED]));
+      applyTerminalCommandEvent({ id: "cl", command: "claude", at: 1 });
+      applyTerminalCommandEvent({ id: "cl", code: 137, at: 2 });
+      draw(t, box("❯ say hi"));
+      await backInField(t);
+      expect(writes).toEqual([PASTED, "\x03\x15\x07"]);
+      expect(entersAgain).toEqual([]);
     });
 
     it("leaves the detailed view, then sets aside the draft it covered", async () => {

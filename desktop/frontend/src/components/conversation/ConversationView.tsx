@@ -16,12 +16,14 @@ import { startsTurn } from "../../conversation/teammates";
 import { isSaid, rowAt } from "../../conversation/viewRows";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
 import { panelAgent } from "../../conversation/useCommandPanel";
+import { isCommand } from "../../conversation/pending";
 import { usePendingPrompts } from "../../conversation/usePendingPrompts";
 import { useLateAsk } from "../../conversation/useLateAsk";
 import { useScreenAsk } from "../../conversation/useScreenAsk";
 import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
+import { useToday } from "../../hooks/useToday";
 import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
@@ -133,14 +135,16 @@ export function ConversationView({
   const forksKey = forkMarksKey(forks ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks change only when their key does
   const forkMarks = useMemo(() => forks ?? [], [forksKey]);
+  const today = useToday();
   const chatRows = useMemo(
     () =>
       conversationRows(working ? withoutQuestion(list.items) : list.items, working, {
         splitAt: firstNewId,
         forks: forkMarks,
         unfolded,
+        now: today,
       }),
-    [list.items, working, firstNewId, forkMarks, unfolded],
+    [list.items, working, firstNewId, forkMarks, unfolded, today],
   );
   const agentVideos = useAgentVideos(chatRows, list.items, list.agentVideos);
   const { rows } = agentVideos;
@@ -148,7 +152,7 @@ export function ConversationView({
   const plan = useMemo(() => (working && !focus ? livePlan(list.items) : null), [working, focus, list.items]);
   const busy = status?.state === "working";
   const activity = useMemo(() => workingActivity(list.items), [list.items]);
-  const tray = useAgentTray(terminalId, list.items, feed.live, busy, activity);
+  const tray = useAgentTray(terminalId, list.items, feed.live, { busy, asking: status?.state === "needs-you", activity });
   const agentOpen = tray.open !== null;
   const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, {
     live,
@@ -177,9 +181,9 @@ export function ConversationView({
     () => (needsYou && pending.length === 0 && last?.kind === "text" ? closingQuestion(last.text) : null),
     [needsYou, pending.length, last],
   );
-  // A slash command's panel is its prompt's to point to.
-  const panel = pending.some((prompt) => prompt.panel || prompt.text.startsWith("/"));
-  const readsScreen = active && !needsYou && !panel && (!busy || provider === "claude");
+  // The panel of a command sent since then is its prompt's to point to: nothing waits under it.
+  const opened = needsYou && pending.some((prompt) => isCommand(prompt) && prompt.at > (status.since ?? Infinity));
+  const readsScreen = active && !needsYou && (!busy || provider === "claude");
   const { asking: screenAsk, aside } = useScreenAsk(readsScreen ? terminalId : null, busy);
   const answers = asked !== null || waitingOn !== null;
   useEffect(() => setConversationAsked(seenKey, answers), [seenKey, answers]);
@@ -238,8 +242,16 @@ export function ConversationView({
   const pins = useChatPins(feed, focus ? rows : shown, rowsPlace, kept, leaveEnd, projectName, session);
   usePromptKeys(rowsPlace, findable);
   const { toggle: pin, pinned, arrived } = pins;
-  const videos = useAnswerVideos(feed, projectName, session, active && list.loaded, quotes.showItem);
-  const { openAgent, listed } = tray;
+  const { openAgent, close: closeAgent, listed } = tray;
+  const { showItem } = quotes;
+  const showVideo = useCallback(
+    (id: string) => {
+      closeAgent();
+      showItem(id);
+    },
+    [closeAgent, showItem],
+  );
+  const videos = useAnswerVideos(feed, projectName, session, active && list.loaded, showVideo, actions.resolve);
   const scope = useMemo<ConversationScope>(
     () => ({
       ...actions,
@@ -252,8 +264,9 @@ export function ConversationView({
       pin,
       video: videos.actions,
       openAgent: provider === "codex" ? undefined : openAgent,
+      onReadIn: find.again,
     }),
-    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, pin, videos.actions, openAgent],
+    [actions, quotes, projectName, terminalId, provider, sessionId, drafts, pin, videos.actions, openAgent, find.again],
   );
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newestShown = focus ? list.items.findLast(isSaid) : last;
@@ -421,11 +434,11 @@ export function ConversationView({
               agent={providerMeta(provider).short}
               items={list.items}
               reads={needsYou || lateAsk.late || screenAsk || aside}
-              late={!needsYou || awaiting}
+              late={!needsYou || awaiting || opened}
               since={needsYou ? status.since : null}
               question={waitingOn ?? asked}
               zoom={zoom.zoom}
-              hidden={agentOpen}
+              away={agentOpen}
               onAsking={lateAsk.onAsking}
               onShowTerminal={onShowTerminal}
             />

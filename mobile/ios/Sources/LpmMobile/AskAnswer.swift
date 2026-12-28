@@ -40,11 +40,27 @@ struct AskAnswerTarget: Equatable {
         return held
     }
 
+    /// An own choice added before, which goes once its box is left empty.
+    var clears: Bool { ticks && !(option.text ?? "").isEmpty }
+
+    /// Which question it answers, whatever is ticked in it meanwhile.
+    var box: String { "\(read.dialog?.question ?? "")\u{0}\(option.key)" }
+
     /// Whether `read` still shows the question this answers.
     func answers(_ read: AgentDialogRead?) -> Bool {
-        guard let read, read.terminalId == terminal, let id = read.dialog?.id else { return false }
-        return id == dialogId
+        guard let read, read.terminalId == terminal, let now = read.dialog, let asked = self.read.dialog else { return false }
+        return now.stillAnswers(asked, option)
     }
+
+    /// Whether `read` shows a question of the form this answers one of: looked at meanwhile,
+    /// it leaves the answer with its own.
+    func sharesForm(with read: AgentDialogRead?) -> Bool {
+        guard let read, read.terminalId == terminal, let now = read.dialog, let asked = self.read.dialog else { return false }
+        return now.sameForm(as: asked)
+    }
+
+    /// The same answer, to its question as `read` has it now.
+    func moved(to read: AgentDialogRead) -> AskAnswerTarget { AskAnswerTarget(read: read, option: option, agent: agent) }
 }
 
 extension AgentDialogOption {
@@ -60,6 +76,7 @@ extension AgentDialogOption {
         let who = agent.isEmpty ? "the agent" : agent
         if approves { return "Tell \(who) what to change…" }
         if amends { return refuses ? "Tell \(who) what to do instead…" : "Tell \(who) what to do next…" }
+        if checked != nil, !(text ?? "").isEmpty { return "Send it empty to remove your choice…" }
         return checked != nil ? "Add your own choice…" : "Type your own answer…"
     }
 }
@@ -72,6 +89,8 @@ final class AskAnswerStore {
     /// The yes and no a message sent meanwhile can go with, by terminal.
     private(set) var choices: [String: AskChoice] = [:]
     private var composers: [String: Int] = [:]
+    /// What each message box has written for the question it answers.
+    @ObservationIgnored var boxed: [String: () -> BoxedWords] = [:]
 
     static let changed = "The question changed on screen. Look at it again."
 
@@ -88,6 +107,7 @@ final class AskAnswerStore {
         if left <= 0 {
             clear(terminal)
             putOff(terminal)
+            boxed[terminal] = nil
         }
     }
 
@@ -115,45 +135,84 @@ final class AskAnswerStore {
 
     /// The terminal's screen was read again: an answer to a question no longer on it ends.
     func apply(_ read: AgentDialogRead) {
-        if let target = targets[read.terminalId], !target.answers(read) { clear(read.terminalId) }
+        if let target = targets[read.terminalId] {
+            if !target.answers(read) {
+                if !target.sharesForm(with: read) { clear(read.terminalId) }
+            } else if AskedDialog(target.read) != AskedDialog(read) {
+                targets[read.terminalId] = target.moved(to: read)
+            }
+        }
         if let choice = choices[read.terminalId], !choice.asks(read) { putOff(read.terminalId) }
     }
 
     /// The option of the question `dialog` that its terminal's message box answers.
     func writing(_ dialog: AgentDialog, in terminal: String) -> String? {
-        guard let target = targets[terminal], target.dialogId == dialog.id else { return nil }
+        guard let target = targets[terminal], let asked = target.read.dialog,
+              dialog.stillAnswers(asked, target.option) else { return nil }
         return target.option.key
+    }
+
+    /// What the message box has written for `dialog`'s own choice, to go in as it's sent.
+    func ownChoice(of dialog: AgentDialog, in terminal: String) -> BoxedWords {
+        guard targets[terminal]?.ticks == true, writing(dialog, in: terminal) != nil else { return .none }
+        return boxed[terminal]?() ?? .none
     }
 }
 
 extension AgentDialogStore {
-    /// Writes `text` as `target`'s answer, with a yes when `approve`. `done` once the
-    /// Mac took it; `failed` with what to tell the user, the answer put away when the
-    /// question changed. Nothing happens while another answer is on its way.
+    /// Writes `text` as `target`'s answer, with a yes when `approve`, on its own question
+    /// when the form shows another one by now. `done` once the Mac took it; `failed` with
+    /// what to tell the user, the answer put away when the question is gone. Nothing
+    /// happens while another answer is on its way.
     func answer(_ target: AskAnswerTarget, text: String, approve: Bool,
                 done: @escaping () -> Void, failed: @escaping (String) -> Void) {
         let terminal = target.terminal
         guard picking[terminal] == nil, !acting.contains(terminal) else { return }
-        let answers = self.answers
-        let went = write(target.option, text: text, approve: approve, of: target.read) {
+        guard !AskWords.isTooLong(text) else { return failed(AskWords.tooLong) }
+        let gone = { [answers] (why: String) in
             answers.clear(terminal)
-            done()
-        } failed: { error, refused in
-            guard refused else { return failed("Couldn't answer: \(error)") }
-            answers.clear(terminal)
-            failed(AskAnswerStore.changed)
+            failed(why)
         }
-        guard !went else { return }
-        answers.clear(terminal)
-        failed(AskAnswerStore.changed)
+        let write = { [weak self, answers] (read: AgentDialogRead) in
+            let went = self?.write(target.option, text: text, approve: approve, of: read) {
+                answers.clear(terminal)
+                done()
+            } failed: { error, refused in
+                guard refused else { return failed("Couldn't answer: \(error)") }
+                Self.saysGone(error) ? gone(error) : failed(error)
+            }
+            if went != true { gone(AskAnswerStore.changed) }
+        }
+        if let now = reads[terminal], !target.answers(now), target.sharesForm(with: now) {
+            goBack(AskReturn(target: target, go: write, failed: failed), from: now)
+        } else {
+            write(target.read)
+        }
+    }
+
+    /// Whether the Mac turned an answer down because its question has gone from the screen
+    /// or another took its place, rather than for something the user can put right
+    /// (PROTOCOL.md, `answerAgent`).
+    static func saysGone(_ error: String) -> Bool {
+        ["already answered", "question changed", "isn't on the screen"].contains { error.contains($0) }
     }
 }
 
 extension AppModel {
-    /// Whether `target`'s question is still the one its terminal's agent, in
-    /// `project`, waits on.
+    /// Whether `target`'s question, or another of its form, is still the one its terminal's
+    /// agent, in `project`, waits on.
     func stillAsks(_ target: AskAnswerTarget, in project: String) -> Bool {
-        target.answers(asked(terminal: target.terminal, project: project)?.read)
+        let now = asked(terminal: target.terminal, project: project)?.read
+        return target.answers(now) || target.sharesForm(with: now)
+    }
+
+    /// A cancelled question's answers, back in its tab's message box unless something else is
+    /// written there by now.
+    func handBack(_ words: String, terminal: String, project: String) {
+        let composer = composer(of: terminal, project: project)
+        guard composer.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              composer.attachments.isEmpty else { return }
+        composer.text = words
     }
 
     /// The question the agent in `terminal` waits on, as last read off its screen,

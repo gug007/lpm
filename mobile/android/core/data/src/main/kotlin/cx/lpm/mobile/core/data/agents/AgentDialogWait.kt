@@ -1,8 +1,9 @@
 package cx.lpm.mobile.core.data.agents
 
 import cx.lpm.mobile.core.data.session.GenerationTimeout
+import cx.lpm.mobile.core.data.session.MacSession
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 
 /**
@@ -10,12 +11,12 @@ import kotlinx.coroutines.flow.first
  * answered on the Mac, or the next one asked in the same wait, draws without a report of
  * its own, so the screen is read again, at most once a second, while the terminal draws,
  * and every few seconds where it isn't streamed here, as in the project list. Read only
- * while the app is on screen, at once when it comes back, and once per tab however many
- * of its cards show.
+ * while the app is on screen and the link is up, at once when they're back, and once per
+ * tab however many of its cards show.
  */
 internal class AgentDialogWait(
     private val timers: GenerationTimeout<String>,
-    private val onScreen: StateFlow<Boolean>,
+    private val session: MacSession,
     private val busy: (terminal: String) -> Boolean,
     private val read: (project: String, terminal: String) -> Unit
 ) {
@@ -33,6 +34,9 @@ internal class AgentDialogWait(
 
     /** Terminals read again since the last slow look. */
     private val asked = mutableSetOf<String>()
+
+    private val readable: Boolean
+        get() = session.foreground.value && !session.state.value.away
 
     /**
      * Reads [terminal]'s screen as it draws until the card leaves the screen: [quick]
@@ -53,7 +57,7 @@ internal class AgentDialogWait(
                     ask(project, terminal)
                 }
                 delay(LOOK_MS)
-                if (onScreen.value && leads(card, terminal) && !asked.remove(terminal)) {
+                if (readable && leads(card, terminal) && !asked.remove(terminal)) {
                     ask(project, terminal)
                 }
             }
@@ -62,18 +66,19 @@ internal class AgentDialogWait(
         }
     }
 
-    /** Waits while the app is away. True when it had to. */
+    /** Waits while the app is away or the link is down. True when it had to. */
     suspend fun shown(): Boolean {
-        if (onScreen.value) return false
-        onScreen.first { it }
+        if (readable) return false
+        combine(session.foreground, session.state) { shown, link -> shown && !link.away }
+            .first { it }
         return true
     }
 
     fun drew(terminal: String) {
         val project = waiting[terminal] ?: return
-        if (!onScreen.value || !drawn.add(terminal)) return
+        if (!readable || !drawn.add(terminal)) return
         timers.arm("wait/$terminal", READ_MS) {
-            if (drawn.remove(terminal) && onScreen.value) {
+            if (drawn.remove(terminal) && readable) {
                 asked += terminal
                 ask(project, terminal)
             }

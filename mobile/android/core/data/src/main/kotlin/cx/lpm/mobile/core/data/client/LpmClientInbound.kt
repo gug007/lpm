@@ -11,7 +11,7 @@ internal class SocketEvents(private val client: LpmClient) : SocketListener {
         val frame = client.pendingHandshakeFrame
         if (socket !== client.socket || frame == null) return@post
         client.pendingHandshakeFrame = null
-        client.transmit(frame, requeueOnFailure = false)
+        client.transmit(PendingSends.Frame(frame), requeueOnFailure = false)
         if (client.handshake.isAuth(client.credential)) {
             client.authSentAt =
                 client.env.clock.instant()

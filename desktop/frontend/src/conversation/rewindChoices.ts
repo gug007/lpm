@@ -15,6 +15,11 @@ export const rewindsTo = (text: string): boolean => text.trim() !== "" && !COMMA
 export const editedPath = (item: ConversationItem): string | undefined =>
   item.kind === "tool" && item.what === "edit" && item.state === "done" ? item.path : undefined;
 
+/** The files that `items` edited, each once. */
+export const editedPaths = (items: ConversationItem[]): string[] => [
+  ...new Set(items.flatMap((item) => editedPath(item) || [])),
+];
+
 /** The prompts Claude's /rewind can go back to before, newest first. */
 export function rewindChoices(items: ConversationItem[]): RewindChoice[] {
   const changed = new Set<string>();

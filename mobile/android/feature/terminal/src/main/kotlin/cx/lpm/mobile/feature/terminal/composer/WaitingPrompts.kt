@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.ui.LocalMachineNoun
 import cx.lpm.mobile.feature.terminal.R
 
@@ -63,10 +64,11 @@ internal fun WaitingPrompts(
 @Composable
 private fun WaitingPromptRow(prompt: WaitingPrompt, onEdit: () -> Unit, onRetry: () -> Unit) {
     val tint = if (prompt.expired) LpmTheme.colors.red else LpmTheme.colors.orange
-    val described = stringResource(R.string.waiting_prompt_described, prompt.text)
+    val text = ConversationAgentsTray.typed(prompt.text)
+    val described = stringResource(R.string.waiting_prompt_described, text)
     Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            prompt.text,
+            text,
             style = LpmTheme.typography.body,
             color = LpmTheme.colors.label.copy(alpha = 0.6f),
             maxLines = 3,

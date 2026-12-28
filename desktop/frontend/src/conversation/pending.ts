@@ -21,12 +21,14 @@ export interface PendingPrompt {
   shell?: boolean;
   /** Sent without scrolling: the reader stays where they are as it lands. */
   stay?: boolean;
+  /** Sent by lpm once its time came: a reader who has scrolled away stays there. */
+  later?: boolean;
 }
 
 // A path that starts a message has more slashes to come.
 export const isCommand = (prompt: SentPrompt): boolean => /^\/[a-z][^\s/]*(?:\s|$)/i.test(prompt.text);
 
-export type SentPrompt = Pick<PendingPrompt, "text" | "parts">;
+export type SentPrompt = Pick<PendingPrompt, "text" | "parts" | "later">;
 
 type Listener = (sent: SentPrompt, stay: boolean) => void;
 const listeners = new Map<string, Set<Listener>>();
@@ -43,18 +45,23 @@ function listen<L>(to: Map<string, Set<L>>, terminalId: string, listener: L): ()
   };
 }
 
-let staying = false;
+const sending = { staying: false, due: false };
 
-// Delivers a prompt that leaves the reader where they are in the chat. The
-// delivery notes the prompt before it returns, so the mark covers that one alone.
-export function sendWithoutScrolling<T>(deliver: () => T): T {
-  staying = true;
+function sendAs<T>(mark: keyof typeof sending, deliver: () => T): T {
+  sending[mark] = true;
   try {
     return deliver();
   } finally {
-    staying = false;
+    sending[mark] = false;
   }
 }
+
+// Delivers a prompt that leaves the reader where they are in the chat. The
+// delivery notes the prompt before it returns, so the mark covers that one alone.
+export const sendWithoutScrolling = <T>(deliver: () => T): T => sendAs("staying", deliver);
+
+/** Delivers a prompt that waited for its time, as `sendWithoutScrolling` does one of its own. */
+export const sendWhenDue = <T>(deliver: () => T): T => sendAs("due", deliver);
 
 function attachedImage(part: string): string | null {
   const trimmed = part.trim();
@@ -98,7 +105,7 @@ export function notePromptSent(terminalId: string, input: string | string[]): vo
   if (!set?.size) return;
   const sent = sentPrompt(input);
   if (!sent.text && !sent.parts) return;
-  for (const listener of set) listener(sent, staying);
+  for (const listener of set) listener(sending.due ? { ...sent, later: true } : sent, sending.staying);
 }
 
 export const onPromptSent = (terminalId: string, listener: Listener) => listen(listeners, terminalId, listener);
@@ -111,7 +118,8 @@ export function notePromptReturned(terminalId: string, input: string | string[])
 export const onPromptReturned = (terminalId: string, listener: ReturnListener) =>
   listen(returnListeners, terminalId, listener);
 
-const words = (text: string) => text.replace(/\s+/g, " ").trim();
+// A "!" command is written down with a space after its mark, however it was typed.
+const words = (text: string) => text.replace(/\s+/g, " ").trim().replace(/^! /, "!");
 
 // Whether `item` is the prompt that said `sent`: the list has only the start of a
 // long one, ending in "…".
@@ -130,7 +138,8 @@ export function newestSettled(items: ConversationItem[]): string | null {
 // newest settled entry the last look saw: null when there was none, undefined
 // when the list was never read. Each prompt after it takes the pending one with
 // its words, else the oldest still on its way, as an agent takes them in order;
-// with nothing to go from, only the words count.
+// with nothing to go from, only the words count. One that failed goes by its
+// words alone, and only when none on its way has them: they're nowhere else.
 export function settlePending(
   pending: PendingPrompt[],
   items: ConversationItem[],
@@ -142,8 +151,10 @@ export function settlePending(
   const left = [...pending];
   for (const item of inOrder ? items.slice(anchor + 1) : items) {
     if (item.kind !== "prompt" || left.length === 0) continue;
-    let match = left.findIndex((prompt) => says(item, prompt.text));
-    if (match === -1 && inOrder) match = Math.max(0, left.findIndex((prompt) => !prompt.failed));
+    const same = (prompt: PendingPrompt) => says(item, prompt.text);
+    let match = left.findIndex((prompt) => !prompt.failed && same(prompt));
+    if (match === -1) match = left.findIndex(same);
+    if (match === -1 && inOrder) match = left.findIndex((prompt) => !prompt.failed);
     if (match !== -1) left.splice(match, 1);
   }
   return left.length === pending.length ? pending : left;

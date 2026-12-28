@@ -22,6 +22,25 @@ pub(super) fn input_on_screen(hub: &RemoteHub, terminal: &str) -> Option<String>
     crate::agent_rewind::input(&rows)
 }
 
+/// Everything Claude's input box holds, whatever it takes the text as; "" without one.
+pub(super) fn box_text(hub: &RemoteHub, terminal: &str) -> String {
+    hub.on_screen(terminal, crate::termgrid::Grid::screen_rows)
+        .map(|rows| typed(&rows))
+        .unwrap_or_default()
+}
+
+pub(super) fn typed(rows: &[String]) -> String {
+    match crate::agent_rewind::shows_input(rows) {
+        true => crate::agent_rewind::input_text(rows),
+        false => String::new(),
+    }
+}
+
+/// `text` without the spaces and line breaks another width draws it with.
+pub(super) fn unwrapped(text: &str) -> String {
+    text.split_whitespace().collect()
+}
+
 /// How long an agent may take to draw its box cleared.
 const CLEAR_CEILING: Duration = Duration::from_millis(1000);
 
@@ -80,7 +99,7 @@ pub(super) fn put_draft_away(
     let asked = || super::dialog::on_screen(hub, terminal);
     // One cut off by a short screen reads as another until it's drawn whole.
     let another = |now: agent_dialog::AgentDialog| {
-        now.folded == 0 && !agent_dialog::still_answers(&now, shown, None)
+        now.folded == 0 && now.unlisted == 0 && !agent_dialog::still_answers(&now, shown, None)
     };
     if !shown.is_empty() && asked().is_some_and(another) {
         return Err("The question changed. Check it again before answering.".into());

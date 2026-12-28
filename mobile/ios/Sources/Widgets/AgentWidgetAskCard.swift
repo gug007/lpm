@@ -27,11 +27,19 @@ struct AgentWidgetAskCard: View {
                     .lineLimit(2)
                     .privacySensitive()
             }
-            if !ask.details.isEmpty {
-                Text(ask.details)
+            let details = AgentAskDetails(ask.details.components(separatedBy: "\n"))
+            if !details.about.isEmpty, !ask.details.isEmpty {
+                Text(details.about.joined(separator: "\n"))
                     .font(.system(size: 12, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .lineLimit(compact ? 2 : 4)
+                    .lineLimit(max(1, (compact ? 2 : 4) - details.kept.count))
+                    .privacySensitive()
+            }
+            if !details.kept.isEmpty {
+                Text(details.kept.joined(separator: "\n"))
+                    .font(.system(size: 12))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
                     .privacySensitive()
             }
             options

@@ -1,5 +1,5 @@
 import { Check, LoaderCircle, Minus, RotateCcw, X } from "lucide-react";
-import { isOut } from "../../conversation/agentsTray";
+import { isCutOff, isOut } from "../../conversation/agentsTray";
 import type { ToolItem, ToolState } from "../../conversation/types";
 import { ASK_DOT } from "./conversationScope";
 import { LINE_TONES, useStepLine } from "./stepLine";
@@ -30,7 +30,9 @@ export function markTone(state: ToolState, live: boolean, retried?: boolean): Ma
 // A subagent still out, at work or sent to the background and not back yet,
 // runs though the call that sent it off is over.
 export function agentTone(item: ToolItem, live: boolean): MarkTone {
-  return item.state !== "failed" && isOut(item, live) ? "running" : markTone(item.state, live);
+  if (item.state === "failed") return "failed";
+  if (isOut(item, live)) return "running";
+  return isCutOff(item, live) ? "stopped" : markTone(item.state, live);
 }
 
 // A run of steps failed only when none of them worked: one failure among steps

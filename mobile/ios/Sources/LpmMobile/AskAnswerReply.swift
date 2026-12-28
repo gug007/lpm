@@ -14,9 +14,15 @@ enum AskReply: Equatable {
     /// It stays in the message box, until the question is answered.
     case wait
 
+    /// The same for a message written in the chat of an agent Claude sent off: it's for that
+    /// agent, never an answer to the question.
+    var toHelper: AskReply { self == .prompt ? .prompt : .wait }
+
     static let waitTitle = "Answer the question first"
     static let waitDetail = "The agent is waiting for an answer, and Enter would pick the highlighted one. "
         + "Your message is still here."
+    static let backDetail = "The agent is waiting for an answer, so your message wasn't sent. "
+        + "It's back in the message box."
 
     /// `read` is the question the agent waits on, as last read off its screen;
     /// `writes`, whether the Mac writes answers in a question's text box.

@@ -9,6 +9,8 @@ struct ConversationList: Equatable {
     var loaded = false
     var error: String?
     var loadingEarlier = false
+    /// The entry the Mac keeps it current from.
+    var start: String?
     /// Prompts sent from here the transcript doesn't have yet, oldest first.
     var sending: [PendingPrompt] = []
     /// How full the agent's context window is, as the last frame that said put it.
@@ -29,7 +31,7 @@ struct ConversationList: Equatable {
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
     mutating func reset(_ update: ConversationUpdate) {
-        let known = Set(items.map(\.id))
+        let before = items
         let head = update.items.first.flatMap { first in items.firstIndex { $0.id == first.id } }
         if let head, head > 0 {
             items = items[..<head] + update.items
@@ -37,14 +39,8 @@ struct ConversationList: Equatable {
             items = update.items
             more = update.more
         }
-        // A list sent again, as on a reconnect, still lacks what's queued: only the
-        // prompts it brings say what got there.
-        var arrived = update.items.filter { $0.isPrompt && !known.contains($0.id) }
-        sending.removeAll { prompt in
-            guard let at = arrived.firstIndex(where: { $0.says(prompt.text) }) else { return false }
-            arrived.remove(at: at)
-            return true
-        }
+        start = update.items.first?.id
+        settle(update.items, after: before)
     }
 
     /// Entries that changed, and new ones.
@@ -54,8 +50,7 @@ struct ConversationList: Equatable {
                 items[at] = item
             } else {
                 items.append(item)
-                // A prompt the agent wrote down is the oldest still on its way.
-                if item.isPrompt, !sending.isEmpty { sending.remove(at: sending.firstIndex(where: \.onItsWay) ?? 0) }
+                settle([item], inOrder: true)
             }
         }
     }
@@ -100,6 +95,9 @@ enum ConversationDetail: Equatable {
     case loading
     case parts([ConversationPart])
     case failed(String)
+
+    /// Read, or it couldn't be.
+    var isHere: Bool { self != .loading }
 }
 
 /// The conversations of agent tabs, reached as `model.conversations`: pushed by the
@@ -187,8 +185,8 @@ final class ConversationStore {
         var list = list(key)
         list.error = update.error
         if update.error == nil {
-            list.loaded = true
             if update.reset { list.reset(update) } else { list.apply(update.items) }
+            list.loaded = true
             if let usage = update.usage { list.usage = usage }
             list.held = update.held
             list.mode = update.mode
@@ -202,6 +200,15 @@ final class ConversationStore {
         }
         guard lists[key] != list else { return }
         lists[key] = list
+        if update.reset { sayKept(update.id, agent: update.agent) }
+    }
+
+    /// The entries the list holds from before the Mac's are kept current too.
+    private func sayKept(_ terminal: String, agent: String?) {
+        let key = AnswerSource.key(terminal: terminal, agent: agent)
+        guard let kept = lists[key]?.kept else { return }
+        client?.keepConversation(id: terminal, kept, agent: agent)
+        lists[key]?.start = kept.from
     }
 
     // MARK: Earlier entries and opened calls
@@ -220,6 +227,7 @@ final class ConversationStore {
         guard let page, lists[id]?.items.first?.id == first.id else { return }
         lists[id]?.items.insert(contentsOf: page.items, at: 0)
         lists[id]?.more = page.more
+        sayKept(source.terminal, agent: source.agent)
     }
 
     /// Loads everything back to the entry `id`; false when it couldn't. The Mac answers
@@ -251,6 +259,7 @@ final class ConversationStore {
             list.items = added + list.items
             list.more = more
             lists[key] = list
+            sayKept(source.terminal, agent: source.agent)
         } else if at == 0 {
             lists[key]?.more = more
         }

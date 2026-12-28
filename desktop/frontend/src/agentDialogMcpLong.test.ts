@@ -95,10 +95,66 @@ describe("an MCP server's text field", () => {
     keepMcpText("t1", form(note("Type something…", "not set", "note")), NOTE);
     expect(whole(form(note("we ship on Mondays", "not set", "note")))).toBe(NOTE);
     expect(whole(form(note("Welcome to the shop. We open…", "not set", "email")))).toBe(NOTE);
+    expect(whole(form(note(NOTE.replace("every day", "everyday"), "not set", "email")))).toBe(NOTE);
     expect(whole(form(note("Changed in the terminal", "not set", "note")))).toBe("Changed in the terminal");
     expect(whole(form(note("Type something…", "not set", "note")))).toBe("");
     const elsewhere = form(note("we ship on Mondays", "not set", "note"));
     expect(withMcpText("t2", elsewhere)).toBe(elsewhere);
+  });
+});
+
+// Captured from Claude Code 2.1.358 at 131 columns: a name written in the terminal.
+const NAME =
+  "The big spring release with the new checkout page and saved carts and gift cards and the faster search for every shop on the plan and the old discount codes moved over";
+const START = "The big spring release with the new checkout page and saved carts and gift cards and the faster search …";
+const release = (name: string, on: "name" | "email") =>
+  readMcpForm(
+    [
+      "─".repeat(131),
+      "  MCP server “releases” requests your input",
+      "  A few details before I tag the release.",
+      "",
+      `  ${on === "name" ? "❯" : " "} Release name*:   ${name}`,
+      `  ${on === "email" ? "❯" : " "} Owner email*:    ${on === "email" ? "Type something…" : "not set"}`,
+      "",
+      "    Accept    Decline",
+      "",
+      "  ↑/↓ to navigate · backspace to unset · esc to cancel",
+    ],
+    undefined,
+    131,
+  )!;
+
+describe("a long text written in the terminal", () => {
+  const END = "on the plan and the old discount codes moved over";
+  const field = (terminal: string, read: McpForm) => withMcpText(terminal, read).fields[0];
+
+  it("is known by its start alone, where its field shows only the end of it", () => {
+    expect(field("cut-1", release(START, "email"))).toMatchObject({ value: START, cut: true });
+    expect(field("cut-1", release(END, "name"))).toMatchObject({ value: START, cut: true });
+    expect(field("cut-1", release("Type something…", "name")).cut).toBeUndefined();
+    expect(field("cut-1", release(END, "name")).value).toBe(END);
+  });
+
+  it("is written over whole, and reads whole from then on", () => {
+    field("cut-2", release(START, "email"));
+    const open = withMcpText("cut-2", release(END, "name"));
+    expect(mcpFormWrites(open, { kind: "text", text: "Spring" })).toEqual(["\x7f".repeat(1000), "Spring"]);
+    expect(mcpFormWrites(open, { kind: "text", text: "" })).toEqual(["\x7f".repeat(1000)]);
+    keepMcpText("cut-2", open, NAME);
+    expect(field("cut-2", release(END, "name"))).toMatchObject({ value: NAME, cut: undefined });
+  });
+
+  it("keeps its start when words are added to the end of it", () => {
+    const open = withMcpText("cut-3", release(END, "name"));
+    expect(mcpFormWrites(open, { kind: "text", text: `${END} now` })).toEqual([" now"]);
+    keepMcpText("cut-3", open, `${END} now`);
+    expect(field("cut-3", release(START, "email"))).toMatchObject({ value: START, cut: true });
+    expect(field("cut-3", release(`${END} now`, "name"))).toMatchObject({ value: START, cut: true });
+  });
+
+  it("is not a short one that ends in three dots", () => {
+    expect(release("Spring and…", "email").fields[0].cut).toBeUndefined();
   });
 });
 

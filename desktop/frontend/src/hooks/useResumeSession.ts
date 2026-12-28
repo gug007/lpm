@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState, type RefObject } from "react";
 import { hiddenSessionKey, type SessionRow } from "../agentSessions";
+import { closedSessions, subscribeClosedSessions } from "../closedSessions";
 import type { TerminalViewHandle } from "../components/TerminalView";
 import {
   clearHiddenSessions,
   getProjectTerminals,
   hideSession,
   saveProjectTerminals,
-  subscribeTerminalsChanged,
   type PersistedHistoryEntry,
 } from "../terminals";
 
@@ -20,26 +20,29 @@ export function useResumeSession(
   terminalCount: number,
   showTerminal: () => void,
 ) {
-  const [history, setHistory] = useState<PersistedHistoryEntry[]>(() => getProjectTerminals(projectName).history ?? []);
+  const [history, setHistory] = useState<PersistedHistoryEntry[]>(() => closedSessions(projectName));
   const [hidden, setHidden] = useState<ReadonlySet<string>>(
     () => new Set(getProjectTerminals(projectName).hiddenSessions ?? []),
   );
   const [openSessions, setOpenSessions] = useState<Map<string, string> | null>(null);
 
+  // Undo can bring a tab back while the picker is open, and its row then goes to
+  // that tab rather than start a second agent.
   useEffect(() => {
-    setHistory(getProjectTerminals(projectName).history ?? []);
-  }, [projectName, terminalCount]);
+    setHistory(closedSessions(projectName));
+    setOpenSessions((shown) => shown && (terminalRef.current?.liveAgentSessions() ?? shown));
+  }, [projectName, terminalCount, terminalRef]);
 
-  // A tab closed behind the undo toast files its session ~3s later, with no tree
-  // change to re-run the effect above.
+  // A tab closed behind the undo toast files its session once that ends, with no
+  // tree change to re-run the effect above.
   useEffect(
-    () => subscribeTerminalsChanged(() => setHistory(getProjectTerminals(projectName).history ?? [])),
+    () => subscribeClosedSessions(() => setHistory(closedSessions(projectName))),
     [projectName],
   );
 
-  // Snapshotted when the picker opens: which conversations are already on
-  // screen, so it can offer their tab instead of a duplicate agent, and which
-  // rows the user has hidden.
+  // Read when the picker opens: which conversations are already on screen, so it
+  // can offer their tab instead of a duplicate agent, and which rows the user has
+  // hidden.
   const open = useCallback(() => {
     setHidden(new Set(getProjectTerminals(projectName).hiddenSessions ?? []));
     setOpenSessions(terminalRef.current?.liveAgentSessions() ?? new Map());

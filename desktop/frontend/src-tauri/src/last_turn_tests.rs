@@ -35,7 +35,7 @@ fn note(root: &str, repo: &Repo, turn: Turn) {
         undone: false,
         safety: false,
         undid: Vec::new(),
-        undid_file: None,
+        undid_files: Vec::new(),
     });
 }
 

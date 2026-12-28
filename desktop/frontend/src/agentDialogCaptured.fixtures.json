@@ -1,0 +1,1654 @@
+[
+  {
+    "name": "a list cut short below",
+    "cols": 51,
+    "rows": [
+      "───────────────────────────────────────────────────",
+      "  Ask · Migration",
+      "",
+      "  │ The migration locks the orders table. How",
+      "  │ should I run it against production?",
+      "  ❯ 1. Run it online (Recommended)",
+      "       Copies the table in chunks and swaps it at",
+      "       the end. Checkout stays up the whole",
+      "       time, but it needs about 40 GB of free",
+      "       disk space.",
+      "    2. Maintenance window",
+      "       Locks the table at 03:00 for about four",
+      "       minutes. Simple and predictable, but",
+      "       customers in other time zones see an error",
+      "       page.",
+      "    ↓ 3 more",
+      "",
+      "  enter to select · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 1. Run it online (Recommended) — Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but it needs about 40 GB of free disk space.",
+        "2. Maintenance window — Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in other time zones see an error page."
+      ],
+      "keys": [
+        "1",
+        "2"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 3
+    },
+    "lacks": 36,
+    "cover": null
+  },
+  {
+    "name": "a list cut short above",
+    "cols": 51,
+    "rows": [
+      "───────────────────────────────────────────────────",
+      "  Ask · Migration",
+      "",
+      "  │ The migration locks the orders table. How",
+      "  │ should I run it against production?",
+      "    ↑ 3 more",
+      "    4. Leave it for later",
+      "       Nothing changes tonight. The old column",
+      "       stays until the next release and the",
+      "       report keeps timing out.",
+      "  ❯ 5. Type something else",
+      "",
+      "  enter to submit · ctrl+g to edit in Vim · esc",
+      "  to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "4. Leave it for later — Nothing changes tonight. The old column stays until the next release and the report keeps timing out.",
+        "❯ 5. Type something. = \"\""
+      ],
+      "keys": [
+        "\u001b[A\r",
+        ""
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 3
+    },
+    "lacks": 36,
+    "cover": null
+  },
+  {
+    "name": "one answer shown between the others",
+    "cols": 60,
+    "rows": [
+      "────────────────────────────────────────────────────────────",
+      "  Ask · Migration",
+      "",
+      "  │ The migration locks the orders table. How should I run",
+      "  │ it against production?",
+      "    ↑ 3 more",
+      "  ❯ 4. Leave it for later",
+      "       Nothing changes tonight. The old column stays until",
+      "       the next release and the report keeps timing out.",
+      "    ↓ 1 more",
+      "",
+      "  ↑/↓ to navigate · enter to select · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 4. Leave it for later — Nothing changes tonight. The old column stays until the next release and the report keeps timing out."
+      ],
+      "keys": [
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 4
+    },
+    "lacks": 48,
+    "cover": null
+  },
+  {
+    "name": "answers left out in the row over the hint",
+    "cols": 100,
+    "rows": [
+      "  Ask · Migration",
+      "",
+      "  The migration locks the orders table. How should I run it against production?",
+      "    1. Run it online (Recommended)",
+      "       Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but",
+      "       it needs about 40 GB of free disk space.",
+      "  ❯ 2. Maintenance window",
+      "       Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in",
+      "       other time zones see an error page.",
+      "    3. Split it into steps",
+      "       Adds the column first, backfills it in batches from a background job, then adds the index",
+      "       concurrently.",
+      "  ↓ 4. Leave it for later",
+      "       Nothing changes tonight. The old column stays until the next release and the report keeps",
+      "       timing out.",
+      " ↑ 1 more line · +1 more option",
+      "  ↑/↓ to navigate · enter to select · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. Run it online (Recommended) — Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but it needs about 40 GB of free disk space.",
+        "❯ 2. Maintenance window — Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in other time zones see an error page.",
+        "3. Split it into steps — Adds the column first, backfills it in batches from a background job, then adds the index concurrently.",
+        "4. Leave it for later — Nothing changes tonight. The old column stays until the next release and the report keeps timing out."
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 1,
+      "unlisted": 1
+    },
+    "lacks": 13,
+    "cover": null
+  },
+  {
+    "name": "the highlight on the last answer shown",
+    "cols": 100,
+    "rows": [
+      "  Ask · Migration",
+      "",
+      "  The migration locks the orders table. How should I run it against production?",
+      "    1. Run it online (Recommended)",
+      "       Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but",
+      "       it needs about 40 GB of free disk space.",
+      "    2. Maintenance window",
+      "       Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in",
+      "       other time zones see an error page.",
+      "    3. Split it into steps",
+      "       Adds the column first, backfills it in batches from a background job, then adds the index",
+      "       concurrently.",
+      "  ❯ 4. Leave it for later",
+      "       Nothing changes tonight. The old column stays until the next release and the report keeps",
+      "       timing out.",
+      " ↑ 1 more line · +1 more option",
+      "  ↑/↓ to navigate · enter to select · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. Run it online (Recommended) — Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but it needs about 40 GB of free disk space.",
+        "2. Maintenance window — Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in other time zones see an error page.",
+        "3. Split it into steps — Adds the column first, backfills it in batches from a background job, then adds the index concurrently.",
+        "❯ 4. Leave it for later — Nothing changes tonight. The old column stays until the next release and the report keeps timing out."
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 1,
+      "unlisted": 1
+    },
+    "lacks": 13,
+    "cover": null
+  },
+  {
+    "name": "the first answer left out",
+    "cols": 100,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────────────────────────",
+      "  Ask · Migration",
+      "",
+      "  The migration locks the orders table. How should I run it against production?",
+      "  ↑ 2. Maintenance window",
+      "       Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in",
+      "       other time zones see an error page.",
+      "    3. Split it into steps",
+      "       Adds the column first, backfills it in batches from a background job, then adds the index",
+      "       concurrently.",
+      "    4. Leave it for later",
+      "       Nothing changes tonight. The old column stays until the next release and the report keeps",
+      "       timing out.",
+      "  ❯ 5. Type something else",
+      "  +1 more option",
+      "  ↑/↓ to navigate · enter to submit · ctrl+g to edit in Vim · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "2. Maintenance window — Locks the table at 03:00 for about four minutes. Simple and predictable, but customers in other time zones see an error page.",
+        "3. Split it into steps — Adds the column first, backfills it in batches from a background job, then adds the index concurrently.",
+        "4. Leave it for later — Nothing changes tonight. The old column stays until the next release and the report keeps timing out.",
+        "❯ 5. Type something. = \"\""
+      ],
+      "keys": [
+        "\u001b[A\u001b[A\u001b[A\r",
+        "\u001b[A\u001b[A\r",
+        "\u001b[A\r",
+        ""
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 1
+    },
+    "lacks": 12,
+    "cover": null
+  },
+  {
+    "name": "a pick-many list cut short with its start folded away",
+    "cols": 45,
+    "rows": [
+      "  │ of these should I do?",
+      "  ❯ 1. [ ] Vitamin (C)",
+      "           Copies the table in chunks and",
+      "           swaps it at the end; checkout",
+      "           stays up the whole time",
+      "    2. [ ] Rust (R)",
+      "           2. second thing",
+      "  ↓ 3. [ ] Roll back the release",
+      "           Goes back to the version from",
+      "           yesterday and leaves the data as",
+      "           it is",
+      "       Submit",
+      " ↑ 21 more lines · +2 more options",
+      "  space to toggle · esc to cancel"
+    ],
+    "reads": {
+      "question": "of these should I do?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 1. [ ] Vitamin (C) — Copies the table in chunks and swaps it at the end; checkout stays up the whole time",
+        "2. [ ] Rust (R) — 2. second thing",
+        "3. [ ] Roll back the release — Goes back to the version from yesterday and leaves the data as it is",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "\t\r"
+      ],
+      "fields": [],
+      "folded": 21,
+      "unlisted": 2
+    },
+    "lacks": 45,
+    "cover": null
+  },
+  {
+    "name": "the highlight on Submit under a list cut short",
+    "cols": 51,
+    "rows": [
+      "───────────────────────────────────────────────────",
+      "  Ask · Migration",
+      "",
+      "  │ The migration locks the orders table. How",
+      "  │ should I run it against production?",
+      "    ↑ 4 more",
+      "    5. [ ] Type something else",
+      "",
+      "  ❯    Submit",
+      "",
+      "  enter to confirm · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "5. [ ] Type something. = \"\"",
+        "❯ Tab. Submit"
+      ],
+      "keys": [
+        "\u001b[A",
+        "\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 4
+    },
+    "lacks": 48,
+    "cover": null
+  },
+  {
+    "name": "a form's list cut short",
+    "cols": 51,
+    "rows": [
+      "───────────────────────────────────────────────────",
+      "  Ask  Migration   Color   Submit",
+      "",
+      "  │ The migration locks the orders table. How",
+      "  │ should I run it against production?",
+      "  ❯ 1. Run it online (Recommended)",
+      "       Copies the table in chunks and swaps it at",
+      "       the end. Checkout stays up the whole",
+      "       time, but it needs about 40 GB of free",
+      "       disk space.",
+      "    ↓ 4 more",
+      "",
+      "  ←/→ to switch · enter to select · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 1. Run it online (Recommended) — Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but it needs about 40 GB of free disk space."
+      ],
+      "keys": [
+        "1"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 4
+    },
+    "lacks": 48,
+    "cover": null
+  },
+  {
+    "name": "an own answer written as a list",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  Ask · Checks",
+      "",
+      "  Which checks should run?",
+      "    1. [ ] Lint",
+      "           Fast",
+      "    2. [ ] Tests",
+      "           Four minutes",
+      "  ❯ 3. [✔] 1. lint first",
+      "           2. then tests",
+      "           3. then build",
+      "       Submit",
+      "",
+      "  ↑/↓ to navigate · enter to confirm · ctrl+g to edit in Vim · esc to cancel"
+    ],
+    "reads": {
+      "question": "Which checks should run?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. [ ] Lint — Fast",
+        "2. [ ] Tests — Four minutes",
+        "❯ 3. [x] Type something. = \"1. lint first 2. then tests 3. then build\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "\u001b[A\u001b[A\r",
+        "\u001b[A\r",
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "an own answer that goes on as a list",
+    "cols": 60,
+    "rows": [
+      "────────────────────────────────────────────────────────────",
+      "  Ask · Checks",
+      "",
+      "  Which checks should run?",
+      "    1. [ ] Lint",
+      "           Fast",
+      "    2. [ ] Tests",
+      "           Four minutes",
+      "  ❯ 3. [✔] ok",
+      "           1. Lint",
+      "           2. Tests",
+      "       Submit",
+      "",
+      "  enter to confirm · ctrl+g to edit in Vim · esc to cancel"
+    ],
+    "reads": {
+      "question": "Which checks should run?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. [ ] Lint — Fast",
+        "2. [ ] Tests — Four minutes",
+        "❯ 3. [x] Type something. = \"ok 1. Lint 2. Tests\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "\u001b[A\u001b[A\r",
+        "\u001b[A\r",
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "an own answer longer than twenty rows",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  Ask · Checks",
+      "",
+      "  Which checks should run?",
+      "    1. [ ] Lint",
+      "           Fast",
+      "    2. [ ] Tests",
+      "           Four minutes",
+      "    3. [ ] Build",
+      "           Ten minutes",
+      "  ❯ 4. [✔] Run the lint and the unit tests on every push, the build only on",
+      "           main, and please also add a nightly job that runs the end-to-end",
+      "           tests against staging and posts what failed to the team channel,",
+      "           because nobody looks at the dashboard and we keep finding out",
+      "           about broken flows from customers. Run the lint and the unit tests",
+      "           on every push, the build only on main, and please also add a",
+      "           nightly job that runs the end-to-end tests against staging and",
+      "           posts what failed to the team channel, because nobody looks at the",
+      "           dashboard and we keep finding out about broken flows from",
+      "           customers. Run the lint and the unit tests on every push, the",
+      "           build only on main, and please also add a nightly job that runs",
+      "           the end-to-end tests against staging and posts what failed to the",
+      "           team channel, because nobody looks at the dashboard and we keep",
+      "           finding out about broken flows from customers. Run the lint and",
+      "           the unit tests on every push, the build only on main, and please",
+      "           also add a nightly job that runs the end-to-end tests against",
+      "           staging and posts what failed to the team channel, because nobody",
+      "           looks at the dashboard and we keep finding out about broken flows",
+      "           from customers. Run the lint and the unit tests on every push, the",
+      "           build only on main, and please also add a nightly job that runs",
+      "           the end-to-end te",
+      "       Submit",
+      "",
+      "  ↑/↓ to navigate · enter to confirm · ctrl+g to edit in Vim · esc to cancel"
+    ],
+    "reads": {
+      "question": "Which checks should run?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. [ ] Lint — Fast",
+        "2. [ ] Tests — Four minutes",
+        "3. [ ] Build — Ten minutes",
+        "❯ 4. [x] Type something. = \"Run the lint and the unit tests on every push, the build only on main, and please also add a nightly job that runs the end-to-end tests against staging and posts what failed to the team channel, because nobody looks at the dashboard and we keep finding out about broken flows from customers. Run the lint and the unit tests on every push, the build only on main, and please also add a nightly job that runs the end-to-end tests against staging and posts what failed to the team channel, because nobody looks at the dashboard and we keep finding out about broken flows from customers. Run the lint and the unit tests on every push, the build only on main, and please also add a nightly job that runs the end-to-end tests against staging and posts what failed to the team channel, because nobody looks at the dashboard and we keep finding out about broken flows from customers. Run the lint and the unit tests on every push, the build only on main, and please also add a nightly job that runs the end-to-end tests against staging and posts what failed to the team channel, because nobody looks at the dashboard and we keep finding out about broken flows from customers. Run the lint and the unit tests on every push, the build only on main, and please also add a nightly job that runs the end-to-end te\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "\u001b[A\u001b[A\u001b[A\r",
+        "\u001b[A\u001b[A\r",
+        "\u001b[A\r",
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a folded question whose hint starts at its second part",
+    "cols": 45,
+    "rows": [
+      "  │ minutes while checkout is live. Which",
+      "  │ of these should I do?",
+      "  ❯ 1. [ ] Vitamin (C)",
+      "           Copies the table in chunks and",
+      "           swaps it at the end; checkout",
+      "           stays up the whole time",
+      "    2. [ ] Rust (R)",
+      "           2. second thing",
+      "    3. [ ] Roll back the release",
+      "           Goes back to the version from",
+      "           yesterday and leaves the data as",
+      "           it is",
+      "    4. [ ] [x] Both",
+      "           Quick and simple",
+      "    5. [ ] Type something else",
+      "       Next",
+      " ↑ 15 more lines",
+      "  space to toggle · esc to cancel"
+    ],
+    "reads": {
+      "question": "minutes while checkout is live. Which of these should I do?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 1. [ ] Vitamin (C) — Copies the table in chunks and swaps it at the end; checkout stays up the whole time",
+        "2. [ ] Rust (R) — 2. second thing",
+        "3. [ ] Roll back the release — Goes back to the version from yesterday and leaves the data as it is",
+        "4. [ ] [x] Both — Quick and simple",
+        "5. [ ] Type something. = \"\"",
+        "Tab. Next"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "\u001b[B\u001b[B\u001b[B\u001b[B",
+        "\t\r"
+      ],
+      "fields": [],
+      "folded": 15,
+      "unlisted": 0
+    },
+    "lacks": 15,
+    "cover": null
+  },
+  {
+    "name": "an own answer over a hint in two rows",
+    "cols": 45,
+    "rows": [
+      "─────────────────────────────────────────────",
+      "  Ask · Checks",
+      "",
+      "  Which checks should run?",
+      "    1. [ ] Lint",
+      "           Fast",
+      "    2. [ ] Tests",
+      "           Four minutes",
+      "    3. [ ] Build",
+      "           Ten minutes",
+      "  ❯ 4. [✔] Run the lint and the unit tests",
+      "           on every push, the build only",
+      "           on main, and please also add a",
+      "           nightly job that runs the",
+      "           end-to-end tests against",
+      "           staging and posts what failed",
+      "           to the team channel, because",
+      "           nobody looks at the dashboard",
+      "           and we keep finding out about",
+      "           broken flows from customers.",
+      "       Submit",
+      "",
+      "  enter to confirm · ctrl+g to edit in",
+      "  Cursor · esc to cancel"
+    ],
+    "reads": {
+      "question": "Which checks should run?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. [ ] Lint — Fast",
+        "2. [ ] Tests — Four minutes",
+        "3. [ ] Build — Ten minutes",
+        "❯ 4. [x] Type something. = \"Run the lint and the unit tests on every push, the build only on main, and please also add a nightly job that runs the end-to-end tests against staging and posts what failed to the team channel, because nobody looks at the dashboard and we keep finding out about broken flows from customers.\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "\u001b[A\u001b[A\u001b[A\r",
+        "\u001b[A\u001b[A\r",
+        "\u001b[A\r",
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a helper's command over unsent text",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Bash command · from the general-purpose agent",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      "   1. Yes",
+      "   2. Yes, and don’t ask again for: npm run *",
+      "   3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+      "   4. No",
+      "",
+      "  Send or clear your message to answer · ctrl+s to stash · esc to decline",
+      "",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on",
+      "",
+      "  ⏺ main",
+      "  ◯ general-purpose  Clean up                               7s · ↓ 1.3k tokens"
+    ],
+    "reads": {
+      "question": "Do you want to proceed?",
+      "details": [
+        "Bash command · from the general-purpose agent",
+        "Build the storefront",
+        "npm run build"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don’t ask again for: npm run *",
+        "3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+        "4. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a helper's command over a second unsent text",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Bash command · from the general-purpose agent",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      "   1. Yes",
+      "   2. Yes, and don’t ask again for: npm run *",
+      "   3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+      "   4. No",
+      "",
+      "  Send or clear your message to answer · esc to decline",
+      "                                                                 draft stashed",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ 1",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on",
+      "",
+      "  ⏺ main",
+      "  ◯ general-purpose  Clean up                               9s · ↓ 1.3k tokens"
+    ],
+    "reads": {
+      "question": "Do you want to proceed?",
+      "details": [
+        "Bash command · from the general-purpose agent",
+        "Build the storefront",
+        "npm run build"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don’t ask again for: npm run *",
+        "3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+        "4. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "an MCP form over unsent text",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  MCP server “cq” requests your input",
+      "  Tell me about the release before I tag it.",
+      "",
+      "  ❯ Release name*:  Type something…",
+      "                    Shown on the download page",
+      "    Contact email:  not set",
+      "    Copies:         not set",
+      "                    How many builds to keep",
+      "    Channel*:       not set",
+      "    Platforms:      not set",
+      "    Notify users:   No",
+      "    Ship date:      not set",
+      "",
+      "    Accept    Decline",
+      "",
+      "  Send or clear your message to answer · ctrl+s to stash · esc to decline",
+      "",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on"
+    ],
+    "reads": {
+      "question": "Tell me about the release before I tag it.",
+      "details": [],
+      "remarks": [],
+      "options": [],
+      "keys": [],
+      "fields": [
+        "❯ Release name (text): ",
+        "Contact email: ",
+        "Copies: ",
+        "Channel: ",
+        "Platforms: ",
+        "Notify users: No",
+        "Ship date: "
+      ],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a command over unsent text in a narrow pane",
+    "cols": 40,
+    "rows": [
+      "────────────────────────────────────────",
+      " Bash command",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      "   1. Yes",
+      "   2. Yes, and don’t ask again for: npm",
+      "      run *",
+      "   3. Yes, and switch to auto mode ·",
+      "      auto mode handles these prompts",
+      "      for you",
+      "   4. No",
+      "",
+      "  Send or clear your message to answer …",
+      "",
+      "────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────",
+      "  ⏸ manual mode on"
+    ],
+    "reads": {
+      "question": "Do you want to proceed?",
+      "details": [
+        "Bash command",
+        "Build the storefront",
+        "npm run build"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don’t ask again for: npm run *",
+        "3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+        "4. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a command over unsent text beside a notice",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Bash command",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      "   1. Yes",
+      "   2. Yes, and don’t ask again for: npm run *",
+      "   3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+      "   4. No",
+      "",
+      "  Send or clear your message to answer · ctrl+s to stash",
+      "                                                            ◐ medium · /effort",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on"
+    ],
+    "reads": {
+      "question": "Do you want to proceed?",
+      "details": [
+        "Bash command",
+        "Build the storefront",
+        "npm run build"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don’t ask again for: npm run *",
+        "3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+        "4. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a command over unsent text beside a notice in a wide pane",
+    "cols": 120,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+      " Bash command",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      "   1. Yes",
+      "   2. Yes, and don’t ask again for: npm run *",
+      "   3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+      "   4. No",
+      "",
+      "  Send or clear your message to answer · ctrl+s to stash",
+      "                                                                                                    ◐ medium · /effort",
+      "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on"
+    ],
+    "reads": {
+      "question": "Do you want to proceed?",
+      "details": [
+        "Bash command",
+        "Build the storefront",
+        "npm run build"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don’t ask again for: npm run *",
+        "3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+        "4. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a helper's plan",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "   Ready to code? · from the planner agent",
+      "   Here is Claude's plan:",
+      "",
+      "  ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "   Cart plan",
+      "",
+      "   1. Move the total",
+      "   2. Test it",
+      "",
+      "   Which rounding do you want?",
+      "  ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      "  ────────────────────────────────────────────────────────────────────────────",
+      "   Would you like to proceed?",
+      "",
+      "   ❯ Yes, and switch to default (ask each time) for this session",
+      "     No",
+      "",
+      "   esc to cancel"
+    ],
+    "reads": {
+      "question": "Would you like to proceed?",
+      "details": [
+        "Ready to code? · from the planner agent",
+        "Here is Claude's plan:",
+        "Cart plan",
+        "1. Move the total",
+        "2. Test it",
+        "Which rounding do you want?"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes, and switch to default (ask each time) for this session",
+        "2. No"
+      ],
+      "keys": [
+        "\r",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "an artifact someone else made",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Claude couldn't check who made this artifact. Let Claude read it?",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " │ https://claude.ai/code/artifact/0a1b2c3d-1111-2222-3333-444455556666",
+      " │ (share status unconfirmed)",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " ❯ 1. Yes",
+      "   2. No",
+      "",
+      " tab to amend · esc to cancel"
+    ],
+    "reads": {
+      "question": "Claude couldn't check who made this artifact. Let Claude read it?",
+      "details": [
+        "https://claude.ai/code/artifact/0a1b2c3d-1111-2222-3333-444455556666 (share status unconfirmed)"
+      ],
+      "remarks": [
+        "https://claude.ai/code/artifact/0a1b2c3d-1111-2222-3333-444455556666 (share status unconfirmed)"
+      ],
+      "options": [
+        "❯ 1. Yes",
+        "2. No"
+      ],
+      "keys": [
+        "1",
+        "2"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a worktree to remove",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Remove this worktree?",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " │ Worktree has 2 uncommitted files. Removing will discard this work",
+      " │ permanently.",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " ❯ 1. Yes",
+      "   2. Yes, and don't ask again for Cleaning up worktree commands in /pr…",
+      "   3. No",
+      "",
+      " tab to amend · esc to cancel"
+    ],
+    "reads": {
+      "question": "Remove this worktree?",
+      "details": [
+        "Worktree has 2 uncommitted files. Removing will discard this work permanently."
+      ],
+      "remarks": [
+        "Worktree has 2 uncommitted files. Removing will discard this work permanently."
+      ],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don't ask again for Cleaning up worktree commands in /pr…",
+        "3. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a plan mode question that ignores Enter",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "   Exit plan mode? · from the planner agent",
+      "",
+      "   Claude wants to exit plan mode",
+      "",
+      "     Yes, and switch to default (ask each time) for this session",
+      "   ❯ No",
+      "   Not answered yet · ↑/↓ to choose",
+      "",
+      "   esc to cancel"
+    ],
+    "reads": {
+      "question": "Exit plan mode? · from the planner agent",
+      "details": [
+        "Claude wants to exit plan mode"
+      ],
+      "remarks": [],
+      "options": [
+        "1. Yes, and switch to default (ask each time) for this session",
+        "❯ 2. No"
+      ],
+      "keys": [
+        "\u001b[A\r",
+        "\u001b[A\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a folder question that ignores Enter",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "   Adding a new directory:",
+      "",
+      "   /Users/ann/Projects/shop",
+      "",
+      "   This session hasn't worked here before. Is this a directory you created or",
+      "   one you trust?",
+      "   Claude Code'll be able to read, edit, and execute files here. Its skills,",
+      "   commands, and agents load and can run commands, and so can the git",
+      "   settings of its repository. Your answer holds for this session. Starting",
+      "   Claude Code in this directory and trusting it there lasts, and covers its",
+      "   whole repository or everything below it.",
+      "",
+      "   Learn more: https://code.claude.com/docs/en/permissions",
+      "",
+      "   ❯ No, leave it out",
+      "     Yes, add it",
+      "",
+      "   To add it, press ↓ to Yes, then Enter · esc to cancel"
+    ],
+    "reads": {
+      "question": "Adding a new directory:",
+      "details": [
+        "/Users/ann/Projects/shop",
+        "This session hasn't worked here before. Is this a directory you created or one you trust? Claude Code'll be able to read, edit, and execute files here. Its skills, commands, and agents load and can run commands, and so can the git settings of its repository. Your answer holds for this session. Starting Claude Code in this directory and trusting it there lasts, and covers its whole repository or everything below it.",
+        "Learn more: https://code.claude.com/docs/en/permissions"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. No, leave it out",
+        "2. Yes, add it"
+      ],
+      "keys": [
+        "\u001b[B\u001b[A\r",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a question held behind unsent text",
+    "cols": 80,
+    "rows": [
+      "✻ Waiting for 1 background agent to finish",
+      "",
+      "Claude has a question for you. It shows once you send or clear what you're",
+      "typing.",
+      "",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on",
+      "",
+      "  ⏺ main",
+      "  ◯ planner  Plan the cart                                 11s · ↓ 1.3k tokens"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u0013"
+  },
+  {
+    "name": "a question held behind unsent text in a narrow pane",
+    "cols": 40,
+    "rows": [
+      "✻ Waiting for 1 background agent to",
+      "  finish",
+      "",
+      "Claude has a question for you. It shows",
+      "once you send or clear what you're",
+      "typing.",
+      "",
+      "────────────────────────────────────────",
+      "❯ half a thought",
+      "────────────────────────────────────────",
+      "  ⏸ manual mode on",
+      "",
+      "  ⏺ main",
+      "  ◯ planner  Plan … 9s · ↓ 1.3k tokens"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u0013"
+  },
+  {
+    "name": "a question held behind a second unsent text",
+    "cols": 80,
+    "rows": [
+      "✻ Waiting for 1 background agent to finish",
+      "",
+      "Claude has a question for you. It shows once you send or clear what you're",
+      "typing.",
+      "                                                                 draft stashed",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ second words",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on",
+      "",
+      "  ⏺ main",
+      "  ◯ planner  Plan the cart                                  7s · ↓ 1.3k tokens"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "the detailed view over a question",
+    "cols": 80,
+    "rows": [
+      "✻ Waiting for 1 background agent to finish",
+      "",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  dialog waiting · Showing detailed transcript · ctrl+o to toggle · ? for short…"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u000f"
+  },
+  {
+    "name": "the detailed view in a narrow pane",
+    "cols": 34,
+    "rows": [
+      "✻ Waiting for 1 background agent",
+      "  to finish",
+      "",
+      "──────────────────────────────────",
+      "  dialog waiting · Showing detail…"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u000f"
+  },
+  {
+    "name": "the settings over a question",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "  Settings  Status   Config   Usage   Stats",
+      "",
+      "  ⌕ Search settings…",
+      "",
+      "  ❯ Auto-compact                      on",
+      "    Auto-compact window               auto (400k tokens) ›",
+      "    Idle compaction                   on",
+      "    Continue automatically at usage   on",
+      "      limit",
+      "    Switch models when a message is   Switch automatically ›",
+      "      flagged",
+      "    Show tips                         on",
+      "    Reduce motion                     off",
+      "    Thinking mode                     on",
+      "    Session recap                     on",
+      "    Rewind code (checkpoints)         on",
+      "    Dynamic workflows                 on",
+      "    Ultracode keyword trigger         on",
+      "    Dynamic workflow size             medium (default)",
+      "    Verbose output                    off",
+      "    Terminal progress bar             on",
+      "    Show turn duration                on",
+      "    Time format                       auto ›",
+      "    Default permission mode           Manual",
+      "    Worktree base ref                 fresh",
+      "    Use auto mode during plan         on",
+      "    Respect .gitignore in file        on",
+      "      picker",
+      "    Skip the /copy picker             off",
+      "    Copy on select                    on",
+      "    Auto-scroll                       on",
+      "    Open agents view by default       off",
+      "    ← opens agents                    on",
+      "    Auto-update channel               disabled (set by env: DISABLE_AUTOUP…",
+      "    Theme                             Dark mode ›",
+      "    Local notifications               Auto",
+      "    Output style                      default ›",
+      "    Language                          Default (English) ›",
+      "    Editor mode                       normal",
+      "    ↓ 10 more",
+      "",
+      "  ↓ to navigate · ↑ to switch tabs · esc to go back"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u001b"
+  },
+  {
+    "name": "a task over a question",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "  Clean up",
+      "  general-purpose · 8s · 1.3k tokens · 1 tool · Opus 5.6",
+      "",
+      "  Progress",
+      "  › Bash(npm run build)",
+      "",
+      "  Prompt",
+      "  SUB:CVS clean",
+      "",
+      "  ← to go back · x to stop · f to foreground · enter/space to close · esc to",
+      "  close"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u001b"
+  },
+  {
+    "name": "the themes over a question",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "  Theme",
+      "  Choose the text style that looks best with your terminal",
+      "",
+      "      Auto (match terminal)",
+      "  ❯ ✔ Dark mode",
+      "      Light mode",
+      "      Dark mode (colorblind-friendly)",
+      "      Light mode (colorblind-friendly)",
+      "      Dark mode (ANSI colors only)",
+      "      Light mode (ANSI colors only)",
+      "      New custom theme…",
+      "",
+      "  ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "   1  function greet() {",
+      "   2 -  console.log(\"Hello, World!\");",
+      "   2 +  console.log(\"Hello, Claude!\");",
+      "   3  }",
+      "  ╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "   Syntax theme: Monokai Extended (ctrl+t to disable)",
+      "",
+      "  ↑/↓ to navigate · enter to select · esc to cancel"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u001b"
+  },
+  {
+    "name": "an own answer ticked, with rows and answers missing",
+    "cols": 80,
+    "rows": [
+      "  │ The migration locks the orders table. How should I run it against",
+      "  │ production?",
+      "  ❯ 1. [ ] Run it online (Recommended)",
+      "           Copies the table in chunks and swaps it at the end. Checkout stays",
+      "           up the whole time, but it needs about 40 GB of free disk space.",
+      "    2. [✔] Maintenance window",
+      "           Locks the table at 03:00 for about four minutes.",
+      "  ↓ 3. [ ] Split it into steps",
+      "           Adds the column first, backfills it in batches from a background",
+      "           job, then adds the index concurrently.",
+      "       Submit",
+      " ↑ 2 more lines · +2 more options · Option 5 selected",
+      "  ↑/↓ to navigate · space to toggle · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 1. [ ] Run it online (Recommended) — Copies the table in chunks and swaps it at the end. Checkout stays up the whole time, but it needs about 40 GB of free disk space.",
+        "2. [x] Maintenance window — Locks the table at 03:00 for about four minutes.",
+        "3. [ ] Split it into steps — Adds the column first, backfills it in batches from a background job, then adds the index concurrently.",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "\t\r"
+      ],
+      "fields": [],
+      "folded": 2,
+      "unlisted": 2
+    },
+    "lacks": 26,
+    "cover": null
+  },
+  {
+    "name": "an own answer ticked, with answers missing",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  Ask · Migration",
+      "",
+      "  │ The migration locks the orders table. How should I run it against",
+      "  │ production?",
+      "  ❯ 2. [✔] Maintenance window",
+      "           Locks the table at 03:00 for about four minutes.",
+      "       Submit",
+      "  +4 more options · Option 5 selected",
+      "  ↑/↓ to navigate · space to toggle · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 2. [x] Maintenance window — Locks the table at 03:00 for about four minutes.",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "2",
+        "\t\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 4
+    },
+    "lacks": 48,
+    "cover": null
+  },
+  {
+    "name": "an own answer ticked, with the tabs folded away",
+    "cols": 45,
+    "rows": [
+      "  │ The migration locks the orders table.",
+      "  │ How should I run it against production?",
+      "    ↑ 4 more",
+      "  ❯ 5. [✔] mine",
+      "",
+      "       Submit",
+      "",
+      " ↑ 3 more lines · Option 5 selected",
+      "  enter to confirm · ctrl+g to edit in Vim",
+      "  · esc to cancel"
+    ],
+    "reads": {
+      "question": "The migration locks the orders table. How should I run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 5. [x] Type something. = \"mine\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 3,
+      "unlisted": 4
+    },
+    "lacks": 51,
+    "cover": null
+  },
+  {
+    "name": "an own answer ticked, said in a row cut short",
+    "cols": 32,
+    "rows": [
+      "  │ run it against",
+      "  │ production?",
+      "  ❯ 5. [✔] mine",
+      "       Submit",
+      "",
+      " ↑ 5 more lines · +4 more optio…",
+      "  enter to confirm · ctrl+g to",
+      "  edit in Vim · esc to cancel"
+    ],
+    "reads": {
+      "question": "run it against production?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 5. [x] Type something. = \"mine\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 5,
+      "unlisted": 4
+    },
+    "lacks": 53,
+    "cover": null
+  },
+  {
+    "name": "a named session, over unsent text",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Bash command",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      "   1. Yes",
+      "   2. Yes, and don’t ask again for: npm run *",
+      "   3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+      "   4. No",
+      "",
+      "  Send or clear your message to answer · ctrl+s to stash",
+      "                                                            ◐ medium · /effort",
+      "───────────────────────────────────────────────────────────────────── cart-fix ─",
+      "❯ half a thought",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on"
+    ],
+    "reads": {
+      "question": "Do you want to proceed?",
+      "details": [
+        "Bash command",
+        "Build the storefront",
+        "npm run build"
+      ],
+      "remarks": [],
+      "options": [
+        "❯ 1. Yes",
+        "2. Yes, and don’t ask again for: npm run *",
+        "3. Yes, and switch to auto mode · auto mode handles these prompts for you",
+        "4. No"
+      ],
+      "keys": [
+        "1",
+        "2",
+        "3",
+        "4"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "a command over unsent text, its answers folded away",
+    "cols": 80,
+    "rows": [
+      "────────────────────────────────────────────────────────────────────────────────",
+      " Bash command",
+      " Build the storefront",
+      "",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      " npm run build",
+      "╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌╌",
+      "",
+      " Do you want to proceed?",
+      " ↓ 5 more lines",
+      "  Send or clear your message to answer · ctrl+s to stash",
+      "                                                            ◐ medium · /effort",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "❯ half a thoughthalf a thought that goes on and on so that it takes more than",
+      "  one row of the box in a narrow pane, twice",
+      "────────────────────────────────────────────────────────────────────────────────",
+      "  ⏸ manual mode on"
+    ],
+    "reads": null,
+    "lacks": 5,
+    "cover": null
+  },
+  {
+    "name": "an own answer with a line that says only Next",
+    "cols": 60,
+    "rows": [
+      "────────────────────────────────────────────────────────────",
+      "  Ask · Checks",
+      "",
+      "  Which checks should run?",
+      "    1. [ ] Lint",
+      "           Fast",
+      "    2. [ ] Tests",
+      "           Four minutes",
+      "  ❯ 3. [✔] ok",
+      "           Next",
+      "           then this",
+      "       Submit",
+      "",
+      "  enter to confirm · ctrl+g to edit in Vim · esc to cancel"
+    ],
+    "reads": {
+      "question": "Which checks should run?",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "1. [ ] Lint — Fast",
+        "2. [ ] Tests — Four minutes",
+        "❯ 3. [x] Type something. = \"ok Next then this\"",
+        "Tab. Submit"
+      ],
+      "keys": [
+        "\u001b[A\u001b[A\r",
+        "\u001b[A\r",
+        "",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": null
+  },
+  {
+    "name": "/export's answers, each with what it does beside it",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "  Export conversation",
+      "",
+      "  ❯ Copy to clipboard  Copy the conversation to your system clipboard",
+      "    Save to file       Save the conversation to a file in the current",
+      "                       directory",
+      "",
+      "  ↑/↓ to navigate · enter to select · esc to cancel"
+    ],
+    "reads": {
+      "question": "Export conversation",
+      "details": [],
+      "remarks": [],
+      "options": [
+        "❯ 1. Copy to clipboard — Copy the conversation to your system clipboard",
+        "2. Save to file — Save the conversation to a file in the current directory"
+      ],
+      "keys": [
+        "\r",
+        "\u001b[B\r"
+      ],
+      "fields": [],
+      "folded": 0,
+      "unlisted": 0
+    },
+    "lacks": 0,
+    "cover": "\u001b"
+  },
+  {
+    "name": "/plugin's list, which nothing waits on",
+    "cols": 80,
+    "rows": [
+      "▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔▔",
+      "  Plugins  Discover   Installed   Built-in   Marketplaces   Errors",
+      "",
+      "  ⌕ Search plugins…",
+      "",
+      "  ❯ [ ] Superpowers                                     Anthropic Directory",
+      "        Core skills library for Claude Code: TDD, debugging, collaboration…",
+      "    [ ] frontend-design                                 Anthropic Directory",
+      "        Frontend design skill for UI/UX implementation",
+      "    ↓ 7671 more",
+      "",
+      "  space to toggle · / to search · enter to select · esc to close"
+    ],
+    "reads": null,
+    "lacks": 0,
+    "cover": "\u001b"
+  }
+]

@@ -114,7 +114,12 @@ fn the_last_option_is_the_box_for_an_answer_of_ones_own() {
     );
     assert_eq!(
         input_writes(&dialog, own, "blonde", false),
-        ["\x1b[B\x1b[B\x1b[B", "\x15", "blonde", "\r"]
+        [
+            "\x1b[B\x1b[B\x1b[B",
+            "\x15",
+            "\x1b[200~blonde\x1b[201~",
+            "\r"
+        ]
     );
 }
 

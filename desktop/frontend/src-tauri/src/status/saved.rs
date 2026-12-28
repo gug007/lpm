@@ -55,12 +55,14 @@ pub fn start(app: &AppHandle) {
         restore(&store, on_tabs_of(layout.as_deref(), read()));
     }
     super::schedules::restore(&store);
+    let of = app.clone();
     std::thread::spawn(move || {
         while rx.recv().is_ok() {
             std::thread::sleep(SAVE_AFTER);
             while rx.try_recv().is_ok() {}
             save(&store);
             super::schedules::save(&store);
+            crate::termkeep::note_statuses(&of);
         }
     });
     app.listen("status-changed", |_| changed());

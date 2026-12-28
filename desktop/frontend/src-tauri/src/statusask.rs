@@ -11,14 +11,17 @@
 // sub-agent's id — and the main thread's reports end only its own question. A
 // sub-agent's question ends with that sub-agent's next report (`--answered`),
 // its stop, the user's answer (agentturn.rs) or the session's end.
-use crate::status::{StatusEntry, MAIN_ASKER, STATUS_ERROR, STATUS_WAITING};
+//
+// Questions asked while one is open wait behind it: the agent shows them one at
+// a time, first come first served, so the first asker is the one on screen.
+use crate::status::{Asker, StatusEntry, MAIN_ASKER, STATUS_DONE, STATUS_ERROR, STATUS_WAITING};
 
 #[derive(Debug, PartialEq)]
 pub enum Route {
     /// Store and announce the report as usual.
     Publish,
     /// Keep the Waiting on show, now waiting for these.
-    Amend(Vec<String>),
+    Amend(Vec<Asker>),
     /// The report changes nothing.
     Ignore,
 }
@@ -32,15 +35,10 @@ pub fn route(
 ) -> Route {
     let open = existing.filter(|e| e.value == STATUS_WAITING && e.pane_id == incoming.pane_id);
     if let Some(asker) = answered {
-        let Some(open) = open.filter(|e| e.askers.iter().any(|a| a == asker)) else {
+        let Some(open) = open.filter(|e| e.asked_by(asker)) else {
             return Route::Ignore;
         };
-        let left = without(&open.askers, asker);
-        return if left.is_empty() {
-            Route::Publish
-        } else {
-            Route::Amend(left)
-        };
+        return left(answered_first(&open.askers, asker));
     }
     if incoming.value == STATUS_WAITING {
         return match open {
@@ -53,43 +51,100 @@ pub fn route(
         // question asked behind it: each hook delivers in the background. A
         // form is left to its own reports, which are all it takes.
         Some(open)
-            if incoming.tool && !open.form && open.askers.iter().any(|a| a == MAIN_ASKER) =>
+            if incoming.tool && open.askers.iter().any(|a| a.id == MAIN_ASKER && !a.form) =>
         {
             Route::Ignore
         }
-        Some(open) if open.sub_agent_asking() && incoming.value != STATUS_ERROR => {
-            Route::Amend(without(&open.askers, MAIN_ASKER))
+        Some(open) if incoming.value == STATUS_DONE => left(without(&open.askers, MAIN_ASKER)),
+        Some(open) if incoming.value != STATUS_ERROR => {
+            left(answered_first(&open.askers, MAIN_ASKER))
         }
         _ => Route::Publish,
     }
 }
 
-fn without(askers: &[String], gone: &str) -> Vec<String> {
-    askers.iter().filter(|a| *a != gone).cloned().collect()
+/// [`route`] for a prompt the person sent, which starts the main thread anew: none
+/// of its questions is left.
+pub fn prompted(existing: Option<&StatusEntry>, incoming: &StatusEntry) -> Route {
+    match existing.filter(|e| e.value == STATUS_WAITING && e.pane_id == incoming.pane_id) {
+        Some(open) => left(without(&open.askers, MAIN_ASKER)),
+        None => Route::Publish,
+    }
 }
 
-fn joined(askers: &[String], more: &[String]) -> Vec<String> {
+/// Where the end of sub-agent `child` leaves `open`: it asks nothing any more.
+pub fn stopped(open: &StatusEntry, child: &str) -> Route {
+    if open.value != STATUS_WAITING || !open.asked_by(child) {
+        return Route::Ignore;
+    }
+    left(without(&open.askers, child))
+}
+
+fn left(askers: Vec<Asker>) -> Route {
+    if askers.is_empty() {
+        Route::Publish
+    } else {
+        Route::Amend(askers)
+    }
+}
+
+/// `askers` once the first question `id` asked is answered: another of its own
+/// can still be waiting its turn.
+fn answered_first(askers: &[Asker], id: &str) -> Vec<Asker> {
+    let mut rest = askers.to_vec();
+    if let Some(at) = rest.iter().position(|a| a.id == id) {
+        rest.remove(at);
+    }
+    rest
+}
+
+fn without(askers: &[Asker], gone: &str) -> Vec<Asker> {
+    askers.iter().filter(|a| a.id != gone).cloned().collect()
+}
+
+/// `askers` with `more` behind them. An MCP form takes the place of the approval
+/// that opened it.
+fn joined(askers: &[Asker], more: &[Asker]) -> Vec<Asker> {
     let mut all = askers.to_vec();
-    all.extend(more.iter().filter(|a| !askers.contains(a)).cloned());
+    for asker in more.iter().filter(|a| !askers.contains(a)) {
+        match all.first_mut() {
+            Some(first) if asker.held && first.id == asker.id => *first = asker.clone(),
+            _ => all.push(asker.clone()),
+        }
+    }
     all
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::status::{STATUS_DONE, STATUS_RUNNING};
+    use crate::status::STATUS_RUNNING;
 
     fn entry(value: &str, askers: &[&str]) -> StatusEntry {
         StatusEntry {
             key: "claude_code_s1".into(),
             value: value.into(),
-            askers: askers.iter().map(|a| a.to_string()).collect(),
+            askers: askers.iter().map(|a| Asker::from(*a)).collect(),
             ..Default::default()
         }
     }
 
     fn amend(askers: &[&str]) -> Route {
-        Route::Amend(askers.iter().map(|a| a.to_string()).collect())
+        Route::Amend(askers.iter().map(|a| Asker::from(*a)).collect())
+    }
+
+    fn form(id: &str) -> Asker {
+        Asker {
+            form: true,
+            ..id.into()
+        }
+    }
+
+    fn held(id: &str) -> Asker {
+        Asker {
+            held: true,
+            ..id.into()
+        }
     }
 
     // wl-w9c: the main thread's own tool calls ran on while a sub-agent's dialog
@@ -199,7 +254,7 @@ mod tests {
         let unclaimed = entry(STATUS_WAITING, &[]);
         assert_eq!(route(Some(&unclaimed), &started, None), Route::Publish);
         let form = StatusEntry {
-            form: true,
+            askers: vec![form(MAIN_ASKER)],
             ..asked.clone()
         };
         assert_eq!(route(Some(&form), &started, None), Route::Publish);
@@ -216,5 +271,66 @@ mod tests {
             route(Some(&asked), &entry(STATUS_ERROR, &[]), None),
             Route::Publish
         );
+    }
+
+    #[test]
+    fn a_question_behind_another_keeps_what_kind_it_is() {
+        let asked = entry(STATUS_WAITING, &["a7"]);
+        let color = StatusEntry {
+            askers: vec![form(MAIN_ASKER)],
+            ..entry(STATUS_WAITING, &[])
+        };
+        assert_eq!(
+            route(Some(&asked), &color, None),
+            Route::Amend(vec!["a7".into(), form(MAIN_ASKER)])
+        );
+        let build = StatusEntry {
+            askers: vec![MAIN_ASKER.into(), form(MAIN_ASKER)],
+            ..entry(STATUS_WAITING, &[])
+        };
+        assert_eq!(
+            route(Some(&build), &entry(STATUS_RUNNING, &[]), None),
+            Route::Amend(vec![form(MAIN_ASKER)]),
+            "its next question waits on"
+        );
+        assert_eq!(
+            route(Some(&build), &entry(STATUS_DONE, &[]), None),
+            Route::Publish
+        );
+        assert_eq!(
+            prompted(Some(&build), &entry(STATUS_RUNNING, &[])),
+            Route::Publish
+        );
+        let beside = StatusEntry {
+            askers: vec![MAIN_ASKER.into(), "a7".into()],
+            ..build
+        };
+        assert_eq!(
+            prompted(Some(&beside), &entry(STATUS_RUNNING, &[])),
+            amend(&["a7"])
+        );
+    }
+
+    #[test]
+    fn an_mcp_form_takes_the_place_of_the_approval_that_opened_it() {
+        let asked = entry(STATUS_WAITING, &[MAIN_ASKER, "a7"]);
+        let opened = StatusEntry {
+            askers: vec![held(MAIN_ASKER)],
+            ..entry(STATUS_WAITING, &[])
+        };
+        assert_eq!(
+            route(Some(&asked), &opened, None),
+            Route::Amend(vec![held(MAIN_ASKER), "a7".into()])
+        );
+    }
+
+    #[test]
+    fn a_sub_agent_that_stopped_asks_nothing() {
+        let asked = entry(STATUS_WAITING, &["a7", "a9"]);
+        assert_eq!(stopped(&asked, "a7"), amend(&["a9"]));
+        assert_eq!(stopped(&asked, "a1"), Route::Ignore);
+        let one = entry(STATUS_WAITING, &["a7"]);
+        assert_eq!(stopped(&one, "a7"), Route::Publish);
+        assert_eq!(stopped(&entry(STATUS_RUNNING, &[]), "a7"), Route::Ignore);
     }
 }

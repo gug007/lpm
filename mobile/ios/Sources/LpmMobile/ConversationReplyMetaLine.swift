@@ -8,6 +8,7 @@ import SwiftUI
 /// back, and stays when every detail is turned off.
 struct ConversationReplyMetaLine<Details: View>: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.readerToggles) private var readerToggles
     let parts: [(item: ReplyFooterItem, text: String)]
     var changes: ConversationChanges?
     var filesOpen = false
@@ -57,7 +58,10 @@ struct ConversationReplyMetaLine<Details: View>: View {
     }
 
     private func filesButton(_ text: String, _ changes: ConversationChanges) -> some View {
-        Button(action: onFiles) {
+        Button {
+            readerToggles(opens: !filesOpen)
+            onFiles()
+        } label: {
             HStack(spacing: 3) {
                 Text(text)
                 DiffStat(added: changes.added, removed: changes.removed)

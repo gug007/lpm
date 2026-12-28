@@ -17,7 +17,8 @@ final class ConversationVideos {
     @ObservationIgnored var start: (_ item: String, _ depth: AnswerVideoDepth, _ quality: VideoQuality?) -> Void = { _, _, _ in }
     /// Makes a finished one again at another quality, its script and voice kept.
     @ObservationIgnored var remake: (_ video: AnswerVideo, _ quality: VideoQuality) -> Void = { _, _ in }
-    @ObservationIgnored var remove: (_ video: AnswerVideo) -> Void = { _ in }
+    /// Takes away a video, or word of one that didn't finish, by its id.
+    @ObservationIgnored var remove: (_ id: String) -> Void = { _ in }
 
     struct Answer: Identifiable { let id: String }
 

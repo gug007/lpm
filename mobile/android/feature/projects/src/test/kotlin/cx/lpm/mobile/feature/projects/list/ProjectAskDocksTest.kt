@@ -102,7 +102,7 @@ class ProjectAskDocksTest {
                     scroll = scroll,
                     actions = AskDockActions(
                         follow = { events += "follow ${it.id}" },
-                        pick = { read, option ->
+                        pick = { read, option, _ ->
                             events += "pick ${read.terminalId} ${option.key}"
                         },
                         open = { events += "open ${it.id}" },

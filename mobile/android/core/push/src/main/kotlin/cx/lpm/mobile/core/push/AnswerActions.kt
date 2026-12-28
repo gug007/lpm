@@ -48,7 +48,7 @@ internal fun Context.answerAction(
     val mutability = if (written) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE
     val pending = PendingIntent.getBroadcast(
         this,
-        "$tag|${action.wire}|${option.orEmpty()}".hashCode(),
+        "$tag|${action.wire}|${option.orEmpty()}|${alert.question}".hashCode(),
         intent,
         mutability or PendingIntent.FLAG_UPDATE_CURRENT
     )
@@ -67,6 +67,13 @@ internal fun Context.answerAction(
     }
     return builder.build()
 }
+
+/**
+ * The question the alert's buttons answer. Each question has intents of its own, or the
+ * buttons still showing for an older one would answer the newest under the same tag.
+ */
+internal val PushAlert.question: String
+    get() = "${questionId.orEmpty()}|$ts"
 
 /** What a written button's field says before anything is in it. */
 @StringRes

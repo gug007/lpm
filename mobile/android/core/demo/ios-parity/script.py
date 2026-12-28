@@ -226,6 +226,11 @@ at(48100, 'answerVideo', id='demo-storefront-claude', project='storefront', item
 at(49000, 'answerVideo', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/ask', depth='idea', reqId='v-2')
 at(53000, 'answerVideoRemove', id='demo-storefront-claude', video='demo-video-2', reqId='v-3')
 at(60200, 'answerVideoRemake', id='demo-storefront-claude', project='storefront', video='demo-video-1', quality='high', reqId='v-6')
+# made again and stopped, then started over and stopped: the finished one is back both times
+at(63300, 'answerVideoRemake', id='demo-storefront-claude', project='storefront', video='demo-video-3', quality='low', reqId='v-7')
+at(63350, 'answerVideoRemove', id='demo-storefront-claude', video='demo-video-4', reqId='v-8')
+at(63400, 'answerVideo', id='demo-storefront-claude', project='storefront', item='demo-storefront-claude/done', depth='idea', reqId='v-9')
+at(63450, 'answerVideoRemove', id='demo-storefront-claude', video='demo-video-5', reqId='v-10')
 at(63500, 'conversationUnwatch', id='demo-storefront-claude')
 # a video asked for in the chat, which its agent makes, and the chat read again once it's ready
 at(64000, 'conversationWatch', id='demo-storefront-claude', project='storefront')

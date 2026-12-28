@@ -136,12 +136,13 @@ private class InlineParser(
 
     /**
      * `[text](url)`, tappable, opening what [named] makes of the url when it makes
-     * something of it; anything else starting with `[` is text.
+     * something of it; anything else starting with `[` is text. Words and url may hold
+     * brackets of their own, and a "title" after the url is left out.
      */
     private fun linkAt(s: String, start: Int): Int {
-        val textEnd = s.indexOf(']', start + 1)
+        val textEnd = closing(s, start, '[', ']')
         val urlEnd = if (textEnd >= 0 && s.getOrNull(textEnd + 1) == '(') {
-            s.indexOf(')', textEnd + 2)
+            closing(s, textEnd + 1, '(', ')')
         } else {
             -1
         }
@@ -149,12 +150,30 @@ private class InlineParser(
             out.append('[')
             return start + 1
         }
-        val url = s.substring(textEnd + 2, urlEnd).trim()
+        val url = s.substring(textEnd + 2, urlEnd).trim().replace(TITLE, "")
+            .replace(ESCAPED_BRACKET, "$1")
         linkTo(url) { parse(s.substring(start + 1, textEnd)) }
         return urlEnd + 1
     }
 
+    /** Where the bracket at [start] closes, past the pairs inside it; -1 when it doesn't. */
+    private fun closing(s: String, start: Int, open: Char, close: Char): Int {
+        var depth = 0
+        var i = start
+        while (i < s.length) {
+            when (s[i]) {
+                '\\' -> i++
+                open -> depth++
+                close -> if (--depth == 0) return i
+            }
+            i++
+        }
+        return -1
+    }
+
     private companion object {
+        val TITLE = Regex("""\s+("[^"]*"|'[^']*')$""")
+        val ESCAPED_BRACKET = Regex("""\\([()\[\]])""")
         const val ESCAPABLE = "\\`*_{}[]()#+-.!~|<>"
         val STRONG = SpanStyle(fontWeight = FontWeight.Bold)
         val EMPHASIS = SpanStyle(fontStyle = FontStyle.Italic)

@@ -21,6 +21,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationStepLine
 import cx.lpm.mobile.core.model.ConversationTool
@@ -75,13 +76,12 @@ private fun ThoughtTime(tool: ConversationTool, open: Boolean, onToggle: () -> U
     val state = stringResource(
         if (open) R.string.conversation_expanded else R.string.conversation_collapsed
     )
+    val toggle = rememberReaderToggle()
     val toggles = if (opens) {
-        Modifier.clickable(
-            interactionSource = null,
-            indication = null,
-            role = Role.Button,
-            onClick = onToggle
-        )
+        toggle.place.clickable(interactionSource = null, indication = null, role = Role.Button) {
+            toggle(opens = !open)
+            onToggle()
+        }
     } else {
         Modifier
     }

@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.LocalCodeWrap
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
@@ -24,15 +25,18 @@ import cx.lpm.mobile.feature.terminal.R
 internal fun ConversationWrapButton(modifier: Modifier = Modifier) {
     val wrap = LocalCodeWrap.current ?: return
     val haptics = LocalHapticFeedback.current
+    val toggle = rememberReaderToggle()
     Text(
         text = stringResource(R.string.conversation_wrap),
         style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium),
         color = if (wrap.on) LpmTheme.colors.tint else LpmTheme.colors.secondaryLabel,
         maxLines = 1,
         modifier = modifier
+            .then(toggle.place)
             .heightIn(min = 28.dp)
             .clickable(role = Role.Button) {
                 haptics.performHapticFeedback(HapticFeedbackType.VirtualKey)
+                toggle(opens = !wrap.on)
                 wrap.toggle()
             }
             .semantics { selected = wrap.on }

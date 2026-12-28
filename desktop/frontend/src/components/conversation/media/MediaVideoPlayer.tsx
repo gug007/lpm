@@ -7,6 +7,7 @@ import { keepVideoPlace, videoPlace } from "../../../conversation/videoPlace";
 import { useMakingVideosStore } from "../../../store/makingVideos";
 import { nextVideoSpeed, toggleVideoCaptions, useVideoPlayerStore } from "../../../store/videoPlayer";
 import { clock, useMediaPreview } from "../../mediaPreview";
+import type { Back } from "./useMediaViewer";
 
 const CONTROL =
   "flex h-7 min-w-7 shrink-0 items-center justify-center rounded-full text-white transition-colors hover:bg-white/15";
@@ -28,11 +29,11 @@ export function MediaVideoPlayer({
   lines?: AnswerVideoLine[];
   /** The second it starts at, when that isn't where it was left. */
   from?: number;
-  onOpen: (at: number) => void;
+  onOpen: (at: number, back: Back) => void;
   /** Where it has got to, for what's shown beside it. */
   onTime?: (el: HTMLVideoElement) => void;
 }) {
-  const preview = useMediaPreview(media.path, "video");
+  const preview = useMediaPreview(media.path, "video", false, media.version);
   const video = useRef<HTMLVideoElement>(null);
   const [from] = useState(() => startAt ?? videoPlace(media.path));
   const speed = useVideoPlayerStore((s) => s.speed);
@@ -180,7 +181,7 @@ export function MediaVideoPlayer({
             title="Full window"
             onClick={() => {
               video.current?.pause();
-              onOpen(time);
+              onOpen(time, seek);
             }}
             className={CONTROL}
           >

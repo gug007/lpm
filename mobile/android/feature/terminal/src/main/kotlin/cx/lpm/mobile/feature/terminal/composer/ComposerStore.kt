@@ -177,6 +177,12 @@ class ComposerStore internal constructor(
 
     fun newTab() = update { it.copy(tabs = it.tabs + ComposerTab(), activeIndex = it.tabs.size) }
 
+    /** Puts [text] back in the field, in a tab of its own when it holds a draft. */
+    fun takeBack(text: String) {
+        if (current.text.isNotBlank()) newTab()
+        setText(text)
+    }
+
     fun switchTab(index: Int) = update { s ->
         if (index in s.tabs.indices) s.copy(activeIndex = index) else s
     }

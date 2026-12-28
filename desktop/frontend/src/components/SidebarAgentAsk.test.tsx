@@ -34,12 +34,12 @@ let container: HTMLDivElement;
 let root: Root;
 let onOpen: ReturnType<typeof vi.fn<() => void>>;
 
-function render() {
+function render(since: number | null = null) {
   act(() =>
     root.render(
       <SidebarAgentAsk
         projectName="web"
-        agent={{ key: "claude_code_a", title: "Train", since: null }}
+        agent={{ key: "claude_code_a", title: "Train", since }}
         terminalId="%7"
         lead="pl-2.5"
         onOpen={onOpen}
@@ -105,6 +105,25 @@ describe("SidebarAgentAsk", () => {
     ]);
     await act(async () => buttonByText("Submit")!.click());
     expect(screen.answer).toHaveBeenCalledWith("%7", many, many.submit);
+  });
+
+  it("takes a second tick before the first one shows", async () => {
+    const box = (key: string, label: string) => ({ key, label, description: "", selected: key === "1", typed: false, checked: false });
+    const own = { ...box("3", "Type something"), typed: true, input: true, text: "" };
+    const submit = { key: "\t", label: "Submit", description: "", selected: false, typed: false };
+    screen.dialog = { question: "Which colors?", details: [], options: [box("1", "Red"), box("2", "Green"), own], submit };
+    render();
+    await act(async () => buttonByText("Red")!.click());
+    await act(async () => buttonByText("Green")!.click());
+    expect(screen.answer.mock.calls.map(([, , option]) => option.key)).toEqual(["1", "2"]);
+    act(() => {
+      const field = container.querySelector("input")!;
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, "Teal");
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    await act(async () => buttonByText("Submit")!.click());
+    expect(screen.write).toHaveBeenCalledWith("%7", screen.dialog, own, "Teal");
+    expect(screen.answer.mock.calls.at(-1)?.[2].key).toBe("\t");
   });
 
   it("shows nothing when the screen holds no dialog", () => {
@@ -233,6 +252,41 @@ describe("an answer in one's own words", () => {
     });
     expect(container.textContent).toContain("That didn't reach the agent.");
     expect(field().value).toBe("Ten times");
+  });
+
+  it("shows the words the agent's own box holds, also those added in the chat", () => {
+    screen.dialog = { ...OWN, options: [OWN.options[0], { ...OWN.options[1], text: "Ten times" }] };
+    render();
+    expect(field().value).toBe("Ten times");
+    type("Ten times a day");
+    screen.dialog = { ...OWN, options: [OWN.options[0], { ...OWN.options[1], text: "Twice" }] };
+    render();
+    expect(field().value).toBe("Ten times a day");
+  });
+
+  it("isn't kept for the next time once another choice was picked", async () => {
+    type("Ten times");
+    await act(async () => buttonByText("Every minute")!.click());
+    act(() => root.unmount());
+    root = createRoot(container);
+    render();
+    expect(field().value).toBe("");
+  });
+
+  it("starts empty when the same question comes back at once, however it was answered", async () => {
+    render(1);
+    type("Ten times");
+    await act(async () => buttonByText("Every minute")!.click());
+    render(2);
+    expect(field().value).toBe("");
+    expect(field().readOnly).toBe(false);
+    type("Twice");
+    await act(async () => press("Enter"));
+    expect(field().value).toBe("Twice");
+    await act(async () => render(3));
+    expect(field().value).toBe("");
+    act(() => void vi.advanceTimersByTime(3_000));
+    expect(container.textContent).not.toContain("didn't reach the agent");
   });
 
   it("goes along when the question moves to the dock and back", () => {

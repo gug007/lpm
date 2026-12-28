@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.data.testing.settleAlive
 import cx.lpm.mobile.core.model.ConversationRewind
 import cx.lpm.mobile.core.model.TurnCheckpoint
 import cx.lpm.mobile.core.model.TurnToast
@@ -79,6 +80,8 @@ class UndoTurnStoreTest {
         assertEquals("u-9", done.undo)
         assertEquals("Fix the login", done.tell)
 
+        settle(9_000)
+        assertEquals(done, store.state.value.toast)
         store.bringBack("t-1", "u-9")
         settle()
         assertEquals(TurnToast.Says.BringingBack, store.state.value.toast?.says)
@@ -87,6 +90,21 @@ class UndoTurnStoreTest {
         live.receive("""{"t":"undoTurnRedo","ok":true,"reqId":"${redo.string("reqId")}"}""")
         settle()
         assertEquals(TurnToast.Says.FilesBack, store.state.value.toast?.says)
+        settle(2_000)
+        assertEquals("its own time", TurnToast.Says.FilesBack, store.state.value.toast?.says)
+        settle(5_000)
+        assertNull("gone with no screen on it", store.state.value.toast)
+    }
+
+    @Test
+    fun anUndoNamesTheFilesTheTurnsEditsName() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf(LpmClient.UNDO_TURN_FEATURE))
+        h.session.store<UndoTurnStore>().start(target.copy(paths = listOf("a.ts", ".env")))
+        settle()
+        val asked = live.sentOf("undoTurnPlan").single()
+        assertEquals(listOf("a.ts", ".env"), asked.strings("paths"))
+        assertNull(asked["since"])
     }
 
     @Test
@@ -182,12 +200,89 @@ class UndoTurnStoreTest {
             settle()
             val asked = live.sentOf("undoTurnPlan").single()
             assertEquals(listOf("a.ts", "b.ts"), asked.strings("paths"))
+            assertEquals(true, asked.bool("since"))
             live.receive(
                 """{"t":"undoTurnPlan","ok":true,"reqId":"${asked.string("reqId")}",""" +
                     """"plan":{"files":2,"applies":true,"covered":$covered}}"""
             )
             settle()
+            val files = ConversationRewind.Files(2, whole = true, others = false)
             assertEquals(if (covered) "cp-1" else null, kept.await().checkpoint)
+            assertEquals("an older Mac", files.takeIf { covered }, kept.await().files)
+        }
+    }
+
+    @Test
+    fun aRewindSaysWhatLpmPutsBackAndWhetherItsTheChatsAlone() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(
+            features = listOf(LpmClient.REWIND_AGENT_FEATURE, LpmClient.UNDO_TURN_FEATURE)
+        )
+        val plan = ConversationRewind.Plan(
+            "p-1",
+            "x",
+            0,
+            1,
+            paths = listOf("a.ts"),
+            checkpoint = "cp-1"
+        )
+        val asked = async { h.session.store<UndoTurnStore>().withLpmFiles(plan) }
+        settle()
+        val reqId = live.sentOf("undoTurnPlan").single().string("reqId")
+        live.receive(
+            """{"t":"undoTurnPlan","ok":true,"reqId":"$reqId","plan":{"files":4,""" +
+                """"applies":true,"others":true,"covered":true,"since":true}}"""
+        )
+        settle()
+        val full = asked.await()
+        assertEquals(ConversationRewind.Files(4, whole = false, others = true), full.files)
+        assertEquals(4, full.count)
+
+        val conversations: ConversationStore = h.session.store()
+        val rewound = async { conversations.rewind("t-1", "api", full, code = true) }
+        settle()
+        assertEquals(false, live.sentOf("rewindAgent").single().bool("whole"))
+        rewound.cancel()
+    }
+
+    @Test
+    fun filesThatStayedAreSaidApartFromTheRewind() = runTest {
+        val why = "Claude went back, but lpm couldn't put the files back. Try again."
+        for (said in listOf(""""ok":true,"filesError":"$why"""", """"ok":false,"error":"$why"""")) {
+            val h = SessionHarness(this)
+            val live = h.connectReady(
+                features = listOf(LpmClient.REWIND_AGENT_FEATURE, LpmClient.UNDO_TURN_FEATURE)
+            )
+            val conversations: ConversationStore = h.session.store()
+            val plan = ConversationRewind.Plan("p-1", "x", 0, 1, checkpoint = "cp-1")
+            val error = async { conversations.rewind("t-1", "api", plan, code = true) }
+            settle()
+            val reqId = live.sentOf("rewindAgent").single().string("reqId")
+            live.receive("""{"t":"rewindAgent",$said,"reqId":"$reqId"}""")
+            settle()
+            assertNull(said, error.await())
+            val toast = h.session.store<UndoTurnStore>().state.value.toast!!
+            assertEquals(TurnToast.Says.FilesStayed, toast.says)
+            assertEquals("Try again.", toast.error)
+            assertNull(toast.undo)
+        }
+    }
+
+    @Test
+    fun aRewindASlowMacTakesLongOverIsWaitedFor() = runTest {
+        for ((stop, slowest) in listOf(false to 80_000L, true to 100_000L)) {
+            val h = SessionHarness(this)
+            val live = h.connectReady(features = listOf(LpmClient.REWIND_AGENT_FEATURE))
+            val conversations: ConversationStore = h.session.store()
+            val plan = ConversationRewind.Plan("p-1", "x", 0, 1)
+            val error = async { conversations.rewind("t-1", "api", plan, false, stop = stop) }
+            settle()
+            val reqId = live.sentOf("rewindAgent").single().string("reqId")
+            settleAlive(live, slowest)
+            assertTrue(error.isActive)
+            live.receive("""{"t":"rewindAgent","ok":true,"reqId":"$reqId"}""")
+            settle()
+            assertNull(error.await())
         }
     }
 

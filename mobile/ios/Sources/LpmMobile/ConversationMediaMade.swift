@@ -23,7 +23,7 @@ struct ConversationMediaMade: View {
 
     private func single(_ image: ConversationMedia) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            ConversationMediaPictureView(project: project, path: image.path)
+            ConversationMediaPictureView(project: project, path: image.path, version: image.version)
                 .aspectRatio(image.aspect ?? 3 / 2, contentMode: .fit)
                 .frame(maxWidth: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -39,7 +39,7 @@ struct ConversationMediaMade: View {
                 ForEach(images) { image in
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
-                        .overlay { ConversationMediaPictureView(project: project, path: image.path, small: true) }
+                        .overlay { ConversationMediaPictureView(project: project, path: image.path, version: image.version, small: true) }
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .opens(image, onOpen)
                 }

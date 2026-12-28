@@ -3,6 +3,7 @@ import { AgentConversationDetail } from "../../../bridge/commands";
 import { Kept } from "../../conversation/kept";
 import type { ConversationPart as Part, ToolItem } from "../../conversation/types";
 import { useConversationScope } from "./conversationScope";
+import { wholeStep } from "./wholeStep";
 
 // What a step was given and returned, read once per state it reaches: a call
 // still running is read again when it ends, as a subagent's is once it reports.
@@ -65,12 +66,11 @@ export function useStepParts(
   }, [key, projectName, session.provider, session.sessionId, session.agent, item?.id, calm]);
 
   const id = item?.id;
+  const { provider, sessionId, agent } = session;
   const readWhole = useCallback(async () => {
     if (!id) return [];
-    const detail = await AgentConversationDetail(projectName, session.provider, session.sessionId, id, session.agent, true);
-    if (!detail.ok) throw new Error("Couldn't read the step");
-    return detail.parts;
-  }, [id, projectName, session.provider, session.sessionId, session.agent]);
+    return wholeStep(projectName, { provider, sessionId, agent }, id);
+  }, [id, projectName, provider, sessionId, agent]);
   const rest = useCallback(
     (index: number): PartRest => ({
       read: async () => {

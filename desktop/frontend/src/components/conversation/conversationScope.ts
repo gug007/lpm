@@ -118,6 +118,8 @@ export interface ConversationScope extends ConversationActions {
   video?: AnswerVideoActions;
   /** Shows the own chat of the agent call `id` sent off, over this one's. */
   openAgent?: (id: string) => void;
+  /** An entry shows more than the list carries, now that it's been read: find looks through it too. */
+  onReadIn?: () => void;
   /** The conversation's scrolling list, which a reply read aloud keeps its words in view in. */
   scroller: RefObject<HTMLElement | null>;
   /** What's typed in each prompt open in the composer, by prompt, while the conversation shows. */

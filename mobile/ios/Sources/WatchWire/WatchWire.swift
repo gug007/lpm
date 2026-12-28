@@ -7,8 +7,9 @@ import Foundation
 enum WatchRequest: Codable, Equatable {
     /// Who needs you, and the agents at work.
     case list
-    /// Press `action` on `item` of that list, with the words a text button takes.
-    case answer(item: String, action: String, text: String?)
+    /// Press `action` on `item` of that list, with the words a text button takes, to the
+    /// question the item asked (`WatchItem.asked`): it may ask another one by now.
+    case answer(item: String, action: String, text: String?, asked: WatchQuestion? = nil)
     /// Talk: what the Mac would do for `text`, or its answer to it.
     case talkPlan(text: String)
     /// Talk: run the plan the Watch showed.
@@ -45,6 +46,15 @@ enum WatchKind: String, Codable {
     var blocks: Bool { self != .finished }
 }
 
+/// Which question an item asks: the one on the agent's screen, and the report it waits in.
+/// The same question asked again is another one, of a later report.
+struct WatchQuestion: Codable, Equatable, Hashable {
+    var dialog: String? = nil
+    var ts: Int? = nil
+
+    static let changed = "The question changed. Check it again before answering."
+}
+
 /// Something on the iPhone that needs you: an agent waiting on a prompt or a
 /// question, a finished turn that takes a reply, an automation's question. Each is a
 /// notification a button answers, or an agent still waiting without one.
@@ -69,6 +79,8 @@ struct WatchItem: Codable, Equatable, Hashable, Identifiable {
     var asOf: Date? = nil
     /// True for the demo Mac's, so a press acts on nothing real.
     var demo: Bool? = nil
+    /// The question its buttons answer; nil for a finished turn, or from an older iPhone.
+    var asked: WatchQuestion? = nil
 }
 
 /// One of a notification's buttons, as the iPhone registered it.

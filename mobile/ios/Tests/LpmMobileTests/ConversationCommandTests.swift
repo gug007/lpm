@@ -28,7 +28,8 @@ final class ConversationCommandTests: XCTestCase {
     }
 
     func testThePageSaysWhatHeldAPrompt() {
-        XCTAssertEqual(["close", "go back", "quit"].map(PromptHold.init(page:)), [.closes, .stays, .quit])
+        XCTAssertEqual(["close", "go back", "quit", "ask"].map(PromptHold.init(page:)),
+                       [.closes, .stays, .quit, .asks])
     }
 
     private func sent(_ text: String) -> PendingPrompt { PendingPrompt(text: text, queued: false) }

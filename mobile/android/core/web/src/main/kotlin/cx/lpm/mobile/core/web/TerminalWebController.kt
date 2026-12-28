@@ -19,8 +19,11 @@ import kotlinx.coroutines.suspendCancellableCoroutine
  * per main-loop turn instead of one cross-process `evaluateJavascript` per
  * server message.
  */
-class TerminalWebController internal constructor(private val post: (() -> Unit) -> Unit) {
-    constructor() : this(mainPost)
+class TerminalWebController internal constructor(
+    private val postLater: (millis: Long, () -> Unit) -> Unit = mainPostLater,
+    private val post: (() -> Unit) -> Unit
+) {
+    constructor() : this(post = mainPost)
 
     internal var callbacks = TerminalCallbacks()
     internal var textExtent: TextExtent? = null
@@ -46,6 +49,10 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     // The messages the page, or this before it, still has to deliver.
     private val delivering = mutableListOf<Message>()
     val submitting: Boolean get() = delivering.isNotEmpty()
+    private val onDelivered = mutableListOf<() -> Unit>()
+
+    /** Taken before a message is typed, as another page can be typing one in the terminal. */
+    var turn = TypingTurn()
     private var savedScreen: String? = null
     private var shownSaved: String? = null
 
@@ -69,6 +76,9 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     private var lastCols = 0
     private var lastRows = 0
     private var wasDriving = false
+
+    // Nobody sees the page any more: it's only up until its messages are in.
+    private var left = false
 
     // The size the PTY has, and the one the page was told to keep to.
     private var ptySize = 0 to 0
@@ -177,15 +187,44 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         if (delivering.size <= unsent.size) return
         val message = delivering.removeAt(0)
         held?.let(message.onHeld)
+        if (!submitting) delivered()
     }
 
     private fun forgetDelivering() {
         delivering.clear()
         delivering += unsent
+        if (!submitting) delivered()
     }
 
-    private fun sendUnsent() {
-        if (unsent.isEmpty() || !ready || !drawn) return
+    /**
+     * Runs [done] once no message is on its way through the page, to close it then. The
+     * page types a message, waits for the agent to show it, then presses Enter: closed
+     * before that, the message would stay typed in the agent's box.
+     */
+    internal fun whenDelivered(done: () -> Unit) {
+        if (!submitting) return done()
+        if (onDelivered.isEmpty()) postLater(DELIVERY_LIMIT_MS, ::delivered)
+        onDelivered += done
+    }
+
+    private fun delivered() {
+        val done = onDelivered.toList()
+        onDelivered.clear()
+        done.forEach { it() }
+        turn.end()
+    }
+
+    /** Nobody sees the page from here on: [done] runs once it can close. */
+    fun leave(done: () -> Unit) {
+        if (submitting) {
+            left = true
+            drivesSizeChanged(false)
+        }
+        whenDelivered(done)
+    }
+
+    fun sendUnsent() {
+        if (unsent.isEmpty() || !ready || !drawn || !turn.take()) return
         unsent.forEach { surface?.evaluate(it.script) }
         unsent.clear()
     }
@@ -226,13 +265,25 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         ready = false
     }
 
+    /** Lets [surface] go once no message is on its way through it; a lost one has none. */
+    internal fun release(surface: TerminalSurface, close: () -> Unit) {
+        if (this.surface !== surface) return close()
+        whenDelivered {
+            detach(surface)
+            close()
+        }
+    }
+
     /**
      * The renderer is gone and the WebView with it. Forget what the page had,
      * build a new one and ask for a fresh seed, which lands once it is ready.
      */
     internal fun pageLost() {
+        surface = null
         ready = false
         drawn = false
+        // Nothing builds another page for a screen that was left.
+        if (left) unsent.clear()
         forgetDelivering()
         shownSaved = null
         feedBuffer.reset()
@@ -241,7 +292,7 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         lastAppliedFontSize = Int.MIN_VALUE
         lastAppliedTheme = null
         generation++
-        callbacks.onPageRestart()
+        if (!left) callbacks.onPageRestart()
     }
 
     internal fun background() {
@@ -319,13 +370,15 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
         when (message.name) {
             "input" -> message.string?.let(callbacks.onInput)
 
+            "enter" -> message.boolean("again")?.let(callbacks.onEnter)
+
             "resize" -> {
                 val cols = message.int("cols") ?: return
                 val rows = message.int("rows") ?: return
                 lastCols = cols
                 lastRows = rows
                 if (wasDriving) ptySize = cols to rows
-                callbacks.onResize(cols, rows)
+                if (!left) callbacks.onResize(cols, rows)
             }
 
             "openPath" -> {
@@ -380,7 +433,7 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
      * changes, so re-send ours.
      */
     private fun matchPtySize(cols: Int, rows: Int) {
-        if (lastCols <= 0 || lastRows <= 0 || (cols == lastCols && rows == lastRows)) return
+        if (left || lastCols <= 0 || lastRows <= 0 || (cols == lastCols && rows == lastRows)) return
         callbacks.onResize(lastCols, lastRows)
     }
 
@@ -419,6 +472,13 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     private companion object {
         val mainHandler by lazy { Handler(Looper.getMainLooper()) }
         val mainPost: (() -> Unit) -> Unit = { mainHandler.post(it) }
+        val mainPostLater: (Long, () -> Unit) -> Unit = { millis, run ->
+            mainHandler.postDelayed(run, millis)
+        }
+
+        // As long as the page itself holds a message for an agent that is starting and
+        // then loading (submit.js).
+        const val DELIVERY_LIMIT_MS = 75_000L
 
         val webSchemes = setOf("http", "https")
 
@@ -426,12 +486,16 @@ class TerminalWebController internal constructor(private val post: (() -> Unit) 
     }
 }
 
+/** A page's turn to type into its terminal: [take] says whether it has it, [end] gives it up. */
+class TypingTurn(internal val take: () -> Boolean = { true }, internal val end: () -> Unit = {})
+
 /** How a find moves: while typing, or to the next or previous match. */
 enum class FindStep(internal val script: String) { Type("type"), Next("next"), Prev("prev") }
 
 /** What the page reports, routed to the screen. */
 internal class TerminalCallbacks(
     val onInput: (String) -> Unit = {},
+    val onEnter: (again: Boolean) -> Unit = {},
     val onResize: (cols: Int, rows: Int) -> Unit = { _, _ -> },
     val onFirstContent: () -> Unit = {},
     val onSavedScreenShow: () -> Unit = {},

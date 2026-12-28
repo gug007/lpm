@@ -65,6 +65,14 @@ function click(text: string) {
 }
 
 describe("ConversationMarkdown", () => {
+  it("leaves the ~ of a range as written, and crosses out only ~~words~~", async () => {
+    await show("Takes 5~10 min and 20~30 MB, ~~not an hour~~.");
+    expect(container.textContent).toContain("Takes 5~10 min and 20~30 MB, not an hour.");
+    expect([...container.querySelectorAll("del")].map((el) => el.textContent)).toEqual(["not an hour"]);
+    await render(<ConversationAnswer text="Takes 5~10 min and 20~30 MB." reply />);
+    expect(container.querySelector("del")).toBeNull();
+  });
+
   it("opens a path in a code span", async () => {
     await show("The story is in `/Users/me/stories/krepysh_hy.mp3`.");
     click("/Users/me/stories/krepysh_hy.mp3");
@@ -167,10 +175,21 @@ describe("follow-ups", () => {
       />,
     );
     expect(asks()).toContain("Ask: Add a test for `refresh()`");
+    expect(container.querySelector("li")!.className).not.toContain("list-none");
     expect(asks()).toContain("Ask: Run the e2e suite");
     const ask = [...container.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Ask: Run the e2e suite")!;
     act(() => ask.click());
     expect(edit).toHaveBeenCalledWith("Run the e2e suite");
+  });
+
+  it("draws a next step that's a task as its checkbox, with no bullet under it", async () => {
+    await render(<ConversationAnswer text={"Done.\n\nNext steps:\n\n- [ ] Add a test\n- [x] Rename it"} reply />);
+    expect(asks().filter((a) => a?.startsWith("Ask:"))).toEqual(["Ask: Add a test", "Ask: Rename it"]);
+    const items = [...container.querySelectorAll("li")];
+    expect(items.map((li) => [li.querySelectorAll("input").length, li.className.includes("list-none")])).toEqual([
+      [1, true],
+      [1, true],
+    ]);
   });
 
   it("takes a list before a closing question that offers it", async () => {

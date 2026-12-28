@@ -9,6 +9,7 @@ struct ConversationFoldedDiff: View {
     @State private var parsed = ConversationFoldedRows()
     @State private var opened: Set<Int> = []
     @AppStorage(CodeWrapButton.key) private var wraps = false
+    @Environment(\.readerToggles) private var readerToggles
 
     var body: some View {
         Group {
@@ -35,7 +36,10 @@ struct ConversationFoldedDiff: View {
                     if opened.contains(id) {
                         ForEach(lines, id: \.index) { ConversationDiffLineView(row: $0.row, wraps: wraps) }
                     } else {
-                        Button { opened.insert(id) } label: {
+                        Button {
+                            readerToggles(opens: true)
+                            opened.insert(id)
+                        } label: {
                             Text("⋯ \(conversationCount(lines.count, "unchanged line", "unchanged lines"))")
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 10)

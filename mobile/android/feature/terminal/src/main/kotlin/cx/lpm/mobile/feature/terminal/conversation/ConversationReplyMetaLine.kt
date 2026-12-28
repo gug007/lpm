@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationReplyMeta
 import cx.lpm.mobile.core.model.ReplyFooterItem
@@ -148,18 +149,21 @@ private fun FilesButton(
         stringResource(UiR.string.ui_diff_added, added).takeIf { added > 0 },
         stringResource(UiR.string.ui_diff_removed, removed).takeIf { removed > 0 }
     ).joinToString(", ")
+    val toggle = rememberReaderToggle()
+    val tap = {
+        toggle(opens = !open)
+        onClick()
+    }
     Row(
-        Modifier
+        toggle.place
             .heightIn(min = 28.dp)
-            .clickable(interactionSource = null, indication = null, role = Role.Button) {
-                onClick()
-            }
+            .clickable(interactionSource = null, indication = null, role = Role.Button) { tap() }
             .clearAndSetSemantics {
                 contentDescription = said
                 stateDescription = state
                 role = Role.Button
                 onClick {
-                    onClick()
+                    tap()
                     true
                 }
             },

@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.TrayAgent
 import cx.lpm.mobile.feature.terminal.R
 
@@ -81,6 +82,17 @@ internal fun ConversationAgentStatus(
                     color = colors.red
                 )
             }
+
+            TrayAgent.State.Stopped -> {
+                val (stopped, color) = trayStep(agent)
+                Icon(
+                    painter = painterResource(DesignR.drawable.ic_remove),
+                    contentDescription = null,
+                    tint = color,
+                    modifier = Modifier.size(16.dp)
+                )
+                Text(stopped, style = style, color = color)
+            }
         }
     }
 }
@@ -92,4 +104,5 @@ private fun backLine(agent: TrayAgent, main: String): String = listOfNotNull(
         ?: stringResource(R.string.conversation_agent_status_back),
     agent.tool.agent?.steps?.let { agentSteps(it) },
     stringResource(R.string.conversation_agent_status_report, main)
+        .takeIf { ConversationAgentsTray.hasReported(agent.tool) }
 ).joinToString(" · ")

@@ -41,7 +41,7 @@ fun ConversationMediaMade(
 private fun Single(image: ConversationMedia, actions: ConversationMediaActions) {
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ConversationMediaPictureView(
-            path = image.path,
+            file = image.file,
             actions = actions,
             opens = image,
             modifier = Modifier
@@ -62,7 +62,7 @@ private fun Grid(images: List<ConversationMedia>, actions: ConversationMediaActi
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     row.forEach { image ->
                         ConversationMediaPictureView(
-                            path = image.path,
+                            file = image.file,
                             actions = actions,
                             small = true,
                             opens = image,

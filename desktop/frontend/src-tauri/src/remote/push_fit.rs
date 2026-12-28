@@ -4,8 +4,9 @@
 //! refused. A finished turn's `answer` is the field that runs that long: it's cut
 //! to the room the rest leaves, keeping its start and its closing paragraph. A
 //! question's choices give up their descriptions, a permission prompt its "don't
-//! ask again", then the lines about it; a dialog that still doesn't fit goes
-//! with the answers that need it.
+//! ask again", then the lines about it from the last, each counted among the ones
+//! left out; a dialog that still doesn't fit goes with the answers that need it.
+use super::alert_details::leave_out_one;
 use super::push_detail::{closes_fence, fence_marks};
 use serde_json::{Map, Value};
 
@@ -56,9 +57,13 @@ fn slim_dialog(fields: &mut Map<String, Value>, budget: usize) {
             dialog.remove("always");
         }
     }
-    if size(fields) > budget {
-        if let Some(dialog) = fields.get_mut("dialog").and_then(Value::as_object_mut) {
-            dialog.insert("details".into(), Value::Array(Vec::new()));
+    while size(fields) > budget {
+        let details = fields
+            .get_mut("dialog")
+            .and_then(|d| d.get_mut("details"))
+            .and_then(Value::as_array_mut);
+        if !details.is_some_and(leave_out_one) {
+            break;
         }
     }
     if size(fields) > budget {
@@ -260,6 +265,40 @@ mod tests {
         assert_eq!(v["actions"], json!(["allow", "deny"]));
     }
 
+    // A long command's lines were all taken out beside Allow, so the phone offered
+    // to approve something it said nothing about.
+    #[test]
+    fn a_command_too_long_for_an_alert_says_how_much_of_it_is_missing() {
+        let mut v = json!({
+            "project": "storefront",
+            "status": "Waiting",
+            "actions": ["allow", "deny"],
+            "dialog": {
+                "id": "0123456789abcdef",
+                "question": "Do you want to proceed?",
+                "details": [
+                    "Bash command",
+                    "Build and check the storefront",
+                    "npm run build ".repeat(14),
+                    "… 4 more lines",
+                ],
+                "allow": "Yes",
+                "allowKey": "1",
+            },
+        });
+        let full = v.to_string().len();
+        fit_within(&mut v, full - 100);
+        assert_eq!(
+            v["dialog"]["details"],
+            json!([
+                "Bash command",
+                "Build and check the storefront",
+                "… 5 more lines",
+            ])
+        );
+        assert_eq!(v["actions"], json!(["allow", "deny"]));
+    }
+
     #[test]
     fn a_question_gives_up_descriptions_then_details_then_its_buttons() {
         let mut v = waiting("Postgres");
@@ -282,11 +321,11 @@ mod tests {
                 .as_object_mut()
                 .unwrap()
                 .remove("description");
-            b["dialog"]["details"] = json!([]);
+            b["dialog"]["details"] = json!(["… 1 more line"]);
             b.to_string().len()
         };
         fit_within(&mut v, bare);
-        assert_eq!(v["dialog"]["details"], json!([]));
+        assert_eq!(v["dialog"]["details"], json!(["… 1 more line"]));
         assert_eq!(v["actions"], json!(["pick", "input"]));
 
         let mut v = waiting(&"Postgres ".repeat(40));

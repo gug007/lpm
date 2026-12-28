@@ -19,7 +19,7 @@ struct ConversationMediaVideo: View {
                     .aspectRatio(16 / 9, contentMode: .fit)
                     .overlay {
                         if let poster = media.poster {
-                            ConversationMediaPictureView(project: project, path: poster, small: true)
+                            ConversationMediaPictureView(project: project, path: poster, version: media.version, small: true)
                         }
                     }
                     .overlay {

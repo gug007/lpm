@@ -1170,7 +1170,7 @@ function PaneViewImpl(props: PaneViewProps) {
           }
         />
       )}
-      {composerTab && !sshRoot && <TerminalStorageFull key={composerTab.id} id={composerTab.id} visible={visible} />}
+      {composerTab && !sshRoot && <TerminalStorageFull key={`storage:${composerTab.id}`} id={composerTab.id} visible={visible} />}
       {composerTab && composerEnded !== undefined ? (
         <TerminalEndedBar
           targetLabel={terminalDisplayLabel(composerTab)}
@@ -1313,6 +1313,7 @@ function PaneViewImpl(props: PaneViewProps) {
                   projectName={projectName}
                   terminalId={tab.id}
                   working={paneStatus?.running.has(tab.id) ?? false}
+                  waiting={paneStatus?.waiting.has(tab.id) ?? false}
                   onPick={(account, label) => switchAccount(tab.id, account, label)}
                   onClose={() => setTabMenu(null)}
                 />

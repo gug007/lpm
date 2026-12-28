@@ -59,9 +59,13 @@ use tungstenite::{accept_with_config, Error as WsError, Message, WebSocket};
 mod agent_mode;
 mod agent_screen;
 mod agent_status;
+mod alert_details;
+mod alerted;
 pub(crate) mod answer;
+mod answer_length;
 pub(crate) mod answer_video;
 mod ask_alert;
+mod asked;
 pub(crate) mod away;
 mod chat_size;
 pub(crate) mod check_log;
@@ -94,7 +98,9 @@ mod mail_push;
 mod mcp_text;
 mod mentions;
 mod merged_copies;
+mod message_enter;
 mod notify_levels;
+mod one_answer;
 mod open_tab;
 mod own_answer;
 mod paused;
@@ -114,6 +120,7 @@ mod remove_copy;
 mod review;
 mod rewind;
 mod screen;
+mod shells_turn;
 mod signin;
 mod spent_code;
 mod stop_agent;
@@ -125,16 +132,20 @@ pub(crate) mod tabs;
 mod talk;
 pub(crate) mod tell_when;
 mod todos;
+mod typed_answer;
+mod uncover;
 mod undo_turn;
 mod unfinished_sync;
 mod withdraw;
 
+pub(crate) use asked::Asked;
 pub(crate) use ci_push::{push_branch_ci_alert, push_ci_result};
 pub(crate) use dialog::{asked_on_screen, asks_anew, asks_on_screen, sandbox_asks, sees_screens};
 pub(crate) use disk_push::{push_disk_cleaned, push_disk_low};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use mail_push::push_mail_stopped;
+pub(crate) use message_enter::{press as press_message_enter, press_for_guest};
 pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};
 pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
@@ -941,7 +952,11 @@ impl RemoteHub {
     fn drop_ring(&self, id: &str) {
         self.inner.rings.lock().unwrap().remove(id);
         mcp_text::forget(id);
+        message_enter::forget(id);
         agent_mode::forget(id);
+        one_answer::forget(id);
+        alerted::forget(id);
+        uncover::forget(id);
     }
 
     fn bracketed_paste(&self, id: &str) -> bool {
@@ -2565,10 +2580,13 @@ fn file_stamp(cwd: &str, path: &str) -> String {
 /// those two). Dropping a filesystem watch closes the notify channel, which ends
 /// the debounce thread; the `stop` flag is an explicit belt-and-suspenders for the
 /// mid-debounce window.
+#[derive(Default)]
 struct RemoteWatch {
     stop: Arc<AtomicBool>,
     _watcher: Option<notify::RecommendedWatcher>,
     take: Option<dictation::Take>,
+    /// For a conversation's watch: what the phone holds from before its list.
+    kept: Option<mpsc::Sender<crate::agent_conversation_kept::Kept>>,
 }
 
 /// Watch a project's working tree for this connection and push a debounced
@@ -2648,7 +2666,7 @@ fn start_git_watch(
     Ok(RemoteWatch {
         stop,
         _watcher: Some(watcher),
-        take: None,
+        ..Default::default()
     })
 }
 
@@ -3545,7 +3563,11 @@ fn handle_msg(
         }
         "in" => {
             if let (Some(id), Some(d)) = (str_field("id"), str_field("d")) {
-                if pty::remote_write(app, &id, &d).is_ok() {
+                let typed = match v.get("again").and_then(Value::as_bool) {
+                    Some(again) => message_enter::press(app, &id, again),
+                    None => pty::remote_write(app, &id, &d),
+                };
+                if typed.is_ok() {
                     crate::prompt_origin::phone_typed(&id, &d, || hub.agent_session(&id));
                 }
             }
@@ -4715,8 +4737,7 @@ fn handle_msg(
                     key,
                     RemoteWatch {
                         stop,
-                        _watcher: None,
-                        take: None,
+                        ..Default::default()
                     },
                 );
             }
@@ -5344,17 +5365,18 @@ fn handle_msg(
                 w.stop.store(true, Ordering::SeqCst);
             }
             if t == "conversationWatch" {
-                let stop = conversation::watch(hub, app, out.clone(), &v, away.clone());
+                let (stop, kept) = conversation::watch(hub, app, out.clone(), &v, away.clone());
                 watches.insert(
                     key,
                     RemoteWatch {
                         stop,
-                        _watcher: None,
-                        take: None,
+                        kept: Some(kept),
+                        ..Default::default()
                     },
                 );
             }
         }
+        "conversationKept" => conversation::keep(watches, &v),
         "conversationPage" | "conversationDetail" | "conversationImage" | "conversationPin"
         | "conversationUnpin" => conversation::handle(hub, out, t, &v),
         "answerVideo" | "answerVideoRemake" | "answerVideoRemove" => {
@@ -6421,9 +6443,17 @@ fn send_alert_pushes(
             if answer::reads_dialog(&job.actions) {
                 let choices = answer::offers_choices(&job.actions);
                 let agent = crate::agentkind::AgentKind::of_key(&job.key).map(|k| k.name());
-                let read = dialog::for_alert(hub, app, &job.terminal_id, choices, agent);
+                let read = dialog::for_alert(
+                    hub,
+                    app,
+                    &job.terminal_id,
+                    choices,
+                    agent,
+                    dialog::ALERT_READ,
+                );
                 job.actions = answer::with_dialog(job.actions, read.as_ref());
                 if let Some(read) = read {
+                    alerted::note(&job.terminal_id, job.ts, &read);
                     detail["dialog"] = read;
                 }
             }
@@ -6572,6 +6602,7 @@ fn push_notifications(hub: &RemoteHub, app: &AppHandle, project: &str) {
     let (deltas, vanished_keys, stopped_waiting) = {
         let mut seen = hub.inner.push_dedup.lock().unwrap();
         let stopped = withdraw::stopped_waiting(&seen, project, &plain);
+        alerted::forget_answered(&mut seen, project, &pushable);
         let (deltas, vanished) = dedup_status_pushes(&mut seen, project, &plain);
         (deltas, vanished, stopped)
     };

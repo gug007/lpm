@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.terminals
 
+import cx.lpm.mobile.core.data.agents.agentAsks
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.claim
 import cx.lpm.mobile.core.data.client.newTerminal
@@ -13,6 +14,7 @@ import cx.lpm.mobile.core.data.client.requestSlash
 import cx.lpm.mobile.core.data.client.requestTerminals
 import cx.lpm.mobile.core.data.client.resize
 import cx.lpm.mobile.core.data.client.restartTerminal
+import cx.lpm.mobile.core.data.client.sendEnter
 import cx.lpm.mobile.core.data.client.sendInput
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
@@ -100,11 +102,11 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
             }
         }
         c.onSeed = { id, cols, rows, data, reset ->
-            screens.current(id)?.seed?.invoke(cols, rows, data, reset)
+            screens.live(id).forEach { it.seed(cols, rows, data, reset) }
             seeded.tryEmit(id)
         }
-        c.onSize = { id, cols, rows -> screens.current(id)?.size?.invoke(cols, rows) }
-        c.onOutput = { id, data -> screens.current(id)?.output?.invoke(data) }
+        c.onSize = { id, cols, rows -> screens.live(id).forEach { it.size(cols, rows) } }
+        c.onOutput = { id, data -> screens.live(id).forEach { it.output(data) } }
         c.onControl = { id, owner ->
             mutable.update {
                 val owners = it.controlOwner - id
@@ -176,12 +178,19 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         client?.subscribe(id)
     }
 
-    fun closeTerminalScreen(id: String, key: Any) {
-        when (screens.close(id, key)) {
+    /** The screen is out of sight, up only until its messages are in. */
+    fun leaveTerminalScreen(id: String, key: Any) = letGo(id, screens.leave(id, key))
+
+    fun closeTerminalScreen(id: String, key: Any) = letGo(id, screens.close(id, key))
+
+    private fun letGo(id: String, closed: TerminalScreens.Closed) {
+        when (closed) {
             TerminalScreens.Closed.Covered -> Unit
 
             // The copy underneath stopped receiving while the newer one was up.
             TerminalScreens.Closed.Revealed -> client?.subscribe(id)
+
+            TerminalScreens.Closed.Unseen -> client?.leave(id)
 
             TerminalScreens.Closed.Last -> client?.unsubscribe(id)
         }
@@ -199,6 +208,10 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
 
     fun input(id: String, data: String) {
         client?.sendInput(id, data)
+    }
+
+    fun pressEnter(id: String, again: Boolean) {
+        client?.sendEnter(id, again)
     }
 
     /**
@@ -272,7 +285,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
      * Whether a message submitted from here is still on its way into the terminal: an
      * agent that is starting takes it once it's up.
      */
-    fun isSubmitting(id: String): Boolean = screens.current(id)?.submitting?.invoke() == true
+    fun isSubmitting(id: String): Boolean = screens.live(id).any { it.submitting() }
 
     /**
      * A send that failed only because the link is down or still being checked: the
@@ -284,7 +297,10 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         return !link.isReady || client?.isVerifying == true
     }
 
-    /** Submit [prompt] into the terminal once a screen shows it; [onTaken] when one does. */
+    /**
+     * Submit [prompt] into the terminal once a screen shows it; [onTaken] when one does, or
+     * when it's put in the terminal's prompt box instead, as its agent asks something.
+     */
     fun queuePrompt(id: String, prompt: String, onTaken: () -> Unit = {}) {
         queuedPrompts[id] = QueuedPrompt(prompt, onTaken)
     }
@@ -304,7 +320,12 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         queued.onTaken()
         session.scope.launch {
             delay(QUEUED_PROMPT_DELAY_MS)
-            screens.current(id)?.submit?.invoke(queued.text)
+            val project = state.value.terminals.entries
+                .firstOrNull { (_, tabs) -> tabs.any { it.id == id } }?.key.orEmpty()
+            val asks = session.agentAsks(project, id)
+            if (asks || !submit(id, queued.text)) {
+                session.composerPrompts()?.keep(id, project, queued.text, asks)
+            }
         }
     }
 

@@ -5,17 +5,27 @@
 // MCP servers of a project, and one is a notice whose hint names a key for each
 // answer. The twin of src/agentDialogUnnumbered.ts.
 use super::{
-    input, is_blank, join_rows, re, read_body, read_remarks, says_nothing, split_body,
+    indent, input, is_blank, join_rows,
+    label::in_columns,
+    re, read_body, read_remarks, says_nothing, split_body,
     wrap::{carries_on, join_wrapped},
-    AgentDialog, AgentDialogOption, GUTTER, KEY_HINT, MAX_DETAILS, SOLID_RULE, SUBMIT_KEY, TYPED,
+    AgentDialog, AgentDialogOption, ANY_RULE, CANCEL_HINT, GUTTER, KEY_HINT, MAX_DETAILS,
+    SOLID_RULE, SUBMIT_KEY, TYPED,
 };
+use crate::agent_box::PANEL_EDGE;
 use crate::agentapprove::capitalized;
 use regex::Regex;
 use std::sync::LazyLock;
 
 static MARKED: LazyLock<Regex> = LazyLock::new(|| re(r"^(\s*[❯›▶]\s+)\S"));
 static CONFIRM_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\benter to (?:confirm|select)\b"));
-static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
+// A list to look through, such as the plugins: Esc closes it, as nothing waits on it.
+static CLOSE_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to close\b"));
+// What it says once words and Enter went to it: Enter is ignored until an arrow key.
+static STALLED: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^\s*Not answered yet · ↑/↓ to choose\s*$"));
+static STALLED_HINT: LazyLock<Regex> =
+    LazyLock::new(|| re(r"(?i)^\s*To .+, press [↑↓] to .+, then Enter\b"));
 // A second row of the hint: "ctrl+g to edit script in $EDITOR".
 static MORE_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)^\s*ctrl\+\S+ to \S"));
 // How much of a dialog taller than the screen is above it, between its options
@@ -29,10 +39,6 @@ static KEY_ACTION: LazyLock<Regex> =
 // Between a label and its value set apart in columns: "Started as    another account".
 static GAP: LazyLock<Regex> = LazyLock::new(|| re(r" {2,}"));
 const MAX_HINT_LINES: usize = 3;
-
-fn indent(line: &str) -> usize {
-    line.chars().take_while(|c| c.is_whitespace()).count()
-}
 
 /// The column the marked row's label starts in.
 fn marked_column(line: &str) -> Option<usize> {
@@ -85,22 +91,33 @@ pub(super) fn read<S: AsRef<str>>(lines: &[S], cols: usize) -> Option<AgentDialo
 /// option above. The question may sit right on the options, further out than
 /// them, and has to over a hint that only Esc cancels, unless Tab amends the
 /// answer or a key edits what's asked about: a workflow asks at the top, over
-/// what it will do or its script.
+/// what it will do or its script. Right under a rule it may have a blank row
+/// under it too, as over a helper's plan.
 fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<AgentDialog> {
     let line = |i: usize| lines[i].as_ref();
-    let hint = if last > 0 && MORE_HINT.is_match(line(last)) {
+    let wraps = !STALLED_HINT.is_match(line(last))
+        && last > 0
+        && STALLED_HINT.is_match(&format!(
+            "{} {}",
+            line(last - 1).trim_end(),
+            line(last).trim()
+        ));
+    let hint = if wraps || (last > 0 && MORE_HINT.is_match(line(last))) {
         last - 1
     } else {
         last
     };
-    let confirms = CONFIRM_HINT.is_match(line(hint));
-    if !confirms && !CANCEL_HINT.is_match(line(hint)) {
-        return None;
-    }
     let end = lines[..hint]
         .iter()
         .map(AsRef::as_ref)
-        .rposition(|line| !is_blank(line) && !CUT_ROW.is_match(line))?;
+        .rposition(|line| !is_blank(line) && !CUT_ROW.is_match(line) && !STALLED.is_match(line))?;
+    let stalled = wraps
+        || STALLED_HINT.is_match(line(hint))
+        || (end + 1..hint).any(|i| STALLED.is_match(line(i)));
+    let confirms = stalled || CONFIRM_HINT.is_match(line(hint));
+    if CLOSE_HINT.is_match(line(hint)) || (!confirms && !CANCEL_HINT.is_match(line(hint))) {
+        return None;
+    }
     let mut start = lines[..end]
         .iter()
         .rposition(|line| is_blank(line.as_ref()))
@@ -118,11 +135,17 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
     while start < marked && indent(line(start)) < column {
         start += 1;
     }
-    let asked = start > top && line(start - 1).trim_end().ends_with('?');
+    let rule = if start > top {
+        None
+    } else {
+        rule_over_question(lines, start)
+    };
+    let asked = rule.is_some() || (start > top && line(start - 1).trim_end().ends_with('?'));
     if start > top && !asked {
         return None;
     }
-    let mut body = read_body(lines, start, false);
+    let mut body = rule.map_or_else(Vec::new, |rule| panel_over(lines, rule));
+    body.extend(read_body(lines, start, false));
     let says_so = || {
         let label: String = line(marked).chars().skip(column).collect();
         (hint < last
@@ -179,6 +202,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
     if options.len() < 2 {
         return None;
     }
+    in_columns(&mut options);
     for option in &mut options {
         option.label = KEY_HINT.replace(&option.label, "").into_owned();
         option.typed = TYPED.is_match(&option.label);
@@ -187,7 +211,7 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
     let (question, details, more) = if titled {
         split_titled(&body, cols)
     } else {
-        options = input::with_inputs(options, &[], &lines[hint..=hint], false);
+        options = input::with_inputs(options, &[], &lines[hint..=hint], false, false);
         if asked_above {
             // There a gutter holds why it needs approval, not the question.
             for row in &mut body {
@@ -208,8 +232,39 @@ fn read_marked<S: AsRef<str>>(lines: &[S], last: usize, cols: usize) -> Option<A
         remarks,
         options,
         unnumbered: true,
+        stalled,
         ..Default::default()
     })
+}
+
+/// The rule right over a question that has a blank row between it and the options at
+/// `start`.
+fn rule_over_question<S: AsRef<str>>(lines: &[S], start: usize) -> Option<usize> {
+    let end = start.checked_sub(2)?;
+    if !lines[end].as_ref().trim_end().ends_with('?') {
+        return None;
+    }
+    let ruled = |line: &S| SOLID_RULE.is_match(line.as_ref());
+    lines[..end]
+        .iter()
+        .rposition(|line| is_blank(line.as_ref()) || ruled(line))
+        .filter(|&at| ruled(&lines[at]))
+}
+
+/// What the panel that asks under `rule` says over it, from its top edge: whose plan it
+/// is, and the plan.
+fn panel_over<S: AsRef<str>>(lines: &[S], rule: usize) -> Vec<String> {
+    let edge = lines[..rule]
+        .iter()
+        .rposition(|line| PANEL_EDGE.is_match(line.as_ref()));
+    let rows = edge.map_or(&[][..], |edge| &lines[edge + 1..=rule]);
+    rows.iter()
+        .map(AsRef::as_ref)
+        .map(|line| match ANY_RULE.is_match(line) {
+            true => String::new(),
+            false => line.trim_end().to_string(),
+        })
+        .collect()
 }
 
 /// A list of boxes over the row that goes on with the ones ticked.
@@ -333,7 +388,15 @@ fn read_notice<S: AsRef<str>>(lines: &[S], hint: usize, cols: usize) -> Option<A
 /// What picks `option`: the arrow keys from the highlighted one, then Space to
 /// tick a box, nothing more for a text box, or Enter.
 pub(super) fn answer_keys(dialog: &AgentDialog, option: &AgentDialogOption) -> String {
-    let arrows = input::arrows_to(dialog, option).unwrap_or_default();
+    let mut arrows = input::arrows_to(dialog, option).unwrap_or_default();
+    if arrows.is_empty() && dialog.stalled {
+        let first = dialog.options.first().is_some_and(|o| o.key == option.key);
+        arrows = if first {
+            [input::DOWN, input::UP].concat()
+        } else {
+            [input::UP, input::DOWN].concat()
+        };
+    }
     if option.input {
         arrows
     } else {

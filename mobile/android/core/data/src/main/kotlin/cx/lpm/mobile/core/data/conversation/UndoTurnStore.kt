@@ -22,6 +22,8 @@ import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
 import cx.lpm.mobile.core.protocol.UndoTurnRedoReply
 import cx.lpm.mobile.core.protocol.UndoTurnReply
 import cx.lpm.mobile.core.protocol.UndoTurnsReply
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -51,6 +53,7 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     private val undos = MacRequests<UndoTurnReply>(UNDO_TIMEOUT_MS)
     private val redos = MacRequests<UndoTurnRedoReply>(UNDO_TIMEOUT_MS)
     private var lastId = 0L
+    private var goes: Job? = null
 
     private val client: LpmClient? get() = session.client
 
@@ -71,6 +74,7 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     }
 
     override fun reset() {
+        goes?.cancel()
         mutable.value = UndoTurnState()
         failAll()
     }
@@ -94,7 +98,7 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
         session.scope.launch {
             val answer = plans.ask {
                 if (file == null) {
-                    client.undoTurnPlan(target.checkpoint, null, it)
+                    client.undoTurnPlan(target.checkpoint, target.paths, it)
                 } else {
                     client.undoFilePlan(target.terminal, target.checkpoint, file.path, it)
                 }
@@ -121,6 +125,10 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     /** A long prompt's rest couldn't be read, and its start alone isn't handed over. */
     fun promptUnread(terminal: String) =
         failed(terminal, "Couldn't read the whole prompt. Try again in a moment.")
+
+    /** A step's command couldn't be read, and what it's for alone isn't copied. */
+    fun commandUnread(terminal: String) =
+        failed(terminal, "Couldn't read the command. Try again in a moment.")
 
     /** The reader's answer to the undo asked about, once. */
     fun answer(ask: UndoTurnAsk, go: Boolean) {
@@ -185,16 +193,26 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
     }
 
     /**
-     * The rewind's [plan], keeping its checkpoint only when lpm holds every file Claude edited
-     * since: then lpm puts the files back and Claude only the conversation.
+     * The rewind's [plan] with what lpm puts back, keeping its checkpoint only when lpm holds
+     * every file Claude edited since: then lpm puts the files back and Claude only the
+     * conversation.
      */
     suspend fun withLpmFiles(plan: ConversationRewind.Plan): ConversationRewind.Plan {
         val bare = plan.copy(checkpoint = null)
         val client = client
         val checkpoint = plan.checkpoint
         if (!canUndoTurn || client == null || checkpoint == null || plan.changed == 0) return bare
-        val lpm: UndoPlan? = plans.request { client.undoTurnPlan(checkpoint, plan.paths, it) }?.plan
-        return if (lpm?.covered == true) plan else bare
+        val lpm: UndoPlan? = plans.request {
+            client.undoTurnPlan(checkpoint, plan.paths, it, since = true)
+        }?.plan
+        if (lpm?.covered != true) return bare
+        // An older Mac says nothing of the later turns, and puts every file back.
+        val files = if (lpm.since) {
+            ConversationRewind.Files(lpm.files, whole = !lpm.applies, lpm.others)
+        } else {
+            ConversationRewind.Files(plan.changed, whole = true, lpm.others)
+        }
+        return plan.copy(files = files)
     }
 
     /** A rewind that had lpm put the files back, with its Undo; [resend] for an edited copy sent next. */
@@ -202,6 +220,13 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
         terminal,
         if (resend) TurnToast.Says.FilesRewound else TurnToast.Says.Rewound,
         undo = undo
+    )
+
+    /** Claude went back, but lpm couldn't put the files back, and [why]. */
+    fun filesStayed(terminal: String, why: String) = show(
+        terminal,
+        TurnToast.Says.FilesStayed,
+        error = why.takeIf(String::isNotEmpty)
     )
 
     fun dismiss(id: Long) = mutable.update { if (it.toast?.id == id) it.copy(toast = null) else it }
@@ -216,6 +241,7 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
         file = file
     )
 
+    /** Its time runs out with its tab off screen too, or its Undo would be there days later. */
     private fun show(
         terminal: String,
         says: TurnToast.Says,
@@ -223,18 +249,23 @@ class UndoTurnStore(private val session: MacSession) : SessionStore {
         undo: String? = null,
         tell: String? = null,
         file: UndoTarget.File? = null
-    ) = mutable.update {
-        it.copy(
-            toast = TurnToast(
-                ++lastId,
-                terminal,
-                says,
-                error,
-                undo?.takeIf(String::isNotEmpty),
-                tell,
-                file
-            )
+    ) {
+        val toast = TurnToast(
+            ++lastId,
+            terminal,
+            says,
+            error,
+            undo?.takeIf(String::isNotEmpty),
+            tell,
+            file
         )
+        mutable.update { it.copy(toast = toast) }
+        goes?.cancel()
+        if (toast.busy) return
+        goes = session.scope.launch {
+            delay(toast.visibleForMs)
+            dismiss(toast.id)
+        }
     }
 
     private companion object {

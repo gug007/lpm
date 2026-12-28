@@ -67,7 +67,13 @@ struct AgentAskSheet: View {
                     set: { selectedTermId = $0 }
                 )) {
                     ForEach(terminals) { t in
-                        Text(t.emoji.isEmpty ? t.label : "\(t.emoji) \(t.label)").tag(t.id)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.title)
+                            if model.waitsOnYou(t) {
+                                Text("Waiting for your answer").font(.footnote).foregroundStyle(.orange)
+                            }
+                        }
+                        .tag(t.id)
                     }
                 }
                 .pickerStyle(.inline)

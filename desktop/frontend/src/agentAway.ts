@@ -25,6 +25,10 @@ export function shellHasTab(terminalId: string): boolean {
   return useTerminalCommands.getState().atPrompt[terminalId] === true;
 }
 
+/** Whether the Enter that sends a message was refused because the agent has just quit
+ *  (remote/shells_turn.rs), before its tab says so here. */
+export const quitBeforeEnter = (error: unknown): boolean => String(error).includes("The agent has exited");
+
 // Keeps a prompt meant for the agent out of the shell, and offers to start the
 // agent again. True when the prompt was held back.
 export function heldFromShell(target: AgentTarget): boolean {

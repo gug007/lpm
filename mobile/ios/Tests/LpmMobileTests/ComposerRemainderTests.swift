@@ -56,4 +56,37 @@ final class ComposerRemainderTests: XCTestCase {
         XCTAssertEqual(store.tabs.count, 1)
         XCTAssertEqual(store.text, "Another prompt")
     }
+
+    func testWordsTypedWhileASkillIsWorkedOutStay() {
+        let store = ComposerStore(termId: "t", project: "p", label: "Claude", model: AppModel())
+        store.text = "/fix-ticket ABC-1"
+        let run = SentDraft(store.activeTab)
+        store.text = "/fix-ticket ABC-1 then run the tests"
+        var sent = ""
+        store.workedOut(run, as: "Fix ticket ABC-1") {
+            sent = store.text
+            store.afterSend()
+        }
+        XCTAssertEqual(sent, "Fix ticket ABC-1")
+        XCTAssertEqual(store.text, "then run the tests")
+    }
+
+    func testWordsTypedStayAfterAPromptThatDidNotGo() {
+        let store = ComposerStore(termId: "t", project: "p", label: "Claude", model: AppModel())
+        store.text = "/fix-ticket"
+        let run = SentDraft(store.activeTab)
+        store.text = "/fix-ticket and run the tests"
+        store.workedOut(run, as: "Fix ticket {{ticket}}") {}
+        XCTAssertEqual(store.text, "Fix ticket {{ticket}} and run the tests")
+    }
+
+    func testASkillWorkedOutGoesFromItsOwnTab() {
+        let store = ComposerStore(termId: "t", project: "p", label: "Claude", model: AppModel())
+        store.text = "/fix-ticket ABC-1"
+        let run = SentDraft(store.activeTab)
+        store.newTab()
+        store.text = "Another prompt"
+        store.workedOut(run, as: "Fix ticket ABC-1") { store.afterSend() }
+        XCTAssertEqual(store.tabs.map(\.text), ["Another prompt"])
+    }
 }

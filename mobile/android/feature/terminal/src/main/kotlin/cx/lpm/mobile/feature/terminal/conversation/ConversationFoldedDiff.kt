@@ -25,6 +25,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.LocalCodeWrap
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationDiffEntry
 import cx.lpm.mobile.core.model.ConversationDiffFold
@@ -88,15 +89,19 @@ internal fun ConversationFoldedDiff(text: String, modifier: Modifier = Modifier)
 
 @Composable
 private fun Fold(lines: Int, onOpen: () -> Unit) {
+    val toggle = rememberReaderToggle()
     Text(
         text = pluralStringResource(
             R.plurals.conversation_unchanged_lines,
             lines,
             NumberFormat.getIntegerInstance().format(lines)
         ),
-        modifier = Modifier
+        modifier = toggle.place
             .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onOpen)
+            .clickable(role = Role.Button) {
+                toggle(opens = true)
+                onOpen()
+            }
             .heightIn(min = 24.dp)
             .wrapContentHeight(Alignment.CenterVertically)
             .padding(horizontal = 10.dp),

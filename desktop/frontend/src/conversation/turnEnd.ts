@@ -40,7 +40,7 @@ export function turnEnd(turn: ConversationItem[], worked: number | undefined): T
   const last = turn[turn.length - 1];
   if (last.kind === "notice" && noticeKind(last) === "interrupted") worked = undefined;
   const files = changedFiles(turn);
-  const undo = turnUndoOf(prompt);
+  const undo = turnUndoOf(prompt, turn, files);
   if (worked === undefined && !files && !undo) return null;
   return undo ? { worked, files, undo } : { worked, files };
 }

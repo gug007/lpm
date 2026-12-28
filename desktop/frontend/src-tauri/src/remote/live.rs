@@ -10,8 +10,8 @@
 //! token gets its Live Activity started from here when an agent sets to work
 //! with none up, and hands back the new activity's token for the updates.
 use super::{
-    answer, dialog, load_config, on_screen_devices, post_relay, relay_client, scoped_devices,
-    seal_push, Delivery, RemoteHub, PUSH_PLATFORM_FCM,
+    alerted, answer, dialog, load_config, on_screen_devices, post_relay, relay_client,
+    scoped_devices, seal_push, Delivery, RemoteHub, PUSH_PLATFORM_FCM,
 };
 use crate::remotestore::Device;
 use crate::rt::AppHandle;
@@ -380,18 +380,53 @@ fn lead_permission_prompt<'a>(
 }
 
 /// The screen is read once per Waiting: the updates other agents set off while
-/// the prompt stays up reuse that read.
+/// the prompt stays up reuse that read. One that found nothing to read is tried
+/// again with the next of them, without waiting for the prompt to be drawn.
 fn lead_dialog(hub: &RemoteHub, app: &AppHandle, lead: &StatusEntry) -> Option<Value> {
-    static LAST: Mutex<Option<(String, i64, Option<Value>)>> = Mutex::new(None);
+    static LAST: Mutex<LeadRead> = Mutex::new(LeadRead::new());
     let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-    if let Some((pane, since, read)) = last.as_ref() {
-        if *pane == lead.pane_id && *since == lead.timestamp {
-            return read.clone();
+    let within = match last.of(lead) {
+        Some(Some(read)) => return Some(read.clone()),
+        Some(None) => Duration::ZERO,
+        None => dialog::ALERT_READ,
+    };
+    let read = dialog::for_alert(hub, app, &lead.pane_id, false, None, within);
+    if let Some(read) = &read {
+        alerted::note(&lead.pane_id, lead.timestamp, read);
+    }
+    last.keep(lead, read.clone());
+    read
+}
+
+/// The last prompt read for the Lock Screen: its terminal, when its wait began,
+/// and what it showed.
+struct LeadRead {
+    pane: String,
+    since: i64,
+    read: Option<Value>,
+}
+
+impl LeadRead {
+    const fn new() -> Self {
+        LeadRead {
+            pane: String::new(),
+            since: 0,
+            read: None,
         }
     }
-    let read = dialog::for_alert(hub, app, &lead.pane_id, false, None);
-    *last = Some((lead.pane_id.clone(), lead.timestamp, read.clone()));
-    read
+
+    /// What was read for `lead`'s wait, None when it's another's.
+    fn of(&self, lead: &StatusEntry) -> Option<Option<&Value>> {
+        (self.pane == lead.pane_id && self.since == lead.timestamp).then_some(self.read.as_ref())
+    }
+
+    fn keep(&mut self, lead: &StatusEntry, read: Option<Value>) {
+        *self = LeadRead {
+            pane: lead.pane_id.clone(),
+            since: lead.timestamp,
+            read,
+        };
+    }
 }
 
 fn finished_at(e: &StatusEntry) -> i64 {

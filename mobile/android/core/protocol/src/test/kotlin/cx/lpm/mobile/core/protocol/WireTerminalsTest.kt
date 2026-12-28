@@ -24,6 +24,10 @@ class WireTerminalsTest {
         assertFrame("""{ "t": "release", "id": "api-1" }""", Wire.release("api-1"))
         assertFrame("""{ "t": "in", "id": "api-1", "d": "ls\r" }""", Wire.input("api-1", "ls\r"))
         assertFrame(
+            """{ "t": "in", "id": "api-1", "d": "\r", "again": true }""",
+            Wire.enter("api-1", again = true)
+        )
+        assertFrame(
             """{ "t": "resize", "id": "api-1", "cols": 120, "rows": 40 }""",
             Wire.resize("api-1", 120, 40)
         )

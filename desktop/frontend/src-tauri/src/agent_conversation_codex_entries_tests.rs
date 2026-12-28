@@ -79,6 +79,25 @@ fn a_hit_names_the_typed_record_beside_its_message() {
 }
 
 #[test]
+fn a_prompt_in_markup_is_found_by_its_typed_record() {
+    let records = [
+        message(
+            "1",
+            "user",
+            "<environment_context>a lamp</environment_context>",
+        ),
+        message("2", "user", "<b>Why is the lamp off?</b>"),
+        typed("3", "UserMessage", "u1", "<b>Why is the lamp off?</b>"),
+        message("4", "user", "another lamp"),
+        typed("5", "UserMessage", "u2", "another lamp"),
+        typed("6", "AgentMessage", "a1", "<lamp on>"),
+        message("7", "assistant", "<lamp on>"),
+    ];
+    let want = same(&["<b>Why is the lamp off?</b>", "another lamp", "<lamp on>"]);
+    assert_eq!(found(&records), want);
+}
+
+#[test]
 fn a_rollout_without_typed_records_goes_by_the_messages_time() {
     let records = [
         message("1", "user", "a lamp for the desk"),

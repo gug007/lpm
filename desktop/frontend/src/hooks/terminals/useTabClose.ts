@@ -47,6 +47,7 @@ import { projectStatusEntries } from "../../projectStatusEntries";
 import { focusAfter, putTabsBack, takeTabs } from "../../tabTake";
 import { holdTabs } from "./heldTabs";
 import { nextId, appendTerminal, resolveActiveAfterClose, viewAfterClose } from "./util";
+import { closedSessionOf } from "../../closedSessions";
 import { onTerminalsClosed } from "../../sendLater/closeout";
 import { usePaneClose } from "./usePaneClose";
 
@@ -84,25 +85,10 @@ export function useTabClose({
   // entry only survives in memory until some unrelated tree change.
   const recordClosingTabs = useCallback(
     (tabs: TerminalInstance[], flush = false) => {
-      const eligible = tabs.filter(
-        (t): t is TerminalInstance & { resumeCmd: string } =>
-          Boolean(t.resumeCmd),
-      );
-      if (eligible.length === 0) return;
-      let state = getProjectTerminals(projectName);
       const closedAt = Date.now();
-      for (const t of eligible) {
-        state = appendHistoryEntry(state, {
-          label: t.label,
-          sessionTitle: t.sessionTitle,
-          sessionTitleId: t.sessionTitleId,
-          sessionTitleSource: t.sessionTitleSource,
-          startCmd: t.startCmd,
-          resumeCmd: t.resumeCmd,
-          actionName: t.actionName,
-          closedAt,
-        });
-      }
+      const closed = tabs.map((t) => closedSessionOf(t, closedAt)).filter((entry) => entry !== null);
+      if (closed.length === 0) return;
+      const state = closed.reduce(appendHistoryEntry, getProjectTerminals(projectName));
       if (flush) void saveProjectTerminals(projectName, state);
       else updateProjectTerminalsCache(projectName, state);
     },
@@ -210,6 +196,7 @@ export function useTabClose({
     (pane: PaneLeaf, tabIdx: number) => {
       const tab = pane.tabs[tabIdx];
       const toastId = `close-tab-${tab.id}`;
+      const undo = () => undoPendingClose(tab.id);
       const unsaved = hasUnsavedFiles(tab.id);
       // Read before the hold below takes the agent's status off.
       const message = paneClosedMessage([tab], busyTabs([tab], projectStatusEntries(projectName)).length);
@@ -220,6 +207,7 @@ export function useTabClose({
         projectName,
         toastId,
         finalized: false,
+        undo,
       });
       // Its agent runs on until the close is final; a tab that is gone neither
       // shows it nor announces it.
@@ -230,7 +218,7 @@ export function useTabClose({
         detail: message.detail,
         durationMs: unsaved ? UNSAVED_CLOSE_DURATION_MS : UNDO_CLOSE_DURATION_MS,
         endsHidden: !unsaved,
-        onUndo: () => undoPendingClose(tab.id),
+        onUndo: undo,
         onFinalize: () => finalizePendingClose(tab.id),
       });
     },
@@ -324,7 +312,9 @@ export function useTabClose({
       holdTabs({
         projectName,
         taken,
-        toastId: `close-${reach}-${keptTab.id}`,
+        // Not by the kept tab: closing others again beside it would take over the
+        // first toast, and nothing would ever end the tabs that one holds.
+        toastId: `close-${reach}-${closing[0].id}`,
         title: unsaved ? `${message.title} with unsaved changes` : message.title,
         detail: message.detail,
         durationMs: unsaved ? UNSAVED_CLOSE_DURATION_MS : UNDO_CLOSE_DURATION_MS,

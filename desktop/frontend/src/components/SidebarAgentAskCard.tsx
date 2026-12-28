@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
-import { dialogAbout } from "../agentDialogAbout";
 import { questionStep } from "../agentDialogForm";
 import type { SidebarAgentRow } from "../sidebarAgents";
+import { AgentAskAbout } from "./AgentAskAbout";
 import { AgentAskOptions } from "./AgentAskOptions";
 import { AgentAskStep } from "./AgentAskStep";
 import { AskInFullButton } from "./askInFull/AskInFullButton";
 import { AskInFullLoaded, loadAskInFull } from "./askInFull/AskInFullLoaded";
+import { ConversationAskFolded } from "./conversation/ConversationAskFolded";
 
 const optionClass = (primary: boolean) =>
   `flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] transition-colors disabled:opacity-50 ${
@@ -45,7 +46,6 @@ export function SidebarAgentAskCard({
   const [full, setFull] = useState<HTMLElement | null>(null);
   // About to be opened in full: it's read ahead, to open at once.
   const [near, setNear] = useState(false);
-  const { why, what } = dialogAbout(dialog);
   const stepped = questionStep(dialog.tabs) !== null;
   const question = dialog.question && (
     <div className="max-h-60 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap text-[11.5px] font-medium leading-snug text-[var(--text-primary)]">
@@ -64,12 +64,8 @@ export function SidebarAgentAskCard({
           <AskInFullButton open={full !== null} onToggle={() => setFull(full ? null : card.current)} onNear={setNear} />
         </div>
         {stepped && question}
-        {what.length > 0 && (
-          <div className="max-h-60 overflow-y-auto whitespace-pre-wrap font-mono text-[10.5px] leading-snug text-[var(--text-primary)] [overflow-wrap:anywhere]">
-            {why.length > 0 && <div className="mb-1 text-[var(--text-secondary)]">{why.join("\n")}</div>}
-            <div>{what.join("\n")}</div>
-          </div>
-        )}
+        <ConversationAskFolded dialog={dialog} />
+        <AgentAskAbout dialog={dialog} height="max-h-60" />
         <div className="flex flex-col gap-0.5" role="group" aria-label="Answers">
           <AgentAskOptions
             // What was written in the other goes on here once it closes.

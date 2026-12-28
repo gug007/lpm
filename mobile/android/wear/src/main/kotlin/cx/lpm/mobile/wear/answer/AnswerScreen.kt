@@ -7,6 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.wear.compose.material3.FilledTonalButton
 import androidx.wear.compose.material3.MaterialTheme
 import androidx.wear.compose.material3.Text
 import cx.lpm.mobile.core.watch.WatchButton
@@ -19,12 +20,14 @@ import cx.lpm.mobile.wear.ui.edgeScaled
 
 /**
  * An item opened from the list (iOS `AnswerView`): what it asks, then its buttons.
- * A press goes to the Mac through the phone; then a moment of "Sent", or why not.
+ * A press goes to the Mac through the phone; then a moment of "Sent", or why not. One
+ * whose question [changed] meanwhile has nothing left to press.
  */
 @Composable
 fun AnswerScreen(
     item: WatchItem,
     state: AnswerUiState,
+    changed: Boolean,
     onPress: (WatchButton) -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier
@@ -65,7 +68,22 @@ fun AnswerScreen(
                 )
             }
         }
-        if (item.buttons.isEmpty()) {
+        if (changed) {
+            item {
+                Text(
+                    stringResource(R.string.wear_question_changed),
+                    modifier = Modifier.fillMaxWidth().edgeScaled(this),
+                    color = WearColors.red,
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center
+                )
+            }
+            item {
+                FilledTonalButton(onClick = onDone, modifier = Modifier.edgeScaled(this)) {
+                    Text(stringResource(R.string.wear_back_to_list))
+                }
+            }
+        } else if (item.buttons.isEmpty()) {
             item {
                 Text(
                     stringResource(R.string.wear_answer_on_phone),

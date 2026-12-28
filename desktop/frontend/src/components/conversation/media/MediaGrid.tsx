@@ -1,4 +1,5 @@
 import type { ReplyMedia } from "../../../conversation/types";
+import type { SrcOf } from "../../fileMedia";
 import { MediaThumb } from "./MediaThumb";
 
 // Several images a reply made, side by side in square tiles, up to four a row.
@@ -8,7 +9,7 @@ export function MediaGrid({
   onOpen,
 }: {
   media: ReplyMedia[];
-  src: (path: string) => string | null;
+  src: SrcOf;
   onOpen: (index: number) => void;
 }) {
   return (
@@ -18,7 +19,7 @@ export function MediaGrid({
           <MediaThumb
             key={m.path}
             media={m}
-            src={src(m.path)}
+            src={src(m.path, m.version)}
             onOpen={() => onOpen(i)}
             className="aspect-square rounded-[12px]"
           />

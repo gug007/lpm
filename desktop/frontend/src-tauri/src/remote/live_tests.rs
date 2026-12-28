@@ -287,3 +287,19 @@ fn a_spent_activity_token_leaves_the_start_token_its_environment() {
     assert_eq!(iphone.live_start_token, "");
     assert_eq!(iphone.live_env, "");
 }
+
+// The prompt that was drawn too late to be read left Allow off the Lock Screen for
+// as long as it waited.
+#[test]
+fn a_prompt_that_couldnt_be_read_is_tried_again_until_it_is() {
+    let (_, lead) = entry("claude_code_a", STATUS_WAITING, "t1", 100);
+    let mut last = LeadRead::new();
+    assert_eq!(last.of(&lead), None);
+    last.keep(&lead, None);
+    assert_eq!(last.of(&lead), Some(None), "read, with nothing to show");
+    let read = json!({ "id": "0123456789abcdef" });
+    last.keep(&lead, Some(read.clone()));
+    assert_eq!(last.of(&lead), Some(Some(&read)));
+    let (_, next) = entry("claude_code_a", STATUS_WAITING, "t1", 200);
+    assert_eq!(last.of(&next), None, "the next wait is read anew");
+}

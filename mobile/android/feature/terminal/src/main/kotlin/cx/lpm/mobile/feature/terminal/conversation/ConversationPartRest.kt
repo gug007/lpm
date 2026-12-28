@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
 import kotlinx.coroutines.CoroutineScope
@@ -34,6 +35,20 @@ internal fun ConversationActions.rememberRest(
     item: ConversationItem
 ): (Int) -> ConversationPartRest =
     remember(this, item.id, item.tool?.state) { { index -> rest(item, index) } }
+
+/**
+ * All of the command [item] ran, which its line may only name or start; null when it
+ * couldn't be read.
+ */
+internal suspend fun ConversationActions.command(item: ConversationItem): String? {
+    val held = (detail(item) as? ConversationDetail.Parts)?.parts?.command()
+    if (held != null && !held.cut) return held.text
+    val parts = onLoadWhole(item, false) ?: return null
+    return parts.command()?.text ?: item.tool?.subject
+}
+
+private fun List<ConversationPart>.command(): ConversationPart? =
+    firstOrNull { it.label == "Command" }
 
 /** Which part says what an edit changed: its diff, or what it wrote. */
 internal fun List<ConversationPart>.changeIndex(): Int? =

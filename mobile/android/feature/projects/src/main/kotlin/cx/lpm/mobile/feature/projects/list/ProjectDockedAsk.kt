@@ -128,7 +128,9 @@ internal fun ProjectDockedAsk(
                 AskListRoom {
                     AgentAskCard(
                         ask = asked,
-                        onPick = { if (settled) actions.pick(asked.read, it) },
+                        onPick = { option, adding ->
+                            if (settled) actions.pick(asked.read, option, adding)
+                        },
                         onOpen = { if (settled) actions.open(ask) },
                         agent = providerMeta(ask.agent.provider).short,
                         modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),

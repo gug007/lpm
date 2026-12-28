@@ -31,6 +31,8 @@ import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.TrayAgent
 import cx.lpm.mobile.core.model.rows
 import cx.lpm.mobile.core.ui.providerMeta
+import cx.lpm.mobile.feature.terminal.undo.UndoTurnViewModel
+import cx.lpm.mobile.feature.terminal.undo.undoTurnViewModel
 
 /**
  * The own chat of an agent the tab's one sent off, over the tab's: what it was asked, each
@@ -48,7 +50,8 @@ internal fun ConversationAgentChat(
     viewModel: AgentChatViewModel = hiltViewModel<AgentChatViewModel, AgentChatViewModel.Factory>(
         key = "agent-chat:${target.session}:${target.terminal}:${agent.id}",
         creationCallback = { it.create(target, agent.id) }
-    )
+    ),
+    undoModel: UndoTurnViewModel = undoTurnViewModel(target)
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     LifecycleStartEffect(viewModel) {
@@ -62,16 +65,25 @@ internal fun ConversationAgentChat(
     val fetched by rememberUpdatedState(state)
     // Equal while no new file comes in, so the rows aren't drawn again for each step.
     val links = remember(list.items) { ConversationFileLinks(list.items) }
-    val actions = remember(viewModel, tab, links) {
+    val actions = remember(viewModel, undoModel, tab, links) {
         ConversationActions(
             onLoadEarlier = viewModel::loadEarlier,
             onLoadDetail = viewModel::loadDetail,
             detail = { viewModel.detail(fetched, it) },
             onLoadWhole = viewModel::loadWhole,
+            onCommandUnread = tab.onCommandUnread,
             onOpenPath = tab.onOpenPath,
             onReview = tab.onReview,
             projectPath = tab.projectPath,
             onCompose = tab.onCompose,
+            cut = { item ->
+                CutPrompt.of(
+                    item,
+                    whole = { viewModel.wholePrompt(fetched, item) },
+                    read = { viewModel.readWholePrompt(item) },
+                    onUnread = undoModel::promptUnread
+                )
+            },
             links = links,
             showsImages = viewModel.showsImages,
             image = { item, index -> viewModel.image(fetched, item, index) },
@@ -101,20 +113,16 @@ internal fun ConversationAgentChat(
                 }
                 val drawn = rememberViewRows(rows)
                 val at = rememberLazyListState()
-                HoldPlaceInViews(
-                    at,
-                    drawn,
-                    rows,
-                    ROW_GAP,
-                    atEnd = { at.firstVisibleItemIndex == 0 },
-                    indexOf = { row ->
-                        val first = (if (list.loaded) 1 else 0) + (if (list.error != null) 1 else 0)
-                        drawn.indexOfFirst { it.id == row }.takeIf { it >= 0 }
-                            ?.let { first + drawn.lastIndex - it }
-                    }
-                )
+                val atEnd = { at.firstVisibleItemIndex == 0 }
+                val indexOf by rememberUpdatedState { row: Any ->
+                    val first = (if (list.loaded) 1 else 0) + (if (list.error != null) 1 else 0)
+                    drawn.indexOfFirst { it.id == row }.takeIf { it >= 0 }
+                        ?.let { first + drawn.lastIndex - it }
+                }
+                val held = remember(at) { ConversationHeldRow(at, atEnd, { indexOf(it) }) }
+                HoldPlaceInViews(at, drawn, rows, ROW_GAP, atEnd = atEnd, indexOf = indexOf)
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.fillMaxSize().holdsRows(held),
                     state = at,
                     reverseLayout = true,
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = ROW_GAP),
@@ -142,17 +150,15 @@ internal fun ConversationAgentChat(
                         key = { _, row -> row.id },
                         contentType = { _, row -> row.row::class }
                     ) { index, row ->
-                        ConversationPlacedRow(
-                            row,
-                            above = drawn.getOrNull(drawn.lastIndex - index - 1),
-                            gap = if (row.joinsAbove) 0.dp else ROW_GAP,
-                            modifier = Modifier.readable()
-                        ) {
-                            ConversationRowView(
-                                row.row,
-                                live = working,
-                                actions = actions
-                            )
+                        HoldableRow(held, row.id) {
+                            ConversationPlacedRow(
+                                row,
+                                above = drawn.getOrNull(drawn.lastIndex - index - 1),
+                                gap = if (row.joinsAbove) 0.dp else ROW_GAP,
+                                modifier = Modifier.readable()
+                            ) {
+                                ConversationRowView(row.row, live = working, actions = actions)
+                            }
                         }
                     }
                     if (list.more) {

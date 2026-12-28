@@ -45,7 +45,7 @@ export function MediaVideoPoster({
           className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-200 ${shown ? "opacity-100" : "opacity-0"}`}
         />
       )}
-      {at !== null && <MediaVideoPeek path={media.path} at={at} />}
+      {at !== null && <MediaVideoPeek path={media.path} version={media.version} at={at} />}
       <span className="relative flex h-[60px] w-[60px] items-center justify-center rounded-full bg-[rgba(20,20,20,0.82)] text-white transition-transform group-hover/poster:scale-105">
         <Play size={22} fill="currentColor" className="ml-1" />
       </span>

@@ -399,6 +399,9 @@ internal class DemoWorld(val clock: Clock) {
     val answerVideos = mutableMapOf<String, List<Dict>>()
     var answerVideosMade = 0
 
+    /** The finished video each new one took the place of, back if that one is stopped. */
+    val answerVideosBefore = mutableMapOf<String, Dict>()
+
     /** The videos each tab's agent was asked for. */
     val agentVideos = mutableMapOf<String, List<Dict>>()
 

@@ -26,7 +26,7 @@ extension AppModel {
                         client.undoFilePlan(terminalId: target.terminal, checkpoint: target.checkpoint,
                                             path: file.path, reqId: $0)
                     } else {
-                        client.undoTurnPlan(checkpoint: target.checkpoint, paths: nil, reqId: $0)
+                        client.undoTurnPlan(checkpoint: target.checkpoint, paths: target.paths, reqId: $0)
                     }
                 }
                 undoTurns.ask = UndoTurnAsk(target: target, plan: plan)
@@ -96,16 +96,23 @@ extension AppModel {
         return try await undoTurns.lists.request { client.undoTurns(terminalId: terminal, reqId: $0) }
     }
 
-    /// The rewind's plan, keeping its checkpoint only when lpm holds every file Claude
-    /// edited since: then lpm puts the files back and Claude only the conversation.
+    /// The rewind's plan with what lpm puts back, keeping its checkpoint only when lpm
+    /// holds every file Claude edited since: then lpm puts the files back and Claude only
+    /// the conversation.
     func withLpmFiles(_ plan: ConversationRewind.Plan) async -> ConversationRewind.Plan {
         var bare = plan
         bare.checkpoint = nil
         guard canUndoTurn, let client, let checkpoint = plan.checkpoint, plan.changed > 0 else { return bare }
         let lpm = try? await undoTurns.plans.request {
-            client.undoTurnPlan(checkpoint: checkpoint, paths: plan.paths, reqId: $0)
+            client.undoTurnPlan(checkpoint: checkpoint, paths: plan.paths, since: true, reqId: $0)
         }
-        return lpm?.covered == true ? plan : bare
+        guard let lpm, lpm.covered else { return bare }
+        // An older Mac says nothing of the later turns, and puts every file back.
+        var full = plan
+        full.files = lpm.since
+            ? .init(count: lpm.files, whole: !lpm.applies, others: lpm.others)
+            : .init(count: plan.changed, whole: true, others: lpm.others)
+        return full
     }
 
     private func failed(_ terminal: String, _ error: Error, file: UndoTarget.File? = nil) {

@@ -1,11 +1,11 @@
 // @vitest-environment happy-dom
 import { expect, it } from "vitest";
-import { findNeedle, matchRanges } from "./findMatches";
+import { findMatches, findNeedle } from "./findMatches";
 
 function found(html: string, query: string): string[] {
   const root = document.createElement("div");
   root.innerHTML = html;
-  return matchRanges(root, findNeedle(query)).map((range) => {
+  return findMatches(root, findNeedle(query)).ranges().map((range) => {
     const { startContainer: from, startOffset, endContainer: to, endOffset } = range;
     if (from === to) return (from as Text).data.slice(startOffset, endOffset);
     return `${(from as Text).data.slice(startOffset)}|${(to as Text).data.slice(0, endOffset)}`;

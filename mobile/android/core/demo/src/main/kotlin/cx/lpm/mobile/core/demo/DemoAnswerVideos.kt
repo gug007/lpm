@@ -19,7 +19,10 @@ internal fun DemoServer.registerAnswerVideoHandlers() {
         val item = o.string("item").orEmpty()
         world.answerVideosMade += 1
         val video = "demo-video-${world.answerVideosMade}"
-        world.answerVideos[id] = world.answerVideos[id].orEmpty().filter { it["item"] != item } +
+        val had = world.answerVideos[id].orEmpty()
+        had.firstOrNull { it["item"] == item && it["stage"] == "ready" }
+            ?.let { world.answerVideosBefore[video] = it }
+        world.answerVideos[id] = had.filter { it["item"] != item } +
             mapOf(
                 "id" to video,
                 "item" to item,
@@ -45,15 +48,23 @@ internal fun DemoServer.registerAnswerVideoHandlers() {
             "now" to doing(STEPS - 1),
             "still" to ANSWER_VIDEO_STILL_PATH
         )
-        world.answerVideos[id] = world.answerVideos[id].orEmpty()
-            .map { if (it["id"] == o.string("video")) it + again else it }
+        world.answerVideos[id] = world.answerVideos[id].orEmpty().map {
+            if (it["id"] != o.string("video")) return@map it
+            world.answerVideosBefore[video] = it
+            it + again
+        }
         answerVideos("answerVideoRemake", o)
         advanceAnswerVideo(id, video)
     }
     register("answerVideoRemove") { o ->
         val id = o.string("id").orEmpty()
-        world.answerVideos[id] =
-            world.answerVideos[id].orEmpty().filter { it["id"] != o.string("video") }
+        world.answerVideos[id] = world.answerVideos[id].orEmpty().flatMap {
+            when {
+                it["id"] != o.string("video") -> listOf(it)
+                it["stage"] == "making" -> listOfNotNull(world.answerVideosBefore[it["id"]])
+                else -> emptyList()
+            }
+        }
         answerVideos("answerVideoRemove", o)
     }
 }

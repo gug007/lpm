@@ -94,8 +94,8 @@ export function AgentRecentAnswers(projectName, provider, sessionId, limit) {
     limit,
   });
 }
-export function AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent) {
-  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId, forkedFrom, agent });
+export function AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent, kept) {
+  return invoke("agent_conversation_poll", { watch, projectName, provider, sessionId, forkedFrom, agent, kept });
 }
 export function AgentConversationClose(watch, projectName) {
   return invoke("agent_conversation_close", { watch, projectName });
@@ -109,8 +109,8 @@ export function AgentConversationRewound(projectName, provider, sessionId, item)
 export function AgentCheckpoints(projectName, terminalId) {
   return invoke("agent_checkpoints", { projectName, terminalId });
 }
-export function AgentCheckpointPlan(projectName, terminalId, checkpoint, paths) {
-  return invoke("agent_checkpoint_plan", { projectName, terminalId, checkpoint, paths });
+export function AgentCheckpointPlan(projectName, terminalId, checkpoint, paths, since) {
+  return invoke("agent_checkpoint_plan", { projectName, terminalId, checkpoint, paths, since });
 }
 export function AgentCheckpointFilePlan(projectName, terminalId, checkpoint, path) {
   return invoke("agent_checkpoint_file_plan", { projectName, terminalId, checkpoint, path });
@@ -118,8 +118,8 @@ export function AgentCheckpointFilePlan(projectName, terminalId, checkpoint, pat
 export function AgentCheckpointFileRestore(projectName, terminalId, checkpoint, path) {
   return invoke("agent_checkpoint_file_restore", { projectName, terminalId, checkpoint, path });
 }
-export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whole) {
-  return invoke("agent_checkpoint_restore", { projectName, terminalId, checkpoint, whole });
+export function AgentCheckpointRestore(projectName, terminalId, checkpoint, whole, since) {
+  return invoke("agent_checkpoint_restore", { projectName, terminalId, checkpoint, whole, since });
 }
 export function AgentConversationPage(projectName, provider, sessionId, before, agent, until) {
   return invoke("agent_conversation_page", { projectName, provider, sessionId, before, agent, until });
@@ -1303,6 +1303,9 @@ export function BackgroundActionRuns(projectName) {
 export function TerminalForegroundCommand(id) {
   return invoke("terminal_foreground_command", { id });
 }
+export function TerminalAtPrompt(id) {
+  return invoke("terminal_at_prompt", { id });
+}
 export function TerminalFolder(id) {
   return invoke("terminal_folder", { id });
 }
@@ -1908,8 +1911,8 @@ export function ListShells(projectName) {
 export function StartTerminalForConfig(projectName, terminalName, fixedAccount, tab) {
   return invoke("start_terminal_for_config", { projectName, terminalName, fixedAccount, tab });
 }
-export function StartTerminalForRestore(projectName, terminalName, sessionId, account) {
-  return invoke("start_terminal_for_restore", { projectName, terminalName, sessionId, account });
+export function StartTerminalForRestore(projectName, terminalName, sessionId, account, tab) {
+  return invoke("start_terminal_for_restore", { projectName, terminalName, sessionId, account, tab });
 }
 export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell) {
   return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell });
@@ -2061,8 +2064,8 @@ export function WriteFileIfUnchanged(absPath, expectedContent, content) {
 export function WriteMemorySession(project, name, content, baseline) {
   return invoke("write_memory_session", { project, name, content, baseline });
 }
-export function WriteTerminal(id, data) {
-  return invoke("write_terminal", { id, data });
+export function WriteTerminal(id, data, again, copy) {
+  return invoke("write_terminal", { id, data, again, copy });
 }
 
 // In-pane browser (Tauri multiwebview). The browser is a native child webview

@@ -42,6 +42,9 @@ extension DemoServer {
                 reply["error"] = error
             } else {
                 reply["ok"] = true
+                if let checkpoint = o["checkpoint"] as? String {
+                    reply["undo"] = self.demoTakeBack(checkpoint, since: true)
+                }
             }
             self.pushAfter(1.2, reply)
         }

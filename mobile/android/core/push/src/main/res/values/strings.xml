@@ -45,6 +45,7 @@
     <string name="ask_something_else">Something else…</string>
     <string name="ask_write_answer">Write an answer…</string>
     <string name="answer_not_sent">Not sent: %1$s</string>
+    <string name="answer_too_long">That answer is too long. Keep it under 1,000 characters.</string>
     <string name="answer_unreachable">couldn\'t reach %1$s.</string>
     <string name="answer_your_mac">your Mac</string>
     <string name="answer_unknown_mac">This Mac isn\'t on this phone any more.</string>
@@ -52,6 +53,7 @@
     <!-- lpm Link on the watch, answered by the phone. -->
     <string name="watch_update_phone">Update lpm Link on your phone.</string>
     <string name="watch_answered_already">It was answered or cleared already.</string>
+    <string name="watch_question_changed">The question changed. Check it again before answering.</string>
     <string name="watch_button_gone">That button isn\'t on it any more.</string>
     <string name="watch_write_first">Write an answer first.</string>
     <string name="watch_unreachable">Couldn\'t reach %1$s.</string>

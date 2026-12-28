@@ -31,6 +31,7 @@ import androidx.compose.ui.layout.findRootCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import kotlinx.coroutines.launch
@@ -39,7 +40,7 @@ import kotlinx.coroutines.launch
 @Immutable
 class AskDockActions(
     val follow: suspend (ProjectAsk) -> Unit = {},
-    val pick: (AgentDialogRead, AgentDialogOption) -> Unit = { _, _ -> },
+    val pick: (AgentDialogRead, AgentDialogOption, adding: AskWords?) -> Unit = { _, _, _ -> },
     val write: (AgentDialogRead, AgentDialogOption, text: String, approve: Boolean) -> Unit =
         { _, _, _, _ -> },
     val open: (ProjectAsk) -> Unit = {},

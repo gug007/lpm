@@ -121,7 +121,7 @@ fun ProjectDetailScreen(
     usage: @Composable () -> Unit = {},
     tabClaudeAccountMenu: @Composable ColumnScope.(
         TerminalInfo,
-        working: Boolean
+        agent: AgentState?
     ) -> Unit = { _, _ -> },
     tabShares: TabShareState = TabShareState()
 ) {
@@ -233,7 +233,7 @@ fun ProjectDetailScreen(
 private fun TabsSection(
     state: ProjectDetailUiState,
     actions: ProjectDetailActions,
-    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, working: Boolean) -> Unit,
+    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, AgentState?) -> Unit,
     shares: TabShareState
 ) {
     val tabs = state.tabs
@@ -324,12 +324,12 @@ private fun tabMenuExtras(
     tabs: List<TabEntry>,
     tab: TabEntry,
     actions: ProjectDetailActions,
-    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, working: Boolean) -> Unit,
+    claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, AgentState?) -> Unit,
     shares: TabShareState
 ): TabMenuExtras {
     val term = tab.terminal
     val claudeAccount: @Composable ColumnScope.() -> Unit = {
-        claudeAccountMenu(term, tab.agent?.state == AgentState.Working)
+        claudeAccountMenu(term, tab.agent?.state)
     }
     val moveTo: (@Composable ColumnScope.() -> Unit)? = state.moveDestinations.takeIf {
         it.isNotEmpty()

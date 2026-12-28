@@ -31,7 +31,8 @@ struct ProjectTabsSection: View {
                         pinButton(t)
                         renameButton(t)
                         TabMenuExtras(term: t, onSpawned: onSpawned, forkingIntoCopy: $forkingIntoCopy)
-                        TabClaudeAccountMenu(term: t, working: agents[t.id]?.state == .working)
+                        TabClaudeAccountMenu(term: t, working: agents[t.id]?.state == .working,
+                                             waiting: agents[t.id]?.state == .needsYou)
                         TabMoveToMenu(term: t)
                         ShareTabButton(term: t, sharing: $sharing)
                         KeepTabOpenButton(term: t)

@@ -10,18 +10,21 @@ struct ConversationForkRule: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            HStack(spacing: 10) {
-                line
-                (Text(Image(systemName: "arrow.triangle.branch")) + Text(" \(lead) ")
-                    + Text(mark.label).fontWeight(.semibold).foregroundColor(.secondary)
-                    + Text(" · \(mark.when())"))
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.tertiary)
-                    .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .layoutPriority(1)
-                    .accessibilityLabel("\(lead) \(mark.label), \(mark.when())")
-                line
+            TimelineView(MidnightSchedule()) { context in
+                let when = mark.when(now: context.date)
+                HStack(spacing: 10) {
+                    line
+                    (Text(Image(systemName: "arrow.triangle.branch")) + Text(" \(lead) ")
+                        + Text(mark.label).fontWeight(.semibold).foregroundColor(.secondary)
+                        + Text(" · \(when)"))
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.tertiary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .layoutPriority(1)
+                        .accessibilityLabel("\(lead) \(mark.label), \(when)")
+                    line
+                }
             }
             if let onOpen {
                 Button(mark.kind == .from ? "Open Original" : "Open Fork", action: onOpen)

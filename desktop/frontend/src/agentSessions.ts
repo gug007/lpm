@@ -95,8 +95,8 @@ function rowTitle(
   session: AgentSessionSummary,
   entry: PersistedHistoryEntry | undefined,
 ): { title: string; origin: TitleOrigin } {
-  if (entry?.sessionTitleSource === "manual" && entry.sessionTitle) {
-    return { title: entry.sessionTitle, origin: "named" };
+  if (entry?.sessionTitleSource === "manual") {
+    return { title: entry.label || historyLabel(entry), origin: "named" };
   }
   const named = cleanPrompt(session.title);
   if (named) return { title: named, origin: "named" };

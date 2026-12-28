@@ -4,6 +4,7 @@ import SwiftUI
 /// took ("24s"), which opens to the words when the transcript kept them. The desktop's
 /// ConversationThoughtLine.
 struct ConversationThoughtChip: View {
+    @Environment(\.readerToggles) private var readerToggles
     let tool: ConversationTool
     @Binding var open: Bool
 
@@ -13,10 +14,12 @@ struct ConversationThoughtChip: View {
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(tool.verb)
         } else {
-            Button { open.toggle() } label: { shown }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(open ? "Hide" : "Show") thinking, \(tool.verb)")
-                .accessibilityValue(open ? "Expanded" : "Collapsed")
+            Button {
+                readerToggles.flip($open)
+            } label: { shown }
+            .buttonStyle(.plain)
+            .accessibilityLabel("\(open ? "Hide" : "Show") thinking, \(tool.verb)")
+            .accessibilityValue(open ? "Expanded" : "Collapsed")
         }
     }
 

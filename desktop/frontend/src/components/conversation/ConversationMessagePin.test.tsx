@@ -84,6 +84,12 @@ it("unpins a reply by the piece of it that was pinned while it was written", () 
   expect(pin.mock.lastCall![0].id).toBe("a");
 });
 
+it("keeps each piece of a reply where a search that found it there leads", () => {
+  show(<ConversationAnswer id="b" text="Done." lead={["First."]} leadIds={["a"]} reply />);
+  const said = (id: string) => host.querySelector(`[data-entry="${id}"]`)?.querySelector("p")?.textContent;
+  expect([said("a"), host.querySelector('[data-entry="b"]')?.textContent]).toEqual(["First.", expect.stringContaining("First.Done.")]);
+});
+
 it("pins a prompt, and tints the message a pin leads to", () => {
   const item: PromptItem = { id: "p", kind: "prompt", text: "Fix it", at: 3 };
   show(<ConversationPrompt item={item} />, { arrived: { id: "p", n: 1 } });

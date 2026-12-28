@@ -5,6 +5,7 @@
 //! the entries that changed or are new.
 use crate::agent_conversation::{locate, Body, Item, Polled, Reader, ToolState, Transcript, What};
 use crate::agent_conversation_fork as fork;
+use crate::agent_conversation_kept::marked;
 use crate::agent_conversation_media::Found;
 use crate::agent_conversation_pins::{self as pins, Pin};
 use crate::agent_conversation_rewound as rewound;
@@ -21,6 +22,10 @@ use serde_json::{json, Value};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+#[path = "agent_conversation_feed_reach.rs"]
+mod reach;
+use reach::Entries;
+
 /// A transcript that isn't there yet is looked for less often: the search walks
 /// every account's folder.
 const LOOK_AGAIN: Duration = Duration::from_secs(2);
@@ -35,7 +40,9 @@ const FRAME_BUDGET: usize = 512 << 10;
 /// What a reader has been sent: the conversation, and its entries from `first` on.
 pub(crate) struct Sent {
     session: Option<AgentSession>,
-    /// Shared, so a frame of the meter alone doesn't copy every entry.
+    /// The ones it holds from before `first`. Shared like the list, so a frame that
+    /// doesn't touch them copies none.
+    older: Arc<Vec<Item>>,
     items: Arc<Vec<Item>>,
     error: Option<String>,
     usage: Option<Usage>,
@@ -63,9 +70,15 @@ pub(crate) struct Feed {
     /// The entry the list starts at, so a reader that holds more never grows it
     /// backwards. Set when the conversation is first read.
     first: Option<String>,
+    /// The oldest entry the reader says it holds from before the list.
+    back: Option<String>,
     sent: Option<Sent>,
     /// Something was read since the last frame went out.
     dirty: bool,
+    /// It can have changed an entry from before the list too.
+    whole: bool,
+    /// Prompts were taken back since `first` was last found among what stays.
+    regone: bool,
     /// Rewinds seen, from agent_conversation_rewound.
     rewinds: u64,
     /// Prompts noted, from prompt_origin.
@@ -98,8 +111,11 @@ impl Feed {
             looked: None,
             error: None,
             first: None,
+            back: None,
             sent: None,
             dirty: true,
+            whole: true,
+            regone: true,
             rewinds: rewound::rewinds(),
             noted: crate::prompt_origin::noted(),
             checkpoints: crate::agent_checkpoint_store::changes(),
@@ -126,24 +142,26 @@ impl Feed {
         let rewinds = rewound::rewinds();
         if rewinds != self.rewinds {
             self.rewinds = rewinds;
-            self.dirty = true;
+            self.regone = true;
+            self.changed();
+            self.reach_rewound();
         }
         let noted = crate::prompt_origin::noted();
         if noted != self.noted {
             self.noted = noted;
-            self.dirty = true;
+            self.changed();
         }
         let checkpoints = crate::agent_checkpoint_store::changes();
         if checkpoints != self.checkpoints {
             self.checkpoints = checkpoints;
-            self.dirty = true;
+            self.changed();
         }
         if self.forked_saved() {
             self.close();
         }
         match self.reader.as_mut().map(Reader::poll) {
             Some(Polled::Same) => {}
-            Some(Polled::Grown) => self.dirty = true,
+            Some(Polled::Grown) => self.changed(),
             Some(Polled::Gone) => {
                 self.close();
                 self.open();
@@ -152,11 +170,13 @@ impl Feed {
         }
         // What a running command prints and a subagent does aren't in the
         // transcript: they're read again.
-        let running = |r: &Reader| {
-            r.transcript().provider == AgentProvider::Claude && running(r.items()).is_some()
-        };
-        if self.subagents.moved() || self.reader.as_ref().is_some_and(running) {
-            self.dirty = true;
+        if self.subagents.moved() {
+            self.changed();
+        }
+        match self.runs_in_list() {
+            Some(true) => self.dirty = true,
+            Some(false) => self.changed(),
+            None => {}
         }
     }
 
@@ -178,25 +198,26 @@ impl Feed {
         self.until = None;
         self.looked = None;
         self.first = None;
+        self.back = None;
         self.error = None;
-        self.dirty = true;
+        self.changed();
     }
 
     fn open(&mut self) {
-        let Some(session) = &self.session else {
-            return;
-        };
         if self.looked.is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
             return;
         }
+        let Some(session) = &self.session else {
+            return;
+        };
         self.looked = Some(Instant::now());
-        self.dirty = true;
         let opened = located(&self.project, session, self.agent.as_deref()).and_then(|found| {
             let reader = found.map(|found| {
                 Reader::open(found.transcript, self.limit).map(|reader| (reader, found.until))
             });
             reader.transpose().map_err(|e| e.to_string())
         });
+        self.changed();
         match opened {
             Ok(reader) => {
                 (self.reader, self.until) =
@@ -205,42 +226,7 @@ impl Feed {
             }
             Err(e) => self.error = Some(e),
         }
-    }
-
-    /// The entries the reader should have, and whether there are earlier ones.
-    fn entries(&mut self) -> (Vec<Item>, bool) {
-        let Some(reader) = &self.reader else {
-            return (Vec::new(), false);
-        };
-        // Only the session's own prompts are taken back.
-        let session = self.session.as_ref().filter(|_| self.agent.is_none());
-        let kept = rewound::kept(session, reader.items());
-        let mut items: &[Item] = &kept;
-        if let Some(until) = self.until {
-            items = fork::before(items, until);
-        }
-        let known = self.first.as_ref();
-        let start = known
-            .and_then(|first| items.iter().position(|item| item.id == *first))
-            .unwrap_or_else(|| newest(items, self.limit, FRAME_BUDGET));
-        self.first = items.get(start).map(|item| item.id.clone());
-        let mut kept = items[start..].to_vec();
-        let transcript = reader.transcript();
-        if transcript.provider == AgentProvider::Claude {
-            if let Some(at) = running(&kept) {
-                let tail = crate::agent_command_tail::tail(&transcript.path, kept[at].at);
-                if let Body::Tool(call) = &mut kept[at].body {
-                    call.tail = tail;
-                }
-            }
-            self.subagents.fill(&transcript.path, &mut kept);
-        }
-        self.media.fill(&mut kept);
-        if self.agent.is_none() {
-            crate::prompt_origin::fill(self.session.as_ref(), &mut kept);
-            crate::agent_checkpoint_store::fill(self.session.as_ref(), &mut kept);
-        }
-        (kept, start > 0 || reader.partial())
+        self.reach_rewound();
     }
 
     /// The last entry read, as the transcript has it.
@@ -268,7 +254,7 @@ impl Feed {
 
     pub(crate) fn sent(&mut self, sent: Sent) {
         self.sent = Some(sent);
-        self.dirty = false;
+        self.settled();
     }
 
     fn usage(&self) -> Option<Usage> {
@@ -326,6 +312,7 @@ impl Feed {
         }
         let now = Sent {
             session: sent.session.clone(),
+            older: sent.older.clone(),
             items: sent.items.clone(),
             error: None,
             usage,
@@ -357,10 +344,13 @@ impl Feed {
         if !self.dirty {
             return self.aside_frame(usage);
         }
-        let (items, _) = self.entries();
+        let Entries { older, items, .. } = self.entries();
+        let sent_older = || self.sent.as_ref().map(|sent| sent.older.clone());
+        let older = older.map(Arc::new).or_else(sent_older).unwrap_or_default();
         let videos = self.videos();
         let mut now = Sent {
             session: self.session.clone(),
+            older,
             items: Arc::new(items),
             error: self.error.clone(),
             usage: usage.clone(),
@@ -380,7 +370,7 @@ impl Feed {
                 .as_ref()
                 .is_some_and(|sent| sent.error == now.error)
             {
-                self.dirty = false;
+                self.settled();
                 return None;
             }
             frame["ok"] = json!(false);
@@ -408,12 +398,12 @@ impl Feed {
                             && s.mode == self.mode
                     }) =>
             {
-                self.dirty = false;
+                self.settled();
                 return None;
             }
             Some(items) => {
                 frame["reset"] = json!(false);
-                frame["items"] = json!(items);
+                frame["items"] = marked(&items);
                 if repinned {
                     frame["pins"] = json!(now.pins);
                 }
@@ -427,9 +417,10 @@ impl Feed {
             None => {
                 // A list sent again holds the newest entries, like the first one.
                 self.first = None;
-                let (items, more) = self.entries();
+                self.back = None;
+                let Entries { items, more, .. } = self.entries();
                 frame["reset"] = json!(true);
-                frame["items"] = json!(items);
+                frame["items"] = marked(&items);
                 frame["more"] = json!(more);
                 // Even none: a reader pins only where the host keeps pins.
                 if now.pins.is_some() {
@@ -444,6 +435,7 @@ impl Feed {
                 if !now.agent_videos.is_empty() {
                     frame["agentVideos"] = json!(now.agent_videos);
                 }
+                now.older = Arc::default();
                 now.items = Arc::new(items);
             }
         }
@@ -455,29 +447,55 @@ impl Feed {
 /// new ones, in order. `None` when it isn't the same list further on (another
 /// session, a prompt taken back), which takes sending it all again.
 fn changes(sent: &Sent, now: &Sent) -> Option<Vec<Item>> {
-    if sent.session != now.session || sent.error.is_some() || now.items.len() < sent.items.len() {
+    if sent.session != now.session
+        || sent.error.is_some()
+        || now.older.len() != sent.older.len()
+        || now.items.len() < sent.items.len()
+    {
         return None;
     }
-    let same = sent
-        .items
-        .iter()
-        .zip(now.items.iter())
-        .all(|(a, b)| a.id == b.id);
+    let kept: &[Item] = if Arc::ptr_eq(&sent.older, &now.older) {
+        &[]
+    } else {
+        &sent.older
+    };
+    let both = || {
+        let older = kept.iter().zip(now.older.iter());
+        older.chain(sent.items.iter().zip(now.items.iter()))
+    };
+    let same = both().all(|(a, b)| a.id == b.id);
     // An empty list says nothing of whether there were earlier entries.
     if !same || (sent.items.is_empty() && !now.items.is_empty()) {
         return None;
     }
-    let changed = sent
-        .items
-        .iter()
-        .zip(now.items.iter())
-        .filter(|(a, b)| a != b)
-        .map(|(_, b)| b.clone());
+    let changed = both().filter(|(a, b)| a != b).map(|(_, b)| b.clone());
     Some(
         changed
             .chain(now.items[sent.items.len()..].iter().cloned())
             .collect(),
     )
+}
+
+/// Gives `items` what their transcript doesn't say: how far the agents still out
+/// have got and whether they're over, the files a reply names, and in the
+/// `session`'s own conversation, who typed each prompt in and its checkpoint.
+/// `rest` is what comes after them.
+fn fill(
+    transcript: &Transcript,
+    session: Option<&AgentSession>,
+    subagents: &mut Subagents,
+    media: &mut Found,
+    items: &mut [Item],
+    rest: &[Item],
+) {
+    if transcript.provider == AgentProvider::Claude {
+        subagents.fill(&transcript.path, items);
+    }
+    media.fill(items);
+    if session.is_some() {
+        crate::prompt_origin::fill(session, items);
+        crate::agent_checkpoint_store::fill(session, items, rest);
+    }
 }
 
 /// The command the agent is running in its newest turn.
@@ -562,7 +580,10 @@ pub(crate) fn whole<T>(
     read: impl FnOnce(&[Item]) -> T,
 ) -> Result<T, String> {
     let transcript = found(project, Some(session.clone()), None, NOT_THERE)?;
-    with_whole(transcript, |reader| read(reader.items())).map_err(|e| e.to_string())
+    with_whole(transcript, |reader| {
+        read(&rewound::kept(Some(session), reader.items()))
+    })
+    .map_err(|e| e.to_string())
 }
 
 /// The conversation's transcript, or `gone` when there's none to read.
@@ -587,25 +608,41 @@ pub(crate) fn page(
     until: Option<&str>,
     limit: usize,
 ) -> Result<Value, String> {
-    let gone = || "The conversation has moved on. Open it again.".to_string();
-    let asked = session.clone().filter(|_| agent.is_none());
-    let transcript = found(project, session, agent, &gone())?;
+    let own = session.clone().filter(|_| agent.is_none());
+    let transcript = found(project, session, agent, MOVED_ON)?;
+    page_in(transcript, project, own.as_ref(), before, until, limit)
+}
+
+/// The same, with where it's read from and the `session` whose own it is.
+fn page_in(
+    transcript: Transcript,
+    project: &str,
+    session: Option<&AgentSession>,
+    before: &str,
+    until: Option<&str>,
+    limit: usize,
+) -> Result<Value, String> {
     with_whole(transcript, |reader| {
-        let items = reader.items();
+        let items = rewound::kept(session, reader.items());
         let end = items
             .iter()
             .position(|item| item.id == before)
-            .ok_or_else(gone)?;
+            .ok_or(MOVED_ON)?;
         let limit = match until {
             Some(id) => back_to(&items[..end], id).ok_or(NOT_THERE)?,
             None => limit,
         };
         let start = newest(&items[..end], limit, FRAME_BUDGET);
         let mut shown = items[start..end].to_vec();
-        Found::new(project).fill(&mut shown);
-        crate::prompt_origin::fill(asked.as_ref(), &mut shown);
-        crate::agent_checkpoint_store::fill(asked.as_ref(), &mut shown);
-        Ok(json!({ "ok": true, "items": shown, "more": start > 0 }))
+        fill(
+            reader.transcript(),
+            session,
+            &mut Subagents::default(),
+            &mut Found::new(project),
+            &mut shown,
+            &items[end..],
+        );
+        Ok(json!({ "ok": true, "items": marked(&shown), "more": start > 0 }))
     })
     .map_err(|e| e.to_string())?
 }
@@ -639,7 +676,12 @@ pub(crate) fn image(
 }
 
 const NOT_THERE: &str = "This isn't in the conversation any more.";
+const MOVED_ON: &str = "The conversation has moved on. Open it again.";
 
 #[cfg(test)]
 #[path = "agent_conversation_feed_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "agent_conversation_feed_kept_tests.rs"]
+mod kept_tests;

@@ -55,13 +55,12 @@ export function useFindFurtherBack(
     const from = latest.current.first;
     const back = await latest.current.lookBack({ words: sought }, () => wanted);
     if (!wanted) return;
+    // The words turned up meanwhile in what's loaded, as the rest of a long prompt
+    // was read or entries came in.
+    if (!above && latest.current.find.count > 0) return stop.current();
     // Entries went in above meanwhile, as the reader got near the top: what was
     // read goes on from where the chat no longer starts.
-    if (latest.current.first !== from) {
-      if (above || latest.current.find.count === 0) void look(sought, above);
-      else stop.current();
-      return;
-    }
+    if (latest.current.first !== from) return void look(sought, above);
     if (!back?.id) {
       stop.current();
       (back ? setMissing : setFailed)(sought);

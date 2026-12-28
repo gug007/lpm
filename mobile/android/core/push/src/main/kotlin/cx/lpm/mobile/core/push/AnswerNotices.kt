@@ -36,6 +36,16 @@ class AnswerNotices @Inject constructor(@param:ApplicationContext private val co
         }
     }
 
+    /** An answer too long to send: its words stay in the alert, which can still be answered. */
+    internal fun tooLong(request: AnswerRequest, words: String): AnswerOutcome {
+        val reason = context.getString(R.string.answer_too_long)
+        val start = context.getString(R.string.answer_not_sent, reason) + "\n\n"
+        val room = MAX_TEXT_CHARS - start.length
+        val body = start + if (words.length > room) words.take(room - 1) + "…" else words
+        post(request, context.alertNotification(request.alert, request.tag, body))
+        return AnswerOutcome.Refused(reason)
+    }
+
     /** Puts the alert back as it was: a reply with nothing in it sends nothing. */
     internal fun restore(request: AnswerRequest) =
         post(request, context.alertNotification(request.alert, request.tag).setOnlyAlertOnce(true))
@@ -47,4 +57,9 @@ class AnswerNotices @Inject constructor(@param:ApplicationContext private val co
 
     private fun post(request: AnswerRequest, builder: NotificationCompat.Builder) =
         context.notifyIfAllowed(request.tag, AlertExtras.NOTIFICATION_ID, builder::build)
+
+    private companion object {
+        // Android cuts a notification's text here without a word.
+        const val MAX_TEXT_CHARS = 1_024
+    }
 }

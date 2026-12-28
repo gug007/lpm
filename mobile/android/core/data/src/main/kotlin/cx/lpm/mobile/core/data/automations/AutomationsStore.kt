@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.data.client.sendJobFollowup
 import cx.lpm.mobile.core.data.client.setJobEnabled
 import cx.lpm.mobile.core.data.client.stopJob
 import cx.lpm.mobile.core.data.client.takeOverJob
+import cx.lpm.mobile.core.data.client.withdraw
 import cx.lpm.mobile.core.data.push.AnswerOutcome
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
@@ -245,7 +246,7 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
         return try {
             withTimeoutOrNull(ms) {
                 reply.await()?.let(AnswerOutcome::Refused) ?: AnswerOutcome.Sent
-            }
+            }.also { if (it == null) client?.withdraw(askId) }
         } finally {
             if (answerWaiters[key] === reply) answerWaiters.remove(key)
         }

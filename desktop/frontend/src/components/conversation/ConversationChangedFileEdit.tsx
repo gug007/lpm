@@ -16,7 +16,7 @@ export function ConversationChangedFileEdit({ id, path }: { id: string; path: st
       id={`fileEdit:${id}`}
       part={{ ...part, label: undefined }}
       path={path}
-      commentable
+      edit={id}
       rest={rest(at)}
     />
   );

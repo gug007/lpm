@@ -1,14 +1,17 @@
 //! Undoing an agent's turn from its checkpoints (agent_checkpoint.rs). By
-//! default only what that turn changed is taken back, as a patch, so later
-//! turns and other agents' edits stay. When that won't apply, every file can go
-//! back to how it was before the turn instead. Either way the files are saved
-//! first, so the undo itself can be undone.
-use crate::agent_checkpoint::{keep, repo_of, with_worktree};
+//! default only what that turn changed is taken back, so later turns and other
+//! agents' edits stay. When that won't come off, every file can go back to how it
+//! was before the turn instead. A rewind of the chat does the same for every turn
+//! it goes back over. This says what an undo would do; agent_checkpoint_undo.rs
+//! does it.
+use crate::agent_checkpoint::{repo_of, with_worktree};
 use crate::agent_checkpoint_changed::{changed, Changed};
-use crate::agent_checkpoint_git::{self as cgit, Repo, Snap};
+use crate::agent_checkpoint_git::{self as cgit, Repo};
+use crate::agent_checkpoint_held::uncovered;
 use crate::agent_checkpoint_store::{self as store, Record};
+use crate::agent_checkpoint_undo::{alone, everything, refuse_undone, rewind, undo, Alone};
 use crate::rt::AppHandle;
-use crate::status::{now_millis, StatusStore};
+use crate::status::StatusStore;
 use serde::Serialize;
 use std::sync::Arc;
 use tauri::Manager;
@@ -18,6 +21,7 @@ const NOT_GIT: &str = "This folder isn't in a Git repository any more.";
 pub(crate) const WORKING: &str = "Wait for the agent to finish.";
 pub(crate) const CHANGED_SINCE: &str =
     "Files this turn changed were changed again since, so its changes can't be taken back alone.";
+pub(crate) const ALREADY: &str = "This turn's files are already back to how they were before it.";
 const LISTED: usize = 20;
 /// Files the dialog names; it counts the rest.
 const NAMED: usize = 6;
@@ -52,6 +56,13 @@ pub struct UndoPlan {
     pub others: bool,
     /// lpm keeps every one of the paths asked about.
     pub covered: bool,
+    /// Those it doesn't, which stay as they are.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub uncovered: Vec<String>,
+    /// It is of every turn the chat took from this one on, as asked: a computer
+    /// on an older lpm answers for this turn alone.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub since: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -86,7 +97,7 @@ pub(crate) fn turn(checkpoint: &str) -> Result<(Record, Repo), String> {
 }
 
 /// Where the turn left the files: its own end, else the start of the next
-/// turn of its agent.
+/// turn of its agent or chat.
 pub(crate) fn end_of(turn: &Record) -> Option<String> {
     if let Some(end) = &turn.end {
         return Some(end.commit.clone());
@@ -94,48 +105,59 @@ pub(crate) fn end_of(turn: &Record) -> Option<String> {
     store::read(|records| {
         records
             .iter()
-            .filter(|r| !r.safety && r.key == turn.key && r.top == turn.top && r.at > turn.at)
+            .filter(|r| !r.safety && r.top == turn.top && r.at > turn.at)
+            .filter(|r| r.key == turn.key || r.same_chat(turn))
             .min_by_key(|r| r.at)
             .map(|r| r.start.commit.clone())
     })
 }
 
-pub(crate) fn plan(checkpoint: &str, paths: &[String]) -> Result<UndoPlan, String> {
+/// What undoing the turn would do. `edited` are the files its agent says it
+/// changed, asked about since lpm may not hold them all.
+pub(crate) fn plan(checkpoint: &str, edited: &[String]) -> Result<UndoPlan, String> {
+    plan_of(checkpoint, edited, false)
+}
+
+/// [`plan`] for a rewind of the chat to before the turn, of what every turn it
+/// took from there on changed.
+pub(crate) fn rewind_plan(checkpoint: &str, edited: &[String]) -> Result<UndoPlan, String> {
+    plan_of(checkpoint, edited, true)
+}
+
+fn plan_of(checkpoint: &str, edited: &[String], since: bool) -> Result<UndoPlan, String> {
     let (turn, repo) = turn(checkpoint)?;
-    if turn.safety {
-        return Err(GONE.into());
-    }
+    refuse_undone(&turn, since)?;
     let dir = turn.dir.as_str();
-    let since = |r: &&Record| !r.safety && r.top == turn.top && r.at > turn.at;
+    let later_turn = |r: &&Record| !r.safety && r.top == turn.top && r.at > turn.at;
     let (later, others) = store::read(|records| {
         let later = records
             .iter()
-            .filter(since)
+            .filter(later_turn)
             .filter(|r| !r.undone && r.files != Some(0))
             .count();
+        let beside = |r: &Record| r.pane != turn.pane && !r.same_chat(&turn);
         (
             later,
-            !turn.theirs.is_empty() || records.iter().filter(since).any(|r| r.pane != turn.pane),
+            !turn.theirs.is_empty() || records.iter().filter(later_turn).any(beside),
         )
     });
-    let left = turn.left();
     let (applies, mut list) = with_worktree(&repo.top, |_| -> Result<_, String> {
-        let from = match end_of(&turn) {
-            Some(end) => end,
-            None => cgit::working_tree(dir, &repo)?.1,
-        };
-        let start = turn.start.commit.as_str();
-        let patch = cgit::patch(dir, &from, start, &left)?;
-        if cgit::apply(dir, &repo, &patch, true).is_ok() {
-            let mut files = changed(dir, start, &from)?;
-            files.retain(|file| !left.contains(&file.path));
-            return Ok((true, files));
+        let (scratch, now) = cgit::working_tree(dir, &repo)?;
+        let asked = since.then_some(edited);
+        let Alone { now, after, .. } = alone(&turn, &repo, &scratch, now, asked)?;
+        match after {
+            Some(after) if after == now && !since => Err(ALREADY.into()),
+            Some(after) => Ok((true, changed(dir, &after, &now)?)),
+            None => {
+                scratch.git(&["read-tree", &now])?;
+                let now = everything(&turn, &repo, &scratch, now)?;
+                Ok((false, changed(dir, &turn.start.commit, &now)?))
+            }
         }
-        let now = cgit::working_tree(dir, &repo)?.1;
-        Ok((false, changed(dir, start, &now)?))
     })?;
     let files = u32::try_from(list.len()).unwrap_or(u32::MAX);
     list.truncate(NAMED);
+    let uncovered = uncovered(dir, &repo, &turn.start.tree, edited);
     Ok(UndoPlan {
         files,
         list,
@@ -143,7 +165,9 @@ pub(crate) fn plan(checkpoint: &str, paths: &[String]) -> Result<UndoPlan, Strin
         later: u32::try_from(later).unwrap_or(u32::MAX),
         head_moved: cgit::head(dir) != turn.start.head,
         others,
-        covered: paths.is_empty() || !cgit::uncovered(dir, &repo, paths),
+        covered: uncovered.is_empty(),
+        uncovered,
+        since,
     })
 }
 
@@ -154,7 +178,7 @@ pub(crate) fn covers(checkpoint: &str, paths: &[String]) -> bool {
     let Ok((turn, repo)) = turn(checkpoint) else {
         return false;
     };
-    !turn.safety && (paths.is_empty() || !cgit::uncovered(&turn.dir, &repo, paths))
+    !turn.safety && uncovered(&turn.dir, &repo, &turn.start.tree, paths).is_empty()
 }
 
 pub(crate) fn working(app: &AppHandle, terminal: &str) -> bool {
@@ -179,97 +203,19 @@ pub(crate) fn restore(
     undo(terminal, checkpoint, whole)
 }
 
-pub(crate) fn undo(terminal: &str, checkpoint: &str, whole: bool) -> Result<Undone, String> {
-    let (target, repo) = turn(checkpoint)?;
-    let saved = put_back(&target, &repo, whole)?;
-    if target.safety {
-        store::change(|records| {
-            for r in records.iter_mut().filter(|r| target.undid.contains(&r.id)) {
-                r.undone = false;
-            }
-            let Some((id, file)) = &target.undid_file else {
-                return;
-            };
-            if let Some(r) = records.iter_mut().find(|r| &r.id == id) {
-                r.undone = false;
-                r.taken_back.retain(|taken| &taken.file != file);
-            }
-        });
-        return Ok(Undone { undo: None });
-    }
-    let undid: Vec<String> = store::read(|records| {
-        records
-            .iter()
-            .filter(|r| !r.safety && !r.undone && r.top == target.top)
-            .filter(|r| r.id == target.id || (whole && r.at > target.at))
-            .map(|r| r.id.clone())
-            .collect()
-    });
-    store::change(|records| {
-        for r in records.iter_mut().filter(|r| undid.contains(&r.id)) {
-            r.undone = true;
-        }
-    });
-    Ok(Undone {
-        undo: Some(keep_copy(&target, terminal, saved, undid, None)),
-    })
-}
-
-/// Notes `saved`, the files from before an undo of `target`: what its Undo takes.
-pub(crate) fn keep_copy(
-    target: &Record,
+/// [`restore`] for a rewind of the chat to before the turn: with `whole` every
+/// file goes back, else what its turns from there on changed does.
+pub(crate) fn restore_since(
+    app: &AppHandle,
     terminal: &str,
-    saved: Snap,
-    undid: Vec<String>,
-    undid_file: Option<(String, String)>,
-) -> String {
-    let now = now_millis();
-    let id = store::next_id(now);
-    keep(Record {
-        id: id.clone(),
-        session: target.session.clone(),
-        key: target.key.clone(),
-        pane: terminal.to_string(),
-        project: target.project.clone(),
-        dir: target.dir.clone(),
-        top: target.top.clone(),
-        at: now,
-        taken: now,
-        start: saved,
-        end: None,
-        ended: None,
-        files: None,
-        theirs: Vec::new(),
-        taken_back: Vec::new(),
-        stopped: false,
-        queued: false,
-        undone: false,
-        safety: true,
-        undid,
-        undid_file,
-    });
-    id
-}
-
-/// Saves the files, then puts them back; the save, for an Undo.
-fn put_back(target: &Record, repo: &Repo, whole: bool) -> Result<Snap, String> {
-    let dir = target.dir.as_str();
-    with_worktree(&repo.top, |last| {
-        let (scratch, now) = cgit::working_tree(dir, repo)?;
-        let saved = cgit::save(dir, now.clone(), last.as_ref())?;
-        *last = Some(saved.clone());
-        if let Some((_, file)) = target.undid_file.as_ref().filter(|_| target.safety) {
-            let patch = cgit::file_patch(dir, &now, &target.start.commit, file)?;
-            cgit::apply(dir, repo, &patch, false)?;
-        } else if target.safety || whole {
-            cgit::rewind(&scratch, &now, &target.start.tree)?;
-        } else {
-            let from = end_of(target).unwrap_or_else(|| now.clone());
-            let patch = cgit::patch(dir, &from, &target.start.commit, &target.left())?;
-            cgit::apply(dir, repo, &patch, false).map_err(|_| CHANGED_SINCE.to_string())?;
-        }
-        Ok(saved)
-    })
+    checkpoint: &str,
+    whole: bool,
+    edited: &[String],
+) -> Result<Undone, String> {
+    if working(app, terminal) {
+        return Err(WORKING.into());
+    }
+    rewind(terminal, checkpoint, whole, edited)
 }
 
 /// The tab's recent turns that lpm can undo, newest first.
@@ -283,17 +229,22 @@ pub fn agent_checkpoints(
     list(&app, &terminal_id)
 }
 
-/// What undoing turn `checkpoint` would do. `paths` are files the agent says
-/// it changed, asked about so a rewind knows whether lpm holds them all.
+/// What undoing turn `checkpoint` would do or, with `since`, rewinding its chat to
+/// before it. `paths` are the files the agent says it changed.
 #[tauri::command(async)]
 pub fn agent_checkpoint_plan(
     project_name: String,
     terminal_id: String,
     checkpoint: String,
     paths: Option<Vec<String>>,
+    since: Option<bool>,
 ) -> Result<UndoPlan, String> {
     let _ = (project_name, terminal_id);
-    plan(&checkpoint, &paths.unwrap_or_default())
+    plan_of(
+        &checkpoint,
+        &paths.unwrap_or_default(),
+        since.unwrap_or(false),
+    )
 }
 
 #[tauri::command(async)]
@@ -303,8 +254,12 @@ pub fn agent_checkpoint_restore(
     terminal_id: String,
     checkpoint: String,
     whole: bool,
+    since: Option<bool>,
 ) -> Result<Undone, String> {
     let _ = project_name;
+    if since.unwrap_or(false) {
+        return restore_since(&app, &terminal_id, &checkpoint, whole, &[]);
+    }
     restore(&app, &terminal_id, &checkpoint, whole)
 }
 

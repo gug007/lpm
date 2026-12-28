@@ -32,7 +32,8 @@ private const val PROMPT_UNREAD =
 
 /**
  * A rewind from the conversation: the prompt asked about, the Mac at work on it,
- * and what went wrong. Once it goes back, the prompt goes to the composer.
+ * and what went wrong. Once it goes back, the prompt goes to the composer, with its
+ * pictures.
  */
 @Stable
 internal class ConversationRewindState(
@@ -42,7 +43,7 @@ internal class ConversationRewindState(
     private val lpmFiles: suspend (ConversationRewind.Plan) -> ConversationRewind.Plan,
     /** All a prompt says, read before Claude forgets it; null when it couldn't be. */
     private val whole: suspend (ConversationItem) -> String?,
-    private val onRewound: (String) -> Unit
+    private val onRewound: (prompt: String, plan: ConversationRewind.Plan) -> Unit
 ) {
     private var item: ConversationItem? = null
     var asking by mutableStateOf<ConversationRewind.Plan?>(null)
@@ -62,7 +63,7 @@ internal class ConversationRewindState(
             val prompt = item?.let { whole(it) }
             val error = if (prompt == null) PROMPT_UNREAD else run(plan, code)
             busy = false
-            if (error == null) onRewound(prompt.orEmpty()) else failure = error
+            if (error == null) onRewound(prompt.orEmpty(), plan) else failure = error
         }
     }
 
@@ -99,16 +100,16 @@ internal fun ConversationRewinding(modifier: Modifier = Modifier) {
 internal fun rememberConversationRewind(
     viewModel: ConversationViewModel,
     lpmFiles: suspend (ConversationRewind.Plan) -> ConversationRewind.Plan,
-    onCompose: (String) -> Unit
+    onPutBack: (text: String, item: String, images: Int) -> Unit
 ): ConversationRewindState {
     val scope = rememberCoroutineScope()
-    val compose by rememberUpdatedState(onCompose)
+    val putBack by rememberUpdatedState(onPutBack)
     return remember(viewModel) {
         ConversationRewindState(
             scope,
             viewModel::rewind,
             lpmFiles,
             viewModel::readWholePrompt
-        ) { compose(it) }
+        ) { prompt, plan -> putBack(prompt, plan.item, plan.images) }
     }
 }

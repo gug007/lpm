@@ -75,6 +75,50 @@ class ClosingQuestionTest {
     }
 
     @Test
+    fun namesTheSecondWayWithoutAskingItAgain() {
+        fun options(question: String) = ClosingQuestion.of(question)?.options
+        assertEquals(
+            listOf("Fix it now", "Leave it"),
+            options("Want me to fix it now, or should I leave it?")
+        )
+        assertEquals(
+            listOf("Push now", "Do it later"),
+            options("Should I push now or do it later?")
+        )
+        assertEquals(emptyList<String>(), options("Should I fix it, or is it fine as it is?"))
+        assertEquals(emptyList<String>(), options("Want me to fix it, or what do you prefer?"))
+    }
+
+    @Test
+    fun readsAQuestionInBoldAndOneWithAnExampleInIt() {
+        assertEquals(
+            ClosingQuestion("Want me to commit this?", listOf("Yes", "No")),
+            ClosingQuestion.of("Done.\n\n**Want me to commit this?**")
+        )
+        val example = "Should I add a rate limit (e.g. 100 req/min) or caching?"
+        assertEquals(
+            ClosingQuestion(example, listOf("Add a rate limit (e.g. 100 req/min)", "Caching")),
+            ClosingQuestion.of(example)
+        )
+        assertEquals(
+            emptyList<String>(),
+            ClosingQuestion.of("Should I keep it (the cache or the index)?")?.options
+        )
+    }
+
+    @Test
+    fun asksForWordsWhenItAsksTheReaderToSayOrSendSomething() {
+        for (question in listOf(
+            "Can you tell me the port number?",
+            "Could you please paste the log?",
+            "Would you share the file?"
+        )) {
+            assertEquals(ClosingQuestion(question, emptyList()), ClosingQuestion.of(question))
+        }
+        assertEquals(listOf("Yes", "No"), ClosingQuestion.of("Can you run the build?")?.options)
+    }
+
+    @Test
     fun asksForWordsWhenTheAnswerCantBePicked() {
         assertEquals(
             ClosingQuestion("Which port should the server use?", emptyList()),

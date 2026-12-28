@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.agents.AgentProblemStore
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.data.link.LinkView
@@ -297,7 +298,8 @@ class ProjectsViewModel @Inject constructor(
     suspend fun followDialog(project: String, terminal: String, key: String) =
         dialogs.follow(project, terminal, key)
 
-    fun pickDialog(read: AgentDialogRead, option: AgentDialogOption) = dialogs.pick(option, read)
+    fun pickDialog(read: AgentDialogRead, option: AgentDialogOption, adding: AskWords? = null) =
+        dialogs.pick(option, read, adding)
 
     fun writeDialog(
         read: AgentDialogRead,

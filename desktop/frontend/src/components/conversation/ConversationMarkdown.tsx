@@ -1,10 +1,10 @@
 import { useContext, useMemo, type ComponentProps, type ComponentType } from "react";
 import type { Components, ExtraProps, Options } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { typeInNewTerminal } from "../../sendToNewTab";
 import { CalloutHangContext } from "../calloutLooks";
 import type { CodeFile } from "../codeBlockInfo";
 import { CodeOpenContext, CodePathsContext, CodeRevealContext, CodeRunContext } from "../codeRun";
+import { agentGfm, AGENT_PLUGINS } from "../markdownPlugins";
 import { MessageMarkdown, markdownComponents } from "../MessageMarkdown";
 import { remarkCallouts } from "../remarkCallouts";
 import { markedPath, remarkPaths } from "./answerPaths";
@@ -23,8 +23,8 @@ import { TableContext } from "./tableContext";
 
 type Plugins = Options["remarkPlugins"];
 
-const WORDS: Plugins = [remarkGfm, remarkCallouts, remarkPaths];
-const ANSWER: Plugins = [remarkGfm, [remarkCallouts, { labels: true }], remarkPaths];
+const WORDS: Plugins = [...AGENT_PLUGINS, remarkPaths];
+const ANSWER: Plugins = [agentGfm, [remarkCallouts, { labels: true }], remarkPaths];
 const ANSWER_WITH_FOLLOW_UPS: Plugins = [...ANSWER!, remarkFollowUps];
 const MarkdownLink = markdownComponents.a as ComponentType<ComponentProps<"a"> & ExtraProps>;
 const MarkdownItem = markdownComponents.li as ComponentType<ComponentProps<"li"> & ExtraProps>;
@@ -57,7 +57,7 @@ const COMPONENTS: Components = {
     const text = (props as Record<string, unknown>)["data-follow-up"];
     if (typeof text !== "string") return <MarkdownItem {...props} />;
     return (
-      <ConversationFollowUp text={text} node={props.node}>
+      <ConversationFollowUp text={text} node={props.node} className={props.className}>
         {props.children}
       </ConversationFollowUp>
     );

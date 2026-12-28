@@ -57,6 +57,18 @@ class AgentWidgetAskTest {
     }
 
     @Test
+    fun `a question the terminal shows only part of says how much is missing`() {
+        val ask = AgentWidgetAsk.of(
+            read(
+                """{"id":"d3","question":"Proceed?","details":["Bash command","npm test"],
+                "more":["Runs the whole suite"],"folded":4,"options":[
+                {"key":"1","label":"Yes"},{"key":"2","label":"No"}]}"""
+            )
+        )
+        assertEquals("Bash command\nnpm test\n… 5 more lines", ask?.details)
+    }
+
+    @Test
     fun `a form or a pick-many question needs the chat`() {
         val options = """"options":[{"key":"1","label":"A"},{"key":"2","label":"B"}]"""
         assertNull(

@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// Asks before going back to before a prompt, saying what that undoes, then has
-/// Claude Code rewind and puts the prompt back in the composer: the desktop's
-/// ConversationRewind.tsx.
+/// Claude Code rewind and puts the prompt back in the composer, its pictures too:
+/// the desktop's ConversationRewind.tsx.
 struct ConversationRewindPrompt: ViewModifier {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
@@ -10,15 +10,16 @@ struct ConversationRewindPrompt: ViewModifier {
     /// Claude is going back, from here or from the composer's edit of a prompt.
     let busy: Bool
     let rewind: (ConversationRewind.Plan, Bool) async -> String?
-    let onCompose: (String) -> Void
     @State private var failure: String?
 
     func body(content: Content) -> some View {
         content
             .confirmationDialog("Rewind to before this prompt?", isPresented: asking, titleVisibility: .visible,
                                 presenting: plan) { plan in
-                if plan.changed > 0 {
-                    Button("Code and Chat") { run(plan, code: true) }
+                if plan.count > 0 {
+                    Button("Code and Chat", role: plan.files?.whole == true ? .destructive : nil) {
+                        run(plan, code: true)
+                    }
                     Button("Chat Only") { run(plan, code: false) }
                 } else {
                     Button("Rewind") { run(plan, code: false) }
@@ -45,19 +46,31 @@ struct ConversationRewindPrompt: ViewModifier {
     }
 
     static func message(_ plan: ConversationRewind.Plan) -> String {
+        if let files = plan.files { return message(files) }
         guard plan.changed > 0 else {
             let left = plan.ran
                 ? "Files stay as they are, including anything its commands changed since then."
                 : "No files changed since then."
             return "Claude forgets everything after the prompt. \(left)"
         }
-        let files = plan.changed == 1 ? "1 file" : "\(plan.changed) files"
-        if plan.checkpoint != nil {
-            return "\(files) changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it."
-        }
+        let files = conversationCount(plan.changed, "file", "files")
         let them = plan.changed == 1 ? "it" : "them"
         let restored = "\(files) changed since then. Claude restores \(them) from its checkpoints, and forgets everything after the prompt."
         return plan.ran ? "\(restored) Anything its commands changed stays as it is." : restored
+    }
+
+    private static func message(_ files: ConversationRewind.Files) -> String {
+        guard files.count > 0 else {
+            return "Claude forgets everything after the prompt. The files are already back to how they were before it."
+        }
+        let changed = conversationCount(files.count, "file", "files")
+        let them = files.count == 1 ? "it back as it was" : "them back as they were"
+        let back = files.whole
+            ? "every file back as it was before the prompt, changes made outside this chat included"
+            : "\(them) before the prompt, what commands changed included"
+        let text = "\(changed) changed since then. lpm puts \(back), and Claude forgets everything after it."
+        guard files.others else { return text }
+        return "\(text) Another agent has worked in this folder since. \(files.whole ? "Its changes go too." : "Its changes stay.")"
     }
 
     private var asking: Binding<Bool> {
@@ -81,7 +94,7 @@ struct ConversationRewindPrompt: ViewModifier {
                 failure = error
             } else {
                 Haptics.tap()
-                onCompose(prompt)
+                model.promptBack(prompt, plan, source)
             }
         }
     }

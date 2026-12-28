@@ -22,6 +22,7 @@ fn session(id: &str) -> Option<AgentSession> {
 
 fn sent(id: &str, items: &[Item]) -> Sent {
     Sent {
+        older: Arc::default(),
         session: session(id),
         items: std::sync::Arc::new(items.to_vec()),
         error: None,

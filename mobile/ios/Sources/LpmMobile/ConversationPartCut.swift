@@ -5,6 +5,8 @@ import SwiftUI
 struct ConversationPartCut: View {
     let missing: String
     let load: (() async throws -> Void)?
+    /// As it's asked for.
+    var onAsk: () -> Void = {}
     /// Once all of it is here.
     var onLoaded: () -> Void = {}
     @State private var loading = false
@@ -18,11 +20,14 @@ struct ConversationPartCut: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 8)
             if load != nil {
-                Button(loading ? "Loading…" : "Load All") { loading = true }
-                    .fontWeight(.semibold)
-                    .buttonStyle(.borderless)
-                    .disabled(loading)
-                    .fixedSize()
+                Button(loading ? "Loading…" : "Load All") {
+                    onAsk()
+                    loading = true
+                }
+                .fontWeight(.semibold)
+                .buttonStyle(.borderless)
+                .disabled(loading)
+                .fixedSize()
             }
         }
         .font(.footnote)

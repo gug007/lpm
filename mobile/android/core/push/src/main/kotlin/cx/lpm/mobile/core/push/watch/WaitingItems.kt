@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.AgentWidgetAsk
 import cx.lpm.mobile.core.push.R
 import cx.lpm.mobile.core.watch.WatchButton
 import cx.lpm.mobile.core.watch.WatchItem
+import cx.lpm.mobile.core.watch.WatchQuestion
 import cx.lpm.mobile.core.watch.WatchSuggestions
 
 /**
@@ -53,9 +54,13 @@ private fun Context.item(agent: WatchAgents.Agent): WatchItem {
         date = agent.row.since ?: agent.asOf,
         buttons = ask?.let(::waitingButtons).orEmpty(),
         asOf = agent.asOf,
-        demo = agent.macId == DemoServer.SERVER_ID
+        demo = agent.macId == DemoServer.SERVER_ID,
+        asked = ask?.let(::asked)
     )
 }
+
+/** The question an agent without a notification asks, as its buttons answer it. */
+internal fun asked(ask: AgentWidgetAsk): WatchQuestion = WatchQuestion(ask.id, ask.ts)
 
 /** An automation's question has a status key of its own, which no agent reports. */
 private val WatchItems.Shown.isAgent: Boolean
@@ -112,7 +117,6 @@ internal fun WatchPress.Answer.to(agent: WatchAgents.Agent, text: String?): Agen
     val ask = agent.row.ask ?: return null
     val written = action == AgentAnswerAction.Input
     if (written && text.isNullOrBlank()) return null
-    val deny = action == AgentAnswerAction.Deny
     return AgentAnswer(
         serverId = agent.macId,
         project = agent.row.project,
@@ -121,7 +125,7 @@ internal fun WatchPress.Answer.to(agent: WatchAgents.Agent, text: String?): Agen
         ts = ask.ts,
         action = action,
         text = text?.takeIf { written },
-        dialog = ask.id.takeUnless { deny },
+        dialog = ask.id,
         option = when (action) {
             AgentAnswerAction.Allow ->
                 ask.options.firstOrNull { it.action == AgentWidgetAsk.Action.Allow }?.key

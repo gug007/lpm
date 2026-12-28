@@ -56,7 +56,7 @@ function show(props: Partial<ComponentProps<typeof ConversationAskDock>>) {
           since={null}
           question={null}
           zoom={1}
-          hidden={false}
+          away={false}
           onAsking={() => {}}
           onShowTerminal={() => {}}
           {...props}
@@ -114,9 +114,15 @@ describe("ConversationAskDock", () => {
     expect(container.textContent).toContain("Yes");
   });
 
-  it("gives way to an agent's own chat, keeping its place", () => {
-    show({ question: push, hidden: true });
-    expect(container.firstElementChild?.className).toBe("hidden");
-    expect(container.textContent).toContain("Push it?");
+  it("gives way to a helper's own chat", () => {
+    show({ question: push, away: true });
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("shows what the agent asks over a helper's own chat", () => {
+    screen.dialog = migrate;
+    show({ reads: true, question: push, away: true });
+    expect(container.textContent).toContain("Run the migration?");
+    expect(container.textContent).not.toContain("Push it?");
   });
 });

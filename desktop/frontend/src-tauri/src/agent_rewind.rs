@@ -14,7 +14,7 @@ static SELECTED: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s{1,4}❯\s+(\S.*?)\s*$").unwrap());
 static OPTION: LazyLock<Regex> =
     LazyLock::new(|| Regex::new(r"^\s*(?:❯\s*)?(\d{1,2})\.\s+(\S.*?)\s*$").unwrap());
-static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^❯\s(\S.*?)\s*$").unwrap());
+static INPUT: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯!]\s+(\S.*?)\s*$").unwrap());
 pub(crate) static INPUT_BOX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^[❯›!#]").unwrap());
 static RULE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\s*[─━]{20,}\s*$").unwrap());
 static HISTORY: LazyLock<Regex> =
@@ -284,6 +284,12 @@ mod tests {
         ));
         assert_eq!(input(&rows).as_deref(), Some("Bring the search box back"));
         assert!(input(&screen(&format!("❯ Fix it\n{rule}\n❯\u{a0}\n{rule}"))).is_none());
+        let shell = |typed: &str| input(&screen(&format!("❯ Fix it\n{rule}\n!{typed}\n{rule}")));
+        assert_eq!(
+            shell("  echo cart ready").as_deref(),
+            Some("echo cart ready")
+        );
+        assert!(shell(" ").is_none());
         assert!(!shows_rewind(&rows));
     }
 

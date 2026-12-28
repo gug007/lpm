@@ -33,7 +33,7 @@ describe("what auto mode couldn't check", () => {
     ]);
     expect(dialog.options[2].amends).toBeUndefined();
     expect(answerKeys(dialog, dialog.options[2])).toBe(`${DOWN}${DOWN}\r`);
-    expect(inputWrites(dialog, amendBox(dialog.options[1], "Claude"), "be quick")).toEqual([DOWN, "\t", "be quick", "\r"]);
+    expect(inputWrites(dialog, amendBox(dialog.options[1], "Claude"), "be quick")).toEqual([DOWN, "\t", "\x1b[200~be quick\x1b[201~", "\r"]);
   });
 
   it("is still a workflow with the box of its answer open", () => {

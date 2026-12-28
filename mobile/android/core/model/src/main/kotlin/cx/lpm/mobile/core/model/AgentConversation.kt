@@ -33,8 +33,13 @@ data class ConversationItem(
     val cut: Boolean = false,
     /** What a cut one that ended inside a block draws as until the rest is read. */
     val closed: String? = null,
-    /** On a prompt: the files whose part of the turn was undone alone, as its edits name them. */
-    val undoneFiles: List<String> = emptyList()
+    /**
+     * On a prompt: the files of its turn undone one by one or with the whole turn, as its
+     * edits name them.
+     */
+    val undoneFiles: List<String> = emptyList(),
+    /** The Mac's mark of what it says, from Macs that keep older entries current ([ConversationKept]). */
+    val mark: String? = null
 ) {
     sealed interface Kind {
         data class Prompt(val text: String, val images: Int) : Kind
@@ -64,7 +69,11 @@ data class ConversationItem(
     /** Whether it's the prompt that said [sent]. */
     fun says(sent: String): Boolean {
         val shown = prompt?.trim() ?: return false
-        return if (cut) sent.startsWith(shown.dropLast(1)) else sent == shown
+        return if (cut) {
+            sentWords(sent).startsWith(sentWords(shown.dropLast(1)))
+        } else {
+            sentWords(sent) == sentWords(shown)
+        }
     }
 
     companion object {
@@ -103,7 +112,8 @@ data class ConversationItem(
                 resumed = o.bool("resumed") ?: false,
                 cut = o.bool("cut") ?: false,
                 closed = if (o.bool("cut") == true) PromptPieces.closeCut(text) else null,
-                undoneFiles = o.strings("undoneFiles").orEmpty()
+                undoneFiles = o.strings("undoneFiles").orEmpty(),
+                mark = o.string("v")
             )
         }
     }
@@ -232,7 +242,9 @@ data class ConversationAgentRun(
     /** How big its context is: what its newest turn read and wrote. */
     val tokens: Long? = null,
     /** Its own transcript says it's over, before the session heard back from it. */
-    val ended: Boolean = false
+    val ended: Boolean = false,
+    /** It's over only because it went quiet: cut off, so it reported nothing. */
+    val quiet: Boolean = false
 ) {
     /** Its own chat can open in place of main's. */
     val hasChat: Boolean get() = kind != WORKFLOW
@@ -251,7 +263,8 @@ data class ConversationAgentRun(
             report = o.string("report").orEmpty(),
             now = o.string("now").orEmpty(),
             tokens = o.numberLong("tokens"),
-            ended = o.bool("ended") ?: false
+            ended = o.bool("ended") ?: false,
+            quiet = o.bool("quiet") ?: false
         )
     }
 }

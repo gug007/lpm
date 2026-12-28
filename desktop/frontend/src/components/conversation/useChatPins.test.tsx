@@ -33,7 +33,7 @@ function Probe({ items, earlier, at }: { items: ConversationItem[]; earlier?: Co
     list,
     loadBack: async (id: string) => {
       setList((now) => ({ ...now, items: [...earlier!, ...now.items], more: false }));
-      return earlier!.some((item) => item.id === id);
+      return earlier!.some((item) => item.id === id) ? "there" : "gone";
     },
     setPins: (pins: ChatPin[]) => setList((now) => ({ ...now, pins })),
   } as unknown as ConversationFeed;

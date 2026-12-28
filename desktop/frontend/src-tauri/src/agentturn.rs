@@ -21,11 +21,12 @@
 //   has drawn nothing for SILENCE_MS since the agent last reported — unless its
 //   transcript shows the turn still going, as it does while Claude's fullscreen
 //   view is scrolled away from its spinner (claude_turn.rs) — and any entry
-//   whose reported pid is dead. A Codex turn that died on an error is said to
-//   have failed as soon as its pane goes quiet, its rollout telling
-//   (codex_turn.rs). A session whose finish is being held
-//   (donehold.rs) or whose sub-agents still work draws nothing while it waits,
-//   and is left alone.
+//   whose reported pid is dead. A Claude turn that a busy computer stopped only
+//   after the watch, or whose prompt a hook of the user's refused, is over as soon
+//   as its pane goes quiet, its transcript telling. A Codex turn that died on an
+//   error is said to have failed then, by its rollout (codex_turn.rs). A session
+//   whose finish is being held (donehold.rs) or whose sub-agents still work draws
+//   nothing while it waits, and is left alone.
 //
 // Either way an entry changes only if it still holds the report that was
 // observed: a hook that reported in the meantime always wins.
@@ -83,7 +84,8 @@ enum Key {
     Interrupt,
     /// Ctrl+C, which at Claude's idle prompt also stops every background agent,
     /// not always with a SubagentStop — unless Claude holds a selection, which
-    /// it copies instead. The pane tells the two apart (`settle`).
+    /// it copies instead. The pane tells the two apart (`settle`) where whoever
+    /// sent it doesn't say that it copies.
     CtrlC,
     /// Picks an answer in a dialog: Enter, after any arrow keys the chat moved to
     /// it with, an option number, or Shift+Tab where its hint offers that.
@@ -119,6 +121,12 @@ fn classify(input: &[u8]) -> Option<Key> {
         _ if input.starts_with(b"\x1b[<0;") && input.ends_with(b"M") => Some(Key::Click),
         _ => None,
     }
+}
+
+/// The key `input` is. `copy`: sent to have the agent copy what's selected in its
+/// own screen, a Ctrl+C that ends nothing.
+fn pressed(input: &[u8], copy: bool) -> Option<Key> {
+    classify(input).filter(|key| !(copy && *key == Key::CtrlC))
 }
 
 const FOCUS_IN: &[u8] = b"\x1b[I";
@@ -188,13 +196,14 @@ fn focused() -> &'static Mutex<HashMap<String, i64>> {
 
 /// Called with every input written to a terminal. Costs a byte comparison for
 /// anything but a turn key, and a store lookup for those.
-pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8]) {
+pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8], copy: bool) {
     let now = now_millis();
+    crate::typinghere::note(&sess.id, input, now);
     if input == FOCUS_IN {
         took_focus(&sess.id, now);
         return;
     }
-    let key = classify(input);
+    let key = pressed(input, copy);
     if key == Some(Key::Click) && focusing_click(&sess.id, now) {
         return;
     }
@@ -355,9 +364,8 @@ fn queue_took_over(queue: &mut QueueWatch, sess: &PtySession, pane: &str, since:
 /// agents `entry`'s finish was held for, if any: that finish then goes out by
 /// itself (donehold.rs). A background shell is not one of them — it runs on
 /// past the key and wakes the session when it ends, so a turn paused on one
-/// stays paused. That Ctrl+C is often no interrupt at all: ⌘C on a selection in
-/// Claude reaches it as one (InteractivePane.tsx), and so does clearing a reply
-/// typed at the prompt.
+/// stays paused. That Ctrl+C is often no interrupt at all: typed on a selection in
+/// Claude it copies, and it also clears a reply typed at the prompt.
 fn stops_agents(ctrl_c: bool, project: &str, entry: &StatusEntry) -> bool {
     ctrl_c && entry.value == STATUS_RUNNING && crate::donehold::idle(project, &entry.key)
 }
@@ -367,21 +375,29 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
     let project = &watch.project;
     let mut changed = false;
     for seen in &watch.seen {
+        let queued = crate::nextinline::queued(&store, project, seen);
         // An answer to one step of a form is not the end of it: its hooks say
         // when it is done, or its transcript when the answer called it off.
         if seen.form && !watch.interrupt {
+            if queued
+                && !matches!(outcome, Outcome::Unsure)
+                && called_off(app, project, seen)
+                && crate::nextinline::over(app, project, seen, true)
+            {
+                continue;
+            }
             let asks = || crate::remote::asks_on_screen(app, &seen.pane_id);
             changed |= form_over(&outcome, asks, || called_off(app, project, seen))
                 && store.clear_if_unchanged(project, &seen.key, seen);
             continue;
         }
-        // Questions shown one at a time: the key answered the first of several.
-        if seen.value == STATUS_WAITING && seen.askers.len() > 1 {
-            if !matches!(outcome, Outcome::Unsure) {
-                store.amend_if_unchanged(project, seen, |e| {
-                    e.askers.remove(0);
-                });
+        // Questions shown one at a time: the key can have answered the first.
+        let settled = !matches!(outcome, Outcome::Unsure) && (queued || !watch.interrupt);
+        if seen.value == STATUS_WAITING && settled {
+            if crate::nextinline::settled(app, project, seen, watch.click, watch.interrupt) {
+                continue;
             }
+        } else if queued {
             continue;
         }
         // The answer brought up another question, which no hook says for seconds:
@@ -405,11 +421,9 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
                     crate::agentchildren::forget(project, &seen.key);
                 }
                 let cleared = store.clear_if_unchanged(project, &seen.key, seen);
-                // An interrupted turn: whatever its held finish waited on was
-                // cut short. A dismissed question leaves the finish to come.
-                if cleared && seen.value == crate::status::STATUS_RUNNING {
-                    crate::donehold::cancel(project, &seen.key);
-                    crate::agent_checkpoint::stopped(app, project, seen);
+                // A dismissed question leaves the finish to come.
+                if cleared && seen.value == STATUS_RUNNING {
+                    cut_off(app, project, seen);
                 }
                 cleared
             }
@@ -423,6 +437,13 @@ fn settle(app: &AppHandle, watch: &Watch, outcome: Outcome) {
     if changed {
         let _ = app.emit("status-changed", project);
     }
+}
+
+/// The turn `entry` was on was interrupted: whatever its held finish waited on was
+/// cut short.
+fn cut_off(app: &AppHandle, project: &str, entry: &StatusEntry) {
+    crate::donehold::cancel(project, &entry.key);
+    crate::agent_checkpoint::stopped(app, project, entry);
 }
 
 fn form_over(
@@ -530,14 +551,23 @@ fn sweep(app: &AppHandle) -> bool {
         let account = sess.as_deref().and_then(|s| s.claude_account.as_deref());
         let goes_on =
             || crate::claude_turn::goes_on(&project, &entry.key, &entry.pane_id, account, heard);
-        if is_stale(sess.as_deref(), &entry, waiting_on_work, now, goes_on) {
+        let quiet = !waiting_on_work
+            && sess
+                .as_deref()
+                .is_some_and(|s| gone_quiet(&entry, s.last_output(), now));
+        if quiet
+            && crate::claude_turn::cut_short(&project, &entry.key, &entry.pane_id, account, heard)
+        {
+            if store.clear_if_unchanged(&project, &entry.key, &entry) {
+                cut_off(app, &project, &entry);
+                changed.insert(project);
+            }
+        } else if is_stale(sess.as_deref(), &entry, waiting_on_work, now, goes_on) {
             if store.clear_if_unchanged(&project, &entry.key, &entry) {
                 changed.insert(project);
             }
-        } else if !waiting_on_work
-            && sess.is_some_and(|s| gone_quiet(&entry, s.last_output(), now))
-            && crate::codex_turn::failed(app, &project, &entry)
-        {
+        // A tool call can draw nothing, and no Codex turn dies in the middle of one.
+        } else if quiet && !entry.tool && crate::codex_turn::failed(app, &project, &entry) {
             if store
                 .get(&project, &entry.key)
                 .is_some_and(|held| same_report(&held, &entry))
@@ -588,10 +618,10 @@ fn is_stale(
 }
 
 /// Whether a working entry has drawn nothing for longer than it goes between
-/// frames. A tool call can; no turn dies in the middle of one.
+/// frames.
 fn gone_quiet(entry: &StatusEntry, last_output: i64, now: i64) -> bool {
     let heard = last_output.max(entry.timestamp).max(entry.reported_at);
-    entry.value == STATUS_RUNNING && !entry.tool && now - heard >= QUIET_MS
+    entry.value == STATUS_RUNNING && now - heard >= QUIET_MS
 }
 
 /// What the agent's own hook would report of a turn that died on an error.
@@ -655,6 +685,18 @@ mod tests {
         for key in [&b"\x03"[..], b"\x1b[99;5u"] {
             assert!(classify(key) == Some(Key::CtrlC), "{key:?}");
         }
+    }
+
+    // ⌘C on a selection in Claude scrolled away from its spinner, while the turn
+    // thought: the pane then drew nothing, and the turn read as stopped.
+    #[test]
+    fn a_copy_in_the_agents_own_screen_is_no_turn_key() {
+        assert!(pressed(b"\x03", true).is_none());
+        assert!(pressed(b"\x03", false) == Some(Key::CtrlC));
+        assert!(
+            pressed(b"\x1b", true) == Some(Key::Interrupt),
+            "only Ctrl+C copies"
+        );
     }
 
     #[test]

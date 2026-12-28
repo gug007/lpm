@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.data.push
 
+import cx.lpm.mobile.core.model.isAnswerTooLong
+
 /**
  * The answers a notification can send back to the agent it is about, as the Mac
  * offers them in the alert's `actions` (iOS `AgentAnswerAction`, PROTOCOL.md
@@ -51,9 +53,9 @@ enum class AgentAnswerAction(val wire: String) {
  * One answer to an alert's report: the Mac types it in only while that same
  * report (`key`, `terminalId`, `ts`) still stands. `serverId` names the Mac. An
  * Allow names the dialog the notification showed and the choice it named
- * (`dialog`, `option`), so Enter lands only while that choice is highlighted; a
- * "Don't ask again" and a question's button name the dialog and the choice or text
- * box they answer.
+ * (`dialog`, `option`), so Enter lands only while that choice is highlighted; a Deny
+ * names the dialog, so Esc turns down no other; a "Don't ask again" and a question's
+ * button name the dialog and the choice or text box they answer.
  */
 data class AgentAnswer(
     val serverId: String?,
@@ -65,7 +67,11 @@ data class AgentAnswer(
     val text: String? = null,
     val dialog: String? = null,
     val option: String? = null
-)
+) {
+    /** Words for a question's box that the Mac would turn down, which aren't sent. */
+    val isTooLong: Boolean
+        get() = action == AgentAnswerAction.Input && isAnswerTooLong(text.orEmpty())
+}
 
 /** How sending an answer went. */
 sealed interface AnswerOutcome {

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AgentConversationDetail } from "../../../bridge/commands";
 import type { AgentSessionRef } from "../../agentSession";
 import { Kept } from "../../conversation/kept";
@@ -32,8 +32,11 @@ export interface WholePrompt {
 }
 
 export function useWholePrompt(item: PromptItem): WholePrompt {
-  const { projectName, session } = useConversationScope();
+  const { projectName, session, onReadIn } = useConversationScope();
   const [loaded, setLoaded] = useState<string | null>(null);
+  useEffect(() => {
+    if (loaded !== null) onReadIn?.();
+  }, [loaded, onReadIn]);
   const load = useCallback(async (quiet?: boolean) => {
     try {
       const text = await wholePrompt(projectName, session, item);

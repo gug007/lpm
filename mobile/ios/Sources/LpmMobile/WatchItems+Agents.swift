@@ -37,8 +37,11 @@ extension WatchItems {
                          headline: ask.flatMap { $0.question.isEmpty ? nil : $0.question } ?? "Waiting for you",
                          details: details, code: kind == .permission ? code(in: details) : nil,
                          date: Date(millis: agent.row.since ?? agent.asOf), buttons: buttons,
-                         asOf: Date(millis: agent.asOf), demo: agent.macId == DemoServer.serverId ? true : nil)
+                         asOf: Date(millis: agent.asOf), demo: agent.macId == DemoServer.serverId ? true : nil,
+                         asked: ask.map(asked))
     }
+
+    static func asked(_ ask: AgentWidgetAsk) -> WatchQuestion { WatchQuestion(dialog: ask.id, ts: ask.ts) }
 }
 
 private extension WatchItems.Shown {
@@ -98,7 +101,7 @@ extension AgentAnswer {
         ts = ask.ts
         self.action = action
         self.text = button.written ? text : nil
-        dialog = action == .deny ? nil : ask.id
+        dialog = ask.id
         option = action == .deny ? nil : key
     }
 }

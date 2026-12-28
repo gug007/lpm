@@ -36,6 +36,7 @@ import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.ui.ForkIntoCopyDialog
 import cx.lpm.mobile.core.web.FindStep
 import cx.lpm.mobile.core.web.TerminalWebController
+import cx.lpm.mobile.core.web.TypingTurn
 import cx.lpm.mobile.core.web.rememberTerminalWebController
 import cx.lpm.mobile.feature.terminal.composer.ComposerRoute
 import cx.lpm.mobile.feature.terminal.composer.ComposerTarget
@@ -115,13 +116,19 @@ internal fun TerminalRoute(
             navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
         }
         DisposableEffect(controller) {
+            controller.turn =
+                TypingTurn({ viewModel.mayType(controller) }, { viewModel.typed(controller) })
             viewModel.openScreen(controller, controller.hooks(scope, viewModel))
-            onDispose { viewModel.closeScreen(controller) }
+            onDispose {
+                if (controller.submitting) viewModel.leaveScreen(controller)
+                controller.leave { viewModel.closeScreen(controller) }
+            }
         }
         DisposableEffect(terminal.id) {
             viewModel.onScreen(terminal.id, shown = true)
             onDispose { viewModel.onScreen(terminal.id, shown = false) }
         }
+        if (!state.showsConversation) LaunchedEffect(viewModel) { viewModel.followAsk() }
         val openPaths = { paths: List<String>, line: Int ->
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             navigator.navigate(
@@ -150,7 +157,8 @@ internal fun TerminalRoute(
                 terminal = terminal,
                 controller = controller,
                 stream = TerminalStreamCallbacks(
-                    onInput = viewModel::input,
+                    onInput = { viewModel.input(it, terminal.id) },
+                    onEnter = { viewModel.pressEnter(it, terminal.id) },
                     onResize = viewModel::resize,
                     onRevive = viewModel::resync,
                     onPageRestart = viewModel::reseed,
@@ -293,6 +301,7 @@ internal fun TerminalRoute(
                             onOpenPath = { path -> openPaths(listOf(path), 0) },
                             onCompose = viewModel::compose,
                             onEditPrompt = viewModel::editPrompt,
+                            onPutBack = viewModel::putBackPrompt,
                             onFocusComposer = viewModel::focusComposer,
                             onSend = viewModel::submit,
                             onCloseAndSend = viewModel::closePanelAndSubmit,
@@ -398,6 +407,7 @@ private fun TerminalWebController.hooks(scope: CoroutineScope, viewModel: Termin
         },
         capture = { lines, done -> scope.launch { done(capture(lines)) } },
         submitting = { submitting },
+        resume = ::sendUnsent,
         size = ::sized
     )
 

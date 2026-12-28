@@ -384,7 +384,7 @@ private fun workedOf(turn: List<ConversationItem>): Double? {
 private fun turnEnd(turn: List<ConversationItem>, worked: Double?): ConversationTurnEnd? {
     val prompt = turn.firstOrNull()?.takeIf { it.startsTurn && turn.size > 1 } ?: return null
     val changes = ConversationChanges.of(turn)
-    val undo = TurnUndo.of(prompt)
+    val undo = TurnUndo.of(prompt) { ConversationRewind.editedPaths(turn, changes) }
     // The stop it ends on says how long it took.
     val stopped = (turn.last().kind as? ConversationItem.Kind.Notice)?.notice ==
         ConversationNoticeKind.Interrupted

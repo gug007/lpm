@@ -51,6 +51,9 @@ class FilePreviewViewModelTest {
             prompts += "$termId:$text"
         }
 
+        override fun keep(termId: String, project: String, text: String, asks: Boolean) =
+            append(termId, text)
+
         override fun wire(client: LpmClient) = Unit
 
         override fun reset() = Unit

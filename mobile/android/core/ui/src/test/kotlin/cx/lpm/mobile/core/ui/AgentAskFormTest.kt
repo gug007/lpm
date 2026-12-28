@@ -65,7 +65,7 @@ class AgentAskFormTest {
                     AgentDialogRead("web", "t-1", "claude_code_t-1", 42, dialog),
                     acting = acting
                 ),
-                onPick = { picks += it.key },
+                onPick = { option, _ -> picks += option.key },
                 onOpen = {},
                 agent = "Claude",
                 onForm = if (takesForm) {
@@ -90,10 +90,16 @@ class AgentAskFormTest {
         compose.onNodeWithText("┌────┐\n│ 3  │\n└────┘").assertExists()
         compose.onNodeWithText("Note · Match the header").assertExists()
         compose.onNodeWithContentDescription("Option 1: Item count").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Your answer")
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "A bubble, Your answer"
+            )
         )
         compose.onNodeWithContentDescription("Option 2: Checkout step").assert(
-            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Highlighted")
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "Like 2/3, Highlighted"
+            )
         )
         compose.onNodeWithText("Motion").assert(
             SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not answered")

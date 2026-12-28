@@ -1,7 +1,8 @@
 import { CornerDownLeft } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { keyLabel, type AgentDialogOption } from "../agentDialog";
-import { askDraft, keepAskDraft } from "../askDrafts";
+import { ANSWER_TOO_LONG, tooLong } from "../answerLength";
+import { askDraft, keepAskDraft, onAskDraftDropped } from "../askDrafts";
 import { isImeComposing } from "../imeComposing";
 import { askAnswerPlaceholder, askAnswerWhat } from "../store/askAnswer";
 
@@ -16,11 +17,31 @@ interface AgentAskOwnAnswerProps {
  *  and hands the keys back to where they were, Esc clears it. In a pick-many question it ticks the choice, and Submit still
  *  sends the answers. */
 export function AgentAskOwnAnswer({ draftKey, option, disabled, onSend }: AgentAskOwnAnswerProps) {
-  const [text, setText] = useState(() => askDraft(draftKey) ?? option.text ?? "");
+  const [draft, setDraft] = useState(() => askDraft(draftKey));
+  const text = draft ?? option.text ?? "";
+  // Words sent stay in the field until the agent's own box shows them.
+  const [sent, setSent] = useState(false);
+  const [held, setHeld] = useState(option.text);
+  if (held !== option.text) {
+    setHeld(option.text);
+    if (sent) setDraft(undefined);
+    setSent(false);
+  }
+  useEffect(
+    () =>
+      onAskDraftDropped((key) => {
+        if (key !== draftKey) return;
+        setDraft(undefined);
+        setSent(false);
+      }),
+    [draftKey],
+  );
   const cameFrom = useRef<HTMLElement | null>(null);
-  const ready = !disabled && (text.trim() !== "" || (option.checked !== undefined && !!option.text));
+  const long = tooLong(text);
+  const ready = !disabled && !long && (text.trim() !== "" || (option.checked !== undefined && !!option.text));
   const write = (next: string) => {
-    setText(next);
+    setDraft(next);
+    setSent(false);
     keepAskDraft(draftKey, next);
   };
   const leave = (field?: HTMLElement) => {
@@ -31,16 +52,18 @@ export function AgentAskOwnAnswer({ draftKey, option, disabled, onSend }: AgentA
     if (!ready) return;
     keepAskDraft(draftKey, "");
     onSend(text);
+    setDraft(text);
+    setSent(true);
     leave();
   };
   return (
-    <div className="flex min-w-0 items-center gap-1.5 py-0.5 pl-1.5 text-[11px] text-[var(--text-secondary)]">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 py-0.5 pl-1.5 text-[11px] text-[var(--text-secondary)]">
       <span className="shrink-0 tabular-nums opacity-85">{keyLabel(option)}</span>
       <div className="flex min-w-0 flex-1 items-center gap-1 rounded-[5px] bg-[color-mix(in_srgb,var(--text-primary)_6%,transparent)] py-[3px] pl-[7px] pr-1 shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_45%,transparent)]">
         <input
           aria-label={askAnswerWhat(option)}
           title={option.label}
-          maxLength={1000}
+          aria-invalid={long || undefined}
           value={text}
           readOnly={disabled}
           placeholder={askAnswerPlaceholder(null, option)}
@@ -73,6 +96,11 @@ export function AgentAskOwnAnswer({ draftKey, option, disabled, onSend }: AgentA
           <CornerDownLeft size={11} aria-hidden="true" />
         </button>
       </div>
+      {long && (
+        <p role="alert" className="w-full text-[10.5px] text-[var(--accent-red-text)]">
+          {ANSWER_TOO_LONG}
+        </p>
+      )}
     </div>
   );
 }

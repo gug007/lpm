@@ -200,7 +200,8 @@ sealed interface WireSession {
 
     /**
      * An answer from a notification: `allow`, `deny` or `reply` (with `text`) to the
-     * alert's own report. Only for a Mac whose `features` has "answerAgent".
+     * alert's own report, and to the [dialog] it showed: a `deny` names one with no
+     * [option]. Only for a Mac whose `features` has "answerAgent".
      */
     fun answerAgent(
         project: String,
@@ -219,9 +220,9 @@ sealed interface WireSession {
         put("ts", ts)
         put("action", action)
         text?.let { put("text", it) }
-        if (dialog != null && option != null) {
+        if (dialog != null) {
             put("dialog", dialog)
-            put("option", option)
+            option?.let { put("option", it) }
         }
         put("reqId", reqId)
     }
@@ -255,7 +256,8 @@ sealed interface WireSession {
         reqId: String,
         stop: Boolean = false,
         checkpoint: String? = null,
-        paths: List<String> = emptyList()
+        paths: List<String> = emptyList(),
+        whole: Boolean = false
     ): String = frame("rewindAgent") {
         put("project", project)
         put("terminalId", terminalId)
@@ -265,10 +267,12 @@ sealed interface WireSession {
         put("restore", if (code) "both" else "conversation")
         if (stop) put("stop", true)
         put("reqId", reqId)
-        // lpm puts every file back from the turn's checkpoint, Claude only the conversation.
+        // lpm puts the files back from the turn's checkpoint, every one with [whole], else
+        // what the chat changed since; Claude only the conversation.
         if (code && checkpoint != null) {
             put("checkpoint", checkpoint)
             putStrings("paths", paths)
+            put("whole", whole)
         }
     }
 

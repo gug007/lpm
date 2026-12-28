@@ -16,7 +16,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -29,6 +28,7 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationChanges
 import cx.lpm.mobile.core.model.TurnUndo
@@ -53,7 +53,8 @@ internal fun ConversationChangesCard(
     held: Boolean = false
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var opened by remember { mutableStateOf(emptySet<String>()) }
+    var opened by rememberSaveable { mutableStateOf(emptySet<String>()) }
+    val toggle = rememberReaderToggle(foot = true)
     val colors = LpmTheme.colors
     val count = changes.files.size
     val shown = if (expanded) changes.files else changes.files.take(FOLDED_FILES)
@@ -144,7 +145,8 @@ internal fun ConversationChangesCard(
                     } else {
                         stringResource(R.string.conversation_show_all_files, "$count")
                     },
-                    onClick = { expanded = !expanded },
+                    onClick = { toggle.flip(expanded) { expanded = it } },
+                    modifier = toggle.place,
                     color = colors.secondaryLabel,
                     textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
                 )

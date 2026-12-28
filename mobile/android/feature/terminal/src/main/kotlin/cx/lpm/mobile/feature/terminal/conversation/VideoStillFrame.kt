@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.model.MediaFile
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictureView
 
@@ -39,7 +40,7 @@ internal fun VideoStillFrame(
         contentAlignment = Alignment.Center
     ) {
         still?.let {
-            ConversationMediaPictureView(it, media, Modifier.fillMaxSize(), small = true)
+            ConversationMediaPictureView(MediaFile(it), media, Modifier.fillMaxSize(), small = true)
             Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
         }
         content()

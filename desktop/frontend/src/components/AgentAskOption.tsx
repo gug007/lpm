@@ -28,7 +28,7 @@ export function AgentAskOption({ option, disabled, explain, className, onClick }
       <span className="min-w-0 [overflow-wrap:anywhere]">
         {label}
         {explain === "under" && description && (
-          <span className="mt-px line-clamp-2 text-[10.5px] leading-[1.3] opacity-[0.62]">{description}</span>
+          <span className="mt-px line-clamp-2 whitespace-pre-line text-[10.5px] leading-[1.3] opacity-[0.62]">{description}</span>
         )}
       </span>
       {explain === "beside" && description && (

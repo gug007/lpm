@@ -43,15 +43,17 @@ pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, S
         return Ok(reply);
     }
     let ts = args.get("ts").and_then(Value::as_i64).unwrap_or(0);
-    super::answer::pick(
-        &hub,
-        app,
-        project,
-        terminal,
-        (field("key"), ts),
-        field("dialog"),
-        field("option"),
-        args.get("text").and_then(Value::as_str),
-    )
+    super::one_answer::in_turn(terminal, || {
+        super::answer::pick(
+            &hub,
+            app,
+            project,
+            terminal,
+            (field("key"), ts),
+            field("dialog"),
+            field("option"),
+            args.get("text").and_then(Value::as_str),
+        )
+    })
     .map(|moved_on| json!(moved_on))
 }

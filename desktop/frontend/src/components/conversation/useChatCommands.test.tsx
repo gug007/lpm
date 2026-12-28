@@ -4,11 +4,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PromptItem } from "../../conversation/types";
 
-vi.mock("../../conversation/readStatus", () => ({ readStatus: vi.fn(() => Promise.resolve([])) }));
+const readStatus = vi.hoisted(() => vi.fn(() => Promise.resolve([])));
+vi.mock("../../conversation/readStatus", () => ({ readStatus }));
 const info = vi.hoisted(() => vi.fn());
 vi.mock("../../notifications/toast", () => ({ toast: { info } }));
 
 const { runChatCommand } = await import("../../conversation/chatCommands");
+const { isDriven } = await import("../../conversation/driving");
 const { useChatCommands } = await import("./useChatCommands");
 
 let root: Root;
@@ -50,5 +52,17 @@ describe("useChatCommands", () => {
     expect(picking).toBe(false);
     draw(rewind);
     expect(picking).toBe(false);
+  });
+
+  it("has the terminal to itself while it reads /status, and gives it back", async () => {
+    const seen: boolean[] = [];
+    readStatus.mockImplementation(async () => {
+      seen.push(isDriven("t1"), isDriven("t2"));
+      return [];
+    });
+    draw(undefined);
+    await act(async () => void runChatCommand("t1", "/status"));
+    expect(seen).toEqual([true, false]);
+    expect(isDriven("t1")).toBe(false);
   });
 });

@@ -97,6 +97,32 @@ class ConversationAgentsTrayTest {
     }
 
     @Test
+    fun `tells one cut off from one that's back`() {
+        val left = agent("a", State.Running)
+        val quiet = agent(
+            "q",
+            note = away,
+            run = ConversationAgentRun(ended = true, quiet = true)
+        )
+        val finished = agent("f", note = away, run = ConversationAgentRun(ended = true))
+        val over = agent("o", State.Running, run = ConversationAgentRun(ended = true))
+        fun state(item: ConversationItem, live: Boolean) =
+            ConversationAgentsTray.agent(item, live)?.state
+        assertEquals(TrayAgent.State.Stopped, state(left, false))
+        assertEquals(TrayAgent.State.Working, state(left, true))
+        assertEquals(TrayAgent.State.Stopped, state(quiet, true))
+        assertEquals(TrayAgent.State.Back, state(finished, true))
+        assertEquals(TrayAgent.State.Back, state(over, true))
+        assertEquals(State.Running, quiet.tool!!.agentState)
+        assertEquals(
+            listOf(false, false, false, true),
+            listOf(left, quiet, finished, agent("b")).map {
+                ConversationAgentsTray.hasReported(it.tool!!)
+            }
+        )
+    }
+
+    @Test
     fun `keeps the ones at work and the one open then fills with the ones back`() {
         val states = listOf("b", "b", "w", "b", "b", "w", "b")
         val agents = states.mapIndexed { i, s ->
@@ -131,6 +157,21 @@ class ConversationAgentsTrayTest {
         assertEquals(
             "Pass this message on to the \"Find callers\" agent with SendMessage, word for word:\n\nAlso tests",
             ConversationAgentsTray.forwarded("Find callers", "Also tests")
+        )
+    }
+
+    @Test
+    fun `asks once for a message passed on before`() {
+        val written = "Also tests\n\nand docs"
+        val before = ConversationAgentsTray.forwarded("Find \"all\" callers", written)
+        assertEquals(written, ConversationAgentsTray.typed(before))
+        assertEquals(
+            ConversationAgentsTray.forwarded("Find callers", written),
+            ConversationAgentsTray.forwarded("Find callers", before)
+        )
+        assertEquals(
+            "Pass this message on to the team",
+            ConversationAgentsTray.typed("Pass this message on to the team")
         )
     }
 
@@ -179,6 +220,25 @@ class ConversationAgentsTrayTest {
             "All agents are back",
             ConversationAgentsTray.mainStep(agents.drop(1), busy = false, activity = null)
         )
+        assertEquals(
+            "Waiting for your answer",
+            ConversationAgentsTray.mainStep(
+                agents,
+                busy = true,
+                activity = "Working",
+                asking = true
+            )
+        )
+    }
+
+    @Test
+    fun `a message for an agent that couldn't go comes back as it was written`() {
+        val text = "Also check the tests folder\n\nand the \"docs\" one"
+        assertEquals(
+            text,
+            ConversationAgentsTray.typed(ConversationAgentsTray.forwarded("Find callers", text))
+        )
+        assertEquals(text, ConversationAgentsTray.typed(text))
     }
 
     @Test

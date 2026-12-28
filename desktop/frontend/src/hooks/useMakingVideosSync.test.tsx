@@ -25,6 +25,7 @@ vi.mock("../toastProject", () => ({ toastProject: () => undefined }));
 import { useAnswerVideoStore } from "../store/answerVideo";
 import { useGalleryStore } from "../store/gallery";
 import { useMakingVideosStore } from "../store/makingVideos";
+import { useSettingsStore } from "../store/settings";
 import { useMakingVideosSync } from "./useMakingVideosSync";
 
 let root: Root;
@@ -47,6 +48,7 @@ beforeEach(() => {
   inUse.mockReturnValue(false);
   list.mockReset().mockResolvedValue([]);
   useGalleryStore.setState({ peers: [] });
+  useSettingsStore.setState({ agentTabView: "conversation" });
   useMakingVideosStore.setState({ byMachine: {}, videos: [], opened: new Set() });
   root = createRoot(document.createElement("div"));
   act(() => root.render(<Host />));
@@ -77,6 +79,14 @@ describe("videos being made, kept current", () => {
     act(() => useAnswerVideoStore.setState({ open: "v2" }));
     expect([...useMakingVideosStore.getState().opened]).toEqual(["v1", "v2"]);
     expect(JSON.parse(localStorage.getItem("lpm.videos.opened") ?? "[]")).toEqual(["v1", "v2"]);
+  });
+
+  it("leaves an answer's unopened while the tab on screen shows its terminal", async () => {
+    useSettingsStore.setState({ agentTabView: "terminal" });
+    inUse.mockReturnValue(true);
+    await says([video("v1", "making", { answer: true }), video("/m/a", "making")]);
+    await says([video("v1", "ready", { answer: true }), video("/m/a", "ready")]);
+    expect([...useMakingVideosStore.getState().opened]).toEqual(["/m/a"]);
   });
 
   it("asks a connected computer for its own too", async () => {

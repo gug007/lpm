@@ -86,6 +86,7 @@ import { joinAbs } from "../path";
 import { isAICLI, type ActionInfo } from "../types";
 import { agentTabCommand, type RemoteAgentLaunch } from "../remoteAgentTabs";
 import { useBrowserTabNames } from "../hooks/terminals/useBrowserTabNames";
+import { useChatRequest } from "../hooks/terminals/useChatRequest";
 import { useNewTabRequest } from "../hooks/terminals/useNewTabRequest";
 import { useServiceTabFallback } from "../hooks/terminals/useServiceTabFallback";
 import { NewTerminalButton } from "./terminal/NewTerminalButton";
@@ -239,7 +240,6 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   const [focusRequest, setFocusRequest] = useState<string | null>(null);
   const [copyRequest, setCopyRequest] = useState<string | null>(null);
   const [serviceFocusRequest, setServiceFocusRequest] = useState<{ paneId: string; name: string } | null>(null);
-  const [chatRequest, setChatRequest] = useState<{ session: AgentSessionSummary; query: string } | null>(null);
   // Per pane and per utility tab (⌘⇧M memory, ⌘⇧K toolkit, ⌘⇧J automations):
   // the header entry the toggle was opened from, so the closing press lands
   // back there.
@@ -878,11 +878,9 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     [liveAgentSessions, focusTerminalById, resumeFromHistory],
   );
 
-  useEffect(() => {
-    if (!chatRequest || !tree) return;
-    setChatRequest(null);
-    openChat(chatRequest.session, chatRequest.query);
-  }, [chatRequest, tree, openChat]);
+  // A connected computer's tabs come with its listing: with none here yet, one of
+  // them may still hold the chat.
+  const openChatAt = useChatRequest(restoring !== null || (!tree && isPeerName(projectName)), openChat);
 
   useEffect(() => {
     if (!focusRequest || !tree) return;
@@ -1101,6 +1099,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     ids: claudeTabIds,
     selected: activeTab && claudeTabIds.includes(activeTab.id) ? activeTab.id : null,
     working: claudeTabIds.filter((id) => paneStatus?.running.has(id)),
+    waiting: claudeTabIds.filter((id) => paneStatus?.waiting.has(id)),
   });
   useClaudeTabMoveRequests(projectName, switchClaudeAccount);
   const moveToAccount = useAskedAccountSwitch(projectName, switchClaudeAccount);
@@ -1321,7 +1320,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       openBrowserAt: openBrowserTab,
       openAppTab,
       showService: (name: string) => setServiceFocusRequest({ paneId: "", name }),
-      openChatAt: (session: AgentSessionSummary, query: string) => setChatRequest({ session, query }),
+      openChatAt,
     }),
     [
       createTerminal,
@@ -1360,6 +1359,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       openAutomationsTab,
       openBrowserTab,
       openAppTab,
+      openChatAt,
     ],
   );
 

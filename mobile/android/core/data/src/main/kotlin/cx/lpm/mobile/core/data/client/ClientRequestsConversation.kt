@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.client
 
 import cx.lpm.mobile.core.model.AnswerVideoDepth
+import cx.lpm.mobile.core.model.ConversationKept
 import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.protocol.Wire
 
@@ -15,6 +16,9 @@ fun LpmClient.watchConversation(id: String, project: String, agent: String? = nu
 
 fun LpmClient.unwatchConversation(id: String, agent: String? = null) =
     sendLive(Wire.conversationUnwatch(id, agent))
+
+fun LpmClient.keepConversation(id: String, kept: ConversationKept, agent: String? = null) =
+    sendLive(Wire.conversationKept(id, kept, agent))
 
 fun LpmClient.requestConversationPage(
     id: String,

@@ -10,6 +10,8 @@ use crate::agent_conversation::{list, str_of, Body, Item, ToolCall, ToolState};
 use crate::agent_conversation_background::AWAY;
 use crate::agent_conversation_tools::started;
 use crate::agent_conversation_workflow::Run;
+use crate::claude_dirs::modified;
+use crate::claude_runner::Runner;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs::{self, File};
@@ -18,19 +20,22 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-/// The most one look reads, so a long run is caught up over a few looks.
+/// The most one read takes. A look after the first is one read, so a long run is
+/// caught up over a few of them.
 const READ: usize = 1 << 20;
 /// A subagent whose transcript isn't there yet is looked for less often, and
 /// whether one is over is asked as often.
 pub(crate) const LOOK_AGAIN: Duration = Duration::from_secs(2);
 /// A subagent that wrote nothing for this long was left behind by a session
-/// that ended without hearing back from it.
+/// that ended without hearing back from it, when nothing says so sooner.
 const QUIET: Duration = Duration::from_secs(30 * 60);
 
 /// A file read as it grows, whole lines only.
 #[derive(Default)]
 pub(crate) struct Tail {
     offset: u64,
+    /// How long the file was when a read found no whole line past `offset`.
+    dry: u64,
     /// The read ended inside a line too long to keep: the rest of it goes.
     skipping: bool,
 }
@@ -51,9 +56,12 @@ impl Tail {
             self.skipping = false;
         }
         let Some(end) = bytes[start..].iter().rposition(|&b| b == b'\n') else {
+            let read = self.offset + bytes.len() as u64;
             if bytes.len() == READ {
-                self.offset += bytes.len() as u64;
+                self.offset = read;
                 self.skipping = true;
+            } else {
+                self.dry = read;
             }
             return Vec::new();
         };
@@ -65,78 +73,77 @@ impl Tail {
 
     /// The file grew past what was read.
     pub(crate) fn behind(&self, path: &Path) -> bool {
-        fs::metadata(path).is_ok_and(|meta| meta.len() != self.offset)
+        fs::metadata(path).is_ok_and(|meta| ![self.offset, self.dry].contains(&meta.len()))
     }
 }
 
 /// One subagent's transcript, read as it grows.
+#[derive(Default)]
 struct Follow {
     path: Option<PathBuf>,
     looked: Option<Instant>,
+    /// It was read to its end once, so its steps never climb from an old count.
+    caught_up: bool,
     tail: Tail,
     steps: u64,
     /// Its context as its newest turn left it.
     tokens: Option<u64>,
     /// The newest step that reads as a line, by its call's id.
     newest: Option<(String, ToolCall)>,
-    ended: bool,
+    finished: bool,
+    /// Left behind, going by when it last wrote.
+    quiet: bool,
+    wrote: Option<SystemTime>,
 }
 
 impl Follow {
-    fn new() -> Self {
-        Self {
-            path: None,
-            looked: None,
-            tail: Tail::default(),
-            steps: 0,
-            tokens: None,
-            newest: None,
-            ended: false,
-        }
-    }
-
     /// Looks again for a transcript that wasn't there, and asks whether the
     /// subagent is over, at most every `LOOK_AGAIN`. `sent` is when its call
     /// was made.
-    fn look(&mut self, transcript: &Path, call: &str, sent: Option<i64>) {
-        if self.ended || self.looked.is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
+    fn look(&mut self, transcript: &Path, call: &str, sent: Option<i64>, runner: &mut Runner) {
+        if self.finished || self.looked.is_some_and(|at| at.elapsed() < LOOK_AGAIN) {
             return;
         }
         self.looked = Some(Instant::now());
         if self.path.is_none() {
             self.path = find(transcript, call);
         }
-        self.ended = match &self.path {
-            Some(path) => {
-                finished(path) || quiet_since(fs::metadata(path).and_then(|m| m.modified()).ok())
-            }
-            None => sent.is_some_and(|at| {
-                quiet_since(UNIX_EPOCH.checked_add(Duration::from_millis(at.max(0) as u64)))
-            }),
-        };
+        self.wrote = self.path.as_deref().and_then(modified);
+        self.finished = self.path.as_deref().is_some_and(finished);
+        let since = self.wrote.or_else(|| sent.and_then(moment));
+        self.quiet = !self.finished && (quiet_since(since) || runner.left(transcript, since));
     }
 
     /// Whether a look now could find more: its transcript grew past what was
-    /// read, or it's time to look for it or ask whether it's over.
+    /// read, or it's time to look for it or ask whether it's over. One that was
+    /// left behind is back at work once it writes again.
     fn moved(&self) -> bool {
-        if self.ended {
+        if self.finished {
             return false;
         }
-        if self.looked.is_none_or(|at| at.elapsed() >= LOOK_AGAIN) {
+        let path = self.path.as_deref();
+        if path.is_some_and(|path| self.tail.behind(path)) {
             return true;
         }
-        self.path
-            .as_ref()
-            .is_some_and(|path| self.tail.behind(path))
+        if self.quiet {
+            return path.and_then(modified) != self.wrote;
+        }
+        self.looked.is_none_or(|at| at.elapsed() >= LOOK_AGAIN)
     }
 
     /// Reads what was written since the last look, whole lines only.
     fn catch_up(&mut self) {
-        let Some(path) = &self.path else {
+        let Some(path) = self.path.clone() else {
             return;
         };
-        for line in self.tail.read(path).split(|&b| b == b'\n') {
-            self.line(line);
+        let once = std::mem::replace(&mut self.caught_up, true);
+        loop {
+            for line in self.tail.read(&path).split(|&b| b == b'\n') {
+                self.line(line);
+            }
+            if once || !self.tail.behind(&path) {
+                return;
+            }
         }
     }
 
@@ -213,42 +220,52 @@ fn context(usage: &Value) -> Option<u64> {
 pub(crate) struct Subagents {
     follows: HashMap<String, Follow>,
     workflows: HashMap<String, Run>,
+    runner: Runner,
 }
 
 impl Subagents {
     /// Gives each subagent in `items` that's still out how many steps it has
     /// taken and the newest of them, and whether it's over though the session
-    /// hasn't heard yet, and lets go of the ones that are back.
+    /// hasn't heard yet.
     pub(crate) fn fill(&mut self, transcript: &Path, items: &mut [Item]) {
-        let out = out(items);
-        let kept = |id: &String| out.iter().any(|&at| items[at].id == *id);
-        self.follows.retain(|id, _| kept(id));
-        self.workflows.retain(|id, _| kept(id));
-        for at in out {
+        for at in out(items) {
             let Item { id, at, body } = &mut items[at];
             let Body::Tool(call) = body else {
                 continue;
             };
+            // One its turn still waits on is only in a long step: a turn that's
+            // over says by itself that its agent was cut off.
+            let waited_on = call.note != AWAY;
             let Some(run) = call.agent.as_mut() else {
                 continue;
             };
             if !run.workflow.is_empty() {
                 let workflow = self.workflows.entry(id.clone()).or_default();
-                workflow.look(transcript, &run.workflow, *at);
+                workflow.look(transcript, &run.workflow, *at, &mut self.runner);
                 run.ended = workflow.ended;
+                run.quiet = workflow.ended;
                 run.now = workflow.now();
                 continue;
             }
-            let follow = self.follows.entry(id.clone()).or_insert_with(Follow::new);
-            follow.look(transcript, id, *at);
+            let follow = self.follows.entry(id.clone()).or_default();
+            follow.look(transcript, id, *at, &mut self.runner);
             follow.catch_up();
-            run.ended = follow.ended;
+            run.quiet = follow.quiet && !waited_on;
+            run.ended = follow.finished || run.quiet;
             if follow.path.is_some() {
                 run.steps = (follow.steps > 0).then_some(follow.steps);
                 run.tokens = follow.tokens;
                 run.now = follow.now();
             }
         }
+    }
+
+    /// Lets go of every subagent but those of `items` that are still out.
+    pub(crate) fn keep(&mut self, items: &[Item]) {
+        let out = out(items);
+        let kept = |id: &String| out.iter().any(|&at| items[at].id == *id);
+        self.follows.retain(|id, _| kept(id));
+        self.workflows.retain(|id, _| kept(id));
     }
 
     /// Whether a subagent still at work may have got further since the last
@@ -279,6 +296,10 @@ fn finished(transcript: &Path) -> bool {
         .ok()
         .and_then(|bytes| serde_json::from_slice::<Value>(&bytes).ok())
         .is_some_and(|meta| meta["finished"].as_bool() == Some(true))
+}
+
+pub(crate) fn moment(at: i64) -> Option<SystemTime> {
+    UNIX_EPOCH.checked_add(Duration::from_millis(at.max(0) as u64))
 }
 
 pub(crate) fn quiet_since(at: Option<SystemTime>) -> bool {

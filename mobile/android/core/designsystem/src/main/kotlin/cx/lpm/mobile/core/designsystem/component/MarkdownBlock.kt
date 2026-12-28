@@ -58,7 +58,8 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
          * real breaks. A quote that opens with one of GitHub's alerts, `> [!WARNING]`,
          * is a callout; given [labels], so is a paragraph that opens with a kind's name
          * and a colon, as an agent writes one. A paragraph's line followed by a delimiter
-         * row opens a table, which runs while lines have cells.
+         * row opens a table, which runs while lines have cells. An indented line under a
+         * list item, or an indented paragraph a blank line below it, goes on with the item.
          */
         fun parse(source: String, labels: Boolean = false): List<MarkdownBlock> {
             val blocks = mutableListOf<MarkdownBlock>()
@@ -67,6 +68,11 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             var fenced: MutableList<String>? = null
             var fenceOpening = ""
             var fenceMarks = ""
+            var fenceIndent = ""
+            var itemColumn = 0
+            var afterBlank = false
+            // What joins the paragraph to the list item it goes on with.
+            var joint: String? = null
             var table: MarkdownTable? = null
             val tableLines = mutableListOf<String>()
 
@@ -75,15 +81,23 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             }
 
             fun flushParagraph() {
+                val goesOn = joint
+                joint = null
                 if (paragraph.isEmpty()) return
                 val text = paragraph.joinToString("\n")
+                paragraph.clear()
+                if (goesOn != null) {
+                    val item = blocks.removeAt(blocks.lastIndex)
+                    val whole = if (item.text.isEmpty()) text else item.text + goesOn + text
+                    blocks += item.copy(text = whole)
+                    return
+                }
                 val callout = if (labels) CalloutKind.labeled(text) else null
                 if (callout != null) {
                     emit(Kind.Callout(callout.first), callout.second)
                 } else {
                     emit(Kind.Paragraph, text)
                 }
-                paragraph.clear()
             }
 
             fun flushQuote() {
@@ -137,7 +151,7 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                         emit(code(fenceOpening), open.joinToString("\n"))
                         fenced = null
                     } else {
-                        open += line
+                        open += line.removePrefix(line.commonPrefixWith(fenceIndent))
                     }
 
                     marks != null -> {
@@ -145,9 +159,13 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                         fenced = mutableListOf()
                         fenceOpening = trimmed
                         fenceMarks = marks
+                        fenceIndent = indent(line)
                     }
 
-                    trimmed.isEmpty() -> flushParagraph()
+                    trimmed.isEmpty() -> {
+                        flushParagraph()
+                        afterBlank = true
+                    }
 
                     opened != null -> {
                         val header = paragraph.removeAt(paragraph.lastIndex)
@@ -172,10 +190,20 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
 
                             item != null -> {
                                 flushParagraph()
-                                emit(item.first, item.second)
+                                emit(item.kind, item.text)
+                                itemColumn = item.column
+                                afterBlank = false
                             }
 
-                            else -> paragraph += trimmed
+                            else -> {
+                                if (paragraph.isEmpty() &&
+                                    blocks.lastOrNull()?.kind is Kind.ListItem &&
+                                    indent(line).length >= (if (afterBlank) itemColumn else 1)
+                                ) {
+                                    joint = if (afterBlank) "\n\n" else "\n"
+                                }
+                                paragraph += trimmed
+                            }
                         }
                     }
                 }
@@ -217,8 +245,13 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
             return level to rest.trimSpaces()
         }
 
-        private fun listItem(line: String): Pair<Kind, String>? {
-            val indent = line.takeWhile { it == ' ' || it == '\t' }.length
+        private fun indent(line: String): String = line.takeWhile { it == ' ' || it == '\t' }
+
+        /** A list item's line, its words starting at [column]. */
+        private class Item(val kind: Kind, val column: Int, val text: String)
+
+        private fun listItem(line: String): Item? {
+            val indent = indent(line).length
             val body = line.substring(indent)
             val depth = minOf(MAX_DEPTH, indent / 2)
             val first = body.firstOrNull() ?: return null
@@ -227,16 +260,18 @@ data class MarkdownBlock(val id: Int, val kind: Kind, val text: String) {
                 val text = body.substring(1).trimSpaces()
                 for ((box, marker) in TASK_BOXES) {
                     if (text == box || text.startsWith("$box ")) {
-                        return Kind.ListItem(marker, depth) to text.drop(box.length).trimSpaces()
+                        val words = text.drop(box.length).trimSpaces()
+                        return Item(Kind.ListItem(marker, depth), indent + 2, words)
                     }
                 }
-                return Kind.ListItem("•", depth) to text
+                return Item(Kind.ListItem("•", depth), indent + 2, text)
             }
             val digits = body.takeWhile { it.isDigit() }
             if (digits.isEmpty()) return null
             val after = body.substring(digits.length)
             if (after.getOrNull(0) != '.' || after.getOrNull(1) != ' ') return null
-            return Kind.ListItem("$digits.", depth) to after.substring(1).trimSpaces()
+            val column = indent + digits.length + 2
+            return Item(Kind.ListItem("$digits.", depth), column, after.substring(1).trimSpaces())
         }
 
         private fun String.trimSpaces(): String = trim(' ', '\t')

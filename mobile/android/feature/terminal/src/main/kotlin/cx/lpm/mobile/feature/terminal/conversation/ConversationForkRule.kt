@@ -129,14 +129,12 @@ private val RULE_GAP = 10.dp
 
 /** A moment in a chat: its time today, else its day too (iOS `conversationWhen`). */
 @Composable
-internal fun chatMoment(at: Long): String {
+internal fun chatMoment(at: Long, today: LocalDate = rememberToday()): String {
     val clock = rememberClockTime(at).orEmpty()
     val locale = LocalConfiguration.current.locales[0]
     val yesterday = stringResource(R.string.conversation_yesterday)
-    return remember(at, clock, locale, yesterday) {
-        val zone = ZoneId.systemDefault()
-        val day = Instant.ofEpochMilli(at).atZone(zone).toLocalDate()
-        val today = LocalDate.now(zone)
+    return remember(at, clock, locale, yesterday, today) {
+        val day = Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()).toLocalDate()
         when (day) {
             today -> clock
 

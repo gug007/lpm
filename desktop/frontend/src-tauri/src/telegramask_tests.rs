@@ -166,27 +166,64 @@ fn own_words_are_asked_for_only_where_the_question_takes_them() {
 fn a_reply_answers_with_a_label_or_words_where_they_are_allowed() {
     let strict = ask(choice(&["Record", "Skip today"], false, false));
     assert_eq!(
-        reply(&strict, " record "),
+        reply(&strict, &[], " record "),
         Outcome::Submit(Map::from_iter([("q1".into(), json!(["Record"]))]))
     );
     assert!(matches!(
-        reply(&strict, "tomorrow please"),
+        reply(&strict, &[], "tomorrow please"),
         Outcome::Refuse(_)
     ));
     let open = ask(choice(&["Record", "Skip today"], false, true));
     assert_eq!(
-        reply(&open, "Record Opus vs Sonnet instead"),
+        reply(&open, &[], "Record Opus vs Sonnet instead"),
         Outcome::Submit(Map::from_iter([(
             "q1".into(),
             json!(["Record Opus vs Sonnet instead"])
         )]))
     );
     assert_eq!(
-        reply(&ask(confirm()), "yes"),
+        reply(&ask(confirm()), &[], "yes"),
         Outcome::Submit(Map::from_iter([("q1".into(), json!(true))]))
     );
-    assert_eq!(reply(&open, "/start"), Outcome::Ignore);
-    assert_eq!(reply(&open, "   "), Outcome::Ignore);
+    assert_eq!(reply(&open, &[], "/start"), Outcome::Ignore);
+    assert_eq!(reply(&open, &[], "   "), Outcome::Ignore);
+}
+
+// "lint" and "build" were ticked, then the reply took their place.
+#[test]
+fn own_words_join_the_options_ticked_so_far() {
+    let a = ask(choice(&["lint", "test", "build"], true, true));
+    let sent = |v: Value| Outcome::Submit(Map::from_iter([("q1".into(), v)]));
+    assert_eq!(
+        reply(&a, &[0, 2], "the release notes"),
+        sent(json!(["lint", "build", "the release notes"]))
+    );
+    assert_eq!(
+        reply(&a, &[0, 2], "Build"),
+        sent(json!(["lint", "build"])),
+        "ticked already"
+    );
+    assert_eq!(reply(&a, &[0], "test"), sent(json!(["lint", "test"])));
+    assert_eq!(reply(&a, &[], "test"), sent(json!(["test"])));
+    let one = ask(choice(&["Record", "Skip today"], false, true));
+    assert_eq!(reply(&one, &[], "Tomorrow"), sent(json!(["Tomorrow"])));
+}
+
+#[test]
+fn a_folder_is_an_answer_and_a_command_is_not() {
+    let folder = ask(Question {
+        id: "q1".into(),
+        kind: "text".into(),
+        text: "Where should the receipts go?".into(),
+        ..Question::default()
+    });
+    assert_eq!(
+        reply(&folder, &[], "/srv/www/receipts"),
+        Outcome::Submit(Map::from_iter([("q1".into(), json!("/srv/www/receipts"))]))
+    );
+    for command in ["/start", "/start@lpm_bot", "/help me"] {
+        assert_eq!(reply(&folder, &[], command), Outcome::Ignore, "{command}");
+    }
 }
 
 #[test]

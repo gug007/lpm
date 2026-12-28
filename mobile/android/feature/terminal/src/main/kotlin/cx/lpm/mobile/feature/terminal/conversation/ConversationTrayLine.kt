@@ -142,6 +142,11 @@ internal fun trayStep(agent: TrayAgent): Pair<String, Color> {
         }.orEmpty().ifEmpty { stringResource(R.string.conversation_agent_line_back) } to
             colors.secondaryLabel
 
+        TrayAgent.State.Stopped -> run?.steps?.let {
+            stringResource(R.string.conversation_agent_line_stopped_steps, agentSteps(it))
+        }.orEmpty().ifEmpty { stringResource(R.string.conversation_mark_stopped) } to
+            colors.secondaryLabel
+
         TrayAgent.State.Failed -> agent.tool.note.takeIf { it.isNotEmpty() }?.let {
             stringResource(R.string.conversation_agent_line_failed_note, it)
         }.orEmpty().ifEmpty { stringResource(R.string.conversation_agent_line_failed) } to
@@ -154,6 +159,7 @@ internal fun trayTone(state: TrayAgent.State): MarkTone = when (state) {
     TrayAgent.State.Working -> MarkTone.Running
     TrayAgent.State.Back -> MarkTone.Done
     TrayAgent.State.Failed -> MarkTone.Failed
+    TrayAgent.State.Stopped -> MarkTone.Stopped
 }
 
 /** How long an agent that's over took. */

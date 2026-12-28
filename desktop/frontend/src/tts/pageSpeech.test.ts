@@ -41,6 +41,12 @@ describe("pageSpeech", () => {
     expect(speech.text).toBe("Fixed App.tsx: see and/or 2024/01/02 under /docs/api.");
   });
 
+  it("reads a range written with a tilde as one, marked where it shows", () => {
+    const speech = page("<p>It takes 5~10 min.</p>");
+    expect(speech.text).toBe("It takes 5–10 min.");
+    expect(speech.words[2].range.toString()).toBe("5~10");
+  });
+
   it("pauses where a dash stood between words", () => {
     expect(page("<p>Done — all tests pass - mostly; ok — </p><p>— Next</p>").text).toBe("Done, all tests pass, mostly; ok,\nNext");
   });

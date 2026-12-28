@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.PlainIconButton
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.QueuedPrompt
 import cx.lpm.mobile.feature.terminal.R
 
@@ -116,7 +117,7 @@ private fun QueuedPromptRow(prompt: QueuedPrompt, actions: QueuedPromptActions) 
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
-            prompt.text,
+            ConversationAgentsTray.typed(prompt.text),
             style = LpmTheme.typography.subheadline,
             color = LpmTheme.colors.label,
             maxLines = 1,

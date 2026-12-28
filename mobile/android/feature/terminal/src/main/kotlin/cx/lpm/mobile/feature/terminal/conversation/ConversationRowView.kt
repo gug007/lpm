@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import cx.lpm.mobile.core.data.projects.SessionReadMark
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.model.ConversationItem.Kind
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.ConversationRow
@@ -76,21 +77,29 @@ internal fun ConversationRowView(
         is ConversationRow.Reply -> ReplyRow(row, live, actions, modifier, readMark)
 
         is ConversationRow.Entry -> when (val kind = row.item.kind) {
-            is Kind.Prompt -> ConversationPrompt(
-                text = kind.text,
-                modifier = modifier,
-                images = kind.images,
-                at = row.item.at,
-                origin = row.item.origin,
-                attached = PromptImages(row.item.id, actions),
-                links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
-                cut = actions.cut(row.item),
-                onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
-                onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
-                onFork = actions.onFork?.let { fork -> { fork(row.item.id) } },
-                onCollapse = LocalOpenedRows.current?.let { rows -> { rows.clear() } },
-                pin = remember(row.item) { PinnableMessage.of(row.item) }
-            )
+            is Kind.Prompt -> {
+                val toggle = rememberReaderToggle()
+                ConversationPrompt(
+                    text = kind.text,
+                    modifier = modifier,
+                    images = kind.images,
+                    at = row.item.at,
+                    origin = row.item.origin,
+                    attached = PromptImages(row.item.id, actions),
+                    links = remember(actions, row.item.id) { actions.promptLinks(row.item.id) },
+                    cut = actions.cut(row.item),
+                    onCompose = { actions.onEditPrompt(it, row.item.id, kind.images) },
+                    onRewind = actions.onRewind?.let { rewind -> { rewind(row.item) } },
+                    onFork = actions.onFork?.let { fork -> { fork(row.item.id) } },
+                    onCollapse = LocalOpenedRows.current?.let { rows ->
+                        {
+                            toggle(opens = false)
+                            rows.clear()
+                        }
+                    },
+                    pin = remember(row.item) { PinnableMessage.of(row.item) }
+                )
+            }
 
             is Kind.Text -> ConversationAnswer(
                 text = kind.text,

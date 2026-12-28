@@ -6,13 +6,14 @@
 //! card and the agents' list say how far it has got.
 use crate::agent_conversation::{str_of, AgentRun, ToolCall, What};
 use crate::agent_conversation_background::AWAY;
-use crate::agent_conversation_subagent::{quiet_since, Tail, LOOK_AGAIN};
+use crate::agent_conversation_subagent::{moment, quiet_since, Tail, LOOK_AGAIN};
 use crate::agent_conversation_tools::one_line;
+use crate::claude_runner::Runner;
 use serde_json::Value;
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::time::{Duration, Instant, UNIX_EPOCH};
+use std::time::{Instant, SystemTime};
 
 pub(crate) const KIND: &str = "workflow";
 
@@ -105,19 +106,24 @@ pub(crate) struct Run {
     /// Each agent as it started: its id and what the workflow called it.
     agents: Vec<(String, String)>,
     back: HashSet<String>,
-    /// Nothing in the run was written for a long while: the session that ran
-    /// it ended without hearing back.
+    /// The session that ran it ended without hearing back: it's gone, or
+    /// nothing in the run was written for a long while. It's back at work once
+    /// something is.
     pub(crate) ended: bool,
+    wrote: Option<SystemTime>,
 }
 
 impl Run {
     /// Reads what the journal says since the last look, and at most every
     /// `LOOK_AGAIN` whether the run went quiet. `sent` is when its call was
     /// made.
-    pub(crate) fn look(&mut self, transcript: &Path, run: &str, sent: Option<i64>) {
-        if self.ended {
-            return;
-        }
+    pub(crate) fn look(
+        &mut self,
+        transcript: &Path,
+        run: &str,
+        sent: Option<i64>,
+        runner: &mut Runner,
+    ) {
         let journal = self
             .journal
             .get_or_insert_with(|| {
@@ -132,7 +138,9 @@ impl Run {
             return;
         }
         self.looked = Some(Instant::now());
-        self.ended = self.quiet(&journal, sent);
+        self.wrote = self.written(&journal);
+        let since = self.wrote.or_else(|| sent.and_then(moment));
+        self.ended = quiet_since(since) || runner.left(transcript, since);
     }
 
     fn note(&mut self, line: &[u8]) {
@@ -155,33 +163,28 @@ impl Run {
         }
     }
 
-    /// Neither the journal nor an agent still at work has been written to for
-    /// a long while; with none of them there yet, the call was made long ago.
-    fn quiet(&self, journal: &Path, sent: Option<i64>) -> bool {
+    /// When the journal or an agent still at work was last written to.
+    fn written(&self, journal: &Path) -> Option<SystemTime> {
         let folder = journal.parent().unwrap_or(journal);
         let working = self
             .working()
             .map(|(id, _)| folder.join(format!("agent-{id}.jsonl")));
-        let newest = std::iter::once(journal.to_path_buf())
+        std::iter::once(journal.to_path_buf())
             .chain(working)
             .filter_map(|path| fs::metadata(path).and_then(|m| m.modified()).ok())
-            .max();
-        let since = newest.or_else(|| {
-            sent.and_then(|at| UNIX_EPOCH.checked_add(Duration::from_millis(at.max(0) as u64)))
-        });
-        quiet_since(since)
+            .max()
     }
 
     /// Whether a look now could find more.
     pub(crate) fn moved(&self) -> bool {
+        let journal = self.journal.as_deref();
+        if journal.is_some_and(|journal| self.tail.behind(journal)) {
+            return true;
+        }
         if self.ended {
-            return false;
+            return journal.and_then(|journal| self.written(journal)) != self.wrote;
         }
         self.looked.is_none_or(|at| at.elapsed() >= LOOK_AGAIN)
-            || self
-                .journal
-                .as_ref()
-                .is_some_and(|journal| self.tail.behind(journal))
     }
 
     fn working(&self) -> impl Iterator<Item = &(String, String)> {

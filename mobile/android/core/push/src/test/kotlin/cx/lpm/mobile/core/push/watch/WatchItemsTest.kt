@@ -79,6 +79,15 @@ class WatchItemsTest {
     }
 
     @Test
+    fun aPromptWithLinesMissingSaysSoUnderItsCommand() {
+        val details = listOf("Bash command", "npm test && \\", "… 3 more lines")
+        val part = prompt.copy(dialog = prompt.dialog?.copy(details = details))
+        val item = WatchItems.items(listOf(shown(part))).single()
+        assertEquals(details, item.details)
+        assertEquals(1, item.code)
+    }
+
+    @Test
     fun dontAskAgainIsARowOfItsOwnThatOutlivesARepost() {
         val always = prompt.copy(
             actions = prompt.actions + AgentAnswerAction.Always,

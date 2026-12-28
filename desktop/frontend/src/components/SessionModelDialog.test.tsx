@@ -81,8 +81,8 @@ beforeEach(async () => {
   });
   useProjectClaudeTabs.setState({
     byProject: {
-      storefront: { ids: ["t1", "t2"], selected: "t1", working: ["t1"] },
-      "storefront-a": { ids: ["t3"], selected: "t3", working: [] },
+      storefront: { ids: ["t1", "t2"], selected: "t1", working: ["t1"], waiting: [] },
+      "storefront-a": { ids: ["t3"], selected: "t3", working: [], waiting: [] },
     },
   });
   useSessionModelQuestion.setState({ asked: { projectNames: NAMES, sessions: ASKED } });
@@ -386,7 +386,7 @@ describe("SessionModelDialog", () => {
   it("drops a session that closes while it is open", () => {
     click(document.getElementById("session-effort-high")!);
     act(() =>
-      useProjectClaudeTabs.setState({ byProject: { storefront: { ids: ["t1", "t2"], selected: "t1", working: [] } } }),
+      useProjectClaudeTabs.setState({ byProject: { storefront: { ids: ["t1", "t2"], selected: "t1", working: [], waiting: [] } } }),
     );
     expect(rows()).toHaveLength(2);
     expect(document.body.textContent).toContain("2 of 2 sessions");

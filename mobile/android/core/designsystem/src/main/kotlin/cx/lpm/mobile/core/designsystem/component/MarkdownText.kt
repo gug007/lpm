@@ -387,7 +387,7 @@ fun markdownPlainText(text: String): String =
             is Kind.Callout -> kind.kind.label + ": " + markdownInlineText(block.text)
 
             is Kind.Table -> (listOf(kind.table.header) + kind.table.rows)
-                .joinToString("\n") { it.joinToString("\t") }
+                .joinToString("\n") { row -> row.joinToString("\t") { markdownInlineText(it) } }
 
             is Kind.Heading, Kind.Paragraph, Kind.Quote -> markdownInlineText(block.text)
         }

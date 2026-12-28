@@ -26,14 +26,14 @@ function foldWords(hidden: number, all: number, tail: boolean, cut: boolean): st
 // lines until asked for whole, which is kept as `id` when there is one; with
 // `tail`, a command's output, to its last, where it says how it went. With
 // `path`, the file a diff or a file's contents are of, their code is coloured.
-// `commentable`, for an edit already made, lets its lines take comments. A part
+// `edit`, the one already made that it shows, lets its lines take comments. A part
 // that's cut says how much is missing, and `rest` reads it.
 export function ConversationPart({
   id,
   part,
   file,
   path,
-  commentable = false,
+  edit,
   tail = false,
   foldLines = FOLD_LINES,
   rest,
@@ -42,7 +42,7 @@ export function ConversationPart({
   part: Part;
   file?: DiffFile;
   path?: string;
-  commentable?: boolean;
+  edit?: string;
   tail?: boolean;
   /** How many lines show before it folds. */
   foldLines?: number;
@@ -90,9 +90,9 @@ export function ConversationPart({
           {part.earlier && cut}
           <div className="relative">
             {part.style === "diff" ? (
-              <ConversationDiff text={text} path={path} commentable={commentable} />
+              <ConversationDiff text={text} path={path} edit={edit} />
             ) : rows ? (
-              <ConversationDiff rows={rows} path={path} whole commentable={commentable} />
+              <ConversationDiff rows={rows} path={path} whole edit={edit} />
             ) : (
               <pre className="m-0 select-text overflow-x-auto whitespace-pre-wrap break-words px-2.5 py-2 font-mono text-[12px] leading-[1.55] text-[var(--text-primary)]">
                 {text}

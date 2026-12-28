@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { closedSessions } from "../../closedSessions";
 import { useRecentSessions } from "../../hooks/useRecentSessions";
 import { relativeAgo } from "../../relativeTime";
 import { getProjectTerminals } from "../../terminals";
@@ -20,10 +21,10 @@ export function ConversationRecentChats({
   self: string;
   recent: RecentChats;
 }) {
-  const [saved] = useState(() => {
-    const state = getProjectTerminals(projectName);
-    return { history: state.history ?? [], hidden: new Set(state.hiddenSessions ?? []) };
-  });
+  const [saved] = useState(() => ({
+    history: closedSessions(projectName),
+    hidden: new Set(getProjectTerminals(projectName).hiddenSessions ?? []),
+  }));
   const rows = useRecentSessions(projectName, saved.history, saved.hidden, SHOWN + 1);
   const shown = (rows ?? []).filter((row) => row.storeBacked && row.sessionId !== self).slice(0, SHOWN);
   if (shown.length === 0) return null;

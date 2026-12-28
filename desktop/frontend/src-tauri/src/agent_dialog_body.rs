@@ -3,7 +3,7 @@
 // src/agentDialogBody.ts.
 use super::{
     form, is_blank, re,
-    wrap::{join_wrapped, row_width, wrapped, WRAP_MARGIN},
+    wrap::{join_wrapped, row_width, starts_line, wrapped, WRAP_MARGIN},
     ANY_RULE, GUTTER, MAX_DETAILS, SOLID_RULE, TIP, TRANSCRIPT_LINE,
 };
 use regex::Regex;
@@ -80,6 +80,9 @@ pub(super) fn read_body<S: AsRef<str>>(lines: &[S], first: usize, folded: bool) 
 /// it wrapped joined back. A card that shows the call itself in place of the
 /// details shows these with it. None without such a rule.
 pub(super) fn read_remarks<S: AsRef<str>>(lines: &[S], first: usize, cols: usize) -> Vec<String> {
+    if let Some((_, about)) = split_asked_in_title(&read_body(lines, first, false), cols) {
+        return about;
+    }
     let mut rows = Vec::new();
     let mut ruled = false;
     let start = row_over(lines, first, false).map_or(0, |over| over + 1);
@@ -145,23 +148,57 @@ pub(super) fn join_rows(rows: &[String], cols: usize) -> Vec<String> {
 fn join_lines(rows: &[String], cols: usize) -> String {
     let mut lines: Vec<String> = Vec::new();
     let mut above: Option<&str> = None;
+    let mut listed = false;
     for row in rows {
         let text = GUTTER.replace(row, "");
         let said = text.trim();
+        let starts = starts_line(above.unwrap_or_default(), row, cols, listed);
         if said.is_empty() {
             above = None;
+            listed = false;
             continue;
         }
+        let carries_on = |above| !starts && !LISTED.is_match(said) && wrapped(above, row, cols);
         match (above, lines.last_mut()) {
-            (Some(above), Some(last)) if !LISTED.is_match(said) && wrapped(above, row, cols) => {
+            (Some(above), Some(last)) if carries_on(above) => {
                 join_wrapped(last, above, row, cols);
             }
-            _ if GUTTER.is_match(row) => lines.push(text.trim_end().to_string()),
-            _ => lines.push(said.to_string()),
+            _ => {
+                let line = if GUTTER.is_match(row) {
+                    text.trim_end()
+                } else {
+                    said
+                };
+                lines.push(line.to_string());
+                listed = starts;
+            }
         }
         above = Some(row);
     }
     lines.join("\n").trim().to_string()
+}
+
+fn without_hints(row: &str) -> String {
+    let row = REPORT_HINT.replace(row, "");
+    COUNT_HINT.replace(&row, "").into_owned()
+}
+
+/// The question, and what it is about, of a dialog that asks in its title over what it
+/// asks about, beside a gutter: someone else's artifact, a worktree to remove.
+fn split_asked_in_title(body: &[String], cols: usize) -> Option<(String, Vec<String>)> {
+    let last = body.iter().rfind(|row| !row.is_empty())?;
+    let first = body.iter().position(|row| !row.is_empty())?;
+    let titled = |row: &&String| !row.is_empty() && !GUTTER.is_match(row);
+    let end = first + body[first..].iter().take_while(titled).count();
+    let title: Vec<String> = body[first..end]
+        .iter()
+        .map(|row| without_hints(row))
+        .collect();
+    if !title.last()?.ends_with('?') || !GUTTER.is_match(last) {
+        return None;
+    }
+    let question = join_rows(&title, cols).join(" ");
+    Some((question, join_rows(&body[end..], cols)))
 }
 
 /// Where the question sits in the body. Claude asks last, under the lines about
@@ -236,6 +273,10 @@ pub(super) fn place_in_line(body: &[String]) -> Option<String> {
 
 /// The question, then what it is about: the first `MAX_DETAILS` lines, and the rest.
 pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, Vec<String>) {
+    if let Some((question, mut details)) = split_asked_in_title(body, cols) {
+        let more = details.split_off(details.len().min(MAX_DETAILS));
+        return (question, details, more);
+    }
     let span = question_rows(body, cols);
     let in_question = |i: usize| span.is_some_and(|(start, end)| i >= start && i <= end);
     let question = span
@@ -248,8 +289,7 @@ pub(super) fn split_body(body: &[String], cols: usize) -> (String, Vec<String>, 
             if in_question(i) {
                 return String::new();
             }
-            let row = REPORT_HINT.replace(row, "");
-            let row = COUNT_HINT.replace(&row, "");
+            let row = without_hints(row);
             GUTTER.replace(&row, "").trim_end().to_string()
         })
         .collect();

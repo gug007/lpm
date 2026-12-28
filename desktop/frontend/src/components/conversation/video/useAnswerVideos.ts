@@ -2,10 +2,12 @@ import { useCallback, useEffect, useMemo, useRef } from "react";
 import { AnswerVideoRemake, AnswerVideoRemove, AnswerVideoStart } from "../../../../bridge/commands";
 import type { AgentSessionRef } from "../../../agentSession";
 import type { AnswerVideo, AnswerVideoDepth } from "../../../conversation/answerVideo";
+import { NOT_THERE } from "../../../conversation/loadBack";
 import type { ConversationFeed } from "../../../conversation/useConversationFeed";
 import { toast } from "../../../notifications/toast";
 import { peerSlugOf } from "../../../peer/markers";
-import { foundAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
+import { closeAnswerVideo, foundAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
+import { openGalleryView } from "../../../store/gallery";
 import { ensureVideoReady, HERE } from "../../../store/videoSetup";
 import type { VideoQuality } from "../../../videoQuality";
 import type { AnswerVideoActions } from "../conversationScope";
@@ -20,13 +22,15 @@ export interface AnswerVideos {
 }
 
 // The videos made of a chat's answers: starting one, with the computer running the
-// chat, which makes them, set up for it first, and taking one away.
+// chat, which makes them, set up for it first, and taking one away. One asked for
+// from outside the chat is shown once its answer is loaded, however far back it is.
 export function useAnswerVideos(
   feed: ConversationFeed,
   projectName: string,
   { provider, sessionId }: AgentSessionRef,
   active: boolean,
   showItem: (id: string) => void,
+  resolve: (path: string) => string,
 ): AnswerVideos {
   const { videos, videosOff: off } = feed.list;
   const { setVideos } = feed;
@@ -72,12 +76,33 @@ export function useAnswerVideos(
   const actions = useMemo(() => (offered ? { start, remake, remove } : undefined), [offered, start, remake, remove]);
 
   const wanted = useAnswerVideoStore((s) => (active ? s.find : null));
+  const sought = wanted ? videos?.find((v) => v.id === wanted || v.unfinished?.id === wanted) : undefined;
+  const { items } = feed.list;
+  const { loadingEarlier } = feed;
+  const latest = useRef({ feed, resolve });
+  latest.current = { feed, resolve };
   useEffect(() => {
-    const video = wanted && videos?.find((v) => v.id === wanted);
-    if (!video) return;
-    foundAnswerVideo();
-    showItem(video.item);
-  }, [wanted, videos, showItem]);
+    if (!sought) return;
+    if (items.some((item) => item.id === sought.item)) {
+      foundAnswerVideo();
+      showItem(sought.item);
+      return;
+    }
+    if (loadingEarlier) return;
+    void latest.current.feed.loadBack(sought.item).then((loaded) => {
+      const { find, open } = useAnswerVideoStore.getState();
+      if (loaded === "there" || find !== wanted) return;
+      foundAnswerVideo();
+      if (loaded === "failed") return;
+      if (!sought.media) {
+        toast.error(NOT_THERE);
+        return;
+      }
+      if (open !== sought.id) return;
+      closeAnswerVideo(sought.id);
+      openGalleryView(latest.current.resolve(sought.media.path));
+    });
+  }, [wanted, sought, items, loadingEarlier, showItem]);
 
   return { byItem, off, actions };
 }

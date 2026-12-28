@@ -242,6 +242,12 @@ enum Wire {
         json(["t": "presence", "active": active, "hold": true])
     }
     static func input(id: String, data: String) -> String { json(["t": "in", "id": id, "d": data]) }
+    /// The Enter that sends a message typed for an agent. This phone's screen can lag, so
+    /// the Mac leaves out one that would answer a question, or that comes `again` for
+    /// nothing. An older Mac just presses it.
+    static func enter(id: String, again: Bool) -> String {
+        json(["t": "in", "id": id, "d": "\r", "again": again])
+    }
     static func resize(id: String, cols: Int, rows: Int) -> String {
         json(["t": "resize", "id": id, "cols": cols, "rows": rows])
     }
@@ -648,15 +654,17 @@ enum Wire {
     /// "rewindAgent".
     static func rewindAgent(project: String, terminalId: String, item: String, prompt: String, skip: Int,
                             code: Bool, stop: Bool = false, checkpoint: String? = nil, paths: [String] = [],
-                            reqId: String) -> String {
+                            whole: Bool = false, reqId: String) -> String {
         var o: [String: Any] = ["t": "rewindAgent", "project": project, "terminalId": terminalId, "item": item,
                                 "prompt": prompt, "skip": skip, "restore": code ? "both" : "conversation",
                                 "reqId": reqId]
         if stop { o["stop"] = true }
-        // lpm puts every file back from the turn's checkpoint, Claude only the conversation.
+        // lpm puts the files back from the turn's checkpoint, every one with `whole`, else
+        // what the chat changed since; Claude only the conversation.
         if code, let checkpoint {
             o["checkpoint"] = checkpoint
             o["paths"] = paths
+            o["whole"] = whole
         }
         return json(o)
     }
@@ -688,10 +696,13 @@ enum Wire {
         json(["t": "undoTurns", "terminalId": terminalId, "reqId": reqId])
     }
 
-    /// What undoing the turn from `checkpoint` would do; `paths`, whether lpm keeps those files.
-    static func undoTurnPlan(checkpoint: String, paths: [String]? = nil, reqId: String) -> String {
+    /// What undoing the turn from `checkpoint` would do or, with `since`, rewinding its chat
+    /// to before it; `paths`, whether lpm keeps those files.
+    static func undoTurnPlan(checkpoint: String, paths: [String] = [], since: Bool = false,
+                             reqId: String) -> String {
         var o: [String: Any] = ["t": "undoTurnPlan", "checkpoint": checkpoint, "reqId": reqId]
-        if let paths { o["paths"] = paths }
+        if !paths.isEmpty { o["paths"] = paths }
+        if since { o["since"] = true }
         return json(o)
     }
 
@@ -729,10 +740,8 @@ enum Wire {
                                     "terminalId": answer.terminalId, "key": answer.key,
                                     "ts": answer.ts, "action": answer.action.rawValue, "reqId": reqId]
         if let text = answer.text { frame["text"] = text }
-        if let dialog = answer.dialog, let option = answer.option {
-            frame["dialog"] = dialog
-            frame["option"] = option
-        }
+        if let dialog = answer.dialog { frame["dialog"] = dialog }
+        if let option = answer.option { frame["option"] = option }
         return json(frame)
     }
     /// Live updates on or off for this phone, naming the Live Activity's own push
@@ -1415,7 +1424,7 @@ enum Wire {
         case answerAgent(reqId: String, error: String?)
         // How a rewind to before a prompt went; `error` is a sentence to show. `undo`
         // brings back the files lpm put back, when it did.
-        case rewindAgent(reqId: String, error: String?, undo: String?)
+        case rewindAgent(reqId: String, RewindReply)
         // What a start would miss, nil when there's no telling; and after a fix.
         case startCheck(project: String, profile: String, service: String, items: [StartItem]?)
         case startFix(project: String, profile: String, items: [StartItem]?, open: String?, error: String?)
@@ -2123,8 +2132,9 @@ enum Wire {
             case "rewindAgent":
                 let ok = obj["ok"] as? Bool ?? false
                 return .rewindAgent(reqId: Wire.reqIdString(obj["reqId"]),
-                                    error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."),
-                                    undo: ok ? obj["undo"] as? String : nil)
+                                    RewindReply(error: ok ? nil : (obj["error"] as? String ?? "Claude couldn't rewind."),
+                                                undo: ok ? obj["undo"] as? String : nil,
+                                                filesError: ok ? obj["filesError"] as? String : nil))
             case "startCheck":
                 return .startCheck(project: obj["project"] as? String ?? "", profile: obj["profile"] as? String ?? "",
                                    service: obj["service"] as? String ?? "",

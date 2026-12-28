@@ -36,10 +36,12 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.agentState
 import cx.lpm.mobile.core.ui.tickingNow
 import cx.lpm.mobile.feature.terminal.R
 
@@ -64,7 +66,7 @@ internal fun ConversationAgentCard(
     var unfolded by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     val title = tool.subject.ifEmpty { tool.verb }
-    val tone = MarkTone.of(tool.state, running = ConversationAgentsTray.working(tool, live))
+    val tone = MarkTone.of(tool.agentState, running = ConversationAgentsTray.working(tool, live))
     val fold = if (listed) {
         CardFold(
             open = unfolded,
@@ -105,10 +107,10 @@ internal fun ConversationAgentCard(
         ConversationStepMenu(
             expanded = menuOpen,
             onDismiss = { menuOpen = false },
+            item = item,
             tool = tool,
             spoken = listOf(title, tool.note).filter { it.isNotEmpty() }.joinToString(", "),
-            detail = actions.detail(item),
-            onOpenPath = actions.onOpenPath
+            actions = actions
         )
     }
 }
@@ -125,6 +127,7 @@ private fun Details(
     val tool = row.tool
     val colors = LpmTheme.colors
     var expanded by rememberSaveable { mutableStateOf(false) }
+    val toggle = rememberReaderToggle()
     val report = remember(row.run.report) { markdownPlainText(row.run.report).trim() }
     if (expanded) LaunchedEffect(item.id, tool.state) { actions.onLoadDetail(item) }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -164,7 +167,8 @@ private fun Details(
         ) {
             LinkButton(
                 text = stringResource(link(expanded, report = report.isNotEmpty())),
-                onClick = { expanded = !expanded },
+                onClick = { toggle.flip(expanded) { expanded = it } },
+                modifier = toggle.place,
                 color = colors.blue,
                 textStyle = LpmTheme.typography.caption1
             )

@@ -17,6 +17,8 @@ extension DemoServer {
             let id = o["id"] as? String ?? "", item = o["item"] as? String ?? ""
             self.world.answerVideosMade += 1
             let video = "demo-video-\(self.world.answerVideosMade)"
+            self.world.answerVideosBefore[video] = self.world.answerVideos[id]?
+                .first { $0["item"] as? String == item && $0["stage"] as? String == "ready" }
             self.world.answerVideos[id, default: []].removeAll { $0["item"] as? String == item }
             self.world.answerVideos[id, default: []].append([
                 "id": video, "item": item, "depth": o["depth"] as? String ?? "idea",
@@ -32,6 +34,7 @@ extension DemoServer {
             self.world.answerVideosMade += 1
             let video = "demo-video-\(self.world.answerVideosMade)"
             if let at = self.world.answerVideos[id]?.firstIndex(where: { $0["id"] as? String == o["video"] as? String }) {
+                self.world.answerVideosBefore[video] = self.world.answerVideos[id]?[at]
                 self.world.answerVideos[id]?[at].merge([
                     "id": video, "quality": o["quality"] as? String ?? "normal", "stage": "making",
                     "step": Self.answerVideoSteps - 1, "startedAt": Int(Date().timeIntervalSince1970 * 1000),
@@ -44,8 +47,12 @@ extension DemoServer {
         }
         register("answerVideoRemove") { [weak self] o in
             guard let self else { return }
-            self.world.answerVideos[o["id"] as? String ?? "", default: []]
-                .removeAll { $0["id"] as? String == o["video"] as? String }
+            let id = o["id"] as? String ?? "", video = o["video"] as? String ?? ""
+            if let at = self.world.answerVideos[id]?.firstIndex(where: { $0["id"] as? String == video }),
+               let gone = self.world.answerVideos[id]?.remove(at: at),
+               gone["stage"] as? String == "making", let before = self.world.answerVideosBefore[video] {
+                self.world.answerVideos[id]?.insert(before, at: at)
+            }
             self.answerVideos("answerVideoRemove", o)
         }
     }

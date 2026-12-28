@@ -1,6 +1,6 @@
 import { memo } from "react";
 import { useCompactChat } from "../../conversation/chatDensity";
-import { dayLabel, gapLabel, sameRow, type ConversationRow } from "../../conversation/rows";
+import { gapLabel, sameRow, type ConversationRow } from "../../conversation/rows";
 import { spaceAbove } from "../../conversation/stepLines";
 import { ConversationAgent } from "./ConversationAgent";
 import { ConversationAgents } from "./ConversationAgents";
@@ -21,7 +21,7 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
   const compact = useCompactChat();
   switch (row.kind) {
     case "day":
-      return <ConversationRule label={dayLabel(row.day)} />;
+      return <ConversationRule label={row.label} />;
     case "gap":
       return <ConversationRule label={gapLabel(row.hours)} faint />;
     case "fork":

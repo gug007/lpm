@@ -1,3 +1,4 @@
+import { PANEL_EDGE } from "../agentDialogBody";
 import { readAgentDialog } from "../agentDialogScreen";
 import { providerMeta } from "../agentStatus";
 import { toast } from "../notifications/toast";
@@ -10,8 +11,6 @@ import { panelAgent, type PanelAgent } from "./useCommandPanel";
 
 const ESC = "\x1b";
 const LEAVES = /\besc (?:to )?(close|cancel|exit|(?:go )?back)\b/i;
-// The top of a panel, whose hint is out of sight in one taller than the screen.
-const EDGE = /^\s*▔{20,}\s*$/;
 const HINT_ROWS = 2;
 const TOAST_MS = 10_000;
 
@@ -21,7 +20,7 @@ export function panelEsc(rows: string[], agent: PanelAgent): string | null {
   if (agent === "codex" ? codexInput(rows) !== null : showsInput(rows)) return null;
   const hint = rows.filter((row) => row.trim()).slice(-HINT_ROWS);
   const leaves = LEAVES.exec(hint.join(" "))?.[1].toLowerCase();
-  return leaves ?? (rows.some((row) => EDGE.test(row)) ? "close" : null);
+  return leaves ?? (rows.some((row) => PANEL_EDGE.test(row)) ? "close" : null);
 }
 
 /** What Esc does to the panel open in the agent's terminal, which would take a

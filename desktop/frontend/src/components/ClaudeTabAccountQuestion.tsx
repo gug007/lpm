@@ -23,6 +23,9 @@ export function ClaudeTabAccountQuestion() {
   const interrupts = useProjectClaudeTabs((s) =>
     question?.asked.some((p) => s.byProject[p.projectName]?.working.some((id) => ticked.includes(id))),
   );
+  const asks = useProjectClaudeTabs((s) =>
+    question?.asked.some((p) => s.byProject[p.projectName]?.waiting.some((id) => ticked.includes(id))),
+  );
 
   useEffect(() => {
     const selected = question?.asked.flatMap((p) =>
@@ -80,6 +83,11 @@ export function ClaudeTabAccountQuestion() {
           {interrupts && (
             <p className="mt-2 text-xs text-[var(--text-muted)]">
               A tab where Claude is working has its turn interrupted, then picks up on {to}.
+            </p>
+          )}
+          {asks && (
+            <p className="mt-2 text-xs text-[var(--text-muted)]">
+              A tab waiting for your answer has its question closed, then picks up on {to}, where Claude can ask again.
             </p>
           )}
         </>

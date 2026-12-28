@@ -87,6 +87,16 @@ class ComposerLpmCommandsTest {
         return Setup(socket, vm)
     }
 
+    private fun TestScope.working(socket: FakeSocket) {
+        val now = System.currentTimeMillis()
+        socket.receive("""{"t":"projects","projects":[{"name":"storefront","running":true}]}""")
+        socket.receive(
+            """{"t":"status","project":"storefront","status":[{"key":"claude_code_t1",""" +
+                """"value":"Running","timestamp":$now,"paneID":"t1","turnStart":$now}]}"""
+        )
+        testScheduler.runCurrent()
+    }
+
     private fun TestScope.type(vm: ComposerViewModel, text: String) {
         vm.input.setTextAndPlaceCursorAtEnd(text)
         Snapshot.sendApplyNotifications()
@@ -214,6 +224,59 @@ class ComposerLpmCommandsTest {
             s.vm.uiState.value.commandNotice
         )
         assertEquals("/explain this", s.vm.input.text.toString())
+    }
+
+    @Test
+    fun `what's typed while the prompt is worked out stays`() = runTest {
+        val s = setup()
+        type(s.vm, "/fix-ticket LPM-12")
+        s.vm.send()
+        testScheduler.runCurrent()
+        type(s.vm, "/fix-ticket LPM-12 then run the tests")
+        expanded(s, "Fix LPM-12 on main")
+        assertEquals(listOf("Fix LPM-12 on main"), submitted)
+        assertEquals("then run the tests", s.vm.input.text.toString())
+    }
+
+    @Test
+    fun `what's typed stays after a prompt with a value still missing`() = runTest {
+        val s = setup()
+        type(s.vm, "/fix-ticket")
+        s.vm.send()
+        testScheduler.runCurrent()
+        type(s.vm, "/fix-ticket and run the tests")
+        expanded(s, "Fix {{ticket}} on main", missing = "\"ticket\"")
+        assertTrue(submitted.isEmpty())
+        assertEquals("Fix {{ticket}} on main and run the tests", s.vm.input.text.toString())
+    }
+
+    @Test
+    fun `a skill worked out goes from its own prompt tab`() = runTest {
+        val s = setup()
+        type(s.vm, "/fix-ticket LPM-12")
+        s.vm.send()
+        testScheduler.runCurrent()
+        s.vm.newTab()
+        testScheduler.runCurrent()
+        type(s.vm, "Another prompt")
+        expanded(s, "Fix LPM-12 on main")
+        assertEquals(listOf("Fix LPM-12 on main"), submitted)
+        assertEquals("Another prompt", s.vm.input.text.toString())
+        assertEquals(1, s.vm.uiState.value.composer.tabs.size)
+    }
+
+    @Test
+    fun `Send when done holds the skill's prompt, not its name`() = runTest {
+        val s = setup(features = listOf("lpmCommands", "queuedPrompts"))
+        working(s.socket)
+        type(s.vm, "/fix-ticket LPM-12")
+        assertTrue(s.vm.sendWhenDone())
+        testScheduler.runCurrent()
+        assertTrue(s.socket.sentOf("queuePrompt").isEmpty())
+        expanded(s, "Fix LPM-12 on main")
+        assertEquals("Fix LPM-12 on main", s.socket.sentOf("queuePrompt").single().string("text"))
+        assertTrue(submitted.isEmpty())
+        assertEquals("", s.vm.input.text.toString())
     }
 
     @Test

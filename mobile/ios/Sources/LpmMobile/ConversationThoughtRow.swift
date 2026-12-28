@@ -5,6 +5,7 @@ import SwiftUI
 /// kept them. The desktop's ConversationThought.
 struct ConversationThoughtRow: View {
     @Environment(\.detailedChat) private var detailed
+    @Environment(\.readerToggles) private var readerToggles
     let tool: ConversationTool
     var nested = false
     /// What the reader made of it; nil leaves it as the view of the chat draws it.
@@ -16,7 +17,10 @@ struct ConversationThoughtRow: View {
             if tool.thinking.isEmpty {
                 line
             } else {
-                Button { picked = !expanded } label: {
+                Button {
+                    readerToggles(opens: !expanded)
+                    picked = !expanded
+                } label: {
                     HStack(alignment: .firstTextBaseline, spacing: 7) {
                         line
                         Spacer(minLength: 4)

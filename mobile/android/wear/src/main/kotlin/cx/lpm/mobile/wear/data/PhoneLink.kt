@@ -63,16 +63,14 @@ class PhoneLink @Inject constructor(
 
     /**
      * Press `button` on `item`. A press that didn't go through leaves the item to press
-     * again only while the phone still lists it with that button.
+     * again only while the phone still lists it with that button and question.
      */
     suspend fun answer(item: WatchItem, button: WatchButton, text: String?): AnswerOutcome {
         if (!item.demo) wrist.confirm()?.let { return AnswerOutcome.Retry(it) }
-        val reply = phone.send(WatchRequest.Answer(item.id, button.id, text))
+        val reply = phone.send(WatchRequest.Answer(item.id, button.id, text, item.asked))
         keep(reply)
         val error = reply.error ?: return AnswerOutcome.Sent
-        val offered = store.glance.value?.items.orEmpty().any { listed ->
-            listed.id == item.id && listed.buttons.any { it.id == button.id }
-        }
+        val offered = store.glance.value?.offers(item, button) == true
         return if (offered) AnswerOutcome.Retry(error) else AnswerOutcome.NotSent(error)
     }
 

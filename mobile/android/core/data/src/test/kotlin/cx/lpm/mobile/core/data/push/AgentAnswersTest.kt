@@ -1,8 +1,10 @@
 package cx.lpm.mobile.core.data.push
 
+import cx.lpm.mobile.core.data.client.pickAgentDialog
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.long
 import cx.lpm.mobile.core.model.string
@@ -185,6 +187,36 @@ class AgentAnswersTest {
         errand.receive("""{"t":"answerAgent","ok":true,"reqId":"$reqId"}""")
         settle()
         assertEquals(AnswerOutcome.Sent, outcome.await())
+    }
+
+    // Allow on the notification, then No in the app: a connection of its own could take the
+    // Allow there first.
+    @Test
+    fun anAnswerGivenInTheAppMeanwhileEndsTheNotificationsOne() = runTest {
+        val h = SessionHarness(this)
+        val live = h.connectReady(features = listOf("answerAgent"))
+        h.prober.reachable += "192.168.1.20"
+        val outcome = async { h.answers.send(answer()) }
+        settle(4_000)
+        val read =
+            AgentDialogRead(
+                "api",
+                "t-1",
+                key = "claude_code_t-1",
+                ts = 1_792_089_000_123,
+                dialog = null
+            )
+        h.session.client!!.pickAgentDialog(read, "3", "in-app")
+        settle(6_001)
+
+        assertEquals(AnswerOutcome.Sent, outcome.await())
+        assertEquals(1, h.transport.sockets.size)
+        assertEquals(
+            listOf("allow", "pick"),
+            live.sentOf("answerAgent").map {
+                it.string("action")
+            }
+        )
     }
 
     @Test

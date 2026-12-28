@@ -6,6 +6,7 @@ import SwiftUI
 struct ConversationTeammateCard: View {
     let message: ConversationTeammateMessage
     let time: String?
+    @Environment(\.readerToggles) private var readerToggles
     @State private var expanded = false
 
     /// Past about three lines of the desktop's column, it folds to them.
@@ -56,7 +57,9 @@ struct ConversationTeammateCard: View {
                     MarkdownText(message.text)
                 }
                 if long {
-                    Button { expanded.toggle() } label: {
+                    Button {
+                        readerToggles.flip($expanded)
+                    } label: {
                         Text(expanded ? "Show Less" : "Show All")
                             .font(.caption)
                             .foregroundStyle(.blue)

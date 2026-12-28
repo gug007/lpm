@@ -42,7 +42,7 @@ export function sameRow(a: ConversationRow, b: ConversationRow): boolean {
       );
     }
     case "day":
-      return a.day === (b as typeof a).day;
+      return a.label === (b as typeof a).label;
     case "gap":
       return a.hours === (b as typeof a).hours;
     case "fork": {

@@ -60,6 +60,19 @@ final class AgentWidgetAskTests: XCTestCase {
         XCTAssertTrue(ask.written)
     }
 
+    func testLinesTheDialogLeavesOutAreSaidBesideItsAnswers() throws {
+        var raw: [String: Any] = ["id": "d4", "question": "Do you want to proceed?",
+                                  "details": ["Bash command", "npm run build && \\"],
+                                  "options": [["key": "1", "label": "Yes"], ["key": "2", "label": "No"]]]
+        XCTAssertEqual(try XCTUnwrap(AgentWidgetAsk(read: read(raw))).details, "Bash command\nnpm run build && \\")
+        raw["more"] = ["npm publish"]
+        XCTAssertEqual(try XCTUnwrap(AgentWidgetAsk(read: read(raw))).details,
+                       "Bash command\nnpm run build && \\\n… 1 more line")
+        raw["folded"] = 11
+        let ask = try XCTUnwrap(AgentWidgetAsk(read: read(raw)))
+        XCTAssertEqual(AgentAskDetails(ask.details.components(separatedBy: "\n")).kept, ["… 12 more lines"])
+    }
+
     func testAFormOrAPickManyQuestionNeedsTheChat() {
         let options = [["key": "1", "label": "A"], ["key": "2", "label": "B"]]
         XCTAssertNil(AgentWidgetAsk(read: read(["id": "f", "options": options,

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.ui.Modifier
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.data.conversation.ConversationImage
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
@@ -18,6 +19,7 @@ import cx.lpm.mobile.core.model.ConversationLimitMove
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.LimitStop
 import cx.lpm.mobile.core.model.McpFormAction
+import cx.lpm.mobile.core.model.MediaFile
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TurnUndo
@@ -37,6 +39,8 @@ internal class ConversationActions(
         item: ConversationItem,
         show: Boolean
     ) -> List<ConversationPart>? = { _, _ -> null },
+    /** A step's command couldn't be read to copy. */
+    val onCommandUnread: () -> Unit = {},
     val onOpenPath: (String) -> Unit = {},
     /** Opens the project's review at a file, by its path in the project; null for every change. */
     val onReview: (String?) -> Unit = {},
@@ -84,7 +88,11 @@ internal class ConversationActions(
     val onAskAside: ((at: String, words: String) -> Unit)? = null,
     /** Opens a new terminal with a shell block's commands typed; null where the Mac can't. */
     val onRunCommand: ((String) -> Unit)? = null,
-    val onPick: (AgentDialogOption) -> Unit = {},
+    /**
+     * Answers with an option; `adding`, a pick-many question's own choice, written and not
+     * added yet, goes with its Submit.
+     */
+    val onPick: (AgentDialogOption, adding: AskWords?) -> Unit = { _, _ -> },
     /**
      * Moves a dialog's text box to the tab's message box, to write its answer there; null,
      * or false when no box is there to take it, keeps the field in the card.
@@ -107,9 +115,9 @@ internal class ConversationActions(
     /** A prompt's image [index], as fetched so far. */
     val image: (item: String, index: Int) -> ConversationImage? = { _, _ -> null },
     val onLoadImage: (item: String, index: Int) -> Unit = { _, _ -> },
-    /** A picture an answer names, or a video's still, by its path on the Mac, as fetched so far. */
-    val picture: (path: String) -> ConversationMediaPicture? = { null },
-    val onLoadPicture: (path: String) -> Unit = {},
+    /** A picture an answer names, or a video's still, as fetched so far. */
+    val picture: (file: MediaFile) -> ConversationMediaPicture? = { null },
+    val onLoadPicture: (file: MediaFile) -> Unit = {},
     /** Reads a reply aloud, by its row's id; null where the app doesn't. */
     val reading: (@Composable (row: String, markdown: String) -> MessageReading)? = null,
     /** The tab's agent, such as "claude" or "codex", as its replies name their model. */

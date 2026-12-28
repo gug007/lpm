@@ -1,19 +1,23 @@
 import type { Terminal } from "@xterm/xterm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const host = vi.hoisted(() => ({ foreground: "-zsh", asked: 0 }));
+const host = vi.hoisted(() => ({ foreground: "-zsh", asked: 0, atPrompt: null as boolean | null }));
 vi.mock("../../../bridge/commands", () => ({
   TerminalForegroundCommand: async () => {
     host.asked++;
     if (host.foreground === "gone") throw new Error("unknown command");
     return host.foreground;
   },
+  TerminalAtPrompt: async () => {
+    if (host.atPrompt === null) throw new Error("unknown command");
+    return host.atPrompt;
+  },
 }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
 import { agentStarting, noteAgentStarting, noteAgentTyped, notePastesMarked } from "../../agentStarting";
 import { applyTerminalCommandEvent, useTerminalCommands } from "../../store/terminalCommands";
-import { learnShellPrompt, noticeProgram } from "./learnShellPrompt";
+import { learnChatShell, learnShellPrompt, noticeProgram } from "./learnShellPrompt";
 
 const term = (sendFocusMode: boolean, bracketedPasteMode = false) =>
   ({ modes: { sendFocusMode, bracketedPasteMode } }) as unknown as Terminal;
@@ -29,7 +33,7 @@ describe("learnShellPrompt", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.stubGlobal("window", { setTimeout });
-    Object.assign(host, { foreground: "-zsh", asked: 0 });
+    Object.assign(host, { foreground: "-zsh", asked: 0, atPrompt: null });
     useTerminalCommands.setState({ byId: {}, atPrompt: {} });
   });
   afterEach(() => {
@@ -53,6 +57,31 @@ describe("learnShellPrompt", () => {
       host.foreground = foreground;
       expect(await learned()).toBeUndefined();
     }
+  });
+
+  it("goes by what runs in the terminal, not by what a crashed agent left on", async () => {
+    host.atPrompt = true;
+    expect(await learned(true)).toBe(true);
+  });
+
+  it("says nothing for a script that goes by its shell's name", async () => {
+    Object.assign(host, { foreground: "zsh run-agent.sh", atPrompt: false });
+    expect(await learned()).toBeUndefined();
+  });
+
+  it("learns at once for a chat whose terminal isn't here, and only for sure", async () => {
+    await learnChatShell("t1");
+    expect(atPrompt()).toBeUndefined();
+    host.atPrompt = true;
+    noteAgentStarting("t1", "claude");
+    await learnChatShell("t1");
+    expect(atPrompt()).toBeUndefined();
+    noteAgentTyped("t1");
+    applyTerminalCommandEvent({ id: "t1", command: "claude", at: 1 });
+    applyTerminalCommandEvent({ id: "t1", code: 1, at: 2 });
+    useTerminalCommands.setState({ byId: {}, atPrompt: {} });
+    await learnChatShell("t1");
+    expect(atPrompt()).toBe(true);
   });
 
   describe("in an older bash, which only says how a command ended", () => {
