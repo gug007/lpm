@@ -79,11 +79,37 @@ fn more_is_said_once_after_each_reading() {
 }
 
 #[test]
+fn more_is_said_of_the_next_command_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let name = "setup-more-next";
+    let steps = vec![
+        step(root, "echo a; until [ -e go ]; do sleep 0.1; done"),
+        step(root, "echo b; sleep 30"),
+    ];
+    let setup = Setup::of(name, steps).unwrap().unwrap();
+    let said = Arc::new(AtomicUsize::new(0));
+    let s = said.clone();
+    let run =
+        std::thread::spawn(move || setup.run(|| {}, move || _ = s.fetch_add(1, Ordering::SeqCst)));
+    until(|| output(name).ends_with("\na"));
+    said.store(0, Ordering::SeqCst);
+    std::fs::write(root.join("go"), "").unwrap();
+    until(|| said.load(Ordering::SeqCst) == 1);
+    assert!(output(name).contains("\na\n$ echo b; "));
+    stop_copy_setup(name.into());
+    run.join().unwrap().unwrap_err();
+}
+
+#[test]
 fn stopping_it_runs_nothing_more() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path();
     let name = "setup-stop";
-    let steps = vec![step(root, "sleep 60"), step(root, "touch after")];
+    let steps = vec![
+        step(root, "sleep 60\ntouch after"),
+        step(root, "touch after"),
+    ];
     let setup = Setup::of(name, steps).unwrap().unwrap();
     let started = Instant::now();
     let run = std::thread::spawn(move || setup.run(|| {}, || {}));
@@ -99,15 +125,24 @@ fn stopping_it_runs_nothing_more() {
 }
 
 #[test]
-fn a_delete_waits_for_it_to_end() {
+fn a_delete_waits_until_nothing_of_it_runs() {
     let dir = tempfile::tempdir().unwrap();
     let name = "setup-end";
-    let steps = vec![step(dir.path(), "sleep 60")];
+    let steps = vec![step(dir.path(), "echo pid $$; sleep 60\ntouch after")];
     let setup = Setup::of(name, steps).unwrap().unwrap();
     let run = std::thread::spawn(move || setup.run(|| {}, || {}));
-    until(|| output(name).contains("sleep 60"));
+    let shell = || {
+        let said = output(name);
+        said.lines()
+            .find_map(|l| l.strip_prefix("pid ")?.parse().ok())
+    };
+    until(|| shell().is_some());
+    let shell: u32 = shell().unwrap();
+    assert!(crate::osproc::is_alive(shell));
     end(name);
     assert_eq!(of(name), None);
+    assert!(!crate::osproc::is_alive(shell));
+    assert!(!dir.path().join("after").exists());
     run.join().unwrap().unwrap_err();
     end(name);
 }

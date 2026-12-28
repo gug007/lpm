@@ -29,7 +29,7 @@ const CLEAN: UnsavedWork = {
   untracked: 0,
   unpushed: 0,
   base: null,
-  onlyHere: { commits: 2, offHead: 0, stashes: 0, head: "abc" },
+  onlyHere: { commits: 2, offHead: 0, stashes: 0, head: "abc", ignored: [] },
 };
 const copies = ["a", "b", "c"].map((name) => ({ name, label: name, root: `/${name}`, parentName: "shop" }) as ProjectInfo);
 
@@ -108,6 +108,7 @@ describe("copies offered because they've merged", () => {
     ["has an untracked file", () => (disk.work["/b"] = { ...CLEAN, untracked: 1 })],
     ["has commits on another branch", () => (disk.work["/b"] = { ...CLEAN, onlyHere: { ...CLEAN.onlyHere!, offHead: 1 } })],
     ["couldn't be checked", () => (disk.work["/b"] = "offline")],
+    ["is on a computer that doesn't compare ignored files", () => (disk.work["/b"] = { ...CLEAN, onlyHere: { ...CLEAN.onlyHere!, ignored: undefined } })],
     ["isn't merged any more", () => (disk.merged = false)],
   ])("still ask for the phrase when one %s", async (_, change) => {
     change();

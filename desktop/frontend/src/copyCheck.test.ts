@@ -28,7 +28,7 @@ const work = (only: Partial<OnlyHere> = {}, more: Partial<UnsavedWork> = {}): Un
   untracked: 0,
   unpushed: 0,
   base: null,
-  onlyHere: { commits: 0, offHead: 0, stashes: 0, head: "abc", ...only },
+  onlyHere: { commits: 0, offHead: 0, stashes: 0, head: "abc", ignored: [], ...only },
   ...more,
 });
 const merged = (more: Partial<PullRequestInfo> = {}) => ({ number: 41, state: "MERGED", headMerged: true, ...more });
@@ -103,6 +103,7 @@ describe("a merged copy", () => {
       false,
     ]);
     expect((await note(work({ commits: 4, head: undefined })))[1]).toBe(false);
+    expect((await note(work({ commits: 4, ignored: undefined })))[1]).toBe(false);
   });
 });
 

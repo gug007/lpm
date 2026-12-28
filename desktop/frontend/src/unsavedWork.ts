@@ -44,6 +44,7 @@ export interface OnlyHere {
   // Those of the commits that go even when that branch stays.
   offBranch?: number;
   // The files Git ignores, such as a .env, that its original doesn't have the same.
+  // Unset when they weren't compared, as on a computer whose lpm predates that.
   ignored?: string[];
 }
 

@@ -64,7 +64,7 @@ fn files_commits_and_stashes_are_counted() {
 fn an_ignored_file_of_its_own_is_work_too() {
     let dir = repository();
     let only = OnlyHere {
-        ignored: vec![".env.local".into()],
+        ignored: Some(vec![".env.local".into()]),
         ..OnlyHere::default()
     };
     assert_eq!(

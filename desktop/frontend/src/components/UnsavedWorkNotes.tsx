@@ -25,6 +25,7 @@ export function UnsavedWorkNotes({ check, original, overdue, onReview }: Unsaved
   const lines = work ? unsavedWorkLines(work, original) : [];
   const lastFiles = lines.filter((line) => line.reviewable).at(-1);
   const note = mergedNote(check);
+  const unsettled = check.work && check.merged === undefined ? headCommits(check.work) : 0;
   return (
     <>
       {lines.length > 0 && (
@@ -50,10 +51,8 @@ export function UnsavedWorkNotes({ check, original, overdue, onReview }: Unsaved
           </ul>
         </div>
       )}
-      {check.work && check.merged === undefined && (
-        <p className={MUTED}>
-          Checking whether its {count(headCommits(check.work), "commit is", "commits are")} merged…
-        </p>
+      {unsettled > 0 && (
+        <p className={MUTED}>Checking whether its {count(unsettled, "commit is", "commits are")} merged…</p>
       )}
       {note && (
         <p className="mt-3 flex gap-2 rounded-lg bg-[var(--bg-hover)] px-3 py-2 text-[12px] leading-snug text-[var(--text-secondary)]">

@@ -57,9 +57,10 @@ export function workAtRisk({ work, merged }: CopyCheck): UnsavedWork | null {
   return work && merged !== null ? withoutMerged(work) : work;
 }
 
-// The commits a worktree's branch would save if it stayed, once that's known.
+// The commits a worktree's branch would save if it stayed: all of them until a
+// merged pull request is found to have them.
 export function savedByBranch(check: CopyCheck | undefined): number {
-  const work = isSettled(check) ? workAtRisk(check) : null;
+  const work = check?.merged ? workAtRisk(check) : check?.work;
   return work ? branchCommits(work) : 0;
 }
 
@@ -74,9 +75,11 @@ export function riskPills(check: CopyCheck): string[] {
 }
 
 // Whether every commit, file and stash in the copy is known to be somewhere else.
-// A computer whose lpm doesn't say which commit is checked out can't tell.
+// A computer whose lpm doesn't say which commit is checked out, or doesn't compare
+// the files Git ignores, can't tell.
 export function losesNothing(check: CopyCheck | undefined): boolean {
-  return isSettled(check) && !!check.work?.onlyHere?.head && riskPills(check).length === 0;
+  const { head, ignored } = check?.work?.onlyHere ?? {};
+  return isSettled(check) && !!head && !!ignored && riskPills(check).length === 0;
 }
 
 // The calm line in place of a warning about commits a merged pull request has.

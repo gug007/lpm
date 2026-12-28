@@ -35,13 +35,18 @@ pub struct OnlyHere {
     #[serde(skip_serializing_if = "is_zero")]
     pub off_branch: u64,
     /// The files Git ignores, such as a `.env`, that its original doesn't have the same.
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    pub ignored: Vec<String>,
+    /// `None` when they weren't compared, which an older lpm never does: nobody can say
+    /// then that nothing is lost.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ignored: Option<Vec<String>>,
 }
 
 impl OnlyHere {
-    /// What goes when a worktree's branch stays.
+    /// What goes when a worktree's branch stays: all of it where there is none to keep.
     pub(crate) fn without_branch(self) -> Self {
+        if self.branch.is_none() {
+            return self;
+        }
         Self {
             commits: self.off_branch,
             off_head: 0,
@@ -78,7 +83,7 @@ pub(crate) fn with_ignored(name: &str, ignored: Option<Vec<String>>) -> Option<O
         ignored_own::of_copy(&root, &original, ignored)
     };
     Some(OnlyHere {
-        ignored: own().unwrap_or_default(),
+        ignored: own(),
         ..answer
     })
 }

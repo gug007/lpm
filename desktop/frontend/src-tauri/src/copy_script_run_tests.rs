@@ -50,13 +50,14 @@ fn something_left_running_doesnt_hold_it_up() {
 fn one_that_never_ends_is_stopped() {
     let dir = tempfile::tempdir().unwrap();
     let e = run(
-        "echo waiting; sleep 60",
+        "echo waiting; sleep 60\ntouch after",
         dir.path(),
         &env(&[]),
         Duration::from_secs(5),
     )
     .unwrap_err();
     assert!(e.starts_with("it ran for 5 seconds and was stopped"), "{e}");
+    assert!(!dir.path().join("after").exists());
 }
 
 #[test]

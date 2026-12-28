@@ -105,3 +105,33 @@ fn a_worktree_says_which_commits_its_branch_would_keep() {
     assert_eq!((detached.commits, detached.off_branch), (3, 1));
     assert_eq!(only("lpm/gone").branch, None);
 }
+
+#[test]
+fn only_a_worktrees_branch_can_keep_commits() {
+    let duplicate = OnlyHere {
+        commits: 3,
+        off_head: 1,
+        ..OnlyHere::default()
+    };
+    assert_eq!(duplicate.clone().without_branch(), duplicate);
+    let worktree = OnlyHere {
+        branch: Some("lpm/shop-2".into()),
+        off_branch: 2,
+        ..duplicate
+    };
+    let left = worktree.without_branch();
+    assert_eq!((left.commits, left.off_head), (2, 0));
+}
+
+#[test]
+fn ignored_files_that_werent_compared_are_left_out() {
+    let said = |ignored: Option<Vec<String>>| {
+        let only = OnlyHere {
+            ignored,
+            ..OnlyHere::default()
+        };
+        serde_json::to_value(only).unwrap().get("ignored").cloned()
+    };
+    assert_eq!(said(None), None);
+    assert_eq!(said(Some(Vec::new())), Some(serde_json::json!([])));
+}

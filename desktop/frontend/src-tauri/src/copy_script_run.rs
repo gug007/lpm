@@ -3,6 +3,7 @@
 //! What it prints goes to a file, not a pipe: a script that leaves something
 //! running behind it (`docker compose up -d`, `redis-server &`) would hold a
 //! pipe open and never look finished.
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::fs::OpenOptions;
 use std::io::{self, Read, Seek, SeekFrom, Write};
@@ -30,6 +31,9 @@ pub(crate) struct Line<'a> {
     pub ear: &'a Receiver<Told>,
     pub mouth: &'a Sender<Told>,
     pub more: &'a dyn Fn(),
+    /// How far its output was read by someone who waits to hear of more, across all
+    /// the scripts that print there.
+    pub read: Cell<Option<u64>>,
 }
 
 pub(crate) fn run(
@@ -45,12 +49,13 @@ pub(crate) fn run(
         ear: &ear,
         mouth: &mouth,
         more: &|| {},
+        read: Cell::new(None),
     };
     follow(script, root, env, Some(limit), &line)
 }
 
 /// `run` for one that others can read along with and stop, and that may take as long
-/// as it needs without a `limit`.
+/// as it needs without a `limit`. Stopped, it's back once nothing of it runs anymore.
 pub(crate) fn follow(
     script: &str,
     root: &Path,
@@ -92,10 +97,9 @@ pub(crate) fn follow(
 
 fn wait(limit: Option<Duration>, line: &Line, pid: u32) -> Result<(), String> {
     let end = limit.and_then(|limit| Some((Instant::now().checked_add(limit)?, limit)));
-    let mut read = None;
     loop {
         let left = end.map(|(at, _)| at.saturating_duration_since(Instant::now()));
-        let heard = match (left, read.map(|_| LOOK_EVERY)) {
+        let heard = match (left, line.read.get().map(|_| LOOK_EVERY)) {
             (None, None) => line.ear.recv().ok(),
             (left, look) => {
                 let first = left.into_iter().chain(look).min().unwrap_or_default();
@@ -106,18 +110,19 @@ fn wait(limit: Option<Duration>, line: &Line, pid: u32) -> Result<(), String> {
             Some(Told::Ended(Ok(status))) if status.success() => return Ok(()),
             Some(Told::Ended(Ok(status))) => return Err(ended(status)),
             Some(Told::Ended(Err(e))) => return Err(e.to_string()),
-            Some(Told::Read(upto)) => read = Some(upto),
+            Some(Told::Read(upto)) => line.read.set(Some(upto)),
             Some(Told::Stop) => {
-                crate::proctree::kill_tree_async(pid as i32);
+                crate::proctree::hang_up_tree(pid as i32);
                 return Err("it was stopped".into());
             }
             None => {
                 if let Some((_, limit)) = end.filter(|(at, _)| *at <= Instant::now()) {
-                    crate::proctree::kill_tree_async(pid as i32);
+                    crate::proctree::hang_up_tree(pid as i32);
                     return Err(format!("it ran for {} and was stopped", minutes(limit)));
                 }
-                if read.is_some_and(|upto| length(line.log) > upto) {
-                    read = None;
+                let upto = line.read.get();
+                if upto.is_some_and(|upto| length(line.log) > upto) {
+                    line.read.set(None);
                     (line.more)();
                 }
             }

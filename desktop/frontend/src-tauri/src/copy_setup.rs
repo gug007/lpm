@@ -5,6 +5,7 @@
 use crate::copy_script_run::{self, Line, Told};
 use crate::rt::AppHandle;
 use serde::Serialize;
+use std::cell::Cell;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
@@ -98,6 +99,7 @@ impl Setup {
             ear: &self.ear,
             mouth: &self.mouth,
             more: &more,
+            read: Cell::new(None),
         };
         for (i, step) in self.steps.iter().enumerate() {
             if i > 0 {

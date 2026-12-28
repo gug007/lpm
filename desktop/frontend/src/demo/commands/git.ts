@@ -83,7 +83,8 @@ export const gitCommands: CommandMap = {
     if (!p?.parentName) return null;
     const { branch, ahead } = p.git;
     const commits = commitsOnlyIn(p);
-    return { commits, offHead: 0, stashes: 0, head: `${branch}@${ahead}`, ...(p.worktree && { branch }) };
+    const head = `${branch}@${ahead}`;
+    return { commits, offHead: 0, stashes: 0, head, ...(p.worktree && { branch }), ignored: [] };
   },
   ...copyMergeCommands,
   project_row_stats: ({ cwd }) => {

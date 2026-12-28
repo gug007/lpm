@@ -66,7 +66,7 @@ fn listed(files: &[ChangedFile], only: &OnlyHere) -> Vec<String> {
             "commits found nowhere else",
         ),
         (
-            only.ignored.len() as u64,
+            only.ignored.as_ref().map_or(0, Vec::len) as u64,
             "ignored file that differs from the original's",
             "ignored files that differ from the original's",
         ),

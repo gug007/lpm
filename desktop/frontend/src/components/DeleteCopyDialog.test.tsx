@@ -35,7 +35,7 @@ const work = (more: Partial<UnsavedWork> = {}): UnsavedWork => ({
   untracked: 0,
   unpushed: 0,
   base: null,
-  onlyHere: { commits: 4, offHead: 0, stashes: 0, head: "abc" },
+  onlyHere: { commits: 4, offHead: 0, stashes: 0, head: "abc", ignored: [] },
   ...more,
 });
 const MERGED = { number: 41, state: "MERGED", headMerged: true };
@@ -186,7 +186,7 @@ it("lists ignored files the original doesn't have the same", async () => {
 });
 
 describe("a worktree's branch", () => {
-  const branch = (more: object) => work({ onlyHere: { commits: 2, offHead: 0, head: "abc", branch: "lpm/shop-2", ...more } });
+  const branch = (more: object) => work({ onlyHere: { commits: 2, offHead: 0, head: "abc", branch: "lpm/shop-2", ignored: [], ...more } });
 
   it("stays by itself when it has commits found nowhere else", async () => {
     disk.work = branch({});
@@ -216,6 +216,26 @@ describe("a worktree's branch", () => {
     disk.work = branch({});
     expect(await text()).toContain("Nothing is lost.");
     expect(keep()!.checked).toBe(false);
+  });
+
+  it("stays while nobody can say whether its commits are merged", async () => {
+    vi.useFakeTimers();
+    disk.pr = new Promise(() => {});
+    disk.work = branch({});
+    await show();
+    await act(async () => vi.advanceTimersByTime(10_100));
+    expect(keep()!.checked).toBe(true);
+    expect(document.body.textContent).not.toContain("Checking whether");
+    act(() => button("Delete").click());
+    expect(app.removeProject).toHaveBeenCalledWith("shop-2", true);
+  });
+
+  it("says that its commits are still looked up once it would go", async () => {
+    disk.pr = new Promise(() => {});
+    disk.work = branch({});
+    await text();
+    act(() => keep()!.click());
+    expect(document.body.textContent).toContain("Checking whether its 2 commits are merged…");
   });
 
   it("doesn't hide files and commits that go all the same", async () => {
