@@ -1,7 +1,6 @@
 // @vitest-environment happy-dom
 import { act } from "react";
-import { createRoot, type Root } from "react-dom/client";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 const never = vi.hoisted(() => () => new Promise(() => {}));
 vi.mock("../../bridge/commands", () =>
@@ -10,76 +9,30 @@ vi.mock("../../bridge/runtime", () =>
   new Proxy({}, { has: () => true, get: (_t, prop) => (prop === "then" ? undefined : () => () => {}) }));
 
 import type { ProjectInfo } from "../types";
-import { useAppStore } from "../store/app";
-import { BulkDuplicateDialog, type BulkDuplicateOptions, type DuplicatePromptSeed } from "./BulkDuplicateDialog";
+import {
+  all,
+  click,
+  confirmed,
+  count,
+  editors,
+  named,
+  project,
+  render,
+  rows,
+  seed,
+  type,
+  setUpDialogPage,
+  write,
+} from "./bulkDuplicateTesting";
 
-(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+setUpDialogPage();
 
-const project = {
-  name: "shop",
-  root: "/src/shop",
-  actions: [
-    { name: "claude", label: "Claude", cmd: "claude" },
-    { name: "codex", label: "Codex", cmd: "codex" },
-    { name: "tests", label: "Run Tests", cmd: "npm test" },
-  ],
-} as unknown as ProjectInfo;
-const seed: DuplicatePromptSeed = {
-  prompt: { text: "Add dark mode", images: [], pending: false },
-  count: 2,
-  actionName: "claude",
-};
-
-let host: HTMLDivElement;
-let root: Root;
-const confirmed = vi.fn<(count: number, opts: BulkDuplicateOptions) => void>();
-
-const render = (props: Partial<Parameters<typeof BulkDuplicateDialog>[0]> = {}) =>
-  act(async () =>
-    root.render(
-      <BulkDuplicateDialog
-        open
-        project={project}
-        mode="copy"
-        folderNames={[]}
-        onCancel={() => {}}
-        onConfirm={confirmed}
-        {...props}
-      />,
-    ),
-  );
-const all = <T extends Element>(selector: string) => [...document.querySelectorAll<T>(selector)];
 const labels = () => all<HTMLInputElement>('input[placeholder="Auto-named"]');
-const editors = () => all<HTMLElement>('[role="textbox"]');
 const button = (text: string) => all<HTMLButtonElement>("button").find((b) => b.textContent?.trim().startsWith(text))!;
-const count = () => document.querySelector<HTMLInputElement>('input[aria-label^="Number of"]')!;
-const click = (el: HTMLElement) => act(async () => el.click());
-const type = (el: HTMLInputElement, value: string) =>
-  act(async () => {
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value);
-    el.dispatchEvent(new Event("input", { bubbles: true }));
-  });
-const write = (el: HTMLElement, value: string) =>
-  act(async () => {
-    el.textContent = value;
-    el.dispatchEvent(new InputEvent("input", { bubbles: true }));
-  });
 const confirm = async (text: string) => {
   await click(button(text));
   return confirmed.mock.calls[0][1];
 };
-
-beforeEach(() => {
-  confirmed.mockReset();
-  useAppStore.setState({ projects: [project] });
-  host = document.createElement("div");
-  document.body.append(host);
-  root = createRoot(host);
-});
-afterEach(() => {
-  act(() => root.unmount());
-  host.remove();
-});
 
 describe("the label on opening", () => {
   const selected = (el: HTMLInputElement) => el.value.slice(el.selectionStart!, el.selectionEnd!);
@@ -144,8 +97,8 @@ describe("a copy with its own run", () => {
     await render({ seed });
     await click(all<HTMLButtonElement>('button[title^="Run on this copy"]')[1]);
     await click(button("Action"));
-    await click(all<HTMLButtonElement>("button").find((b) => b.textContent === "Claude")!);
-    await click(all<HTMLButtonElement>("button").filter((b) => b.textContent === action).at(-1)!);
+    await click(named("Claude").at(-1)!);
+    await click(named(action).at(-1)!);
   };
 
   it("has the shared prompt until its own is edited", async () => {
@@ -215,20 +168,19 @@ describe("Run in duplicates", () => {
   it("names the agent that really starts on a row whose action can't take the prompt", async () => {
     const piped = { name: "sum", label: "Sum up", cmd: `git log | claude -p "Sum this up"` };
     const withPiped = { ...project, actions: [...project.actions!, piped] } as unknown as ProjectInfo;
-    const rows = () => all<HTMLButtonElement>('button[title^="Run on this copy"]').map((b) => b.textContent);
     await render({ project: withPiped, seed: { ...seed, agent: "codex" } });
-    expect(rows()).toEqual(["Default", "Default"]);
-    await click(button("Default"));
-    await click(all<HTMLButtonElement>("button").filter((b) => b.textContent === "Action").at(-1)!);
-    expect(rows()).toEqual(["Action: Claude", "Default"]);
-    await click(all<HTMLButtonElement>("button").filter((b) => b.textContent === "Claude").at(-1)!);
-    await click(all<HTMLButtonElement>("button").find((b) => b.textContent === "Sum up")!);
-    expect(rows()).toEqual(["Codex", "Default"]);
+    expect(rows()).toEqual(["Claude", "Claude"]);
+    await click(all<HTMLButtonElement>('button[title^="Run on this"]')[0]);
+    await click(named("Action").at(-1)!);
+    expect(rows()).toEqual(["Claude", "Claude"]);
+    await click(named("Claude")[1]);
+    await click(named("Sum up")[0]);
+    expect(rows()).toEqual(["Codex", "Claude"]);
     expect(document.body.textContent).toContain("Sum up can't take a prompt, so Codex starts on this copy instead.");
 
     await click(document.querySelector<HTMLButtonElement>('button[title="Edit the prompt"]')!);
     for (const own of [1, 0]) await write(editors()[own], "");
-    expect(rows()).toEqual(["Action: Sum up", "Default"]);
+    expect(rows()).toEqual(["Sum up", "Claude"]);
 
     await render({ project: withPiped, seed: { ...seed, actionName: "sum", agent: "claude" }, open: false });
     await render({ project: withPiped, seed: { ...seed, actionName: "sum", agent: "claude" } });

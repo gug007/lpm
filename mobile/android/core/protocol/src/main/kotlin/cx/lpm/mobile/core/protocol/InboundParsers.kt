@@ -30,7 +30,7 @@ internal val inboundParsers: Map<String, Parser> by lazy {
         gitExtrasParsers + envSecretParsers + conversationParsers + talkParsers + runAfterParsers +
         tellWhenParsers + todoParsers +
         queuedParsers + mergedCopiesParsers + mcpParsers + startCheckParsers + tabShareParsers +
-        prReviewParsers
+        prReviewParsers + copyWorkParsers
 }
 
 internal fun decodeInbound(text: String): Inbound? {

@@ -222,28 +222,20 @@ describe("bulkDuplicate per-copy targets", () => {
     expect(h.DuplicateWorktreeProject).not.toHaveBeenCalled();
   });
 
-  it("holds a pending entry per copy until that copy is in the list", async () => {
-    const seen: Array<Array<Pick<PendingDuplicate, "parent" | "label" | "worktree">>> = [];
+  it("names each copy until it's in the list, and says which one is being made", async () => {
+    const seen: Array<Array<Omit<PendingDuplicate, "id">>> = [];
     let n = 0;
     h.DuplicateProject.mockImplementation(async () => {
-      seen.push(
-        useAppStore.getState().pendingDuplicates.map(({ parent, label, worktree }) => ({
-          parent,
-          label,
-          worktree,
-        })),
-      );
+      seen.push(useAppStore.getState().pendingDuplicates.map(({ id: _, ...copy }) => copy));
       return `app-copy-${++n}`;
     });
 
-    await useAppStore.getState().bulkDuplicate("app", 2, { labels: ["first", ""] });
+    await useAppStore.getState().bulkDuplicate("app", 2, { labels: ["first", ""], folderIds: ["a1", "b2"] });
 
+    const second = { parent: "app", name: "app-b2", label: "app-b2", worktree: false };
     expect(seen).toEqual([
-      [
-        { parent: "app", label: "first", worktree: false },
-        { parent: "app", label: "", worktree: false },
-      ],
-      [{ parent: "app", label: "", worktree: false }],
+      [{ parent: "app", name: "app-a1", label: "first", worktree: false, making: true }, second],
+      [{ ...second, making: true }],
     ]);
     expect(useAppStore.getState().pendingDuplicates).toEqual([]);
   });

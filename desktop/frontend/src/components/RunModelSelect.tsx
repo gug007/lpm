@@ -1,35 +1,49 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Cpu } from "lucide-react";
+import { providerMeta } from "../agentStatus";
 import { useAnchoredPanel } from "../hooks/useAnchoredPanel";
+import { useInstalledAgents } from "../hooks/useInstalledAgents";
 import { aiEffectiveEffort, aiEfforts, aiModels } from "../types";
 import { pickSummary, type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
+import { raceAgents } from "../copyAgents";
+import { peerSlugOf } from "../peer/markers";
+import { AgentGlyph } from "./terminal/AgentGlyph";
+import { SegmentedControl } from "./ui/SegmentedControl";
 
 interface RunModelSelectProps {
+  // The agent this run starts, and run #1's.
   cli: SwitchableCLI;
+  first: SwitchableCLI;
+  onAgent: (cli: SwitchableCLI) => void;
+  // It starts what run #1 does, so no pick means the same model.
+  same: boolean;
   value: ModelPick;
   onChange: (pick: ModelPick) => void;
+  // The project it's made from, whose computer has the agents.
+  project: string;
 }
 
 const PANEL_WIDTH = 300;
 
-// What a run's pick reads as: an empty model keeps what run #1 launches with.
-function runModelSummary(cli: SwitchableCLI, pick: ModelPick): string {
-  return [pick.model ? "" : "Same model", pickSummary(cli, pick)].filter(Boolean).join(" · ");
-}
-
-// The model and reasoning level one run launches its agent with.
-export function RunModelSelect({ cli, value, onChange }: RunModelSelectProps) {
+// The agent, model and reasoning level one run starts with.
+export function RunModelSelect({ cli, first, onAgent, same, value, onChange, project }: RunModelSelectProps) {
   const [open, setOpen] = useState(false);
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLButtonElement, HTMLDivElement>({
     open,
     onClose: () => setOpen(false),
     width: PANEL_WIDTH,
+    flip: true,
   });
 
-  const models = aiModels(cli);
+  const agents = raceAgents(first, cli, useInstalledAgents(project));
+  const models = aiModels(cli, peerSlugOf(project) ?? undefined);
   const levels = aiEfforts(cli, value.model);
-  const pinned = Boolean(value.model || value.effort);
+  const pinned = !same || Boolean(value.model || value.effort);
+  const unpicked = same ? "Same" : "Default";
+  const unpickedModel = cli === first ? `${unpicked} model` : providerMeta(cli).short;
+  const start = value.model ? "" : unpickedModel;
+  const summary = [start, pickSummary(cli, value)].filter(Boolean).join(" · ");
 
   const pickModel = (model: string) =>
     onChange({ model, effort: aiEffectiveEffort(cli, model, value.effort) });
@@ -55,7 +69,7 @@ export function RunModelSelect({ cli, value, onChange }: RunModelSelectProps) {
                 : "text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
             }`}
           >
-            <span className="min-w-0 flex-1 truncate">{row.value ? row.label : "Same"}</span>
+            <span className="min-w-0 flex-1 truncate">{row.value ? row.label : unpicked}</span>
             {active && <Check size={14} className="shrink-0" />}
           </button>
         );
@@ -70,11 +84,32 @@ export function RunModelSelect({ cli, value, onChange }: RunModelSelectProps) {
       <div
         ref={panelRef}
         style={style}
-        className="z-[70] flex max-h-80 gap-1 overflow-y-auto rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] p-1 shadow-2xl"
+        className="z-[70] flex flex-col rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
       >
-        {column("Model", models, value.model, pickModel)}
-        {levels.length > 0 &&
-          column("Level", levels, value.effort, (effort) => onChange({ ...value, effort }))}
+        {agents.length > 1 && (
+          <div className="shrink-0 p-1 pb-0">
+            <SegmentedControl
+              ariaLabel="Agent"
+              fullWidth
+              value={cli}
+              options={agents.map((agent) => ({
+                value: agent,
+                label: (
+                  <span className="flex items-center justify-center gap-1.5">
+                    <AgentGlyph agent={agent} size={12} />
+                    {providerMeta(agent).short}
+                  </span>
+                ),
+              }))}
+              onChange={(agent) => agent !== cli && onAgent(agent)}
+            />
+          </div>
+        )}
+        <div className="flex max-h-80 min-h-0 gap-1 overflow-y-auto p-1">
+          {column("Model", models, value.model, pickModel)}
+          {levels.length > 0 &&
+            column("Level", levels, value.effort, (effort) => onChange({ ...value, effort }))}
+        </div>
       </div>,
       document.body,
     );
@@ -95,7 +130,7 @@ export function RunModelSelect({ cli, value, onChange }: RunModelSelectProps) {
         }`}
       >
         <Cpu size={13} className="shrink-0 opacity-70" />
-        <span className="min-w-0 flex-1 truncate text-left">{runModelSummary(cli, value)}</span>
+        <span className="min-w-0 flex-1 truncate text-left">{summary}</span>
         <ChevronDown
           size={13}
           className={`shrink-0 text-[var(--text-muted)] transition-transform ${open ? "rotate-180" : ""}`}

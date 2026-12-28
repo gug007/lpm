@@ -38,14 +38,26 @@ data class GitFile(
 /**
  * The commits only a copy has: on no remote, and not in the project it was made from.
  * [offHead] counts those that what it has checked out doesn't have. [head] is the commit
- * checked out; null from a Mac that doesn't count [stashes] either.
+ * checked out; null from a Mac that doesn't count [stashes] either. [branch] is the one
+ * lpm made for a worktree, which can stay when it's removed; null where there is none, or
+ * from a Mac that always deletes it. [branchIn] is what the copy that has it is called, when
+ * a worktree was made from another copy, and [offBranch] counts those of the commits that go
+ * even when that branch stays. [ignored] lists the files Git ignores, such as a .env, that
+ * its original doesn't have the same.
  */
 data class OnlyHere(
     val commits: Int,
     val offHead: Int,
     val stashes: Int = 0,
-    val head: String? = null
+    val head: String? = null,
+    val branch: String? = null,
+    val branchIn: String? = null,
+    val offBranch: Int = 0,
+    val ignored: List<String> = emptyList()
 ) {
+    /** The commits that stay where they are as long as the worktree's branch does. */
+    val branchCommits: Int get() = if (branch == null) 0 else commits - offBranch
+
     /** The ones a merged pull request can answer for. */
     val headCommits: Int get() = commits - offHead
 
@@ -55,7 +67,11 @@ data class OnlyHere(
                 commits = it,
                 offHead = o.int("offHead") ?: 0,
                 stashes = o.int("stashes") ?: 0,
-                head = o.string("head")?.takeIf(String::isNotEmpty)
+                head = o.string("head")?.takeIf(String::isNotEmpty),
+                branch = o.string("branch")?.takeIf(String::isNotEmpty),
+                branchIn = o.string("branchIn"),
+                offBranch = o.int("offBranch") ?: 0,
+                ignored = o.strings("ignored").orEmpty()
             )
         }
     }

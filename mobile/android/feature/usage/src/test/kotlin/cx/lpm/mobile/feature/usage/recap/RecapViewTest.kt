@@ -130,13 +130,6 @@ class RecapViewTest {
     }
 
     @Test
-    fun `missing computers are listed as English joins them`() {
-        assertEquals("build-box", joinedNames(listOf("build-box")))
-        assertEquals("a and b", joinedNames(listOf("a", "b")))
-        assertEquals("a, b, and c", joinedNames(listOf("a", "b", "c")))
-    }
-
-    @Test
     fun `lines are exact below ten thousand, then thousands, then millions`() {
         assertEquals("9,999", compactCount(9_999, us))
         assertEquals("10k", compactCount(10_000, us))

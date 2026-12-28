@@ -92,12 +92,16 @@ class MergedCopiesStore(private val session: MacSession) : SessionStore {
         )
     }
 
-    fun remove(projects: List<Project>) {
+    /**
+     * Removes copies, whose folders are deleted on the Mac, and no longer offers the merged
+     * ones among them. [keepsBranch]: a lone worktree's branch, and the commits on it, stay.
+     */
+    fun remove(projects: List<Project>, keepsBranch: Boolean) {
         val names = projects.map { it.name }
         session.store<ProjectsStore>().noteRemoving(projects)
         mutable.update { s -> s.copy(copies = s.copies.filterNot { it.project in names }) }
         if (names.size == 1) {
-            session.client?.removeProject(names.single())
+            session.client?.removeProject(names.single(), keepsBranch)
         } else {
             session.client?.removeProjects(names)
         }

@@ -4,17 +4,24 @@ import { useEffect, useRef } from "react";
 import { Folder } from "lucide-react";
 import DialogCopyRow from "./dialog-copy-row";
 import DialogStepper from "./dialog-stepper";
-import { copyLabel, type CopyDraft, type CopyRunMode } from "./dialog-data";
+import {
+  copyLabel,
+  type CopyDraft,
+  type CopyRunMode,
+  type RunMode,
+} from "./dialog-data";
 import { CARD, FIELD, HELPER_TEXT, SECTION_LABEL } from "./dialog-styles";
 
 export default function DialogCopiesCard({
   copies,
+  shared,
   editing,
   onCountChange,
   onToggleEditing,
   onCopyModeChange,
 }: {
   copies: CopyDraft[];
+  shared: RunMode;
   editing: number | null;
   onCountChange: (next: number) => void;
   onToggleEditing: (serial: number) => void;
@@ -74,6 +81,7 @@ export default function DialogCopiesCard({
                   key={copy.serial}
                   index={index}
                   copy={copy}
+                  shared={shared}
                   expanded={editing === copy.serial}
                   onToggle={() => onToggleEditing(copy.serial)}
                   onModeChange={(next) => onCopyModeChange(copy.serial, next)}

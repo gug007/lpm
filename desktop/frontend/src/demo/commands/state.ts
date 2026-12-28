@@ -52,6 +52,8 @@ export interface Project {
   // The agent tabs already open when it is first shown.
   sessions?: SeedSession[];
   toolSetup?: SeedToolSetup;
+  // On a new copy, while its install or setup script "runs".
+  setup?: { command: string; startedAt: number };
 }
 
 export const projects = new Map<string, Project>();

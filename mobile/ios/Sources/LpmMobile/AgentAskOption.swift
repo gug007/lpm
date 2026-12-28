@@ -1,5 +1,17 @@
 import SwiftUI
 
+extension AgentDialogOption {
+    /// What an answer means, under its label in a conversation: the agent's description, or
+    /// for one that isn't a plain pick, what picking it does.
+    func meaning(writesHere: Bool) -> String {
+        guard typed, description.isEmpty else { return description }
+        guard writesHere else { return "Type it in the terminal" }
+        if input, let text, !text.isEmpty { return "“\(text)”" }
+        if input { return approves ? "Write what should change" : "Type your own answer" }
+        return chat ? "Close the question and reply in a message" : "Type it in the terminal"
+    }
+}
+
 /// One answer of an agent's question, as its card draws it: the key that picks it, its
 /// words, and in a pick-many question its box.
 struct AgentAskOption: View {

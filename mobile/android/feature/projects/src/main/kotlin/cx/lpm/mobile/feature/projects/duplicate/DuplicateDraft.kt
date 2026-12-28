@@ -36,19 +36,40 @@ fun duplicateSeed(
 fun Project.duplicateRunModes(): List<RunMode> =
     if (copyActions.isEmpty()) listOf(RunMode.None, RunMode.Command) else RunMode.entries
 
-/** A new count, with one label and About field per copy (kept where they already were). */
-fun DuplicateOptions.withCount(count: Int): DuplicateOptions =
-    copy(count = count, labels = labels.sized(count), abouts = abouts.sized(count))
+/**
+ * A new count, with one label, About and task field per copy (kept where they already were).
+ * One copy has a single task.
+ */
+fun DuplicateOptions.withCount(count: Int): DuplicateOptions = copy(
+    count = count,
+    labels = labels.sized(count),
+    abouts = abouts.sized(count),
+    prompts = prompts.sized(count),
+    promptEach = promptEach && count > 1
+)
 
 private fun List<String>.sized(count: Int): List<String> =
     if (size < count) this + List(count - size) { "" } else take(count)
 
-/** The options with copy [i]'s label or About replaced. */
+/** The options with copy [i]'s label, About or task replaced. */
 fun DuplicateOptions.withLabel(i: Int, text: String): DuplicateOptions =
     copy(labels = labels.replacing(i, text))
 
 fun DuplicateOptions.withAbout(i: Int, text: String): DuplicateOptions =
     copy(abouts = abouts.replacing(i, text))
+
+fun DuplicateOptions.withPrompt(i: Int, text: String): DuplicateOptions =
+    copy(prompts = prompts.replacing(i, text))
+
+/** What was written for one copy stays its own; the shared task starts the first. */
+fun DuplicateOptions.withPromptEach(each: Boolean): DuplicateOptions {
+    val next = copy(promptEach = each)
+    return if (each && !promptEach && prompts.firstOrNull().isNullOrEmpty()) {
+        next.withPrompt(0, prompt)
+    } else {
+        next
+    }
+}
 
 private fun List<String>.replacing(i: Int, text: String): List<String> =
     sized(maxOf(size, i + 1)).toMutableList().also { it[i] = text }

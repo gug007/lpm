@@ -12,6 +12,7 @@ class CopiesRequestTest {
             count = labels.size,
             labels = labels.toList(),
             abouts = labels.map { "About $it" },
+            prompts = labels.map { "Task $it" },
             prompt = "Fix it"
         ),
         runsHere
@@ -30,6 +31,7 @@ class CopiesRequestTest {
         assertEquals(2, options.count)
         assertEquals(listOf("b", "c"), options.labels)
         assertEquals(listOf("About b", "About c"), options.abouts)
+        assertEquals(listOf("Task b", "Task c"), options.prompts)
         assertEquals("Fix it", options.prompt)
     }
 

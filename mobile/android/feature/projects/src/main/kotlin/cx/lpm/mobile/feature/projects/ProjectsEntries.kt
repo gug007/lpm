@@ -40,7 +40,9 @@ fun EntryProviderScope<NavKey>.projectsEntries(
                 key = key,
                 onNavigate = navigator::navigate,
                 onBack = navigator::back,
-                slots = slots
+                slots = slots,
+                // Beside the list, its original takes its place instead.
+                onRemoveCopy = { if (!navigator.besideList) navigator.back() }
             )
         }
     }

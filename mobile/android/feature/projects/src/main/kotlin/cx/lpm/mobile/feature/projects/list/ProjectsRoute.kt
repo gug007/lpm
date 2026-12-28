@@ -46,7 +46,6 @@ fun ProjectsRoute(
     val talk = talkViewModel.uiState.collectAsStateWithLifecycle()
     val talkOffered by remember(talk) { derivedStateOf { talk.value.offered } }
     val alerts by viewModel.alerts.collectAsStateWithLifecycle()
-    val removals by viewModel.removals.collectAsStateWithLifecycle()
     val mergedOffer by viewModel.mergedOffer.collectAsStateWithLifecycle()
     val unreadReplies by viewModel.unreadReplies.collectAsStateWithLifecycle()
     var dialog by remember { mutableStateOf<ProjectsDialog?>(null) }
@@ -129,10 +128,7 @@ fun ProjectsRoute(
                     null
                 },
                 openLinks = { dialog = ProjectsDialog.About(it, editing = false) },
-                remove = {
-                    viewModel.checkRemoval(listOf(it))
-                    dialog = ProjectsDialog.RemoveDuplicate(it)
-                },
+                remove = { dialog = ProjectsDialog.RemoveDuplicate(it) },
                 openTerminal = { project, id -> onNavigate(TerminalKey(project.name, id)) },
                 toggleSeenAgents = viewModel::toggleSeenAgents,
                 setPinned = { project, pinned ->
@@ -194,10 +190,7 @@ fun ProjectsRoute(
                 {
                     MergedOfferCard(
                         offer = offer,
-                        onRemove = {
-                            viewModel.checkRemoval(offer.copies)
-                            dialog = ProjectsDialog.RemoveMerged(offer.copies)
-                        },
+                        onRemove = { dialog = ProjectsDialog.RemoveMerged(offer.copies) },
                         onNotNow = { viewModel.dismissMerged(offer.copies) }
                     )
                 }
@@ -222,14 +215,11 @@ fun ProjectsRoute(
         ProjectsDialogHost(
             dialog = dialog,
             duplicateDefaults = state.duplicateDefaults,
-            removals = removals,
             actions = ProjectsDialogActions(
                 createFolder = viewModel::createFolder,
                 moveToFolder = viewModel::moveToNamedFolder,
                 renameFolder = viewModel::renameFolder,
                 deleteFolder = viewModel::deleteFolder,
-                remove = viewModel::remove,
-                removeMerged = viewModel::removeMerged,
                 duplicate = viewModel::duplicate,
                 setWorkStatus = viewModel::setWorkStatus,
                 setAbout = if (state.canEditAbout) viewModel::setAbout else null,
@@ -239,10 +229,9 @@ fun ProjectsRoute(
             ),
             projects = state.projects,
             copyScripts = state.copyScripts,
-            onDismiss = {
-                viewModel.endRemovalCheck()
-                dialog = null
-            }
+            canPromptEachCopy = state.canPromptEachCopy,
+            reviewChanges = slots.reviewChanges,
+            onDismiss = { dialog = null }
         )
         SessionAlertsHost(
             alerts = alerts,

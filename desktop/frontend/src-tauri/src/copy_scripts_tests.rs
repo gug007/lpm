@@ -1,5 +1,13 @@
 use super::*;
 
+fn set_up(original: &str, copy: &str, root: &Path) -> Result<(), String> {
+    let steps = setup_step(original, copy, root)?.into_iter().collect();
+    match crate::copy_setup::Setup::of(copy, steps)? {
+        Some(setup) => setup.run(|| {}, || {}),
+        None => Ok(()),
+    }
+}
+
 fn yaml(text: &str) -> Yaml {
     serde_norway::from_str(text).unwrap()
 }

@@ -12,13 +12,19 @@ enum CopyRemoval {
         case answered(MergedCopy?)
     }
 
-    /// A copy about to be removed, as `message(for:)` takes it.
+    /// A copy about to be removed, as the sheet shows it.
     struct Going {
         let project: Project
         let snapshot: GitSnapshot?
         let checking: Bool
         let cleanup: String
+        /// What the project it was made from is called.
+        var original = ""
         var pullRequest = PullRequest.unasked
+        /// Its pull request has merged, by a Mac that can't say with which commits.
+        var merged = false
+        /// The worktree's branch, and the commits on it, stay.
+        var keepsBranch = false
         /// The last look got no answer, so `snapshot` is from before it.
         var failed = false
 
@@ -30,35 +36,12 @@ enum CopyRemoval {
     struct Work: Equatable {
         let text: String
         var paths: [String] = []
+        /// Review Changes has them.
+        var reviewable = false
     }
 
     static func title(_ total: Int) -> String {
         total > 1 ? "Remove \(total) duplicates?" : "Remove duplicate?"
-    }
-
-    /// For copies whose pull requests have merged, so commits a squash left off the
-    /// base aren't lost and go unsaid. Those on another branch still are.
-    static func message(forMerged copies: [Going]) -> String {
-        if copies.count == 1, let copy = copies.first { return message(for: copy, merged: true) }
-        var text = "This deletes \(copies.count) copies and their folders from disk. This can't be undone.\n\n"
-        let (sorted, atRisk) = byRisk(copies)
-        if atRisk > 0 {
-            let have = copies.contains(where: \.isUnknown) ? "may have" : atRisk == 1 ? "has" : "have"
-            text += "\(atRisk) of \(copies.count) \(have) unsaved work:\n"
-        }
-        text += sorted.map { copy in
-            let branch = copy.project.worktree ? " and its branch \(branch(of: copy.project))" : ""
-            var left = lost(with: copy, merged: true).map(\.text).joined(separator: ", ")
-            if copy.isUnknown { left = "couldn't check" + (left.isEmpty ? "" : ", last seen with \(left)") }
-            return "• \(copy.project.label)\(branch)" + (left.isEmpty ? "" : ": \(left)")
-        }.joined(separator: "\n")
-        let scripts = copies.map(\.cleanup).filter { !$0.isEmpty }
-        if !scripts.isEmpty {
-            let each = scripts.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
-            text += "\n\nTheir cleanup script runs first: \(each.joined(separator: ", "))"
-        }
-        if copies.contains(where: isBeingChecked) { text += "\n\nChecking for unsaved work…" }
-        return text
     }
 
     /// Copies with work to lose first, then those that couldn't be checked, and how many
@@ -69,80 +52,117 @@ enum CopyRemoval {
             return copy.isUnknown || copy.snapshot?.isRepo == false || copy.snapshot?.onlyHere?.head != nil
         }
         guard known else { return (copies, 0) }
-        let risky = copies.filter { !lost(with: $0, merged: true).isEmpty }
-        let rest = copies.filter { lost(with: $0, merged: true).isEmpty }
+        let risky = copies.filter { !lost(with: $0).isEmpty }
+        let rest = copies.filter { lost(with: $0).isEmpty }
         let unknown = rest.filter(\.isUnknown)
         return (risky + unknown + rest.filter { !$0.isUnknown }, risky.count + unknown.count)
     }
 
-    /// The confirmation's message. `cleanup` is the script that runs before the copy goes.
-    static func message(for copy: Going, merged: Bool = false) -> String {
-        let project = copy.project
-        var text = project.worktree
-            ? "This deletes “\(project.label)”: its worktree folder, everything inside it, and its branch \(branch(of: project)). This can't be undone."
-            : "This deletes “\(project.label)” and its folder from disk. This can't be undone."
-        if !copy.cleanup.isEmpty { text += "\n\nIts cleanup script runs first: \(copy.cleanup)" }
-        if copy.checking { return text + "\n\nChecking for unsaved work…" }
-        let work = lost(with: copy, merged: merged)
-        let lines = work.flatMap { ["• \($0.text)"] + shown($0.paths) }.joined(separator: "\n")
-        if copy.isUnknown {
-            return text + "\n\nCouldn't check for unsaved work." + (work.isEmpty ? "" : " Last seen here:\n\(lines)")
-        }
-        if !work.isEmpty { text += "\n\nWork that exists only here:\n\(lines)" }
-        if let note = pullRequestNote(copy, nothingLost: work.isEmpty) { text += "\n\n\(note)" }
-        return text
+    /// "1 of 2 has unsaved work"; nil while nothing is known to be at risk.
+    static func riskNote(_ copies: [Going]) -> String? {
+        let atRisk = byRisk(copies).atRisk
+        guard atRisk > 0 else { return nil }
+        let have = copies.contains(where: \.isUnknown) ? "may have" : atRisk == 1 ? "has" : "have"
+        return "\(atRisk) of \(copies.count) \(have) unsaved work"
     }
 
-    static func message(for project: Project, snapshot: GitSnapshot?, checking: Bool,
-                        cleanup: String = "", merged: Bool = false) -> String {
-        message(for: Going(project: project, snapshot: snapshot, checking: checking, cleanup: cleanup), merged: merged)
+    /// What goes, for one copy.
+    static func deletes(_ project: Project, keepsBranch: Bool = false) -> String {
+        guard project.worktree else {
+            return "This deletes “\(project.label)” and its folder from disk. This can't be undone."
+        }
+        if keepsBranch {
+            return "This deletes “\(project.label)”: its worktree folder and everything inside it. This can't be undone."
+        }
+        return "This deletes “\(project.label)”: its worktree folder, everything inside it, and its branch \(branch(of: project)). This can't be undone."
+    }
+
+    /// What goes, for several.
+    static func deletes(_ total: Int) -> String {
+        "This deletes \(total) copies and their folders from disk. This can't be undone."
+    }
+
+    /// The scripts that run before the copies go.
+    static func cleanupNote(_ scripts: [String]) -> String? {
+        let each = scripts.filter { !$0.isEmpty }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
+        guard !each.isEmpty else { return nil }
+        return "\(scripts.count == 1 ? "Its" : "Their") cleanup script runs first: \(each.joined(separator: ", "))"
+    }
+
+    /// What a copy has that would be lost, on its row among several.
+    static func rowNote(_ copy: Going) -> String? {
+        let left = lost(with: copy).map(\.text).joined(separator: ", ")
+        if copy.isUnknown { return "Couldn't check" + (left.isEmpty ? "" : ", last seen with \(left)") }
+        return left.isEmpty ? nil : left
     }
 
     /// The calm line in place of a warning about commits a merged pull request has.
-    private static func pullRequestNote(_ copy: Going, nothingLost: Bool) -> String? {
-        guard let commits = copy.snapshot?.onlyHere?.headCommits, commits > 0 else { return nil }
+    static func pullRequestNote(_ copy: Going) -> String? {
+        guard !copy.keepsBranch, let commits = copy.snapshot?.onlyHere?.headCommits, commits > 0 else { return nil }
         switch copy.pullRequest {
         case .unasked, .answered(nil): return nil
         case .asking: return "Checking whether its \(count(commits, "commit is", "commits are")) merged…"
         case .answered(let pr?):
             let all = commits == 1 ? "its commit" : "all \(commits) commits"
-            return "\(pr.named) is merged with \(all)." + (nothingLost ? " Nothing is lost." : "")
+            return "\(pr.named) is merged with \(all)." + (lost(with: copy).isEmpty ? " Nothing is lost." : "")
         }
     }
 
-    private static func isBeingChecked(_ copy: Going) -> Bool {
+    /// Whether a worktree's branch stays unless it's chosen otherwise: it has commits
+    /// found nowhere else, and no pull request has merged them.
+    static func keepsBranchByItself(_ copy: Going) -> Bool {
+        guard let only = copy.snapshot?.onlyHere, only.branchCommits > 0 else { return false }
+        if case .answered(.some) = copy.pullRequest { return false }
+        return true
+    }
+
+    /// Under Keep its branch: what stays, and where. `keeper` has the branch.
+    static func branchNote(_ only: OnlyHere, keeper: String, keeps: Bool) -> String {
+        let commits = only.branchCommits
+        let what = commits > 0 ? "\(count(commits, "commit", "commits")) found nowhere else" : "The branch and its commits"
+        return "\(what) \(keeps ? (commits == 1 ? "stays" : "stay") : "would stay") in \(only.branchIn ?? keeper)."
+    }
+
+    static func isBeingChecked(_ copy: Going) -> Bool {
         if case .asking = copy.pullRequest { return true }
         return copy.checking
     }
 
     /// What's known to go with the copy: commits still being looked up are left out.
-    private static func lost(with copy: Going, merged: Bool) -> [Work] {
+    static func lost(with copy: Going) -> [Work] {
         guard let snapshot = copy.snapshot else { return [] }
-        switch copy.pullRequest {
-        case .unasked: return unsavedWork(snapshot, merged: merged)
-        case .asking: return unsavedWork(snapshot, merged: true)
-        case .answered(let pr): return unsavedWork(snapshot, merged: pr != nil)
+        let merged = switch copy.pullRequest {
+        case .unasked: copy.merged
+        case .asking: true
+        case .answered(let pr): pr != nil
         }
+        return unsavedWork(snapshot, merged: merged, keepsBranch: copy.keepsBranch, original: copy.original)
     }
 
     /// Uncommitted and untracked files, stashes, and the commits nothing else has. A Mac
     /// that doesn't count those sends the ones not pushed, or without an upstream
     /// the ones not on the default branch as `aheadOfDefault`.
-    static func unsavedWork(_ s: GitSnapshot, merged: Bool = false) -> [Work] {
+    static func unsavedWork(_ s: GitSnapshot, merged: Bool = false, keepsBranch: Bool = false,
+                            original: String = "") -> [Work] {
         guard s.isRepo else { return [] }
         let untracked = s.files.filter { $0.status == "untracked" }.map(\.path)
         var seen = Set<String>()
         let changed = s.files.filter { $0.status != "untracked" }.map(\.path).filter { seen.insert($0).inserted }
         var work: [Work] = []
         if !changed.isEmpty {
-            work.append(Work(text: "\(count(changed.count, "changed file", "changed files")) not committed", paths: changed))
+            work.append(Work(text: "\(count(changed.count, "changed file", "changed files")) not committed", paths: changed, reviewable: true))
         }
         if !untracked.isEmpty {
-            work.append(Work(text: count(untracked.count, "untracked file", "untracked files"), paths: untracked))
+            work.append(Work(text: count(untracked.count, "untracked file", "untracked files"), paths: untracked, reviewable: true))
         }
         if let only = s.onlyHere {
+            if !only.ignored.isEmpty {
+                let than = original.isEmpty ? "" : " from \(original)'s"
+                let files = count(only.ignored.count, "ignored file differs", "ignored files differ")
+                work.append(Work(text: files + than, paths: only.ignored))
+            }
             if only.stashes > 0 { work.append(Work(text: count(only.stashes, "stash", "stashes"))) }
-            let commits = merged ? only.offHead : only.commits
+            let commits = keepsBranch ? only.offBranch : merged ? only.offHead : only.commits
             if commits > 0 { work.append(Work(text: "\(count(commits, "commit", "commits")) found nowhere else")) }
             return work
         }
@@ -156,7 +176,7 @@ enum CopyRemoval {
     }
 
     /// The first files behind a count, so junk can be told from real work.
-    private static func shown(_ paths: [String]) -> [String] {
+    static func shown(_ paths: [String]) -> [String] {
         let more = paths.count - 5
         return paths.prefix(5).map { cutPath($0, to: 33) } + (more > 0 ? ["and \(more) more"] : [])
     }
@@ -172,7 +192,7 @@ enum CopyRemoval {
         return "\(name.prefix(head))…\(name.suffix(keep - head))"
     }
 
-    private static func branch(of project: Project) -> String {
+    static func branch(of project: Project) -> String {
         project.worktreeBranch ?? worktreeBranchName(project.name)
     }
 

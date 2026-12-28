@@ -35,9 +35,21 @@ tags: [demo, terminal, conversation]
 - extendedWaitUntil:
     visible: "Wrap"
     timeout: 5000
-- swipe:
-    start: 50%, 55%
-    end: 50%, 32%
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: 50%, 55%
+          end: 50%, 32%
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - scrollUntilVisible:
+          element: "Wrap"
+          direction: DOWN
+          centerElement: true
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-diff

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.linkicons.SiteIcon
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.allowCopyScripts
 import cx.lpm.mobile.core.data.projects.canEditAbout
+import cx.lpm.mobile.core.data.projects.canPromptEachCopy
 import cx.lpm.mobile.core.data.projects.canSetCopyPorts
 import cx.lpm.mobile.core.data.projects.canSetCopyScripts
 import cx.lpm.mobile.core.data.projects.loadCopyScripts
@@ -50,6 +51,9 @@ class DuplicateViewModel @AssistedInject constructor(
 
     /** The Mac keeps a project's About: the sheet asks for one per copy. */
     val canEditAbout: Boolean get() = projects?.canEditAbout == true
+
+    /** The Mac takes a task of its own for each copy. */
+    val canPromptEachCopy: Boolean get() = projects?.canPromptEachCopy == true
 
     /** Every project as the Mac lists it, for what the own-ports switch shows. */
     val projectList: StateFlow<List<Project>> = projects?.let { store ->

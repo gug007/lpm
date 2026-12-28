@@ -11,6 +11,8 @@ function originalOf(name: unknown): string {
   return p.parentName ?? p.name;
 }
 
+export const setupScriptOf = (name: string): string => saved.get(originalOf(name))?.setup ?? "";
+
 const script = (command: string): CopyScript => ({ command, repo: "", held: false });
 
 function read({ name }: Record<string, unknown>): CopyScripts {

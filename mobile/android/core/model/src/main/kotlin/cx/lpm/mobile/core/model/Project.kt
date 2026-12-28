@@ -17,6 +17,8 @@ data class Project(
     val sshHost: String? = null,
     /** Only part of a project yet: a synced copy whose first sync isn't through. */
     val unfinishedSync: UnfinishedSync? = null,
+    /** On a copy that is still being set up on the Mac; null once it's through. */
+    val setup: CopySetup? = null,
     // The project this is a duplicate of; empty for originals. Drives whether the
     // phone offers "Remove" (only duplicates, whose folders are deleted on remove).
     val parentName: String,
@@ -119,6 +121,7 @@ data class Project(
             isRemote = o.bool("isRemote") ?: false,
             sshHost = o.string("sshHost"),
             unfinishedSync = o.obj("unfinishedSync")?.let(UnfinishedSync::parse),
+            setup = o.obj("setup")?.let(CopySetup::parse),
             parentName = o.string("parentName").orEmpty(),
             worktree = o.bool("worktree") ?: false,
             worktreeBranch = o.string("worktreeBranch"),

@@ -21,6 +21,9 @@
 //                     [--model=X] [--effort=X]   (launch_pick.rs)
 //   remove_project <project> [--force=BOOL]
 //               (--force: also a copy with work found nowhere else, copy_unsaved.rs)
+//   remove_project_keep_branch <project> [--force=BOOL]
+//               (a worktree's branch stays; a name of its own, as an older lpm
+//               would skip an option it doesn't know and delete the branch)
 //   run_task <project> [--action=X | --command=X] [--prompt=TEXT] [--report-tab]
 //               [--model=X] [--effort=X]   (launch_pick.rs)
 //               (--report-tab: wait for the tab it opens and reply with its id)
@@ -312,7 +315,8 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "config_apply" => cmd_config_apply(args, app),
         "set_auto_pull" => cmd_set_auto_pull(args, app),
         "refresh_label" => crate::label_probes::cmd_refresh_label(args),
-        "remove_project" => cmd_remove_project(args, app),
+        "remove_project" => cmd_remove_project(args, app, false),
+        "remove_project_keep_branch" => cmd_remove_project(args, app, true),
         "archive_project" => crate::project_archive::cmd_set_archived(args, app, true),
         "unarchive_project" => crate::project_archive::cmd_set_archived(args, app, false),
         "run_task" => cmd_run_task(args, app),
@@ -636,7 +640,7 @@ fn cmd_duplicate_project(
         }
     }
     // Showing the first copy mounts it, so its task starts without a click.
-    let mut tasks = crate::copy_tasks::CopyTasks::new(app, run_task.clone(), true);
+    let mut tasks = crate::copy_tasks::CopyTasks::new(app, true);
 
     let mut created: Vec<String> = Vec::new();
     let mut behind: Vec<(String, String)> = Vec::new();
@@ -682,7 +686,7 @@ fn cmd_duplicate_project(
                 let n = copy.name;
                 created.push(n.clone());
                 behind.extend(copy.behind.map(|why| (n.clone(), why)));
-                tasks.copied(&n);
+                tasks.copied(&n, run_task.clone());
                 writeln!(w, "PROGRESS {} {} {}", created.len(), count, n)?;
                 w.flush()?;
             }
@@ -752,17 +756,21 @@ fn issue_option(
     crate::issues::read_issue(root, number).map(Some)
 }
 
-fn cmd_remove_project(args: &[String], app: &AppHandle) -> String {
+fn cmd_remove_project(args: &[String], app: &AppHandle, keeps_branch: bool) -> String {
     let (positional, options) = parse_options(args);
     if positional.is_empty() {
         return "ERROR: usage: remove_project <project> [--force=BOOL]".into();
     }
     if !bool_opt(&options, "force", false) {
-        if let Some(why) = crate::copy_unsaved::refusal(&positional[0]) {
+        if let Some(why) = crate::copy_unsaved::refusal(&positional[0], keeps_branch) {
             return format!("ERROR: {why}");
         }
     }
-    match crate::projects_crud::remove_project_noted(app.clone(), positional[0].clone()) {
+    match crate::projects_crud::remove_project_noted(
+        app.clone(),
+        positional[0].clone(),
+        keeps_branch,
+    ) {
         Ok(Some(note)) => format!("OK {}", note.split_whitespace().collect::<Vec<_>>().join(" ")),
         Ok(None) => "OK".into(),
         Err(e) => format!("ERROR: {e}"),
@@ -1878,6 +1886,7 @@ mod tests {
             "config_apply",
             "set_auto_pull",
             "remove_project",
+            "remove_project_keep_branch",
             "archive_project",
             "unarchive_project",
             "run_task",

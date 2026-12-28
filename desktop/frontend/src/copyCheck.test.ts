@@ -28,7 +28,7 @@ const work = (only: Partial<OnlyHere> = {}, more: Partial<UnsavedWork> = {}): Un
   untracked: 0,
   unpushed: 0,
   base: null,
-  onlyHere: { commits: 0, offHead: 0, stashes: 0, head: "abc", ...only },
+  onlyHere: { commits: 0, offHead: 0, stashes: 0, head: "abc", ignored: [], ...only },
   ...more,
 });
 const merged = (more: Partial<PullRequestInfo> = {}) => ({ number: 41, state: "MERGED", headMerged: true, ...more });
@@ -103,6 +103,7 @@ describe("a merged copy", () => {
       false,
     ]);
     expect((await note(work({ commits: 4, head: undefined })))[1]).toBe(false);
+    expect((await note(work({ commits: 4, ignored: undefined })))[1]).toBe(false);
   });
 });
 
@@ -129,13 +130,13 @@ describe("byRisk", () => {
       ["/c", dirty],
       ["/d", dirty],
     ]);
-    expect(byRisk([a, b, c, d], checks)).toEqual({ copies: [c, d, b, a], atRisk: 2 });
+    expect(byRisk([a, b, c, d], checks)).toEqual({ copies: [c, d, b, a], checked: true });
   });
 
   it("moves nothing until every copy has been checked", () => {
-    expect(byRisk([a, b], new Map([["/b", dirty]]))).toEqual({ copies: [a, b], atRisk: 0 });
+    expect(byRisk([a, b], new Map([["/b", dirty]]))).toEqual({ copies: [a, b], checked: false });
     const looking = new Map<string, CopyCheck>([["/a", { work: work({ commits: 1 }), merged: undefined }], ["/b", dirty]]);
-    expect(byRisk([a, b], looking)).toEqual({ copies: [a, b], atRisk: 0 });
+    expect(byRisk([a, b], looking)).toEqual({ copies: [a, b], checked: false });
   });
 });
 

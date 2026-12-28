@@ -1,15 +1,16 @@
 import { ActionPicker } from "./ActionPicker";
 import { ShellCommandInput } from "./ShellCommandInput";
 import { CopyPromptField } from "./CopyPromptField";
+import { CopyTaskField } from "./CopyTaskField";
 import type { ComposerHistory, ComposerValue } from "./InputComposer";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { HELPER_TEXT } from "./ui/fields";
 import { flattenRunnableActions } from "../actionTree";
-import { runAgent, standIn, standInNote } from "../copyRuns";
+import { standIn, standInNote } from "../copyRuns";
 import type { ActionInfo, AICLI, CopyOverride, CopyRunMode } from "../types";
 
 const OPTIONS: { value: CopyRunMode; label: string }[] = [
-  { value: "default", label: "Default" },
+  { value: "default", label: "Same as the rest" },
   { value: "none", label: "Nothing" },
   { value: "action", label: "Action" },
   { value: "command", label: "Command" },
@@ -20,7 +21,14 @@ interface CopyRunConfigProps {
   // The agent in the terminal the prompt was typed for, if it was.
   tabAgent: AICLI | null;
   override: CopyOverride | null;
+  // What it does without a run of its own, in a sentence.
+  sharedNote: string;
   sharedPrompt: ComposerValue;
+  // Its own task while every copy has one, in place of the shared prompt.
+  task?: ComposerValue;
+  onTask: (task: ComposerValue) => void;
+  // Whether what it runs, its own or the shared run, starts an agent.
+  hasAgent: boolean;
   // What the dialog makes: "copy" or "worktree".
   item: string;
   // Who else gets the shared prompt, in words: "the other copies".
@@ -37,7 +45,11 @@ export function CopyRunConfig({
   actions,
   tabAgent,
   override,
+  sharedNote,
   sharedPrompt,
+  task,
+  onTask,
+  hasAgent,
   item,
   others,
   onChangeMode,
@@ -86,28 +98,35 @@ export function CopyRunConfig({
       )}
 
       {!override ? (
-        <p className={`mt-2 ${HELPER_TEXT}`}>
-          Inherits the shared default.
-        </p>
+        <p className={`mt-2 ${HELPER_TEXT} [overflow-wrap:anywhere]`}>{sharedNote}</p>
       ) : override.mode === "none" ? (
         <p className={`mt-2 ${HELPER_TEXT}`}>Nothing runs on this {item}.</p>
-      ) : runAgent(override, actions, tabAgent) ? (
-        <CopyPromptField
-          own={override.prompt}
-          shared={sharedPrompt}
-          onChange={(prompt) => onPatchOverride({ prompt })}
-          item={item}
-          others={others}
-          history={history}
-          aiCwd={aiCwd}
-        />
       ) : (
-        <p className={`mt-1.5 ${HELPER_TEXT}`}>
-          {override.mode === "command"
-            ? `Runs in a terminal on this ${item} as soon as it's created.`
-            : `Starts on this ${item} in the background as soon as it's created.`}
-        </p>
+        !hasAgent && (
+          <p className={`mt-1.5 ${HELPER_TEXT}`}>
+            {override.mode === "command"
+              ? `Runs in a terminal on this ${item} as soon as it's created.`
+              : `Starts on this ${item} in the background as soon as it's created.`}
+          </p>
+        )
       )}
+
+      {hasAgent &&
+        (task ? (
+          <CopyTaskField task={task} onChange={onTask} item={item} history={history} aiCwd={aiCwd} />
+        ) : (
+          override && (
+            <CopyPromptField
+              own={override.prompt}
+              shared={sharedPrompt}
+              onChange={(prompt) => onPatchOverride({ prompt })}
+              item={item}
+              others={others}
+              history={history}
+              aiCwd={aiCwd}
+            />
+          )
+        ))}
     </div>
   );
 }

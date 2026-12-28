@@ -3,28 +3,31 @@ import { ChevronDown } from "lucide-react";
 import DialogCopyOverride from "./dialog-copy-override";
 import {
   copyLabel,
-  overrideSummary,
+  runSummary,
   type CopyDraft,
   type CopyRunMode,
+  type RunMode,
 } from "./dialog-data";
 import { FIELD } from "./dialog-styles";
 
 export default function DialogCopyRow({
   index,
   copy,
+  shared,
   expanded,
   onToggle,
   onModeChange,
 }: {
   index: number;
   copy: CopyDraft;
+  shared: RunMode;
   expanded: boolean;
   onToggle: () => void;
   onModeChange: (next: CopyRunMode) => void;
 }) {
   const panelId = useId();
   const label = copyLabel(copy.serial);
-  const summary = overrideSummary(copy.override);
+  const summary = runSummary(copy.override ?? shared);
   return (
     <li className="menu-pop grid grid-cols-[1rem_minmax(0,1fr)_auto] items-center gap-2.5 sm:grid-cols-[1rem_minmax(0,1fr)_6.5rem]">
       <span
@@ -62,6 +65,7 @@ export default function DialogCopyRow({
           id={panelId}
           label={label}
           override={copy.override}
+          shared={shared}
           onChange={onModeChange}
         />
       )}

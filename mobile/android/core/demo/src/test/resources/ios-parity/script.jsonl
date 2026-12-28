@@ -1264,6 +1264,12 @@
 {"at": 115200, "frame": {"t": "answerAgent", "project": "blog", "terminalId": "demo-blog-5", "action": "pick", "key": "claude_code_demo-blog-5", "ts": 1792089114923, "dialog": "demo-approve-plan-2", "option": "2", "reqId": "p2"}}
 {"at": 115800, "frame": {"t": "agentDialog", "project": "api-gateway", "terminalId": "demo-api-gateway-claude"}}
 {"at": 115900, "frame": {"t": "answerAgent", "project": "api-gateway", "terminalId": "demo-api-gateway-claude", "action": "input", "key": "claude_code_demo-api-gateway-claude", "ts": 1792089115823, "dialog": "demo-approve-route", "option": "1", "text": "And log it", "reqId": "y2"}}
+{"at": 116500, "frame": {"t": "copySetupOutput", "project": "storefront-4"}}
+{"at": 116600, "frame": {"t": "stopCopySetup", "project": "storefront-5"}}
+{"at": 116600, "frame": {"t": "copySetupOutput", "project": "storefront-5"}}
+{"at": 116700, "frame": {"t": "copyMerge", "project": "storefront-4"}}
+{"at": 116700, "frame": {"t": "copyMerge", "project": "storefront"}}
+{"at": 116800, "frame": {"t": "gitCommit", "project": "storefront-4", "message": "Fix the badge", "files": ["components/CheckoutForm.tsx"]}}
 {"at": 118000, "frame": {"t": "terminals", "project": "blog"}}
 {"at": 119500, "frame": {"t": "agentAnswers", "id": "demo-api-gateway-claude", "project": "api-gateway"}}
 {"at": 119500, "frame": {"t": "terminals", "project": "api-gateway"}}
@@ -1274,6 +1280,12 @@
 {"at": 121200, "frame": {"t": "in", "id": "demo-api-gateway-claude", "d": "first\r"}}
 {"at": 121300, "frame": {"t": "in", "id": "demo-api-gateway-claude", "d": "second\r"}}
 {"at": 121400, "frame": {"t": "takeBack", "project": "api-gateway", "terminalId": "demo-api-gateway-claude", "queued": ["first", "second"], "at": 0, "reqId": "k1"}}
+{"at": 122000, "frame": {"t": "copyMerge", "project": "storefront-4"}}
+{"at": 122000, "frame": {"t": "copyMergeInto", "project": "storefront-4"}}
+{"at": 123000, "frame": {"t": "copyMerge", "project": "storefront-4"}}
+{"at": 123000, "frame": {"t": "git", "project": "storefront-4"}}
+{"at": 123000, "frame": {"t": "git", "project": "storefront"}}
 {"at": 125000, "frame": {"t": "takeBack", "project": "api-gateway", "terminalId": "demo-api-gateway-claude", "queued": ["second"], "at": 0, "reqId": "k2"}}
 {"at": 125000, "frame": {"t": "takeBack", "project": "api-gateway", "terminalId": "nope", "queued": ["x"], "at": 3, "reqId": "k3"}}
+{"at": 125500, "frame": {"t": "copySetupOutput", "project": "storefront-4"}}
 {"at": 128000}

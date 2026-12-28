@@ -18,8 +18,8 @@ vi.mock("../../../../bridge/commands", async (original) => ({
 }));
 vi.mock("../../../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn(), EventsOn: () => () => {} }));
 vi.mock("../../../highlight", () => ({ ensureLang: vi.fn(async () => false), tokenizeLines: vi.fn() }));
-vi.mock("./RemoveCopyDialog", () => ({
-  RemoveCopyDialog: ({ copy }: { copy: ProjectInfo }) => <div data-asking={copy.name} />,
+vi.mock("../../DeleteCopyDialog", () => ({
+  DeleteCopyDialog: ({ copy }: { copy: ProjectInfo }) => <div data-asking={copy.name} />,
 }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

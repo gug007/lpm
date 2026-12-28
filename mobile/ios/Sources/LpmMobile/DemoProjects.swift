@@ -306,6 +306,7 @@ extension DemoServer {
         if excludeUncommitted { world.git[copyName]?.files = [] }
         if pullLatest { world.git[copyName]?.behind = 0 }
         if let groupName { moveProjectToFolder(copyName, folder: groupName) }
+        demoSetUp(copyName)
         guard !runCmd.isEmpty else { return }
         ensureShellTerminal(copyName)
         demoWriteToShell(project: copyName, text: runCmd + "\r\n")
@@ -666,6 +667,8 @@ extension DemoServer {
         world.sidebarOrder.removeAll { $0 == name }
         world.ciCreated[name] = nil
         world.ciMerged.remove(name)
+        world.copyMerged[name] = nil
+        world.setupOutput[name] = nil
         for i in world.folders.indices {
             world.folders[i].members.removeAll { $0 == name }
         }
@@ -685,6 +688,7 @@ extension DemoServer {
             p.parentName = original
             p.copyPorts = nil
             p.copySetup = ""
+            p.setup = nil
             p.copyCleanup = ""
             p.copySlot = world.freeCopySlot(of: original)
             p.running = false

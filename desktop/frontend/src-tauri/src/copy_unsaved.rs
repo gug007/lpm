@@ -8,16 +8,20 @@ use std::collections::HashSet;
 
 /// `None` when nothing is lost with the project `name`: every change is somewhere
 /// else too, its folder has no repository to tell by, or it's no copy on this
-/// computer, whose folder stays.
-pub(crate) fn refusal(name: &str) -> Option<String> {
+/// computer, whose folder stays. `keeps_branch` leaves a worktree's branch and the
+/// commits on it.
+pub(crate) fn refusal(name: &str, keeps_branch: bool) -> Option<String> {
     config::peek_parent(name)?;
     let root = crate::gitbring::local_root(name).ok()?;
     let lost = lost_with(
         &root,
-        || copy_only_here::of_project(name),
         || {
-            crate::pull_request::branch_pull_request(root.clone()).is_some_and(|pr| pr.head_merged)
+            copy_only_here::with_ignored(name, None).map(|only| match keeps_branch {
+                true => only.without_branch(),
+                false => only,
+            })
         },
+        || crate::pull_request::branch_pull_request(root.clone()).is_some_and(|pr| pr.head_merged),
     );
     said(&config::project_display_name(name), &root, lost)
 }
@@ -46,7 +50,9 @@ fn lost_with(
 
 fn listed(files: &[ChangedFile], only: &OnlyHere) -> Vec<String> {
     let paths = |untracked: bool| {
-        let of_kind = files.iter().filter(|f| (f.status == "untracked") == untracked);
+        let of_kind = files
+            .iter()
+            .filter(|f| (f.status == "untracked") == untracked);
         let paths: HashSet<&str> = of_kind.map(|f| f.path.as_str()).collect();
         paths.len() as u64
     };
@@ -58,6 +64,11 @@ fn listed(files: &[ChangedFile], only: &OnlyHere) -> Vec<String> {
             only.commits,
             "commit found nowhere else",
             "commits found nowhere else",
+        ),
+        (
+            only.ignored.as_ref().map_or(0, Vec::len) as u64,
+            "ignored file that differs from the original's",
+            "ignored files that differ from the original's",
         ),
     ]
     .into_iter()

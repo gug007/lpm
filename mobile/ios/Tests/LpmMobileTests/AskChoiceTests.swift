@@ -34,6 +34,18 @@ final class AskChoiceTests: XCTestCase {
         XCTAssertFalse(choice.asks(nil))
     }
 
+    func testSaysWhatPickingAnAnswerThatIsWrittenDoes() throws {
+        let dialog = AgentDialogRead(["project": "api", "terminalId": "t", "key": "k", "ts": 1, "dialog": [
+            "id": "d", "question": "Would you like to proceed?", "options": [
+                ["key": "1", "label": "Yes, and auto-accept edits"],
+                ["key": "3", "label": "Tell Claude what to change", "typed": true, "input": true, "approves": true],
+                ["key": "4", "label": "Something else", "typed": true, "input": true],
+            ]]]).dialog
+        let options = try XCTUnwrap(dialog).options
+        XCTAssertEqual(options.map { $0.meaning(writesHere: true) }, ["", "Write what should change", "Type your own answer"])
+        XCTAssertEqual(options.map { $0.meaning(writesHere: false) }, ["", "Type it in the terminal", "Type it in the terminal"])
+    }
+
     func testSaysWhichOfSeveralItIs() {
         XCTAssertEqual(read("d", place: "1 of 3").dialog?.place, "1 of 3")
         XCTAssertNil(read("d", place: "").dialog?.place)

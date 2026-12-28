@@ -21,9 +21,7 @@ extension DemoWorld {
     /// Its merged pull request was squashed, so the commit it holds is on no branch there.
     func onlyHere(_ project: String, _ repo: GitRepo) -> [String: Any]? {
         guard repo.isRepo, let copy = self.project(named: project), !copy.parentName.isEmpty else { return nil }
-        let original = git[copy.parentName]
-        let there = original?.branch == repo.branch ? original?.ahead ?? 0 : 0
-        let commits = max(0, repo.ahead - there) + (ciMerged.contains(project) ? 1 : 0)
+        let commits = commitsOnlyIn(copy, repo) + (ciMerged.contains(project) ? 1 : 0)
         return ["commits": commits, "offHead": 0, "stashes": 0, "head": "5d1f0a7c3e9b2d4f6a8c0e1b3d5f7a9c2e4b6d80"]
     }
 }

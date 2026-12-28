@@ -260,13 +260,20 @@ export type RunMode = "none" | "action" | "command";
 export type DuplicateMode = "copy" | "worktree";
 
 // A copy the "Bulk Duplicate" flow has promised but not yet created. The sidebar
-// deals a skeleton row into `parent`'s deck for each, so the list shows where the
-// copy is going to land while it is being made.
+// deals a row into `parent`'s deck for each, so the list shows where the copy is
+// going to land while it is being made.
 export interface PendingDuplicate {
   id: number;
   parent: string;
+  // What it's going to be called, as a project and in the list
+  // (store/pendingCopies.ts).
+  name: string;
   label: string;
   worktree: boolean;
+  // It's its turn; the ones after it wait.
+  making?: boolean;
+  // What starts in it once it's set up (copySetup.ts).
+  starts?: string;
 }
 
 // A copy's per-run override of the shared default. `null` at the call site means
@@ -378,6 +385,9 @@ export interface ProjectInfo {
   copyPorts?: number;
   // How far this copy's ports moved.
   portOffset?: number;
+  // On a new copy whose install or setup script still runs: which command, and
+  // since when (copy_setup.rs).
+  setup?: { command: string; startedAt: number };
 }
 
 /** An agent's tab, as the sidebar lists it. */

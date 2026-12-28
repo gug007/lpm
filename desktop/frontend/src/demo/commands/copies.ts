@@ -2,13 +2,16 @@ import { dirname, joinPath } from "../../path";
 import type { IssueStart } from "../../issues";
 import type { CommandMap } from "../backend";
 import { giveSlot } from "./copyPorts";
+import { setUpCopy } from "./copySetup";
 import { issueBranch } from "./issues";
 import { addProject, cloneGit, freeName, project, type Project } from "./state";
 
-// The dialog's label starts as the copy's folder name, so that's what it's called.
-function copyName(label: unknown, fallback: string): string {
-  return freeName(typeof label === "string" && label.trim() ? label.trim() : fallback);
+// Named after the id the dialog picked, as the app names a copy's folder.
+function copyName(src: Project, folderId: unknown, fallback: string): string {
+  return freeName(`${src.parentName ?? src.name}-${typeof folderId === "string" && folderId ? folderId : fallback}`);
 }
+
+const labelOf = (label: unknown) => (typeof label === "string" && label.trim() ? label.trim() : undefined);
 
 export function copyOf(src: Project, name: string, root: string): Project {
   return {
@@ -33,24 +36,29 @@ function aboutOf(about: unknown): string | undefined {
   return typeof about === "string" && about.trim() ? about.trim() : undefined;
 }
 
-function duplicate({ name: source, label, about, excludeUncommitted }: Record<string, unknown>): string {
+async function duplicate(args: Record<string, unknown>): Promise<string> {
+  const { name: source, label, about, excludeUncommitted, reinstallDeps, folderId } = args;
   const src = project(String(source));
   if (!src) throw new Error(`project "${source}" not found`);
-  const name = copyName(label, `${src.parentName ?? src.name}-2`);
+  const name = copyName(src, folderId, "2");
   const copy = copyOf(src, name, joinPath(dirname(src.root), name));
+  copy.label = labelOf(label);
   copy.about = aboutOf(about);
   if (excludeUncommitted) atHead(copy);
   giveSlot(copy);
   addProject(copy);
+  await setUpCopy(copy, !!reinstallDeps);
   return name;
 }
 
 // A Git worktree: the last commit, checked out on a branch of its own.
-function worktree({ name: source, label, about, issue }: Record<string, unknown>): string {
+async function worktree(args: Record<string, unknown>): Promise<string> {
+  const { name: source, label, about, issue, reinstallDeps, folderId } = args;
   const src = project(String(source));
   if (!src) throw new Error(`project "${source}" not found`);
-  const name = copyName(label, `${src.parentName ?? src.name}-wt`);
+  const name = copyName(src, folderId, "wt");
   const copy = copyOf(src, name, joinPath(dirname(src.root), `.worktrees/${name}`));
+  copy.label = labelOf(label);
   copy.about = aboutOf(about);
   copy.worktree = true;
   atHead(copy);
@@ -61,6 +69,7 @@ function worktree({ name: source, label, about, issue }: Record<string, unknown>
   copy.git.branches = [{ name: branch, ageMs: 0 }, ...copy.git.branches];
   giveSlot(copy);
   addProject(copy);
+  await setUpCopy(copy, !!reinstallDeps);
   return name;
 }
 

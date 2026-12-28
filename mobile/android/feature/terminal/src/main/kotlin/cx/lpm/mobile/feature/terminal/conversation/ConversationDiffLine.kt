@@ -41,10 +41,11 @@ internal fun ConversationDiffLine(
     when (row) {
         is ConversationDiffRow.Hunk -> Band(
             ConversationDiffRow.hunkLabel(row.line, row.section),
+            wrap,
             modifier.background(colors.label.copy(alpha = 0.06f))
         )
 
-        is ConversationDiffRow.Note -> Band(row.text, modifier)
+        is ConversationDiffRow.Note -> Band(row.text, wrap, modifier)
 
         is ConversationDiffRow.Code -> {
             val (tone, number) = when (row.change) {
@@ -93,15 +94,15 @@ internal fun diffStyle(): TextStyle =
     LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
 
 @Composable
-private fun Band(text: String, modifier: Modifier = Modifier) {
+private fun Band(text: String, wrap: Boolean, modifier: Modifier = Modifier) {
     DisableSelection {
         Text(
             text = text,
             modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp),
             style = diffStyle(),
             color = LpmTheme.colors.secondaryLabel,
-            maxLines = 1,
-            softWrap = false
+            maxLines = if (wrap) Int.MAX_VALUE else 1,
+            softWrap = wrap
         )
     }
 }

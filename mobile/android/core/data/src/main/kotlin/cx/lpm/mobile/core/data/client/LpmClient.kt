@@ -626,6 +626,15 @@ class LpmClient internal constructor(
         // whose pull request has merged.
         const val MERGED_COPIES_FEATURE = "mergedCopies"
 
+        // A copy's `setup`, what it prints and stopping it.
+        const val COPY_SETUP_FEATURE = "copySetup"
+
+        // Merging a copy's commits into the project it was made from.
+        const val COPY_MERGE_FEATURE = "copyMerge"
+
+        // `prompts` on `duplicate`: a task of its own for each copy.
+        const val COPY_PROMPTS_FEATURE = "copyPrompts"
+
         // `startFromIssue`: an agent started on an issue, in a worktree on its branch.
         const val START_FROM_ISSUE_FEATURE = "startFromIssue"
 

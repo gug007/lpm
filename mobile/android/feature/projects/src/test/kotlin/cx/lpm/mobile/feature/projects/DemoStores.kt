@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.machines.MachineImporter
+import cx.lpm.mobile.core.data.projects.CopyWorkStore
 import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.push.WaitingHeadsUp
 import cx.lpm.mobile.core.data.queued.QueuedPromptsStore
@@ -62,6 +63,7 @@ val ScreenStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::TellWhenStore),
     SessionStore.Factory(::QueuedPromptsStore),
     SessionStore.Factory(::MergedCopiesStore),
+    SessionStore.Factory(::CopyWorkStore),
     SessionStore.Factory(::LinkIconStore)
 )
 

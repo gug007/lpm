@@ -11,6 +11,7 @@
 //! were scripts has no such line, and its branch tells.
 use crate::config::{self, repo_trust};
 use crate::copy_script_run;
+use crate::copy_setup::Step;
 use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_norway::Value as Yaml;
@@ -189,27 +190,27 @@ fn script_env(copy: &str, original_root: &str) -> BTreeMap<String, String> {
     env
 }
 
-/// Runs the original's setup script in a copy that was just made.
-pub(crate) fn set_up(original: &str, copy: &str, copy_root: &Path) -> Result<(), String> {
+/// Running the original's setup script in a copy that was just made. None when
+/// there's none, or it isn't allowed to.
+pub(crate) fn setup_step(
+    original: &str,
+    copy: &str,
+    copy_root: &Path,
+) -> Result<Option<Step>, String> {
     let Some((root, scripts)) = scripts_of(original)? else {
-        return Ok(());
+        return Ok(None);
     };
-    let script = &scripts.setup;
+    let script = scripts.setup;
     if script.command.is_empty() || script.held {
-        return Ok(());
+        return Ok(None);
     }
-    copy_script_run::run(
-        &script.command,
-        copy_root,
-        &script_env(copy, &root),
-        Kind::Setup.limit(),
-    )
-    .map_err(|e| {
-        format!(
-            "{SETUP_FAILED} in {}: {e}",
-            config::project_display_name(copy)
-        )
-    })
+    Ok(Some(Step {
+        command: script.command,
+        root: copy_root.to_path_buf(),
+        env: script_env(copy, &root),
+        limit: Some(Kind::Setup.limit()),
+        failed: format!("{SETUP_FAILED} in {}", config::project_display_name(copy)),
+    }))
 }
 
 /// The script `name`'s copies run when they are made, with the original's folder.

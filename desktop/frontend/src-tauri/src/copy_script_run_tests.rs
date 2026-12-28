@@ -50,13 +50,14 @@ fn something_left_running_doesnt_hold_it_up() {
 fn one_that_never_ends_is_stopped() {
     let dir = tempfile::tempdir().unwrap();
     let e = run(
-        "echo waiting; sleep 60",
+        "echo waiting; sleep 60\ntouch after",
         dir.path(),
         &env(&[]),
         Duration::from_secs(5),
     )
     .unwrap_err();
     assert!(e.starts_with("it ran for 5 seconds and was stopped"), "{e}");
+    assert!(!dir.path().join("after").exists());
 }
 
 #[test]
@@ -64,7 +65,7 @@ fn the_tail_is_short_and_plain() {
     let noisy: String = (0..40)
         .map(|n| format!("\u{1b}[32mline {n}\u{1b}[0m\r\n\n"))
         .collect();
-    let said = tail(std::io::Cursor::new(noisy.into_bytes()));
+    let said = tail(std::io::Cursor::new(noisy.into_bytes()), 0);
     assert_eq!(said.lines().count(), TAIL_LINES);
     assert!(
         said.starts_with("line 28\n") && said.ends_with("line 39"),

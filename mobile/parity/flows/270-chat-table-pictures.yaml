@@ -21,10 +21,17 @@ tags: [demo, terminal, conversation]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-table
-- tapOn: "Copy Table"
-- extendedWaitUntil:
-    visible: "Copied"
-    timeout: 1500
+- tapOn:
+    text: "Copy Table"
+    waitToSettleTimeoutMs: 500
+# Android waits for the chat to be still before it looks, and by then the word is gone.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Copied"
+          timeout: 1500
 - scrollUntilVisible:
     element: "Image 1"
     direction: UP

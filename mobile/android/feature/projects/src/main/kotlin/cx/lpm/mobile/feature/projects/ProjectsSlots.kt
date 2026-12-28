@@ -10,6 +10,7 @@ import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.feature.projects.newtab.ActionInputsSlot
+import cx.lpm.mobile.feature.projects.remove.ReviewChangesSlot
 
 /**
  * The parts of the projects screens other features own. The app fills each in as
@@ -111,5 +112,7 @@ class ProjectsSlots(
         ) -> MessageReading
     )? = null,
     /** The reader's mini player at a reply's foot while it speaks, its band on `background`. */
-    val speechBar: @Composable (background: Color) -> Unit = {}
+    val speechBar: @Composable (background: Color) -> Unit = {},
+    /** Review Changes over the question before a copy goes (`:feature:git`). */
+    val reviewChanges: ReviewChangesSlot = { _, _, _, _ -> }
 )

@@ -59,12 +59,13 @@ final class MergedCopiesStore {
         }
     }
 
-    func remove(_ projects: [Project]) {
+    /// Removes copies, and no longer offers the merged ones among them.
+    func remove(_ projects: [Project], keepsBranch: Bool) {
         let names = projects.map(\.name)
         model?.noteRemoving(projects)
         copies.removeAll { names.contains($0.project) }
         if names.count == 1 {
-            model?.client?.removeProject(names[0])
+            model?.client?.removeProject(names[0], keepsBranch: keepsBranch)
         } else {
             model?.client?.removeProjects(names)
         }

@@ -72,6 +72,7 @@ fun DuplicateOptionsSheet(
     run: DuplicateRun? = null,
     again: DuplicateOptions? = null,
     canEditAbout: Boolean = false,
+    canPromptEachCopy: Boolean = false,
     projects: List<Project> = emptyList(),
     onCopyPorts: ((Project, Boolean) -> Unit)? = null,
     scripts: CopyScripts? = null,
@@ -86,12 +87,6 @@ fun DuplicateOptionsSheet(
     // Run in duplicates runs here too, and its title needs the room: iOS says only "Run".
     val confirm = if (runsHere) {
         stringResource(R.string.duplicate_run_confirm)
-    } else if (options.runMode != RunMode.None) {
-        if (single) {
-            stringResource(R.string.duplicate_run_one)
-        } else {
-            pluralStringResource(R.plurals.duplicate_run_many, options.count, options.count)
-        }
     } else {
         pluralStringResource(R.plurals.duplicate_create, options.count, options.count)
     }
@@ -145,7 +140,9 @@ fun DuplicateOptionsSheet(
             }
             CopiesSection(options, single, canEditAbout) { options = it }
             if (!single) LabelsSections(options, canEditAbout) { options = it }
-            RunSection(project, options, run) { options = it }
+            RunSection(project, options, run, offersEach = canPromptEachCopy && !single) {
+                options = it
+            }
             ListSection(
                 header = stringResource(R.string.duplicate_options),
                 headerStyle = ListHeaderStyle.Title
@@ -269,91 +266,4 @@ private fun LabelsSections(
             keyboardOptions = KeyboardOptions(autoCorrectEnabled = false)
         )
     }
-}
-
-@Composable
-private fun RunSection(
-    project: Project,
-    options: DuplicateOptions,
-    run: DuplicateRun?,
-    onChange: (DuplicateOptions) -> Unit
-) {
-    val modes = project.duplicateRunModes()
-    val starts = run?.let { options.standIn(it, project) }?.let { agent ->
-        HandoffAgent.ALL.firstOrNull { it.cli == agent }?.name ?: agent
-    }
-    val labels = mapOf(
-        RunMode.None to stringResource(R.string.duplicate_run_nothing),
-        RunMode.Action to stringResource(R.string.duplicate_run_action),
-        RunMode.Command to stringResource(R.string.duplicate_run_command)
-    )
-    ListSection(
-        header = stringResource(R.string.duplicate_run_header),
-        headerStyle = ListHeaderStyle.Title,
-        footer = when {
-            options.runMode == RunMode.None -> null
-            starts != null -> standInNote(project, options, starts)
-            else -> stringResource(R.string.duplicate_run_footer)
-        }
-    ) {
-        SegmentedControl(
-            options = modes.map { labels.getValue(it) },
-            selectedIndex = modes.indexOf(options.runMode).coerceAtLeast(0),
-            onSelect = { onChange(options.withRunMode(modes[it], project)) },
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
-        )
-        if (options.runMode == RunMode.Action) {
-            val actions = project.copyActions
-            val label = { name: String ->
-                val action = actions.firstOrNull { it.name == name }
-                when {
-                    action == null -> name
-                    action.emoji.isEmpty() -> action.label
-                    else -> "${action.emoji} ${action.label}"
-                }
-            }
-            PickerRow(
-                title = stringResource(R.string.duplicate_run_action),
-                sections = listOf(PickerSection(null, actions.map { it.name })),
-                selected = options.actionName,
-                onSelect = { onChange(options.copy(actionName = it)) },
-                optionLabel = label,
-                valueLabel = starts ?: label(options.actionName)
-            )
-        }
-        if (options.runMode == RunMode.Command) {
-            TextFieldRow(
-                value = options.command,
-                onValueChange = { onChange(options.copy(command = it)) },
-                placeholder = stringResource(R.string.duplicate_run_command),
-                textStyle = LpmTheme.typography.body.copy(fontFamily = FontFamily.Monospace),
-                keyboardOptions = PlainKeyboard,
-                maxLines = 4
-            )
-        }
-        if (run == null && options.agentTakesPrompt(project)) {
-            TextFieldRow(
-                value = options.prompt,
-                onValueChange = { onChange(options.copy(prompt = it)) },
-                placeholder = stringResource(R.string.duplicate_prompt),
-                maxLines = 4
-            )
-        }
-    }
-}
-
-/** Why [agent] starts on the copies in place of what is picked. */
-@Composable
-private fun standInNote(project: Project, options: DuplicateOptions, agent: String): String {
-    val action = project.copyActions.firstOrNull { it.name == options.actionName }
-        ?.takeIf { options.runMode == RunMode.Action }
-    return stringResource(
-        if (options.count == 1) {
-            R.string.duplicate_run_stand_in_one
-        } else {
-            R.string.duplicate_run_stand_in_each
-        },
-        action?.label ?: stringResource(R.string.duplicate_run_this_command),
-        agent
-    )
 }

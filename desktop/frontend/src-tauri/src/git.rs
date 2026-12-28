@@ -477,7 +477,8 @@ fn parse_status_and_files(raw: &str, cwd: &str) -> (GitStatus, Vec<ChangedFile>)
     let mut i = start;
     while i < entries.len() {
         let entry = entries[i];
-        if entry.len() < 4 {
+        // Too short to be one, or a file Git ignores.
+        if entry.len() < 4 || entry.starts_with("!! ") {
             i += 1;
             continue;
         }
@@ -539,19 +540,38 @@ fn parse_status_and_files(raw: &str, cwd: &str) -> (GitStatus, Vec<ChangedFile>)
 /// directory inflates `uncommitted` here — acceptable where the expanded file
 /// list is shown anyway. `git_status`/`git_changed_files` keep their behavior.
 pub fn git_status_and_files(cwd: &str) -> (GitStatus, Vec<ChangedFile>) {
-    let out = git_command(
-        cwd,
-        &[STATUS_PORCELAIN, &["--branch", "--untracked-files=all"]].concat(),
-        &[],
-    )
-    .output();
-    let raw = match out {
+    let (st, files, _) = scan(cwd, &[]);
+    (st, files)
+}
+
+/// The same scan, with the files Git ignores but no ignored folders.
+pub(crate) fn git_status_files_and_ignored(
+    cwd: &str,
+) -> (GitStatus, Vec<ChangedFile>, Vec<String>) {
+    let (st, files, raw) = scan(cwd, &["--ignored=matching"]);
+    (st, files, crate::ignored_own::Status::of(&raw).ignored)
+}
+
+fn scan(cwd: &str, more: &[&str]) -> (GitStatus, Vec<ChangedFile>, String) {
+    let args = [
+        STATUS_PORCELAIN,
+        &["--branch", "--untracked-files=all"],
+        more,
+    ]
+    .concat();
+    let raw = match git_command(cwd, &args, &[]).output() {
         Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).into_owned(),
-        _ => return (crate::git_unreadable::status(cwd), Vec::new()),
+        _ => {
+            return (
+                crate::git_unreadable::status(cwd),
+                Vec::new(),
+                String::new(),
+            )
+        }
     };
     let (mut st, files) = parse_status_and_files(&raw, cwd);
     fill_has_remote(&mut st, cwd);
-    (st, Place::of(cwd).listed(files))
+    (st, Place::of(cwd).listed(files), raw)
 }
 
 /// Which of `paths` git tracks. `-z` keeps names as they are: otherwise git

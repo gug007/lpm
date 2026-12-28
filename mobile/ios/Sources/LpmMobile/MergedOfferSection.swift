@@ -22,9 +22,7 @@ struct MergedOfferSection: View {
                     .controlSize(.small)
                 }
                 .padding(.vertical, 4)
-                .modifier(RemoveCopiesQuestion(removing: $confirming, merged: true) { copies in
-                    withAnimation { model.mergedCopies.remove(copies) }
-                })
+                .modifier(RemoveCopiesQuestion(removing: $confirming, merged: true))
             }
         }
     }

@@ -15,6 +15,9 @@ use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 use tauri::Emitter;
 
+/// `duplicate` may carry `prompts`, one for each copy.
+pub(super) const PROMPTS_FEATURE: &str = "copyPrompts";
+
 pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
     let (app, out, v) = (app.clone(), out.clone(), v.clone());
     std::thread::spawn(move || {
@@ -24,7 +27,7 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
 
 fn run(app: &AppHandle, out: &SyncSender<String>, v: &Value) -> Value {
     let name = text(v, "name");
-    let mut tasks = CopyTasks::new(app, task(v), false);
+    let mut tasks = CopyTasks::new(app, false);
     let (created, behind, err) = make(app, out, v, name, &mut tasks);
     let left = err.as_ref().map_or(0, |e| left(v, created.len(), e));
     let err = err.map(CopyFailure::said);
@@ -129,7 +132,7 @@ fn make(
             Err(e) => return (created, behind, Some(e)),
         };
         created.push(copy.clone());
-        tasks.copied(&copy);
+        tasks.copied(&copy, task(v, i));
         behind.extend(why.map(|why| (copy.clone(), why)));
         let progress = json!({ "t": "duplicateProgress", "done": created.len(), "total": total, "name": copy });
         let _ = out.try_send(progress.to_string());
@@ -147,9 +150,15 @@ fn strings(v: &Value, key: &str) -> Vec<String> {
         .collect()
 }
 
-/// The phone says its prompt goes only to an AI agent, so nothing else is typed it.
-fn task(v: &Value) -> Option<Value> {
-    let prompt = Some(text(v, "prompt")).filter(|p| !p.trim().is_empty());
+/// What copy `i` runs: with its own of `prompts` if there are any, else with the
+/// one for all. The phone says a prompt goes only to an AI agent, so nothing else is
+/// typed it.
+fn task(v: &Value, i: usize) -> Option<Value> {
+    let prompt = match v.get("prompts") {
+        Some(own) => own[i].as_str().unwrap_or_default(),
+        None => text(v, "prompt"),
+    };
+    let prompt = Some(prompt).filter(|p| !p.trim().is_empty());
     let mut task = match text(v, "runMode") {
         "action" => json!({ "kind": "action", "actionName": text(v, "action") }),
         "command" => json!({ "kind": "command", "command": text(v, "command") }),
@@ -167,21 +176,36 @@ mod tests {
     #[test]
     fn a_task_is_only_what_the_phone_asked_to_run() {
         assert_eq!(
-            task(&json!({ "runMode": "none", "command": "npm test" })),
+            task(&json!({ "runMode": "none", "command": "npm test" }), 0),
             None
         );
         assert_eq!(
-            task(&json!({ "runMode": "action", "action": "fix", "prompt": " " })),
+            task(
+                &json!({ "runMode": "action", "action": "fix", "prompt": " " }),
+                0
+            ),
             Some(
                 json!({ "kind": "action", "actionName": "fix", "prompt": null, "agentOnly": true })
             )
         );
         assert_eq!(
-            task(&json!({ "runMode": "command", "command": "claude", "prompt": "Fix it" })),
+            task(
+                &json!({ "runMode": "command", "command": "claude", "prompt": "Fix it" }),
+                0
+            ),
             Some(
                 json!({ "kind": "command", "command": "claude", "prompt": "Fix it", "agentOnly": true })
             )
         );
+    }
+
+    #[test]
+    fn each_copy_runs_with_its_own_prompt_and_never_another_s() {
+        let asked = json!({ "runMode": "command", "command": "claude", "prompts": ["Fix it", ""] });
+        let prompt = |i: usize| task(&asked, i).unwrap()["prompt"].clone();
+        assert_eq!(prompt(0), json!("Fix it"));
+        assert_eq!(prompt(1), Value::Null);
+        assert_eq!(prompt(2), Value::Null);
     }
 
     #[test]

@@ -736,9 +736,12 @@ or type one yourself."
     Remove {
         /// Project stem, `name:` field, or unambiguous prefix (required).
         name: String,
-        /// Also remove an original or SSH project (its folder is kept), or a copy with uncommitted files, stashes or commits found nowhere else (they are deleted for good).
+        /// Also remove an original or SSH project (its folder is kept), or a copy with uncommitted files, ignored files that differ from the original's, stashes or commits found nowhere else (they are deleted for good).
         #[arg(long)]
         force: bool,
+        /// Leave a worktree's lpm-created branch, with its commits, in the original's repository.
+        #[arg(long)]
+        keep_branch: bool,
         /// Emit a single machine-readable JSON object.
         #[arg(long)]
         json: bool,
@@ -1148,7 +1151,12 @@ fn main() -> ExitCode {
             false,
             json,
         ),
-        Commands::Remove { name, force, json } => remove::run(&ctx, &name, force, json),
+        Commands::Remove {
+            name,
+            force,
+            keep_branch,
+            json,
+        } => remove::run(&ctx, &name, force, keep_branch, json),
         Commands::Archive { name, json } => archive::run(&ctx, &name, true, json),
         Commands::Unarchive { name, json } => archive::run(&ctx, &name, false, json),
         Commands::AutoPull {

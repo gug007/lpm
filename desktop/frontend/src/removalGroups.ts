@@ -1,5 +1,5 @@
 import type { ProjectInfo } from "./types";
-import { onlyHereText, stashText, type UnsavedWork } from "./unsavedWork";
+import { ignoredText, onlyHereText, stashText, type UnsavedWork } from "./unsavedWork";
 import { count } from "./count";
 
 export interface RemovalGroups {
@@ -22,12 +22,14 @@ export const removalVerb = ({ deleted }: RemovalGroups): "Delete" | "Remove" => 
 const removalTotal = ({ deleted, kept }: RemovalGroups) => deleted.length + kept.length;
 
 export function removalTitle(groups: RemovalGroups): string {
+  if (removalTotal(groups) === 0) return "Nothing is ticked";
   const projects = count(removalTotal(groups), "project", "projects");
   return groups.deleted.length > 0 ? `Delete ${projects}?` : `Remove ${projects} from lpm?`;
 }
 
 export function removalSummary({ deleted, kept }: RemovalGroups): string {
   if (deleted.length === 0) {
+    if (kept.length === 0) return "Every project stays as it is.";
     if (kept.length === 1) return "Its folder stays on disk.";
     return kept.length === 2 ? "Both folders stay on disk." : `All ${kept.length} folders stay on disk.`;
   }
@@ -49,6 +51,8 @@ export function unsavedWorkPills(work: UnsavedWork): string[] {
   const pills: string[] = [];
   const uncommitted = work.changed + work.untracked;
   if (uncommitted > 0) pills.push(count(uncommitted, "uncommitted file", "uncommitted files"));
+  const ignored = ignoredText(work);
+  if (ignored) pills.push(ignored);
   const stashes = stashText(work);
   if (stashes) pills.push(stashes);
   const onlyHere = onlyHereText(work);

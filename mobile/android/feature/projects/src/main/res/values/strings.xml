@@ -177,8 +177,7 @@
     <string name="ci_merged_switch_failed">Couldn\'t switch branch</string>
     <string name="ok">OK</string>
     <string name="save">Save</string>
-    <string name="remove_title">Remove duplicate?</string>
-    <plurals name="remove_merged_title">
+    <plurals name="remove_title">
         <item quantity="one">Remove duplicate?</item>
         <item quantity="other">Remove %1$d duplicates?</item>
     </plurals>
@@ -195,29 +194,39 @@
         <item quantity="other">Remove %1$d copies</item>
     </plurals>
     <string name="merged_not_now">Not now</string>
-    <plurals name="merged_remove_message">
+    <string name="project_remove_message">This deletes “%1$s” and its folder from disk. This can\'t be undone.</string>
+    <string name="project_remove_worktree_message">This deletes “%1$s”: its worktree folder, everything inside it, and its branch %2$s. This can\'t be undone.</string>
+    <string name="project_remove_worktree_only_message">This deletes “%1$s”: its worktree folder and everything inside it. This can\'t be undone.</string>
+    <plurals name="project_remove_several_message">
         <item quantity="one">This deletes %1$d copy and its folder from disk. This can\'t be undone.</item>
         <item quantity="other">This deletes %1$d copies and their folders from disk. This can\'t be undone.</item>
     </plurals>
-    <plurals name="merged_remove_at_risk">
-        <item quantity="one">%1$d of %2$d has unsaved work:</item>
-        <item quantity="other">%1$d of %2$d have unsaved work:</item>
+    <plurals name="project_remove_at_risk">
+        <item quantity="one">%1$d of %2$d has unsaved work</item>
+        <item quantity="other">%1$d of %2$d have unsaved work</item>
     </plurals>
-    <plurals name="merged_remove_may_have">
-        <item quantity="one">%1$d of %2$d may have unsaved work:</item>
-        <item quantity="other">%1$d of %2$d may have unsaved work:</item>
-    </plurals>
-    <string name="merged_copy_unchecked">couldn\'t check</string>
-    <string name="merged_copy_unchecked_last_seen">couldn\'t check, last seen with %1$s</string>
-    <string name="merged_copy_worktree">%1$s and its branch %2$s</string>
-    <string name="merged_remove_cleanup">Their cleanup script runs first: %1$s</string>
-    <string name="project_remove_message">This deletes “%1$s” and its folder from disk. This can\'t be undone.</string>
-    <string name="project_remove_worktree_message">This deletes “%1$s”: its worktree folder, everything inside it, and its branch %2$s. This can\'t be undone.</string>
+    <string name="project_remove_may_be_at_risk" tools:ignore="PluralsCandidate">%1$d of %2$d may have unsaved work</string>
+    <string name="project_remove_row_branch">and its branch %1$s</string>
+    <string name="project_remove_row_unchecked">Couldn\'t check</string>
+    <string name="project_remove_row_last_seen">Couldn\'t check, last seen with %1$s</string>
+    <string name="project_remove_several">Remove %1$d</string>
     <string name="project_remove_cleanup">Its cleanup script runs first: %1$s</string>
+    <string name="project_remove_cleanup_several">Their cleanup script runs first: %1$s</string>
     <string name="project_remove_checking">Checking for unsaved work…</string>
     <string name="project_remove_unchecked">Couldn\'t check for unsaved work.</string>
-    <string name="project_remove_unchecked_last_seen">Couldn\'t check for unsaved work. Last seen here:\n%1$s</string>
-    <string name="project_remove_unsaved">Work that exists only here:</string>
+    <string name="project_remove_last_seen">Last seen here</string>
+    <string name="project_remove_unsaved">Work that exists only here</string>
+    <string name="project_remove_keep_branch">Keep its branch</string>
+    <plurals name="project_remove_branch_commits_stay">
+        <item quantity="one">%1$d commit found nowhere else stays in %2$s.</item>
+        <item quantity="other">%1$d commits found nowhere else stay in %2$s.</item>
+    </plurals>
+    <plurals name="project_remove_branch_commits_would_stay">
+        <item quantity="one">%1$d commit found nowhere else would stay in %2$s.</item>
+        <item quantity="other">%1$d commits found nowhere else would stay in %2$s.</item>
+    </plurals>
+    <string name="project_remove_branch_stays">The branch and its commits stay in %1$s.</string>
+    <string name="project_remove_branch_would_stay">The branch and its commits would stay in %1$s.</string>
     <plurals name="project_remove_more_files">
         <item quantity="one">and %1$d more</item>
         <item quantity="other">and %1$d more</item>
@@ -235,7 +244,6 @@
         <item quantity="other">Merge request !%1$d is merged with all %2$d commits.</item>
     </plurals>
     <string name="project_remove_nothing_lost">Nothing is lost.</string>
-    <string name="project_remove_bullet">• %1$s</string>
     <plurals name="project_remove_changed">
         <item quantity="one">%1$d changed file not committed</item>
         <item quantity="other">%1$d changed files not committed</item>
@@ -243,6 +251,14 @@
     <plurals name="project_remove_untracked">
         <item quantity="one">%1$d untracked file</item>
         <item quantity="other">%1$d untracked files</item>
+    </plurals>
+    <plurals name="project_remove_ignored">
+        <item quantity="one">%1$d ignored file differs</item>
+        <item quantity="other">%1$d ignored files differ</item>
+    </plurals>
+    <plurals name="project_remove_ignored_from">
+        <item quantity="one">%1$d ignored file differs from %2$s\'s</item>
+        <item quantity="other">%1$d ignored files differ from %2$s\'s</item>
     </plurals>
     <plurals name="project_remove_stashes">
         <item quantity="one">%1$d stash</item>
@@ -315,7 +331,14 @@
     <string name="duplicate_run_action">Action</string>
     <string name="duplicate_run_command">Command</string>
     <string name="duplicate_prompt">Prompt for an AI agent (optional)</string>
-    <string name="duplicate_run_footer">Runs in each new copy\'s terminal once it\'s ready. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_task_same">Same task</string>
+    <string name="duplicate_task_each">One each</string>
+    <string name="duplicate_task_for_copy">Task for copy %1$d</string>
+    <string name="duplicate_copy_number">Copy %1$d</string>
+    <string name="duplicate_run_footer_one">Runs in the new copy\'s terminal once it\'s ready. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_run_footer_each">Runs in each new copy\'s terminal once it\'s ready. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_run_agent_one">%1$s starts in the new copy once it\'s ready. Requires the lpm app open on your Mac.</string>
+    <string name="duplicate_run_agent_each">%1$s starts in each new copy once it\'s ready. Requires the lpm app open on your Mac.</string>
     <string name="duplicate_run_this_command">This command</string>
     <string name="duplicate_run_stand_in_one">%1$s can\'t take a prompt, so %2$s starts on the copy instead. Requires the lpm app open on your Mac.</string>
     <string name="duplicate_run_stand_in_each">%1$s can\'t take a prompt, so %2$s starts on each copy instead. Requires the lpm app open on your Mac.</string>
@@ -343,15 +366,10 @@
     <string name="copy_cleanup_hint">Runs in the copy just before it\'s deleted.</string>
     <string name="copy_script_from_repo">From .lpm.yml</string>
     <string name="copy_script_use_repo">Use the one in .lpm.yml</string>
-    <string name="duplicate_run_one">Run on the copy</string>
     <string name="duplicate_edit_again">Edit and try again</string>
     <plurals name="duplicate_make_others">
         <item quantity="one" tools:ignore="ImpliedQuantity">Make the other one</item>
         <item quantity="other">Make the other %1$d</item>
-    </plurals>
-    <plurals name="duplicate_run_many">
-        <item quantity="one">Run on %1$d copy</item>
-        <item quantity="other">Run on %1$d copies</item>
     </plurals>
     <plurals name="duplicate_create">
         <item quantity="one">Create %1$d copy</item>

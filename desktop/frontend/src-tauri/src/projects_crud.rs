@@ -8,6 +8,7 @@ use crate::copy_git;
 use crate::copy_prune::{copied_whole, Prune};
 use crate::copy_pull::{self, Pull};
 use crate::copy_scripts::{self, Cleanup};
+use crate::copy_setup::Setup;
 use crate::copy_worktrees;
 use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
@@ -974,15 +975,23 @@ fn open_copy(
         crate::claude_trust::carry_trust(plan.source_root(), new_root);
     }
     crate::lpm_commands_shared::refresh(&plan.new_name);
-    let _ = app.emit("projects-changed", ());
-
+    let mut steps = Vec::new();
     if reinstall_deps {
-        crate::copy_reinstall::install_as_in(plan.source_root(), new_root)?;
+        steps = crate::copy_reinstall::steps_as_in(plan.source_root(), new_root);
     }
     if runs_scripts {
-        copy_scripts::set_up(&plan.original, &plan.new_name, new_root)?;
+        steps.extend(copy_scripts::setup_step(
+            &plan.original,
+            &plan.new_name,
+            new_root,
+        )?);
     }
-    Ok(())
+    let setup = Setup::of(&plan.new_name, steps)?;
+    let _ = app.emit("projects-changed", ());
+    match setup {
+        Some(setup) => crate::copy_setup::run(app, setup),
+        None => Ok(()),
+    }
 }
 
 /// Lists a copied folder as a project and opens it as `open_copy` does.
@@ -1670,12 +1679,14 @@ fn ensure_unlocked(root: &str) -> Result<(), String> {
 /// folder if it's a duplicate (originals keep their source folder), and drop
 /// its config + settings references. Emits `project-removed` alone; callers emit
 /// `projects-changed` once. `together` are the projects going in the same call.
+/// `keeps_branch` leaves a worktree's branch in its repository.
 /// Answers with what went wrong in a copy's `cleanup` script, which doesn't stop it.
 fn remove_one(
     app: &AppHandle,
     name: &str,
     cleanup: Option<Cleanup>,
     together: &[String],
+    keeps_branch: bool,
 ) -> Result<Option<String>, String> {
     let info = load_root_and_parent(name).ok();
     let is_duplicate = info.as_ref().and_then(|i| i.parent.as_ref()).is_some();
@@ -1699,6 +1710,7 @@ fn remove_one(
     if worktree_root.is_some() {
         ensure_unlocked(&root)?;
     }
+    crate::copy_setup::end(name);
 
     // Stop the running session before deleting files (session name == file name
     // for created projects), then tear down port forwards/poller + sync mirror.
@@ -1735,10 +1747,14 @@ fn remove_one(
     if is_duplicate {
         let is_worktree = info.as_ref().is_some_and(|i| i.worktree);
         if is_worktree && !copy_worktrees::is_orphan(Path::new(&root)) {
+            let dropped = match keeps_branch {
+                true => None,
+                false => branch_dropped_with(name, &root),
+            };
             remove_linked_worktree(
                 worktree_root.as_ref().unwrap(),
                 Path::new(&root),
-                branch_dropped_with(name, &root).as_deref(),
+                dropped.as_deref(),
             )
             .map_err(still_there)?;
         } else if !root.trim().is_empty() {
@@ -1780,13 +1796,24 @@ fn removed_payload(name: &str, parent: Option<&str>, together: &[String]) -> ser
     payload
 }
 
+/// `keep_branch` leaves the branch of a worktree, and the commits on it, in the
+/// original. A computer that doesn't know it says so by leaving the branch out of
+/// what's only in the copy (copy_only_here.rs).
 #[tauri::command(async)]
-pub fn remove_project(app: AppHandle, name: String) -> Result<(), String> {
-    remove_project_noted(app, name).map(|_| ())
+pub fn remove_project(
+    app: AppHandle,
+    name: String,
+    keep_branch: Option<bool>,
+) -> Result<(), String> {
+    remove_project_noted(app, name, keep_branch.unwrap_or(false)).map(|_| ())
 }
 
 /// `remove_project`, answering with what went wrong in a copy's cleanup script.
-pub(crate) fn remove_project_noted(app: AppHandle, name: String) -> Result<Option<String>, String> {
+pub(crate) fn remove_project_noted(
+    app: AppHandle,
+    name: String,
+    keeps_branch: bool,
+) -> Result<Option<String>, String> {
     let dups = config::duplicates_of(&name)?;
     if !dups.is_empty() {
         return Err(format!(
@@ -1795,7 +1822,13 @@ pub(crate) fn remove_project_noted(app: AppHandle, name: String) -> Result<Optio
             dups.join(", ")
         ));
     }
-    let cleanup_failed = remove_one(&app, &name, copy_scripts::cleanup_of(&name), &[])?;
+    let cleanup_failed = remove_one(
+        &app,
+        &name,
+        copy_scripts::cleanup_of(&name),
+        &[],
+        keeps_branch,
+    )?;
     let _ = app.emit("projects-changed", ());
     Ok(cleanup_failed)
 }
@@ -1867,9 +1900,9 @@ fn cascade_remove(
 ) -> Result<(), String> {
     let together = [name.to_string()];
     for copy in copy_worktrees::worktrees_first(config::duplicates_of(name)?) {
-        remove_one(app, &copy, cleanup_of(&copy), &together)?;
+        remove_one(app, &copy, cleanup_of(&copy), &together, false)?;
     }
-    remove_one(app, name, None, &[])?;
+    remove_one(app, name, None, &[], false)?;
     let _ = app.emit("projects-changed", ());
     Ok(())
 }
@@ -1906,7 +1939,7 @@ pub(crate) fn remove_several(app: &AppHandle, names: Vec<String>) -> Vec<(String
     let mut failed = Vec::new();
     let names = copy_worktrees::worktrees_first(names);
     for name in &names {
-        if let Err(why) = remove_one(app, name, copy_scripts::cleanup_of(name), &names) {
+        if let Err(why) = remove_one(app, name, copy_scripts::cleanup_of(name), &names, false) {
             failed.push((name.clone(), why));
         }
     }

@@ -222,6 +222,7 @@ internal fun DemoServer.demoAddProject(name: String, copyOf: String?, empty: Boo
         p.parentName = root
         p.copyPorts = null
         p.copySetup = ""
+        p.setup = null
         p.copyCleanup = ""
         p.copySlot = world.freeCopySlot(root)
         p.running = false

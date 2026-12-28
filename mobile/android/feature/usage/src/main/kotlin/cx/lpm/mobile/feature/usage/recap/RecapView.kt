@@ -146,10 +146,3 @@ fun recapCaption(view: RecapView): String {
     val parts = tokens + "${view.hours} $RECAP_HOURS_LABEL" + counts
     return "${view.title} in lpm: ${parts.joinToString(", ")}."
 }
-
-/** English's list of names, as `Intl.ListFormat("en")` joins them: "A, B, and C". */
-fun joinedNames(names: List<String>): String = when (names.size) {
-    0, 1 -> names.joinToString("")
-    2 -> "${names[0]} and ${names[1]}"
-    else -> names.dropLast(1).joinToString(", ") + ", and " + names.last()
-}

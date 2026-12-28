@@ -35,6 +35,7 @@ import cx.lpm.mobile.core.model.StatusEntry
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.model.liveServiceNames
 import cx.lpm.mobile.core.model.nextWorkStatus
+import cx.lpm.mobile.core.model.startWaits
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -225,6 +226,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
 
     /** Waits, in a sheet, while something its services need is missing. */
     fun startProject(project: Project, profile: String = "") {
+        if (heldBySetup(project.name)) return
         session.whenConnected(startVerb(profile), project.name) {
             session.store<StartCheckStore>().begin(project, profile)
         }
@@ -245,6 +247,15 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             markRunPending(project, desired = true)
             c.startProject(project, profile)
         }
+    }
+
+    /** Says that the copy has to be set up first, when it does. */
+    private fun heldBySetup(name: String): Boolean {
+        val copy = state.value.project(name)?.takeIf { it.startWaits } ?: return false
+        session.alerts.showNotice(
+            "${copy.label} is still being set up. Start it once that's done."
+        )
+        return true
     }
 
     private fun startVerb(profile: String) = if (profile.isEmpty()) "Start" else "Start $profile"
@@ -273,6 +284,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             moveService(project, service, desired = false)
             return
         }
+        if (heldBySetup(project)) return
         session.whenConnected("Start $service", project) {
             val known = state.value.project(project)
             if (known == null) {
@@ -372,12 +384,6 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     fun dismissCopiesStopped() = mutable.update { it.copy(copiesStopped = null) }
 
     fun closeCopiesAgain() = mutable.update { it.copy(copiesAgain = null) }
-
-    /** Remove a duplicate, whose folder is deleted on the Mac. */
-    fun removeProject(project: Project) {
-        noteRemoving(listOf(project))
-        client?.removeProject(project.name)
-    }
 
     internal fun noteRemoving(copies: List<Project>) = mutable.update { s ->
         s.copy(removedHere = s.removedHere + copies.associate { it.name to it.parentName })

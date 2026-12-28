@@ -499,6 +499,8 @@ final class AppModel {
     var queued = QueuedPromptsStore()
     // The Mac's copies whose pull request has merged (`model.mergedCopies`).
     var mergedCopies = MergedCopiesStore()
+    // Copies being set up, and merging one into its original (`model.copyWork`).
+    var copyWork = CopyWorkStore()
     // The copies this device asked to remove, with what each was made from.
     private(set) var removedHere: [String: String] = [:]
     // Site icons for the About links on project rows.
@@ -628,6 +630,7 @@ final class AppModel {
         todos.model = self
         queued.model = self
         mergedCopies.model = self
+        copyWork.model = self
         linkIcons.model = self
         pushRegistrar.onIdentity = { [weak self] localId, serverId, serverName, platform in
             self?.learnIdentity(of: localId, serverId: serverId, serverName: serverName,
@@ -1683,6 +1686,8 @@ final class AppModel {
         queued.model = self
         mergedCopies = MergedCopiesStore()
         mergedCopies.model = self
+        copyWork = CopyWorkStore()
+        copyWork.model = self
         removedHere = [:]
         linkIcons = LinkIconStore()
         linkIcons.model = self
@@ -1952,6 +1957,7 @@ final class AppModel {
 
     /// Waits, in a sheet, while something its services need is missing.
     func startProject(_ p: Project, profile: String = "") {
+        guard !heldBySetup(p.name) else { return }
         Haptics.tap()
         whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: p.name) { [weak self] _ in
             self?.startCheck.begin(p, profile: profile)
@@ -2002,10 +2008,6 @@ final class AppModel {
     /// disk. The list refreshes off the projects-changed push.
     func noteRemoving(_ copies: [Project]) {
         for copy in copies { removedHere[copy.name] = copy.parentName }
-    }
-    func removeProject(_ p: Project) {
-        noteRemoving([p])
-        client?.removeProject(p.name)
     }
     /// Rename a project's display label (empty clears it, falling back to the id).
     /// The list refreshes off the projects-changed push; only a failure surfaces.
@@ -2066,6 +2068,7 @@ final class AppModel {
             moveService(project, service, to: false)
             return
         }
+        guard !heldBySetup(project) else { return }
         whenConnected("Start \(service)", project: project) { [weak self] _ in
             guard let self else { return }
             guard let p = self.projects.first(where: { $0.name == project }) else {
@@ -2825,6 +2828,7 @@ final class AppModel {
     /// re-issuing the open history query fresh. Runs on any teardown of a live link;
     /// requests it issues queue on the client and flush on reconnect.
     private func handleConnectionReset() {
+        copyWork.handleConnectionReset()
         for store in composerStores.values { store.failInFlightUploads() }
         automationPending = []
         automationHistoryLoading = []
@@ -3125,6 +3129,7 @@ final class AppModel {
         wireCopyPorts(c)
         wireCopyScripts(c)
         wireMergedCopies(c)
+        wireCopyWork(c)
         wireUndoTurn(c)
         wireTakeBack(c)
         wireMcpServers(c)
@@ -3281,6 +3286,7 @@ final class AppModel {
             guard let self else { return }
             self.projects = p
             self.projectsLoaded = true
+            self.copyWork.projectsChanged(p)
             self.link.listAsOf = nil
             // Waiting actions go out against the live list, not the saved one.
             if case .ready = self.connection, let client = self.client, !self.link.pairing {
