@@ -1,6 +1,6 @@
 import { ClaudeConversationUnsaved, CopyClaudeSessionForFork } from "../bridge/commands";
 import { claudeResumeSessionId, parseAgentCommand } from "./agentSession";
-import { claudeRuns, withClaudeRuns } from "./claudeRuns";
+import { withClaudeChoices } from "./claudeChoices";
 import { forkedFromOf } from "./forkSession";
 
 // A Claude launch command without the conversation it resumes: the same
@@ -20,18 +20,15 @@ export function withoutClaudeResume(cmd: string): string {
 // runs as a command: that agent starts a new conversation with the same options.
 // A fork nobody has written in yet is made again from the same conversation,
 // by the `startCmd` its tab opened with. Either way it comes back on the model
-// and level it ran, which may not be the ones it was first started with;
-// `terminalId` is the terminal it ran in, while lpm still knows it.
+// and level last set in it.
 export async function agentRelaunchCmd(
   projectName: string,
   cmd: string | undefined,
   startCmd?: string,
-  terminalId?: string,
 ): Promise<string | undefined> {
   const sessionId = claudeResumeSessionId(cmd);
   if (!cmd || !sessionId) return cmd;
-  const runs = await claudeRuns(projectName, sessionId, terminalId);
-  return withClaudeRuns(await conversationCmd(projectName, cmd, sessionId, startCmd), runs);
+  return withClaudeChoices(projectName, sessionId, await conversationCmd(projectName, cmd, sessionId, startCmd));
 }
 
 async function conversationCmd(

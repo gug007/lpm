@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const bridge = vi.hoisted(() => ({
-  ClaudeSessionState: vi.fn(async (): Promise<unknown> => null),
+  ClaudeSessionChoices: vi.fn(async (): Promise<unknown> => null),
   CopyClaudeSessionForFork: vi.fn(async () => {}),
   MoveClaudeTabToAccount: vi.fn(async () => ({ moved: true, carriesOn: false })),
   StartTerminal: vi.fn(async () => "pty-2"),
@@ -14,11 +14,7 @@ const bridge = vi.hoisted(() => ({
 }));
 vi.mock("../../../bridge/commands", () => bridge);
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
-const pane = vi.hoisted(() => ({ screen: "" }));
-vi.mock("../../components/InteractivePane", () => ({
-  captureInteractivePaneLog: () => pane.screen,
-  disposeInteractivePaneSession: vi.fn(),
-}));
+vi.mock("../../components/InteractivePane", () => ({ disposeInteractivePaneSession: vi.fn() }));
 const whenClaudeBack = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("./claudeBack", () => ({ whenClaudeBack }));
 vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
@@ -116,18 +112,13 @@ describe("useClaudeAccountSwitch", () => {
     expect(whenClaudeBack).toHaveBeenCalledWith("web", "pty-2", "working");
   });
 
-  it("continues on the model, level and Ultracode it ran, not those it was opened with", async () => {
-    const rule = "─".repeat(40);
-    pane.screen = [`${rule} ultracode ─`, "❯ ", rule].join("\n");
-    bridge.ClaudeSessionState.mockResolvedValueOnce({ model: "claude-sonnet-5-6", effort: "low", at: 1, modelAt: 1 });
+  it("continues on the model, level and Ultracode set in it, not those it was opened with", async () => {
+    bridge.ClaudeSessionChoices.mockResolvedValueOnce({ model: "sonnet", effort: "low", ultracode: true });
     treeRef.current = makePaneLeaf("p1", [
       makeTerminal("pty-1", "Claude", { startCmd: "claude --effort high", resumeCmd: "claude --resume abc --effort high" }),
     ]);
     await switchAccount("pty-1", "work");
-    pane.screen = "";
-    expect(bridge.ClaudeSessionState.mock.invocationCallOrder[0]).toBeLessThan(
-      bridge.MoveClaudeTabToAccount.mock.invocationCallOrder[0],
-    );
+    expect(bridge.ClaudeSessionChoices).toHaveBeenCalledWith("web", "abc");
     expect(scheduleCmdInject).toHaveBeenCalledWith(
       "pty-2",
       `claude --model sonnet --effort low --settings '{"ultracode":true}' --resume abc`,

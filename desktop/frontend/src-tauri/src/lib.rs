@@ -155,6 +155,7 @@ mod claude_pool_members;
 mod claude_pool_pick;
 mod claude_pool_store;
 mod claude_session_move;
+mod claude_session_choices;
 mod claude_session_state;
 mod claude_statusline;
 mod claude_transcripts;
@@ -842,6 +843,7 @@ use claude_pool::{
     accept_claude_pool_pick, claude_pool_state, resume_claude_pool, set_claude_pool,
 };
 use claude_session_move::*;
+use claude_session_choices::*;
 use claude_session_state::*;
 use claude_statusline::*;
 use claude_transcripts::*;

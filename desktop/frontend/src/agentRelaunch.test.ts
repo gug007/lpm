@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const unsaved = vi.hoisted(() => ({ answer: false as boolean | Error, asked: [] as string[][] }));
-const runs = vi.hoisted(() => ({ state: null as unknown }));
+const session = vi.hoisted(() => ({ chosen: null as unknown }));
 const source = vi.hoisted(() => ({ gone: false, copied: [] as string[][] }));
 
 vi.mock("../bridge/commands", () => ({
-  ClaudeSessionState: async () => runs.state,
+  ClaudeSessionChoices: async () => session.chosen,
   ClaudeConversationUnsaved: async (project: string, session: string) => {
     unsaved.asked.push([project, session]);
     if (unsaved.answer instanceof Error) throw unsaved.answer;
@@ -27,7 +27,7 @@ beforeEach(() => {
   unsaved.asked = [];
   source.gone = false;
   source.copied = [];
-  runs.state = null;
+  session.chosen = null;
 });
 
 describe("withoutClaudeResume", () => {
@@ -57,8 +57,8 @@ describe("agentRelaunchCmd", () => {
     );
   });
 
-  it("brings it back on the model and level it ran", async () => {
-    runs.state = { model: "claude-sonnet-5-6", effort: "low", at: 1, modelAt: 1 };
+  it("brings it back on the model and level set in it", async () => {
+    session.chosen = { model: "sonnet", effort: "low", ultracode: null };
     const cmd = `claude --resume ${ID} --effort high`;
     expect(await agentRelaunchCmd("app", cmd)).toBe(`claude --model sonnet --effort low --resume ${ID}`);
     unsaved.answer = true;

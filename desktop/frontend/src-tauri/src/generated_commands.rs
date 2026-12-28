@@ -62,6 +62,7 @@ macro_rules! all_command_handlers {
             agent_checkpoint_file_restore,
             agent_checkpoint_restore,
             write_handoff_memory,
+            claude_session_choices,
             claude_session_state,
             agent_models,
             claude_conversation_unsaved,

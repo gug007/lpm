@@ -10,9 +10,8 @@ import {
 } from "../../../bridge/commands";
 import { agentSessionOf } from "../../agentSession";
 import { accountLabel } from "../../claudePoolText";
-import { claudeRuns, withClaudeRuns } from "../../claudeRuns";
+import { withClaudeChoices } from "../../claudeChoices";
 import { isClaudeTab } from "../../claudeTab";
-import { captureInteractivePaneLog } from "../../components/InteractivePane";
 import { forkedSessionOf } from "../../forkSession";
 import { IS_MIRROR_WINDOW } from "../../mirror";
 import { expectHostSwap, settleHostSwap } from "../../peer/hostSwaps";
@@ -75,8 +74,6 @@ export function useClaudeAccountSwitch({
       // one's last output and its exit never show.
       const here = async () => {
         const sessionId = agentSessionOf(tab)?.sessionId ?? null;
-        const screen = captureInteractivePaneLog(oldId, 0);
-        const runs = sessionId ? await claudeRuns(projectName, sessionId, oldId, screen) : null;
         const newId = await replaceTabTerminal({ treeRef, applyTree }, oldId, () =>
           tab.actionName
             ? StartTerminalForRestore(projectName, tab.actionName, undefined, account)
@@ -100,7 +97,7 @@ export function useClaudeAccountSwitch({
         // from has to be on the new account first.
         const opened = moved ? tab.resumeCmd : tab.startCmd;
         if (!opened) return;
-        const cmd = runs ? withClaudeRuns(opened, runs) : opened;
+        const cmd = sessionId ? await withClaudeChoices(projectName, sessionId, opened) : opened;
         const forkedFrom = moved ? null : forkedSessionOf(opened);
         if (forkedFrom) await CopyClaudeSessionForFork(projectName, projectName, forkedFrom, account);
         const carriesOn = moved && cutShort;
