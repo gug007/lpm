@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { videoCaption } from "../../../conversation/agentVideos";
 import type { ReplyMedia } from "../../../conversation/types";
 import { keepPlaying } from "../../../conversation/videoHandover";
-import { useMakingVideosStore } from "../../../store/makingVideos";
 import { useConversationScope, useConversationState } from "../conversationScope";
 import { MediaVideoPlayer } from "../media/MediaVideoPlayer";
 import { MediaVideoPoster } from "../media/MediaVideoPoster";
@@ -31,10 +30,6 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
   const still = video.still ? src(resolve(video.still)) : null;
   const poster = made?.poster ? src(made.poster) : still;
   const caption = videoCaption(video, several);
-  const play = () => {
-    setStarted(true);
-    useMakingVideosStore.getState().open([id]);
-  };
   return (
     <figure className="m-0 flex min-w-0 flex-col gap-2 leading-normal">
       <div className="relative aspect-video overflow-hidden rounded-[14px] bg-[#17151c]">
@@ -54,7 +49,7 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
             name={video.title}
             media={made}
             poster={poster}
-            onPlay={play}
+            onPlay={() => setStarted(true)}
           />
         )}
       </div>

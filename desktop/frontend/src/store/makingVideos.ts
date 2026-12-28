@@ -26,6 +26,8 @@ interface MakingVideosState {
   // Asks every computer, or `machine` alone.
   load: (machine?: string) => Promise<void>;
   open: (ids: string[]) => void;
+  // The same for whichever is the file at `path`, wherever it played.
+  openFile: (path: string) => void;
 }
 
 const machines = () => ["", ...useGalleryStore.getState().peers.map((p) => p.slug)];
@@ -68,6 +70,8 @@ export const useMakingVideosStore = create<MakingVideosState>((set, get) => ({
     writeLocalJson(OPENED_KEY, next);
     set({ opened: new Set(next) });
   },
+
+  openFile: (path) => get().open(get().videos.filter((v) => v.path === path).map((v) => v.id)),
 }));
 
 const NONE: MakingVideo[] = [];

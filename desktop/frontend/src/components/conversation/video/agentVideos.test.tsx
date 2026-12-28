@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { AgentVideo } from "../../../conversation/agentVideos";
+import { parseMakingVideos } from "../../../makingVideos";
 import { useMakingVideosStore } from "../../../store/makingVideos";
 import { ConversationPromptBubble } from "../ConversationPromptBubble";
 import {
@@ -71,7 +72,7 @@ beforeEach(() => {
   root = createRoot(container);
   HTMLMediaElement.prototype.canPlayType = () => "maybe";
   send.mockClear();
-  useMakingVideosStore.setState({ opened: new Set() });
+  useMakingVideosStore.setState({ videos: [], opened: new Set() });
 });
 
 afterEach(() => {
@@ -117,11 +118,13 @@ it("tells two of one prompt apart, to the reader and the agent", () => {
 const finished: AgentVideo = { ...making, step: 3, stage: "ready", still, media };
 
 it("plays where it was made, and never by itself", () => {
+  const listed = { id: finished.id, project: "app", stage: "ready", path: media.path };
+  useMakingVideosStore.setState({ videos: parseMakingVideos([listed]) });
   show(finished);
   expect(text()).toContain("2:33");
   expect(container.querySelector("video")).toBeNull();
   click(button("Play Turn an answer into a video"));
-  expect(container.querySelector("video")).not.toBeNull();
+  act(() => void container.querySelector("video")!.dispatchEvent(new Event("play", { bubbles: true })));
   expect(useMakingVideosStore.getState().opened.has("/v/tour")).toBe(true);
   draw(null);
   show(finished);

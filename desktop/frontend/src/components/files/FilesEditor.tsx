@@ -123,7 +123,7 @@ export function FilesEditor({
     return <FilesMissing path={file.path} onFind={onFind} onClose={onClose} />;
   }
   if (file.error) return <BinaryFilePlaceholder path={file.path} message={file.error} />;
-  if (media === "video") return <VideoFileView video={playback} />;
+  if (media === "video") return <VideoFileView path={absPath} video={playback} />;
   if (media === "audio") {
     return (
       <GeneratedMedia absPath={absPath} hidden={!!host}>

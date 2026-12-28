@@ -1,3 +1,4 @@
+import { useMakingVideosStore } from "../store/makingVideos";
 import { PreviewStatus } from "./PreviewStatus";
 import type { MediaPreview } from "./mediaPreview";
 
@@ -7,12 +8,13 @@ const VIDEO_CLASS = "m-auto block max-h-full max-w-full bg-black";
 const FRAMED = "rounded-md ring-1 ring-[var(--border)]";
 
 interface VideoFileViewProps {
+  path: string;
   video: MediaPreview;
   // A minimized viewer is sized to the video, so it fills it edge to edge.
   compact?: boolean;
 }
 
-export function VideoFileView({ video, compact = false }: VideoFileViewProps) {
+export function VideoFileView({ path, video, compact = false }: VideoFileViewProps) {
   return (
     <div className={`flex h-full w-full overflow-hidden ${compact ? "bg-black" : "p-6"}`}>
       {video.error || !video.src ? (
@@ -25,6 +27,7 @@ export function VideoFileView({ video, compact = false }: VideoFileViewProps) {
           src={video.src}
           controls
           preload="metadata"
+          onPlay={() => useMakingVideosStore.getState().openFile(path)}
           onLoadedMetadata={video.onLoadedMetadata}
           onError={video.onError}
           className={`${VIDEO_CLASS} ${compact ? "" : FRAMED}`}
