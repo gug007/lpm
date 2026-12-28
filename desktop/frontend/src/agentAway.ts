@@ -38,7 +38,7 @@ export function heldFromShell(target: AgentTarget): boolean {
 }
 
 async function startAgent({ projectName, terminalId, launchCmd, startCmd }: AgentTarget) {
-  const cmd = await agentRelaunchCmd(projectName, launchCmd, startCmd);
+  const cmd = await agentRelaunchCmd(projectName, launchCmd, startCmd, terminalId);
   if (!cmd || !shellHasTab(terminalId)) return;
   noteAgentStarting(terminalId, cmd);
   noteAgentTyped(terminalId);
