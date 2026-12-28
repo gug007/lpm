@@ -33,6 +33,10 @@ function sleep(ms: number): Promise<void> {
  *  whole window. */
 export type Delivery = "sent" | "gone" | "asks" | "busy";
 
+/** Whether the terminal is still there to take a command. */
+export const sessionLive = (terminalId: string): boolean =>
+  hasInteractivePaneSession(terminalId) && !isInteractivePaneSessionDead(terminalId);
+
 // The composer's submit refuses while a previous delivery is still running, and
 // that is a transient "not yet", not a failure — so a command waits its turn
 // rather than being dropped. The other reasons it refuses — a dead session, or
@@ -42,9 +46,7 @@ export type Delivery = "sent" | "gone" | "asks" | "busy";
 export function submitWhenFree(run: ModelSwitchRun, text: string): Promise<Delivery> {
   return waitFor<Delivery>(() => {
     if (run.submit(text)) return "sent";
-    const live =
-      hasInteractivePaneSession(run.terminalId) && !isInteractivePaneSessionDead(run.terminalId);
-    if (!live) return "gone";
+    if (!sessionLive(run.terminalId)) return "gone";
     return readAgentDialog(run.terminalId) ? "asks" : null;
   }, SUBMIT_FREE_MS).then((result) => result ?? "busy");
 }
