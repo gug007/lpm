@@ -12,14 +12,16 @@ import { ConversationAsk } from "../conversation/ConversationAsk";
 import { ConversationScopeContext, type ConversationScope } from "../conversation/conversationScope";
 import { terminalChatActions } from "../conversation/terminalChatActions";
 import { AskInFullActions } from "./AskInFullActions";
+import { AskInFullOnceRead } from "./AskInFullOnceRead";
 import { AskInFullPanel } from "./AskInFullPanel";
 import { AskInFullPeer } from "./AskInFullPeer";
 
 export interface AskInFullProps {
   projectName: string;
   agent: Pick<SidebarAgentRow, "key" | "terminalId" | "title" | "since">;
-  /** The sidebar card the question is from. */
-  card: HTMLElement;
+  /** The sidebar card the question is from; null while it's only about to open,
+   *  and what it shows is read ahead. */
+  card: HTMLElement | null;
   dialog: AgentDialog;
   waiting: boolean;
   stuck: boolean;
@@ -47,7 +49,7 @@ export function AskInFull({
 }: AskInFullProps) {
   const terminalId = agent.terminalId ?? "";
   const { project, target, session } = useTabChat(projectName, agent);
-  const steps = useAskedSteps(projectName, session);
+  const asked = useAskedSteps(projectName, session, card === null);
   const sshRoot = useSshRoot(projectName);
   const scroller = useRef<HTMLElement>(null);
   const openTab = useRef(onOpen);
@@ -87,40 +89,45 @@ export function AskInFull({
 
   return (
     <ConversationScopeContext.Provider value={scope}>
-      <AskInFullPanel card={card} onClose={onClose}>
-        {isPeerName(projectName) ? (
-          <AskInFullPeer
-            terminalId={terminalId}
-            agent={name}
-            since={agent.since}
-            steps={steps}
-            dialog={dialog}
-            waiting={waiting}
-            stuck={stuck}
-            actions={actions}
-            onPick={onPick}
-            onWrite={onWrite}
-            onClose={onClose}
-          />
-        ) : (
-          <ConversationAsk
-            terminalId={terminalId}
-            agent={name}
-            since={agent.since}
-            steps={steps}
-            late
-            apart={{
-              actions,
-              onClose,
-              onAnswered: (option) => {
-                onClose();
-                if (option.typed && !option.input) onOpen();
-              },
-            }}
-            onShowTerminal={onOpen}
-          />
+      <AskInFullOnceRead open={card !== null} asked={asked} dialog={dialog}>
+        {card && (
+          <AskInFullPanel card={card} onClose={onClose}>
+            {isPeerName(projectName) ? (
+              <AskInFullPeer
+                terminalId={terminalId}
+                agent={name}
+                since={agent.since}
+                steps={asked.steps}
+                dialog={dialog}
+                waiting={waiting}
+                stuck={stuck}
+                actions={actions}
+                onPick={onPick}
+                onWrite={onWrite}
+                onClose={onClose}
+              />
+            ) : (
+              <ConversationAsk
+                terminalId={terminalId}
+                agent={name}
+                since={agent.since}
+                steps={asked.steps}
+                late
+                apart={{
+                  seen: dialog,
+                  actions,
+                  onClose,
+                  onAnswered: (option) => {
+                    onClose();
+                    if (option.typed && !option.input) onOpen();
+                  },
+                }}
+                onShowTerminal={onOpen}
+              />
+            )}
+          </AskInFullPanel>
         )}
-      </AskInFullPanel>
+      </AskInFullOnceRead>
     </ConversationScopeContext.Provider>
   );
 }
