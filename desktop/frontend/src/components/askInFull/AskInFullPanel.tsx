@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode, type SyntheticEvent } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { useEventListener } from "../../hooks/useEventListener";
 import { useOverlay } from "../../store/overlay";
 import { askInFullPlace, type AskInFullPlace } from "./askInFullPlace";
@@ -23,19 +23,24 @@ export function AskInFullPanel({ card, onClose, children }: AskInFullPanelProps)
   const ref = useRef<HTMLDivElement>(null);
   const [cameFrom] = useState(() => document.activeElement);
   const [top] = useState(() => card.getBoundingClientRect().top);
-  const [place, setPlace] = useState<AskInFullPlace | null>(null);
+  const placeFor = (height: number): AskInFullPlace => {
+    const edge = (card.closest("aside") ?? card).getBoundingClientRect().right;
+    return askInFullPlace(top, edge, height, { width: window.innerWidth, height: window.innerHeight });
+  };
+  // As wide as it will be from the start: its height is measured at that width.
+  const [place, setPlace] = useState(() => placeFor(0));
   useOverlay();
 
   const seat = () => {
     const el = ref.current;
     if (!el) return;
-    const edge = (card.closest("aside") ?? card).getBoundingClientRect().right;
-    const next = askInFullPlace(top, edge, el.offsetHeight, { width: window.innerWidth, height: window.innerHeight });
-    setPlace((now) => (now?.top === next.top && now.left === next.left && now.width === next.width ? now : next));
+    const next = placeFor(el.offsetHeight);
+    setPlace((now) => (now.top === next.top && now.left === next.left && now.width === next.width ? now : next));
   };
   useLayoutEffect(() => {
     seat();
-    const observer = new ResizeObserver(seat);
+    // Moved in the frame it grows in, or it would hang out of the window for one.
+    const observer = new ResizeObserver(() => flushSync(seat));
     if (ref.current) observer.observe(ref.current);
     return () => observer.disconnect();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -83,7 +88,7 @@ export function AskInFullPanel({ card, onClose, children }: AskInFullPanelProps)
       onPointerDown={stop}
       onContextMenu={stop}
       onWheel={stop}
-      style={{ top: place?.top ?? 0, left: place?.left ?? 0, width: place?.width }}
+      style={place}
       className="menu-pop fixed z-40 flex max-h-[calc(100vh-16px)] flex-col rounded-[14px] bg-[var(--bg-primary)] text-left shadow-2xl [--terminal-bg:var(--bg-primary)]"
     >
       {children}

@@ -156,11 +156,12 @@ async function sendWrites(terminalId: string, writes: string[], gap = WRITE_GAP_
 }
 
 /** The dialog on a terminal's screen, or a question beside its message box,
- *  kept current while it is open: what a card answers. */
-export function useAgentDialog(terminalId: string | null): AgentDialog | null {
+ *  kept current while it is open: what a card answers. `seen`, what another card
+ *  shows of it already, is drawn in place of a cut-off one until that's read. */
+export function useAgentDialog(terminalId: string | null, seen: AgentDialog | null = null): AgentDialog | null {
   const [dialog, setDialog] = useState<AgentDialog | null>(() => {
     const first = terminalId ? readCardDialog(terminalId) : null;
-    return first?.folded ? null : first;
+    return first?.folded ? seen : first;
   });
 
   useEffect(() => {

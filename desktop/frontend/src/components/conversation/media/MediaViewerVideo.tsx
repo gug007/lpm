@@ -1,3 +1,4 @@
+import { useMakingVideosStore } from "../../../store/makingVideos";
 import { useVideoPlayerStore } from "../../../store/videoPlayer";
 import { useMediaPreview } from "../../mediaPreview";
 
@@ -15,6 +16,7 @@ export function MediaViewerVideo({ path, startAt }: { path: string; startAt?: nu
       autoPlay
       playsInline
       preload="metadata"
+      onPlay={() => useMakingVideosStore.getState().openFile(path)}
       onError={video.onError}
       onLoadedMetadata={(e) => {
         video.onLoadedMetadata(e);

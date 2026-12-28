@@ -3,7 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CLAUDE_ASK_FOLDED, CLAUDE_ASK_UNFOLDED } from "./agentDialogFold.fixtures";
-import { parseAgentDialog } from "./agentDialog";
+import { parseAgentDialog, type AgentDialog } from "./agentDialog";
 
 const pane = vi.hoisted(() => ({ rows: [] as string[], at: 0, unfold: vi.fn() }));
 vi.mock("./components/InteractivePane", () => ({
@@ -19,8 +19,8 @@ import { useAgentDialog } from "./agentDialogScreen";
 
 let root: Root;
 const drawn: (number | null)[] = [];
-function Card() {
-  const dialog = useAgentDialog("t1");
+function Card({ seen }: { seen?: AgentDialog | null }) {
+  const dialog = useAgentDialog("t1", seen);
   drawn.push(dialog ? (dialog.folded ?? 0) : null);
   return null;
 }
@@ -65,4 +65,10 @@ it("shows a cut-off question at once where its terminal can't grow", async () =>
   pane.unfold.mockResolvedValue(false);
   await mount();
   expect(drawn.at(-1)).toBe(6);
+});
+
+it("goes on showing what another card has of a cut-off question until it's read", async () => {
+  pane.unfold.mockResolvedValue(false);
+  await act(async () => root.render(<Card seen={parseAgentDialog(CLAUDE_ASK_FOLDED, 80)} />));
+  expect(new Set(drawn)).toEqual(new Set([6]));
 });
