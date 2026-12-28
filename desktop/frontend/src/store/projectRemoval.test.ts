@@ -367,7 +367,7 @@ describe("deleting a folder with its projects", () => {
   it("hides the folder while they go, then drops it", async () => {
     const work = deferred<string[]>();
     backend.calls.RemoveProjects = () => work.promise;
-    const done = app().deleteGroup("g1");
+    const done = app().deleteGroup("g1", ["web-2", "web-3"]);
     expect(app().removingGroups.has("g1")).toBe(true);
     onDisk = [web];
     work.resolve([]);
@@ -379,7 +379,7 @@ describe("deleting a folder with its projects", () => {
   it("brings it back with the ones that stayed", async () => {
     backend.calls.RemoveProjects = async () => ["web-3"];
     onDisk = [web, tree];
-    await app().deleteGroup("g1");
+    await app().deleteGroup("g1", ["web-2", "web-3"]);
     expect(app().removingGroups.size).toBe(0);
     expect(app().groups.map((g) => g.members)).toEqual([["web-3"]]);
   });

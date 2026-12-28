@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -41,14 +42,15 @@ class DuplicateOptionsSheetTest {
     )
     private val confirmed = mutableListOf<DuplicateOptions>()
 
-    private fun show(run: DuplicateRun? = null) = compose.setContent {
+    private fun show(run: DuplicateRun? = null, each: Boolean = false) = compose.setContent {
         LpmTheme {
             DuplicateOptionsSheet(
                 project = project("web", actions = actions),
                 defaults = DuplicateOptions(),
                 onConfirm = { confirmed += it },
                 onDismiss = {},
-                run = run
+                run = run,
+                canPromptEachCopy = each
             )
         }
     }
@@ -113,7 +115,7 @@ class DuplicateOptionsSheetTest {
         compose.onNodeWithText("Prompt for an AI agent (optional)").assertDoesNotExist()
         compose.onNodeWithText("Create 1 copy").assertIsDisplayed()
         compose.onNodeWithText("Command").performScrollTo().performClick()
-        compose.onNodeWithText("Run on the copy").assertIsDisplayed()
+        compose.onNodeWithText("Create 1 copy").assertIsDisplayed()
         compose.onNodeWithText("Prompt for both runs").assertDoesNotExist()
     }
 
@@ -146,5 +148,40 @@ class DuplicateOptionsSheetTest {
         ).performScrollTo().assertIsDisplayed()
         prompt("Fix the badge").performScrollTo().performTextClearance()
         compose.onNodeWithText("Sum up").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test
+    fun `several copies can have a task each, and the footer names the agent`() {
+        show(each = true)
+        compose.onNodeWithText("Command").performScrollTo().performClick()
+        compose.onNodeWithText(
+            "Runs in the new copy's terminal once it's ready. " +
+                "Requires the lpm app open on your Mac."
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNode(hasSetTextAction() and hasText("Command")).performScrollTo()
+            .performTextReplacement("claude")
+        compose.onNodeWithText("One each").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Increment Copies").performScrollTo().performClick()
+        compose.onNodeWithText("Create 2 copies").assertIsDisplayed()
+        compose.onNodeWithText(
+            "Claude Code starts in each new copy once it's ready. " +
+                "Requires the lpm app open on your Mac."
+        ).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("One each").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Task for copy 2")).performScrollTo()
+            .performTextReplacement("Fix the login")
+        compose.onNodeWithText("Create 2 copies").performClick()
+        assertEquals(listOf("", "Fix the login"), confirmed.single().prompts)
+        assertEquals(true, confirmed.single().promptEach)
+    }
+
+    @Test
+    fun `a Mac that takes one prompt isn't offered one each`() {
+        show()
+        compose.onNodeWithContentDescription("Increment Copies").performScrollTo().performClick()
+        compose.onNodeWithText("Command").performScrollTo().performClick()
+        compose.onNode(hasSetTextAction() and hasText("Command")).performScrollTo()
+            .performTextReplacement("claude")
+        compose.onNodeWithText("One each").assertDoesNotExist()
     }
 }

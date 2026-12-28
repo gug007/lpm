@@ -11,6 +11,8 @@ vi.mock("../unsavedWork", async (original) => ({
   loadUnsavedWork: async (root: string) => work.byRoot[root] ?? null,
 }));
 
+vi.mock("../store/app", () => ({ useAppStore: (pick: (s: unknown) => unknown) => pick({ projects: [] }) }));
+
 import { RemoveWithCopiesBody } from "./RemoveWithCopiesBody";
 import { TrashProjectBody } from "./TrashProjectBody";
 

@@ -4887,7 +4887,7 @@ fn remove_job_copy(app: &AppHandle, project: &str, copy: &str) -> Result<(), Str
     if config::peek_parent(copy).is_none() {
         return Ok(());
     }
-    crate::projects_crud::remove_project(app.clone(), copy.to_string())
+    crate::projects_crud::remove_project(app.clone(), copy.to_string(), None)
         .map_err(|e| format!("The run's copy \"{copy}\" couldn't be removed: {e}"))
 }
 

@@ -649,7 +649,7 @@ struct ProjectsView: View {
         .animation(.default, value: listAge)
         .modifier(RemoveCopiesQuestion(
             removing: Binding(get: { removing.map { [$0] } ?? [] }, set: { removing = $0.first })
-        ) { $0.forEach(model.removeProject) })
+        ))
         .sheet(item: $duplicating) { p in
             DuplicateOptionsView(project: p, defaults: model.duplicateDefaults) { options in
                 model.duplicateProject(p, options: options)

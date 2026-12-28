@@ -1,9 +1,10 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
-import { project, projectAt, record, type Project } from "./state";
+import { projectAt, record, type Project } from "./state";
 import { imageVersion } from "./changedPictures";
 import { diff, lineCounts } from "./changeText";
 import { commitPartCommands } from "./commitParts";
+import { commitsOnlyIn, copyMergeCommands } from "./copyMerge";
 import { fileMarkCommands } from "./fileMarks";
 import { branchFileDiffs } from "./history";
 import { isTurn, lastTurnCommands, turnFileDiffs } from "./lastTurn";
@@ -81,10 +82,10 @@ export const gitCommands: CommandMap = {
     const p = repo(cwd);
     if (!p?.parentName) return null;
     const { branch, ahead } = p.git;
-    const original = project(p.parentName)?.git;
-    const there = original?.branch === branch ? original.ahead : 0;
-    return { commits: Math.max(0, ahead - there), offHead: 0, stashes: 0, head: `${branch}@${ahead}` };
+    const commits = commitsOnlyIn(p);
+    return { commits, offHead: 0, stashes: 0, head: `${branch}@${ahead}`, ...(p.worktree && { branch }) };
   },
+  ...copyMergeCommands,
   project_row_stats: ({ cwd }) => {
     const p = repo(cwd);
     const counts = (p?.git.changes ?? []).map(lineCounts);

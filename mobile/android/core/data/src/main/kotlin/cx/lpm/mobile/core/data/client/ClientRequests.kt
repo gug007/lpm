@@ -187,7 +187,8 @@ fun LpmClient.duplicateProject(name: String, options: DuplicateOptions, reqId: S
 
 fun LpmClient.requestDuplicateDefaults() = send(Wire.duplicateDefaults())
 
-fun LpmClient.removeProject(name: String) = send(Wire.remove(name))
+fun LpmClient.removeProject(name: String, keepsBranch: Boolean) =
+    send(Wire.remove(name, keepsBranch))
 
 fun LpmClient.removeProjects(names: List<String>) = send(Wire.remove(names))
 

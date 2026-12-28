@@ -175,6 +175,8 @@ const FORWARDED_EVENTS: &[&str] = &[
     "duplicate-done",
     // A copy deleted from a Mac left something behind there.
     crate::copy_scripts::CLEANUP_FAILED_EVENT,
+    // The setup of a copy here printed more than was read of it.
+    crate::copy_setup::OUTPUT_EVENT,
     // A copy a Mac asked for was made there without the newest commits.
     crate::copy_pull::FAILED_EVENT,
     // A project a Mac deleted here among several stayed, and why.

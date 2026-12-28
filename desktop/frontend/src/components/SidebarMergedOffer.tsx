@@ -57,8 +57,8 @@ export function SidebarMergedOffer({ projects, projectByName, onRemove }: Sideba
         projectByName={projectByName}
         merged
         onCancel={() => setConfirming([])}
-        onConfirm={() => {
-          onRemove(confirming.map((p) => p.name));
+        onConfirm={(names) => {
+          onRemove(names);
           setConfirming([]);
         }}
       />

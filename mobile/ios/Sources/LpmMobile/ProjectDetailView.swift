@@ -16,6 +16,7 @@ struct ProjectDetail: View {
     @State private var openTerminal: TerminalInfo?
     @State private var activeBgRun: BackgroundRunInfo?
     @State private var logsForService: Service?
+    @State private var showsSetupOutput = false
     @State private var newTabOpen = false
     @State private var addingService = false
     @State private var removingPlaceholder = false
@@ -60,7 +61,7 @@ struct ProjectDetail: View {
     /// Nothing to list at all: the screen shows the "No Terminals" prompt instead.
     private var isEmpty: Bool {
         terminalsLoaded && terminals.isEmpty && !creating && live.allServices.isEmpty && bgRuns.isEmpty
-            && live.repoConfigError == nil && live.unfinishedSync == nil
+            && live.repoConfigError == nil && live.unfinishedSync == nil && live.setup == nil
     }
 
     /// The tips this screen has something to point at, the first one shown. None
@@ -85,6 +86,7 @@ struct ProjectDetail: View {
         // native drag-to-reorder via `.onMove`.
         List {
             UnfinishedSyncSection(sync: live.unfinishedSync)
+            CopySetupSection(project: live, showsOutput: $showsSetupOutput)
             RepoConfigErrorSection(project: live)
             TipSection(tip: TipsStore.shared.first(tips))
             if !queued.isEmpty {
@@ -218,12 +220,16 @@ struct ProjectDetail: View {
                              onSpawnedTerminal: openSpawned)
                 .environment(model)
         }
+        .sheet(isPresented: $showsSetupOutput) {
+            CopySetupOutputSheet(project: project.name).environment(model)
+        }
         .sheet(isPresented: $newTabOpen) {
             NewTabSheet(project: live, onOpen: openSpawned).environment(model)
         }
         .noServicesSheets(project: live, adding: $addingService, removing: $removingPlaceholder)
         .projectMenuToolbar(project: live, git: gitScreens, onSpawnedTerminal: openSpawned)
         .projectTodoScreens($todoScreens, project: project.name)
+        .modifier(CopyMergeQuestions(copy: live, asking: $gitScreens.mergeInto))
         .onAppear {
             model.loadTerminals(project.name)
             model.loadBackgroundRuns(project.name)

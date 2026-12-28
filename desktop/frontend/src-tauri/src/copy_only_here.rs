@@ -4,6 +4,7 @@
 //! takes the branch lpm made for it along.
 use crate::config;
 use crate::git::{git_command, git_out};
+use crate::{copy_worktrees, ignored_own};
 use serde::Serialize;
 use std::cell::OnceCell;
 use std::collections::HashSet;
@@ -23,17 +24,66 @@ pub struct OnlyHere {
     /// The commit checked out, so a later look can tell whether it's still the one
     /// that was looked at.
     pub head: String,
+    /// The branch lpm made for a worktree, which goes with it unless it's asked to
+    /// stay (`remove_project`'s `keep_branch`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
+    /// The copy whose folder that branch is in, when it isn't the original.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub branch_in: Option<String>,
+    /// Those of the commits that go even when that branch stays.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub off_branch: u64,
+    /// The files Git ignores, such as a `.env`, that its original doesn't have the same.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub ignored: Vec<String>,
 }
 
-/// `None` when the folder is no copy's, or when Git can't tell.
+impl OnlyHere {
+    /// What goes when a worktree's branch stays.
+    pub(crate) fn without_branch(self) -> Self {
+        Self {
+            commits: self.off_branch,
+            off_head: 0,
+            ..self
+        }
+    }
+}
+
+fn is_zero(count: &u64) -> bool {
+    *count == 0
+}
+
+/// `None` when the folder is no copy's, or when Git can't tell. `ignored` also
+/// compares the files Git ignores.
 #[tauri::command(async)]
-pub fn copy_only_here(cwd: String) -> Option<OnlyHere> {
+pub fn copy_only_here(cwd: String, ignored: Option<bool>) -> Option<OnlyHere> {
     let is_here = |name: &String| {
         config::project_root(name).is_ok_and(|(root, is_remote)| !is_remote && root == cwd)
     };
-    of_project(&config::project_names().into_iter().find(is_here)?)
+    let name = config::project_names().into_iter().find(is_here)?;
+    match ignored {
+        Some(true) => with_ignored(&name, None),
+        _ => of_project(&name),
+    }
 }
 
+/// All of it, for whoever is about to delete the copy. `ignored` are the files Git
+/// ignores there, when they've been listed already.
+pub(crate) fn with_ignored(name: &str, ignored: Option<Vec<String>>) -> Option<OnlyHere> {
+    let answer = of_project(name)?;
+    let own = || {
+        let (root, _) = config::project_root(name).ok()?;
+        let (original, _) = config::project_root(&config::peek_parent(name)?).ok()?;
+        ignored_own::of_copy(&root, &original, ignored)
+    };
+    Some(OnlyHere {
+        ignored: own().unwrap_or_default(),
+        ..answer
+    })
+}
+
+/// Its commits and stashes alone.
 pub(crate) fn of_project(name: &str) -> Option<OnlyHere> {
     let original = config::peek_parent(name)?;
     let (root, is_remote) = config::project_root(name).ok()?;
@@ -42,7 +92,15 @@ pub(crate) fn of_project(name: &str) -> Option<OnlyHere> {
     }
     if config::peek_worktree(name) {
         let dropped = crate::projects_crud::branch_dropped_with(name, &root);
-        return Kept::of_worktree(&root, dropped.as_deref())?.answer(&root, None);
+        let answer = of_worktree(&root, dropped)?;
+        let keeper = answer
+            .branch
+            .as_ref()
+            .and_then(|_| copy_worktrees::keeper(name, &root));
+        return Some(OnlyHere {
+            branch_in: keeper.map(|copy| config::project_display_name(&copy)),
+            ..answer
+        });
     }
     // The repository of a folder around it stays.
     if !crate::copy_git::owns_git(Path::new(&root)) {
@@ -55,6 +113,22 @@ pub(crate) fn of_project(name: &str) -> Option<OnlyHere> {
     let stashes = stashes_only_in(&root, original.as_deref())?;
     let answer = Kept::of_copy(&root, original.as_deref())?.answer(&root, original.as_deref())?;
     Some(OnlyHere { stashes, ..answer })
+}
+
+fn of_worktree(root: &str, dropped: Option<String>) -> Option<OnlyHere> {
+    let gone = Kept::of_worktree(root, dropped.as_deref())?;
+    let stays = gone.with_branch_kept();
+    let branch = dropped.filter(|_| stays.is_some());
+    let answer = gone.answer(root, None)?;
+    let off_branch = match stays {
+        Some(stays) if answer.commits > 0 => stays.count(root, None, &OnceCell::new())?,
+        _ => 0,
+    };
+    Some(OnlyHere {
+        branch,
+        off_branch,
+        ..answer
+    })
 }
 
 fn stashes_only_in(root: &str, original: Option<&str>) -> Option<u64> {
@@ -75,6 +149,8 @@ struct Kept {
     head: Option<String>,
     tips: Vec<String>,
     kept: HashSet<String>,
+    /// The tip of the branch that goes with a worktree, when that's there.
+    branch: Option<String>,
 }
 
 impl Kept {
@@ -93,13 +169,34 @@ impl Kept {
         let (gone, stays): (Vec<_>, Vec<_>) = refs(root, &["refs/heads", "refs/remotes"])?
             .into_iter()
             .partition(|(_, name)| Some(name) == dropped.as_ref());
-        Some(Self::new(root, ids(gone).collect(), ids(stays).collect()))
+        let gone: Vec<String> = ids(gone).collect();
+        Some(Self {
+            branch: gone.first().cloned(),
+            ..Self::new(root, gone, ids(stays).collect())
+        })
+    }
+
+    /// What goes when the worktree's branch stays: only what's checked out can.
+    fn with_branch_kept(&self) -> Option<Self> {
+        let mut kept = self.kept.clone();
+        kept.insert(self.branch.clone()?);
+        Some(Self {
+            head: self.head.clone(),
+            tips: self.head.iter().cloned().collect(),
+            kept,
+            branch: None,
+        })
     }
 
     fn new(root: &str, mut tips: Vec<String>, kept: HashSet<String>) -> Self {
         let head = crate::gitdiscards::head(root);
         tips.extend(head.clone());
-        Self { head, tips, kept }
+        Self {
+            head,
+            tips,
+            kept,
+            branch: None,
+        }
     }
 
     fn answer(mut self, root: &str, original: Option<&str>) -> Option<OnlyHere> {
@@ -115,8 +212,8 @@ impl Kept {
         Some(OnlyHere {
             commits,
             off_head,
-            stashes: 0,
             head: head.unwrap_or_default(),
+            ..OnlyHere::default()
         })
     }
 
@@ -187,7 +284,7 @@ fn ids(refs: Vec<(String, String)>) -> impl Iterator<Item = String> {
 
 /// Where a repository keeps its commits, as Git takes a list of such folders: one
 /// with the list's separator in its name goes in quotes.
-fn objects_of(root: &str) -> Option<String> {
+pub(crate) fn objects_of(root: &str) -> Option<String> {
     let path = git_out(root, &["rev-parse", "--git-path", "objects"]).ok()?;
     let path = Path::new(root).join(path).to_string_lossy().into_owned();
     let separator = if cfg!(windows) { ';' } else { ':' };
@@ -201,77 +298,5 @@ fn objects_of(root: &str) -> Option<String> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn kept(head: &str, tips: &[&str], kept: &[&str]) -> Kept {
-        Kept {
-            head: Some(head.into()),
-            tips: tips.iter().map(|id| id.to_string()).collect(),
-            kept: kept.iter().map(|id| id.to_string()).collect(),
-        }
-    }
-
-    #[test]
-    fn nothing_is_asked_when_every_tip_is_kept() {
-        assert_eq!(kept("a", &["a", "b"], &["a", "b", "c"]).question(), None);
-        assert_eq!(kept("a", &[], &["a"]).question(), None);
-    }
-
-    #[test]
-    fn a_tip_nothing_else_has_is_counted_without_what_is_kept() {
-        let asked = kept("a", &["a", "b"], &["b"]).question();
-        assert_eq!(asked.as_deref(), Some("a\n^b\n"));
-    }
-
-    #[test]
-    fn a_folder_that_is_no_repository_has_no_answer() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().to_string_lossy();
-        assert!(Kept::of_copy(&root, None).is_none());
-        assert!(Kept::of_worktree(&root, Some("lpm/x")).is_none());
-    }
-
-    #[test]
-    fn a_new_repository_has_nothing_to_lose() {
-        let dir = tempfile::tempdir().unwrap();
-        let root = dir.path().to_string_lossy();
-        git_out(&root, &["init"]).unwrap();
-        let answer = Kept::of_copy(&root, None).unwrap().answer(&root, None);
-        assert_eq!(answer, Some(OnlyHere::default()));
-    }
-
-    #[test]
-    fn a_stash_the_original_has_too_is_not_lost() {
-        let dir = tempfile::tempdir().unwrap();
-        let folder = |name: &str| {
-            let path = dir.path().join(name);
-            std::fs::create_dir_all(&path).unwrap();
-            path.to_string_lossy().into_owned()
-        };
-        let (original, copy) = (folder("shop"), folder("shop-2"));
-        let git = |root: &str, args: &[&str]| {
-            let who = ["-c", "user.name=t", "-c", "user.email=t@t"];
-            git_out(root, &[&who, args].concat()).unwrap()
-        };
-        let stash = |root: &str, text: &str| {
-            std::fs::write(Path::new(root).join("a.txt"), text).unwrap();
-            git(root, &["stash"]);
-        };
-        git(&original, &["init", "-q"]);
-        std::fs::write(Path::new(&original).join("a.txt"), "one").unwrap();
-        git(&original, &["add", "a.txt"]);
-        git(&original, &["commit", "-qm", "one"]);
-        assert_eq!(stashes_only_in(&original, None), Some(0));
-        stash(&original, "two");
-        git(&copy, &["init", "-q"]);
-        git(&copy, &["fetch", "-q", &original, "HEAD"]);
-        git(&copy, &["reset", "-q", "--hard", "FETCH_HEAD"]);
-        git(&copy, &["fetch", "-q", &original, "refs/stash:refs/shared"]);
-        git(&copy, &["stash", "store", "refs/shared"]);
-        assert_eq!(stashes_only_in(&copy, Some(&original)), Some(0));
-        stash(&copy, "three");
-        assert_eq!(stashes_only_in(&copy, Some(&original)), Some(1));
-        assert_eq!(stashes_only_in(&copy, None), Some(2));
-    }
-}
+#[path = "copy_only_here_tests.rs"]
+mod tests;

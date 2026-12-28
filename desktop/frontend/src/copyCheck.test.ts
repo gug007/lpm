@@ -129,13 +129,13 @@ describe("byRisk", () => {
       ["/c", dirty],
       ["/d", dirty],
     ]);
-    expect(byRisk([a, b, c, d], checks)).toEqual({ copies: [c, d, b, a], atRisk: 2 });
+    expect(byRisk([a, b, c, d], checks)).toEqual({ copies: [c, d, b, a], checked: true });
   });
 
   it("moves nothing until every copy has been checked", () => {
-    expect(byRisk([a, b], new Map([["/b", dirty]]))).toEqual({ copies: [a, b], atRisk: 0 });
+    expect(byRisk([a, b], new Map([["/b", dirty]]))).toEqual({ copies: [a, b], checked: false });
     const looking = new Map<string, CopyCheck>([["/a", { work: work({ commits: 1 }), merged: undefined }], ["/b", dirty]]);
-    expect(byRisk([a, b], looking)).toEqual({ copies: [a, b], atRisk: 0 });
+    expect(byRisk([a, b], looking)).toEqual({ copies: [a, b], checked: false });
   });
 });
 

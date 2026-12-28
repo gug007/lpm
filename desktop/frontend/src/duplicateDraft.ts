@@ -19,6 +19,8 @@ export interface DuplicateDraft {
   actionName: string;
   command: string;
   composer: ComposerValue;
+  // Whether every copy has a task of its own rather than `composer`.
+  taskEach: boolean;
   issue: OpenIssue | null;
   // The picked issue's text as it was put above the user's own in `composer`.
   issuePrompt: string;
@@ -59,6 +61,7 @@ export function freshDraft(
     actionName: seed?.actionName ?? savedAction,
     command: seed?.command ?? s.duplicateCommand ?? "",
     composer: seed?.prompt ?? EMPTY_COMPOSER,
+    taskEach: false,
     issue: null,
     issuePrompt: "",
     from: null,

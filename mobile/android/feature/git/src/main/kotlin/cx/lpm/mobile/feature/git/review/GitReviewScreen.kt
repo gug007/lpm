@@ -1,18 +1,15 @@
 package cx.lpm.mobile.feature.git.review
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -24,15 +21,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.git.GitNextStep
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.GlassIconButton
-import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
-import cx.lpm.mobile.core.designsystem.component.TopBarTitle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitAbort
 import cx.lpm.mobile.core.model.GitConflictFile
@@ -106,6 +99,7 @@ class ReviewActions(
  * its whole diff under a bar that pins while it scrolls, and a pinned "Commit N
  * files" that opens the commit sheet, under the kept draft when there is one. Pull to
  * refresh. Opened on a file ([GitReviewUiState.focus]), it scrolls there once.
+ * [inSheet]: it's a sheet's, closed rather than left.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,7 +109,8 @@ fun GitReviewScreen(
     modifier: Modifier = Modifier,
     actions: ReviewActions = ReviewActions(),
     listState: LazyListState = rememberLazyListState(),
-    pictures: ChangedPictures? = null
+    pictures: ChangedPictures? = null,
+    inSheet: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     val headers = state.rows.filterIsInstance<ReviewRow.FileHeader>()
@@ -125,26 +120,16 @@ fun GitReviewScreen(
             .fillMaxSize()
             .background(LpmTheme.colors.systemBackground)
     ) {
-        LpmTopBar(
-            leading = {
-                GlassIconButton(
-                    icon = painterResource(DesignR.drawable.ic_arrow_back_ios_new),
-                    contentDescription = stringResource(R.string.back),
-                    onClick = actions.back
-                )
+        ReviewTopBar(
+            state = state,
+            files = headers,
+            onBack = actions.back,
+            onJump = { path ->
+                val index = state.rows.indexOfFirst { it.key == "h:$path" }
+                if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
             },
-            trailing = {
-                if (headers.isNotEmpty()) {
-                    JumpMenu(
-                        files = headers,
-                        onJump = { path ->
-                            val index = state.rows.indexOfFirst { it.key == "h:$path" }
-                            if (index >= 0) scope.launch { listState.animateScrollToItem(index) }
-                        }
-                    )
-                }
-            }
-        ) { ChangesTitle(state.added, state.removed) }
+            inSheet = inSheet
+        )
         if (state.scopes.size > 1) ScopePicker(state, actions.setScope)
         Box(Modifier.weight(1f)) {
             PullToRefreshBox(
@@ -368,38 +353,6 @@ private fun ReviewItem(
 
         ReviewRow.CreatePullRequest -> CreatePullRequestRow(actions.createPullRequest)
     }
-}
-
-/** "Changes" over the +A −D across every parsed file, GitHub-style. */
-@Composable
-private fun ChangesTitle(added: Int, removed: Int) {
-    val title = stringResource(R.string.git_review_title)
-    if (added == 0 && removed == 0) return TopBarTitle(title = title)
-    TopBarTitle(
-        title = title,
-        subtitleContent = {
-            val style = LpmTheme.typography.footnote.copy(
-                fontWeight = FontWeight.SemiBold,
-                fontFeatureSettings = "tnum"
-            )
-            // A stack of its own on iOS, a little looser than a navigation subtitle.
-            Row(
-                modifier = Modifier.padding(top = 3.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    stringResource(R.string.git_review_added, added),
-                    style = style,
-                    color = LpmTheme.colors.green
-                )
-                Text(
-                    stringResource(R.string.git_review_removed, removed),
-                    style = style,
-                    color = LpmTheme.colors.red
-                )
-            }
-        }
-    )
 }
 
 private const val FOCUS_DELAY_MS = 300L

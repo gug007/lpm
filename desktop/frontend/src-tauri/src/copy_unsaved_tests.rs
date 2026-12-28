@@ -23,6 +23,7 @@ fn only(commits: u64, off_head: u64, stashes: u64) -> Option<OnlyHere> {
         off_head,
         stashes,
         head: "a".into(),
+        ..OnlyHere::default()
     })
 }
 
@@ -56,6 +57,19 @@ fn files_commits_and_stashes_are_counted() {
             "1 stash",
             "3 commits found nowhere else"
         ]
+    );
+}
+
+#[test]
+fn an_ignored_file_of_its_own_is_work_too() {
+    let dir = repository();
+    let only = OnlyHere {
+        ignored: vec![".env.local".into()],
+        ..OnlyHere::default()
+    };
+    assert_eq!(
+        lost(dir.path(), Some(only), true).unwrap(),
+        ["1 ignored file that differs from the original's"]
     );
 }
 

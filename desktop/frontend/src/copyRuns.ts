@@ -1,7 +1,9 @@
 import { flattenRunnableActions } from "./actionTree";
 import { agentName } from "./agentHandoff";
+import { switchableCLI } from "./agentModelSwitch";
 import { splitByImageTokens } from "./components/composerEditor";
 import { flattenSeedText, quoteImagePathForPaste, type ComposerValue } from "./composerValue";
+import { pickFor } from "./copyAgents";
 import type { CopyDraft } from "./copyDrafts";
 import { promptAgent } from "./promptSlot";
 import { detectAICLI } from "./slashCommands";
@@ -88,8 +90,8 @@ function tasksOf(run: RunChoice, prompt: ComposerValue, actions: ActionInfo[], t
   return [];
 }
 
-// The tasks each copy starts, index-aligned. `pickModels`: a copy on the shared
-// run starts its agent on the model picked for it.
+// The tasks each copy starts, index-aligned. `pickModels`: its agent starts on the
+// model picked for it.
 export function copyTasks(
   copies: CopyDraft[],
   shared: RunChoice,
@@ -98,10 +100,11 @@ export function copyTasks(
   pickModels: boolean,
   tabAgent: AICLI | null = null,
 ): SpawnTask[][] {
-  const common = tasksOf(shared, prompt, actions, tabAgent);
   return copies.map(({ override, model }) => {
-    if (override) return tasksOf(override, override.prompt ?? prompt, actions, tabAgent);
-    return pickModels ? common.map((t) => ({ ...t, launchModel: model })) : common;
+    const run = override ?? shared;
+    const tasks = tasksOf(run, override?.prompt ?? prompt, actions, tabAgent);
+    const cli = pickModels ? switchableCLI(runAgent(run, actions, tabAgent)) : null;
+    return cli ? tasks.map((t) => ({ ...t, launchModel: pickFor(cli, model) })) : tasks;
   });
 }
 

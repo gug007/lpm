@@ -3,6 +3,8 @@ package cx.lpm.mobile.core.model
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** What "Run in duplicates" starts in the copies and sends them (iOS `DuplicateRunTests`). */
@@ -197,5 +199,24 @@ class DuplicateRunTest {
         fun tab(json: String) = TerminalInfo.parse(Json.parseToJsonElement(json).jsonObject)
         assertEquals("review", tab("""{"id":"t","action":"review"}""").action)
         assertEquals("", tab("""{"id":"t"}""").action)
+    }
+
+    @Test
+    fun `the agent that starts is named, and one task each goes only to an agent`() {
+        val web = project(test, claude)
+        val options = DuplicateOptions(
+            count = 2,
+            runMode = RunMode.Command,
+            command = "claude",
+            prompts = listOf("One", "Two"),
+            promptEach = true
+        )
+        assertEquals("Claude Code", options.agentName(web))
+        assertEquals(options, options.sent(web))
+        val picked = options.copy(runMode = RunMode.Action, actionName = "claude")
+        assertEquals("Claude Code", picked.agentName(web))
+        val tests = options.copy(command = "npm test")
+        assertNull(tests.agentName(web))
+        assertFalse("nothing that starts would take them", tests.sent(web).promptEach)
     }
 }

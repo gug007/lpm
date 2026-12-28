@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { GitBranch, Package, RefreshCw } from "lucide-react";
+import { useCopyTargets } from "../hooks/useCopyTargets";
 import { useEventListener } from "../hooks/useEventListener";
 import { Modal } from "./ui/Modal";
 import { EMPTY_COMPOSER, type ComposerValue } from "./InputComposer";
 import { CopyCountField } from "./CopyCountField";
 import { CopyFolderField } from "./CopyFolderField";
 import { CopyRow } from "./CopyRow";
-import type { CopyTargetOption } from "./CopyMacSelect";
+import { CopyRunConfig } from "./CopyRunConfig";
+import { CopyTaskList } from "./CopyTaskList";
+import { CopyTasksHeader } from "./CopyTasksHeader";
 import { CurrentRunRow } from "./CurrentRunRow";
 import { DuplicateDialogHeader } from "./DuplicateDialogHeader";
 import { SharedPromptField } from "./SharedPromptField";
@@ -24,11 +27,10 @@ import { CollapsibleSection } from "./CollapsibleSection";
 import { CARD_CLASS, HELPER_TEXT, SECTION_LABEL } from "./ui/fields";
 import { getSettings, saveSettings } from "../store/settings";
 import { useAppStore } from "../store/app";
-import { usePeerState } from "../peer/usePeerState";
 import { useHostFolders } from "../peer/useHostFolders";
 import { isPeerName, peerSlugOf, stripMarker } from "../peer/markers";
 import { promptAgent } from "../promptSlot";
-import { findActionByPath, flattenRunnableActions } from "../actionTree";
+import { flattenRunnableActions } from "../actionTree";
 import { findParentProject, projectDisplayName } from "./ProjectNameDisplay";
 import { RunModelSelect } from "./RunModelSelect";
 import { useCopyScripts } from "./useCopyScripts";
@@ -37,9 +39,12 @@ import { useWorktreeIssue } from "../hooks/useWorktreeIssue";
 import { useWorktreeStart } from "../hooks/useWorktreeStart";
 import type { IssueStart, OpenIssue } from "../issues";
 import { copyAbouts, copyLabels, labelsToSave, newCopyDraft, type CopyDraft } from "../copyDrafts";
-import { copiesPrompted, copyTasks, runAgent, standIn, standInNote } from "../copyRuns";
+import { createLabel, runName, sharedRunNote, untaskedNote } from "../copyRunWords";
+import { copiesPrompted, copyTasks, runAgent, standIn, standInNote, type RunChoice } from "../copyRuns";
+import { toOneEach, toSameTask, withOwnTasks } from "../copyTaskEach";
+import { agentRun, pickFor } from "../copyAgents";
 import { clampCopies, freshDraft, MAX_COPIES, MIN_COPIES, type DuplicateDraft } from "../duplicateDraft";
-import { pickSummary, switchableCLI, type ModelPick } from "../agentModelSwitch";
+import { EMPTY_PICK, pickSummary, switchableCLI, type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
 import type { SideBySideLayout } from "../sideBySide";
 import type {
   AICLI,
@@ -155,6 +160,8 @@ export function BulkDuplicateDialog({
   const [actionName, setActionName] = useState("");
   const [command, setCommand] = useState("");
   const [composer, setComposer] = useState<ComposerValue>(EMPTY_COMPOSER);
+  // Every copy has a task of its own (copyTaskEach.ts) instead of `composer`.
+  const [taskEach, setTaskEach] = useState(false);
   // Which copy's override editor is expanded (`null` = none).
   const [editing, setEditing] = useState<number | null>(null);
   const [excludeUncommitted, setExcludeUncommitted] = useState(false);
@@ -196,9 +203,6 @@ export function BulkDuplicateDialog({
     setPromptFocus((n) => (waiting && runOpen && showPrompt ? n + 1 : 0));
   };
 
-  // Every place this project already exists — here and on connected Macs with a
-  // same-named project. A copy targeted at another Mac is created THERE by
-  // duplicating that Mac's own project; no files ever move between machines.
   const projects = useAppStore((s) => s.projects);
   const scripts = useCopyScripts(open ? (project?.name ?? "") : "");
   const savingScripts = useRef(false);
@@ -232,33 +236,9 @@ export function BulkDuplicateDialog({
   const actionTree = project?.actions ?? [];
   const runnableActions = flattenRunnableActions(actionTree);
 
-  const { state: peerState } = usePeerState();
   const hostFolders = useHostFolders((s) => s.bySlug);
   const sourceName = project?.name ?? "";
-  const rawName = stripMarker(sourceName);
-  const targets = useMemo<CopyTargetOption[]>(() => {
-    if (!sourceName) return [];
-    const out: CopyTargetOption[] = [];
-    if (projects.some((p) => !isPeerName(p.name) && p.name === rawName)) {
-      out.push({ name: rawName, label: MACHINE.ThisMachine });
-    }
-    for (const peer of peerState.peers) {
-      if (!peer.connected) continue;
-      const match = projects.find(
-        (p) => peerSlugOf(p.name) === peer.slug && stripMarker(p.name) === rawName,
-      );
-      if (match) out.push({ name: match.name, label: peer.alias || peer.host });
-    }
-    if (!out.some((t) => t.name === sourceName)) {
-      const slug = peerSlugOf(sourceName);
-      const peer = peerState.peers.find((p) => p.slug === slug);
-      out.unshift({
-        name: sourceName,
-        label: slug ? peer?.alias || peer?.host || `Connected ${MACHINE.noun}` : MACHINE.ThisMachine,
-      });
-    }
-    return out;
-  }, [projects, peerState.peers, sourceName, rawName]);
+  const targets = useCopyTargets(sourceName, projects);
   const showTargets = targets.length > 1;
 
   // A Mac can disconnect while the dialog is open, removing its entry from
@@ -288,6 +268,7 @@ export function BulkDuplicateDialog({
     setActionName(start.actionName);
     setCommand(start.command);
     setComposer(start.composer);
+    setTaskEach(start.taskEach);
     restoreIssue(start.issue);
     issuePrompt.current = start.issuePrompt;
     worktreeStart.setPicked(start.from);
@@ -393,27 +374,6 @@ export function BulkDuplicateDialog({
   const hasGroup = !single && anyGroupableCopy && trimmedGroup.length > 0;
   // Hold submit while any prompt — the shared default or a per-copy override —
   // still has an image saving to disk.
-  const imagesPending =
-    composer.pending || copies.some((c) => c.override?.prompt?.pending);
-
-  // When the "Run on each copy" section resolves to an actual task, the confirm
-  // button leads with that action ("Run on …"); with nothing to run it's just
-  // "Create …". Mirrors copyTasks so the verb matches what will actually happen.
-  const defaultRuns =
-    (mode === "action" && actionName.trim().length > 0) ||
-    (mode === "command" && command.trim().length > 0);
-  const confirmLabel = imagesPending
-    ? "Attaching images…"
-    : readingIssue
-      ? "Reading the issue…"
-      : seeded
-      ? `Run ${count + 1} in parallel`
-      : defaultRuns
-        ? single
-          ? `Run on the ${item}`
-          : `Run on ${count} ${noun}`
-        : `Create ${count} ${noun}`;
-
   // The same history recall + AI-edit wiring is shared by the default composer
   // and every per-copy override composer.
   const composerHistory = project
@@ -428,7 +388,7 @@ export function BulkDuplicateDialog({
   // The prompt is a task for an AI agent, so only show it when the run target
   // actually launches one (claude / codex / …). Run in duplicates always has it,
   // as the project itself runs it whatever the copies do.
-  const sharedRun = { mode, actionName, command };
+  const sharedRun: RunChoice = { mode, actionName, command };
   const tabAgent = seed?.agent ?? null;
   const promptCli = runAgent(sharedRun, actionTree, tabAgent);
   const showPrompt = seeded || promptCli !== null;
@@ -439,23 +399,35 @@ export function BulkDuplicateDialog({
     setRunOpen(true);
     setPromptFocus((n) => n + 1);
   };
-  // Racing models: each run can start its agent on its own model when the
-  // shared run launches Claude Code or Codex.
+  const runOf = (copy: CopyDraft): RunChoice => copy.override ?? sharedRun;
+  const agentOf = (run: RunChoice) => runAgent(run, actionTree, tabAgent);
+  // Run in duplicates is one prompt for every run, so only the plain dialog
+  // offers a task each.
+  const takesTasks = !seeded && copies.some((c) => agentOf(runOf(c)) !== null);
+  const each = taskEach && takesTasks;
+  const imagesPending = each
+    ? copies.some((c) => c.task?.pending)
+    : composer.pending || copies.some((c) => c.override?.prompt?.pending);
+  const splitTask = (next: boolean) => {
+    setTaskEach(next);
+    setDrafts((prev) => (next ? toOneEach(prev, sharedPrompt) : toSameTask(prev)));
+  };
+  // Racing models: each run can start its agent on its own model, or another
+  // agent, when the shared run launches Claude Code or Codex.
   const launchCli = seeded ? switchableCLI(promptCli) : null;
+  const ownCli = (run: CopyOverride) => switchableCLI(agentOf(run));
+  const pickAgent = (i: number, cli: SwitchableCLI) => {
+    const prompt = copies[i].override?.prompt ?? null;
+    const run = cli === launchCli ? prompt && sharedRun : agentRun(cli, actionTree);
+    patchCopy(i, { override: run && { ...run, prompt }, model: EMPTY_PICK });
+  };
   const currentModel = launchCli && seed?.currentPick ? pickSummary(launchCli, seed.currentPick) : "";
-  const names = { base, cli: launchCli, issue, taken: projects.flatMap((p) => p.label ?? []) };
+  const names = { base, cli: launchCli, ownCli, issue, taken: projects.flatMap((p) => p.label ?? []) };
   const labels = copyLabels(copies, names);
   const abouts = copyAbouts(copies, issue);
 
   // Recaps shown in each collapsed section's header.
-  const selectedAction = findActionByPath(actionTree, actionName);
-  const runSummary =
-    sharedStandIn?.name ??
-    (mode === "none"
-      ? "Nothing"
-      : mode === "command"
-        ? "Command"
-        : selectedAction?.label || selectedAction?.name || "Action");
+  const runSummary = runName(sharedRun, sharedPrompt, actionTree, tabAgent);
   const optionsSummary =
     [
       isWorktree && "New Git branch",
@@ -476,6 +448,8 @@ export function BulkDuplicateDialog({
       setActionName(agent.name);
     }
     setRunOpen(true);
+    // Its text goes to all of them.
+    if (each) splitTask(false);
     pickWorktreeIssue(next);
   };
   const clearIssue = () => {
@@ -490,15 +464,16 @@ export function BulkDuplicateDialog({
     }
   };
 
-  const overrideSummary = (override: CopyOverride | null): string => {
-    if (!override) return sharedStandIn?.name ?? "Default";
-    const instead = standIn(override, override.prompt ?? sharedPrompt, actionTree, tabAgent);
-    if (instead) return instead.name;
-    if (override.mode === "none") return "Nothing";
-    if (override.mode === "command") return "Command";
-    const a = findActionByPath(actionTree, override.actionName);
-    return `Action: ${a?.label || a?.name || override.actionName || "—"}`;
-  };
+  const overrideSummary = (override: CopyOverride | null): string =>
+    override ? runName(override, override.prompt ?? sharedPrompt, actionTree, tabAgent) : runSummary;
+
+  const confirmLabel = imagesPending
+    ? "Attaching images…"
+    : readingIssue
+      ? "Reading the issue…"
+      : seeded
+        ? `Run ${count + 1} in parallel`
+        : createLabel(copies.map(runOf), { item, items }, actionTree, tabAgent);
 
   const handleConfirm = async () => {
     if (!project || notGitRepo || readingIssue || savingScripts.current) return;
@@ -536,7 +511,14 @@ export function BulkDuplicateDialog({
       labels: labelsToSave(copies, names),
       abouts,
       folderIds: copies.map((c) => c.folderId),
-      tasksPerCopy: copyTasks(copies, sharedRun, sharedPrompt, actionTree, launchCli !== null, tabAgent),
+      tasksPerCopy: copyTasks(
+        each ? withOwnTasks(copies, sharedRun) : copies,
+        sharedRun,
+        sharedPrompt,
+        actionTree,
+        launchCli !== null,
+        tabAgent,
+      ),
       prompt: seeded ? composer : undefined,
       targetsPerCopy: copies.map((c) => {
         const t = targetOf(c);
@@ -554,6 +536,7 @@ export function BulkDuplicateDialog({
       actionName,
       command,
       composer,
+      taskEach,
       issue,
       issuePrompt: issuePrompt.current,
       from: worktreeStart.from,
@@ -648,44 +631,60 @@ export function BulkDuplicateDialog({
 
                 <div className={`space-y-1.5 ${!single ? "mt-3" : ""}`}>
                   {seeded && <CurrentRunRow name={currentName} model={currentModel} />}
-                  {copies.map((copy, i) => (
-                    <CopyRow
-                      key={i}
-                      index={seeded ? i + 1 : i}
-                      label={labels[i]}
-                      onLabelChange={(typedLabel) => patchCopy(i, { typedLabel })}
-                      labelRef={i === 0 ? firstLabel : undefined}
-                      about={abouts[i]}
-                      onAboutChange={(typedAbout) => patchCopy(i, { typedAbout })}
-                      override={copy.override}
-                      sharedPrompt={sharedPrompt}
-                      item={item}
-                      others={seeded ? (single ? currentName : "the other runs") : `the other ${items}`}
-                      summary={overrideSummary(copy.override)}
-                      expanded={editing === i}
-                      onToggleExpand={() =>
-                        setEditing(editing === i ? null : i)
-                      }
-                      actions={actionTree}
-                      tabAgent={tabAgent}
-                      onChangeMode={(m) => pickCopyMode(i, m)}
-                      onPatchOverride={(patch) => patchOverrideAt(i, patch)}
-                      targets={showTargets ? targets : undefined}
-                      target={targetOf(copy)}
-                      onTargetChange={(target) => patchCopy(i, { target })}
-                      history={composerHistory}
-                      aiCwd={aiCwd}
-                      modelSelect={
-                        launchCli && !copy.override ? (
-                          <RunModelSelect
-                            cli={launchCli}
-                            value={copy.model}
-                            onChange={(model) => patchCopy(i, { model })}
+                  {copies.map((copy, i) => {
+                    const cli = launchCli && (copy.override ? ownCli(copy.override) : launchCli);
+                    return (
+                      <CopyRow
+                        key={i}
+                        index={seeded ? i + 1 : i}
+                        label={labels[i]}
+                        onLabelChange={(typedLabel) => patchCopy(i, { typedLabel })}
+                        labelRef={i === 0 ? firstLabel : undefined}
+                        about={abouts[i]}
+                        onAboutChange={(typedAbout) => patchCopy(i, { typedAbout })}
+                        own={copy.override !== null}
+                        item={item}
+                        summary={overrideSummary(copy.override)}
+                        expanded={editing === i}
+                        onToggleExpand={() => setEditing(editing === i ? null : i)}
+                        targets={showTargets ? targets : undefined}
+                        target={targetOf(copy)}
+                        onTargetChange={(target) => patchCopy(i, { target })}
+                        runConfig={
+                          <CopyRunConfig
+                            actions={actionTree}
+                            tabAgent={tabAgent}
+                            override={copy.override}
+                            sharedNote={sharedRunNote(sharedRun, runSummary, item)}
+                            sharedPrompt={sharedPrompt}
+                            task={each ? (copy.task ?? EMPTY_COMPOSER) : undefined}
+                            onTask={(task) => patchCopy(i, { task })}
+                            hasAgent={agentOf(runOf(copy)) !== null}
+                            item={item}
+                            others={seeded ? (single ? currentName : "the other runs") : `the other ${items}`}
+                            onChangeMode={(m) => pickCopyMode(i, m)}
+                            onPatchOverride={(patch) => patchOverrideAt(i, patch)}
+                            history={composerHistory}
+                            aiCwd={aiCwd}
                           />
-                        ) : undefined
-                      }
-                    />
-                  ))}
+                        }
+                        modelSelect={
+                          launchCli &&
+                          cli && (
+                            <RunModelSelect
+                              cli={cli}
+                              first={launchCli}
+                              onAgent={(next) => pickAgent(i, next)}
+                              same={!copy.override}
+                              value={pickFor(cli, copy.model)}
+                              onChange={(model) => patchCopy(i, { model })}
+                              project={targetOf(copy)}
+                            />
+                          )
+                        }
+                      />
+                    );
+                  })}
                 </div>
 
                 <p className={`mt-2 ${HELPER_TEXT}`}>
@@ -747,17 +746,34 @@ export function BulkDuplicateDialog({
           copyRef={copyRef}
           note={sharedStandIn ? standInNote(sharedRun, sharedStandIn.name, actionTree, copyRef) : undefined}
           prompt={
-            showPrompt && (
-              <SharedPromptField
-                key={`${openSession}-${promptSession}`}
-                value={composer}
-                onChange={setComposer}
-                copyRef={copyRef}
-                runs={seeded ? { currentName, copies: count, prompted } : undefined}
-                focusRequest={promptFocus}
-                history={composerHistory}
-                aiCwd={aiCwd}
-              />
+            (showPrompt || each) && (
+              <>
+                {takesTasks && !single && (
+                  <CopyTasksHeader each={each} onEach={splitTask} disabled={imagesPending} />
+                )}
+                {each && !single ? (
+                  <CopyTaskList
+                    tasks={copies.map((c, i) => ({
+                      label: labels[i],
+                      task: c.task ?? EMPTY_COMPOSER,
+                      note: agentOf(runOf(c)) ? undefined : untaskedNote(overrideSummary(c.override)),
+                    }))}
+                    onChange={(i, task) => patchCopy(i, { task })}
+                    item={item}
+                  />
+                ) : (
+                  <SharedPromptField
+                    key={`${openSession}-${promptSession}-${each}`}
+                    value={each ? (copies[0].task ?? EMPTY_COMPOSER) : composer}
+                    onChange={each ? (task) => patchCopy(0, { task }) : setComposer}
+                    copyRef={copyRef}
+                    runs={seeded ? { currentName, copies: count, prompted } : undefined}
+                    focusRequest={promptFocus}
+                    history={composerHistory}
+                    aiCwd={aiCwd}
+                  />
+                )}
+              </>
             )
           }
         />
@@ -832,7 +848,7 @@ export function BulkDuplicateDialog({
           type="button"
           onClick={() => void handleConfirm()}
           disabled={!project || imagesPending || notGitRepo || readingIssue}
-          className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
+          className="shrink-0 whitespace-nowrap rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
         >
           {confirmLabel}
         </button>

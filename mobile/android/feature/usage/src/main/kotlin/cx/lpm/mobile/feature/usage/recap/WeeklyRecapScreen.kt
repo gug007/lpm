@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.RecapPeriod
 import cx.lpm.mobile.core.model.RecapPick
 import cx.lpm.mobile.core.model.RecapWeek
+import cx.lpm.mobile.core.model.joinedNames
 import cx.lpm.mobile.core.navigation.WeeklyRecapKey
 import cx.lpm.mobile.feature.usage.R
 import cx.lpm.mobile.feature.usage.ui.UsageScaffold

@@ -82,7 +82,8 @@ class InboundCoverageTest {
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
         "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers",
-        "prSetReviewers", "prUpdateBranch"
+        "prSetReviewers", "prUpdateBranch",
+        "copySetupOutput", "copySetupMore", "stopCopySetup", "copyMerge", "copyMergeInto"
     )
 
     // Replies only Android asks for: iOS registers for push with `apnsToken`.
@@ -90,7 +91,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(288, iosTypes.size)
+        assertEquals(293, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 
@@ -119,7 +120,8 @@ class InboundCoverageTest {
             mcpParsers,
             startCheckParsers,
             tabShareParsers,
-            prReviewParsers
+            prReviewParsers,
+            copyWorkParsers
         )
         assertEquals(inboundParsers.size, tables.sumOf { it.size })
     }

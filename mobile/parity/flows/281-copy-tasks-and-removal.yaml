@@ -1,0 +1,93 @@
+# Two copies with a task each, then the question before one is removed: what exists
+# only there, and Review Changes, which closes back to the same question.
+appId: cx.lpm.mobile
+name: 281-copy-tasks-and-removal
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- longPressOn: "storefront"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate storefront"
+    timeout: 5000
+- tapOn: "(Copies, 1, )?Increment.*"
+- extendedWaitUntil:
+    visible: "Create 2 copies"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Command"
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Command"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Command"
+    index: 1
+- inputText: "claude"
+# Under Android's keyboard it doesn't count as visible.
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - swipe:
+          start: "50%,40%"
+          end: "50%,20%"
+          duration: 1500
+- extendedWaitUntil:
+    visible: "One each"
+    timeout: 5000
+- swipe:
+    start: "50%,40%"
+    end: "50%,20%"
+    duration: 1500
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "One each"
+- extendedWaitUntil:
+    visible: "Task for copy 1"
+    timeout: 5000
+- tapOn: "Task for copy 1"
+- inputText: "Fix the login"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-one-each
+- tapOn: "Create 2 copies"
+- extendedWaitUntil:
+    visible: "storefront-3"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- longPressOn: "storefront-3"
+- extendedWaitUntil:
+    visible: "Remove duplicate"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Remove duplicate"
+- extendedWaitUntil:
+    visible: "Remove duplicate\\?"
+    timeout: 5000
+- extendedWaitUntil:
+    visible: "Review Changes"
+    timeout: 12000
+- takeScreenshot: 2-remove
+- tapOn: "Review Changes"
+- extendedWaitUntil:
+    visible: "components/CheckoutForm.tsx"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-review
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: "Remove duplicate\\?"
+    timeout: 5000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "storefront-3"
+    timeout: 5000

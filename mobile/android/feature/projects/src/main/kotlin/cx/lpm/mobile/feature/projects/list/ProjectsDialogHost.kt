@@ -16,6 +16,7 @@ import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.feature.projects.R
@@ -24,6 +25,8 @@ import cx.lpm.mobile.feature.projects.detail.TabRenameAlert
 import cx.lpm.mobile.feature.projects.duplicate.CopyScriptsActions
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateOptionsSheet
 import cx.lpm.mobile.feature.projects.menu.WorkStatusNotePrompt
+import cx.lpm.mobile.feature.projects.remove.RemoveCopiesQuestion
+import cx.lpm.mobile.feature.projects.remove.ReviewChangesSlot
 
 /** What the projects list's alerts and sheets do once confirmed. */
 @Immutable
@@ -32,8 +35,6 @@ class ProjectsDialogActions(
     val moveToFolder: (Project, name: String) -> Unit = { _, _ -> },
     val renameFolder: (ProjectFolder, name: String) -> Unit = { _, _ -> },
     val deleteFolder: (ProjectFolder) -> Unit = {},
-    val remove: (Project) -> Unit = {},
-    val removeMerged: (List<Project>) -> Unit = {},
     val duplicate: (Project, DuplicateOptions) -> Unit = { _, _ -> },
     val setWorkStatus: (project: String, WorkStatusInput) -> Unit = { _, _ -> },
     /** Null when the Mac can't keep an About: it's shown, not edited. */
@@ -46,19 +47,20 @@ class ProjectsDialogActions(
 )
 
 /**
- * The open [dialog]: the folder alerts (new, new-and-move, rename), the delete and
- * remove confirmations (the latter with the work only the copy holds, from [removals]),
- * the duplicate options sheet and a status's note prompt.
+ * The open [dialog]: the folder alerts (new, new-and-move, rename), the delete
+ * confirmation, the question before copies go, the duplicate options sheet and a
+ * status's note prompt.
  */
 @Composable
 fun ProjectsDialogHost(
     dialog: ProjectsDialog?,
     duplicateDefaults: DuplicateOptions,
-    removals: Map<String, CopyRemovalCheck>,
     actions: ProjectsDialogActions,
     onDismiss: () -> Unit,
+    reviewChanges: ReviewChangesSlot,
     projects: List<Project> = emptyList(),
-    copyScripts: Map<String, CopyScripts> = emptyMap()
+    copyScripts: Map<String, CopyScripts> = emptyMap(),
+    canPromptEachCopy: Boolean = false
 ) {
     var name by remember(dialog) {
         mutableStateOf((dialog as? ProjectsDialog.RenameFolder)?.folder?.name.orEmpty())
@@ -115,30 +117,19 @@ fun ProjectsDialogHost(
             onDismissRequest = onDismiss
         )
 
-        is ProjectsDialog.RemoveDuplicate -> LpmConfirmationDialog(
-            title = stringResource(R.string.remove_title),
-            message = copyRemovalMessage(
-                dialog.project,
-                removals[dialog.project.name],
-                cleanup = copyScripts.cleanup(dialog.project)
-            ),
-            buttons = listOf(
-                AlertButton(stringResource(R.string.row_remove), AlertRole.Destructive) {
-                    actions.remove(dialog.project)
-                }
-            ),
-            onDismissRequest = onDismiss
+        is ProjectsDialog.RemoveDuplicate -> RemoveCopiesQuestion(
+            session = SessionKey.Live,
+            copies = listOf(dialog.project.name),
+            onDismiss = onDismiss,
+            reviewChanges = reviewChanges
         )
 
-        is ProjectsDialog.RemoveMerged -> LpmConfirmationDialog(
-            title = mergedRemovalTitle(dialog.projects.size),
-            message = mergedRemovalMessage(dialog.projects, removals, copyScripts),
-            buttons = listOf(
-                AlertButton(stringResource(R.string.row_remove), AlertRole.Destructive) {
-                    actions.removeMerged(dialog.projects)
-                }
-            ),
-            onDismissRequest = onDismiss
+        is ProjectsDialog.RemoveMerged -> RemoveCopiesQuestion(
+            session = SessionKey.Live,
+            copies = dialog.projects.map { it.name },
+            onDismiss = onDismiss,
+            reviewChanges = reviewChanges,
+            merged = true
         )
 
         is ProjectsDialog.Duplicate -> DuplicateOptionsSheet(
@@ -147,6 +138,7 @@ fun ProjectsDialogHost(
             onConfirm = { actions.duplicate(dialog.project, it) },
             onDismiss = onDismiss,
             canEditAbout = actions.setAbout != null,
+            canPromptEachCopy = canPromptEachCopy,
             projects = projects,
             onCopyPorts = actions.setCopyPorts,
             scripts = copyScripts[dialog.project.name],

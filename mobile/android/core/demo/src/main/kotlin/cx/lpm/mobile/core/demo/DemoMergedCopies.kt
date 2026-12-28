@@ -23,12 +23,11 @@ internal fun DemoServer.registerMergedCopiesHandlers() {
  * merged pull request was squashed, so the commit it holds is on no branch there.
  */
 internal fun DemoWorld.onlyHere(project: String, repo: DemoWorld.GitRepo): Dict? {
-    val parent = project(project)?.parentName.orEmpty()
-    if (!repo.isRepo || parent.isEmpty()) return null
-    val there = git[parent]?.takeIf { it.branch == repo.branch }?.ahead ?: 0
+    val copy = project(project)?.takeIf { it.parentName.isNotEmpty() } ?: return null
+    if (!repo.isRepo) return null
     val squashed = if (project in ciMerged) 1 else 0
     return mapOf(
-        "commits" to maxOf(0, repo.ahead - there) + squashed,
+        "commits" to commitsOnlyIn(copy, repo) + squashed,
         "offHead" to 0,
         "stashes" to 0,
         "head" to "5d1f0a7c3e9b2d4f6a8c0e1b3d5f7a9c2e4b6d80"

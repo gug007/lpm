@@ -2,6 +2,7 @@
 // folders they were removed from. The copy's next Start installs them again
 // before any service runs, so freeing space never leaves a copy that can't start.
 use crate::config;
+use crate::copy_setup::Step;
 use crate::copy_space::DEPENDENCIES;
 use crate::packages_back;
 use std::collections::BTreeMap;
@@ -73,9 +74,9 @@ pub(crate) fn is_pending(name: &str) -> bool {
     load().contains_key(name) || packages_back::is_pending(name)
 }
 
-/// Duplicate's Reinstall, in a copy that came without its dependencies: installs
+/// Duplicate's Reinstall, in a copy that came without its dependencies: installing
 /// them in its root and wherever `source` has some.
-pub(crate) fn install_as_in(source: &Path, copy: &Path) -> Result<(), String> {
+pub(crate) fn steps_as_in(source: &Path, copy: &Path) -> Vec<Step> {
     let dirs: Vec<String> = installed_in(source)
         .iter()
         .map(|dir| key(dir))
@@ -84,12 +85,19 @@ pub(crate) fn install_as_in(source: &Path, copy: &Path) -> Result<(), String> {
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
         .collect();
-    for dir in install_order(copy, &dirs) {
-        if let Some(pm) = crate::detect::package_manager_of(&dir) {
-            crate::projects_crud::run_install(&dir, pm)?;
-        }
-    }
-    Ok(())
+    install_order(copy, &dirs)
+        .into_iter()
+        .filter_map(|dir| {
+            let command = crate::detect::package_manager_of(&dir)?.install_cmd();
+            Some(Step {
+                command: command.into(),
+                root: dir,
+                env: BTreeMap::new(),
+                limit: None,
+                failed: format!("{command} failed"),
+            })
+        })
+        .collect()
 }
 
 /// The folders of `root` with a node_modules of their own, relative to it.

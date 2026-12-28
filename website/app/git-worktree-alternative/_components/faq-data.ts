@@ -48,7 +48,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "How do I get changes from a copy back into my main project?",
     answer:
-      "A copy is its own repository with the same remotes, so commit on a branch there and push it, then merge or open a pull request as usual. You can also fetch straight from its folder, for example git fetch ../shop-k3Fq9Z my-branch, and merge the result. In lpm, the copy's Review changes tab shows its diff, and its Git menu can commit, push and create a pull request. Deleting a copy is permanent, so push first.",
+      "A copy is its own repository with the same remotes, so commit on a branch there and push it, then merge or open a pull request as usual. You can also fetch straight from its folder, for example git fetch ../shop-k3Fq9Z my-branch, and merge the result. In lpm, the copy's Review changes tab shows its diff, and its Git menu can commit, push, create a pull request, or merge its commits into the original without a push. Deleting a copy is permanent, so push first.",
   },
   {
     question: "Is lpm Duplicate based on git worktree?",

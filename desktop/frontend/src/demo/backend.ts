@@ -8,6 +8,7 @@ import { sendLaterCommands } from "./commands/sendLater";
 import { copyCommands } from "./commands/copies";
 import { copyPortsCommands } from "./commands/copyPorts";
 import { copyScriptsCommands } from "./commands/copyScripts";
+import { copySetupCommands } from "./commands/copySetup";
 import { portConflictCommands } from "./commands/portConflicts";
 import { diskCommands } from "./commands/disk";
 import { diskSpaceCommands } from "./commands/diskSpace";
@@ -85,6 +86,7 @@ export const HANDLERS: CommandMap = {
   ...copyCommands,
   ...copyPortsCommands,
   ...copyScriptsCommands,
+  ...copySetupCommands,
   ...portConflictCommands,
   ...diskSpaceCommands,
   ...diskCommands,

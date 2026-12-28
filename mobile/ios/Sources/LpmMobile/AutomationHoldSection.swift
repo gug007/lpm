@@ -37,7 +37,7 @@ struct AutomationHoldSection: View {
                     }
                 }
                 Button("Remove Copy…", role: .destructive) { removing = [copy] }
-                    .modifier(RemoveCopiesQuestion(removing: $removing) { $0.forEach(model.removeProject) })
+                    .modifier(RemoveCopiesQuestion(removing: $removing))
             }
         }
     }

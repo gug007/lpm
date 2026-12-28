@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Modal } from "./ui/Modal";
 import { DeletedCopiesList } from "./DeletedCopiesList";
-import { useMergedRemoval } from "../hooks/useMergedRemoval";
+import { KeptOriginalsList } from "./KeptOriginalsList";
+import { useSafeRemoval } from "../hooks/useSafeRemoval";
+import { useSpared } from "../hooks/useSpared";
 import { projectDisplayName } from "./ProjectNameDisplay";
-import { middleTruncate } from "../middleTruncate";
-import { stripMarker } from "../peer/markers";
 import {
   partitionRemoval,
   removalConfirmPhrase,
@@ -20,12 +20,15 @@ interface BatchDeleteDialogProps {
   projects: ProjectInfo[];
   projectByName: Map<string, ProjectInfo>;
   // Every project here is a copy offered for removal because its pull request has
-  // merged. Once a fresh look finds that nothing is lost, no phrase is asked for.
+  // merged.
   merged?: boolean;
   onCancel: () => void;
-  onConfirm: () => void;
+  // The ones left ticked.
+  onConfirm: (names: string[]) => void;
 }
 
+// Asks before several projects go. Each can be left out here, and a phrase has to
+// be typed unless a look at the copies finds that nothing is lost with them.
 export function BatchDeleteDialog({
   open,
   projects,
@@ -37,18 +40,29 @@ export function BatchDeleteDialog({
   const [typed, setTyped] = useState("");
   useEffect(() => setTyped(""), [open]);
 
-  const groups = partitionRemoval(projects);
-  const total = projects.length;
+  const all = partitionRemoval(projects);
+  const choice = useSpared(projects, open);
+  const going = projects.filter((p) => !choice.spared.has(p.name));
+  const groups = partitionRemoval(going);
+  const total = going.length;
   const phrase = removalConfirmPhrase(groups);
-  const { checks, safe, confirming, confirmSafe } = useMergedRemoval(groups.deleted, { open, merged, onConfirm });
+  const confirmNow = () => onConfirm(going.map((p) => p.name));
+  const { checks, safe, confirming, confirmSafe } = useSafeRemoval(all.deleted, {
+    open,
+    merged,
+    going,
+    onConfirm: confirmNow,
+  });
   // Not taken away from someone already typing in it.
-  const asks = !safe || typed !== "";
+  const asks = total > 0 && (!safe || typed !== "");
   const canConfirm = total > 0 && (asks ? typed.trim() === phrase : !confirming);
-  const confirm = asks ? onConfirm : confirmSafe;
+  const confirm = asks ? confirmNow : confirmSafe;
   const cancelRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (open && !asks) cancelRef.current?.focus();
   }, [open, asks]);
+  // One on its own is left out by cancelling.
+  const ticks = projects.length > 1 ? choice : undefined;
   const label = (p: ProjectInfo) => projectDisplayName(p, projectByName.get(p.parentName ?? ""));
 
   return (
@@ -61,32 +75,17 @@ export function BatchDeleteDialog({
       <h3 className="text-base font-semibold text-[var(--text-primary)]">{removalTitle(groups)}</h3>
       <p className="mt-1.5 text-sm text-[var(--text-secondary)]">{removalSummary(groups)}</p>
 
-      {groups.deleted.length > 0 && (
-        <DeletedCopiesList copies={groups.deleted} checks={checks} labelOf={label} className="mt-4" />
+      {all.deleted.length > 0 && (
+        <DeletedCopiesList
+          copies={all.deleted}
+          checks={checks}
+          labelOf={label}
+          choice={ticks}
+          safe={safe}
+          className="mt-4"
+        />
       )}
-
-      {groups.kept.length > 0 && (
-        <section className="mt-3 rounded-lg border border-[var(--border)]">
-          <h4 className="px-3 py-1.5 text-[11px] font-medium text-[var(--text-muted)]">
-            Removed from lpm · folder kept
-          </h4>
-          <ul className="max-h-36 overflow-y-auto pb-1">
-            {groups.kept.map((p) => {
-              const root = stripMarker(p.root);
-              return (
-                <li key={p.name} className="flex items-center gap-3 px-3 py-1.5">
-                  <span className="min-w-0 flex-1 truncate text-[13px] text-[var(--text-secondary)]">
-                    {label(p)}
-                  </span>
-                  <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]" title={root}>
-                    {middleTruncate(root, 32)}
-                  </span>
-                </li>
-              );
-            })}
-          </ul>
-        </section>
-      )}
+      {all.kept.length > 0 && <KeptOriginalsList originals={all.kept} labelOf={label} choice={ticks} />}
 
       {asks && (
         <>
@@ -104,7 +103,7 @@ export function BatchDeleteDialog({
             onKeyDown={(e) => {
               if (e.key === "Enter" && canConfirm) {
                 e.preventDefault();
-                onConfirm();
+                confirmNow();
               }
             }}
             placeholder={phrase}
@@ -129,7 +128,7 @@ export function BatchDeleteDialog({
           disabled={!canConfirm}
           className="rounded-lg bg-[var(--accent-red)] px-4 py-2 text-sm font-medium text-white transition-all hover:opacity-85 disabled:opacity-40"
         >
-          {removalVerb(groups)} {total}
+          {total > 0 ? `${removalVerb(groups)} ${total}` : removalVerb(all)}
         </button>
       </div>
     </Modal>

@@ -11,7 +11,7 @@ enum class RunMode(val rawValue: String) {
  * The duplicate options, mirroring the desktop "Duplicate project" modal: how many
  * copies (1–50), a per-copy display label, an optional sidebar folder to group
  * them under, the three git toggles, and an optional task to run in each copy (an
- * action or a command, plus a text prompt for AI agents).
+ * action or a command, plus a text prompt for AI agents, the same for all or one for each).
  */
 data class DuplicateOptions(
     val count: Int = 1,
@@ -25,5 +25,8 @@ data class DuplicateOptions(
     val runMode: RunMode = RunMode.None,
     val actionName: String = "",
     val command: String = "",
-    val prompt: String = ""
+    val prompt: String = "",
+    // "One each": index-aligned with labels, every copy's own task in place of `prompt`.
+    val promptEach: Boolean = false,
+    val prompts: List<String> = listOf("")
 )

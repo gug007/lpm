@@ -153,17 +153,6 @@ fn names_an_ignored_file_the_project_does_not_have() {
 }
 
 #[test]
-fn a_file_that_was_renamed_counts_once_and_ignored_folders_do_not() {
-    let said = "R  new.txt\0old.txt\0 M a.txt\0?? b/\0!! .env\0!! node_modules/\0";
-    let status = Status {
-        not_committed: 3,
-        ignored: vec![".env".into()],
-    };
-    assert_eq!(Status::of(said), status);
-    assert_eq!(Status::of(""), Status::default());
-}
-
-#[test]
 fn a_folder_that_is_gone_or_belongs_to_another_repository_is_not_listed() {
     let repo = Repository::new();
     let gone = repo.tree("gone", &["-b", "one"]);

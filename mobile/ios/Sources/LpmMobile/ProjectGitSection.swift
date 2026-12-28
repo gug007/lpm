@@ -15,6 +15,7 @@ struct ProjectGitSection: View {
     private var issues: [RepoIssue]? {
         model.gitExtras.canStartFromIssue ? model.gitExtras.issues[project] : nil
     }
+    private var copy: Project? { model.projects.first { $0.name == project && $0.isDuplicate && !$0.isRemote } }
     private var canReview: Bool { model.prReview.canReview(project) }
     /// Pull requests asking for your review; nil while there are none.
     private var waiting: [WaitingPr]? {
@@ -44,6 +45,14 @@ struct ProjectGitSection: View {
                         let commits = snapshot.ownCommits ?? 0
                         Text(commits == 1 ? "1 commit" : "\(commits) commits").foregroundStyle(.secondary)
                     }
+                }
+                if let merge = model.copyWork.merges[project], let copy {
+                    GitSectionRow(symbol: "arrow.turn.up.left", title: "Merge into \(model.projectLabel(copy.parentName))",
+                                  action: { screens.mergeInto = true }) {
+                        Text(model.copyWork.merging.contains(project) ? "Merging…" : merge.note)
+                            .foregroundStyle(.secondary)
+                    }
+                    .disabled(merge.commits == 0 || model.copyWork.merging.contains(project))
                 }
                 if let review {
                     GitSectionRow(symbol: "text.bubble", title: "Review on #\(review.number)",
@@ -79,6 +88,9 @@ struct ProjectGitSection: View {
             }
             .task(id: checks) {
                 if checks?.pr != nil { model.gitExtras.loadDiscussion(project) }
+            }
+            .task(id: snapshot.mergeKey) {
+                if copy != nil { model.copyWork.look(project) }
             }
             .task(id: canReview) {
                 if canReview { model.prReview.loadWaiting(project) }

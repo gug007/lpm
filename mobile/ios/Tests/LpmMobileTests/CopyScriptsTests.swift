@@ -49,10 +49,8 @@ final class CopyScriptsTests: XCTestCase {
         XCTAssertEqual(scripts.summary, "Setup script")
     }
 
-    func testDeletingACopyNamesTheScriptThatRunsFirst() throws {
-        let copy = Project(["name": "web-2", "label": "Web 2", "parentName": "web"])
-        let said = CopyRemoval.message(for: copy, snapshot: nil, checking: false, cleanup: "make drop")
-        XCTAssertTrue(said.contains("Its cleanup script runs first: make drop"), said)
-        XCTAssertFalse(CopyRemoval.message(for: copy, snapshot: nil, checking: false).contains("cleanup"))
+    func testDeletingACopyNamesTheScriptThatRunsFirst() {
+        XCTAssertEqual(CopyRemoval.cleanupNote(["make drop"]), "Its cleanup script runs first: make drop")
+        XCTAssertNil(CopyRemoval.cleanupNote([""]))
     }
 }

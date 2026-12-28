@@ -1,11 +1,8 @@
 import type { ReactNode, Ref } from "react";
 import { ChevronDown } from "lucide-react";
 import { AboutField } from "./AboutField";
-import { CopyRunConfig } from "./CopyRunConfig";
 import { CopyMacSelect, type CopyTargetOption } from "./CopyMacSelect";
-import type { ComposerHistory, ComposerValue } from "./InputComposer";
 import { FIELD_CLASS } from "./ui/fields";
-import type { ActionInfo, AICLI, CopyOverride, CopyRunMode } from "../types";
 
 interface CopyRowProps {
   index: number;
@@ -14,26 +11,18 @@ interface CopyRowProps {
   about: string;
   onAboutChange: (value: string) => void;
   labelRef?: Ref<HTMLInputElement>;
-  override: CopyOverride | null;
-  // What a copy with its own agent is told until it has a prompt of its own.
-  sharedPrompt: ComposerValue;
+  // Whether it has a run of its own.
+  own: boolean;
   // What the dialog makes: "copy" or "worktree".
   item: string;
-  // Who else gets the shared prompt, in words: "the other copies".
-  others: string;
   summary: string;
   expanded: boolean;
   onToggleExpand: () => void;
-  actions: ActionInfo[];
-  // The agent in the terminal the prompt was typed for, if it was.
-  tabAgent: AICLI | null;
-  onChangeMode: (mode: CopyRunMode) => void;
-  onPatchOverride: (patch: Partial<CopyOverride>) => void;
+  // What it runs, to change; shown while expanded.
+  runConfig: ReactNode;
   targets?: CopyTargetOption[];
   target?: string;
   onTargetChange?: (name: string) => void;
-  history?: ComposerHistory;
-  aiCwd?: string;
   // Sits beside the label: the model this copy's agent starts with.
   modelSelect?: ReactNode;
 }
@@ -45,22 +34,15 @@ export function CopyRow({
   about,
   onAboutChange,
   labelRef,
-  override,
-  sharedPrompt,
+  own,
   item,
-  others,
   summary,
   expanded,
   onToggleExpand,
-  actions,
-  tabAgent,
-  onChangeMode,
-  onPatchOverride,
+  runConfig,
   targets,
   target,
   onTargetChange,
-  history,
-  aiCwd,
   modelSelect,
 }: CopyRowProps) {
   const showTargets = targets !== undefined && targets.length > 1 && onTargetChange !== undefined;
@@ -93,9 +75,9 @@ export function CopyRow({
       <button
         type="button"
         onClick={onToggleExpand}
-        title={`Run on this copy — ${summary}`}
+        title={`Run on this ${item} — ${summary}`}
         className={`flex w-full items-center justify-end gap-1 text-[12px] font-medium transition-colors ${
-          override
+          own
             ? "text-[var(--accent-cyan)]"
             : "text-[var(--text-muted)] hover:text-[var(--text-secondary)]"
         }`}
@@ -108,25 +90,10 @@ export function CopyRow({
       </button>
 
       <div className="col-start-2 -mt-1 mb-1">
-        <AboutField value={about} onChange={onAboutChange} ariaLabel={`About copy ${index + 1}`} maxLines={4} />
+        <AboutField value={about} onChange={onAboutChange} ariaLabel={`About ${item} ${index + 1}`} maxLines={4} />
       </div>
 
-      {expanded && (
-        <div className="col-span-3 ml-[1.625rem] mb-1 mt-2">
-          <CopyRunConfig
-            actions={actions}
-            tabAgent={tabAgent}
-            override={override}
-            sharedPrompt={sharedPrompt}
-            item={item}
-            others={others}
-            onChangeMode={onChangeMode}
-            onPatchOverride={onPatchOverride}
-            history={history}
-            aiCwd={aiCwd}
-          />
-        </div>
-      )}
+      {expanded && <div className="col-span-3 ml-[1.625rem] mb-1 mt-2">{runConfig}</div>}
     </div>
   );
 }

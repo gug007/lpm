@@ -85,6 +85,7 @@ export default function DialogReplica() {
       <div className="space-y-3 px-4 pb-5 pt-5 sm:px-6 sm:pb-6">
         <DialogCopiesCard
           copies={copies}
+          shared={mode}
           editing={editing}
           onCountChange={changeCount}
           onToggleEditing={(serial) =>
@@ -120,7 +121,7 @@ export default function DialogReplica() {
           onClick={() => play(count)}
           className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90"
         >
-          {confirmLabel(count, mode !== "none")}
+          {confirmLabel(copies, mode)}
         </button>
       </div>
 

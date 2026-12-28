@@ -57,7 +57,18 @@ class WireProjectsTest {
             """{ "t": "finishPaused", "project": "api", "keys": ["claude_code_api-1"] }""",
             Wire.finishPaused("api", listOf("claude_code_api-1"))
         )
-        assertFrame("""{ "t": "remove", "name": "api-2" }""", Wire.remove("api-2"))
+        assertFrame(
+            """{ "t": "remove", "name": "api-2" }""",
+            Wire.remove("api-2", keepsBranch = false)
+        )
+        assertFrame(
+            """{ "t": "remove", "name": "api-2", "keepBranch": true }""",
+            Wire.remove("api-2", keepsBranch = true)
+        )
+        assertFrame(
+            """{ "t": "copyMergeInto", "project": "api-2" }""",
+            Wire.copyWork("copyMergeInto", "api-2")
+        )
         assertFrame(
             """{ "t": "renameProject", "project": "api", "name": "" }""",
             Wire.renameProject("api", "")
@@ -129,6 +140,30 @@ class WireProjectsTest {
                  "excludeUncommitted": false,
                  "reinstallDeps": false, "pullLatest": true, "groupName": "", "runMode": "none" }""",
             Wire.duplicate("api", noRun, "d1")
+        )
+    }
+
+    @Test
+    fun duplicateSendsEachCopyItsOwnTask() {
+        val options = DuplicateOptions(
+            count = 2,
+            runMode = RunMode.Command,
+            command = "claude",
+            prompt = "Shared",
+            prompts = listOf("Shared", " Fix the login ", "extra"),
+            promptEach = true
+        )
+        assertFrame(
+            """{ "t": "duplicate", "name": "api", "reqId": "d1", "count": 2, "labels": [""], "abouts": [""],
+                 "excludeUncommitted": false, "reinstallDeps": false, "pullLatest": true, "groupName": "",
+                 "runMode": "command", "command": "claude", "prompts": ["Shared", "Fix the login"] }""",
+            Wire.duplicate("api", options, "d1")
+        )
+        assertFrame(
+            """{ "t": "duplicate", "name": "api", "reqId": "d1", "count": 2, "labels": [""], "abouts": [""],
+                 "excludeUncommitted": false, "reinstallDeps": false, "pullLatest": true, "groupName": "",
+                 "runMode": "command", "command": "claude", "prompt": "Shared" }""",
+            Wire.duplicate("api", options.copy(promptEach = false), "d1")
         )
     }
 

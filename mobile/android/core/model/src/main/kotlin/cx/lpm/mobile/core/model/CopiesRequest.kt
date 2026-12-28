@@ -15,7 +15,8 @@ data class CopiesRequest(
         options = options.copy(
             count = count,
             labels = options.labels.takeLast(count),
-            abouts = options.abouts.takeLast(count)
+            abouts = options.abouts.takeLast(count),
+            prompts = options.prompts.takeLast(count)
         )
     )
 }

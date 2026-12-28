@@ -88,6 +88,7 @@ import {
 } from "../types";
 import { projectStartProfile } from "../projectStartProfile";
 import { SyncedBar } from "./SyncedBar";
+import { CopySetupBar } from "./project-detail/CopySetupBar";
 import { RepoConfigErrorBar } from "./project-detail/RepoConfigErrorBar";
 import { HeldCommandsBar } from "./project-detail/HeldCommandsBar";
 import { RepoSetupBar } from "./project-detail/RepoSetupBar";
@@ -882,6 +883,8 @@ export function ProjectDetail({
           {follow && (
             <SyncedBar follow={follow} macName={peerAlias(peerState.peers, follow.slug)} />
           )}
+
+          {project.setup && <CopySetupBar projectName={project.name} setup={project.setup} visible={visible} />}
 
           {project.repoConfigError && detailView !== "config" && (
             <RepoConfigErrorBar

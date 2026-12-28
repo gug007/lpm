@@ -1299,6 +1299,16 @@ at(115000, 'agentDialog', project='blog', terminalId='demo-blog-5')
 at(115200, 'answerAgent', project='blog', terminalId='demo-blog-5', action='pick', key='claude_code_demo-blog-5',
    ts=base + 114800, dialog='demo-approve-plan-2', option='2', reqId='p2')
 at(118000, 'terminals', project='blog')
+# the copies a spoken plan made, set up by the script saved before: what it printed, one
+# stopped, then the other merged into the project it was made from
+at(116500, 'copySetupOutput', project='storefront-4')
+at(116600, 'stopCopySetup', project='storefront-5'); at(116600, 'copySetupOutput', project='storefront-5')
+at(116700, 'copyMerge', project='storefront-4'); at(116700, 'copyMerge', project='storefront')
+at(116800, 'gitCommit', project='storefront-4', message='Fix the badge', files=['components/CheckoutForm.tsx'])
+at(122000, 'copyMerge', project='storefront-4'); at(122000, 'copyMergeInto', project='storefront-4')
+at(123000, 'copyMerge', project='storefront-4')
+at(123000, 'git', project='storefront-4'); at(123000, 'git', project='storefront')
+at(125500, 'copySetupOutput', project='storefront-4')
 steps.append({'at': 128000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

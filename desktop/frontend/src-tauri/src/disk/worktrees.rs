@@ -10,6 +10,7 @@ use crate::claude_dirs::modified;
 use crate::foldersize;
 use crate::git::git_out;
 use crate::gitautopull::{current_branch, HALFWAY};
+use crate::ignored_own::{self, Status};
 use crate::{config, copy_worktrees, deletable, inuse, project_size};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -17,10 +18,6 @@ use std::time::{Duration, SystemTime};
 pub(super) const PLACE: &str = "worktrees";
 pub(super) const PREFIX: &str = "worktree";
 const UNUSED: Duration = Duration::from_secs(7 * DAY.as_secs());
-
-/// Files Git ignores that tools write by themselves, by name and by ending.
-const WRITTEN: &[&str] = &[".DS_Store", ".eslintcache", "next-env.d.ts"];
-const WRITTEN_ENDINGS: &[&str] = &[".log", ".pyc", ".tsbuildinfo"];
 
 /// A repository, and the project here that stands for it.
 #[derive(Debug, PartialEq)]
@@ -233,17 +230,7 @@ impl Worktree {
     }
 
     fn status(&self) -> Result<Status, String> {
-        let args = [
-            "--no-optional-locks",
-            "status",
-            "--porcelain",
-            "-z",
-            // Doesn't go through the folders Git ignores.
-            "--ignored=matching",
-            "--untracked-files=normal",
-            "--ignore-submodules=none",
-        ];
-        git_out(&self.folder.to_string_lossy(), &args).map(|said| Status::of(&said))
+        Status::read(&self.folder)
     }
 
     /// Why it can't go: what is only there, or who is.
@@ -297,54 +284,13 @@ impl Worktree {
     /// The files Git ignores in it, such as a `.env`, that the project in `root`
     /// doesn't have the same.
     fn only_there(&self, status: &Status, root: &Path) -> Option<String> {
-        let is_same = |file: &str| {
-            let read = |dir: &Path| std::fs::read(dir.join(file)).ok();
-            read(&self.folder).is_some_and(|own| Some(own) == read(root))
-        };
-        let is_written = |file: &str| {
-            let name = file.rsplit('/').next().unwrap_or(file);
-            WRITTEN.contains(&name) || WRITTEN_ENDINGS.iter().any(|end| name.ends_with(end))
-        };
-        let own = status.ignored.iter();
-        let files: Vec<&String> = own
-            .filter(|file| !is_written(file) && !is_same(file))
-            .collect();
+        let files: Vec<&String> = ignored_own::own(&status.ignored, &self.folder, root).collect();
         let (first, more) = files.split_first()?;
         Some(match more.len() {
             0 => format!("Has a {first} of its own"),
             1 => format!("Has a {first} of its own, and 1 more file Git ignores"),
             n => format!("Has a {first} of its own, and {n} more files Git ignores"),
         })
-    }
-}
-
-/// What Git says about the files in a worktree.
-#[derive(Debug, Default, PartialEq)]
-struct Status {
-    not_committed: usize,
-    /// The files it ignores, but no folders.
-    ignored: Vec<String>,
-}
-
-impl Status {
-    /// From `status --porcelain -z`.
-    fn of(said: &str) -> Self {
-        let mut status = Status::default();
-        let mut lines = said.split_terminator('\0');
-        while let Some(line) = lines.next() {
-            if let Some(ignored) = line.strip_prefix("!! ") {
-                if !ignored.ends_with('/') {
-                    status.ignored.push(ignored.into());
-                }
-                continue;
-            }
-            status.not_committed += 1;
-            // Followed by what the file was called before.
-            if line.chars().take(2).any(|how| matches!(how, 'R' | 'C')) {
-                lines.next();
-            }
-        }
-        status
     }
 }
 

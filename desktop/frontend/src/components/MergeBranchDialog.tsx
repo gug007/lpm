@@ -46,6 +46,8 @@ interface MergeBranchDialogProps {
   mergeOpen?: boolean;
   onClose: () => void;
   onMerged: () => void;
+  // In place of saying itself that the open merge is finished.
+  onFinished?: () => void;
 }
 
 type Mode = "picking" | "conflicts";
@@ -59,6 +61,7 @@ export function MergeBranchDialog({
   mergeOpen = false,
   onClose,
   onMerged,
+  onFinished,
 }: MergeBranchDialogProps) {
   const [mode, setMode] = useState<Mode>("picking");
   const [source, setSource] = useState<main.Branch | null>(null);
@@ -257,7 +260,8 @@ export function MergeBranchDialog({
       toast.info("The next commit has conflicts too");
       return;
     }
-    if (rebasing) toast.success(branch ? `Rebased ${branch}` : "Rebase finished");
+    if (onFinished) onFinished();
+    else if (rebasing) toast.success(branch ? `Rebased ${branch}` : "Rebase finished");
     else toast.success(merged ? `Merged ${merged} into ${currentBranch}` : "Merge committed");
     onClose();
   };

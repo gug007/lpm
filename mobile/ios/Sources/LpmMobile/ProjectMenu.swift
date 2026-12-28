@@ -116,6 +116,7 @@ struct ProjectRunControl: View {
                           systemImage: running ? "stop.fill" : "play.fill")
                     if let profile = project.startLabelProfile { Text(profile) }
                 }
+                .disabled(project.startWaits)
             }
             if let terminal { TellWhenMenuItem(term: terminal) }
 

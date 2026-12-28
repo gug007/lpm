@@ -24,6 +24,7 @@ import cx.lpm.mobile.core.model.WorkStatusChoice
 import cx.lpm.mobile.core.model.isUp
 import cx.lpm.mobile.core.model.startLabelProfile
 import cx.lpm.mobile.core.model.startProfile
+import cx.lpm.mobile.core.model.startWaits
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 
 /** What the project menu's rows do; navigation goes to features that may not be ported yet. */
@@ -150,7 +151,8 @@ fun ColumnScope.ProjectMenuItems(
             icon = painterResource(
                 if (running) R.drawable.ic_stop_fill else R.drawable.ic_play_arrow_fill
             ),
-            subtitle = project.startLabelProfile
+            subtitle = project.startLabelProfile,
+            enabled = !project.startWaits
         )
     }
     actions.tellWhen?.let { TellWhenMenuItem(it) }

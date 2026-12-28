@@ -5,7 +5,6 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.agents.AgentProblemStore
-import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.data.link.LinkView
@@ -28,6 +27,7 @@ import cx.lpm.mobile.core.data.projects.canArchiveAgents
 import cx.lpm.mobile.core.data.projects.canEditAbout
 import cx.lpm.mobile.core.data.projects.canFinishPausedAgents
 import cx.lpm.mobile.core.data.projects.canPinProjects
+import cx.lpm.mobile.core.data.projects.canPromptEachCopy
 import cx.lpm.mobile.core.data.projects.canSetCopyPorts
 import cx.lpm.mobile.core.data.projects.canSetCopyScripts
 import cx.lpm.mobile.core.data.projects.finishPausedAgent
@@ -87,12 +87,10 @@ class ProjectsViewModel @Inject constructor(
     private val projects: ProjectsStore = session.store()
     private val terminals: TerminalsStore = session.store()
     private val machines: MachineImporter = session.store()
-    private val git: GitStore = session.store()
     private val dialogs: AgentDialogStore = session.store()
     private val icons: LinkIconStore = session.store()
     private val merged: MergedCopiesStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
-    private val removalChecks = RemovalChecks(git, merged, viewModelScope)
 
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
 
@@ -137,10 +135,6 @@ class ProjectsViewModel @Inject constructor(
     ) { s, (linkState, view), (p, asks), sections, extras ->
         buildState(s, linkState, view, p, sections, extras, asks)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectsUiState())
-
-    /** The copies whose Remove is being confirmed: their git status, for the work only they have. */
-    val removals: StateFlow<Map<String, CopyRemovalCheck>> = removalChecks.checks
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyMap())
 
     /** The merged copies the list offers to remove. */
     val mergedOffer: StateFlow<MergedOffer?> =
@@ -235,6 +229,7 @@ class ProjectsViewModel @Inject constructor(
             folders = p.groups,
             duplicateDefaults = p.duplicateDefaults,
             canEditAbout = projects.canEditAbout,
+            canPromptEachCopy = projects.canPromptEachCopy,
             projects = p.projects,
             canSetCopyPorts = projects.canSetCopyPorts,
             canSetCopyScripts = projects.canSetCopyScripts,
@@ -342,8 +337,6 @@ class ProjectsViewModel @Inject constructor(
     fun duplicate(project: Project, options: DuplicateOptions) =
         projects.duplicateProject(project, options)
 
-    fun remove(project: Project) = projects.removeProject(project)
-
     fun setAbout(project: Project, about: String) = projects.setProjectAbout(project, about)
 
     fun setCopyPorts(project: Project, on: Boolean) = projects.setCopyPorts(project, on)
@@ -356,19 +349,9 @@ class ProjectsViewModel @Inject constructor(
 
     fun requestLinkIcon(link: AboutLink) = icons.request(link)
 
-    /** Remove was asked for: read each copy's git status for what only it holds. */
-    fun checkRemoval(copies: List<Project>) {
-        removalChecks.start(copies.map { it.name })
-        copies.forEach(projects::loadCopyScripts)
-    }
-
-    fun endRemovalCheck() = removalChecks.end()
-
     fun askMergedCopies() = merged.ask()
 
     fun dismissMerged(copies: List<Project>) = merged.dismiss(copies)
-
-    fun removeMerged(copies: List<Project>) = merged.remove(copies)
 
     fun moveToFolder(project: Project, folder: ProjectFolder?) =
         projects.moveProject(project, folder)

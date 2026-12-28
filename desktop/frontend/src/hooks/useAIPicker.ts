@@ -23,9 +23,18 @@ export function checkAICLIs(scope?: string | null): Promise<main.AICLIAvailabili
   return checkMachineAICLIs(peerSlugOf(scope));
 }
 
+const checking = new Map<string | null, Promise<main.AICLIAvailability>>();
+
 // Which AI CLIs are installed on this machine, or on the connected one `slug`.
+// Everyone who asks while it's looked up shares the answer.
 export function checkMachineAICLIs(slug: string | null): Promise<main.AICLIAvailability> {
-  return slug ? PeerInvoke(slug, "check_aicl_is", {}) : CheckAICLIs();
+  const asked = checking.get(slug);
+  if (asked) return asked;
+  const check = Promise.resolve(slug ? PeerInvoke(slug, "check_aicl_is", {}) : CheckAICLIs()).finally(() =>
+    checking.delete(slug),
+  );
+  checking.set(slug, check);
+  return check;
 }
 
 export function aiAvailability(a: main.AICLIAvailability): Record<string, boolean> {

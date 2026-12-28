@@ -27,7 +27,7 @@ import {
   type UnsavedWork,
 } from "./unsavedWork";
 
-const texts = (work: UnsavedWork | null) => unsavedWorkLines(work!).map((line) => line.text);
+const texts = (work: UnsavedWork | null) => unsavedWorkLines(work!, "shop").map((line) => line.text);
 
 beforeEach(() => {
   git.status = { isGitRepo: true, branch: "main", hasUpstream: true, ahead: 0 };
@@ -89,7 +89,7 @@ describe("loadUnsavedWork", () => {
     git.status = { isGitRepo: true, branch: "main", hasUpstream: false };
     git.onlyHere = { commits: 3, offHead: 1 };
     expect(texts(await loadUnsavedWork("/copy"))).toEqual(["3 commits found nowhere else"]);
-    expect(CopyOnlyHere).toHaveBeenLastCalledWith("/copy");
+    expect(CopyOnlyHere).toHaveBeenLastCalledWith("/copy", true);
     expect(GitCommitCount).not.toHaveBeenCalled();
   });
 

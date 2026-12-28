@@ -62,6 +62,8 @@ struct DemoWorld {
         var copySlot: Int? = nil
         // An original's `copySetup` and `copyCleanup` (DemoCopyScripts).
         var copySetup = ""
+        /// While a new copy's setup script runs: its command and when it started.
+        var setup: (command: String, startedAt: Int)?
         var copyCleanup = ""
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = nil
@@ -327,6 +329,8 @@ struct DemoWorld {
     }
 
     var git: [String: GitRepo] = [:] // project -> repo
+    var copyMerged: [String: Int] = [:] // copy -> how many of its commits its original took
+    var setupOutput: [String: String] = [:] // copy -> what its setup printed
     var gitAutoRuns: [String: GitAutoRun] = [:] // project -> last Auto Commit / PR run
     var gitAutoNextId = 1
     var ciRerunAt: [String: Date] = [:] // project -> when its failed CI jobs were run again
@@ -922,6 +926,7 @@ extension DemoWorld {
             "zones": p.zones,
         ]
         if let host = p.sshHost { d["sshHost"] = host }
+        if let setup = p.setup { d["setup"] = ["command": setup.command, "startedAt": setup.startedAt] }
         if let sync = p.unfinishedSync { d["unfinishedSync"] = sync }
         if !p.lastProfile.isEmpty { d["lastProfile"] = p.lastProfile }
         if !p.about.isEmpty { d["about"] = p.about }

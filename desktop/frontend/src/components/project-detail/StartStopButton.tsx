@@ -1,3 +1,4 @@
+import { startWaits } from "../../copySetup";
 import { HEADER_RUN_VERB, headerRunText, START_STOP_CHORD, type HeaderRun } from "../../headerRun";
 import { chordLabel } from "../../keys";
 import { startLabelProfile } from "../../projectStartProfile";
@@ -26,10 +27,14 @@ export function StartStopButton({ project, run, disabled, menuOpen, hoverClassNa
       disabled={menuOpen}
       triggerClassName="inline-flex items-stretch"
       content={
-        <span className="flex items-center gap-2">
-          <span className="max-w-[320px] truncate">{headerRunText(run)}</span>
-          <Kbd>{chordLabel(START_STOP_CHORD)}</Kbd>
-        </span>
+        startWaits(project) ? (
+          "Start once this copy is set up"
+        ) : (
+          <span className="flex items-center gap-2">
+            <span className="max-w-[320px] truncate">{headerRunText(run)}</span>
+            <Kbd>{chordLabel(START_STOP_CHORD)}</Kbd>
+          </span>
+        )
       }
     >
       <button

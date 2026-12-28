@@ -18,7 +18,7 @@ class WireCoverageTest {
         "closeTerminal", "renameTerminal", "pinTerminal", "reorderTerminals", "duplicate",
         "continueWithModel", "continueAtReset",
         "duplicateDefaults", "remove", "renameProject", "setProjectAbout", "setCopyPorts",
-        "copyScripts", "setCopyScripts", "allowCopyScripts",
+        "copyScripts", "setCopyScripts", "allowCopyScripts", "copyWork",
         "linkIcon", "readFile",
         "setWorkStatus", "setAutoPull",
         "claudeAccounts", "setClaudeAccount", "codexAccounts", "setCodexAccount",
@@ -78,7 +78,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(276, iosBuilders.toSet().size)
+        assertEquals(277, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

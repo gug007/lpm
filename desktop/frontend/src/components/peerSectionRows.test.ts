@@ -76,12 +76,12 @@ describe("peerSectionRows", () => {
 
   it("deals a copy on its way under its parent, even before the parent has a deck", () => {
     const pending: PendingDuplicate[] = [
-      { id: 1, parent: name("api"), label: "", worktree: false },
-      { id: 2, parent: "local-project", label: "", worktree: false },
+      { id: 1, parent: name("api"), name: `copy-1`, label: "", worktree: false },
+      { id: 2, parent: "local-project", name: `copy-2`, label: "", worktree: false },
     ];
     const { rows } = peerSectionRows([remote("api")], pending, new Set([name("api")]));
 
-    // Nothing to fold yet, so a stale collapse can't hide the skeleton.
+    // Nothing to fold yet, so a stale collapse can't hide the copy on its way.
     expect(shape(rows)).toEqual(["api", "[ +1]"]);
   });
 

@@ -6,6 +6,7 @@ import DialogSegmented from "./dialog-segmented";
 import DialogTargetField from "./dialog-target-field";
 import {
   COPY_RUN_OPTIONS,
+  sharedRunNote,
   type CopyRunMode,
   type RunMode,
 } from "./dialog-data";
@@ -15,11 +16,13 @@ export default function DialogCopyOverride({
   id,
   label,
   override,
+  shared,
   onChange,
 }: {
   id: string;
   label: string;
   override: RunMode | null;
+  shared: RunMode;
   onChange: (next: CopyRunMode) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
@@ -43,7 +46,7 @@ export default function DialogCopyOverride({
         onChange={onChange}
       />
       {override === null ? (
-        <p className={`mt-2 ${HELPER_TEXT}`}>Inherits the shared default.</p>
+        <p className={`mt-2 ${HELPER_TEXT}`}>{sharedRunNote(shared)}</p>
       ) : override === "none" ? (
         <p className={`mt-2 ${HELPER_TEXT}`}>Nothing runs on this copy.</p>
       ) : (

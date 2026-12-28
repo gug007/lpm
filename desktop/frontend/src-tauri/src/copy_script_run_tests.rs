@@ -64,7 +64,7 @@ fn the_tail_is_short_and_plain() {
     let noisy: String = (0..40)
         .map(|n| format!("\u{1b}[32mline {n}\u{1b}[0m\r\n\n"))
         .collect();
-    let said = tail(std::io::Cursor::new(noisy.into_bytes()));
+    let said = tail(std::io::Cursor::new(noisy.into_bytes()), 0);
     assert_eq!(said.lines().count(), TAIL_LINES);
     assert!(
         said.starts_with("line 28\n") && said.ends_with("line 39"),

@@ -33,8 +33,8 @@ describe("deleteGroup", () => {
     });
   });
 
-  it("keeps the projects in the folder's place when asked to", async () => {
-    await useAppStore.getState().deleteGroup("g1", true);
+  it("keeps the projects in the folder's place when none go", async () => {
+    await useAppStore.getState().deleteGroup("g1", []);
     expect(removeProjectsBatch).not.toHaveBeenCalled();
     expect(applySidebarLayout).toHaveBeenCalledWith({
       order: ["web", "api", "docs"],
@@ -42,9 +42,15 @@ describe("deleteGroup", () => {
     });
   });
 
-  it("deletes everything inside by default", async () => {
-    await useAppStore.getState().deleteGroup("g1");
+  it("deletes everything inside with it", async () => {
+    await useAppStore.getState().deleteGroup("g1", ["api", "docs"]);
     expect(removeProjectsBatch).toHaveBeenCalledWith(["api", "docs"]);
     expect(applySidebarLayout).toHaveBeenCalled();
+  });
+
+  it("stays with the projects left out", async () => {
+    await useAppStore.getState().deleteGroup("g1", ["docs"]);
+    expect(removeProjectsBatch).toHaveBeenCalledWith(["docs"]);
+    expect(applySidebarLayout).not.toHaveBeenCalled();
   });
 });

@@ -135,7 +135,7 @@ pub(crate) fn set_writable(copy: &Path, writable: bool) -> Result<(), String> {
     }
 }
 
-fn same_contents(a: &Path, b: &Path) -> bool {
+pub(crate) fn same_contents(a: &Path, b: &Path) -> bool {
     let len = |p: &Path| std::fs::metadata(p).map(|m| m.len()).ok();
     if len(a).is_none() || len(a) != len(b) {
         return false;

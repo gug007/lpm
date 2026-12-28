@@ -75,13 +75,17 @@ private fun DuplicateOptions.agentCommand(project: Project): Pair<String, String
         RunMode.Command -> agentCli(command, promptAgents)?.let { command to it }
     }
 
+/** The agent the copies start, as it's called; null when they run something else. */
+fun DuplicateOptions.agentName(project: Project): String? =
+    agentCommand(project)?.let { (_, agent) -> AIRetry.agentName(agent) }
+
 /** Whether what the copies run opens an agent that can be handed a prompt. */
 fun DuplicateOptions.agentTakesPrompt(project: Project): Boolean =
     agentCommand(project)?.let { (cmd, agent) -> takesPrompt(cmd, agent) } ?: false
 
 /** These options as the Mac gets them: a prompt nothing would take stays on the phone. */
 fun DuplicateOptions.sent(project: Project): DuplicateOptions =
-    if (agentTakesPrompt(project)) this else copy(prompt = "")
+    if (agentTakesPrompt(project)) this else copy(prompt = "", promptEach = false)
 
 /**
  * Whether the copies get the prompt: from the agent they open, or from [run]'s own when the

@@ -190,6 +190,8 @@ export const GLOBAL_PEER_EVENTS = new Set<string>([
   "duplicate-done",
   // A copy deleted on the host left something behind: { name, message }.
   "copy-cleanup-failed",
+  // The setup of a copy on the host printed more than was read: { name }.
+  "copy-setup-output",
   // One of several projects deleted on the host stayed: { name, message }.
   "project-removal-failed",
   // A project deleted on the host: { name, original }.
@@ -618,6 +620,7 @@ export function translatePeerEventPayload(
     case "clone-done":
     case "duplicate-done":
     case "copy-cleanup-failed":
+    case "copy-setup-output":
     case "project-removal-failed":
     case "project-removed":
       // `name` so a client waiting on its remote clone or duplicate matches on

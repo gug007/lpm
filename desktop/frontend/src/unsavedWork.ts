@@ -35,12 +35,24 @@ export interface OnlyHere {
   stashes?: number;
   // The commit checked out.
   head?: string;
+  // The branch lpm made for a worktree, which can stay when it's deleted. Unset
+  // where there is none, or from a computer whose lpm always deletes it.
+  branch?: string;
+  // What the copy that has it is called, when a worktree was made from another
+  // copy rather than the original.
+  branchIn?: string;
+  // Those of the commits that go even when that branch stays.
+  offBranch?: number;
+  // The files Git ignores, such as a .env, that its original doesn't have the same.
+  ignored?: string[];
 }
 
 export interface UnsavedLine {
   text: string;
   // The files it counts.
   paths?: string[];
+  // Review changes has them.
+  reviewable?: boolean;
 }
 
 interface StatusLike {
@@ -59,15 +71,16 @@ interface ChangedFileLike {
 }
 
 // Null for a project that is no copy, or on a computer whose lpm predates it.
-export async function loadOnlyHere(root: string): Promise<OnlyHere | null> {
-  return ((await CopyOnlyHere(root).catch(() => null)) as OnlyHere | null) ?? null;
+// `ignored` compares the files Git ignores as well.
+export async function loadOnlyHere(root: string, ignored = false): Promise<OnlyHere | null> {
+  return ((await CopyOnlyHere(root, ignored).catch(() => null)) as OnlyHere | null) ?? null;
 }
 
 export async function loadUnsavedWork(root: string): Promise<UnsavedWork | null> {
   const status = (await GitStatus(root)) as StatusLike | null;
   if (status?.unreadable) throw new Error("couldn't read the repository");
   if (!status?.isGitRepo) return null;
-  const [listed, onlyHere] = await Promise.all([GitChangedFiles(root), loadOnlyHere(root)]);
+  const [listed, onlyHere] = await Promise.all([GitChangedFiles(root), loadOnlyHere(root, true)]);
   const files = (listed ?? []) as ChangedFileLike[];
   // The list comes back empty when it can't be read, which must not pass for clean.
   if (files.length === 0 && (status.uncommitted ?? 0) > 0) throw new Error("couldn't list the changed files");
@@ -100,6 +113,18 @@ export function withoutMerged(work: UnsavedWork): UnsavedWork {
   return { ...work, unpushed: 0, onlyHere: onlyHere && { ...onlyHere, commits: onlyHere.offHead } };
 }
 
+// The commits that stay where they are as long as the worktree's branch does.
+export function branchCommits({ onlyHere }: UnsavedWork): number {
+  return onlyHere?.branch ? onlyHere.commits - (onlyHere.offBranch ?? 0) : 0;
+}
+
+// What still goes when the worktree's branch stays.
+export function withBranchKept(work: UnsavedWork): UnsavedWork {
+  const { onlyHere } = work;
+  if (!onlyHere?.branch) return work;
+  return { ...work, onlyHere: { ...onlyHere, commits: onlyHere.offBranch ?? 0, offHead: 0 } };
+}
+
 // The commits nothing else has, said the same way wherever a delete is confirmed.
 export function onlyHereText(work: UnsavedWork): string | null {
   const commits = work.onlyHere?.commits ?? 0;
@@ -111,17 +136,30 @@ export function stashText(work: UnsavedWork): string | null {
   return stashes > 0 ? count(stashes, "stash", "stashes") : null;
 }
 
-export function unsavedWorkLines(work: UnsavedWork): UnsavedLine[] {
+export function ignoredText(work: UnsavedWork, than = ""): string | null {
+  const files = work.onlyHere?.ignored?.length ?? 0;
+  return files > 0 ? `${count(files, "ignored file differs", "ignored files differ")}${than}` : null;
+}
+
+// `original` is what the project the copy was made from is called.
+export function unsavedWorkLines(work: UnsavedWork, original: string): UnsavedLine[] {
   const lines: UnsavedLine[] = [];
   if (work.changed > 0) {
     lines.push({
       text: `${count(work.changed, "changed file", "changed files")} not committed`,
       paths: work.changedPaths,
+      reviewable: true,
     });
   }
   if (work.untracked > 0) {
-    lines.push({ text: count(work.untracked, "untracked file", "untracked files"), paths: work.untrackedPaths });
+    lines.push({
+      text: count(work.untracked, "untracked file", "untracked files"),
+      paths: work.untrackedPaths,
+      reviewable: true,
+    });
   }
+  const ignored = ignoredText(work, ` from ${original}'s`);
+  if (ignored) lines.push({ text: ignored, paths: work.onlyHere?.ignored });
   const stashes = stashText(work);
   if (stashes) lines.push({ text: stashes });
   const onlyHere = onlyHereText(work);
