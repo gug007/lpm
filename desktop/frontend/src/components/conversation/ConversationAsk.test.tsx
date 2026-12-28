@@ -80,16 +80,17 @@ function typeIn(input: HTMLInputElement, text: string) {
 }
 
 describe("ConversationAsk", () => {
-  it("says who asks and for how long, over the question and its answers", () => {
+  it("says how long it has waited on the question's own line, over its answers", () => {
     show(question);
-    expect(container.textContent).toContain("Claude is asking");
-    expect(container.textContent).toContain("waiting 1m");
+    expect(container.textContent).toMatch(/^Show Apple Pay only where the browser supports it\?waiting 1m/);
+    expect(buttons()[0].getAttribute("aria-label")).toBe("Answer in terminal");
     expect(container.querySelector("section")?.getAttribute("aria-label")).toBe("Claude's question");
     const [, first, second, third, fourth] = buttons();
     expect(first.textContent).toBe("1Yes, hide it elsewhereRecommendedChecks ApplePaySession first");
     expect(second.textContent).toBe("2Show it everywhere");
-    expect(third.textContent).toBe("3Something elseType your own answer");
-    expect(fourth.textContent).toBe("4Chat about thisClose the question and reply in a message");
+    expect(third.textContent).toBe("3Something else");
+    expect(fourth.textContent).toBe("Chat about this instead");
+    expect(fourth.getAttribute("aria-keyshortcuts")).toBe("4");
   });
 
   it("answers with the option's key", async () => {
@@ -191,19 +192,20 @@ describe("ConversationAsk", () => {
     await act(async () => button("1Yes").click());
     expect(container.textContent).toBe("Sent");
     show(asks("db.drop_all()"));
-    expect(container.textContent).toContain("Do you want to proceed?");
+    expect(container.textContent).toContain("Claude wants to run a command");
+    expect(container.textContent).toContain("db.drop_all()");
   });
 
   it("isn't answered by what the message box sent before it came up, or to a form that goes on", () => {
     settleAskAnswer("t", { dialog: question, option: question.options[2] });
     show(question);
-    expect(container.textContent).toContain("Claude is asking");
+    expect(container.textContent).toContain(question.question);
     const tabs = [
       { label: "Pay", done: false, current: true },
       { label: "Submit", done: true, current: false },
     ];
     act(() => settleAskAnswer("t", { dialog: { ...question, tabs }, option: question.options[2] }));
-    expect(container.textContent).toContain("Claude is asking");
+    expect(container.textContent).toContain(question.question);
   });
 
   it("tells a plan what to change, or approves it with that", async () => {
@@ -296,15 +298,24 @@ describe("ConversationAsk", () => {
       ],
     };
     show(bash);
-    expect(container.textContent).toContain("Or answer with a note:");
+    const pen = (label: string) => container.querySelector<HTMLElement>(`button[aria-label="${label}"]`)!;
+    expect(buttons().map((b) => b.getAttribute("aria-label") ?? b.textContent)).toEqual([
+      "Answer in terminal",
+      "1Yes",
+      "Yes, and tell Claude what to do next",
+      "2Yes, and always allow access to src/",
+      "3No",
+      "No, and tell Claude what to do differently",
+    ]);
     const no = { ...bash.options[2], label: "No, and tell Claude what to do differently", typed: true, input: true, amends: true, text: "" };
     vi.mocked(focusComposer).mockReturnValue(true);
-    await act(async () => button("No, and tell Claude what to do differently").click());
+    await act(async () => pen("No, and tell Claude what to do differently").click());
+    expect(pen("No, and tell Claude what to do differently").getAttribute("aria-pressed")).toBe("true");
     expect(useAskAnswer.getState().targets.t).toEqual({ dialog: bash, option: no });
     expect(container.textContent).toContain("Write it in the message box below.");
     vi.mocked(focusComposer).mockReturnValue(false);
     useAskAnswer.setState({ targets: {}, sent: {} });
-    await act(async () => button("Yes, and tell Claude what to do next").click());
+    await act(async () => pen("Yes, and tell Claude what to do next").click());
     const field = container.querySelector<HTMLInputElement>('input[aria-label="What to do next"]')!;
     expect(field.placeholder).toBe("Tell Claude what to do next");
     typeIn(field, "Then commit it");

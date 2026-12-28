@@ -33,6 +33,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import kotlinx.coroutines.launch
 
 /** What a docked question does: the same as from its own row. */
@@ -42,6 +43,7 @@ class AskDockActions(
     val pick: (AgentDialogRead, AgentDialogOption) -> Unit = { _, _ -> },
     val write: (AgentDialogRead, AgentDialogOption, text: String, approve: Boolean) -> Unit =
         { _, _, _, _ -> },
+    val form: (AgentDialogRead, AgentFormAction) -> Unit = { _, _ -> },
     val open: (ProjectAsk) -> Unit = {},
     /** Folds the docks to one line, or opens them again, for good. */
     val fold: (Boolean) -> Unit = {}
@@ -56,6 +58,7 @@ internal fun askDockActions(
     follow = { rows.followDialog(it.project, it.terminal, it.agent.id) },
     pick = rows.pickDialog,
     write = rows.writeDialog,
+    form = rows.formDialog,
     open = { ask ->
         if (ask.machine == null) {
             rows.openTerminal(ask.project, ask.terminal)

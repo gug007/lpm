@@ -13,8 +13,7 @@ struct ConversationScreenAsk: View {
         if let read = model.agentDialogs.startRead(terminal: source.terminal), let dialog = read.dialog {
             let name = providerMeta(model.conversationProvider(source)).short
             AgentAskCard(read: read, dialog: dialog, agent: name, open: onShowTerminal,
-                         header: AnyView(ConversationAskHeader(agent: name, asking: true, place: dialog.place, since: nil,
-                                                               open: onShowTerminal)))
+                         end: ConversationAskEnd(place: dialog.place, since: nil, open: onShowTerminal))
         }
     }
 }

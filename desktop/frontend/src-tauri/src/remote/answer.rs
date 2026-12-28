@@ -50,6 +50,7 @@ const QUIET: Duration = Duration::from_millis(150);
 const QUIET_CEILING: Duration = Duration::from_millis(1500);
 const ENTER_VERIFY: Duration = Duration::from_millis(500);
 
+#[derive(Default)]
 struct Request {
     project: String,
     terminal: String,
@@ -195,25 +196,56 @@ pub(super) fn pick(
         text: text.unwrap_or_default().to_string(),
         option: option.to_string(),
         dialog: dialog.to_string(),
-        form: None,
-        mcp_form: None,
-        approve: false,
-        start: false,
+        ..Default::default()
     };
-    let entries = app.state::<Arc<StatusStore>>().list(project);
-    let press = |keys: &str| crate::pty::remote_write(app, terminal, keys).map_err(|_| gone());
-    let writes = make_way(hub, &entries, &request, press).and_then(|()| match text {
+    let moved_on = type_if_shown(hub, app, &request, || match text {
         Some(text) => super::dialog::input_still_shown(hub, terminal, dialog, option, text, false),
         None => super::dialog::still_shown(hub, terminal, dialog, option).map(|keys| vec![keys]),
-    });
-    match writes {
-        Ok(writes) => {
-            write_apart(app, terminal, &writes, FORM_WRITE_GAP)?;
-            if let Some(text) = text {
-                super::own_answer::note(terminal, text);
-            }
-            Ok(None)
-        }
+    })?;
+    if let (None, Some(text)) = (&moved_on, text) {
+        super::own_answer::note(terminal, text);
+    }
+    Ok(moved_on)
+}
+
+/// Goes to question `to` of the form `dialog`, the way a phone's `form` does,
+/// under the same terms as `pick`.
+pub(super) fn go_to_tab(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    project: &str,
+    terminal: &str,
+    (key, ts): (&str, i64),
+    dialog: &str,
+    to: usize,
+) -> Result<Option<String>, String> {
+    let action = crate::agent_dialog::FormAction::Tab { to };
+    let request = Request {
+        project: project.to_string(),
+        terminal: terminal.to_string(),
+        key: key.to_string(),
+        ts,
+        action: FORM.to_string(),
+        dialog: dialog.to_string(),
+        ..Default::default()
+    };
+    type_if_shown(hub, app, &request, || {
+        super::dialog::form_still_shown(hub, terminal, dialog, &action)
+    })
+}
+
+/// Types what `writes` works out from the dialog still on `r`'s screen, or says in
+/// words what moved on.
+fn type_if_shown(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    r: &Request,
+    writes: impl FnOnce() -> Result<Vec<String>, String>,
+) -> Result<Option<String>, String> {
+    let entries = app.state::<Arc<StatusStore>>().list(&r.project);
+    let press = |keys: &str| crate::pty::remote_write(app, &r.terminal, keys).map_err(|_| gone());
+    match make_way(hub, &entries, r, press).and_then(|()| writes()) {
+        Ok(writes) => write_apart(app, &r.terminal, &writes, FORM_WRITE_GAP).map(|()| None),
         Err(moved_on) => Ok(Some(moved_on)),
     }
 }

@@ -2,7 +2,6 @@ package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -60,7 +59,6 @@ internal fun ConversationDiffHeader(
     wraps: Boolean = false
 ) {
     val colors = LpmTheme.colors
-    val flash = rememberCopyFlash()
     val open = stringResource(R.string.conversation_diff_open)
     val name = file.shown.substringAfterLast('/')
     val folder = file.shown.removeSuffix(name)
@@ -101,24 +99,9 @@ internal fun ConversationDiffHeader(
                 )
             }
         }
-        Box(
-            Modifier
-                .size(28.dp)
-                .clickable(role = Role.Button) { flash.copy(file.path) },
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                painter = painterResource(flash.icon),
-                contentDescription = stringResource(
-                    if (flash.copied) {
-                        R.string.conversation_copied
-                    } else {
-                        R.string.conversation_copy_path
-                    }
-                ),
-                tint = if (flash.copied) colors.green else colors.secondaryLabel,
-                modifier = Modifier.size(14.dp)
-            )
-        }
+        CopyFlashButton(
+            label = stringResource(R.string.conversation_copy_path),
+            onCopy = { it.copy(file.path) }
+        )
     }
 }

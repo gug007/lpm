@@ -39,7 +39,6 @@ export function BoardCardAsk({ terminalId, dialog, onOpen }: BoardCardAskProps) 
           </button>
         )}
         <AgentAskOptions
-          terminalId={terminalId}
           dialog={dialog}
           disabled={waiting}
           onPick={(option) => void answer(option)}

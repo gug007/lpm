@@ -53,7 +53,7 @@ object ConversationAsk {
      */
     fun stepAsked(steps: List<ConversationItem>, dialog: AgentDialog): ConversationItem? {
         if (dialog.notice || dialog.details.any(fromHelper::containsMatchIn)) return null
-        val aboutFile = asksAboutFile.containsMatchIn(dialog.question)
+        val aboutFile = AgentDialogCode.fileAsked(dialog.question) != null
         val shown = listOf(dialog.question) + dialog.details + dialog.more
         val said = squeeze(if (aboutFile) dialog.question else shown.joinToString(""))
         val asking = steps.filter { it.tool?.verb != QUESTION_VERB }
@@ -66,8 +66,6 @@ object ConversationAsk {
 
     /** Claude Code's title over what a helper agent asks for: "Fetch · from the web-fetch agent". */
     private val fromHelper = Regex(" · from the .+ agent\\b")
-    private val asksAboutFile =
-        Regex("^Do you want to (make this edit to|create|overwrite) ", RegexOption.IGNORE_CASE)
 
     /** How much of what [step] is called is in [said]: 0 when none of it is. */
     private fun namedIn(said: String, step: ConversationItem): Int {
@@ -88,7 +86,7 @@ object ConversationAsk {
     /** How much of a long command the screen is sure to show, from its start or its end. */
     private const val NAMED_CHARS = 60
 
-    private fun squeeze(text: String): String = text.filterNot(Char::isWhitespace)
+    internal fun squeeze(text: String): String = text.filterNot(Char::isWhitespace)
 
     /** "Claude wants to edit deploy.yml", or null when the step doesn't say what it wants approved. */
     fun title(agent: String, tool: ConversationTool?): String? {
@@ -97,10 +95,6 @@ object ConversationAsk {
         val want = wants[tool.verb] ?: return null
         return if (tool.subject.isEmpty()) null else "$agent wants to $want ${tool.subject}"
     }
-
-    /** What the agent says the command it asks about is for, under the [title]. */
-    fun purpose(tool: ConversationTool?, dialog: AgentDialog): String? =
-        if (tool?.what == "run") dialog.commandPurpose else null
 
     private val typeSomething = Regex("^type something\\.?$", RegexOption.IGNORE_CASE)
     private val recommendedTag = Regex("\\s*\\(recommended\\)\\s*$", RegexOption.IGNORE_CASE)

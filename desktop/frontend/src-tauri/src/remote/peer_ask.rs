@@ -9,16 +9,19 @@ use tauri::Manager;
 
 pub(crate) const READ_CMD: &str = "agent_ask_read";
 pub(crate) const PICK_CMD: &str = "agent_ask_pick";
+pub(crate) const TAB_CMD: &str = "agent_ask_tab";
 
 pub(crate) fn is_cmd(cmd: &str) -> bool {
-    cmd == READ_CMD || cmd == PICK_CMD
+    matches!(cmd, READ_CMD | PICK_CMD | TAB_CMD)
 }
 
 /// `agent_ask_read`: `{ dialog, key, ts }` for the report waiting on the
 /// terminal, `dialog` null when the screen shows no choice for it.
-/// `takesText` says this computer takes a written answer.
+/// `takesText` says this computer takes a written answer, and `takesTabs` that
+/// it takes `agent_ask_tab`.
 /// `agent_ask_pick`: types the choice in, or `text` in its text box, and answers
 /// null, or says in words how the question moved on before the answer reached it.
+/// `agent_ask_tab`: goes to question `to` of a form, and answers the same.
 pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, String> {
     let field = |k: &str| args.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, terminal) = (field("projectName"), field("terminalId"));
@@ -39,10 +42,27 @@ pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, S
                 fields.remove(k);
             }
             fields.insert("takesText".into(), json!(true));
+            fields.insert("takesTabs".into(), json!(true));
         }
         return Ok(reply);
     }
     let ts = args.get("ts").and_then(Value::as_i64).unwrap_or(0);
+    if cmd == TAB_CMD {
+        let to = args
+            .get("to")
+            .and_then(|to| serde_json::from_value(to.clone()).ok())
+            .ok_or("That doesn't name a question.")?;
+        return super::answer::go_to_tab(
+            &hub,
+            app,
+            project,
+            terminal,
+            (field("key"), ts),
+            field("dialog"),
+            to,
+        )
+        .map(|moved_on| json!(moved_on));
+    }
     super::answer::pick(
         &hub,
         app,

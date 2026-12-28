@@ -75,7 +75,7 @@ class AgentAskInputTest {
                     events += "write ${option.key} $text $approve"
                 },
                 onChat = { events += "chat" },
-                header = if (inConversation) ({}) else null
+                end = if (inConversation) ({}) else null
             )
         }
     }
@@ -83,7 +83,6 @@ class AgentAskInputTest {
     @Test
     fun aTextBoxOpensAFieldInTheCardAndSendsWhatsWritten() {
         show(ask())
-        compose.onNodeWithText("Type your own answer", useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("Option 3: Something else").performClick()
         assertEquals(emptyList<String>(), events)
 
@@ -111,7 +110,6 @@ class AgentAskInputTest {
     @Test
     fun aPlansBoxCanGoWithAYes() {
         show(ask())
-        compose.onNodeWithText("Write what should change", useUnmergedTree = true).assertExists()
         compose.onNodeWithContentDescription("Option 2: Tell Claude what to change").performClick()
         compose.onAllNodesWithText("Tell Claude what to change", useUnmergedTree = true)
             .assertCountEquals(2)
@@ -132,9 +130,7 @@ class AgentAskInputTest {
     @Test
     fun chatAboutThisPicksThenMovesToTheReply() {
         show(ask())
-        compose.onNodeWithText("Close the question and reply in a message", useUnmergedTree = true)
-            .assertExists()
-        compose.onNodeWithContentDescription("Option 4: Chat about this").performClick()
+        compose.onNodeWithText("Chat about this instead").performClick()
         assertEquals(listOf("pick 4", "chat"), events)
     }
 
@@ -142,9 +138,9 @@ class AgentAskInputTest {
     fun anOlderMacStillAnswersTypedOptionsInTheTab() {
         show(ask(input = false))
         compose.onAllNodesWithText("Type it in the terminal", useUnmergedTree = true)
-            .assertCountEquals(3)
+            .assertCountEquals(2)
         compose.onNodeWithContentDescription("Option 3: Something else").performClick()
-        compose.onNodeWithContentDescription("Option 4: Chat about this").performClick()
+        compose.onNodeWithText("Chat about this instead").performClick()
         compose.onNode(hasSetTextAction()).assertDoesNotExist()
         assertEquals(listOf("pick 3", "open", "pick 4", "open"), events)
     }
@@ -181,7 +177,7 @@ class AgentAskInputTest {
                     onPick = {},
                     onOpen = {},
                     agent = "Claude",
-                    header = {}
+                    end = {}
                 )
             }
         }
@@ -200,10 +196,10 @@ class AgentAskInputTest {
     @Test
     fun theProjectListsCardWritesInPlaceToo() {
         show(ask(), inConversation = false)
-        compose.onNodeWithContentDescription("Option 3: Type something.").performClick()
+        compose.onNodeWithContentDescription("Option 3: Something else").performClick()
         compose.onNodeWithContentDescription("Your answer").performTextReplacement("Dots")
         compose.onNodeWithText("Send").performClick()
-        compose.onNodeWithContentDescription("Option 4: Chat about this").performClick()
+        compose.onNodeWithText("Chat about this instead").performClick()
         assertEquals(listOf("write 3 Dots false", "pick 4", "chat"), events)
     }
 }

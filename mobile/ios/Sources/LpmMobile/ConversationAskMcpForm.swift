@@ -9,7 +9,8 @@ struct ConversationAskMcpForm: View {
     @Environment(AppModel.self) private var model
     let read: AgentDialogRead
     let form: McpForm
-    let header: AnyView
+    /// Closes the message's line.
+    let end: ConversationAskEnd
 
     /// The words in the current text field, as the terminal has them until written over.
     @State private var text = ""
@@ -29,12 +30,15 @@ struct ConversationAskMcpForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header
             if let folded = read.dialog?.folded, folded > 0 { ConversationAskFolded(rows: folded) }
             VStack(alignment: .leading, spacing: 2) {
-                Text(form.message)
-                    .font(.subheadline.weight(.semibold))
-                    .fixedSize(horizontal: false, vertical: true)
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(form.message)
+                        .font(.subheadline.weight(.semibold))
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    end
+                }
                 Text("From the \(form.server) MCP server")
                     .font(.caption)
                     .foregroundStyle(.secondary)

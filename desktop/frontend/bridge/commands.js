@@ -67,6 +67,9 @@ export function AgentAskRead(projectName, terminalId) {
 export function AgentAskPick(projectName, terminalId, key, ts, dialog, option, text) {
   return invoke("agent_ask_pick", { projectName, terminalId, key, ts, dialog, option, text });
 }
+export function AgentAskTab(projectName, terminalId, key, ts, dialog, to) {
+  return invoke("agent_ask_tab", { projectName, terminalId, key, ts, dialog, to });
+}
 export function AgentLastAnswer(projectName, provider, sessionId) {
   return invoke("agent_last_answer", { projectName, provider, sessionId });
 }

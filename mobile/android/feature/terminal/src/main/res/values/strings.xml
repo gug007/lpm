@@ -56,7 +56,7 @@
         <item quantity="other">Show %d More Lines</item>
     </plurals>
     <string name="conversation_show_terminal">Show Terminal</string>
-    <string name="conversation_ask_asking">%1$s is asking</string>
+    <string name="conversation_ask_wait">Waiting</string>
     <string name="conversation_ask_needs_you">%1$s needs you</string>
     <string name="conversation_ask_question_of">%1$s\'s question</string>
     <string name="conversation_ask_fold">Fold the Question</string>

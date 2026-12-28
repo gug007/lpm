@@ -46,6 +46,7 @@ import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.name
 import cx.lpm.mobile.core.model.reading
@@ -144,14 +145,16 @@ private fun DeckRule() {
  * Answering a waiting agent's question from its row, on the live Mac's projects: the
  * question each row asks once the Mac has read one ([asks], by status key), asking for
  * it while the row is on screen ([follow]), a pick from its options, and an answer
- * written in one of its text boxes ([write]).
+ * written in one of its text boxes ([write]), or a move to another of a form's questions
+ * ([form]).
  */
 class DeckAsking(
     val asks: Map<String, AgentAsk>,
     val follow: suspend (row: ProjectAgentRow, terminal: String) -> Unit,
     val pick: (AgentDialogRead, AgentDialogOption) -> Unit,
     val write: (AgentDialogRead, AgentDialogOption, text: String, approve: Boolean) -> Unit =
-        { _, _, _, _ -> }
+        { _, _, _, _ -> },
+    val form: (AgentDialogRead, AgentFormAction) -> Unit = { _, _ -> }
 )
 
 /**
@@ -180,7 +183,8 @@ private fun AskingAgentRow(
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
                     onWrite = { option, text, approve ->
                         asking.write(ask.read, option, text, approve)
-                    }
+                    },
+                    onForm = { asking.form(ask.read, it) }
                 )
             }
         }

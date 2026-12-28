@@ -161,6 +161,9 @@ export function basename(p: string, win = isWindows): string {
   return (windowsRules(p, win) ? p.split(/[\\/]/) : p.split("/")).pop() ?? p;
 }
 
+// What comes before the last name in a `/` path, with its slash: "" for a bare name.
+export const folderPart = (p: string): string => p.slice(0, p.lastIndexOf("/") + 1);
+
 // The last name in a path, ignoring trailing separators (`/a/app/` → `app`).
 export function folderName(p: string, win = isWindows): string {
   return (windowsRules(p, win) ? p.split(/[\\/]/) : p.split("/")).filter(Boolean).pop() ?? "";

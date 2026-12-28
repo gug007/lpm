@@ -9,6 +9,8 @@ export interface PeerAsk {
   ts?: number;
   /** It takes an answer written here for one of the question's text boxes. */
   takesText?: boolean;
+  /** It goes to another of a form's questions from here. */
+  takesTabs?: boolean;
 }
 
 // What the paired computer says when the question moved on before the answer

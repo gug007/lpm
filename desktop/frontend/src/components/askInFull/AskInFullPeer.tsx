@@ -1,18 +1,20 @@
 import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import type { AgentDialog, AgentDialogOption } from "../../agentDialog";
 import { askDraftKey, draftedChoice } from "../../askDrafts";
-import { stepAsked } from "../../conversation/ask";
+import { askAnswers, stepAsked } from "../../conversation/ask";
 import { askKey } from "../../conversation/askKeys";
 import { endsQuestion } from "../../conversation/endsQuestion";
 import type { ToolItem } from "../../conversation/types";
 import { useAnswerClick } from "../../hooks/useAnswerClick";
 import { AgentAskStep } from "../AgentAskStep";
 import { PINNED, SCROLLING_CARD } from "../conversation/askPinned";
-import { ConversationAskHeader } from "../conversation/ConversationAskHeader";
+import { ConversationAskChat } from "../conversation/ConversationAskChat";
+import { ConversationAskEnd } from "../conversation/ConversationAskEnd";
 import { ConversationAskInput } from "../conversation/ConversationAskInput";
 import { ConversationAskOption } from "../conversation/ConversationAskOption";
 import { ConversationAskOptions } from "../conversation/ConversationAskOptions";
 import { ConversationAskStep } from "../conversation/ConversationAskStep";
+import { ConversationAskTabs } from "../conversation/ConversationAskTabs";
 
 interface AskInFullPeerProps {
   terminalId: string;
@@ -26,12 +28,14 @@ interface AskInFullPeerProps {
   onPick: (option: AgentDialogOption) => void;
   /** Absent where the agent's computer can't take a written answer from here. */
   onWrite?: (option: AgentDialogOption, text: string) => void;
+  /** Absent where it can't go to another of a form's questions from here. */
+  onTab?: (to: number) => void;
   onClose: () => void;
 }
 
 /** The question of an agent on a paired computer, which reads its screen and
  *  types the answers there: what the chat's card shows and answers, but for
- *  what needs the screen itself, as moving between a form's questions does. */
+ *  what needs the screen itself, as a preview or a note does. */
 export function AskInFullPeer({
   terminalId,
   agent,
@@ -43,6 +47,7 @@ export function AskInFullPeer({
   actions,
   onPick,
   onWrite,
+  onTab,
   onClose,
 }: AskInFullPeerProps) {
   const card = useRef<HTMLElement>(null);
@@ -67,6 +72,8 @@ export function AskInFullPeer({
     e.stopPropagation();
     pick(key.pick);
   };
+  const { chat } = askAnswers(dialog);
+  const end = <ConversationAskEnd place={dialog.place} since={since} actions={actions} onShowTerminal={onClose} />;
   const refocus = () => card.current?.focus({ preventScroll: true });
 
   return (
@@ -78,16 +85,17 @@ export function AskInFullPeer({
       onKeyDown={onKeyDown}
       className={SCROLLING_CARD}
     >
-      <ConversationAskHeader
-        agent={agent}
-        asking
-        place={dialog.place}
-        since={since}
-        actions={actions}
-        onShowTerminal={onClose}
-      />
-      <AgentAskStep tabs={dialog.tabs} />
-      <ConversationAskStep agent={agent} step={stepAsked(steps, dialog)} dialog={dialog} />
+      {dialog.tabs && (
+        <div className="flex items-start gap-3">
+          {onTab ? (
+            <ConversationAskTabs tabs={dialog.tabs} disabled={waiting} onPick={onTab} />
+          ) : (
+            <AgentAskStep tabs={dialog.tabs} />
+          )}
+          {end}
+        </div>
+      )}
+      <ConversationAskStep agent={agent} step={stepAsked(steps, dialog)} dialog={dialog} end={!dialog.tabs && end} />
       <ConversationAskOptions dialog={dialog} onPick={(e, option) => counts(e, option) && pick(option)} />
       {box && (
         <ConversationAskInput
@@ -110,6 +118,11 @@ export function AskInFullPeer({
       {submit && (
         <div className={`flex ${PINNED}`}>
           <ConversationAskOption option={submit} listed={false} onPick={(e) => counts(e, submit) && pick(submit)} />
+        </div>
+      )}
+      {chat && (
+        <div className="flex">
+          <ConversationAskChat option={chat} onPick={(e) => counts(e, chat) && pick(chat)} />
         </div>
       )}
       {stuck && <p className="text-xs text-[var(--text-muted)]">That didn't reach the agent. Try again, or open its tab.</p>}

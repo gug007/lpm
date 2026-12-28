@@ -229,7 +229,8 @@ struct AgentConversationView: View {
         .modifier(ConversationAskDock(source: source, waiting: waiting, items: list.items,
                                       question: waitingOn ?? asked, answering: awaiting,
                                       readsScreen: readsStart && !list.items.isEmpty, surface: surface,
-                                      onSend: onSend, onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer))
+                                      onSend: onSend, onOpenPath: onOpenPath, onShowTerminal: onShowTerminal,
+                                      onFocusComposer: onFocusComposer))
         .modifier(ConversationRewindPrompt(source: source, plan: $rewinding,
                                            busy: model.rewinding.contains(source.terminal),
                                            rewind: { await onRewind?($0, $1) ?? nil }, onCompose: onCompose))

@@ -63,17 +63,14 @@ class AgentAskFormTest {
             AgentAskCard(
                 ask = AgentAsk(
                     AgentDialogRead("web", "t-1", "claude_code_t-1", 42, dialog),
-                    acting = acting
+                    acting = acting,
+                    form = takesForm
                 ),
                 onPick = { picks += it.key },
                 onOpen = {},
                 agent = "Claude",
-                onForm = if (takesForm) {
-                    { acts += it }
-                } else {
-                    null
-                },
-                header = {}
+                onForm = { acts += it },
+                end = {}
             )
         }
     }

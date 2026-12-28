@@ -13,7 +13,7 @@ interface SidebarPeerAgentAskProps {
 /** Under a paired computer's task waiting on the user: what its agent asks,
  *  read off its screen on that computer, answered there from here. */
 export function SidebarPeerAgentAsk({ projectName, agent, terminalId, lead, onOpen }: SidebarPeerAgentAskProps) {
-  const { dialog, answer, write, waiting, stuck } = usePeerAgentAsk(projectName, terminalId, agent.since, onOpen);
+  const { dialog, answer, write, goTo, waiting, stuck } = usePeerAgentAsk(projectName, terminalId, agent.since, onOpen);
   if (!dialog) return null;
   return (
     <SidebarAgentAskCard
@@ -25,6 +25,7 @@ export function SidebarPeerAgentAsk({ projectName, agent, terminalId, lead, onOp
       stuck={stuck}
       onPick={(option) => void answer(option)}
       onWrite={write && ((option, text) => void write(option, text))}
+      onTab={goTo && ((to) => void goTo(to))}
       onOpen={onOpen}
     />
   );

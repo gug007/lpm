@@ -1,36 +1,30 @@
-import { useMemo } from "react";
-import { readDialogCode } from "../../agentDialogCode";
-import { hasLongLine } from "../codeWrap";
+import { dialogCodeText } from "../../agentDialogCode";
+import type { AskSummary } from "../../askSummary";
 import { ConversationAskScroll } from "./ConversationAskScroll";
 import { ConversationDiff } from "./ConversationDiff";
-import { ConversationDiffHeader } from "./ConversationDiffHeader";
 import { CODE_FILL } from "./conversationScope";
 
-const WORDS = "select-text whitespace-pre-wrap break-words font-mono text-xs text-[var(--text-secondary)]";
+const BOX = `overflow-hidden rounded-md ${CODE_FILL}`;
+const TEXT = "m-0 select-text whitespace-pre-wrap break-words font-mono text-xs";
 
-// What a dialog says about what it asks, read off the screen. The code of an
-// edit or a new file it shows goes under the file's header, as a diff with the
-// file's colours; anything else as the words it is.
-export function ConversationAskCode({ lines, question }: { lines: string[]; question: string }) {
-  const said = lines.join("\n");
-  const code = useMemo(() => readDialogCode(said.split("\n"), question), [said, question]);
-  if (!code) {
-    return (
-      <ConversationAskScroll text={said}>
-        <pre className={WORDS}>{said}</pre>
-      </ConversationAskScroll>
-    );
-  }
-  const changed = (type: "add" | "del") => code.rows.filter((row) => row.kind === "code" && row.type === type).length;
-  const file = code.whole ? { path: code.path } : { path: code.path, added: changed("add"), removed: changed("del") };
-  const wraps = code.rows.some((row) => row.kind === "code" && hasLongLine(row.text));
+// What a dialog says it asks about, read off the screen: a command, an edit or
+// a new file as a diff in the file's colours, or else the words it is.
+export function ConversationAskCode({ command, code, words }: Pick<AskSummary, "command" | "code" | "words">) {
+  const text = code ? dialogCodeText(code) : (command ?? words);
+  if (text === undefined) return null;
   return (
-    <ConversationAskScroll text={said}>
-      <div className={`overflow-hidden rounded-md ${CODE_FILL}`}>
-        <ConversationDiffHeader file={file} wraps={wraps} />
-        <ConversationDiff rows={code.rows} path={code.path} whole={code.whole} />
-      </div>
-      {code.after.length > 0 && <pre className={WORDS}>{code.after.join("\n")}</pre>}
+    <ConversationAskScroll text={text}>
+      {code ? (
+        <div className={BOX}>
+          <ConversationDiff rows={code.rows} path={code.path} whole={code.whole} />
+        </div>
+      ) : command !== undefined ? (
+        <div className={BOX}>
+          <pre className={`${TEXT} px-2.5 py-2 leading-[1.55] text-[var(--text-primary)]`}>{text}</pre>
+        </div>
+      ) : (
+        <pre className={`${TEXT} text-[var(--text-secondary)]`}>{text}</pre>
+      )}
     </ConversationAskScroll>
   );
 }

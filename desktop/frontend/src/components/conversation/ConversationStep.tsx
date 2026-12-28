@@ -4,6 +4,7 @@ import { useDetailedChat } from "../../conversation/chatView";
 import { showsDiff } from "../../conversation/preview";
 import type { ToolItem } from "../../conversation/types";
 import { formatDuration } from "../../jobsFormat";
+import { folderPart } from "../../path";
 import { useAskedStep } from "../../store/askedStep";
 import { LineCounts } from "../LineCounts";
 import { ConversationMark, markTone } from "./ConversationMark";
@@ -22,8 +23,6 @@ import { stepKey, useKept } from "./useKept";
 function stepText(item: ToolItem): string {
   return [item.verb, item.subject, item.note && `· ${item.note}`].filter(Boolean).join(" ");
 }
-
-const folderOf = (path: string) => path.slice(0, path.lastIndexOf("/") + 1);
 
 // One thing the agent did, on one line of its card; a click opens what it was
 // given and what came back. A failed call stays shut: its note says why, and only
@@ -50,7 +49,7 @@ export const ConversationStep = memo(function ConversationStep({ item, aside }: 
   // A failure put right recedes.
   const lead = retried ? tones.note : tones.lead;
   const subject = retried ? tones.lead : tones.subject;
-  const folder = item.sharesName && item.path ? folderOf(relative(item.path)) : "";
+  const folder = item.sharesName && item.path ? folderPart(relative(item.path)) : "";
   const { onContextMenu, menu } = useConversationMenu();
 
   const copy = (text: string) => void copyToClipboard(text);

@@ -1,6 +1,5 @@
 package cx.lpm.mobile.core.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -119,7 +118,7 @@ internal fun AskCardColumn(
  * with how much of it is still below. [folded] lines its parts fold away are below too.
  */
 @Composable
-internal fun AskCardSubject(spacing: Dp, folded: Int = 0, content: @Composable () -> Unit) {
+internal fun AskCardSubject(folded: Int = 0, content: @Composable () -> Unit) {
     val scrolls = LocalAskRoom.current != null
     val scroll = rememberScrollState()
     val scope = rememberCoroutineScope()
@@ -133,10 +132,7 @@ internal fun AskCardSubject(spacing: Dp, folded: Int = 0, content: @Composable (
         }
     }
     Box(Modifier.layoutId(SUBJECT)) {
-        Column(
-            if (scrolls) Modifier.verticalScroll(scroll) else Modifier,
-            verticalArrangement = Arrangement.spacedBy(spacing)
-        ) { content() }
+        Column(if (scrolls) Modifier.verticalScroll(scroll) else Modifier) { content() }
         if (scrolls && left > 0) {
             AskMoreLines(
                 count = left + folded,

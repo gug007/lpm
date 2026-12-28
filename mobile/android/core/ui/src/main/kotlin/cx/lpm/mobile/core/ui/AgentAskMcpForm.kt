@@ -61,7 +61,8 @@ private const val MAX_LENGTH = 1000
  * An MCP server's form in a conversation, filled in here as in the terminal: a field is
  * picked to work on, and then takes its words, its pick from a list or its yes or no.
  * Words written go to the terminal when Set sends them, or before whatever is done next
- * ([onAct]'s `first`); Accept sends the form, Decline turns it down. iOS
+ * ([onAct]'s `first`); Accept sends the form, Decline turns it down. [end] closes the
+ * message's line. iOS
  * `ConversationAskMcpForm`, the desktop's ConversationAskMcpForm.
  */
 @Composable
@@ -69,7 +70,7 @@ fun AgentAskMcpForm(
     ask: AgentAsk,
     form: McpForm,
     onAct: (action: McpFormAction, first: McpFormAction?) -> Unit,
-    header: @Composable () -> Unit,
+    end: @Composable () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
@@ -96,15 +97,10 @@ fun AgentAskMcpForm(
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        header()
         val folded = ask.read.dialog?.folded ?: 0
         if (folded > 0) AgentAskFolded(folded)
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                form.message,
-                style = typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                color = colors.label
-            )
+            AgentAskTitle(form.message, end = end)
             Text(
                 stringResource(R.string.ui_mcp_form_from, form.server),
                 style = typography.caption1,

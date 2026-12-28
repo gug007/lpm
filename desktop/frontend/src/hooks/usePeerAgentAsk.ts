@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AgentAskPick, AgentAskRead } from "../../bridge/commands";
+import { AgentAskPick, AgentAskRead, AgentAskTab } from "../../bridge/commands";
 import type { AgentDialogOption } from "../agentDialog";
 import { toast } from "../notifications/toast";
 import { shownAsk, type PeerAsk } from "../peerAgentAsk";
@@ -58,10 +58,13 @@ export function usePeerAgentAsk(
 
   const { markSent, waiting, stuck } = useSentAnswer(dialog?.id ?? null, sameId);
 
-  const deliver = async (option: AgentDialogOption, text?: string): Promise<boolean> => {
+  const deliver = async (
+    send: (at: [project: string, terminal: string, key: string, ts: number, dialog: string]) => Promise<string | null>,
+    answers = true,
+  ): Promise<boolean> => {
     if (terminalId === null || !dialog || !ask?.key) return false;
     try {
-      const movedOn = await AgentAskPick(projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id, option.key, text);
+      const movedOn = await send([projectName, terminalId, ask.key, ask.ts ?? 0, dialog.id]);
       if (movedOn) {
         toast(movedOn);
         void read();
@@ -71,20 +74,32 @@ export function usePeerAgentAsk(
       toast.error(`Couldn't answer: ${errorText(err)}`);
       return false;
     }
-    markSent(dialog.id);
+    if (answers) markSent(dialog.id);
     for (const ms of REREAD_MS) later(ms, () => void read());
     return true;
   };
 
+  const pick = (option: AgentDialogOption, text?: string) =>
+    deliver((at) => AgentAskPick(...at, option.key, text));
+
   const answer = async (option: AgentDialogOption) => {
-    if ((await deliver(option)) && option.typed) onOpen();
+    if ((await pick(option)) && option.typed) onOpen();
   };
 
   const write = async (option: AgentDialogOption, text: string) => {
     setWriting(true);
-    await deliver(option, text);
+    await pick(option, text);
     if (live.current) setWriting(false);
   };
 
-  return { dialog, answer, write: ask?.takesText ? write : undefined, waiting: waiting || writing, stuck };
+  const goTo = (to: number) => deliver((at) => AgentAskTab(...at, to), false);
+
+  return {
+    dialog,
+    answer,
+    write: ask?.takesText ? write : undefined,
+    goTo: ask?.takesTabs ? goTo : undefined,
+    waiting: waiting || writing,
+    stuck,
+  };
 }

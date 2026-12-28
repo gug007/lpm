@@ -94,4 +94,4 @@ export function wordChanges(rows: DiffRow[]): Map<number, Span> {
   return spans;
 }
 
-const isCode = (row: DiffRow, type: "add" | "del") => row.kind === "code" && row.type === type;
+export const isCode = (row: DiffRow, type: "add" | "del") => row.kind === "code" && row.type === type;

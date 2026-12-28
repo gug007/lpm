@@ -64,7 +64,7 @@ class AgentAskComposerTest {
                     events += "composer ${option.key}"
                     takes
                 },
-                header = {}
+                end = {}
             )
         }
     }
@@ -160,7 +160,7 @@ class AgentAskComposerTest {
                 )
             }
         }
-        compose.onNodeWithContentDescription("Option 3: Type something.").performClick()
+        compose.onNodeWithContentDescription("Option 3: Something else").performClick()
         compose.onNode(hasSetTextAction()).assertExists()
         assertEquals(emptyList<String>(), events)
     }

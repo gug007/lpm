@@ -135,7 +135,7 @@ describe("AskInFull", () => {
     await open();
     expect(icon().getAttribute("aria-expanded")).toBe("true");
     expect(card()!.getAttribute("aria-label")).toBe("Claude's question");
-    expect(card()!.textContent).toContain("Claude is asking");
+    expect(card()!.textContent).toContain(ASK.question);
     expect(card()!.textContent).toContain("Something else");
     expect(card()!.textContent).not.toContain("Answer in terminal");
     expect(document.activeElement).toBe(card());
@@ -295,7 +295,7 @@ describe("AskInFull", () => {
       await click(icon());
       expect(panel()).toBeNull();
       await vi.waitFor(() => expect(panel()).not.toBeNull());
-      expect(card()!.textContent).toContain("Do you want to proceed?");
+      expect(card()!.textContent).toContain("Claude wants to run a command");
     });
   });
 

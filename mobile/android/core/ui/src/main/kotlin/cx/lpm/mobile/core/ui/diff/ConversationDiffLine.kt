@@ -1,4 +1,4 @@
-package cx.lpm.mobile.feature.terminal.conversation
+package cx.lpm.mobile.core.ui.diff
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Row
@@ -31,7 +31,7 @@ import cx.lpm.mobile.core.model.ConversationDiffRow.Change
  * its own code.
  */
 @Composable
-internal fun ConversationDiffLine(
+fun ConversationDiffLine(
     row: ConversationDiffRow,
     modifier: Modifier = Modifier,
     span: IntRange? = null,
@@ -90,8 +90,7 @@ internal fun ConversationDiffLine(
 
 /** A diff's lines: small and monospaced. */
 @Composable
-internal fun diffStyle(): TextStyle =
-    LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
+fun diffStyle(): TextStyle = LpmTheme.typography.caption1.copy(fontFamily = FontFamily.Monospace)
 
 @Composable
 private fun Band(text: String, wrap: Boolean, modifier: Modifier = Modifier) {

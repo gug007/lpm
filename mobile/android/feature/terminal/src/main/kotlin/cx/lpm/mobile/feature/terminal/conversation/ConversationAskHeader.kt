@@ -18,19 +18,16 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.terminal.R
 
 /**
- * Who is waiting and for how long, in the one amber the card keeps, with the way to
- * the terminal for a question the card can't answer: iOS `ConversationAskHeader`.
- * [asking] says a question was read off the screen; without one, the agent only needs you.
- * [place]: which of several it asks, "1 of 3".
+ * An agent that needs you for what can't be read off its screen: who, for how long, and the
+ * way to the terminal to answer (iOS `ConversationAskHeader`). A question that can be read
+ * is its card's own first line instead ([ConversationAskEnd]).
  */
 @Composable
 internal fun ConversationAskHeader(
     agent: String,
-    asking: Boolean,
     since: Long?,
     onShowTerminal: () -> Unit,
-    modifier: Modifier = Modifier,
-    place: String? = null
+    modifier: Modifier = Modifier
 ) {
     val colors = LpmTheme.colors
     val style = LpmTheme.typography.footnote
@@ -40,24 +37,16 @@ internal fun ConversationAskHeader(
         verticalAlignment = Alignment.CenterVertically
     ) {
         ConversationAskDot()
-        val who = if (asking) {
-            R.string.conversation_ask_asking
-        } else {
-            R.string.conversation_ask_needs_you
-        }
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
-                text = stringResource(who, agent),
+                text = stringResource(R.string.conversation_ask_needs_you, agent),
                 modifier = Modifier.weight(1f, fill = false),
                 style = style.copy(fontWeight = FontWeight.SemiBold),
                 color = colors.orange,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            if (place != null) {
-                Text(text = "· $place", style = style, color = colors.secondaryLabel, maxLines = 1)
-            }
-            if (since != null) ConversationAskWait(since, short = place != null)
+            if (since != null) ConversationAskWait(since)
         }
         LinkButton(
             text = stringResource(R.string.conversation_ask_terminal),

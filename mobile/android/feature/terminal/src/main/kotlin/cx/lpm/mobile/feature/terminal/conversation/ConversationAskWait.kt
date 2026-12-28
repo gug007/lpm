@@ -10,31 +10,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.ElapsedText
 import cx.lpm.mobile.feature.terminal.R
 
-/** How long the agent has waited on an answer; [short] without its word, which is still spoken. */
+/** "· waiting 3m", beside who waits or what they ask. */
 @Composable
-internal fun ConversationAskWait(
-    since: Long,
-    modifier: Modifier = Modifier,
-    short: Boolean = false
-) {
-    val waiting = stringResource(R.string.conversation_ask_waiting)
+internal fun ConversationAskWait(since: Long, modifier: Modifier = Modifier) {
     val style = LpmTheme.typography.footnote
     val color = LpmTheme.colors.secondaryLabel
     Row(modifier) {
         Text(
-            text = if (short) "· " else waiting,
-            modifier = if (short) {
-                Modifier.semantics { contentDescription = waiting }
-            } else {
-                Modifier
-            },
+            text = stringResource(R.string.conversation_ask_waiting),
             color = color,
             style = style,
             maxLines = 1

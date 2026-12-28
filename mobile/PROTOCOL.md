@@ -2957,17 +2957,19 @@ included, not when the highlighted option moves. `details` are up to three lines
 (the command, the file, the reason); `more` is the rest of them, for a card with
 room for it (an MCP tool's description under its name, say), absent when there
 is none and from an older Mac. `place` is which of the approvals waiting one after another this is, which Claude Code
-writes at the end of the dialog's top row: the card's heading says it after its words
-("Claude is asking · 1 of 3"). Absent when only one waits and from an older Mac. `folded` is how many rows of the dialog's start the
+writes at the end of the dialog's top row: the card says it at the end of its first line
+("Claude wants to run a command   1 of 3"). Absent when only one waits and from an older Mac. `folded` is how many rows of the dialog's start the
 terminal's screen has no room for, so the phone is missing them: where nothing
 shows that terminal, the Mac makes it taller as it answers `agentDialog`, and the
 dialog comes whole once redrawn. The chat's card and the one under an agent in
-the projects list show `details` and `more` whole, the command itself (after
-"Bash command" and its description, or from Codex's `$` line on) in the main
-color and the rest quieter, and one too long for its card scrolls and says how
-many lines are still below; an alert or a widget shows `details` alone. A chat card that draws the
-call itself (the command, the diff) in place of `details` shows `remarks` under
-it: what Claude says about the call under its last dashed rule, above the
+the projects list say what a permission prompt asks in their title ("Claude wants
+to run a command", "Claude wants to edit cart.ts") and show `details` and `more`
+once, without the lines the title already says: what a command is for, then the
+command (after "Bash command" and its description, or from Codex's `$` line on)
+in a code box, or an edit's folder and its numbered lines as a diff. Any other
+question keeps its own words. One too long for its card scrolls and says how many
+lines are still below; an alert or a widget shows `details` alone. Both cards,
+the command or the diff drawn, show `remarks` under it: what Claude says about the call under its last dashed rule, above the
 question, such as why a command needs approval or an MCP tool's description,
 one line each, wrapped lines joined. Absent when there is none, for a question
 form, and from an older Mac. An option that is `typed` ("Type
@@ -3106,7 +3108,7 @@ desktop does, without opening the tab:
 - `"amends": true` — only when `features` also has `"agentDialogAmend"`: on a
   permission prompt whose hint offers "Tab to amend", its first yes and
   its no. Besides picking it plainly, the phone can answer it with words for
-  the agent, as the desktop card's "Or answer with a note:" row does: "Yes, and
+  the agent, with the pen joined to that answer, as on the desktop: "Yes, and
   tell Claude what to do next" and "No, and tell Claude what to do differently"
   (the agent's name in place of Claude). That is an `input` naming the option;
   `approve` is refused. A box the person already opened with Tab in the

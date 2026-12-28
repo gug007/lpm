@@ -2,12 +2,12 @@ import { Square, SquareCheck } from "lucide-react";
 import type { MouseEvent } from "react";
 import { keyLabel, toggles, type AgentDialogOption } from "../agentDialog";
 
-export interface AgentAskOptionProps {
+interface AgentAskOptionProps {
   option: AgentDialogOption;
   disabled: boolean;
-  /** Where the agent's explanation of the choice goes; without it, only the
-   *  tooltip has it. */
-  explain?: "under" | "beside";
+  /** The agent's explanation of the choice goes beside it; without this, only
+   *  the tooltip has it. */
+  explain?: boolean;
   className: string;
   onClick: (e: MouseEvent) => void;
 }
@@ -25,13 +25,8 @@ export function AgentAskOption({ option, disabled, explain, className, onClick }
       className={className}
     >
       <span className="shrink-0 self-start tabular-nums opacity-85">{keyLabel(option)}</span>
-      <span className="min-w-0 [overflow-wrap:anywhere]">
-        {label}
-        {explain === "under" && description && (
-          <span className="mt-px line-clamp-2 text-[10.5px] leading-[1.3] opacity-[0.62]">{description}</span>
-        )}
-      </span>
-      {explain === "beside" && description && (
+      <span className="min-w-0 [overflow-wrap:anywhere]">{label}</span>
+      {explain && description && (
         <span className="min-w-0 flex-1 truncate text-[var(--text-muted)]">{description}</span>
       )}
       {toggles(option) &&

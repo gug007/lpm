@@ -25,6 +25,7 @@ import cx.lpm.mobile.core.model.ConversationFailures
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationStep
 import cx.lpm.mobile.core.model.ConversationTool
+import cx.lpm.mobile.core.model.folderPart
 import cx.lpm.mobile.core.model.formatDuration
 import cx.lpm.mobile.core.model.showsDiff
 import cx.lpm.mobile.core.ui.diff.DiffStat
@@ -302,10 +303,8 @@ internal fun stepWords(
 }
 
 /** "app/blog/": the folder of an edit whose turn edited another file of its name. */
-private fun sharedFolder(tool: ConversationTool, projectPath: (String) -> String?): String {
-    val path = projectPath(tool.path) ?: tool.path
-    return path.dropLast(path.substringAfterLast('/').length)
-}
+private fun sharedFolder(tool: ConversationTool, projectPath: (String) -> String?): String =
+    (projectPath(tool.path) ?: tool.path).folderPart
 
 /** Left running by an agent no longer at it, a call reads as over. */
 @Composable

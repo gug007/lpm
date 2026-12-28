@@ -134,7 +134,8 @@ internal fun ProjectDockedAsk(
                         modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
                         onWrite = { option, text, approve ->
                             actions.write(asked.read, option, text, approve)
-                        }
+                        },
+                        onForm = { if (settled) actions.form(asked.read, it) }
                     )
                 }
             }

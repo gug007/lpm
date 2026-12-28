@@ -1,9 +1,7 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,7 +28,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,6 +37,7 @@ import cx.lpm.mobile.core.designsystem.component.MarkdownCodeInfo
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationPart
+import cx.lpm.mobile.core.ui.codeGround
 import cx.lpm.mobile.feature.terminal.R
 
 internal const val FOLDED_OUTPUT_LINES = 24
@@ -59,7 +56,8 @@ internal fun foldedAway(part: ConversationPart): Int =
  * A long one stops at [FOLDED_OUTPUT_LINES], fading out, and opens full screen; with
  * [tail], a command's output, it shows its last lines instead, where it says how it went.
  * [ext] is the file's extension, for the full screen diff's syntax colours. One that came
- * cut says how much is missing at that side, and [rest] reads it.
+ * cut says how much is missing at that side, and [rest] reads it. [titled], what it's under
+ * already says what it is, so its label goes and Copy sits in its box.
  */
 @Composable
 internal fun ConversationPartView(
@@ -70,13 +68,12 @@ internal fun ConversationPartView(
     tail: Boolean = false,
     file: ConversationDiffFile? = null,
     onOpenPath: (String) -> Unit = {},
-    rest: ConversationPartRest? = null
+    rest: ConversationPartRest? = null,
+    titled: Boolean = false
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
     val load = rememberPartLoad()
-    val wraps = remember(part) {
-        part.style == ConversationPart.Style.Diff && MarkdownCodeInfo.diffOffersWrap(part.text)
-    }
+    val wraps = remember(part) { part.offersWrap }
     val lines = remember(part.text) { part.text.split("\n") }
     val folds = part.style != ConversationPart.Style.Markdown && lines.size > fold
     // What's asked for is only the lines the phone has, when it's cut.
@@ -89,7 +86,8 @@ internal fun ConversationPartView(
         }
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (part.label.isNotEmpty()) {
+        val bare = titled && part.style != ConversationPart.Style.Markdown
+        if (part.label.isNotEmpty() && !bare) {
             PartLabel(part, load, rest, wraps = wraps && file == null)
         }
         val loaded = { if (part.style != ConversationPart.Style.Markdown) full = true }
@@ -98,7 +96,11 @@ internal fun ConversationPartView(
         if (part.style == ConversationPart.Style.Markdown) {
             MarkdownText(part.text)
         } else {
-            PartBox(part.style, shown, folds, tail, file, wraps, onOpenPath)
+            PartBox(part.style, shown, folds, tail, file, wraps, onOpenPath) {
+                if (bare && part.label.isNotEmpty()) {
+                    PartCopy(part, load, rest, Modifier.padding(top = 2.dp, end = 2.dp))
+                }
+            }
         }
         if (folds && !tail) ShowAll(lines.size, hidden, tail = false) { full = true }
         if (part.earlier == 0) ConversationPartCut(part, rest, load, onLoad = loaded)
@@ -109,6 +111,10 @@ internal fun ConversationPartView(
     }
 }
 
+/** A line of it may run past the edge: only a diff's, as output already wraps. */
+internal val ConversationPart.offersWrap: Boolean
+    get() = style == ConversationPart.Style.Diff && MarkdownCodeInfo.diffOffersWrap(text)
+
 /** A part's label, with a way to copy the whole of it when it's code or output. */
 @Composable
 private fun PartLabel(
@@ -117,38 +123,32 @@ private fun PartLabel(
     rest: ConversationPartRest?,
     wraps: Boolean
 ) {
-    val colors = LpmTheme.colors
-    val flash = rememberCopyFlash()
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(
             text = part.label,
             modifier = Modifier.weight(1f),
             style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
-            color = colors.secondaryLabel
+            color = LpmTheme.colors.secondaryLabel
         )
         if (wraps) ConversationWrapButton()
-        if (part.style != ConversationPart.Style.Markdown) {
-            Box(
-                Modifier
-                    .size(28.dp)
-                    .clickable(enabled = load.loading == null, role = Role.Button) {
-                        load.copy(part, rest, flash::copy)
-                    },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    painter = painterResource(flash.icon),
-                    contentDescription = if (flash.copied) {
-                        stringResource(R.string.conversation_copied)
-                    } else {
-                        stringResource(R.string.conversation_copy_part, part.label)
-                    },
-                    tint = if (flash.copied) colors.green else colors.secondaryLabel,
-                    modifier = Modifier.size(14.dp)
-                )
-            }
-        }
+        if (part.style != ConversationPart.Style.Markdown) PartCopy(part, load, rest)
     }
+}
+
+/** Copies the whole of a part, reading the rest of one that's cut. */
+@Composable
+private fun PartCopy(
+    part: ConversationPart,
+    load: ConversationPartLoad,
+    rest: ConversationPartRest?,
+    modifier: Modifier = Modifier
+) {
+    CopyFlashButton(
+        label = stringResource(R.string.conversation_copy_part, part.label),
+        onCopy = { load.copy(part, rest, it::copy) },
+        modifier = modifier,
+        enabled = load.loading == null
+    )
 }
 
 /** Opens all [lines], or says how many are [hidden] when they aren't all of them. */
@@ -173,7 +173,10 @@ private fun ShowAll(lines: Int, hidden: Int?, tail: Boolean, onClick: () -> Unit
     )
 }
 
-/** Code, output or a diff on its ground, under its file's header when it's an edit's. */
+/**
+ * Code, output or a diff on its ground, under its file's header when it's an edit's, with
+ * [corner] beside its first line.
+ */
 @Composable
 private fun PartBox(
     style: ConversationPart.Style,
@@ -182,7 +185,8 @@ private fun PartBox(
     tail: Boolean,
     file: ConversationDiffFile?,
     wraps: Boolean,
-    onOpenPath: (String) -> Unit
+    onOpenPath: (String) -> Unit,
+    corner: @Composable () -> Unit
 ) {
     val colors = LpmTheme.colors
     val shape = RoundedCornerShape(8.dp)
@@ -191,32 +195,28 @@ private fun PartBox(
             .fillMaxWidth()
             .fade(folds, tail)
             .clip(shape)
-            .background(
-                if (colors.isDark) {
-                    Color.Black.copy(
-                        alpha = 0.28f
-                    )
-                } else {
-                    colors.label.copy(alpha = 0.05f)
-                },
-                shape
-            )
+            .background(colors.codeGround, shape)
     ) {
         if (file != null) {
             ConversationDiffHeader(file, onOpenPath, wraps = wraps)
             ConversationHairline()
         }
-        if (style == ConversationPart.Style.Diff) {
-            ConversationFoldedDiff(shown)
-        } else {
-            SelectionContainer {
-                Text(
-                    text = shown,
-                    modifier = Modifier.fillMaxWidth().padding(8.dp),
-                    style = LpmTheme.typography.footnote.copy(fontFamily = FontFamily.Monospace),
-                    color = colors.label
-                )
+        Row {
+            if (style == ConversationPart.Style.Diff) {
+                ConversationFoldedDiff(shown, Modifier.weight(1f))
+            } else {
+                SelectionContainer(Modifier.weight(1f)) {
+                    Text(
+                        text = shown,
+                        modifier = Modifier.fillMaxWidth().padding(8.dp),
+                        style = LpmTheme.typography.footnote.copy(
+                            fontFamily = FontFamily.Monospace
+                        ),
+                        color = colors.label
+                    )
+                }
             }
+            corner()
         }
     }
 }

@@ -5,8 +5,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -24,19 +27,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.designsystem.R as DesignR
+import cx.lpm.mobile.core.designsystem.component.MarkdownCodeInfo
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentAskTicks
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
-import cx.lpm.mobile.core.model.ConversationAsk
-import cx.lpm.mobile.core.model.about
+import cx.lpm.mobile.core.model.AskSummary
+import cx.lpm.mobile.core.model.ConversationDiffRow
 import cx.lpm.mobile.core.model.amendBoxes
+import cx.lpm.mobile.core.model.fills
+import cx.lpm.mobile.core.model.listsOptions
 import cx.lpm.mobile.core.model.step
 
 /** A waiting agent's question as its row shows it: what the Mac read, and how a pick went. */
@@ -88,25 +92,25 @@ private data class Writing(val key: String, val since: String?)
 
 /**
  * Under an agent waiting on a choice: what it asks, read off its terminal, with the
- * agent's own options to answer from the list — the desktop sidebar's card
- * (SidebarAgentAsk.tsx), in its amber. A typed option is answered in the tab, so it
- * opens the tab too ([onOpen]) — unless the Mac takes written answers ([AgentAsk.input]):
- * then a text box opens a field in the card, sent with [onWrite], and "Chat about this"
- * moves on to the reply ([onChat]) once picked. With [onAnswerInComposer], a text box is
- * written in the message box instead, when it takes it: the card marks the box picked
+ * agent's own options to answer from there. One card in the conversation and, a little
+ * smaller, under the agent in the project list, as the desktop's ConversationAsk and
+ * SidebarAgentAskCard. A typed option is answered in the tab, so it opens the tab too
+ * ([onOpen]) — unless the Mac takes written answers ([AgentAsk.input]): then a text box
+ * opens a field in the card, sent with [onWrite], and "Chat about this" moves on to the
+ * reply ([onChat]) once picked. With [onAnswerInComposer], a text box is written in the
+ * message box instead, when it takes it: the card marks the box picked
  * ([AgentAsk.composing]) and points there. In a conversation, where the Mac takes them
  * ([AgentAsk.amend]), a permission prompt's yes and no also go with words for the agent,
- * from the row under the options, answered as a text box is.
+ * by the pen joined to them, answered as a text box is.
  *
- * In a conversation the card shows the step the agent waits on whole, as the desktop's
- * ConversationAsk does: [title] says what it wants, [purpose] what a command is for,
- * [counts] what its edit adds and removes, and [step] draws its command or diff in place of
- * the dialog's details,
- * [stepFolded] lines of it folded away, with what Claude says about it under the step (its
- * remarks). Its [header] says who asks and for how long, over a plain card whose answers
- * read as the conversation words them ([ConversationAsk.optionText]), the one Enter would
- * pick ringed, and a form's preview of it under them. With [onForm], a form of several
- * questions shows its tabs, its note, and buttons for the keys that move through it.
+ * Its first line says what the agent wants, and in a conversation ends with how long it
+ * has waited and the way to the terminal ([end]), after a form's tabs when it has them.
+ * Under it, what a command is for or the folder a file is in, then the command or the
+ * change itself, read off the screen ([AskSummary]), or in a conversation the step the
+ * agent waits on whole ([step]), with what Claude says about it under it (its remarks).
+ * [file] draws a file's folder with the ways to it. Where the Mac takes them
+ * ([AgentAsk.form], sent with [onForm]), a form of several questions shows its tabs, and in
+ * a conversation its note, and buttons for the keys that move through it.
  */
 @Composable
 fun AgentAskCard(
@@ -119,100 +123,85 @@ fun AgentAskCard(
     onChat: () -> Unit = onOpen,
     onAnswerInComposer: ((AgentDialogOption) -> Boolean)? = null,
     onForm: ((AgentFormAction) -> Unit)? = null,
-    header: (@Composable () -> Unit)? = null,
-    title: String? = null,
-    purpose: String? = null,
-    counts: Pair<Int, Int>? = null,
-    step: (@Composable () -> Unit)? = null,
-    stepFolded: Int = 0
+    end: (@Composable () -> Unit)? = null,
+    step: AskCardStep? = null,
+    file: (@Composable (path: String, opens: Boolean, wraps: Boolean) -> Unit)? = null
 ) {
     val dialog = ask.read.dialog ?: return
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
-    val inConversation = header != null
+    val inConversation = end != null
     val shape = RoundedCornerShape(if (inConversation) 14.dp else 12.dp)
     var noting by remember(dialog.id) { mutableStateOf(false) }
     var writing by remember(dialog.id) { mutableStateOf<Writing?>(null) }
     val inset = if (inConversation) 12.dp else 10.dp
     val spacing = if (inConversation) 10.dp else 8.dp
+    val summary = remember(agent, dialog) { AskSummary.of(agent, dialog) }
+    val heading = step?.title ?: summary.title.ifEmpty {
+        stringResource(R.string.ui_agent_ask_asking, agent)
+    }
+    // What the step says wins over the screen, which cuts a long one off.
+    val shown = step?.takeIf { it.content != null }
+    val form = onForm.takeIf { ask.form }
     AskCardColumn(
         spacing = spacing,
         inset = inset,
         modifier = modifier
             .fillMaxWidth()
-            .background(
-                if (inConversation) {
-                    colors.label.copy(alpha = 0.04f)
-                } else {
-                    colors.orange.copy(alpha = 0.08f)
-                },
-                shape
-            )
-            .border(1.dp, colors.orange.copy(alpha = if (inConversation) 0.32f else 0.3f), shape)
+            .background(colors.label.copy(alpha = 0.04f), shape)
+            .border(1.dp, colors.orange.copy(alpha = 0.32f), shape)
             .padding(inset)
     ) {
-        header?.invoke()
         val enabled = !ask.busy && !ask.acting
-        val tabs = dialog.tabs
-        if (onForm != null && tabs != null) {
-            AgentAskTabs(tabs, enabled = enabled, onPick = { onForm(AgentFormAction.Tab(it)) })
-        }
-        if (!inConversation) dialog.step?.let { AgentAskStep(it) }
-        if (dialog.folded > 0) AgentAskFolded(dialog.folded)
-        val heading = title ?: dialog.question
-        val headed = @Composable {
+        val tabs = dialog.tabs.takeIf { form != null }
+        if (form != null && tabs != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    text = heading,
-                    modifier = Modifier.weight(1f, fill = false).alignByBaseline(),
-                    style = typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                    color = colors.label
+                AgentAskTabs(
+                    tabs,
+                    enabled = enabled,
+                    onPick = { form(AgentFormAction.Tab(it)) },
+                    modifier = Modifier.weight(1f)
                 )
-                if (counts != null) {
-                    val digits = typography.caption1.copy(
-                        fontWeight = FontWeight.Medium,
-                        fontFeatureSettings = "tnum"
-                    )
-                    Text(
-                        "+${counts.first}",
-                        Modifier.alignByBaseline(),
-                        colors.green,
-                        style = digits
-                    )
-                    Text(
-                        "−${counts.second}",
-                        Modifier.alignByBaseline(),
-                        colors.red,
-                        style = digits
-                    )
-                }
+                end?.invoke()
             }
+        } else if (!inConversation) {
+            dialog.step?.let { AgentAskStep(it) }
         }
-        if (purpose != null) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                headed()
-                Text(purpose, style = typography.footnote, color = colors.secondaryLabel)
+        if (dialog.folded > 0) AgentAskFolded(dialog.folded)
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            AgentAskTitle(
+                heading,
+                counts = if (shown == null) summary.counts else shown.counts,
+                end = end.takeIf { tabs == null }
+            )
+            summary.purpose?.let {
+                Text(it, style = typography.footnote, color = colors.secondaryLabel)
             }
-        } else if (heading.isNotEmpty()) {
-            headed()
-        }
-        val about = remember(dialog) { dialog.about }
-        if (step != null) {
-            AskCardSubject(spacing, stepFolded) { step() }
-            if (dialog.remarks.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    dialog.remarks.forEach { remark ->
-                        Text(remark, style = typography.footnote, color = colors.secondaryLabel)
+            (step?.path ?: summary.path)?.let {
+                val wraps = remember(summary) {
+                    summary.code?.rows.orEmpty().any { row ->
+                        row is ConversationDiffRow.Code && MarkdownCodeInfo.offersWrap(row.text)
                     }
                 }
-            }
-        } else if (about.what.isNotEmpty()) {
-            val mono = typography.footnote.copy(fontFamily = FontFamily.Monospace)
-            AskCardSubject(6.dp) {
-                if (about.why.isNotEmpty() && purpose == null) {
-                    Text(about.why.joinToString("\n"), color = colors.secondaryLabel, style = mono)
+                if (file != null) {
+                    file(it, !summary.isNew, shown?.wraps ?: wraps)
+                } else {
+                    AgentAskFolder(it)
                 }
-                Text(about.what.joinToString("\n"), color = colors.label, style = mono)
+            }
+        }
+        val content = shown?.content
+        if (content != null) {
+            AskCardSubject(shown.folded, content)
+        } else if (summary.hasSubject) {
+            AskCardSubject { AgentAskAbout(summary) }
+        }
+        val remarks = if (shown == null) summary.remarks else dialog.remarks
+        if (remarks.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                remarks.forEach { remark ->
+                    Text(remark, style = typography.footnote, color = colors.secondaryLabel)
+                }
             }
         }
         val composing = ask.composing
@@ -229,44 +218,61 @@ fun AgentAskCard(
                 Writing(option.key, ask.written)
             }
         }
-        val choice = @Composable { option: AgentDialogOption ->
+        val listed = dialog.listsOptions
+        val pick = { option: AgentDialogOption ->
+            if (ask.input && option.input) {
+                openBox(option)
+            } else {
+                writing = null
+                onPick(option)
+                if (ask.input && option.chat) {
+                    onChat()
+                } else if (option.typed) {
+                    onOpen()
+                }
+            }
+        }
+
+        @Composable
+        fun Choice(
+            option: AgentDialogOption,
+            modifier: Modifier = Modifier,
+            joined: Boolean = false
+        ) {
             key(option.key) {
-                val submits = option == dialog.submit
+                val submits = option.key == AgentDialogOption.SUBMIT_KEY
                 AgentAskOption(
-                    option = when {
-                        composing != null && option.checked == null && !submits ->
-                            option.copy(selected = option.key == composing)
-
-                        ask.ticks != null -> option.copy(checked = ask.ticks.shown(option))
-
-                        else -> option
-                    },
-                    inConversation = inConversation,
+                    option = marking(option, ask),
+                    listed = listed && !submits,
+                    joined = joined,
+                    modifier = modifier,
                     writes = ask.input,
                     sending = !option.toggles &&
                         (ask.picking == option.key || (submits && ask.ticks?.submits == true)),
                     busy = ask.busy && ask.ticks?.open != true,
                     enabled = enabled || (ask.ticks?.open == true && (option.boxed || submits)),
                     inComposer = inComposer,
-                    onClick = {
-                        if (ask.input && option.input) {
-                            openBox(option)
-                        } else {
-                            writing = null
-                            onPick(option)
-                            if (ask.input && option.chat) {
-                                onChat()
-                            } else if (option.typed) {
-                                onOpen()
-                            }
-                        }
-                    }
+                    onClick = { pick(option) }
                 )
             }
         }
-        dialog.options.forEach { choice(it) }
-        if (amends.isNotEmpty()) {
-            AgentAskAmends(amends, enabled = enabled, inComposer = inComposer, onPick = openBox)
+        dialog.options.filterNot { it.chat }.forEach { option ->
+            val note = amends.firstOrNull { it.key == option.key }
+            if (note == null) {
+                Choice(option)
+            } else {
+                Row(Modifier.height(IntrinsicSize.Min)) {
+                    Choice(option, Modifier.weight(1f).fillMaxHeight(), joined = true)
+                    AgentAskPen(
+                        box = note,
+                        on = marking(option, ask).fills(listed),
+                        writing = note.key == (composing ?: writing?.key),
+                        enabled = enabled,
+                        hint = hint(note, writes = true, inComposer = inComposer),
+                        onClick = { openBox(note) }
+                    )
+                }
+            }
         }
         if (composing != null) {
             Text(
@@ -292,8 +298,22 @@ fun AgentAskCard(
             }
         }
         if (inConversation) dialog.preview?.let { AgentAskPreview(it) }
-        dialog.submit?.let { choice(it) }
-        if (onForm != null) {
+        dialog.submit?.let { Choice(it) }
+        val chat = dialog.options.firstOrNull { it.chat }
+        if (chat != null) {
+            AgentAskChat(
+                option = chat,
+                hint = if (ask.input && !inConversation) {
+                    stringResource(R.string.ui_agent_ask_hint_chat_tab)
+                } else {
+                    hint(chat, ask.input, inComposer)
+                },
+                sending = ask.picking == chat.key,
+                enabled = enabled,
+                onClick = { pick(chat) }
+            )
+        }
+        if (form != null && inConversation) {
             dialog.note?.let { note ->
                 AgentAskNote(
                     note = note,
@@ -301,7 +321,7 @@ fun AgentAskCard(
                     enabled = enabled,
                     onEdit = { noting = true },
                     onSave = { text ->
-                        onForm(AgentFormAction.Note(text))
+                        form(AgentFormAction.Note(text))
                         noting = false
                     },
                     onClose = { noting = false }
@@ -311,7 +331,7 @@ fun AgentAskCard(
                 AgentAskControls(
                     dialog = dialog,
                     enabled = enabled,
-                    onAct = onForm,
+                    onAct = form,
                     onNote = { noting = true }
                 )
             }
@@ -319,7 +339,7 @@ fun AgentAskCard(
         val error = ask.error
         // A question asked before the agent starts has no wait to be reminded of.
         if ((!ask.answered || ask.ticks != null) && error == null && ask.read.key.isNotEmpty()) {
-            AgentRemindLater(ask.read, title ?: dialog.question)
+            AgentRemindLater(ask.read, heading)
         }
         if (error != null) {
             StatusLine(error, DesignR.drawable.ic_error, colors.red)
@@ -331,6 +351,20 @@ fun AgentAskCard(
             )
         }
     }
+}
+
+/**
+ * The text box the message box writes for stands as the one picked, outside a pick-many
+ * question, and a box shows the tick on its way to the Mac.
+ */
+private fun marking(option: AgentDialogOption, ask: AgentAsk) = when {
+    ask.composing != null && option.checked == null &&
+        option.key != AgentDialogOption.SUBMIT_KEY ->
+        option.copy(selected = option.key == ask.composing)
+
+    ask.ticks != null -> option.copy(checked = ask.ticks.shown(option))
+
+    else -> option
 }
 
 /** "Sent", or why the pick didn't land, under the options. */

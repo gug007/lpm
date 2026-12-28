@@ -67,7 +67,7 @@ const proceed = (command: string): AgentDialog => ({
 describe("ConversationAsk once the status moved on", () => {
   it("keeps a question still on screen, and says so", () => {
     show(proceed("echo two"), { late: true });
-    expect(container.querySelector("section")?.textContent).toContain("Do you want to proceed?");
+    expect(container.querySelector("section")?.textContent).toContain("Claude wants to run a command");
     expect(asking).toHaveBeenLastCalledWith(true);
   });
 

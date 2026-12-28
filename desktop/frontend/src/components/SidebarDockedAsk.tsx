@@ -23,7 +23,7 @@ interface SidebarDockedAskProps {
 export function SidebarDockedAsk({ dock, listRef, onNext, onFold, onUnfold, onOpenAgent }: SidebarDockedAskProps) {
   const { project, agent } = dock.ask;
   const open = () => onOpenAgent(project, agent);
-  const { dialog, answer, write, waiting, stuck } = useRowAsk(project, agent, open);
+  const { dialog, answer, write, goTo, waiting, stuck } = useRowAsk(project, agent, open);
   // It can turn up, unfold or give way to the next one right under a click.
   const settled = useSettled(`${dock.open} ${dialog?.question ?? ""}`);
   const pick = (option: AgentDialogOption) => {
@@ -50,6 +50,7 @@ export function SidebarDockedAsk({ dock, listRef, onNext, onFold, onUnfold, onOp
             stuck={stuck}
             onPick={pick}
             onWrite={write && ((option, text) => void write(option, text))}
+            onTab={goTo && ((to) => settled() && void goTo(to))}
             onOpen={open}
           />
         </div>

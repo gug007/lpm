@@ -12,11 +12,14 @@ export function dialogAbout(dialog: AgentDialog): { why: string[]; what: string[
 }
 
 const REASON = /^Reason:\s+/;
+const RUNS_HERE = /^Environment:\s+local$/;
 
-/** What the agent says a command it wants to run is for, null when it doesn't. */
+/** What the agent says a command it wants to run is for, under where it would run
+ *  when that isn't here; null when it says neither. */
 export function commandPurpose(dialog: AgentDialog): string | null {
   const { why } = dialogAbout(dialog);
   const reason = why.findIndex((line) => REASON.test(line));
-  if (reason >= 0) return why.slice(reason).join(" ").replace(REASON, "");
-  return SHELL_TITLE.test(dialog.details[0] ?? "") && why.length > 0 ? why.join(" ") : null;
+  const from = reason >= 0 ? reason : SHELL_TITLE.test(dialog.details[0] ?? "") ? 0 : why.length;
+  const where = why.slice(0, from).filter((line) => !RUNS_HERE.test(line));
+  return [...where, why.slice(from).join(" ").replace(REASON, "")].filter(Boolean).join("\n") || null;
 }

@@ -20,6 +20,7 @@ struct ConversationAskDock: ViewModifier {
     let readsScreen: Bool
     let surface: Color
     let onSend: (String) -> Bool
+    let onOpenPath: (String) -> Void
     let onShowTerminal: () -> Void
     let onFocusComposer: () -> Void
     @State private var height: CGFloat = 0
@@ -101,7 +102,7 @@ struct ConversationAskDock: ViewModifier {
         switch ask {
         case .dialog(let agent, let read, let dialog, let step):
             ConversationAskCard(source: source, agent: agent, read: read, dialog: dialog, step: step,
-                                open: onShowTerminal, onFocusComposer: onFocusComposer)
+                                open: onShowTerminal, onOpenPath: onOpenPath, onFocusComposer: onFocusComposer)
         case .reply(let question, let agent):
             ConversationAskQuestion(agent: name, since: agent?.since, question: question,
                                     screen: agent.map { model.agentDialogs.screen(terminal: source.terminal, key: $0.id) },
@@ -112,7 +113,7 @@ struct ConversationAskDock: ViewModifier {
         case .unread(let agent):
             let screen = model.agentDialogs.screen(terminal: source.terminal, key: agent.id)
             VStack(alignment: .leading, spacing: 8) {
-                ConversationAskHeader(agent: name, asking: false, since: agent.since, open: onShowTerminal)
+                ConversationAskHeader(agent: name, since: agent.since, open: onShowTerminal)
                 if !screen.isEmpty { ConversationScreenTail(lines: screen) }
             }
             .modifier(AskCardFrame())

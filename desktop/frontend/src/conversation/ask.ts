@@ -1,5 +1,5 @@
 import { sameDialog, type AgentDialog, type AgentDialogOption } from "../agentDialog";
-import { commandPurpose } from "../agentDialogAbout";
+import { fileAsked } from "../agentDialogCode";
 import { startsTurn } from "./teammates";
 import type { ConversationItem, ConversationPart, ToolItem } from "./types";
 
@@ -61,11 +61,10 @@ export function withoutQuestion(items: ConversationItem[]): ConversationItem[] {
 
 // How much of a long command the screen is sure to show, from its start or its end.
 const NAMED_CHARS = 60;
-const squeeze = (text: string) => text.replace(/\s+/g, "");
+export const squeeze = (text: string) => text.replace(/\s+/g, "");
 
 // Claude Code's title over what a helper agent asks for: "Fetch · from the web-fetch agent".
 const FROM_HELPER = / · from the .+ agent\b/;
-const ABOUT_FILE = /^Do you want to (make this edit to|create|overwrite) /i;
 
 /** How much of `name` is in `said`: 0 when it isn't there. */
 function namedIn(said: string, name: string | undefined): number {
@@ -83,7 +82,7 @@ function namedIn(said: string, name: string | undefined): number {
  *  notice, which asks about none, nor a helper's, which asks about its own calls. */
 export function stepAsked(steps: ToolItem[], dialog: AgentDialog): ToolItem | undefined {
   if (dialog.notice || dialog.details.some((line) => FROM_HELPER.test(line))) return undefined;
-  const aboutFile = ABOUT_FILE.test(dialog.question);
+  const aboutFile = fileAsked(dialog.question) !== null;
   const said = squeeze(aboutFile ? dialog.question : [dialog.question, ...dialog.details, ...(dialog.more ?? [])].join(""));
   let named: ToolItem | undefined;
   let most = 0;
@@ -95,11 +94,6 @@ export function stepAsked(steps: ToolItem[], dialog: AgentDialog): ToolItem | un
   if (named) return named;
   const only = steps.length === 1 ? steps[0] : undefined;
   return only && only.verb !== QUESTION_VERB && only.what !== "run" && !aboutFile && !dialog.folded ? only : undefined;
-}
-
-/** What the agent says the command `step` is for, under the card's title. */
-export function askPurpose(step: ToolItem | undefined, dialog: AgentDialog): string | null {
-  return step?.what === "run" ? commandPurpose(dialog) : null;
 }
 
 /** "Claude wants to edit deploy.yml", or null when the step's verb doesn't say
@@ -115,6 +109,11 @@ export function askTitle(agent: string, step: ToolItem | undefined): string | nu
 /** Its options read better one under another than as a row of buttons. */
 export const listsOptions = (dialog: AgentDialog): boolean =>
   !!dialog.preview || dialog.options.some((option) => option.description || option.input || option.chat);
+
+/** Its answers, and apart from them "Chat about this", which answers nothing. */
+export function askAnswers(dialog: AgentDialog): { answers: AgentDialogOption[]; chat?: AgentDialogOption } {
+  return { answers: dialog.options.filter((option) => !option.chat), chat: dialog.options.find((option) => option.chat) };
+}
 
 export const RECOMMENDED = /\s*\(recommended\)\s*$/i;
 const TYPE_SOMETHING = /^type something\.?$/i;

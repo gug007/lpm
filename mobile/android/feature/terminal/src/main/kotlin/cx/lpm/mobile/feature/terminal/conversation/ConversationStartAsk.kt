@@ -26,14 +26,14 @@ internal fun ConversationStartAsk(
         agent = name,
         modifier = modifier,
         onWrite = actions.onWrite,
-        onForm = if (ask.form) actions.onForm else null,
-        header = {
-            ConversationAskHeader(
-                agent = name,
-                asking = true,
+        onForm = actions.onForm,
+        end = {
+            ConversationAskEnd(
+                place = ask.read.dialog?.place,
                 since = null,
                 onShowTerminal = actions.onShowTerminal
             )
-        }
+        },
+        file = { path, opens, wraps -> ConversationAskFile(path, opens, wraps, actions) }
     )
 }

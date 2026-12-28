@@ -52,7 +52,7 @@ async function show(dialog: AgentDialog | null) {
   );
 }
 
-const lines = () => [...host.querySelectorAll("section > p")].map((p) => p.textContent);
+const lines = () => [...host.querySelectorAll("section > p, section > div > p")].map((p) => p.textContent);
 
 it("says what a command is for under the title, only when Claude does", async () => {
   await show(command("Clear the cache and build the site"));
@@ -64,9 +64,9 @@ it("says what a command is for under the title, only when Claude does", async ()
 
 it("says which of the prompts waiting it is", async () => {
   await show({ ...command(), place: "1 of 3" });
-  expect(host.textContent).toContain("Claude is asking1 of 3");
+  expect(host.textContent).toContain("Claude wants to run a command1 of 3");
   await show({ ...command(), place: "2 of 3" });
-  expect(host.textContent).toContain("Claude is asking2 of 3");
+  expect(host.textContent).toContain("Claude wants to run a command2 of 3");
   await show(command());
   expect(host.textContent).not.toMatch(/\d of \d/);
 });
@@ -78,4 +78,31 @@ it("tells the step's row it waits, until it's answered", async () => {
   expect(screen.answer).toHaveBeenCalled();
   expect(useAskedStep.getState().asked).toEqual({});
   expect(useAskedStep.getState().answeredAt.c).toBeGreaterThan(0);
+});
+
+it("names the file an edit is to, with the folder it's in and the way to it", async () => {
+  const openFile = vi.fn();
+  screen.dialog = {
+    ...command(),
+    question: "Do you want to make this edit to deploy.yml?",
+    details: ["Edit file", "ci/deploy.yml", "4 - retries: 1", "4 + retries: 3"],
+  };
+  await act(async () =>
+    root.render(
+      <ConversationScopeContext.Provider value={{ ...scope, openFile, relative: (path) => path }}>
+        <ConversationAsk terminalId="t" agent="Claude" since={null} onShowTerminal={() => {}} />
+      </ConversationScopeContext.Provider>,
+    ),
+  );
+  expect(lines()).toEqual(["Claude wants to edit deploy.yml+1−1"]);
+  expect(host.textContent).toContain("ci/Open file");
+  act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "Open file")!.click());
+  expect(openFile).toHaveBeenCalledWith("ci/deploy.yml");
+});
+
+it("fills the answer ↵ would pick", async () => {
+  await show(command());
+  const [yes, no] = [...host.querySelectorAll('[aria-keyshortcuts]')];
+  expect(yes.className).toContain("bg-[var(--accent-amber-fill)]");
+  expect(no.className).not.toContain("bg-[var(--accent-amber-fill)]");
 });

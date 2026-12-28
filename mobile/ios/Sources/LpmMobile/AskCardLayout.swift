@@ -72,7 +72,6 @@ private struct AskCardYields: LayoutValueKey {
 /// with how much of it is still below.
 struct AskCardSubject<Content: View>: View {
     @Environment(\.askRoom) private var room
-    var spacing: CGFloat = 8
     /// Lines its parts fold away, which are more below too.
     var folded = 0
     @ViewBuilder let content: () -> Content
@@ -81,11 +80,11 @@ struct AskCardSubject<Content: View>: View {
 
     var body: some View {
         if room == nil {
-            stack
+            whole
         } else {
             ScrollViewReader { scroller in
                 ScrollView {
-                    stack
+                    whole
                         .onGeometryChange(for: Int.self) { [line] geo in
                             AskLinesLeft.count(bottom: geo.frame(in: .scrollView).maxY,
                                                viewport: geo.bounds(of: .scrollView)?.height ?? 0, line: line)
@@ -105,8 +104,7 @@ struct AskCardSubject<Content: View>: View {
         }
     }
 
-    private var stack: some View {
-        VStack(alignment: .leading, spacing: spacing, content: content)
-            .frame(maxWidth: .infinity, alignment: .leading)
+    private var whole: some View {
+        content().frame(maxWidth: .infinity, alignment: .leading)
     }
 }

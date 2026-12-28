@@ -36,3 +36,8 @@ extension AppModel {
         return git.snapshots[project]?.files.first { path.hasSuffix("/" + $0.path) }?.path
     }
 }
+
+extension String {
+    /// What comes before the last name in a path, with its slash: "" for a bare name.
+    var folderPart: String { String(dropLast((self as NSString).lastPathComponent.count)) }
+}

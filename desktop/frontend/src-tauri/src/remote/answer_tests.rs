@@ -17,13 +17,7 @@ fn request(action: &str) -> Request {
         key: "claude_code_s1".into(),
         ts: 100,
         action: action.into(),
-        text: String::new(),
-        option: String::new(),
-        dialog: String::new(),
-        form: None,
-        mcp_form: None,
-        approve: false,
-        start: false,
+        ..Default::default()
     }
 }
 

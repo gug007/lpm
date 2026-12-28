@@ -13,7 +13,8 @@ struct ConversationPartView: View {
     var file: ConversationDiffFile?
     var onOpenPath: (String) -> Void = { _ in }
     var rest: ConversationPartRest?
-    @Environment(\.colorScheme) private var scheme
+    /// What it's under already says what it is, so its label goes and Copy sits in its box.
+    var titled = false
     /// The diff parsed for the full screen, with the text it's of.
     @State private var parsed: (text: String, diff: ParsedDiff)?
     @State private var full = false
@@ -29,10 +30,11 @@ struct ConversationPartView: View {
     }
 
     init(part: ConversationPart, ext: String = "", fold: Int = Self.fold, tail: Bool = false,
-         file: ConversationDiffFile? = nil, rest: ConversationPartRest? = nil,
+         file: ConversationDiffFile? = nil, rest: ConversationPartRest? = nil, titled: Bool = false,
          onOpenPath: @escaping (String) -> Void = { _ in }) {
         self.part = part
         self.rest = rest
+        self.titled = titled
         self.ext = ext
         self.file = file
         self.onOpenPath = onOpenPath
@@ -42,6 +44,7 @@ struct ConversationPartView: View {
 
     private var held: String { part.held }
     private var lines: [String] { part.lines }
+    private var bare: Bool { titled && part.style != .markdown }
     private var folds: Bool { part.style != .markdown && lines.count > foldedLines }
     private var shown: String {
         guard folds else { return held }
@@ -50,7 +53,7 @@ struct ConversationPartView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            if !part.label.isEmpty {
+            if !part.label.isEmpty, !bare {
                 HStack(spacing: 8) {
                     Text(part.label)
                         .font(.caption.weight(.semibold))
@@ -123,19 +126,24 @@ struct ConversationPartView: View {
                 ConversationDiffHeader(file: file, wraps: part.offersWrap, onOpenPath: onOpenPath)
                 ConversationHairline()
             }
-            if part.style == .diff {
-                ConversationFoldedDiff(text: shown)
-            } else {
-                Text(shown)
-                    .font(.system(.footnote, design: .monospaced))
-                    .textSelection(.enabled)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(8)
+            HStack(alignment: .top, spacing: 0) {
+                if part.style == .diff {
+                    ConversationFoldedDiff(text: shown)
+                } else {
+                    Text(shown)
+                        .font(.system(.footnote, design: .monospaced))
+                        .textSelection(.enabled)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(8)
+                }
+                if bare, !part.label.isEmpty {
+                    ConversationPartCopy(part: part, read: rest?.read)
+                        .padding(.top, 2)
+                        .padding(.trailing, 2)
+                }
             }
         }
-        .background(scheme == .dark ? Color.black.opacity(0.28) : Color.primary.opacity(0.05),
-                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .modifier(CodeBox())
         .mask(fade)
     }
 

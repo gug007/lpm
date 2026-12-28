@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.ProjectFolder
@@ -55,6 +56,8 @@ class ProjectRowActions(
         text: String,
         approve: Boolean
     ) -> Unit = { _, _, _, _ -> },
+    /** Moves a waiting agent's question form to another of its questions. */
+    val formDialog: (AgentDialogRead, AgentFormAction) -> Unit = { _, _ -> },
     /** Asks for the tab's new name. */
     val renameTab: (TerminalInfo) -> Unit = {},
     val tabs: AgentTabActions = AgentTabActions()

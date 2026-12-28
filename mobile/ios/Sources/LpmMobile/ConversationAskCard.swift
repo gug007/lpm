@@ -13,13 +13,17 @@ struct ConversationAskCard: View {
     let dialog: AgentDialog
     let step: ConversationItem?
     let open: () -> Void
+    let onOpenPath: (String) -> Void
     let onFocusComposer: () -> Void
+
+    private var name: String { providerMeta(agent.provider).short }
+    private var end: ConversationAskEnd {
+        ConversationAskEnd(place: dialog.place, since: agent.since, open: open)
+    }
 
     var body: some View {
         if let form = dialog.mcpForm {
-            ConversationAskMcpForm(read: read, form: form, header: AnyView(
-                ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: true, place: dialog.place,
-                                      since: agent.since, open: open)))
+            ConversationAskMcpForm(read: read, form: form, end: end)
                 .id(dialog.id)
         } else {
             card
@@ -28,25 +32,25 @@ struct ConversationAskCard: View {
 
     private var card: some View {
         let tool = step?.tool
-        let title = ConversationAsk.title(agent: providerMeta(agent.provider).short, tool: tool)
+        let title = ConversationAsk.title(agent: name, tool: tool)
         let loaded = loadedParts
         let parts = loaded.enumerated().filter { !(title != nil && $0.element.label == "File") }
+        let path = title == nil ? "" : tool?.path ?? ""
         let ext = ((tool?.path ?? "") as NSString).pathExtension
-        let name = providerMeta(agent.provider).short
-        return AgentAskCard(read: read, dialog: dialog, agent: name, open: open,
-                     header: AnyView(ConversationAskHeader(agent: name, asking: true, place: dialog.place,
-                                                           since: agent.since, open: open)),
-                     title: title,
-                     purpose: tool?.what == "run" ? dialog.commandPurpose : nil,
-                     counts: ConversationAsk.counts(loaded),
-                     step: parts.isEmpty ? nil : AnyView(
-                        VStack(alignment: .leading, spacing: 8) {
-                            ForEach(parts, id: \.offset) { index, part in
-                                ConversationPartView(part: part, ext: ext,
-                                                     rest: step.map { model.conversations.rest(source, $0, index) })
-                            }
-                        }),
-                     stepFolded: parts.reduce(0) { $0 + ConversationPartView.foldedAway($1.element) },
+        let content = parts.isEmpty ? nil : AnyView(
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(parts, id: \.offset) { index, part in
+                    ConversationPartView(part: part, ext: ext,
+                                         rest: step.map { model.conversations.rest(source, $0, index) },
+                                         titled: title != nil && parts.count == 1)
+                }
+            })
+        return AgentAskCard(read: read, dialog: dialog, agent: name, open: open, end: end,
+                     step: AskCardStep(title: title, path: path.isEmpty ? nil : path, content: content,
+                                       counts: ConversationAsk.counts(loaded),
+                                       folded: parts.reduce(0) { $0 + ConversationPartView.foldedAway($1.element) },
+                                       wraps: parts.contains { $0.element.offersWrap }),
+                     onOpenPath: onOpenPath,
                      onPicked: { option in
                          guard dialog.ends(option) else { return }
                          if option.chat || dialog.tabs != nil || (!option.input && option.refuses) {

@@ -1,29 +1,30 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import type { McpForm, McpFormAction } from "../../agentDialogMcpForm";
 import { isImeComposing } from "../../imeComposing";
 import { BUTTON, MAIN, MORE, OTHER, PICKED, QUIET } from "./askFormStyle";
+import { OFF, ON } from "./askOptionTone";
 import { PINNED } from "./askPinned";
 import { ConversationAskMcpChoices } from "./ConversationAskMcpChoices";
+import { ConversationAskTitle } from "./ConversationAskTitle";
 
 const ROW = "flex flex-col gap-2 rounded-[10px] px-3 py-2";
-const ON =
-  "bg-[color-mix(in_srgb,var(--text-primary)_6%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_55%,transparent)]";
-const OFF =
-  "bg-[color-mix(in_srgb,var(--text-primary)_2.5%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--text-primary)_12%,transparent)] hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]";
+const REST = `${OFF} hover:bg-[color-mix(in_srgb,var(--text-primary)_8%,transparent)]`;
 const INPUT =
   "h-8 w-full min-w-0 rounded-[8px] bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] px-2.5 text-[13px] text-[var(--text-primary)] outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_45%,transparent)] placeholder:text-[var(--text-muted)]";
 // An MCP server's form, filled in here as in the terminal: a field is picked to
 // work on, and then takes its words, its pick from a list or its yes or no.
 // Words typed go to the terminal when ↵ sets them, or before whatever is done
 // next; Accept sends the form, Decline turns it down.
-// `busy` while an accepted one is on its way.
+// `busy` while an accepted one is on its way. `end` closes its first line.
 export function ConversationAskMcpForm({
   form,
   busy = false,
+  end,
   onAct,
 }: {
   form: McpForm;
   busy?: boolean;
+  end?: ReactNode;
   onAct: (action: McpFormAction) => void;
 }) {
   const [draft, setDraft] = useState<{ label: string; text: string } | null>(null);
@@ -37,7 +38,7 @@ export function ConversationAskMcpForm({
   const set = () => typed !== null && typed !== current?.value && act({ kind: "text", text: typed });
   return (
     <>
-      <p className="text-[15px] font-semibold leading-snug text-[var(--text-primary)]">{form.message}</p>
+      <ConversationAskTitle end={end}>{form.message}</ConversationAskTitle>
       <p className="-mt-1.5 text-xs text-[var(--text-muted)]">From the {form.server} MCP server</p>
       {form.url && (
         <div className="flex flex-col gap-1">
@@ -54,7 +55,7 @@ export function ConversationAskMcpForm({
           </button>
         )}
         {form.fields.map((field, i) => (
-          <div key={field.label} className={`${ROW} ${field.current ? ON : OFF}`}>
+          <div key={field.label} className={`${ROW} ${field.current ? ON : REST}`}>
             <button
               type="button"
               aria-current={field.current || undefined}

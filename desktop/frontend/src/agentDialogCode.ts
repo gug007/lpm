@@ -3,7 +3,7 @@ import type { DiffRow } from "./components/diffRows";
 // Claude's own titles over a file it wants to change, and its question under one
 // whose title scrolled out of the rows read.
 const TITLE = /^(Edit|Create|Overwrite) file$/i;
-const ASKS = /^Do you want to (make this edit to|create|overwrite) (.+)\?$/i;
+const ASKS = /^Do you want to (make this edit to|create|overwrite) (?:(.+)\?$)?/i;
 // An edit's line: its number, then − or + when it changed. A new file's has no mark.
 const MARKED = /^(\d+) ([-−+ ])(.*)$/;
 const PLAIN = /^(\d+)(?: (.*))?$/;
@@ -17,6 +17,17 @@ export interface DialogCode {
   /** What the dialog says under them. */
   after: string[];
 }
+
+/** What Claude's question asks to do to a file, null when it's about none. */
+export function fileAsked(question: string): "edit" | "create" | "overwrite" | null {
+  const asked = ASKS.exec(question)?.[1].toLowerCase();
+  if (!asked) return null;
+  return asked === "create" || asked === "overwrite" ? asked : "edit";
+}
+
+/** Its lines as text, a gap between them empty. */
+export const dialogCodeText = (code: DialogCode): string =>
+  code.rows.map((row) => (row.kind === "code" ? row.text : "")).join("\n");
 
 /** The code a dialog shows, as Claude draws an edit or a new file: under its
  *  title ("Edit file") and path, each line with its number, a changed one marked

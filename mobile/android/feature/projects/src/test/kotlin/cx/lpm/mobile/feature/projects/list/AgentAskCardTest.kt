@@ -20,6 +20,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentDialogTab
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.ui.AgentAsk
@@ -129,9 +131,63 @@ class AgentAskCardTest {
     }
 
     @Test
+    fun aCommandIsToldAsItsChatTellsIt() {
+        show(AgentAsk(read.copy(dialog = dialog.copy(question = "Do you want to proceed?"))))
+        compose.onNodeWithText("Claude wants to run a command").assertExists()
+        compose.onNodeWithText("Do you want to proceed?").assertDoesNotExist()
+        compose.onNodeWithText("Bash command").assertDoesNotExist()
+        compose.onNodeWithText("Run the test suite").assertExists()
+    }
+
+    @Test
+    fun anEditNamesItsFileAndShowsItsLines() {
+        val edit = dialog.copy(
+            question = "Do you want to make this edit to cart.ts?",
+            details = listOf("Edit file", "src/cart.ts", "4 -const a = 1", "4 +const a = 2")
+        )
+        show(AgentAsk(read.copy(dialog = edit)))
+        compose.onNodeWithText("Claude wants to edit cart.ts").assertExists()
+        compose.onNodeWithText("+1").assertExists()
+        compose.onNodeWithText("−1").assertExists()
+        compose.onNodeWithText("src/").assertExists()
+        compose.onNodeWithText("const a = 2").assertExists()
+    }
+
+    @Test
+    fun aFormsTabsMoveToItsOtherQuestions() {
+        val form = dialog.copy(
+            question = "Which theme?",
+            details = emptyList(),
+            tabs = listOf(
+                AgentDialogTab("Theme", done = false, current = true),
+                AgentDialogTab("Place", done = true, current = false),
+                AgentDialogTab("Submit", done = false, current = false)
+            )
+        )
+        var ask by mutableStateOf(AgentAsk(read.copy(dialog = form), form = true))
+        compose.setContent {
+            LpmTheme {
+                AgentAskCard(
+                    ask = ask,
+                    onPick = {},
+                    onOpen = {},
+                    agent = "Claude",
+                    onForm = { events += "$it" }
+                )
+            }
+        }
+        compose.onNodeWithText("Place").performClick()
+        assertEquals(listOf("${AgentFormAction.Tab(1)}"), events)
+        compose.onNodeWithContentDescription("Next question").assertDoesNotExist()
+        ask = ask.copy(form = false)
+        compose.onNodeWithText("Place").assertDoesNotExist()
+        compose.onNodeWithText("Question 1 of 2").assertExists()
+    }
+
+    @Test
     fun aTypedOptionAlsoOpensTheTab() {
         show(AgentAsk(read))
-        compose.onNodeWithContentDescription("Option 3: Type something.").performClick()
+        compose.onNodeWithContentDescription("Option 3: Something else").performClick()
         assertEquals(listOf("pick 3", "open"), events)
     }
 
@@ -188,7 +244,7 @@ class AgentAskCardTest {
         compose.onNodeWithText("Run npm test?").assertDoesNotExist()
 
         asks = mapOf(row.id to AgentAsk(read))
-        compose.onNodeWithContentDescription("Option 3: Type something.").performClick()
+        compose.onNodeWithContentDescription("Option 3: Something else").performClick()
         assertEquals(
             listOf("follow t-1 claude_code_t-1", "pick 3", "open t-1"),
             events
