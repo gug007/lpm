@@ -151,8 +151,10 @@ a commit's line under its subject (hash ·
   and its paused controls then go, where iOS suspends a paused app and keeps them; the animations that run while an agent
   works (the Working line's wave, its mark, the sweep, the pulse), the connecting dot and
   the loading placeholders' shimmer hold still in Battery Saver, where iOS holds them in Low Power Mode or with Reduce Motion;
-  the bottom bar is the same floating card on every Android version, where iOS before 26
-  keeps the system's; and system back at the first screen of
+  the bottom bar is the same floating glass capsule on every Android version, where iOS
+  before 26 keeps the system's, the rows under it fade out before its icons, where iOS
+  lets them show through the glass, and its bubble slides on a tap alone, where iOS's own
+  bar also lets a finger drag it; and system back at the first screen of
   Automations or To-dos leads to Projects, where iOS only changes tabs from the bar.
 - **Same persisted keys and semantics** as iOS (table below), so behavior and
   defaults match.

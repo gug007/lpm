@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// A phone's first level: Projects, Automations and To-dos in the bottom bar, each
-/// with its own stack of screens. Before iOS 26 the bar is the system's.
+/// with its own stack of screens. Before iOS 26 the bar is the TabView's own.
 struct HomeTabs: View {
     @Environment(AppModel.self) private var model
     @Binding var place: HomePlace
@@ -42,7 +42,7 @@ struct HomeTabStack: View {
     @Environment(AppModel.self) private var model
     let tab: HomeTab
     @Binding var place: HomePlace
-    /// The system's bar: gone for good under the floating one. Elsewhere, a jump from an
+    /// The TabView's bar: gone for good under the floating one. Elsewhere, a jump from an
     /// open terminal closes it under the new tab, and SwiftUI would bring the bar back
     /// for the screen left here, over one there that hides it.
     var barHidden = false
