@@ -57,6 +57,8 @@ data class LpmColors(
     val glassRimLight: Color,
     val glassRimShade: Color,
     val glassShadow: Color,
+    /** Behind what's picked on glass: the bottom bar's bubble. */
+    val glassSelection: Color,
     /** A context menu's frosted panel. */
     val menuBackground: Color,
     val menuShadow: Color,
@@ -111,6 +113,7 @@ val LightLpmColors = LpmColors(
     glassRimLight = Color(0xFFFFFFFF),
     glassRimShade = Color(0x5C000000),
     glassShadow = Color(0x0F000000),
+    glassSelection = Color(0x29787880),
     menuBackground = Color(0xFCF9F9FC),
     menuShadow = Color(0x24000000),
     scrim = Color(0x33000000),
@@ -160,6 +163,7 @@ val DarkLpmColors = LpmColors(
     glassRimLight = Color(0x66FFFFFF),
     glassRimShade = Color(0xCC000000),
     glassShadow = Color(0x33000000),
+    glassSelection = Color(0x73000000),
     menuBackground = Color(0xFC252527),
     menuShadow = Color(0x52000000),
     scrim = Color(0x66000000),
