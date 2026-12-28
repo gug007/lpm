@@ -284,7 +284,7 @@ impl Worktree {
     /// The files Git ignores in it, such as a `.env`, that the project in `root`
     /// doesn't have the same.
     fn only_there(&self, status: &Status, root: &Path) -> Option<String> {
-        let files: Vec<&String> = ignored_own::own(&status.ignored, &self.folder, root).collect();
+        let files = ignored_own::own(&status.ignored, &self.folder, root)?;
         let (first, more) = files.split_first()?;
         Some(match more.len() {
             0 => format!("Has a {first} of its own"),
