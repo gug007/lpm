@@ -156,6 +156,47 @@ export function claudeShownModel(screen: string): { model: string; name: string 
   };
 }
 
+const CLAUDE_INPUT = /─{20,}[^\n]*\n\s*❯/;
+// The line Claude prints, or the switch its "/effort" panel draws.
+const CLAUDE_ULTRACODE_SAID = new RegExp(String.raw`${LINE_LEAD}Ultracode (on|off)\b|\bUltracode\s{2,}(on|off)\s*$`, "gim");
+
+/** Whether a Claude session has Ultracode on. A panel or a question covers the
+ *  input that carries the label, and then Claude's last word on it stands. */
+export function claudeUltracodeOn(viewport: string, recent: string): boolean {
+  if (claudeUltracodeMark(viewport)) return true;
+  if (CLAUDE_INPUT.test(viewport)) return false;
+  const said = lastMatch(recent, CLAUDE_ULTRACODE_SAID);
+  return (said?.[1] ?? said?.[2])?.toLowerCase() === "on";
+}
+
+// Ultracode names the level it leaves running as it comes on, and the chip shows
+// the two side by side.
+const CLAUDE_LEVEL_KEPT = new RegExp(String.raw`${LINE_LEAD}Ultracode on[^.]*\.\s+Effort\s+stays\s+([a-z]+)`, "gim");
+const CLAUDE_LEVEL_CHIP = /(?:^|[\s·])(auto|low|medium|high|xhigh|max)\s+·\s+(?:ultracode\s+·\s+)?\/effort\b/gim;
+
+const CLAUDE_MODEL_SET = new RegExp(String.raw`${LINE_LEAD}(?:Model set to|Set model to)\s+\`?([a-z]+)`, "gim");
+
+/** Whether the last model, level or Ultracode a Claude pane says it was set to is
+ *  this one. Counting the lines wouldn't do: Claude keeps so few of them that an
+ *  old one leaves the screen as the same line is printed again. */
+export function claudeSaidLast(screen: string, kind: "model" | "effort", value: string): boolean {
+  const [level, off = "on"] = value.split(" ");
+  const said =
+    kind === "model"
+      ? lastMatch(screen, CLAUDE_MODEL_SET)
+      : level === "ultracode"
+        ? lastMatch(screen, CLAUDE_ULTRACODE_SAID)
+        : lowest(screen, [CLAUDE_EFFORT_SET, CLAUDE_LEVEL_KEPT]);
+  return (said?.[1] ?? said?.[2])?.toLowerCase() === (level === "ultracode" ? off : value);
+}
+
+/** The level a Claude pane names last, Ultracode or not; "" when none is left. */
+export function claudePaneLevel(screen: string): string {
+  const raw = lowest(screen, [CLAUDE_EFFORT_SET, CLAUDE_LEVEL_KEPT, CLAUDE_LEVEL_CHIP, familyPatterns().banner]);
+  const said = (raw ? (raw[2] ?? raw[1]) : "").toLowerCase();
+  return said === "ultracode" ? "" : said;
+}
+
 /** What a Claude pane says the session runs, from whichever of its readouts is
  *  visible. Lower on screen wins — newer. Null when nothing on screen names
  *  either half.

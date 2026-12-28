@@ -18,6 +18,9 @@ export interface ModelSwitchRun {
   target: ModelPick;
   submit: (text: string) => boolean;
   screen: () => string;
+  /** Whether the CLI says it took this half. Without it a command that draws no
+   *  complaint is taken at its word. */
+  confirm?: (half: keyof ModelPick, value: string) => Promise<boolean>;
 }
 
 function sleep(ms: number): Promise<void> {

@@ -1,6 +1,6 @@
+import { useTabNames } from "../hooks/useTabNames";
 import type { ProjectTabsOnAccount } from "../store/claudeAccountPick";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
-import { useTerminalTitles } from "../store/terminalTitles";
 
 interface ClaudeTabAccountListProps {
   project: ProjectTabsOnAccount;
@@ -24,16 +24,11 @@ export function ClaudeTabAccountList({
   onToggle,
 }: ClaudeTabAccountListProps) {
   const { projectName, tabs, selected } = project;
-  const titles = useTerminalTitles((s) => s.byProject[projectName]);
   const working = useProjectClaudeTabs((s) => s.byProject[projectName]?.working);
-  const order = Object.keys(titles ?? {});
-  const names = tabs.map((t) => titles?.[t.id] || "Claude");
-  // New Claude tabs share a name until their conversation gets a title, so
-  // repeats say where the tab sits in the strip.
-  const nameOf = (i: number) =>
-    names.filter((n) => n === names[i]).length > 1 && order.includes(tabs[i].id)
-      ? `${names[i]} · tab ${order.indexOf(tabs[i].id) + 1}`
-      : names[i];
+  const names = useTabNames(
+    projectName,
+    tabs.map((t) => t.id),
+  );
 
   return (
     <div>
@@ -53,7 +48,7 @@ export function ClaudeTabAccountList({
               onChange={() => onToggle(t.id)}
               className="accent-[var(--text-primary)]"
             />
-            <span className="min-w-0 flex-1 truncate">{nameOf(i)}</span>
+            <span className="min-w-0 flex-1 truncate">{names[i]}</span>
             {isSelected && (
               <span className="rounded bg-[var(--bg-active)] px-1.5 py-px text-[10px] text-[var(--text-primary)]">
                 Selected

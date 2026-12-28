@@ -1,8 +1,9 @@
 import { answerAgentDialog, readAgentDialog } from "../agentDialogScreen";
-import { claudeSwitchCommand, switchEffectiveEffort, ULTRACODE_OFF, type ModelPick } from "../agentModelSwitch";
-import { claudeRefusals, claudeSwitchConfirm } from "../claudeReadback";
+import { claudeSwitchCommand, switchEffectiveEffort, ULTRACODE, ULTRACODE_OFF, type ModelPick } from "../agentModelSwitch";
+import { claudeRefusals, claudeSwitchConfirm, claudeUltracodeMark } from "../claudeReadback";
 import { toast } from "../notifications/toast";
 import { agentModelPick, setAgentModelPick } from "../store/agentModelPicks";
+import { noteClaudeSwitch } from "../store/claudeLevelSet";
 import { submitWhenFree, waitFor, type ModelSwitchRun } from "./modelSwitchRun";
 
 // How long to give Claude to reject a level or model it won't take. Its usage
@@ -62,7 +63,10 @@ export async function applyClaude(run: ModelSwitchRun): Promise<Partial<ModelPic
       toast.error("Claude is asking whether to switch models — answer it in the terminal.");
       break;
     }
+    if (run.confirm && !(await run.confirm(kind, value))) break;
     landed[kind] = value;
+    // Ultracode leaves the level where it was.
+    if (!value.startsWith(ULTRACODE.value)) noteClaudeSwitch(run.terminalId, kind, value);
   }
   if (!landed.model && !landed.effort) return landed;
   // A model switch carries the old level along with it, and Claude silently
@@ -73,7 +77,10 @@ export async function applyClaude(run: ModelSwitchRun): Promise<Partial<ModelPic
   // names, so the readback's level stands rather than a level guessed here.
   const prev = agentModelPick(run.terminalId);
   const model = landed.model || prev.model;
-  const effort = landed.effort === ULTRACODE_OFF ? prev.effort : landed.effort || prev.effort;
+  const level = landed.effort === ULTRACODE_OFF ? prev.effort : landed.effort || prev.effort;
+  // Ultracode stays on through a change of level. The readback has read the pane by
+  // now, and reads it again only once something else is printed.
+  const effort = claudeUltracodeMark(run.screen()) ? ULTRACODE.value : level;
   setAgentModelPick(run.terminalId, {
     model,
     effort: switchEffectiveEffort("claude", model, effort),
