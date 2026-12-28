@@ -10,6 +10,7 @@ import {
 } from "../../../bridge/commands";
 import { agentSessionOf } from "../../agentSession";
 import { accountLabel } from "../../claudePoolText";
+import { withClaudeChoices } from "../../claudeChoices";
 import { isClaudeTab } from "../../claudeTab";
 import { forkedSessionOf } from "../../forkSession";
 import { IS_MIRROR_WINDOW } from "../../mirror";
@@ -94,9 +95,10 @@ export function useClaudeAccountSwitch({
         // Nothing saved yet means nothing to resume: start the session afresh.
         // A fork starts over as the same fork, so the conversation it branches
         // from has to be on the new account first.
-        const cmd = moved ? tab.resumeCmd : tab.startCmd;
-        if (!cmd) return;
-        const forkedFrom = moved ? null : forkedSessionOf(cmd);
+        const opened = moved ? tab.resumeCmd : tab.startCmd;
+        if (!opened) return;
+        const cmd = sessionId ? await withClaudeChoices(projectName, sessionId, opened) : opened;
+        const forkedFrom = moved ? null : forkedSessionOf(opened);
         if (forkedFrom) await CopyClaudeSessionForFork(projectName, projectName, forkedFrom, account);
         const carriesOn = moved && cutShort;
         const launch = carriesOn ? foldAgentPrompt(cmd, CONTINUE_PROMPT) : { cmd };

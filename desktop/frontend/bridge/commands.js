@@ -80,6 +80,9 @@ export function AgentModels(projectName) {
 export function ClaudeSessionState(projectName, sessionId) {
   return invoke("claude_session_state", { projectName, sessionId });
 }
+export function ClaudeSessionChoices(projectName, sessionId) {
+  return invoke("claude_session_choices", { projectName, sessionId });
+}
 export function ClaudeConversationUnsaved(projectName, sessionId) {
   return invoke("claude_conversation_unsaved", { projectName, sessionId });
 }
