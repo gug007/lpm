@@ -1989,7 +1989,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           <SelectionContextMenu
             x={contextMenu.x}
             y={contextMenu.y}
-            count={selectedForDelete.size}
+            projectNames={[...selectedForDelete]}
             groups={selectionGroups}
             anyInGroup={selectionInGroup}
             claude={claudeMenu}

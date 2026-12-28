@@ -6,3 +6,4 @@ const delivering = createFlagStore();
 
 export const noteDelivering = delivering.set;
 export const useDelivering = delivering.useFlag;
+export const deliveryRunning = delivering.isOn;

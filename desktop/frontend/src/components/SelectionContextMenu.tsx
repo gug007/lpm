@@ -1,4 +1,4 @@
-import { Archive, Columns2 } from "lucide-react";
+import { Archive, Columns2, Cpu } from "lucide-react";
 import { TrashIcon, XIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
@@ -6,12 +6,15 @@ import { ContextMenuShell } from "./ui/ContextMenuShell";
 import { ClaudeAccountSubmenu } from "./ClaudeAccountSubmenu";
 import { MoveToFolderSubmenu } from "./MoveToFolderSubmenu";
 import type { ClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
+import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
+import { askSessionModel, sessionsOf } from "../store/sessionModelQuestion";
 import type { ProjectGroup } from "../types";
 
 interface SelectionContextMenuProps {
   x: number;
   y: number;
-  count: number;
+  // The selected projects.
+  projectNames: string[];
   // Null when the selection's machine doesn't share its folders.
   groups: ProjectGroup[] | null;
   anyInGroup: boolean;
@@ -32,7 +35,7 @@ interface SelectionContextMenuProps {
 export function SelectionContextMenu({
   x,
   y,
-  count,
+  projectNames,
   groups,
   anyInGroup,
   claude,
@@ -46,6 +49,8 @@ export function SelectionContextMenu({
   onCancel,
   onClose,
 }: SelectionContextMenuProps) {
+  const count = projectNames.length;
+  const hasClaudeSessions = useProjectClaudeTabs((s) => sessionsOf(projectNames, s.byProject).length > 0);
   const close = (fn: () => void) => () => {
     fn();
     onClose();
@@ -74,6 +79,13 @@ export function SelectionContextMenu({
         />
       )}
       <ClaudeAccountSubmenu {...claude.items} disabled={claude.empty} onClose={onClose} />
+      {hasClaudeSessions && (
+        <ContextMenuItem
+          label="Model & Level…"
+          icon={<Cpu size={14} />}
+          onClick={close(() => askSessionModel(projectNames))}
+        />
+      )}
       <ContextMenuSeparator />
       <ContextMenuItem
         label={`Archive ${count} selected`}
