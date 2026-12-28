@@ -104,13 +104,27 @@ sealed interface WireProjects {
             RunMode.None -> Unit
         }
         if (options.runMode != RunMode.None) {
-            putNonEmpty("prompt", options.prompt.trimmingWhitespace())
+            if (options.promptEach) {
+                putStrings(
+                    "prompts",
+                    options.prompts.take(options.count).map { it.trimmingWhitespace() }
+                )
+            } else {
+                putNonEmpty("prompt", options.prompt.trimmingWhitespace())
+            }
         }
     }
 
     fun duplicateDefaults(): String = frame("duplicateDefaults")
 
-    fun remove(name: String): String = frame("remove") { put("name", name) }
+    /** [keepsBranch] only for a worktree whose `onlyHere` names its branch. */
+    fun remove(name: String, keepsBranch: Boolean): String = frame("remove") {
+        put("name", name)
+        if (keepsBranch) put("keepBranch", true)
+    }
+
+    /** `copySetupOutput`, `stopCopySetup`, `copyMerge` and `copyMergeInto`. */
+    fun copyWork(verb: String, project: String): String = frame(verb) { put("project", project) }
 
     /** Several copies in one go, to a Mac that names the merged ones. */
     fun remove(names: List<String>): String = frame("remove") {

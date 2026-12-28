@@ -13,16 +13,32 @@ tags: [demo, terminal, conversation, composer]
 - extendedWaitUntil:
     visible: "Send"
     timeout: 10000
-- tapOn: "Send"
-- extendedWaitUntil:
-    visible: "Sent · Claude reads it at its next step"
-    timeout: 8000
-- waitForAnimationToEnd:
-    timeout: 1500
-- takeScreenshot: 1-waiting
-- tapOn: "Edit"
-- extendedWaitUntil:
-    notVisible: "Sent · Claude reads it at its next step"
-    timeout: 8000
-- assertVisible: "Add Apple Pay as a payment option.*"
-- takeScreenshot: 2-back
+- tapOn:
+    text: "Send"
+    waitToSettleTimeoutMs: 500
+# On Android the run can be over, and the message read, before Maestro looks again.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - extendedWaitUntil:
+          visible: "Sent · Claude reads it at its next step"
+          timeout: 8000
+      - waitForAnimationToEnd:
+          timeout: 1500
+      - takeScreenshot: 1-waiting
+      # A step that comes in as it's tapped moves it from under the tap.
+      - repeat:
+          times: 4
+          while:
+            visible: "Sent · Claude reads it at its next step"
+          commands:
+            - tapOn:
+                text: "Edit"
+                waitToSettleTimeoutMs: 500
+                optional: true
+      - extendedWaitUntil:
+          notVisible: "Sent · Claude reads it at its next step"
+          timeout: 8000
+      - assertVisible: "Add Apple Pay as a payment option.*"
+      - takeScreenshot: 2-back

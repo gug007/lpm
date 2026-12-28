@@ -1,5 +1,6 @@
 import { ClaudeConversationUnsaved, CopyClaudeSessionForFork } from "../bridge/commands";
 import { claudeResumeSessionId, parseAgentCommand } from "./agentSession";
+import { withClaudeChoices } from "./claudeChoices";
 import { forkedFromOf } from "./forkSession";
 
 // A Claude launch command without the conversation it resumes: the same
@@ -18,7 +19,8 @@ export function withoutClaudeResume(cmd: string): string {
 // ("No conversation found"), leaving the tab at its shell where the next prompt
 // runs as a command: that agent starts a new conversation with the same options.
 // A fork nobody has written in yet is made again from the same conversation,
-// by the `startCmd` its tab opened with.
+// by the `startCmd` its tab opened with. Either way it comes back on the model
+// and level last set in it.
 export async function agentRelaunchCmd(
   projectName: string,
   cmd: string | undefined,
@@ -26,6 +28,15 @@ export async function agentRelaunchCmd(
 ): Promise<string | undefined> {
   const sessionId = claudeResumeSessionId(cmd);
   if (!cmd || !sessionId) return cmd;
+  return withClaudeChoices(projectName, sessionId, await conversationCmd(projectName, cmd, sessionId, startCmd));
+}
+
+async function conversationCmd(
+  projectName: string,
+  cmd: string,
+  sessionId: string,
+  startCmd: string | undefined,
+): Promise<string> {
   const unsaved = await ClaudeConversationUnsaved(projectName, sessionId).catch(() => false);
   if (!unsaved) return cmd;
   const forkedFrom = forkedFromOf(startCmd, sessionId);
@@ -36,5 +47,5 @@ export async function agentRelaunchCmd(
       () => true,
       () => false,
     ));
-  return canFork ? startCmd : withoutClaudeResume(cmd);
+  return canFork && startCmd ? startCmd : withoutClaudeResume(cmd);
 }

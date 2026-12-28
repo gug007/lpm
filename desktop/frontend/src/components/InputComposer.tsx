@@ -96,6 +96,8 @@ export type { ComposerImage, ComposerValue };
 // (TerminalComposer's launch) keeps so the box doesn't jump between the two.
 export const FIELD_SIZE_CLASS = "min-h-[60px] px-3 py-2.5 leading-snug";
 export const PLACEHOLDER_SPOT_CLASS = "left-3 top-2.5 leading-snug";
+const LINE_CLASS = "min-h-9 px-3 py-[9px] leading-snug";
+const LINE_PLACEHOLDER_CLASS = "inset-x-3 top-[9px] truncate leading-snug";
 
 // Recalls past prompts for a project; when set the composer shows a history
 // button that loads an entry back into the field.
@@ -123,8 +125,9 @@ interface InputComposerProps {
   // "terminal" frames the box like the terminal's own composer: flush with
   // what's above it and focusing quietly. Dialogs keep the accent focus.
   // "terminal-input" is that composer whole: its monospace field, the tools on
-  // the left, and `aside`, the mic and `footer` at the right.
-  tone?: "dialog" | "terminal" | "terminal-input";
+  // the left, and `aside`, the mic and `footer` at the right. "line" is a dialog's
+  // field one line high to start with and without tools, for a list of them.
+  tone?: "dialog" | "terminal" | "terminal-input" | "line";
   // Text size of the field and its placeholder, in px.
   fontSize?: number;
   // When set, a message-history button recalls past prompts for this project.
@@ -795,6 +798,7 @@ export function InputComposer({
   };
 
   const terminalInput = tone === "terminal-input";
+  const line = tone === "line";
   // The placeholder sits over the field's first line, so both share its metrics.
   const textStyle = terminalInput ? { fontSize, lineHeight: 1.5, fontFamily: TERMINAL_FONT_FAMILY } : { fontSize };
   const mic = DICTATION_AVAILABLE && <ComposerMicButton into={editorRef} disabled={disabled} />;
@@ -847,10 +851,12 @@ export function InputComposer({
           const next = e.relatedTarget as Node | null;
           if (!next || !e.currentTarget.contains(next)) setDragOver(false);
         }}
-        className={`relative rounded-xl border border-[var(--composer-border)] bg-[var(--composer-surface)] transition-colors ${
-          tone !== "dialog"
-            ? "focus-within:border-[var(--composer-border-focus)]"
-            : "mt-2 focus-within:border-[var(--accent-cyan)]"
+        className={`relative border border-[var(--composer-border)] bg-[var(--composer-surface)] transition-colors ${
+          line
+            ? "rounded-lg focus-within:border-[var(--accent-cyan)]"
+            : tone !== "dialog"
+              ? "rounded-xl focus-within:border-[var(--composer-border-focus)]"
+              : "mt-2 rounded-xl focus-within:border-[var(--accent-cyan)]"
         }`}
       >
         {dragOver && <TerminalDropOverlay compact label="Drop files to add" />}
@@ -891,17 +897,17 @@ export function InputComposer({
             className={`block max-h-[200px] w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent outline-none [overflow-wrap:anywhere] ${
               terminalInput
                 ? "min-h-[24px] px-3.5 py-1.5 text-[var(--composer-fg)]"
-                : `${FIELD_SIZE_CLASS} text-[var(--text-primary)]`
+                : `${line ? LINE_CLASS : FIELD_SIZE_CLASS} text-[var(--text-primary)]`
             }`}
           />
 
           {blank && placeholder && (
             <div
               style={textStyle}
-              className={`pointer-events-none absolute whitespace-pre-line ${
+              className={`pointer-events-none absolute ${line ? "whitespace-nowrap" : "whitespace-pre-line"} ${
                 terminalInput
                   ? "left-3.5 top-1.5 text-[var(--composer-fg-muted)]"
-                  : `${PLACEHOLDER_SPOT_CLASS} text-[var(--text-muted)]`
+                  : `${line ? LINE_PLACEHOLDER_CLASS : PLACEHOLDER_SPOT_CLASS} text-[var(--text-muted)]`
               }`}
             >
               {placeholder}
@@ -909,7 +915,7 @@ export function InputComposer({
           )}
         </div>
 
-        {terminalInput ? (
+        {line ? null : terminalInput ? (
           <div className="flex items-center justify-between gap-2 px-2 pb-1">
             <div className="flex shrink-0 items-center gap-1">
               {tools}

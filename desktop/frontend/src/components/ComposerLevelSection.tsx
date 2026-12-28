@@ -15,6 +15,8 @@ export function ComposerLevelSection({
   allowed,
   effort,
   running,
+  modeOn,
+  modeNote,
   onMouseDown,
   onChoose,
 }: {
@@ -27,6 +29,10 @@ export function ComposerLevelSection({
   effort: string;
   // The level the session runs; null where nothing runs yet.
   running: string | null;
+  // Whether the session mode is on, where that is known apart from the level.
+  modeOn?: boolean;
+  // Said under a session mode in place of what it does.
+  modeNote?: string;
   onMouseDown: (e: MouseEvent) => void;
   onChoose: (effort: string) => void;
 }) {
@@ -75,13 +81,13 @@ export function ComposerLevelSection({
         <div className="mt-1.5 border-t border-[var(--border)] pt-1.5">
           {layout.modes.map((mode) => {
             const offered = allowed.has(mode.value);
-            const on = offered && effort === mode.value;
+            const on = offered && (modeOn ?? effort === mode.value);
             return (
               <ModeRow
                 key={mode.value}
                 id={`${idPrefix}-${mode.value}`}
                 label={mode.label}
-                description={offered ? levelBlurb(cli, mode.value) : `Not available on ${modelName}`}
+                description={modeNote ?? (offered ? levelBlurb(cli, mode.value) : `Not available on ${modelName}`)}
                 on={on}
                 offered={offered}
                 onMouseDown={onMouseDown}

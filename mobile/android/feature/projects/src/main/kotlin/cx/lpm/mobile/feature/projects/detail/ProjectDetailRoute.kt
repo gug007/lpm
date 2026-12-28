@@ -40,6 +40,9 @@ import cx.lpm.mobile.core.ui.ForkIntoCopyDialog
 import cx.lpm.mobile.feature.projects.ProjectsSlots
 import cx.lpm.mobile.feature.projects.R
 import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
+import cx.lpm.mobile.feature.projects.copywork.CopyMergeRowHost
+import cx.lpm.mobile.feature.projects.copywork.CopySetupHost
+import cx.lpm.mobile.feature.projects.copywork.CopyWorkSheets
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
 import cx.lpm.mobile.feature.projects.newtab.NewTabSheet
 import cx.lpm.mobile.feature.projects.review.PrReviewSheet
@@ -51,7 +54,10 @@ import cx.lpm.mobile.feature.projects.ui.SessionAlertsHost
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-/** A project's screen wired to its ViewModel, the menu, navigation and its sheets. */
+/**
+ * A project's screen wired to its ViewModel, the menu, navigation and its sheets.
+ * [onRemoveCopy]: it's a copy, and was removed from here.
+ */
 @Composable
 fun ProjectDetailRoute(
     key: ProjectKey,
@@ -59,6 +65,7 @@ fun ProjectDetailRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     slots: ProjectsSlots = ProjectsSlots(),
+    onRemoveCopy: () -> Unit = onBack,
     viewModel: ProjectDetailViewModel =
         hiltViewModel<ProjectDetailViewModel, ProjectDetailViewModel.Factory>(
             creationCallback = { it.create(key) }
@@ -197,6 +204,8 @@ fun ProjectDetailRoute(
             )
         },
         connectionStatusBar = { slots.connectionStatusBar(key.session) },
+        copySetup = { CopySetupHost(key, state.project) },
+        mergeRow = { CopyMergeRowHost(key) },
         todos = { slots.projectTodos(key.session, key.project) },
         todosUndo = { slots.projectTodosUndo(key.session, key.project) },
         aboveServices = {
@@ -219,6 +228,12 @@ fun ProjectDetailRoute(
         tabShares = shareState.shares
     )
 
+    CopyWorkSheets(
+        key = key,
+        onOpenProject = { onNavigate(ProjectKey(it, key.session)) },
+        onRemove = onRemoveCopy,
+        reviewChanges = slots.reviewChanges
+    )
     sharing?.let { term ->
         ShareTabSheet(term, key.session, onDismiss = { sharing = null })
     }

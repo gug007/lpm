@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A copy being set up -->
+    <string name="copy_setup_running">Setting up this copy</string>
+    <string name="copy_setup_show_output">Show Output</string>
+    <string name="copy_setup_stop">Stop</string>
+    <string name="copy_setup_stopping">Stopping…</string>
+    <string name="copy_setup_footer">Its services can start once this is done.</string>
+    <string name="copy_setup_output_title">Setup output</string>
+    <string name="copy_setup_nothing_printed">Nothing printed yet.</string>
+    <string name="copy_setup_over">The setup is over.</string>
+
+    <!-- Merging a copy into the project it was made from -->
+    <string name="copy_merge_title">Merge into %1$s</string>
+    <string name="copy_merge_confirm">Merge</string>
+    <string name="copy_merge_running">Merging…</string>
+    <string name="copy_merge_done_title">Merged %1$s into %2$s</string>
+    <string name="copy_merge_conflicts_title">Conflicts in %1$s</string>
+    <string name="copy_merge_conflicts">The merge stopped at conflicts. Resolve them in %1$s\'s changes.</string>
+    <string name="copy_merge_failed_title">Couldn\'t merge into %1$s</string>
+    <string name="copy_merge_open">Open %1$s</string>
+    <string name="copy_merge_remove">Remove copy</string>
+    <string name="copy_merge_remove_worktree">Remove worktree</string>
+    <string name="copy_merge_done">Done</string>
+</resources>

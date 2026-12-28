@@ -22,11 +22,12 @@ pub(crate) fn is_orphan(root: &Path) -> bool {
     git_dir(root).is_some_and(|dir| !dir.exists())
 }
 
+fn is_kept_in(folder: &Path, repository: &Path) -> bool {
+    dunce::canonicalize(folder).is_ok_and(|folder| repository.starts_with(folder))
+}
+
 fn keeps_git_in(folder: &Path, worktree: &Path) -> bool {
-    let folder = dunce::canonicalize(folder).ok();
-    repository(worktree)
-        .zip(folder)
-        .is_some_and(|(repository, folder)| repository.starts_with(folder))
+    repository(worktree).is_some_and(|repository| is_kept_in(folder, &repository))
 }
 
 /// The worktrees that keep their branch and commits in this project's folder.
@@ -43,6 +44,26 @@ pub(crate) fn made_from(name: &str) -> Vec<String> {
             folder_of(copy).is_some_and(|root| keeps_git_in(Path::new(&folder), Path::new(&root)))
         })
         .collect()
+}
+
+/// The other copy a worktree in `root` was made from, which keeps its branch.
+/// `None` when that is the original.
+pub(crate) fn keeper(name: &str, root: &str) -> Option<String> {
+    let original = config::peek_parent(name)?;
+    let repository = repository(Path::new(root))?;
+    let folder_of = |name: &str| config::project_root(name).ok().map(|(root, _)| root);
+    // Most often it's the original's own, and no other project has to be read.
+    let own = folder_of(&original).and_then(|folder| dunce::canonicalize(folder).ok());
+    if own.as_deref() == repository.parent() {
+        return None;
+    }
+    config::duplicates_of(&original)
+        .ok()?
+        .into_iter()
+        .filter(|copy| copy != name && !config::peek_worktree(copy))
+        .find(|copy| {
+            folder_of(copy).is_some_and(|folder| is_kept_in(Path::new(&folder), &repository))
+        })
 }
 
 /// Refuses to delete a copy while worktrees made from it would lose their Git.

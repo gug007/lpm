@@ -5,7 +5,7 @@ import { useAppStore } from "../../../store/app";
 import { displayNameForProjectName } from "../../ProjectNameDisplay";
 import { BTN_SECONDARY } from "../../ui/buttons";
 import { JobBanner } from "./JobBanner";
-import { RemoveCopyDialog } from "./RemoveCopyDialog";
+import { DeleteCopyDialog } from "../../DeleteCopyDialog";
 
 interface JobHoldBannerProps {
   hold: JobCopyHold;
@@ -48,7 +48,7 @@ export function JobHoldBanner({ hold, onOpenCopy }: JobHoldBannerProps) {
           ? `It runs again once ${name}, the last run's copy, is gone.`
           : `It runs again once you remove ${name}, the last run's copy.`}
       </JobBanner>
-      {asking && copy && <RemoveCopyDialog copy={copy} label={name} onClose={() => setAsking(false)} />}
+      {asking && copy && <DeleteCopyDialog copy={copy} label={name} onClose={() => setAsking(false)} />}
     </>
   );
 }

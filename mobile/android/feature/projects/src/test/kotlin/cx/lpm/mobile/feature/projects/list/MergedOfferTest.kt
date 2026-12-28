@@ -5,8 +5,13 @@ import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.GitMergeMethod
+import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
+import cx.lpm.mobile.core.testing.keepCollecting
 import cx.lpm.mobile.feature.projects.demoSession
+import cx.lpm.mobile.feature.projects.remove.PullRequestCheck
+import cx.lpm.mobile.feature.projects.remove.RemoveCopiesViewModel
+import cx.lpm.mobile.feature.projects.remove.UnsavedWork
 import cx.lpm.mobile.feature.projects.settle
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
@@ -51,17 +56,22 @@ class MergedOfferTest {
         assertEquals(listOf(copy.name), offer.copies.map { it.name })
         assertEquals("blog", offer.original)
 
-        backgroundScope.launch { vm.removals.collect() }
-        vm.checkRemoval(offer.copies)
+        val question = RemoveCopiesViewModel(
+            SessionKey.Live,
+            offer.copies.map { it.name },
+            merged = true,
+            t.sessions
+        )
+        keepCollecting(question.uiState)
+        fun going() = question.uiState.value.copies.single()
         t.settle(0)
-        assertTrue(vm.removals.value.getValue(copy.name).checking)
+        assertTrue(going().checking)
         t.settle(MERGE_MS)
-        val check = vm.removals.value.getValue(copy.name)
-        assertEquals(1, check.snapshot?.onlyHere?.headCommits)
-        assertEquals(42, (check.pullRequest as PullRequestCheck.Answered).merged?.number)
-        assertEquals(emptyList<UnsavedWork>(), check.lost(merged = false))
+        assertEquals(1, going().snapshot?.onlyHere?.headCommits)
+        assertEquals(42, (going().pullRequest as PullRequestCheck.Answered).merged?.number)
+        assertEquals(emptyList<UnsavedWork>(), going().lost)
 
-        vm.removeMerged(offer.copies)
+        question.remove()
         t.settle()
         assertNull(vm.mergedOffer.value)
         assertTrue(copies().none { it.name == copy.name })

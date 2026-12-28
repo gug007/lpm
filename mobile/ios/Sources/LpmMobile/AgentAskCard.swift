@@ -112,7 +112,7 @@ struct AgentAskCard: View {
                 }
             } else if !about.what.isEmpty {
                 AskCardSubject(spacing: 6) {
-                    if !about.why.isEmpty {
+                    if purpose == nil, !about.why.isEmpty {
                         Text(about.why.joined(separator: "\n")).foregroundStyle(.secondary)
                     }
                     Text(about.what.joined(separator: "\n"))
@@ -260,16 +260,6 @@ struct AgentAskCard: View {
         if store.answers.writing(dialog, in: read.terminalId) != nil { store.answers.clear(read.terminalId) }
     }
 
-    /// What an answer means, under its label: the agent's description, or for one
-    /// that isn't a plain pick, what picking it does.
-    private func meaning(_ option: AgentDialogOption) -> String {
-        guard inConversation, option.typed, option.description.isEmpty else { return option.description }
-        guard writesHere else { return "Type it in the terminal" }
-        if option.input, let text = option.text, !text.isEmpty { return "“\(text)”" }
-        if option.input { return option.approves ? "Write what should change" : "Type your own answer" }
-        return option.chat ? "Close the question and reply in a message" : "Type it in the terminal"
-    }
-
     private func typedSymbol(_ option: AgentDialogOption) -> String {
         if writesHere && option.input { return "pencil.line" }
         if writesHere && option.chat { return "message" }
@@ -292,7 +282,8 @@ struct AgentAskCard: View {
         let sending = !option.toggles && (picking == option.key || (submits && ticks?.submits == true))
         let follows = ticks?.open == true && (option.boxed || submits)
         return AgentAskOption(option: marking(option, inBox: inBox), inConversation: inConversation,
-                              meaning: meaning(option), hint: hint(option), typedSymbol: typedSymbol(option),
+                              meaning: inConversation ? option.meaning(writesHere: writesHere) : option.description,
+                              hint: hint(option), typedSymbol: typedSymbol(option),
                               sending: sending, dimmed: busy && !sending && ticks?.open != true) { pick(option) }
             .disabled((busy || acting) && !follows)
     }

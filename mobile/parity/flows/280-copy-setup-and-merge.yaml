@@ -1,0 +1,117 @@
+# A copy whose original has a setup script says so over its tabs until it is through,
+# with its output a tap away. A commit made in the copy then goes into storefront from
+# the copy's Git section, and the copy can be removed right after.
+appId: cx.lpm.mobile
+name: 280-copy-setup-and-merge
+tags: [demo, projects, git]
+---
+- runFlow: subflows/enter-demo.yaml
+- longPressOn: "storefront"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Duplicate storefront"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Advanced.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Advanced.*"
+- scrollUntilVisible:
+    element: "e.g. npm run db:create"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "e.g. npm run db:create"
+- inputText: "npm run db:create"
+- tapOn: "Create 1 copy"
+- extendedWaitUntil:
+    visible: "storefront-2"
+    timeout: 8000
+- tapOn: "storefront-2"
+- extendedWaitUntil:
+    visible: "Setting up this copy"
+    timeout: 5000
+- takeScreenshot: 1-setting-up
+- tapOn: "Show Output"
+- extendedWaitUntil:
+    visible: "Setup output"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-output
+- extendedWaitUntil:
+    visible: "The setup is over."
+    timeout: 20000
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Setting up this copy"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Merge into storefront"
+- assertVisible: "Up to date"
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Git"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "Git"
+    retryTapIfNoChange: true
+- extendedWaitUntil:
+    visible: "Pull"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- scrollUntilVisible:
+    element: "Auto Commit.*"
+    direction: DOWN
+    centerElement: true
+# Without a pull request iOS's menu ends just below the fold, and counts as in view.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - swipe:
+          start: "65%,58%"
+          end: "65%,35%"
+          duration: 800
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Auto Commit(, AI writes the message, then commits)?"
+- extendedWaitUntil:
+    visible: "Committed"
+    timeout: 20000
+- tapOn: "Done"
+- scrollUntilVisible:
+    element: "Merge into storefront"
+- extendedWaitUntil:
+    visible: "1 commit"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-row
+- tapOn: "Merge into storefront"
+- extendedWaitUntil:
+    visible: "1 commit from this copy goes into .*"
+    timeout: 5000
+- takeScreenshot: 4-question
+- tapOn: "Merge"
+- extendedWaitUntil:
+    visible: "Merged storefront-2 into storefront"
+    timeout: 8000
+- takeScreenshot: 5-merged
+- tapOn: "Remove copy"
+- extendedWaitUntil:
+    visible: "Remove duplicate\\?"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-remove
+- tapOn: "Remove"
+- extendedWaitUntil:
+    visible: "api-gateway"
+    timeout: 8000
+- assertNotVisible: "storefront-2"

@@ -12,5 +12,6 @@ export function createFlagStore() {
       return rest;
     }, true);
   const useFlag = (id: string): boolean => useFlags((state) => !!state[id]);
-  return { set, useFlag };
+  const isOn = (id: string): boolean => !!useFlags.getState()[id];
+  return { set, useFlag, isOn };
 }

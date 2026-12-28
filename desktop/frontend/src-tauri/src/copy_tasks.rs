@@ -9,25 +9,34 @@ use tauri::Emitter;
 
 pub(crate) struct CopyTasks<'a> {
     app: &'a AppHandle,
-    task: Option<Value>,
+    /// The first task with a prompt.
+    prompted: Option<Value>,
     queue: Queue,
 }
 
 impl<'a> CopyTasks<'a> {
     /// `select_first` shows the first copy in the window.
-    pub(crate) fn new(app: &'a AppHandle, task: Option<Value>, select_first: bool) -> Self {
+    pub(crate) fn new(app: &'a AppHandle, select_first: bool) -> Self {
         let queue = Queue {
             select_next: select_first,
             waiting: Vec::new(),
         };
-        Self { app, task, queue }
+        Self {
+            app,
+            prompted: None,
+            queue,
+        }
     }
 
-    pub(crate) fn copied(&mut self, copy: &str) {
-        if self.task.is_none() {
+    /// `copy` is there and runs `task`.
+    pub(crate) fn copied(&mut self, copy: &str, task: Option<Value>) {
+        let Some(task) = task else {
             return;
+        };
+        if self.prompted.is_none() && has_prompt(&task) {
+            self.prompted = Some(task.clone());
         }
-        self.queue.waiting.push(copy.to_string());
+        self.queue.waiting.push((copy.to_string(), task));
         if windowready::ready(self.app) {
             self.send();
         }
@@ -49,16 +58,16 @@ impl<'a> CopyTasks<'a> {
     /// The sentence that says the task's prompt goes nowhere, when it does, as the
     /// window that runs it knows. `project` is the one the copies are made from.
     pub(crate) fn unused_prompt(&self, project: &str) -> Option<String> {
-        let task = self.task.as_ref().filter(|task| has_prompt(task))?;
+        let task = self.prompted.as_ref()?;
         let said = tab_requests::check_task(self.app, project, task)?;
         said["warning"].as_str().map(str::to_string)
     }
 
     fn send(&mut self) {
-        for (copy, select) in self.queue.take() {
+        for (copy, task, select) in self.queue.take() {
             let _ = self.app.emit(
                 "remote-run-task",
-                json!({ "project": copy, "task": self.task, "select": select }),
+                json!({ "project": copy, "task": task, "select": select }),
             );
         }
     }
@@ -69,16 +78,16 @@ fn has_prompt(task: &Value) -> bool {
 }
 
 struct Queue {
-    waiting: Vec<String>,
+    waiting: Vec<(String, Value)>,
     select_next: bool,
 }
 
 impl Queue {
-    /// The copies waiting, and whether each is the one to show.
-    fn take(&mut self) -> Vec<(String, bool)> {
+    /// The copies waiting, each with its task and whether it's the one to show.
+    fn take(&mut self) -> Vec<(String, Value, bool)> {
         std::mem::take(&mut self.waiting)
             .into_iter()
-            .map(|copy| (copy, std::mem::take(&mut self.select_next)))
+            .map(|(copy, task)| (copy, task, std::mem::take(&mut self.select_next)))
             .collect()
     }
 }
@@ -98,15 +107,18 @@ mod tests {
     #[test]
     fn each_copy_is_sent_once_and_only_the_first_is_shown() {
         let mut queue = Queue {
-            waiting: vec!["shop-a".into()],
+            waiting: vec![("shop-a".into(), json!(1))],
             select_next: true,
         };
-        assert_eq!(queue.take(), [("shop-a".to_string(), true)]);
+        assert_eq!(queue.take(), [("shop-a".to_string(), json!(1), true)]);
         assert!(queue.take().is_empty());
-        queue.waiting = vec!["shop-b".into(), "shop-c".into()];
+        queue.waiting = vec![("shop-b".into(), json!(2)), ("shop-c".into(), json!(3))];
         assert_eq!(
             queue.take(),
-            [("shop-b".to_string(), false), ("shop-c".to_string(), false)]
+            [
+                ("shop-b".to_string(), json!(2), false),
+                ("shop-c".to_string(), json!(3), false)
+            ]
         );
     }
 }

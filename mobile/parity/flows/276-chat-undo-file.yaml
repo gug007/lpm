@@ -29,6 +29,8 @@ tags: [demo, terminal, conversation]
     timeout: 15000
 - waitForAnimationToEnd:
     timeout: 3000
+# A swipe would start on the button to the end, which takes it.
+- tapOn: "Scroll to Latest"
 - scrollUntilVisible:
     element: "1 file, .*"
     direction: DOWN

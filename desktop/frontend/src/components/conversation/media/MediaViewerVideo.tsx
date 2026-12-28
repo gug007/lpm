@@ -1,6 +1,7 @@
 import { useState } from "react";
 import type { ReplyMedia } from "../../../conversation/types";
 import { keepVideoPlace, videoPlace } from "../../../conversation/videoPlace";
+import { useMakingVideosStore } from "../../../store/makingVideos";
 import { useVideoPlayerStore } from "../../../store/videoPlayer";
 import { useMediaPreview } from "../../mediaPreview";
 
@@ -32,6 +33,7 @@ export function MediaViewerVideo({
       autoPlay
       playsInline
       preload="metadata"
+      onPlay={() => useMakingVideosStore.getState().openFile(path)}
       onError={video.onError}
       onTimeUpdate={(e) => keep(e.currentTarget)}
       onPause={(e) => keep(e.currentTarget, true)}

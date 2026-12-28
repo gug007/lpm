@@ -17,12 +17,13 @@ import { nextWorkStatus, type WorkStatusInput } from "../workStatus";
 import { NO_SETTINGS_SEARCH, type SettingsSearchState } from "./settingsSearch";
 import type { IssueStart } from "../issues";
 import { pullError, type ProjectPull } from "../pulls";
+import { randomId6 } from "../copyDrafts";
 import { isSetupFailure } from "../copyScripts";
+import { heldBySetup, startsAfterSetup } from "../copySetup";
 import {
   askedEarlier,
   CANCELED_TOAST_MS,
   copyIsThere,
-  nameOnceMade,
   ensureTakesStart,
   forgetAsked,
   makeOthersLabel,
@@ -30,6 +31,7 @@ import {
   requestFrom,
   stoppedToast,
 } from "./copiesLeft";
+import { pendingCopyNames } from "./pendingCopies";
 import {
   AttachProject,
   BrowseFolder,
@@ -501,7 +503,8 @@ interface AppState {
   ) => Promise<void>;
   consumeSpawnTasks: (name: string) => void;
   queueSpawnTask: (name: string, task: SpawnTask) => void;
-  removeProject: (name: string) => Promise<void>;
+  // `keepBranch` leaves the branch of a worktree in its original.
+  removeProject: (name: string, keepBranch?: boolean) => Promise<void>;
   removeProjectCascade: (name: string) => Promise<void>;
   removeProjectFromDisk: (name: string) => Promise<void>;
   removeProjectsBatch: (names: string[]) => Promise<string[]>;
@@ -511,7 +514,8 @@ interface AppState {
   moveProjectRoot: (name: string, newRoot: string) => Promise<void>;
   createGroup: (name: string, opts?: { initialMembers?: string[] }) => Promise<void>;
   renameGroup: (id: string, name: string) => Promise<void>;
-  deleteGroup: (id: string, keepProjects?: boolean) => Promise<void>;
+  // Deletes these of the projects inside with it.
+  deleteGroup: (id: string, going: readonly string[]) => Promise<void>;
   toggleGroupCollapsed: (id: string) => Promise<void>;
   moveProjectToGroup: (name: string, groupId: string | null) => Promise<void>;
   moveProjectsToGroup: (names: string[], groupId: string | null) => Promise<void>;
@@ -1082,6 +1086,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   startProject: async (name, profile, unchecked = false) => {
     const label = displayNameForProjectName(name, get().projects);
     const project = get().projects.find((p) => p.name === name);
+    if (heldBySetup(project, label)) return;
     if (!unchecked && project && !project.running && !project.isRemote) {
       const items = await missingBeforeStart(name, profile);
       if (items?.length) {
@@ -1215,6 +1220,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   toggleService: async (name, service) => {
     const project = get().projects.find((p) => p.name === name);
     const stopping = !!project && liveServices(project).some((s) => s.name === service);
+    if (!stopping && heldBySetup(project, displayNameForProjectName(name, get().projects))) return;
     try {
       if (!stopping) {
         const check = async () => (await CheckPortConflictsForServices(name, [service])) || [];
@@ -1619,7 +1625,9 @@ export const useAppStore = create<AppState>((set, get) => ({
     // event tap installs via an async listen(), so arming one just before its
     // start call could still drop a fast duplicate's event.
     const sourceAt = (i: number) => opts.targetsPerCopy?.[i] || name;
-    const folderIdAt = (i: number) => opts.folderIds?.[i] || undefined;
+    // Picked here when the dialog didn't, so that each copy's name is known.
+    const folderIds = Array.from({ length: count }, (_, i) => opts.folderIds?.[i] || randomId6());
+    const folderIdAt = (i: number) => folderIds[i];
     const aboutAt = (i: number) => (opts.abouts?.[i] ?? "").trim() || undefined;
     const labelAt = (i: number) => (opts.labels?.[i] ?? "").trim();
     const reinstallDeps = opts.reinstallDeps ?? false;
@@ -1648,8 +1656,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     const pending: PendingDuplicate[] = Array.from({ length: count }, (_, i) => ({
       id: ++pendingDuplicateNonce,
       parent: sourceAt(i),
-      label: pull ? `#${pull.number}` : labelAt(i),
+      ...pendingCopyNames(get().projects, sourceAt(i), {
+        label: labelAt(i),
+        id: pull ? `pr${pull.number}` : folderIdAt(i),
+      }),
       worktree,
+      starts: startsAfterSetup(tasksPerCopy[i] ?? [], get().projects.find((p) => p.name === sourceAt(i))?.actions ?? []),
     }));
     set((s) => ({ pendingDuplicates: [...s.pendingDuplicates, ...pending] }));
     const settlePending = (ids: Set<number>) =>
@@ -1707,6 +1719,8 @@ export const useAppStore = create<AppState>((set, get) => ({
             cancel: stopRestAction,
           });
         }
+        const { id } = pending[i];
+        set((s) => ({ pendingDuplicates: s.pendingDuplicates.map((p) => (p.id === id ? { ...p, making: true } : p)) }));
         const source = sourceAt(i);
         const slug = peerSlugOf(source);
         let newName: string | null;
@@ -1729,7 +1743,7 @@ export const useAppStore = create<AppState>((set, get) => ({
             newName = await makeCopy(i, source, false);
           }
         } catch (err) {
-          stoppedAfter = await copyIsThere(nameOnceMade(get().projects, source, folderIdAt(i)));
+          stoppedAfter = await copyIsThere(pending[i].name);
           if (created.length === 0) throw err;
           stoppedBy = err instanceof Error ? err.message : String(err);
           break;
@@ -1843,7 +1857,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     get().markVisited(name);
   },
 
-  removeProject: (name) => removeProject(set, get, name, () => RemoveProject(name)),
+  removeProject: (name, keepBranch) => removeProject(set, get, name, () => RemoveProject(name, keepBranch)),
 
   removeProjectCascade: (name) =>
     removeProject(set, get, name, () => RemoveProjectCascade(name), { copies: true }),
@@ -1976,20 +1990,19 @@ export const useAppStore = create<AppState>((set, get) => ({
     await get().applySidebarLayout(renameGroupInLayout(current, id, trimmed));
   },
 
-  // Deleting a folder deletes everything inside it: each member, plus the
-  // duplicates of any member original (a duplicate's copy is removed from disk,
-  // an original only loses its lpm entry). The now-empty folder is then dropped.
-  // keepProjects drops only the folder; its members take its place in the list.
-  deleteGroup: async (id, keepProjects = false) => {
+  // Deletes the folder and those of what's inside named in `going`: its members and
+  // the duplicates of any member original (a duplicate's copy is removed from disk,
+  // an original only loses its lpm entry). With some it stays for the others; with
+  // none its members take its place in the list.
+  deleteGroup: async (id, going) => {
     const { groups, projects, removingNames, removingGroups } = get();
     const group = groups.find((g) => g.id === id);
     if (!group || removingGroups.has(id)) return;
     const byName = projectsByName(projects);
-    const names = keepProjects
-      ? []
-      : expandRemovalSet(projects, byName, group.members)
-          .map((p) => p.name)
-          .filter((n) => !removingNames.has(n));
+    const inside = expandRemovalSet(projects, byName, group.members)
+      .map((p) => p.name)
+      .filter((n) => !removingNames.has(n));
+    const names = inside.filter((n) => going.includes(n));
     set((s) => ({ removingGroups: new Set([...s.removingGroups, id]) }));
     try {
       if (names.length > 0) {
@@ -1997,7 +2010,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         // A partial removal leaves survivors behind; keep the folder so its
         // contents stay visible rather than silently spilling un-deleted
         // projects to the top level.
-        if (removed.length < names.length) return;
+        if (removed.length < inside.length) return;
       }
       const current: SidebarLayout = { order: get().sidebarOrder, groups: get().groups };
       await get().applySidebarLayout(removeGroupFromLayout(current, id));

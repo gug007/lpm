@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.projects
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.duplicateProject
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.model.CopiesLeft
@@ -10,6 +11,10 @@ import cx.lpm.mobile.core.protocol.Inbound
 import java.util.UUID
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+
+/** The Mac takes a task of its own for each copy. */
+val ProjectsStore.canPromptEachCopy: Boolean
+    get() = client?.hostFeatures?.contains(LpmClient.COPY_PROMPTS_FEATURE) == true
 
 /**
  * Making a project's copies, and offering again the ones the Mac couldn't make (iOS

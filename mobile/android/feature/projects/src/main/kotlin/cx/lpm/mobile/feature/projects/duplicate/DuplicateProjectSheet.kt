@@ -74,6 +74,7 @@ private fun DuplicateProjectContent(
             run = run,
             again = again,
             canEditAbout = viewModel.canEditAbout,
+            canPromptEachCopy = viewModel.canPromptEachCopy,
             projects = projects,
             onCopyPorts = if (viewModel.canSetCopyPorts) viewModel::setCopyPorts else null,
             scripts = scripts[project.name],

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const bridge = vi.hoisted(() => ({
+  ClaudeSessionChoices: vi.fn(async (): Promise<unknown> => null),
   CopyClaudeSessionForFork: vi.fn(),
   StartTerminal: vi.fn(),
   StartTerminalForConfig: vi.fn(),
@@ -365,5 +366,27 @@ describe("useTabCreation", () => {
     expect(title).toBe("Git for Windows isn't installed");
     options!.action!.onClick();
     expect(BrowserOpenURL).toHaveBeenCalledWith("https://git-scm.com/downloads/win");
+  });
+});
+
+describe("resumeFromHistory", () => {
+  const resumed = async (resumeCmd: string) => {
+    bridge.StartTerminal.mockResolvedValueOnce("pty-9");
+    await act(() => tabs.resumeFromHistory({ label: "Claude", resumeCmd, closedAt: 1 }));
+    return scheduleCmdInject.mock.lastCall;
+  };
+
+  it("brings a Claude conversation back on the model and level set in it", async () => {
+    bridge.ClaudeSessionChoices.mockResolvedValueOnce({ model: "sonnet", effort: "low", ultracode: null });
+    expect(await resumed("claude --resume abc --effort high")).toEqual([
+      "pty-9",
+      "claude --model sonnet --effort low --resume abc",
+    ]);
+  });
+
+  it("asks nothing for another agent's", async () => {
+    bridge.ClaudeSessionChoices.mockClear();
+    expect(await resumed("codex resume abc")).toEqual(["pty-9", "codex resume abc"]);
+    expect(bridge.ClaudeSessionChoices).not.toHaveBeenCalled();
   });
 });

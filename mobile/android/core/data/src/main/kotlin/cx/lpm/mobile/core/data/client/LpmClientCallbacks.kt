@@ -83,6 +83,7 @@ import cx.lpm.mobile.core.protocol.ConversationDetailReply
 import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.ConversationPinsReply
+import cx.lpm.mobile.core.protocol.CopyWorkReply
 import cx.lpm.mobile.core.protocol.EnvSecretReply
 import cx.lpm.mobile.core.protocol.Inbound
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
@@ -357,6 +358,9 @@ abstract class LpmClientCallbacks {
 
     // The copies whose pull request has merged.
     var onMergedCopies: ((reply: MergedCopiesReply) -> Unit)? = null
+
+    // About a copy's setup, or merging it into its original.
+    var onCopyWork: ((reply: CopyWorkReply) -> Unit)? = null
 
     // The open pull request merged, and whether its branch went with it.
     var onGitMergePr: (

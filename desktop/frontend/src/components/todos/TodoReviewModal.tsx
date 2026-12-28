@@ -37,6 +37,8 @@ interface TodoReviewModalProps {
   projectName: string;
   projectRoot: string;
   title: string;
+  // Raises it over the dialog it's opened from.
+  zIndexClassName?: string;
   // Its edits stay held until the caller forgets them (useForgetClosedReview).
   onClose: () => void;
 }
@@ -44,7 +46,7 @@ interface TodoReviewModalProps {
 // Review changes for where a to-do ran, over the To-dos page, so the card is
 // still there to act on after. The diffs are editable, so closing with unsaved
 // edits asks first, as the commit's review does.
-export function TodoReviewModal({ projectName, projectRoot, title, onClose }: TodoReviewModalProps) {
+export function TodoReviewModal({ projectName, projectRoot, title, zIndexClassName, onClose }: TodoReviewModalProps) {
   const tabId = reviewTabId(projectRoot);
   const [dirtyCount, setDirtyCount] = useState(0);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -56,6 +58,7 @@ export function TodoReviewModal({ projectName, projectRoot, title, onClose }: To
       onClose={requestClose}
       closeOnEscape={!confirmDiscard}
       closeOnBackdrop={!confirmDiscard}
+      zIndexClassName={zIndexClassName}
       backdropClassName="bg-black/50 backdrop-blur-sm"
       contentClassName="flex h-[90vh] w-[min(1480px,calc(100vw-32px))] flex-col overflow-hidden rounded-2xl border border-[var(--border)] bg-[var(--bg-primary)] shadow-2xl"
     >
@@ -83,6 +86,7 @@ export function TodoReviewModal({ projectName, projectRoot, title, onClose }: To
         cancelLabel="Keep editing"
         confirmLabel="Discard & close"
         variant="destructive"
+        zIndexClassName="z-[80]"
         onCancel={() => setConfirmDiscard(false)}
         onConfirm={onClose}
       />

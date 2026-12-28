@@ -4,6 +4,7 @@ import { chapterAt } from "../../../gallery/galleryModel";
 import type { AnswerVideoLine } from "../../../conversation/answerVideo";
 import type { ReplyMedia } from "../../../conversation/types";
 import { keepVideoPlace, videoPlace } from "../../../conversation/videoPlace";
+import { useMakingVideosStore } from "../../../store/makingVideos";
 import { nextVideoSpeed, toggleVideoCaptions, useVideoPlayerStore } from "../../../store/videoPlayer";
 import { clock, useMediaPreview } from "../../mediaPreview";
 import type { Back } from "./useMediaViewer";
@@ -52,7 +53,8 @@ export function MediaVideoPlayer({
   };
   const goes = (el: HTMLVideoElement, on: boolean) => {
     setPlaying(on);
-    if (!on) keep(el, true);
+    if (on) useMakingVideosStore.getState().openFile(media.path);
+    else keep(el, true);
   };
   const toggle = () => {
     const el = video.current;

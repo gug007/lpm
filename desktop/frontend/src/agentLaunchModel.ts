@@ -52,6 +52,12 @@ export function pinLaunchCommand(cmd: string, pick: ModelPick | undefined): stri
   return added.length ? `${cmd.slice(0, found.end)} ${added.join(" ")}${rest}` : cmd;
 }
 
+/** `cmd` without the level it starts Claude at, leaving that to Claude. */
+export function unpinClaudeLevel(cmd: string): string {
+  const found = findAICLI(cmd);
+  return found?.cli === "claude" ? cmd.slice(0, found.end) + cmd.slice(found.end).replace(FLAGS.claude.effort.existing, "") : cmd;
+}
+
 /** The levels an agent can be started at, "" being its own default. An unpinned
  *  Claude model is taken for one that has Ultracode, as nearly every default does. */
 export function launchEfforts(cli: AICLI, model: string): AIEffortOption[] {

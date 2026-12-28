@@ -3,17 +3,23 @@ import { Maximize2 } from "lucide-react";
 interface AskInFullButtonProps {
   open: boolean;
   onToggle: () => void;
+  /** The pointer or the keyboard came to it, or left. */
+  onNear: (near: boolean) => void;
 }
 
 /** In the corner of a sidebar question: opens it in full beside its card, and
  *  closes it again. */
-export function AskInFullButton({ open, onToggle }: AskInFullButtonProps) {
+export function AskInFullButton({ open, onToggle, onNear }: AskInFullButtonProps) {
   return (
     <button
       type="button"
       aria-label="Open the question in full"
       aria-expanded={open}
       title={open ? "Close" : "Open in full"}
+      onPointerEnter={() => onNear(true)}
+      onPointerLeave={() => onNear(false)}
+      onFocus={() => onNear(true)}
+      onBlur={() => onNear(false)}
       // What had the keyboard gets it back once the question closes.
       onMouseDown={(e) => e.preventDefault()}
       // A double click's second one would close it again.

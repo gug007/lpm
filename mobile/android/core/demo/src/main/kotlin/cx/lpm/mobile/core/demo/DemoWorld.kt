@@ -66,6 +66,8 @@ internal class DemoWorld(val clock: Clock) {
         // An original's `copySetup` and `copyCleanup` (DemoCopyScripts).
         var copySetup: String = "",
         var copyCleanup: String = "",
+        // While a new copy's setup script runs, as the wire says it.
+        var setup: Dict? = null,
         var copySlot: Int? = null,
         // The project's own Claude account keys, as its YAML would hold them.
         var claudeAccount: String? = null,
@@ -334,6 +336,8 @@ internal class DemoWorld(val clock: Clock) {
     )
 
     val git = mutableMapOf<String, GitRepo>() // project -> repo
+    val copyMerged = mutableMapOf<String, Int>() // copy -> its commits its original took
+    val setupOutput = mutableMapOf<String, String>() // copy -> what its setup printed
     val gitAutoRuns = mutableMapOf<String, GitAutoRun>() // project -> last Auto Commit / PR run
     var gitAutoNextId = 1
     val ciRerunAt = mutableMapOf<String, Long>() // project -> when its failed CI ran again, millis

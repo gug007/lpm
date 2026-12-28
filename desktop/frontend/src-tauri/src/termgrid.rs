@@ -101,7 +101,9 @@ impl Row {
         self.is_faint(col + 1)
             && self.cells[col + 1] != ' '
             && self.lit.contains(&col)
-            && !col.checked_sub(1).is_some_and(|left| self.lit.contains(&left))
+            && !col
+                .checked_sub(1)
+                .is_some_and(|left| self.lit.contains(&left))
     }
 
     fn clear(&mut self) {

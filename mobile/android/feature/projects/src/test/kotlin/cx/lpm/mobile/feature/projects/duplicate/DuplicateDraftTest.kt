@@ -69,4 +69,20 @@ class DuplicateDraftTest {
         assertEquals(RunMode.entries, web.duplicateRunModes())
         assertEquals("deploy", DuplicateOptions().withRunMode(RunMode.Action, web).actionName)
     }
+
+    @Test
+    fun `the shared task starts the first of one each, and a single copy has one`() {
+        val shared = DuplicateOptions(prompt = "Shared").withCount(2)
+        val each = shared.withPromptEach(true)
+        assertEquals(listOf("Shared", ""), each.prompts)
+        val typed = each.withPrompt(0, "Mine").withPrompt(1, "Fix the login")
+        assertEquals(
+            "what was typed stays",
+            typed,
+            typed.withPromptEach(false).withPromptEach(true)
+        )
+        assertEquals("Shared", typed.withPromptEach(false).prompt)
+        assertEquals(false, typed.withCount(1).promptEach)
+        assertEquals(listOf("Mine", "Fix the login", ""), typed.withCount(3).prompts)
+    }
 }

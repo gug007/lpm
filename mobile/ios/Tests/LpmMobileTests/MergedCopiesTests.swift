@@ -56,16 +56,11 @@ final class MergedCopiesTests: XCTestCase {
             CopyRemoval.Going(project: $0, snapshot: GitSnapshot(["isRepo": false]), checking: false, cleanup: "make drop")
         }
         XCTAssertEqual(CopyRemoval.title(2), "Remove 2 duplicates?")
-        XCTAssertEqual(CopyRemoval.message(forMerged: going), """
-        This deletes 2 copies and their folders from disk. This can't be undone.
-
-        • fix and its branch lpm/fix
-        • a
-
-        Their cleanup script runs first: make drop
-        """)
-        XCTAssertEqual(CopyRemoval.message(forMerged: [going[1]]),
-                       CopyRemoval.message(for: copy, snapshot: GitSnapshot(["isRepo": false]), checking: false,
-                                           cleanup: "make drop"))
+        XCTAssertEqual(CopyRemoval.deletes(2), "This deletes 2 copies and their folders from disk. This can't be undone.")
+        XCTAssertNil(CopyRemoval.riskNote(going))
+        XCTAssertEqual(going.map(CopyRemoval.rowNote), [nil, nil])
+        XCTAssertEqual(CopyRemoval.cleanupNote(going.map(\.cleanup)), "Their cleanup script runs first: make drop")
+        XCTAssertEqual(CopyRemoval.deletes(tree),
+                       "This deletes “fix”: its worktree folder, everything inside it, and its branch lpm/fix. This can't be undone.")
     }
 }

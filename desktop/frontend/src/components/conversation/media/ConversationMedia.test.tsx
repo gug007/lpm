@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ReplyMedia } from "../../../conversation/types";
+import { parseMakingVideos } from "../../../makingVideos";
+import { useMakingVideosStore } from "../../../store/makingVideos";
 import { ConversationAnswer } from "../ConversationAnswer";
 import { ConversationScopeContext, type ConversationScope } from "../conversationScope";
 
@@ -33,6 +35,7 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  HTMLMediaElement.prototype.canPlayType = () => "maybe";
 });
 
 afterEach(() => {
@@ -94,5 +97,22 @@ describe("a reply's pictures and videos", () => {
     expect(label("Play how.mp4")).not.toBeNull();
     expect(container.textContent).toContain("1:08");
     expect(container.querySelector("video")).toBeNull();
+  });
+
+  it("takes the video as opened once it plays, in the reply or at full window", () => {
+    const ready = (id: string) => ({ id, project: "app", stage: "ready", path: `${id}/how.mp4` });
+    const opened = () => [...useMakingVideosStore.getState().opened];
+    const plays = (el: Element | null) => act(() => void el!.dispatchEvent(new Event("play", { bubbles: true })));
+    useMakingVideosStore.setState({ videos: parseMakingVideos([ready("/v/how"), ready("/v/other")]), opened: new Set() });
+    show([{ path: "/v/how/how.mp4", kind: "video", made: true, duration: 68 }]);
+    act(() => label("Play how.mp4")!.click());
+    expect(opened()).toEqual([]);
+    plays(container.querySelector("video"));
+    expect(opened()).toEqual(["/v/how"]);
+
+    act(() => useMakingVideosStore.setState({ opened: new Set() }));
+    act(() => label("Full window")!.click());
+    plays(document.querySelector("video[controls]"));
+    expect(opened()).toEqual(["/v/how"]);
   });
 });

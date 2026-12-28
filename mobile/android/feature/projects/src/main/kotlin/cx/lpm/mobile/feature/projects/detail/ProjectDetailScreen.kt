@@ -32,7 +32,6 @@ import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
-import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ListSectionSpacing
 import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
@@ -48,7 +47,6 @@ import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.ui.RepoConfigErrorSection
 import cx.lpm.mobile.core.ui.UndoBar
 import cx.lpm.mobile.feature.projects.R as ProjectsR
-import cx.lpm.mobile.feature.projects.list.QueuedActionLine
 import cx.lpm.mobile.feature.projects.sync.UnfinishedSyncSection
 import cx.lpm.mobile.feature.projects.ui.TipCard
 
@@ -114,6 +112,8 @@ fun ProjectDetailScreen(
     actions: ProjectDetailActions = ProjectDetailActions(),
     menu: @Composable RowScope.() -> Unit = {},
     connectionStatusBar: @Composable () -> Unit = {},
+    copySetup: @Composable () -> Unit = {},
+    mergeRow: @Composable () -> Unit = {},
     todos: @Composable () -> Unit = {},
     todosUndo: @Composable () -> Unit = {},
     aboveServices: @Composable () -> Unit = {},
@@ -172,6 +172,7 @@ fun ProjectDetailScreen(
                             .padding(top = ListDefaults.ContentTopPadding, bottom = room)
                     ) {
                         state.project?.unfinishedSync?.let { UnfinishedSyncSection(it) }
+                        copySetup()
                         state.project?.repoConfigError?.let { problem ->
                             RepoConfigErrorSection(
                                 problem,
@@ -186,7 +187,7 @@ fun ProjectDetailScreen(
                         }
                         QueuedSection(state, actions)
                         TabsSection(state, actions, tabClaudeAccountMenu, tabShares)
-                        ProjectGitSection(state, actions)
+                        ProjectGitSection(state, actions, mergeRow)
                         aboveServices()
                         ServicesSection(state, actions)
                         if (state.showsTodos) todos()
@@ -223,25 +224,6 @@ fun ProjectDetailScreen(
                     },
                     onUndo = actions.undoClose
                 )
-            }
-        }
-    }
-}
-
-/** Starts, stops and runs waiting for the Mac, one row each. */
-@Composable
-private fun QueuedSection(state: ProjectDetailUiState, actions: ProjectDetailActions) {
-    if (state.queued.isEmpty()) return
-    ListSection(spacing = ListSectionSpacing.Compact) {
-        state.queued.forEach { action ->
-            key(action.id) {
-                ListRow {
-                    QueuedActionLine(
-                        action = action,
-                        onCancel = { actions.cancelQueued(action.id) },
-                        onRetry = { actions.retryQueued(action.id) }
-                    )
-                }
             }
         }
     }

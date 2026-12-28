@@ -72,6 +72,7 @@ function info(p: Project): ProjectInfo {
     worktreeBranch: p.worktreeBranch,
     isRemote: p.remote,
     ...copyPortsInfo(p),
+    setup: p.setup,
   };
 }
 
@@ -111,6 +112,16 @@ function remove(names: string[]): null {
   }
   changed();
   return null;
+}
+
+// A worktree's branch, left in its original with the commits on it.
+function leaveBranch(name: string) {
+  const copy = projects.get(name);
+  const original = project(copy?.parentName ?? "");
+  if (!copy?.worktree || !original) return;
+  const { branch, ahead } = copy.git;
+  const onlyHere = ahead > 0 ? { count: ahead, newest: "" } : undefined;
+  original.git.branches.push({ name: branch, ageMs: 0, onlyHere });
 }
 
 export const projectCommands: CommandMap = {
@@ -160,7 +171,10 @@ export const projectCommands: CommandMap = {
       port: h.port,
       identityFile: "~/.ssh/id_ed25519",
     })),
-  remove_project: ({ name }) => remove([String(name)]),
+  remove_project: ({ name, keepBranch }) => {
+    if (keepBranch) leaveBranch(String(name));
+    return remove([String(name)]);
+  },
   remove_projects: ({ names }) => remove(names as string[]),
   remove_project_cascade: ({ name }) =>
     remove([...projects.values()].filter((p) => p.name === name || p.parentName === name).map((p) => p.name)),

@@ -80,6 +80,9 @@ export function AgentModels(projectName) {
 export function ClaudeSessionState(projectName, sessionId) {
   return invoke("claude_session_state", { projectName, sessionId });
 }
+export function ClaudeSessionChoices(projectName, sessionId) {
+  return invoke("claude_session_choices", { projectName, sessionId });
+}
 export function ClaudeConversationUnsaved(projectName, sessionId) {
   return invoke("claude_conversation_unsaved", { projectName, sessionId });
 }
@@ -156,6 +159,12 @@ export function SetCopyScripts(name, setup, cleanup) {
 }
 export function AllowCopyScripts(name, setup, cleanup) {
   return invoke("allow_copy_scripts", { name, setup, cleanup });
+}
+export function CopySetupOutput(name) {
+  return invoke("copy_setup_output", { name });
+}
+export function StopCopySetup(name) {
+  return invoke("stop_copy_setup", { name });
 }
 export function PaletteChatSearch(projects, query) {
   return invoke("palette_chat_search", { projects, query });
@@ -798,8 +807,8 @@ export function GitScanSecrets(cwd, files, parts) {
 export function GitCommitCount(cwd, from, to) {
   return invoke("git_commit_count", { cwd, from, to });
 }
-export function CopyOnlyHere(cwd) {
-  return invoke("copy_only_here", { cwd });
+export function CopyOnlyHere(cwd, ignored) {
+  return invoke("copy_only_here", { cwd, ignored });
 }
 export function GitDefaultBranch(cwd) {
   return invoke("git_default_branch", { cwd });
@@ -878,6 +887,12 @@ export function GitCommitFiles(cwd, hash) {
 }
 export function GitCommitFilePatch(cwd, hash, path, oldPath) {
   return invoke("git_commit_file_patch", { cwd, hash, path, oldPath: oldPath ?? null });
+}
+export function CopyMergePreview(name) {
+  return invoke("copy_merge_preview", { name });
+}
+export function CopyMergeIntoOriginal(name) {
+  return invoke("copy_merge_into_original", { name });
 }
 export function GitMerge(cwd, branch) {
   return invoke("git_merge", { cwd, branch });
@@ -1698,8 +1713,8 @@ export function DiskOutlook() {
 export function MachineDiskSpace() {
   return invoke("machine_disk_space");
 }
-export function RemoveProject(name) {
-  return invoke("remove_project", { name });
+export function RemoveProject(name, keepBranch = false) {
+  return invoke("remove_project", { name, keepBranch });
 }
 export function RemoveProjectCascade(name) {
   return invoke("remove_project_cascade", { name });

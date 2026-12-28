@@ -123,7 +123,7 @@ fn newest_state(window: &str, _want: usize) -> Vec<ClaudeSessionState> {
 
 /// One assistant record's model, and its level when that is the level the
 /// session stands at — empty otherwise.
-fn session_record(line: &str) -> Option<ClaudeSessionState> {
+pub(crate) fn session_record(line: &str) -> Option<ClaudeSessionState> {
     let record: Value = serde_json::from_str(line).ok()?;
     if record.get("type").and_then(Value::as_str) != Some("assistant") {
         return None;

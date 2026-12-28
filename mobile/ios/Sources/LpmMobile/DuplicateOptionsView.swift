@@ -15,7 +15,8 @@ struct DuplicateProgress {
 /// The duplicate options, mirroring the desktop "Duplicate project" modal: how
 /// many copies (1–50), a per-copy display label, an optional sidebar folder to
 /// group them under, the three git toggles, and an optional task to run in each
-/// copy (an action or a command, plus a text prompt for AI agents). Per-copy run
+/// copy (an action or a command, plus a text prompt for AI agents, the same for all
+/// or one for each). Per-copy run
 /// overrides and image attachments are the one desktop feature left out. Giving
 /// each copy its own ports isn't kept here: it's the original's, saved when
 /// flipped (CopyPortsRow), and so are the scripts copies run (CopyScriptsSection).
@@ -32,6 +33,9 @@ struct DuplicateOptions {
     var actionName: String = ""
     var command: String = ""
     var prompt: String = ""
+    // "One each": index-aligned with labels, every copy's own task in place of `prompt`.
+    var promptEach: Bool = false
+    var prompts: [String] = [""]
 }
 
 /// The mobile equivalent of the desktop "Duplicate project" modal. Presented as a
@@ -69,6 +73,7 @@ struct DuplicateOptionsView: View {
             seed.count = max(1, min(50, run.copies))
             seed.labels = Array(repeating: "", count: seed.count)
             seed.abouts = Array(repeating: "", count: seed.count)
+            seed.prompts = Array(repeating: "", count: seed.count)
             seed.match(run, in: project)
         }
         _options = State(initialValue: again ?? seed)
@@ -85,9 +90,6 @@ struct DuplicateOptionsView: View {
     private var confirmLabel: String {
         // Not only on the copies, and short enough to leave the title whole.
         if runsHere { return "Run" }
-        if options.runMode != .none {
-            return single ? "Run on the copy" : "Run on \(options.count) copies"
-        }
         return single ? "Create 1 copy" : "Create \(options.count) copies"
     }
 
@@ -201,6 +203,12 @@ struct DuplicateOptionsView: View {
         return "\(action?.label ?? "This command") can't take a prompt, so \(standIn) starts on \(single ? "the copy" : "each copy") instead. Requires the lpm app open on your Mac."
     }
 
+    private var startsNote: String {
+        let place = single ? "in the new copy" : "in each new copy"
+        guard let agent = options.agentName(in: project) else { return "Runs \(place)'s terminal once it's ready." }
+        return "\(agent) starts \(place) once it's ready."
+    }
+
     private var runSection: some View {
         Section {
             Picker("Run", selection: $options.runMode) {
@@ -220,14 +228,13 @@ struct DuplicateOptionsView: View {
                     .font(.system(.body, design: .monospaced))
             }
             if options.agentTakesPrompt(in: project), !runsHere {
-                TextField("Prompt for an AI agent (optional)", text: $options.prompt, axis: .vertical)
-                    .lineLimit(1...4)
+                CopyTaskFields(options: $options, offersEach: !single && model.canPromptEachCopy)
             }
         } header: {
             Text("Run on each copy")
         } footer: {
             if options.runMode != .none {
-                Text(standInNote ?? "Runs in each new copy's terminal once it's ready. Requires the lpm app open on your Mac.")
+                Text(standInNote ?? "\(startsNote) Requires the lpm app open on your Mac.")
             }
         }
     }
@@ -255,6 +262,8 @@ struct DuplicateOptionsView: View {
         }
         options.labels = sized(options.labels)
         options.abouts = sized(options.abouts)
+        options.prompts = sized(options.prompts)
+        if n == 1 { options.setPromptEach(false) }
     }
 
     private func seedActionIfNeeded() {

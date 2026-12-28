@@ -25,7 +25,7 @@ struct ConversationProposalAnswers: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityAddTraits(.isHeader)
                 ForEach(dialog.options) { option in
-                    AgentAskOption(option: option.plain, meaning: option.description,
+                    AgentAskOption(option: option.plain, meaning: option.meaning(writesHere: store.inputAvailable),
                                    hint: option.input ? "Writes the answer in the message box"
                                        : "Sends this answer to the agent",
                                    sending: picked?.key == option.key && busy,

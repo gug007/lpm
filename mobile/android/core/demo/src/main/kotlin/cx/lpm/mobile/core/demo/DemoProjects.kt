@@ -289,6 +289,8 @@ private fun DemoServer.forgetProject(name: String) {
     world.sidebarOrder.removeAll { it == name }
     world.ciCreated.remove(name)
     world.ciMerged.remove(name)
+    world.copyMerged.remove(name)
+    world.setupOutput.remove(name)
     for (folder in world.folders) folder.members = folder.members.filter { it != name }
 }
 
@@ -388,6 +390,7 @@ internal fun DemoServer.createDuplicate(
     if (excludeUncommitted) world.git[copyName]?.files = emptyList()
     if (pullLatest) world.git[copyName]?.behind = 0
     if (groupName != null) moveProjectToFolder(copyName, groupName)
+    demoSetUp(copyName)
     if (runCmd.isEmpty()) return
     ensureShellTerminal(copyName)
     demoWriteToShell(project = copyName, text = runCmd + "\r\n")

@@ -77,6 +77,7 @@ internal fun DemoWorld.projectDict(p: DemoWorld.Project): Dict {
     if (p.lastProfile.isNotEmpty()) d["lastProfile"] = p.lastProfile
     if (p.about.isNotEmpty()) d["about"] = p.about
     p.sshHost?.let { d["sshHost"] = it }
+    p.setup?.let { d["setup"] = it }
     p.unfinishedSync?.let { d["unfinishedSync"] = it }
     p.workStatus?.let { d["workStatus"] = it }
     p.autoPull?.let { d["autoPull"] = it }

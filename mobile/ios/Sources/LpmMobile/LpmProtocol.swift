@@ -407,12 +407,21 @@ enum Wire {
         }
         if options.runMode != .none {
             let p = trim(options.prompt)
-            if !p.isEmpty { obj["prompt"] = p }
+            if options.promptEach {
+                obj["prompts"] = options.prompts.prefix(options.count).map(trim)
+            } else if !p.isEmpty {
+                obj["prompt"] = p
+            }
         }
         return json(obj)
     }
     static func duplicateDefaults() -> String { json(["t": "duplicateDefaults"]) }
-    static func remove(name: String) -> String { json(["t": "remove", "name": name]) }
+    /// `keepsBranch` only for a worktree whose `onlyHere` names its branch.
+    static func remove(name: String, keepsBranch: Bool) -> String {
+        keepsBranch ? json(["t": "remove", "name": name, "keepBranch": true]) : json(["t": "remove", "name": name])
+    }
+    /// `copySetupOutput`, `stopCopySetup`, `copyMerge` and `copyMergeInto`.
+    static func copyWork(_ verb: String, project: String) -> String { json(["t": verb, "project": project]) }
     /// Several copies in one go, to a Mac that names the merged ones.
     static func remove(names: [String]) -> String { json(["t": "remove", "names": names]) }
     static func mergedCopies(fresh: String?) -> String {
@@ -1376,6 +1385,7 @@ enum Wire {
         case prReview(PrReply)
         case gitIssues(RepoIssuesReply)
         case mergedCopies([MergedCopy])
+        case copyWork(CopyWorkReply)
         case gitIssue(RepoIssueReply)
         case startFromIssue(IssueStartReply)
         case talkPlan(TalkPlanReply)
@@ -2012,6 +2022,21 @@ enum Wire {
             case "prReviewRequests", "prReview", "prFiles", "prSubmitReview", "prReviewers", "prSetReviewers",
                  "prUpdateBranch":
                 return .prReview(PrReply(obj))
+            case "copySetupOutput":
+                return .copyWork(.output(project: obj["project"] as? String ?? "", text: obj["output"] as? String))
+            case "copySetupMore":
+                return .copyWork(.more(project: obj["project"] as? String ?? ""))
+            case "stopCopySetup":
+                let ok = obj["ok"] as? Bool ?? false
+                return .copyWork(.stopped(project: obj["project"] as? String ?? "",
+                                          error: ok ? nil : (obj["error"] as? String ?? "Couldn't stop the setup.")))
+            case "copyMerge":
+                return .copyWork(.merge(project: obj["project"] as? String ?? "", CopyMerge(obj["merge"])))
+            case "copyMergeInto":
+                let ok = obj["ok"] as? Bool ?? false
+                return .copyWork(.merged(project: obj["project"] as? String ?? "",
+                                         error: ok ? nil : (obj["error"] as? String ?? "Couldn't merge it."),
+                                         conflicts: obj["conflicts"] as? Bool ?? false))
             case "mergedCopies":
                 return .mergedCopies((obj["copies"] as? [[String: Any]] ?? []).compactMap(MergedCopy.init))
             case "gitIssues": return .gitIssues(RepoIssuesReply(obj))
@@ -2782,6 +2807,8 @@ struct Project: Identifiable {
     let sshHost: String?
     /// Only part of a project yet: a synced copy whose first sync isn't through.
     let unfinishedSync: UnfinishedSync?
+    /// On a copy that is still being set up on the Mac; nil once it's through.
+    let setup: CopySetup?
     // The project this is a duplicate of; empty for originals. Drives whether the
     // phone offers "Remove" (only duplicates, whose folders are deleted on remove).
     let parentName: String
@@ -2843,6 +2870,7 @@ struct Project: Identifiable {
         isRemote = o["isRemote"] as? Bool ?? false
         sshHost = o["sshHost"] as? String
         unfinishedSync = UnfinishedSync(o["unfinishedSync"] as? [String: Any])
+        setup = CopySetup(o["setup"] as? [String: Any])
         parentName = o["parentName"] as? String ?? ""
         worktree = o["worktree"] as? Bool ?? false
         worktreeBranch = o["worktreeBranch"] as? String
@@ -3424,6 +3452,18 @@ struct OnlyHere {
     let stashes: Int
     /// The commit checked out; nil from a Mac that doesn't count stashes either.
     let head: String?
+    /// The branch lpm made for a worktree, which can stay when it's removed; nil where
+    /// there is none, or from a Mac that always deletes it.
+    let branch: String?
+    /// What the copy that has it is called, when a worktree was made from another copy.
+    let branchIn: String?
+    /// Those of the commits that go even when that branch stays.
+    let offBranch: Int
+    /// The files Git ignores, such as a .env, that its original doesn't have the same.
+    let ignored: [String]
+
+    /// The commits that stay where they are as long as the worktree's branch does.
+    var branchCommits: Int { branch == nil ? 0 : commits - offBranch }
 
     /// The ones a merged pull request can answer for.
     var headCommits: Int { commits - offHead }
@@ -3434,6 +3474,10 @@ struct OnlyHere {
         offHead = o["offHead"] as? Int ?? 0
         stashes = o["stashes"] as? Int ?? 0
         head = (o["head"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        branch = (o["branch"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+        branchIn = o["branchIn"] as? String
+        offBranch = o["offBranch"] as? Int ?? 0
+        ignored = o["ignored"] as? [String] ?? []
     }
 }
 

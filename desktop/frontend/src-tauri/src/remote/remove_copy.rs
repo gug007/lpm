@@ -2,6 +2,7 @@
 //! minutes, so this runs off the read loop, and what went wrong in it comes back
 //! as a `warning`. Phones aren't sent a copy that is going, so it leaves their
 //! lists at once, and one that couldn't be deleted comes back with the error.
+//! `keepBranch` leaves the branch of a worktree deleted alone in its original.
 use crate::config::project_display_name;
 use crate::projects_crud::{remove_project_noted, remove_several};
 use crate::rt::AppHandle;
@@ -16,6 +17,7 @@ static GOING: Mutex<Vec<String>> = Mutex::new(Vec::new());
 pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, device: &str, v: &Value) {
     let (app, out, device) = (app.clone(), out.clone(), device.to_string());
     let name = v["name"].as_str().unwrap_or_default().to_string();
+    let keeps_branch = v["keepBranch"] == true;
     let several: Option<Vec<String>> = v
         .get("names")
         .and_then(|names| serde_json::from_value(names.clone()).ok());
@@ -32,7 +34,7 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, device: &str, v:
         closes();
         let reply = match several {
             Some(names) => several_reply(remove_several(&app, names)),
-            None => one_reply(remove_project_noted(app.clone(), name)),
+            None => one_reply(remove_project_noted(app.clone(), name, keeps_branch)),
         };
         closes();
         going(|all| all.retain(|n| !names.contains(n)));

@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const bridge = vi.hoisted(() => ({
+  ClaudeSessionChoices: vi.fn(async (): Promise<unknown> => null),
   CopyClaudeSessionForFork: vi.fn(async () => {}),
   MoveClaudeTabToAccount: vi.fn(async () => ({ moved: true, carriesOn: false })),
   StartTerminal: vi.fn(async () => "pty-2"),
@@ -109,6 +110,20 @@ describe("useClaudeAccountSwitch", () => {
       undefined,
     );
     expect(whenClaudeBack).toHaveBeenCalledWith("web", "pty-2", "working");
+  });
+
+  it("continues on the model, level and Ultracode set in it, not those it was opened with", async () => {
+    bridge.ClaudeSessionChoices.mockResolvedValueOnce({ model: "sonnet", effort: "low", ultracode: true });
+    treeRef.current = makePaneLeaf("p1", [
+      makeTerminal("pty-1", "Claude", { startCmd: "claude --effort high", resumeCmd: "claude --resume abc --effort high" }),
+    ]);
+    await switchAccount("pty-1", "work");
+    expect(bridge.ClaudeSessionChoices).toHaveBeenCalledWith("web", "abc");
+    expect(scheduleCmdInject).toHaveBeenCalledWith(
+      "pty-2",
+      `claude --model sonnet --effort low --settings '{"ultracode":true}' --resume abc`,
+      undefined,
+    );
   });
 
   it("no longer continues at the old account's reset once it has moved", async () => {

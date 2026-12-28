@@ -15,6 +15,7 @@ struct CopiesRequest: Identifiable {
         rest.count = count
         rest.labels = options.labels.suffix(count)
         rest.abouts = options.abouts.suffix(count)
+        rest.prompts = options.prompts.suffix(count)
         return CopiesRequest(project: project, options: rest, runsHere: runsHere)
     }
 }

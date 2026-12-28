@@ -42,6 +42,7 @@ fun GitReviewRoute(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
     slots: GitSlots = GitSlots(),
+    inSheet: Boolean = false,
     viewModel: GitReviewViewModel = hiltViewModel<GitReviewViewModel, GitReviewViewModel.Factory>(
         creationCallback = { it.create(key) }
     )
@@ -87,6 +88,7 @@ fun GitReviewRoute(
         refreshing = refreshing,
         modifier = modifier,
         pictures = viewModel.pictures,
+        inSheet = inSheet,
         actions = ReviewActions(
             back = onBack,
             refresh = {

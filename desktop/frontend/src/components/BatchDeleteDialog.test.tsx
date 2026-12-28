@@ -29,7 +29,7 @@ const CLEAN: UnsavedWork = {
   untracked: 0,
   unpushed: 0,
   base: null,
-  onlyHere: { commits: 2, offHead: 0, stashes: 0, head: "abc" },
+  onlyHere: { commits: 2, offHead: 0, stashes: 0, head: "abc", ignored: [] },
 };
 const copies = ["a", "b", "c"].map((name) => ({ name, label: name, root: `/${name}`, parentName: "shop" }) as ProjectInfo);
 
@@ -40,7 +40,9 @@ const onConfirm = vi.fn();
 
 const button = (label: string) =>
   [...document.querySelectorAll("button")].find((b) => b.textContent === label) as HTMLButtonElement;
-const phrase = () => document.querySelector<HTMLInputElement>("input");
+const phrase = () => document.querySelector<HTMLInputElement>("input:not([type=checkbox])");
+const tick = (label: string) =>
+  act(() => document.querySelector<HTMLInputElement>(`input[aria-label="Delete ${label}"]`)!.click());
 const rows = () => [...document.querySelectorAll("li")].map((li) => li.textContent);
 const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 0))));
 const type = (text: string) => {
@@ -106,6 +108,7 @@ describe("copies offered because they've merged", () => {
     ["has an untracked file", () => (disk.work["/b"] = { ...CLEAN, untracked: 1 })],
     ["has commits on another branch", () => (disk.work["/b"] = { ...CLEAN, onlyHere: { ...CLEAN.onlyHere!, offHead: 1 } })],
     ["couldn't be checked", () => (disk.work["/b"] = "offline")],
+    ["is on a computer that doesn't compare ignored files", () => (disk.work["/b"] = { ...CLEAN, onlyHere: { ...CLEAN.onlyHere!, ignored: undefined } })],
     ["isn't merged any more", () => (disk.merged = false)],
   ])("still ask for the phrase when one %s", async (_, change) => {
     change();
@@ -158,11 +161,69 @@ describe("any other copies", () => {
     expect(document.body.textContent).toContain("1 of 3 has unsaved work");
   });
 
-  it("ask for the phrase, however clean they are", async () => {
+  it("go without a phrase when nothing in them is only there", async () => {
+    disk.merged = null;
+    const nothing = { ...CLEAN, onlyHere: { ...CLEAN.onlyHere!, commits: 0 } };
+    disk.work = { "/a": nothing, "/b": nothing, "/c": CLEAN };
+    await show(false, copies.slice(0, 2));
+    await settle();
+    expect(phrase()).toBeNull();
+    expect(document.body.textContent).toContain("Nothing is lost");
+    expect(document.activeElement).toBe(button("Cancel"));
+    act(() => button("Delete 2").click());
+    await settle();
+    expect(onConfirm).toHaveBeenCalledWith(["a", "b"]);
+  });
+
+  it("ask for the phrase when an ignored file is only in one", async () => {
+    disk.work["/b"] = { ...CLEAN, onlyHere: { ...CLEAN.onlyHere!, ignored: [".env.local"] } };
     await show(false);
     await settle();
     expect(phrase()).not.toBeNull();
-    expect(document.body.textContent).not.toContain("unsaved work");
+    expect(rows()[0]).toBe("b1 ignored file differs");
+  });
+
+  it("ask for the phrase when an original goes too", async () => {
+    await show(false, [{ name: "blog", label: "blog", root: "/blog" } as ProjectInfo, ...copies]);
+    await settle();
+    expect(phrase()!.placeholder).toBe("delete 4");
+  });
+
+  it("can be left out one by one", async () => {
+    disk.work["/c"] = { ...CLEAN, changed: 3 };
+    await show(false);
+    await settle();
+    expect(phrase()!.placeholder).toBe("delete 3");
+    tick("c");
+    expect(rows()[0]).toBe("cstays · 3 uncommitted files");
+    expect(document.querySelector("h3")!.textContent).toBe("Delete 2 projects?");
+    expect(document.body.textContent).not.toContain("has unsaved work");
+    expect(phrase()).toBeNull();
+    act(() => button("Delete 2").click());
+    await settle();
+    expect(onConfirm).toHaveBeenCalledWith(["a", "b"]);
+  });
+
+  it("can't be deleted with none of them ticked", async () => {
+    await show(false);
+    await settle();
+    for (const name of ["a", "b", "c"]) tick(name);
+    expect(phrase()).toBeNull();
+    expect(button("Delete").disabled).toBe(true);
+  });
+
+  it("say which one an agent works in", async () => {
+    app.projects = [
+      copies[0],
+      { ...copies[1], statusEntries: [{ key: "claude_code_1", value: "Running", paneID: "t1" }] },
+      copies[2],
+    ];
+    await show(false);
+    await settle();
+    expect(rows()[1]).toBe("bagent workingmerged");
+    expect(phrase()).not.toBeNull();
+    tick("b");
+    expect(phrase()).toBeNull();
   });
 
   it("says Remove all the way when every folder stays", async () => {

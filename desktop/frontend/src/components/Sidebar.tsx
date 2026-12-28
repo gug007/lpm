@@ -18,6 +18,7 @@ import { ProjectStatusLight } from "./ProjectStatusLight";
 import { projectNoteLine } from "./projectNoteLine";
 import { RowMenuButton } from "./RowMenuButton";
 import { DEFAULT_SHOW_PINNED_AGENT_TABS, getSettings, saveSettings, useSettingsStore } from "../store/settings";
+import { stillUnlisted } from "../store/pendingCopies";
 import { foldAgentRows } from "../sidebarPinnedAgents";
 import { useAppStore } from "../store/app";
 import { useTabShares } from "../store/tabShares";
@@ -45,7 +46,7 @@ import { ChevronRightIcon } from "./icons";
 import { SidebarDeckRun } from "./SidebarDeckRun";
 import { SidebarDeckPullRow } from "./SidebarDeckPullRow";
 import { SidebarCloneRows } from "./SidebarCloneRows";
-import { SidebarDuplicateSkeletonRow } from "./SidebarDuplicateSkeletonRow";
+import { SidebarPendingCopyRow } from "./SidebarPendingCopyRow";
 import {
   COPY_NAME_CLASS,
   ON_ROW_HOVER_CLASS,
@@ -130,7 +131,7 @@ import { useIgnoredSyncStore } from "./ignored/ignoredSyncStore";
 import { syncPairsFor } from "./ignored/syncPairs";
 import { buildPeerSections, followForRow, type MirrorRow, type PeerSection } from "./peerSections";
 import { RemoveSyncedCopyDialog } from "./RemoveSyncedCopyDialog";
-import { DeleteCopyBody } from "./DeleteCopyBody";
+import { DeleteCopyDialog } from "./DeleteCopyDialog";
 import { RemoveWithCopiesBody } from "./RemoveWithCopiesBody";
 import { TrashProjectBody } from "./TrashProjectBody";
 import { syncSupported } from "../syncApi";
@@ -262,7 +263,7 @@ interface SidebarProps {
   onReorderDuplicate: (name: string, overName: string) => void;
   onCreateGroup: (name: string, opts?: { initialMembers?: string[] }) => void;
   onRenameGroup: (id: string, name: string) => void;
-  onDeleteGroup: (id: string, keepProjects?: boolean) => void;
+  onDeleteGroup: (id: string, projects: readonly string[]) => void;
   onToggleGroupCollapsed: (id: string) => void;
   onMoveProjectToGroup: (name: string, groupId: string | null) => void;
   onMoveProjectsToGroup: (names: string[], groupId: string | null) => void;
@@ -301,7 +302,7 @@ type TreeItem =
       kind: "deck";
       parent: ProjectInfo;
       children: ProjectInfo[];
-      // Copies still being made, dealt after the children as skeleton rows.
+      // Copies still being made, dealt after the children.
       pending: PendingDuplicate[];
       collapsed: boolean;
       folderId?: string;
@@ -561,16 +562,15 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       }
     }
     const groupsById = new Map(shownGroups.map((g) => [g.id, g]));
-    // A copy on its way joins its parent's deck as a skeleton. Select mode lists
+    // A copy on its way joins its parent's deck. Select mode lists
     // what can be ticked, and a copy that isn't there yet can't be.
     const pendingByParent = new Map<string, PendingDuplicate[]>();
-    if (!selectMode) {
-      for (const p of pendingDuplicates) {
-        if (!byName.has(p.parent)) continue;
-        const arr = pendingByParent.get(p.parent);
-        if (arr) arr.push(p);
-        else pendingByParent.set(p.parent, [p]);
-      }
+    const onTheirWay = selectMode ? [] : stillUnlisted(pendingDuplicates, projects);
+    for (const p of onTheirWay) {
+      if (!byName.has(p.parent)) continue;
+      const arr = pendingByParent.get(p.parent);
+      if (arr) arr.push(p);
+      else pendingByParent.set(p.parent, [p]);
     }
 
     const out: TreeItem[] = [];
@@ -585,7 +585,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       if (children.length === 0 && pending.length === 0) return;
       // Select mode deals every deck out: the fold's control is the status dot,
       // and that slot belongs to the checkbox while a selection is being made.
-      // A deck holding nothing but skeletons has no fold control, so it can't
+      // A deck holding nothing but copies on their way has no fold control, so it can't
       // be left shut by a stale collapse.
       const collapsed = !selectMode && children.length > 0 && collapsedDecks.has(p.name);
       out.push({ kind: "deck", parent: p, children, pending, collapsed, folderId });
@@ -634,7 +634,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         // also renders (section.strays) stay put.
         const peer = peerSectionRows(
           section.projects,
-          selectMode ? [] : pendingDuplicates,
+          onTheirWay,
           selectMode ? NO_DECKS : collapsedDecks,
           hostFolders[slug],
         );
@@ -927,27 +927,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       : [];
   const dupCount = pendingRemoveDuplicates.length;
   const dupPlural = dupCount === 1 ? "" : "s";
-  const removeMode: "duplicate" | "cascade" | "plain" = pendingRemove?.parentName
-    ? "duplicate"
-    : dupCount > 0
-    ? "cascade"
-    : "plain";
   const removeDialog =
-    removeMode === "duplicate"
-      ? {
-          title: pendingRemove?.worktree ? "Delete worktree" : "Delete duplicate",
-          confirmLabel: "Delete",
-          confirmText: undefined as string | undefined,
-          onConfirm: onRemoveProject,
-          body: pendingRemove && (
-            <DeleteCopyBody project={pendingRemove} label={pendingRemoveLabel} />
-          ),
-        }
-      : removeMode === "cascade"
+    dupCount > 0
       ? {
           title: `Delete project and ${dupCount} duplicate${dupPlural}`,
           confirmLabel: "Delete",
-          confirmText: pendingRemoveLabel,
           onConfirm: onRemoveProjectCascade,
           body: pendingRemove && (
             <RemoveWithCopiesBody project={pendingRemove} copies={pendingRemoveDuplicates} />
@@ -956,7 +940,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       : {
           title: "Remove project",
           confirmLabel: "Remove",
-          confirmText: pendingRemoveLabel,
           onConfirm: onRemoveProject,
           body: (
             <>
@@ -1474,18 +1457,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         </SortableItem>
       );
     });
-    // The skeletons take the slots the copies will: after the children, in
+    // The copies on their way take the slots they're going to have: after the children, in
     // creation order, with the same elbow off a folder's trunk.
     const parentLabel = projectDisplayName(parent, undefined);
-    const skeletons = pending.map((copy, i) => {
-      const row = (
-        <SidebarDuplicateSkeletonRow
-          parentLabel={parentLabel}
-          label={copy.label}
-          worktree={copy.worktree}
-          indented={indented}
-        />
-      );
+    const onTheirWay = pending.map((copy, i) => {
+      const row = <SidebarPendingCopyRow copy={copy} parentLabel={parentLabel} indented={indented} />;
       const body = connector ? (
         <div className="relative">
           {connector(endsBlock && children.length + i === lastIndex)}
@@ -1517,7 +1493,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     return (
       <SidebarDeckRun key={`deck-${parent.name}`} runId={runId} collapsed={collapsed}>
         {rows}
-        {skeletons}
+        {onTheirWay}
         {pullRow}
       </SidebarDeckRun>
     );
@@ -1989,7 +1965,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           <SelectionContextMenu
             x={contextMenu.x}
             y={contextMenu.y}
-            count={selectedForDelete.size}
+            projectNames={[...selectedForDelete]}
             groups={selectionGroups}
             anyInGroup={selectionInGroup}
             claude={claudeMenu}
@@ -2137,13 +2113,21 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         />
       )}
       <PeerFolderMenus />
+      {pendingRemove?.parentName && (
+        <DeleteCopyDialog
+          key={pendingRemove.name}
+          copy={pendingRemove}
+          label={pendingRemoveLabel}
+          onClose={() => setConfirmRemove(null)}
+        />
+      )}
       <ConfirmDialog
-        open={confirmRemove !== null}
+        open={pendingRemove !== undefined && !pendingRemove.parentName}
         title={removeDialog.title}
         variant="destructive"
         confirmLabel={removeDialog.confirmLabel}
-        confirmText={removeDialog.confirmText || undefined}
-        widthClassName={removeMode === "cascade" ? COPIES_DIALOG_WIDTH : undefined}
+        confirmText={pendingRemoveLabel || undefined}
+        widthClassName={dupCount > 0 ? COPIES_DIALOG_WIDTH : undefined}
         body={removeDialog.body}
         onCancel={() => setConfirmRemove(null)}
         onConfirm={() => {
@@ -2181,7 +2165,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         }}
         onCancel={() => setDeletingGroupId(null)}
         onConfirm={() => {
-          if (deletingGroupId) onDeleteGroup(deletingGroupId, true);
+          if (deletingGroupId) onDeleteGroup(deletingGroupId, []);
           setDeletingGroupId(null);
         }}
       />
@@ -2190,8 +2174,8 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         projects={purgeProjects}
         projectByName={allByName}
         onCancel={() => setPurgingGroupId(null)}
-        onConfirm={() => {
-          if (purgingGroupId) onDeleteGroup(purgingGroupId);
+        onConfirm={(names) => {
+          if (purgingGroupId) onDeleteGroup(purgingGroupId, names);
           setPurgingGroupId(null);
         }}
       />
@@ -2200,11 +2184,11 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         projects={removalProjects}
         projectByName={allByName}
         onCancel={() => setConfirmBatch(false)}
-        onConfirm={() => {
-          const names = removalProjects.map((p) => p.name);
+        onConfirm={(names) => {
           setConfirmBatch(false);
-          exitSelectMode();
-          if (names.length > 0) onRemoveProjectsBatch(names);
+          if (names.length === removalProjects.length) exitSelectMode();
+          else setSelectedForDelete((prev) => new Set([...prev].filter((n) => !names.includes(n))));
+          onRemoveProjectsBatch(names);
         }}
       />
       <BulkDuplicateDialog

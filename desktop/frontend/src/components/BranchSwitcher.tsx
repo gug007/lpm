@@ -45,6 +45,9 @@ import { AutoPRModal } from "./AutoPRModal";
 import { isMergeOpen } from "../mergeOpen";
 import { MergeBranchDialog } from "./MergeBranchDialog";
 import { MergeOpenButton } from "./MergeOpenButton";
+import { CopyMergeDialogs } from "./CopyMergeDialogs";
+import { CopyMergeRow } from "./CopyMergeRow";
+import { useCopyMerge } from "../hooks/useCopyMerge";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { DeleteBranchDialog } from "./DeleteBranchDialog";
 import { SwitchBusyDialog } from "./SwitchBusyDialog";
@@ -93,6 +96,7 @@ export function BranchSwitcher({
   const [createPrefill, setCreatePrefill] = useState("");
   const [committing, setCommitting] = useState(false);
   const [merging, setMerging] = useState(false);
+  const [mergingBack, setMergingBack] = useState(false);
   const [showingHistory, setShowingHistory] = useState(false);
   const [historyFrom, setHistoryFrom] = useState<string | null>(null);
   const [commitMenuOpen, setCommitMenuOpen] = useState(false);
@@ -106,6 +110,7 @@ export function BranchSwitcher({
   const [pruning, setPruning] = useState(false);
   const pruningRef = useRef(false);
   const ai = useAIPicker(commitMenuOpen, projectName);
+  const mergeBack = useCopyMerge(projectName, commitMenuOpen);
   const switching = useSwitchGuard(projectName);
   const auto = useFooterAutoCommit({ projectName, projectPath, active, ai, setBusy, refresh });
 
@@ -490,6 +495,18 @@ export function BranchSwitcher({
                   setCommitMenuOpen(false);
                   setMerging(true);
                 }}
+                mergeBack={
+                  mergeBack && (
+                    <CopyMergeRow
+                      target={mergeBack}
+                      busy={busy}
+                      onClick={() => {
+                        setCommitMenuOpen(false);
+                        setMergingBack(true);
+                      }}
+                    />
+                  )
+                }
                 onHistory={() => {
                   setCommitMenuOpen(false);
                   setHistoryFrom(null);
@@ -565,6 +582,14 @@ export function BranchSwitcher({
         onClose={() => setMerging(false)}
         onMerged={refresh}
       />
+      {mergeBack && (
+        <CopyMergeDialogs
+          target={mergeBack}
+          open={mergingBack}
+          onClose={() => setMergingBack(false)}
+          onChanged={refresh}
+        />
+      )}
       <DiscardAllDialog
         open={confirmDiscardAllOpen}
         projectName={projectName}

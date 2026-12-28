@@ -93,7 +93,7 @@ export function ConversationAsk({
   apart?: AskApart;
   onShowTerminal: () => void;
 }) {
-  const dialog = useAgentDialog(terminalId);
+  const dialog = useAgentDialog(terminalId, apart?.seen);
   const counts = useAnswerClick(dialog);
   const card = useRef<HTMLElement>(null);
   const [sent, setSent] = useState(false);

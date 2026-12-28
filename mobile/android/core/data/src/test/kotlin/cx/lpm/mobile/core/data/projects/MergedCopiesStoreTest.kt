@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.projects
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.offeredToRemove
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -70,10 +71,24 @@ class MergedCopiesStoreTest {
         socket.merged()
         settle()
         val copies = h.projects.state.value.projects.filter { it.name in h.offered }
-        h.merged.remove(copies)
+        h.merged.remove(copies, keepsBranch = false)
         settle()
         assertTrue(h.offered.isEmpty())
         assertEquals("""["done","also"]""", socket.sentOf("remove").single()["names"].toString())
+    }
+
+    @Test
+    fun `a lone worktree's branch can stay`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(listOf(LpmClient.MERGED_COPIES_FEATURE))
+        socket.projects()
+        settle()
+        val done = h.projects.state.value.project("done")!!
+        h.merged.remove(listOf(done), keepsBranch = true)
+        settle()
+        val sent = socket.sentOf("remove").single()
+        assertEquals("done", sent.string("name"))
+        assertEquals(true, sent.bool("keepBranch"))
     }
 
     @Test
@@ -117,7 +132,8 @@ class MergedCopiesStoreTest {
             settle()
             assertEquals(answers + 1, h.merged.state.value.answers)
 
-            h.projects.removeProject(h.projects.state.value.project("done")!!)
+            val done = h.projects.state.value.project("done")!!
+            h.merged.remove(listOf(done), keepsBranch = false)
             assertEquals(mapOf("done" to "shop"), h.projects.state.value.removedHere)
         }
 

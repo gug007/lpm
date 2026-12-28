@@ -5,7 +5,7 @@ import { rollupSegments, type RollupSegment } from "./sidebarRollup";
 
 // A paired Mac's rows, shaped the way the local list is: each project, then its
 // duplicates and worktrees as a deck under it, with copies still on their way
-// dealt after them as skeletons. A host that shares its folders lays them out
+// dealt after them. A host that shares its folders lays them out
 // as its own sidebar does, folders among the top-level rows.
 export type PeerMemberRow =
   | { kind: "project"; project: ProjectInfo }

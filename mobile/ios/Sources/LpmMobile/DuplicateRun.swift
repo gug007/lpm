@@ -75,6 +75,11 @@ extension DuplicateOptions {
         }
     }
 
+    /// The agent the copies start, as it's called; nil when they run something else.
+    func agentName(in project: Project) -> String? {
+        agentCommand(in: project).map { AIRetry.agentName($0.agent) }
+    }
+
     /// Whether what the copies run opens an agent that can be handed a prompt.
     func agentTakesPrompt(in project: Project) -> Bool {
         agentCommand(in: project).map { takesPrompt($0.cmd, agent: $0.agent) } ?? false
@@ -83,7 +88,10 @@ extension DuplicateOptions {
     /// These options as the Mac gets them: a prompt nothing would take stays on the phone.
     func sent(in project: Project) -> DuplicateOptions {
         var sent = self
-        if !agentTakesPrompt(in: project) { sent.prompt = "" }
+        if !agentTakesPrompt(in: project) {
+            sent.prompt = ""
+            sent.promptEach = false
+        }
         return sent
     }
 

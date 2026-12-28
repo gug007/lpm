@@ -13,7 +13,8 @@ import { logDiagnostic } from "../../diagnostics";
 import { terminalStartFailed } from "./terminalStartFailed";
 import { nextFork } from "../../forkNumbers";
 import { buildForkLaunch, canForkSession, claudeSessionIdOf } from "../../forkSession";
-import { accountSessionId, codexSourceSessionId, resumableSessionOf } from "../../agentSession";
+import { accountSessionId, claudeResumeSessionId, codexSourceSessionId, resumableSessionOf } from "../../agentSession";
+import { withClaudeChoices } from "../../claudeChoices";
 import { isInteractivePaneSessionDead } from "../../components/InteractivePane";
 import { startComposerDraft } from "../../store/composerDrafts";
 import { useTerminalCommands } from "../../store/terminalCommands";
@@ -370,7 +371,8 @@ export function useTabCreation({
         actionName: entry.actionName,
       });
       addTerminal(term, undefined, background);
-      scheduleCmdInject(id, entry.resumeCmd);
+      const claude = claudeResumeSessionId(entry.resumeCmd);
+      scheduleCmdInject(id, claude ? await withClaudeChoices(projectName, claude, entry.resumeCmd) : entry.resumeCmd);
     },
     [projectName, addTerminal, applyTree, scheduleCmdInject, forward],
   );

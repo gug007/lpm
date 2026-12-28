@@ -41,6 +41,7 @@ import cx.lpm.mobile.core.data.outbox.KeptPromptsStore
 import cx.lpm.mobile.core.data.outbox.PromptOutbox
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
+import cx.lpm.mobile.core.data.projects.CopyWorkStore
 import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.AgentAnswers
@@ -181,6 +182,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::TodosStore),
             SessionStore.Factory(::QueuedPromptsStore),
             SessionStore.Factory(::MergedCopiesStore),
+            SessionStore.Factory(::CopyWorkStore),
             SessionStore.Factory { KeptPromptsStore(it, outbox) },
             SessionStore.Factory(::LinkIconStore),
             SessionStore.Factory { OpenTabStore(it, opens) }

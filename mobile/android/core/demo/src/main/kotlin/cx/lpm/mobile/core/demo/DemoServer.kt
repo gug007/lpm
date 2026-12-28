@@ -37,6 +37,7 @@ class DemoServer(
         registerProjectsHandlers()
         registerCopyPortsHandlers()
         registerCopyScriptsHandlers()
+        registerCopyWorkHandlers()
         registerStartCheckHandlers()
         registerTerminalsHandlers()
         registerAgentHandlers()

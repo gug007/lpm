@@ -1,4 +1,4 @@
-//! `lpm remove <name> [--force]` — delete a project via the running app. The
+//! `lpm remove <name> [--force] [--keep-branch]` — delete a project via the running app. The
 //! name is required (never inferred — deleting off a cwd guess is a footgun).
 //! Removing a local duplicate is free unless it has work found nowhere else, which
 //! the app checks; that, an original or any SSH project requires `--force`. The
@@ -32,12 +32,18 @@ local duplicates' folders are deleted)"
     Ok(())
 }
 
-pub fn run(ctx: &Ctx, name: &str, force: bool, as_json: bool) -> Result<(), RunError> {
+pub fn run(
+    ctx: &Ctx,
+    name: &str,
+    force: bool,
+    keep_branch: bool,
+    as_json: bool,
+) -> Result<(), RunError> {
     control::require_app(ctx)?;
     let file_name = config::resolve_project_name(ctx, name).map_err(resolve_error)?;
     check_removal(ctx, &file_name, force)?;
 
-    let reply = control::send_within(ctx, &request(&file_name, force), REMOVE_REPLY)?;
+    let reply = control::send_within(ctx, &request(&file_name, force, keep_branch), REMOVE_REPLY)?;
     let warning = cleanup_warning(&reply);
 
     if as_json {
@@ -51,9 +57,16 @@ pub fn run(ctx: &Ctx, name: &str, force: bool, as_json: bool) -> Result<(), RunE
     Ok(())
 }
 
-fn request(file_name: &str, force: bool) -> String {
+/// Keeping the branch is a command of its own: an app too old for it says so, where
+/// an option it doesn't know would be skipped and the branch deleted.
+fn request(file_name: &str, force: bool, keep_branch: bool) -> String {
+    let command = if keep_branch {
+        "remove_project_keep_branch"
+    } else {
+        "remove_project"
+    };
     let force = if force { " --force=true" } else { "" };
-    format!("remove_project {}{force}", quote_arg(file_name))
+    format!("{command} {}{force}", quote_arg(file_name))
 }
 
 /// What went wrong in the copy's cleanup script, which follows the app's `OK`.
@@ -77,8 +90,16 @@ mod tests {
 
     #[test]
     fn the_app_hears_of_force_only_when_given() {
-        assert_eq!(request("web-a1", false), "remove_project 'web-a1'");
-        assert_eq!(request("web-a1", true), "remove_project 'web-a1' --force=true");
+        assert_eq!(request("web-a1", false, false), "remove_project 'web-a1'");
+        assert_eq!(request("web-a1", true, false), "remove_project 'web-a1' --force=true");
+    }
+
+    #[test]
+    fn keeping_the_branch_is_asked_by_a_name_an_older_app_refuses() {
+        assert_eq!(
+            request("web-a1", true, true),
+            "remove_project_keep_branch 'web-a1' --force=true"
+        );
     }
 
     #[test]

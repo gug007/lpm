@@ -34,6 +34,7 @@ vi.mock("../../conversation/agentTabView", async (original) => ({
   setAgentTabView: screen.view,
 }));
 
+import { AgentConversationClose as close, AgentConversationDetail as detail } from "../../../bridge/commands";
 import { keepAskDraft } from "../../askDrafts";
 import { prefixName } from "../../peer/markers";
 import { useTerminalTargets } from "../../store/terminalTargets";
@@ -96,6 +97,9 @@ const click = (el: HTMLElement) => act(async () => el.click());
 const press = (el: Element, key: string) =>
   act(async () => void el.dispatchEvent(new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })));
 const mouseDown = (el: Element) => act(async () => void el.dispatchEvent(new MouseEvent("mousedown", { bubbles: true })));
+
+const point = (type: "pointerover" | "pointerout") =>
+  act(async () => void icon().dispatchEvent(new PointerEvent(type, { bubbles: true, relatedTarget: document.body })));
 
 async function open() {
   await click(icon());
@@ -233,6 +237,80 @@ describe("AskInFull", () => {
     });
     await open();
     await vi.waitFor(() => expect(card()!.textContent).toContain("Claude wants to run a command"));
+  });
+
+  describe("of a command its conversation has", () => {
+    const step = { id: "d", kind: "tool", state: "running", verb: "Running", what: "run", command: "make deploy", subject: "make deploy" };
+    const frame = { ok: true, reset: true, items: [{ id: "p", kind: "prompt", text: "Deploy" }, step] };
+    const RUN: AgentDialog = {
+      question: "Do you want to proceed?",
+      details: ["Bash command", "make deploy"],
+      options: [option("1", "Yes"), option("2", "No")],
+    };
+
+    it("opens once the command is read, not with the screen's words first", async () => {
+      let answer = (_frame: typeof frame) => {};
+      screen.poll.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      await show(RUN);
+      await click(icon());
+      expect(icon().getAttribute("aria-expanded")).toBe("true");
+      expect(panel()).toBeNull();
+      await act(async () => answer(frame));
+      await vi.waitFor(() => expect(panel()).not.toBeNull());
+      expect(card()!.textContent).toContain("Claude wants to run a command");
+      expect(card()!.textContent).toContain("make train EPOCHS=3");
+      expect(card()!.textContent).not.toContain("Do you want to proceed?");
+      expect(document.activeElement).toBe(card());
+    });
+
+    it("reads it once as the pointer comes to the icon, and then opens at once", async () => {
+      // One no test before has read.
+      screen.poll.mockResolvedValueOnce({ ...frame, items: [frame.items[0], { ...step, id: "e" }] });
+      await show(RUN);
+      await point("pointerover");
+      await vi.waitFor(() => expect(detail).toHaveBeenCalled());
+      await act(async () => new Promise((resolve) => setTimeout(resolve, 600)));
+      expect(screen.poll).toHaveBeenCalledOnce();
+      expect(panel()).toBeNull();
+      act(() => icon().click());
+      expect(card()!.textContent).toContain("Claude wants to run a command");
+      expect(document.activeElement).toBe(card());
+      await point("pointerout");
+      expect(panel()).not.toBeNull();
+    });
+
+    it("lets go of what it read once the pointer leaves the icon", async () => {
+      await show(RUN);
+      await point("pointerover");
+      await vi.waitFor(() => expect(screen.poll).toHaveBeenCalled());
+      expect(close).not.toHaveBeenCalled();
+      await point("pointerout");
+      expect(close).toHaveBeenCalledOnce();
+      expect(panel()).toBeNull();
+    });
+
+    it("opens with the screen's words when that takes too long", async () => {
+      screen.poll.mockReturnValueOnce(new Promise(() => {}));
+      await show(RUN);
+      await click(icon());
+      expect(panel()).toBeNull();
+      await vi.waitFor(() => expect(panel()).not.toBeNull());
+      expect(card()!.textContent).toContain("Do you want to proceed?");
+    });
+  });
+
+  it("is placed by how tall it is at the width it's shown at", async () => {
+    const height = vi
+      .spyOn(HTMLElement.prototype, "offsetHeight", "get")
+      .mockImplementation(function (this: HTMLElement) {
+        return this.style.width ? 320 : 700;
+      });
+    const box = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(0, 600, 260, 100));
+    await show();
+    await open();
+    expect(panel()!.style.top).toBe(`${window.innerHeight - 8 - 320}px`);
+    height.mockRestore();
+    box.mockRestore();
   });
 
   it("has a paired computer's agent answered on that computer", async () => {

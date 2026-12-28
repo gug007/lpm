@@ -325,4 +325,6 @@ final class ProjectGitScreens {
     /// The pull requests waiting on your review.
     var waiting = false
     var issues = false
+    /// Merging this copy into the project it was made from.
+    var mergeInto = false
 }

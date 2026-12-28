@@ -159,10 +159,13 @@ export function CopiesGuide() {
           </>,
           <>
             <code className={CODE}>lpm remove</code>{" "}won&apos;t delete a copy
-            with uncommitted files, stashes or commits found nowhere else. Save
-            that work first, or add{" "}
+            with uncommitted files, a{" "}
+            <code className={CODE}>.env</code>{" "}of its own, stashes or commits
+            found nowhere else. Save that work first, or add{" "}
             <code className={CODE}>--force</code>{" "}to delete it for good. The
-            app lists the same work before you confirm.
+            app lists the same work before you confirm. Add{" "}
+            <code className={CODE}>--keep-branch</code>{" "}to delete a worktree
+            but keep its branch and commits in the original.
           </>,
           "SSH projects can't be duplicated.",
         ]}

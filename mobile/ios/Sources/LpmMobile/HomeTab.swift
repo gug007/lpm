@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The first level's places: the bottom bar on a phone, the first rows of the
 /// projects list beside two columns.
-enum HomeTab: CaseIterable {
+enum HomeTab: Int, CaseIterable {
     case projects, automations, todos
 
     var title: String {
@@ -20,6 +20,8 @@ enum HomeTab: CaseIterable {
         case .todos: return "checklist"
         }
     }
+
+    var selectedSystemImage: String { self == .projects ? "folder.fill" : systemImage }
 }
 
 /// What's picked in the sidebar of two columns.

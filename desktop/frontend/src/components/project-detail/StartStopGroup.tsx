@@ -1,4 +1,5 @@
 import { useMemo, type MouseEvent, type RefObject } from "react";
+import { startWaits } from "../../copySetup";
 import { headerRun, type HeaderRunKind } from "../../headerRun";
 import { offersEveryService } from "../../projectStartProfile";
 import { usePalette } from "../../store/palette";
@@ -73,21 +74,22 @@ export function StartStopGroup({
     [project.running, project.services],
   );
   const tone = toneOf(run.kind);
+  const waits = startWaits(project);
   return (
     <div ref={profileMenuRef} className="relative flex" style={NO_DRAG_STYLE}>
       {hasServices ? (
-        <div className={`inline-flex h-8 items-stretch rounded-lg border ${tone.group}`}>
+        <div className={`inline-flex h-8 items-stretch rounded-lg border ${tone.group} ${waits ? "opacity-40 [&_button]:!opacity-100" : ""}`}>
           <StartStopButton
             project={project}
             run={run}
-            disabled={loading}
+            disabled={loading || waits}
             menuOpen={showProfileMenu}
             hoverClassName={tone.hover}
             onClick={onRun}
           />
           <button
             onClick={onToggleProfileMenu}
-            disabled={loading}
+            disabled={loading || waits}
             aria-label="Services and profiles"
             className={`flex items-center rounded-r-lg border-l px-1.5 transition-all duration-100 active:scale-[0.97] disabled:cursor-not-allowed disabled:opacity-40 ${tone.divider} ${tone.hover} ${showProfileMenu ? tone.open : ""}`}
           >

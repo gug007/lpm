@@ -267,6 +267,8 @@ final class LpmClient: NSObject {
     var onSetCopyPorts: ((_ project: String, _ error: String?) -> Void)?
     // The scripts a project's copies run, as read or just saved.
     var onCopyScripts: ((_ project: String, _ scripts: CopyScripts?, _ error: String?) -> Void)?
+    // About a copy's setup, or merging it into its original.
+    var onCopyWork: ((CopyWorkReply) -> Void)?
     // A copy went, but its cleanup script failed.
     var onRemoveWarning: ((_ warning: String) -> Void)?
     // A link's site icon arrived, as a data URL (nil when the site has none).
@@ -512,6 +514,12 @@ final class LpmClient: NSObject {
     /// `mergedCopies`, and `names` on `remove`: the desktop's offer to remove copies
     /// whose pull request has merged.
     static let mergedCopiesFeature = "mergedCopies"
+    /// A copy's `setup`, what it prints and stopping it.
+    static let copySetupFeature = "copySetup"
+    /// Merging a copy's commits into the project it was made from.
+    static let copyMergeFeature = "copyMerge"
+    /// `prompts` on `duplicate`: a task of its own for each copy.
+    static let copyPromptsFeature = "copyPrompts"
     /// `startFromIssue`: an agent started on an issue, in a worktree on its branch.
     static let startFromIssueFeature = "startFromIssue"
     /// `from` on `startFromIssue`: the branch its worktree starts from.
@@ -804,6 +812,7 @@ final class LpmClient: NSObject {
                              Self.gitBranchDiffFeature, Self.gitLastTurnFeature, Self.envSecretsFeature, Self.gitPrDiscussionFeature,
                              Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitPicturesFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
                              Self.worktreeFromFeature, Self.mergedCopiesFeature,
+                             Self.copySetupFeature, Self.copyMergeFeature, Self.copyPromptsFeature,
                              Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.tellWhenFeature, Self.todosFeature, Self.todosNextOnFeature,
                              Self.todoRunInTabFeature, Self.todoRunOpenTabFeature,
@@ -1434,7 +1443,13 @@ final class LpmClient: NSObject {
         send(Wire.duplicate(name: name, options: options, reqId: reqId))
     }
     func requestDuplicateDefaults() { send(Wire.duplicateDefaults()) }
-    func removeProject(_ name: String) { send(Wire.remove(name: name)) }
+    func removeProject(_ name: String, keepsBranch: Bool) {
+        send(Wire.remove(name: name, keepsBranch: keepsBranch))
+    }
+    func requestCopySetupOutput(project: String) { sendLive(Wire.copyWork("copySetupOutput", project: project)) }
+    func stopCopySetup(project: String) { sendLive(Wire.copyWork("stopCopySetup", project: project)) }
+    func requestCopyMerge(project: String) { sendLive(Wire.copyWork("copyMerge", project: project)) }
+    func mergeCopy(project: String) { sendLive(Wire.copyWork("copyMergeInto", project: project)) }
     func removeProjects(_ names: [String]) { send(Wire.remove(names: names)) }
     func requestMergedCopies(fresh: String?) { sendLive(Wire.mergedCopies(fresh: fresh)) }
     func renameProject(project: String, name: String) {
@@ -2342,6 +2357,7 @@ final class LpmClient: NSObject {
             case .gitReviewThread(let change): self.onGitReviewThread?(change)
             case .prReview(let reply): self.onPrReview?(reply)
             case .mergedCopies(let copies): self.onMergedCopies?(copies)
+            case .copyWork(let reply): self.onCopyWork?(reply)
             case .gitIssues(let reply): self.onGitIssues?(reply)
             case .gitIssue(let reply): self.onGitIssue?(reply)
             case .startFromIssue(let reply): self.onStartFromIssue?(reply)

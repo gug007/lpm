@@ -1,40 +1,18 @@
 package cx.lpm.mobile.feature.projects.detail
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.movableContentOf
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
-import cx.lpm.mobile.core.designsystem.component.ListLeadingSlot
-import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ListSectionSpacing
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitSnapshot
@@ -47,10 +25,15 @@ import cx.lpm.mobile.feature.projects.R
 /**
  * The project's Git under its tabs (iOS `ProjectGitSection`): the branch and how far it
  * is from its upstream, the uncommitted changes, and CI, each opening what the "…"
- * menu's items open. Nothing shows for a folder that isn't a repository.
+ * menu's items open. Nothing shows for a folder that isn't a repository. [mergeRow] merges
+ * a copy into the project it was made from.
  */
 @Composable
-internal fun ProjectGitSection(state: ProjectDetailUiState, actions: ProjectDetailActions) {
+internal fun ProjectGitSection(
+    state: ProjectDetailUiState,
+    actions: ProjectDetailActions,
+    mergeRow: @Composable () -> Unit = {}
+) {
     val git = state.git?.takeIf { state.showsGit } ?: return
     val checks = state.checks
     LaunchedEffect(checks) { if (checks?.pr != null) actions.loadReview() }
@@ -65,6 +48,7 @@ internal fun ProjectGitSection(state: ProjectDetailUiState, actions: ProjectDeta
         BranchRow(git, actions.openBranch)
         ChangesRow(git, actions.openChanges)
         if (state.readyForPr) CreatePrRow(git.ownCommits ?: 0, actions.createPullRequest)
+        mergeRow()
         state.review?.let { ReviewRow(it, actions.openReview) }
         state.waiting?.let { WaitingRow(it.size, actions.openWaiting) }
         checks?.let { ChecksRow(it, actions.openChecks) }
@@ -80,9 +64,9 @@ private fun CreatePrRow(count: Int, onClick: () -> Unit) {
         title = stringResource(R.string.detail_git_create_pr),
         trailingSpoken = commits,
         onOpen = onClick,
-        leading = { RowIcon(DesignR.drawable.ic_merge) }
+        leading = { GitRowIcon(DesignR.drawable.ic_merge) }
     ) {
-        TrailingText(commits)
+        GitRowText(commits)
     }
 }
 
@@ -98,9 +82,9 @@ private fun IssuesRow(count: Int, onClick: () -> Unit) {
         title = stringResource(R.string.issues_title),
         trailingSpoken = open,
         onOpen = onClick,
-        leading = { RowIcon(DesignR.drawable.ic_adjust) }
+        leading = { GitRowIcon(DesignR.drawable.ic_adjust) }
     ) {
-        TrailingText(open)
+        GitRowText(open)
     }
 }
 
@@ -112,9 +96,9 @@ private fun WaitingRow(count: Int, onClick: () -> Unit) {
         title = stringResource(R.string.git_section_waiting),
         trailingSpoken = prs,
         onOpen = onClick,
-        leading = { RowIcon(DesignR.drawable.ic_pending_actions) }
+        leading = { GitRowIcon(DesignR.drawable.ic_pending_actions) }
     ) {
-        TrailingText(prs)
+        GitRowText(prs)
     }
 }
 
@@ -127,9 +111,9 @@ private fun ReviewRow(review: PrDiscussion, onClick: () -> Unit) {
         title = stringResource(R.string.review_on, review.number),
         trailingSpoken = comments,
         onOpen = onClick,
-        leading = { RowIcon(DesignR.drawable.ic_chat_bubble) }
+        leading = { GitRowIcon(DesignR.drawable.ic_chat_bubble) }
     ) {
-        TrailingText(
+        GitRowText(
             comments,
             if (review.changesRequested) LpmTheme.colors.orange else LpmTheme.colors.secondaryLabel
         )
@@ -149,11 +133,11 @@ private fun BranchRow(git: GitSnapshot, onClick: () -> Unit) {
         monospaced = !git.detached,
         trailingSpoken = spoken,
         onOpen = onClick,
-        leading = { RowIcon(DesignR.drawable.ic_call_split) }
+        leading = { GitRowIcon(DesignR.drawable.ic_call_split) }
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            ahead?.let { TrailingText("↑$it") }
-            behind?.let { TrailingText("↓$it") }
+            ahead?.let { GitRowText("↑$it") }
+            behind?.let { GitRowText("↓$it") }
         }
     }
 }
@@ -176,15 +160,15 @@ private fun ChangesRow(git: GitSnapshot, onClick: () -> Unit) {
         title = stringResource(R.string.detail_git_changes),
         trailingSpoken = if (files == 0) none else parts.joinToString(" "),
         onOpen = onClick,
-        leading = { RowIcon(DesignR.drawable.ic_checklist) }
+        leading = { GitRowIcon(DesignR.drawable.ic_checklist) }
     ) {
         if (files == 0) {
-            TrailingText(none)
+            GitRowText(none)
         } else {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                if (added > 0) TrailingText("+${compactCount(added)}", colors.green)
-                if (removed > 0) TrailingText("−${compactCount(removed)}", colors.red)
-                TrailingText(parts.last())
+                if (added > 0) GitRowText("+${compactCount(added)}", colors.green)
+                if (removed > 0) GitRowText("−${compactCount(removed)}", colors.red)
+                GitRowText(parts.last())
             }
         }
     }
@@ -199,93 +183,11 @@ private fun ChecksRow(checks: GitChecks, onClick: () -> Unit) {
             ?: stringResource(R.string.ci_title),
         trailingSpoken = checks.label,
         onOpen = onClick,
-        leading = { CiStateIcon(verdict, size = IconSize) }
+        leading = { CiStateIcon(verdict, size = GitRowIconSize) }
     ) {
-        TrailingText(
+        GitRowText(
             checks.label,
             if (verdict == CiCheck.State.FAIL) colors.red else colors.secondaryLabel
         )
     }
 }
-
-/**
- * A full-width row: [leading] icon, [title], what's on the right, and a chevron, opening
- * [onOpen]. It reads as one line, the title then [trailingSpoken]. At the largest text
- * sizes the value goes under the title, each on lines of its own, so neither is cut short.
- */
-@Composable
-private fun GitSectionRow(
-    title: String,
-    trailingSpoken: String,
-    onOpen: () -> Unit,
-    leading: @Composable () -> Unit,
-    monospaced: Boolean = false,
-    trailing: @Composable RowScope.() -> Unit
-) {
-    val spoken = listOf(title, trailingSpoken).filter { it.isNotEmpty() }.joinToString(", ")
-    val body = LpmTheme.typography.body
-    val style = if (monospaced) body.copy(fontFamily = FontFamily.Monospace) else body
-    val stacked = isLargeText()
-    val value = remember(trailing) {
-        movableContentOf { Row(verticalAlignment = Alignment.CenterVertically) { trailing() } }
-    }
-    ListRow(
-        modifier = Modifier.clearAndSetSemantics {
-            contentDescription = spoken
-            role = Role.Button
-            onClick {
-                onOpen()
-                true
-            }
-        },
-        onClick = onOpen,
-        leading = leading,
-        leadingSlot = GitLeadingSlot,
-        verticalPadding = 4.dp,
-        trailing = {
-            Spacer(Modifier.width(12.dp))
-            DisclosureChevron()
-        }
-    ) {
-        if (stacked) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = title, style = style, color = LpmTheme.colors.label, maxLines = 3)
-                value()
-            }
-        } else {
-            Text(
-                text = title,
-                style = style,
-                color = LpmTheme.colors.label,
-                maxLines = 1,
-                overflow = TextOverflow.MiddleEllipsis,
-                modifier = Modifier.weight(1f)
-            )
-            Spacer(Modifier.width(8.dp))
-            value()
-        }
-    }
-}
-
-@Composable
-private fun TrailingText(text: String, color: Color = LpmTheme.colors.secondaryLabel) {
-    Text(
-        text = text,
-        style = LpmTheme.typography.subheadline.copy(fontFeatureSettings = "tnum"),
-        color = color,
-        maxLines = 1
-    )
-}
-
-@Composable
-private fun RowIcon(drawable: Int) {
-    Icon(
-        painter = painterResource(drawable),
-        contentDescription = null,
-        tint = LpmTheme.colors.secondaryLabel,
-        modifier = Modifier.size(IconSize)
-    )
-}
-
-private val IconSize = 22.dp
-private val GitLeadingSlot = ListLeadingSlot(width = 24.dp, spacing = 12.dp)

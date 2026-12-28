@@ -193,7 +193,7 @@ describe("a request that made nothing", () => {
     await click(buttons("main")[0]);
     await pickFirstIssue();
     await type(label(), "Webhooks");
-    await click(buttons("Run on the worktree").at(-1)!);
+    await click(button("Create worktree and start Claude Code"));
     const [, asked, draft] = confirmed.mock.lastCall!;
     expect(asked.from).toBe("main");
 
@@ -203,7 +203,7 @@ describe("a request that made nothing", () => {
     expect(label().value).toBe("Webhooks");
     expect(about().value).toBe(issue.url);
     expect(start().textContent).toBe("main");
-    await click(buttons("Run on the worktree").at(-1)!);
+    await click(button("Create worktree and start Claude Code"));
     expect(confirmed.mock.lastCall![1]).toEqual(asked);
     expect(git.ReadIssue).not.toHaveBeenCalled();
   });

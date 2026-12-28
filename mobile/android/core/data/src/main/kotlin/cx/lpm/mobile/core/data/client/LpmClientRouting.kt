@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.protocol.ConversationImageReply
 import cx.lpm.mobile.core.protocol.ConversationPageReply
 import cx.lpm.mobile.core.protocol.ConversationPinsReply
 import cx.lpm.mobile.core.protocol.ConversationPush
+import cx.lpm.mobile.core.protocol.CopyWorkReply
 import cx.lpm.mobile.core.protocol.EnvSecretReply
 import cx.lpm.mobile.core.protocol.FilePartsReply
 import cx.lpm.mobile.core.protocol.FileWriteReply
@@ -617,6 +618,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is TodoList -> onTodos?.invoke(frame)
 
         is MergedCopiesReply -> onMergedCopies?.invoke(frame)
+
+        is CopyWorkReply -> onCopyWork?.invoke(frame)
 
         is QueuedList -> {
             // A kept prompt that's refused stays kept, not put back in the field.

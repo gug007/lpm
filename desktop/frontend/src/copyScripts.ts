@@ -16,7 +16,7 @@ export interface CopyScripts {
 /** Emitted when a deleted copy's cleanup script failed (copy_scripts.rs). */
 export const CLEANUP_FAILED = "copy-cleanup-failed";
 
-const SETUP_FAILED = "Setup script failed";
+const SETUP_ENDS = ["Setup script failed", "Setup was stopped"];
 
 /** A script's failure as a toast shows it: what happened, and what it printed. */
 export function scriptFailure(message: string): { title: string; details?: string } {
@@ -25,7 +25,7 @@ export function scriptFailure(message: string): { title: string; details?: strin
 }
 
 /** Whether making a copy stopped at its setup script: the copy itself is there. */
-export const isSetupFailure = (message: string): boolean => message.startsWith(SETUP_FAILED);
+export const isSetupFailure = (message: string): boolean => SETUP_ENDS.some((end) => message.startsWith(end));
 
 /** The recap beside the closed Advanced section. */
 export function scriptsSummary({ setup, cleanup }: CopyScripts): string {

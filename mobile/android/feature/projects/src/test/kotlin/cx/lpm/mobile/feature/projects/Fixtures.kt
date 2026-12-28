@@ -2,6 +2,9 @@ package cx.lpm.mobile.feature.projects
 
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.ClaudeOwnChoice
+import cx.lpm.mobile.core.model.GitFile
+import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.OnlyHere
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.StatusEntry
@@ -33,3 +36,28 @@ fun project(
     zones = emptyList(),
     configError = null
 )
+
+fun gitSnapshot(
+    onlyHere: OnlyHere? = null,
+    files: List<GitFile> = emptyList(),
+    hasUpstream: Boolean = true,
+    ahead: Int = 0,
+    aheadOfDefault: Int? = null,
+    isRepo: Boolean = true
+) = GitSnapshot(
+    isRepo = isRepo,
+    branch = "a",
+    detached = false,
+    hasUpstream = hasUpstream,
+    ahead = ahead,
+    behind = 0,
+    defaultBranch = "main",
+    aheadOfDefault = aheadOfDefault,
+    onlyHere = onlyHere,
+    ghCli = false,
+    files = files,
+    autoPulled = null
+)
+
+fun gitFile(path: String, status: String = "modified", staged: Boolean = false) =
+    GitFile(path, status, staged, "")

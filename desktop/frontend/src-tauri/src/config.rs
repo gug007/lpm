@@ -3011,6 +3011,9 @@ fn to_project_info(
             info["portOffset"] = json!(shift.offset);
         }
     }
+    if let Some(setup) = crate::copy_setup::of(file_name) {
+        info["setup"] = json!(setup);
+    }
     info
 }
 

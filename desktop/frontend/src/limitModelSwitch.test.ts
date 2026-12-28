@@ -18,6 +18,8 @@ vi.mock("./agentDialogScreen", () => ({ readAgentDialog: () => null, answerAgent
 vi.mock("./claudeReadback", () => ({
   claudeRefusals: (screen: string) => screen.split("Invalid model").length - 1,
   claudeSwitchConfirm: () => null,
+  claudeSaidLast: () => true,
+  claudeUltracodeMark: () => false,
 }));
 vi.mock("./conversation/heldFromAgent", () => ({ heldFromAgent: () => world.held }));
 vi.mock("./notifications/toast", () => ({ toast: { error: toastError } }));

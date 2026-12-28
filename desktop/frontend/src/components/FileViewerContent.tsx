@@ -69,7 +69,7 @@ export function FileViewerContent({
   onChange,
   onSave,
 }: FileViewerContentProps) {
-  if (video) return <VideoFileView video={video} compact={compact} />;
+  if (video) return <VideoFileView path={absPath} video={video} compact={compact} />;
   if (audio) {
     return (
       <GeneratedMedia absPath={absPath} compact={compact} hidden={!!host}>

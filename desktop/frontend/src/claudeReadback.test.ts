@@ -4,16 +4,82 @@ import {
   claudeCurrentPick,
   claudeModelName,
   claudeModelValue,
+  claudePaneLevel,
   claudeRefusals,
+  claudeSaidLast,
   claudeShownModel,
   claudeSwitchConfirm,
   claudeUltracodeMark,
+  claudeUltracodeOn,
 } from "./claudeReadback";
 
 // The composer Claude Code 2.1.278 draws: a rule, the prompt, a rule. The top
 // rule carries the ultracode label when the session is pinned to it.
 const RULE = "─".repeat(96);
 const composer = (label = "") => [`${RULE}${label ? ` ${label} ─` : ""}`, "❯ ", RULE].join("\n");
+
+describe("claudePaneLevel", () => {
+  it("names the level Ultracode runs at", () => {
+    const on = "  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays medium.";
+    expect(claudePaneLevel([on, composer("ultracode")].join("\n"))).toBe("medium");
+    expect(claudePaneLevel(on.replace("Effort stays", "Effort\n     stays"))).toBe("medium");
+    expect(claudePaneLevel("      ● high · ultracode · /effort")).toBe("high");
+  });
+
+  it("takes the last word, and has none when nothing names a level", () => {
+    const banner = "  Opus 5.6 with high effort · Claude Max";
+    expect(claudePaneLevel(banner)).toBe("high");
+    expect(claudePaneLevel([banner, "  ⎿  Set effort level to low (saved as your default for new sessions): Quick"].join("\n"))).toBe("low");
+    expect(claudePaneLevel(composer("ultracode"))).toBe("");
+  });
+});
+
+describe("claudeSaidLast", () => {
+  const model = "  ⎿  Set model to Haiku 5.5 and saved as your default for new sessions";
+  const low = "  ⎿  Set effort level to low (saved as your default for new sessions): Quick";
+  const auto = "  ⎿  Effort level set to auto";
+  const on = "  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays high.";
+  const off = "  ⎿  Ultracode off. Effort stays medium.";
+  const refused = "  ⎿  Unknown option: banana. Options: low, medium, high, xhigh, max, auto, ultracode [on|off]";
+  const last = (kind: "model" | "effort", value: string, ...lines: string[]) => claudeSaidLast(lines.join("\n"), kind, value);
+
+  it("goes by Claude's last answer, not an older one", () => {
+    expect(last("effort", "low", auto, low)).toBe(true);
+    expect(last("effort", "low", low, auto)).toBe(false);
+    expect(last("model", "haiku", model, low)).toBe(true);
+    expect(last("model", "opus", model, low)).toBe(false);
+  });
+
+  it("tells Ultracode from the level under it", () => {
+    expect(last("effort", "ultracode", low, on)).toBe(true);
+    expect(last("effort", "ultracode off", on, low)).toBe(false);
+    expect(last("effort", "ultracode off", on, off)).toBe(true);
+    expect(last("effort", "medium", low, off)).toBe(true);
+    expect(last("effort", "high", low, on)).toBe(true);
+  });
+
+  it("takes neither the command nor a refusal for an answer", () => {
+    expect(last("effort", "low", "❯ /effort low")).toBe(false);
+    expect(last("effort", "banana", "❯ /effort banana", refused)).toBe(false);
+  });
+});
+
+describe("claudeUltracodeOn", () => {
+  const said = "  ⎿  Ultracode on (this session only): dynamic workflows on every task. Effort stays high.";
+  const panel = (state: string) =>
+    ["▔".repeat(60), "  Effort", `     ──────────────▲──────      Ultracode  ${state}`, "  ←/→ to adjust · esc to cancel"].join("\n");
+
+  it("goes by the label while the input is in sight", () => {
+    expect(claudeUltracodeOn(composer("ultracode"), "")).toBe(true);
+    expect(claudeUltracodeOn(composer(), said)).toBe(false);
+  });
+
+  it("goes by Claude's last word when a panel covers the input", () => {
+    expect(claudeUltracodeOn(panel("on"), panel("on"))).toBe(true);
+    expect(claudeUltracodeOn(panel("off"), [said, panel("off")].join("\n"))).toBe(false);
+    expect(claudeUltracodeOn("  Resume a session\n  esc to cancel", said)).toBe(true);
+  });
+});
 
 describe("claudeCurrentPick", () => {
   // The welcome banner, as Claude Code draws it beside the logo's block glyphs.

@@ -23,6 +23,7 @@ import cx.lpm.mobile.feature.connection.TailnetSettingsPage
 import cx.lpm.mobile.feature.connection.TerminalConnectionBannerRoute
 import cx.lpm.mobile.feature.files.preview.MacVideo
 import cx.lpm.mobile.feature.git.GitSlots
+import cx.lpm.mobile.feature.git.review.GitReviewSheet
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeIndicatorRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeMenuRoute
 import cx.lpm.mobile.feature.mac.machines.PairDirectlyRoute
@@ -43,8 +44,9 @@ import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
 import cx.lpm.mobile.feature.projects.ci.GitCreatedMergeSections
 import cx.lpm.mobile.feature.projects.ci.MemoryContinueBar
 import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
-import cx.lpm.mobile.feature.projects.list.RemoveCopyQuestion
 import cx.lpm.mobile.feature.projects.menu.ProjectMenuToolbar
+import cx.lpm.mobile.feature.projects.remove.RemoveCopiesQuestion
+import cx.lpm.mobile.feature.projects.remove.ReviewChangesSlot
 import cx.lpm.mobile.feature.projects.services.ServiceEditorSheet
 import cx.lpm.mobile.feature.settings.SettingsPage
 import cx.lpm.mobile.feature.settings.SettingsSlots
@@ -125,8 +127,24 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
     messageReading = { sourceId, title, subtitle, markdown, session ->
         rememberMessageReading(sourceId, title, subtitle, markdown, session)
     },
-    speechBar = { background -> SpeechBarRoute(background = background) }
+    speechBar = { background -> SpeechBarRoute(background = background) },
+    reviewChanges = reviewChanges(navigator)
 )
+
+/** What a review opens takes the place of the review and the question under it. */
+private fun reviewChanges(navigator: Navigator): ReviewChangesSlot =
+    { session, project, onDismiss, onLeave ->
+        GitReviewSheet(
+            session = session,
+            project = project,
+            onNavigate = {
+                onLeave()
+                navigator.navigate(it)
+            },
+            onDismiss = onDismiss,
+            slots = gitSlots
+        )
+    }
 
 internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = TerminalSlots(
     projectMenu = { project, terminal, session, view, mode, onFind, onUndoTurns, onSpawned ->
@@ -187,7 +205,12 @@ internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(
     blockReading = { sourceId -> rememberBlockReading(sourceId) },
     readingFollow = { rememberReadingFollow() },
     removeCopyQuestion = { session, copy, onDismiss ->
-        RemoveCopyQuestion(session = session, copy = copy, onDismiss = onDismiss)
+        RemoveCopiesQuestion(
+            session = session,
+            copies = listOf(copy),
+            onDismiss = onDismiss,
+            reviewChanges = reviewChanges(navigator)
+        )
     },
     followupComposer = { reply ->
         FollowupComposer(

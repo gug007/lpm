@@ -138,7 +138,8 @@ class DemoServerTest {
     private val iosVerbs = setOf(
         "projects", "sidebar", "status", "clearStatus", "archiveStatus", "markStatusSeen",
         "markStatusUnread", "duplicateDefaults", "setCopyPorts", "copyScripts", "setCopyScripts",
-        "allowCopyScripts", "start", "stop",
+        "allowCopyScripts", "copySetupOutput", "stopCopySetup", "copyMerge", "copyMergeInto",
+        "start", "stop",
         "startCheck", "startFix",
         "toggleService", "restartService", "stopService", "stopRestarting", "services",
         "fileChunk", "serviceLogs",

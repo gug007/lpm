@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
 import { questionStep } from "../agentDialogForm";
 import type { SidebarAgentRow } from "../sidebarAgents";
@@ -6,11 +6,8 @@ import { AgentAskAbout } from "./AgentAskAbout";
 import { AgentAskOptions } from "./AgentAskOptions";
 import { AgentAskStep } from "./AgentAskStep";
 import { AskInFullButton } from "./askInFull/AskInFullButton";
+import { AskInFullLoaded, loadAskInFull } from "./askInFull/AskInFullLoaded";
 import { ConversationAskFolded } from "./conversation/ConversationAskFolded";
-
-// Loaded when first opened: it draws what the chat does, which the sidebar has
-// no other need of.
-const AskInFull = lazy(() => import("./askInFull/AskInFull").then((m) => ({ default: m.AskInFull })));
 
 const optionClass = (primary: boolean) =>
   `flex min-w-0 items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-[11px] transition-colors disabled:opacity-50 ${
@@ -47,6 +44,8 @@ export function SidebarAgentAskCard({
 }: SidebarAgentAskCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState<HTMLElement | null>(null);
+  // About to be opened in full: it's read ahead, to open at once.
+  const [near, setNear] = useState(false);
   const stepped = questionStep(dialog.tabs) !== null;
   const question = dialog.question && (
     <div className="max-h-60 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap text-[11.5px] font-medium leading-snug text-[var(--text-primary)]">
@@ -57,11 +56,12 @@ export function SidebarAgentAskCard({
     <div className={`${lead} pb-1.5 pr-2`}>
       <div
         ref={card}
+        onPointerEnter={() => void loadAskInFull()}
         className="ml-4 flex flex-col gap-1.5 rounded-md border border-[var(--accent-amber)]/30 bg-[var(--accent-amber)]/[0.06] px-2 py-1.5"
       >
         <div className="flex items-start justify-between gap-1">
           {stepped ? <AgentAskStep tabs={dialog.tabs} /> : question}
-          <AskInFullButton open={full !== null} onToggle={() => setFull(full ? null : card.current)} />
+          <AskInFullButton open={full !== null} onToggle={() => setFull(full ? null : card.current)} onNear={setNear} />
         </div>
         {stepped && question}
         <ConversationAskFolded dialog={dialog} />
@@ -88,21 +88,19 @@ export function SidebarAgentAskCard({
           </div>
         )}
       </div>
-      {full && (
-        <Suspense fallback={null}>
-          <AskInFull
-            projectName={projectName}
-            agent={agent}
-            card={full}
-            dialog={dialog}
-            waiting={waiting}
-            stuck={stuck}
-            onPick={onPick}
-            onWrite={onWrite}
-            onOpen={onOpen}
-            onClose={() => setFull(null)}
-          />
-        </Suspense>
+      {(full || near) && (
+        <AskInFullLoaded
+          projectName={projectName}
+          agent={agent}
+          card={full}
+          dialog={dialog}
+          waiting={waiting}
+          stuck={stuck}
+          onPick={onPick}
+          onWrite={onWrite}
+          onOpen={onOpen}
+          onClose={() => setFull(null)}
+        />
       )}
     </div>
   );

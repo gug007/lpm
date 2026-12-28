@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import type { PullRequestInfo } from "../types";
 import { forgeWords, useGitHost } from "../gitForge";
 import { DrillMenu } from "./DrillMenu";
@@ -21,6 +22,8 @@ interface CommitActionsMenuProps {
   onFetch: () => void;
   onPullRequest: () => void;
   onMerge: () => void;
+  // In a copy, the row that merges it into its original.
+  mergeBack?: ReactNode;
   onHistory: () => void;
   onAutoCommit: (andPush: boolean) => void;
   onAutoPR: () => void;
@@ -40,6 +43,7 @@ export function CommitActionsMenu({
   onFetch,
   onPullRequest,
   onMerge,
+  mergeBack,
   onHistory,
   onAutoCommit,
   onAutoPR,
@@ -108,6 +112,7 @@ export function CommitActionsMenu({
               <MergeIcon />
               Merge
             </button>
+            {mergeBack}
             <button
               onClick={onHistory}
               className="flex w-full items-center gap-2.5 px-4 py-2 text-left text-[13px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] [&>svg]:h-3.5 [&>svg]:w-3.5"

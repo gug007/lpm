@@ -1,4 +1,4 @@
-import { Columns2, FolderSync, Globe, SlidersHorizontal } from "lucide-react";
+import { Columns2, Cpu, FolderSync, Globe, SlidersHorizontal } from "lucide-react";
 import {
   BrainIcon,
   CheckSquareIcon,
@@ -17,7 +17,10 @@ import { ContextMenuSubmenu } from "./ui/ContextMenuSubmenu";
 import type { ClaudeAccountMenu } from "../hooks/useClaudeAccountMenu";
 import type { SideBySideMenuItem } from "../hooks/useSideBySideMenu";
 import { chordLabel } from "../keys";
+import { useAppStore } from "../store/app";
+import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
 import { openRowLayoutDialog } from "../store/rowLayoutDialog";
+import { askSessionModel, familyOf, sessionsOf } from "../store/sessionModelQuestion";
 
 export interface ProjectMoreSubmenuProps {
   projectName: string;
@@ -69,6 +72,11 @@ export function ProjectMoreSubmenu({
   onRemoveFromDisk,
   onClose,
 }: ProjectMoreSubmenuProps) {
+  const family = familyOf(
+    projectName,
+    useAppStore((s) => s.projects),
+  );
+  const hasClaudeSessions = useProjectClaudeTabs((s) => sessionsOf(family, s.byProject).length > 0);
   const close = (fn: () => void) => () => {
     fn();
     onClose();
@@ -105,6 +113,13 @@ export function ProjectMoreSubmenu({
           onPick={onPickCodexAccount}
           onManage={claude.items.onManage}
           onClose={onClose}
+        />
+      )}
+      {hasClaudeSessions && (
+        <ContextMenuItem
+          label="Model & Level…"
+          icon={<Cpu size={14} />}
+          onClick={close(() => askSessionModel(family))}
         />
       )}
       {onOpenSites && (

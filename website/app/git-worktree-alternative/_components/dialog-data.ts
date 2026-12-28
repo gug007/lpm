@@ -8,6 +8,7 @@ export const INITIAL_COPIES = 3;
 
 export const ACTION_LABEL = "Claude";
 export const AGENT_COMMAND = "claude";
+const AGENT_NAME = "Claude Code";
 export const SAMPLE_PROMPT = "Add a 14-day trial to the billing flow";
 
 export type RunMode = "none" | "action" | "command";
@@ -22,7 +23,7 @@ export const RUN_OPTIONS: readonly { value: RunMode; label: string }[] = [
 ];
 
 export const COPY_RUN_OPTIONS: readonly { value: CopyRunMode; label: string }[] =
-  [{ value: "default", label: "Default" }, ...RUN_OPTIONS];
+  [{ value: "default", label: "Same as the rest" }, ...RUN_OPTIONS];
 
 export type OptionKey = "committedOnly" | "pullLatest" | "reinstall";
 export type DuplicateOptions = Record<OptionKey, boolean>;
@@ -89,21 +90,25 @@ export const copyNoun = (count: number) => (count === 1 ? "copy" : "copies");
 export const copyRef = (count: number) =>
   count === 1 ? "the copy" : "each copy";
 
-export function confirmLabel(count: number, runs: boolean): string {
-  if (!runs) return `Create ${count} ${copyNoun(count)}`;
-  return count === 1 ? "Run on the copy" : `Run on ${count} copies`;
+export function confirmLabel(
+  copies: readonly CopyDraft[],
+  shared: RunMode,
+): string {
+  const count = copies.length;
+  if (copies.every((copy) => (copy.override ?? shared) === "none")) {
+    return `Create ${count} ${copyNoun(count)}`;
+  }
+  const create = count === 1 ? "Create copy" : `Create ${count} copies`;
+  return `${create} and start ${AGENT_NAME}`;
 }
 
 export function runSummary(mode: RunMode): string {
   if (mode === "none") return "Nothing";
-  return mode === "command" ? "Command" : ACTION_LABEL;
+  return mode === "command" ? AGENT_NAME : ACTION_LABEL;
 }
 
-export function overrideSummary(override: RunMode | null): string {
-  if (override === null) return "Default";
-  if (override === "none") return "Nothing";
-  return override === "command" ? "Command" : `Action: ${ACTION_LABEL}`;
-}
+export const sharedRunNote = (shared: RunMode) =>
+  `${shared === "none" ? "Runs nothing" : `Starts ${runSummary(shared)}`}, like every copy without a choice of its own.`;
 
 export function optionsSummary(options: DuplicateOptions): string {
   return (

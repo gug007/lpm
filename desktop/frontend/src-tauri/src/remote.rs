@@ -75,6 +75,7 @@ mod branches;
 mod conflicts;
 mod conversation;
 mod copy_scripts;
+mod copy_work;
 mod dialog;
 mod dictation;
 mod disk_push;
@@ -336,6 +337,9 @@ const PHONE_FEATURES: &[&str] = &[
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
     crate::copy_scripts::PHONE_FEATURE,
+    copy_work::SETUP_FEATURE,
+    copy_work::MERGE_FEATURE,
+    duplicate::PROMPTS_FEATURE,
     crate::startcheck::PHONE_FEATURE,
     crate::startcheck::SERVICE_FEATURE,
     crate::remote_notes::PIN_FEATURE,
@@ -3975,7 +3979,18 @@ fn handle_msg(
                         // One porcelain scan yields both the branch header and the
                         // expanded changed-file list (replacing the former
                         // git_status + git_changed_files double scan).
-                        let (st, changed) = crate::git::git_status_and_files(&cwd);
+                        // What only a copy has is told with the rest.
+                        let (st, changed, ignored) = match config::peek_parent(&project) {
+                            Some(_) => {
+                                let (st, changed, ignored) =
+                                    crate::git::git_status_files_and_ignored(&cwd);
+                                (st, changed, Some(ignored))
+                            }
+                            None => {
+                                let (st, changed) = crate::git::git_status_and_files(&cwd);
+                                (st, changed, None)
+                            }
+                        };
                         let reply = if !st.is_git_repo {
                             let mut reply = json!({ "t": "git", "project": project, "ok": true, "isRepo": false,
                             "branch": "", "detached": false, "hasUpstream": false, "ahead": 0, "behind": 0,
@@ -4033,8 +4048,10 @@ fn handle_msg(
                                     "HEAD".into(),
                                 ));
                             }
-                            // A copy's commits that go with it.
-                            if let Some(only) = crate::copy_only_here::of_project(&project) {
+                            // What goes with a copy.
+                            if let Some(only) = ignored.and_then(|ignored| {
+                                crate::copy_only_here::with_ignored(&project, Some(ignored))
+                            }) {
                                 reply["onlyHere"] = json!(only);
                             }
                             if let Some(pulled) = crate::gitautopull::last_auto_pull(&cwd) {
@@ -5328,6 +5345,9 @@ fn handle_msg(
         | "gitMergeContinue"
         | "gitConflictTake"
         | "gitConflictResolved" => conflicts::handle(app, out, t, &v),
+        "copySetupOutput" | "stopCopySetup" | "copyMerge" | "copyMergeInto" => {
+            copy_work::handle(out, t, &v)
+        }
         "writeFile" => file_write::handle(out, &v),
         "answers" => {
             let id = str_field("id").unwrap_or_default();
@@ -6911,6 +6931,7 @@ fn install_forwarders(hub: &RemoteHub, app: &AppHandle) {
     signin::install(hub, app);
     tab_share::install(hub, app);
     conflicts::install(hub, app);
+    copy_work::install(hub, app);
     unfinished_sync::install(hub, app);
     let h = hub.clone();
     app.listen("projects-changed", move |_| {

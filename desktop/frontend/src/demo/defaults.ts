@@ -10,7 +10,7 @@ const NULL: string[] = [
   "apply_claude_statusline_custom", "apply_codex_statusline", "attach_project",
   "branch_commit_checks", "pull_request_discussion", "inspect_browser", "page_errors", "clear_page_errors",
   "cancel_action_background", "cancel_file_download", "check_aicl_is", "check_claude_hooks", "check_for_update",
-  "claude_limit_stop", "claude_pool_state", "claude_session_state", "claude_statusline_preset_spec", "clear_job_state",
+  "claude_limit_stop", "claude_pool_state", "claude_session_choices", "claude_session_state", "claude_statusline_preset_spec", "clear_job_state",
   "clear_job_state_global", "clear_openai_key", "clear_port_suggestions",
   "copy_png_image", "crash_report_config", "create_template", "delete_agent_skill",
   "delete_branch", "delete_job_history", "delete_memory_session", "delete_remote_tracking_ref",
