@@ -36,6 +36,19 @@ class ConversationRewindTest {
     }
 
     @Test
+    fun `a rewind knows the pictures its prompt holds, and what lpm puts back`() {
+        val items = listOf(
+            ConversationItem("p1", Kind.Prompt("What's wrong here?", 2)),
+            edit("e1", "/a.ts")
+        )
+        val plan = ConversationRewind.plan(items, "p1")!!
+        assertEquals(2, plan.images)
+        assertEquals(1, plan.count)
+        val files = ConversationRewind.Files(3, whole = false, others = true)
+        assertEquals(3, plan.copy(files = files).count)
+    }
+
+    @Test
     fun `a rewind says when commands ran since, which it doesn't undo`() {
         val ran = ConversationItem(
             "r1",

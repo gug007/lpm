@@ -56,7 +56,7 @@ class AgentAskComposerTest {
         LpmTheme {
             AgentAskCard(
                 ask = ask,
-                onPick = { events += "pick ${it.key}" },
+                onPick = { option, _ -> events += "pick ${option.key}" },
                 onOpen = { events += "open" },
                 agent = "Claude",
                 onWrite = { option, text, _ -> events += "write ${option.key} $text" },
@@ -154,7 +154,7 @@ class AgentAskComposerTest {
             LpmTheme {
                 AgentAskCard(
                     ask = ask(),
-                    onPick = { events += "pick ${it.key}" },
+                    onPick = { option, _ -> events += "pick ${option.key}" },
                     onOpen = {},
                     agent = "Claude"
                 )

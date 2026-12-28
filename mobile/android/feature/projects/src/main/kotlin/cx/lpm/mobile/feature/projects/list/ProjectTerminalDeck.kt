@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -143,13 +144,13 @@ private fun DeckRule() {
 /**
  * Answering a waiting agent's question from its row, on the live Mac's projects: the
  * question each row asks once the Mac has read one ([asks], by status key), asking for
- * it while the row is on screen ([follow]), a pick from its options, and an answer
- * written in one of its text boxes ([write]).
+ * it while the row is on screen ([follow]), a pick from its options, with the own choice
+ * written and not added yet, and an answer written in one of its text boxes ([write]).
  */
 class DeckAsking(
     val asks: Map<String, AgentAsk>,
     val follow: suspend (row: ProjectAgentRow, terminal: String) -> Unit,
-    val pick: (AgentDialogRead, AgentDialogOption) -> Unit,
+    val pick: (AgentDialogRead, AgentDialogOption, adding: AskWords?) -> Unit,
     val write: (AgentDialogRead, AgentDialogOption, text: String, approve: Boolean) -> Unit =
         { _, _, _, _ -> }
 )
@@ -174,7 +175,7 @@ private fun AskingAgentRow(
             AskListRoom {
                 AgentAskCard(
                     ask = ask,
-                    onPick = { asking.pick(ask.read, it) },
+                    onPick = { option, adding -> asking.pick(ask.read, option, adding) },
                     onOpen = onOpen,
                     agent = providerMeta(row.provider).short,
                     modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),

@@ -18,9 +18,13 @@ vi.mock("../../../bridge/runtime", () => ({
   BrowserOpenURL: (url: string) => openUrl(url),
 }));
 const detail = vi.fn();
+const copied = vi.fn(async (_text: string) => {});
 vi.mock("../../../bridge/commands", () => ({
   AgentConversationDetail: (...args: unknown[]) => detail(...args),
+  SetClipboardText: (text: string) => copied(text),
 }));
+const { failed } = vi.hoisted(() => ({ failed: vi.fn() }));
+vi.mock("../../notifications/toast", () => ({ toast: { error: failed } }));
 
 let container: HTMLDivElement;
 let root: Root;
@@ -78,7 +82,33 @@ const command: ToolItem = {
   tail: ["✓ auth.test.ts (12 tests)", "❯ deploy.test.ts running 3 of 9…"],
 };
 
+async function copyCommand(item: ToolItem) {
+  copied.mockClear();
+  failed.mockClear();
+  show(item, false);
+  act(() => void container.querySelector("button")!.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true })));
+  const choice = [...document.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((el) => el.textContent === "Copy command")!;
+  await act(async () => choice.click());
+}
+
 describe("ConversationStep", () => {
+  it("copies the command itself, whole, where the line says what it's for", async () => {
+    const item: ToolItem = { ...command, state: "done", subject: "Run the tests", code: false };
+    const whole = "cd app && npm test -- --run\necho done";
+    detail.mockResolvedValue({ ok: true, parts: [{ label: "Command", text: whole }, { label: "Output", text: "ok" }] });
+    await copyCommand(item);
+    expect(detail).toHaveBeenLastCalledWith("app", "claude", "s", "t", undefined, true);
+    expect(copied).toHaveBeenCalledWith(whole);
+  });
+
+  it("says when it couldn't read the command, rather than copy what it's for", async () => {
+    detail.mockRejectedValue(new Error("gone"));
+    await copyCommand({ ...command, state: "done", subject: "Run the tests", code: false });
+    expect(copied).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledOnce();
+    detail.mockReset();
+  });
+
   it("shows a running command's time and the last lines it printed", () => {
     show(command, true);
     expect(container.textContent).toContain("2m 48s");

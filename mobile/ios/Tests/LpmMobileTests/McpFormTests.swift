@@ -52,6 +52,16 @@ final class McpFormTests: XCTestCase {
         XCTAssertEqual(order.remarks, [], "from an older Mac")
     }
 
+    func testATextCutShortIsOnlyWrittenAgain() {
+        let field = McpFormField(["label": "Name", "current": true, "kind": "text",
+                                  "value": "The big spring …", "cut": true])
+        XCTAssertTrue(field.cut)
+        XCTAssertEqual(field.written, "")
+        let whole = McpFormField(["label": "Name", "current": true, "kind": "text", "value": "Spring"])
+        XCTAssertFalse(whole.cut)
+        XCTAssertEqual(whole.written, "Spring")
+    }
+
     func testALongerListSaysHowManyChoicesAreOutOfSight() {
         let field = McpFormField(["label": "Country", "current": true, "kind": "list", "choicesAbove": 25,
                                   "choicesBelow": 8, "choices": [["label": "Norway"]]])

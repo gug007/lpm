@@ -1,8 +1,10 @@
 import { useState } from "react";
 import type { AgentDialogOption } from "../../agentDialog";
+import { ANSWER_TOO_LONG, tooLong } from "../../answerLength";
 import { askDraft, keepAskDraft } from "../../askDrafts";
 import { isImeComposing } from "../../imeComposing";
 import { askAnswerPlaceholder, askAnswerWhat } from "../../store/askAnswer";
+import { ConversationAskAlert } from "./ConversationAskAlert";
 
 const FIELD =
   "h-8 w-full min-w-0 rounded-[8px] bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] px-2.5 text-[13px] text-[var(--text-primary)] outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_45%,transparent)] placeholder:text-[var(--text-muted)]";
@@ -33,7 +35,8 @@ export function ConversationAskInput({
   const keep = (draft: string) => draftKey && keepAskDraft(draftKey, draft);
   const plan = !!option.approves;
   const ticks = option.checked !== undefined;
-  const ready = text.trim() !== "" || (ticks && !!option.text);
+  const long = tooLong(text);
+  const ready = !long && (text.trim() !== "" || (ticks && !!option.text));
   const send = (approve: boolean) => {
     if (!ready) return;
     keep("");
@@ -48,7 +51,7 @@ export function ConversationAskInput({
       <input
         autoFocus
         aria-label={askAnswerWhat(option)}
-        maxLength={1000}
+        aria-invalid={long || undefined}
         value={text}
         placeholder={askAnswerPlaceholder(agent, option).replace(/…$/, "")}
         onChange={(e) => {
@@ -68,6 +71,7 @@ export function ConversationAskInput({
         }}
         className={FIELD}
       />
+      {long && <ConversationAskAlert text={ANSWER_TOO_LONG} />}
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" disabled={!ready} onClick={() => send(false)} className={MAIN}>
           {ticks ? "Add" : "Send"}

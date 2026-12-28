@@ -97,6 +97,7 @@ internal fun AgentAskOption(
             option.checked == true -> stringResource(R.string.ui_agent_ask_ticked)
             else -> stringResource(R.string.ui_agent_ask_not_ticked)
         },
+        meaning.ifEmpty { null },
         recommended.takeIf { words.recommended },
         stringResource(R.string.ui_agent_ask_your_answer).takeIf { chosen },
         stringResource(R.string.ui_agent_ask_highlighted).takeIf { highlighted }

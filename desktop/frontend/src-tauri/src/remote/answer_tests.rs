@@ -221,6 +221,10 @@ const HELD: &str =
 const FREE: &str = "\n\n  ↑/↓ to navigate · enter to select · esc to cancel";
 
 fn show(hub: &RemoteHub, asked: &str, mark: &str, below: &str) {
+    show_on(hub, "term-1", asked, mark, below);
+}
+
+fn show_on(hub: &RemoteHub, terminal: &str, asked: &str, mark: &str, below: &str) {
     let rows = format!(
         "RULE\n  Ask · Color\n\n{}{below}",
         asked.replace("MARK", mark)
@@ -228,7 +232,7 @@ fn show(hub: &RemoteHub, asked: &str, mark: &str, below: &str) {
     let rows = rows
         .replace("RULE", &"─".repeat(SIZE.0 as usize))
         .replace('\n', "\r\n");
-    hub.ring_push("term-1", &format!("\x1b[2J\x1b[H{rows}"), SIZE);
+    hub.ring_push(terminal, &format!("\x1b[2J\x1b[H{rows}"), SIZE);
 }
 
 fn id_on_screen(hub: &RemoteHub) -> String {
@@ -293,4 +297,71 @@ fn an_answer_to_the_question_before_leaves_the_text_in_the_message_box() {
     let mut pick = request(PICK);
     pick.dialog = "the size asked before".into();
     assert_eq!(made_way(COLOR, &open, &pick), (vec![], false));
+}
+
+// An older phone's Deny names no question: the text went out of the box before the
+// answer was refused.
+#[test]
+fn an_older_phones_late_deny_leaves_the_text_in_the_message_box() {
+    let mut open = entry("claude_code_s1", STATUS_WAITING);
+    open.pane_id = "older-deny".into();
+    let mut deny = request(DENY);
+    deny.terminal = "older-deny".into();
+    let hub = RemoteHub::default();
+    let pressed = std::cell::RefCell::new(Vec::new());
+    let press = |keys: &str| {
+        pressed.borrow_mut().push(keys.to_string());
+        show_on(&hub, &deny.terminal, COLOR, "❯", FREE);
+        Ok(())
+    };
+
+    show_on(&hub, &deny.terminal, COLOR, " ", HELD);
+    let told = json!({ "id": "the size asked before" });
+    super::super::alerted::note(&deny.terminal, deny.ts, &told);
+    assert!(make_way(&hub, &[open.clone()], &deny, press).is_err());
+    assert!(pressed.borrow().is_empty());
+
+    super::super::alerted::note(&deny.terminal, deny.ts, &json!({ "id": color_id() }));
+    assert_eq!(make_way(&hub, &[open], &deny, press), Ok(()));
+    assert_eq!(*pressed.borrow(), [crate::agent_dialog::PUT_AWAY]);
+}
+
+// Everything past the first 1,000 characters was left out without a word.
+#[test]
+fn an_answer_too_long_is_refused_before_anything_is_typed() {
+    let open = [entry("claude_code_s1", STATUS_WAITING)];
+    let mut written = request(INPUT);
+    written.dialog = color_id();
+    written.text = format!(" {} ", "é".repeat(1000));
+    assert!(
+        made_way(COLOR, &open, &written).1,
+        "spaces at its ends don't count"
+    );
+    written.text = "é".repeat(1001);
+    assert_eq!(made_way(COLOR, &open, &written), (vec![], false));
+    assert_eq!(
+        make_way(&RemoteHub::default(), &open, &written, |_| Ok(())),
+        Err("That answer is too long. Keep it under 1,000 characters.".into())
+    );
+
+    let mut note = request(FORM);
+    note.form = Some(crate::agent_dialog::FormAction::Note {
+        text: "a".repeat(1001),
+    });
+    assert_eq!(
+        make_way(&RemoteHub::default(), &open, &note, |_| Ok(())),
+        Err("That note is too long. Keep it under 1,000 characters.".into())
+    );
+
+    let mut form = request(MCP_FORM);
+    form.mcp_form = Some(crate::agent_dialog::McpFormAction::Text {
+        text: "a".repeat(1001),
+    });
+    let mut held = open[0].clone();
+    held.held = true;
+    held.form = true;
+    assert_eq!(
+        make_way(&RemoteHub::default(), &[held], &form, |_| Ok(())),
+        Err("That answer is too long. Keep it under 1,000 characters.".into())
+    );
 }

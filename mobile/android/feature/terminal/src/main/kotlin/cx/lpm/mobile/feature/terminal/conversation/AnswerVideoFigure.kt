@@ -60,8 +60,31 @@ internal fun AnswerVideoFigure(
             )
             Actions(video, videos)
         }
+        video.unfinished?.let { unfinished ->
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = stringResource(R.string.conversation_video_unfinished, unfinished.why),
+                    style = LpmTheme.typography.caption1,
+                    color = LpmTheme.colors.red,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Dismiss { videos.remove(unfinished.id) }
+            }
+        }
     }
 }
+
+@Composable
+private fun Dismiss(onClick: () -> Unit) = ConversationActionIcon(
+    DesignR.drawable.ic_close,
+    stringResource(R.string.conversation_dismiss),
+    onClick = onClick
+)
 
 @Composable
 private fun Picture(
@@ -95,7 +118,7 @@ private fun Actions(video: AnswerVideo, videos: ConversationVideos) {
     when (video.stage) {
         Stage.Making -> VideoPill(
             stringResource(R.string.conversation_video_stop),
-            onClick = { videos.remove(video) }
+            onClick = { videos.remove(video.id) }
         )
 
         Stage.Ready -> {
@@ -115,11 +138,7 @@ private fun Actions(video: AnswerVideo, videos: ConversationVideos) {
                 stringResource(R.string.conversation_try_again),
                 onClick = { videos.start(video.item, video.depth, video.quality) }
             )
-            ConversationActionIcon(
-                DesignR.drawable.ic_close,
-                stringResource(R.string.conversation_dismiss),
-                onClick = { videos.remove(video) }
-            )
+            Dismiss { videos.remove(video.id) }
         }
     }
 }

@@ -19,10 +19,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -46,10 +43,10 @@ import cx.lpm.mobile.core.designsystem.component.TouchTarget
 import cx.lpm.mobile.core.designsystem.component.clickableTarget
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.isAnswerTooLong
 
 private val FieldShape = RoundedCornerShape(8.dp)
 private val ButtonShape = RoundedCornerShape(6.dp)
-private const val MAX_LENGTH = 1000
 
 /**
  * An answer written in the card, for a text box the agent's dialog has: a question's own
@@ -62,8 +59,12 @@ private const val MAX_LENGTH = 1000
 internal fun AgentAskInput(
     agent: String,
     option: AgentDialogOption,
+    text: String,
+    onText: (String) -> Unit,
     enabled: Boolean,
     sending: Boolean,
+    /** It takes the keyboard as it opens, and not when its card comes back with it. */
+    focuses: Boolean,
     onSend: (text: String, approve: Boolean) -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
@@ -71,18 +72,18 @@ internal fun AgentAskInput(
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
     val haptics = LocalHapticFeedback.current
-    var text by rememberSaveable { mutableStateOf(option.text.orEmpty()) }
     val plan = option.approves
     val ticks = option.checked != null
-    val ready = enabled && !sending && sendable(text, option)
+    val long = isAnswerTooLong(text)
+    val ready = enabled && !sending && !long && sendable(text, option)
     val send = { approve: Boolean, value: String ->
-        if (enabled && !sending && sendable(value, option)) {
+        if (enabled && !sending && !isAnswerTooLong(value) && sendable(value, option)) {
             haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
             onSend(value, approve)
         }
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(focus) { focus.requestFocus() }
+    LaunchedEffect(focuses) { if (focuses) focus.requestFocus() }
     val style = typography.subheadline.copy(color = colors.label)
     val name = option.answerName()
     val placeholder = option.answerPlaceholder(agent).removeSuffix("…")
@@ -91,12 +92,13 @@ internal fun AgentAskInput(
             value = text,
             onValueChange = { new ->
                 val returned = new.length == text.length + 1 && new.any(::isNewline)
-                text = if (returned) {
+                val line = if (returned) {
                     new.filterNot(::isNewline)
                 } else {
                     new.map { if (isNewline(it)) ' ' else it }.joinToString("")
-                }.take(MAX_LENGTH)
-                if (returned) send(false, text)
+                }
+                onText(line)
+                if (returned) send(false, line)
             },
             modifier = Modifier
                 .fillMaxWidth()
@@ -132,6 +134,13 @@ internal fun AgentAskInput(
                 }
             }
         )
+        if (long) {
+            Text(
+                stringResource(R.string.ui_agent_ask_too_long),
+                style = typography.footnote,
+                color = colors.red
+            )
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),

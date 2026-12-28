@@ -16,7 +16,7 @@ interface SidebarAgentAskProps {
  *  question, boxes to tick and the Submit that moves on. */
 export function SidebarAgentAsk({ projectName, agent, terminalId, lead, onOpen }: SidebarAgentAskProps) {
   const dialog = useAgentDialog(terminalId);
-  const { answer, write, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen);
+  const { answer, write, waiting, stuck } = useAgentAnswer(terminalId, dialog, onOpen, agent.since);
 
   if (!dialog || dialog.mcpForm) return null;
   return (

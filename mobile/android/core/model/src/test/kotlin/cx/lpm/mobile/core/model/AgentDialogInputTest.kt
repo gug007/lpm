@@ -91,4 +91,23 @@ class AgentDialogInputTest {
         assertFalse(dialog.ends(own))
         assertTrue(dialog.ends(chat))
     }
+
+    @Test
+    fun `an answer's length is counted as the Mac types it`() {
+        assertFalse(isAnswerTooLong("a".repeat(1_000)))
+        assertTrue(isAnswerTooLong("a".repeat(1_001)))
+        assertFalse("each line trimmed", isAnswerTooLong("  " + "a".repeat(1_000) + "  \n\n "))
+        assertFalse("an emoji is one", isAnswerTooLong("\uD83D\uDE00".repeat(1_000)))
+        assertTrue(isAnswerTooLong("\uD83D\uDE00".repeat(1_001)))
+    }
+
+    @Test
+    fun `an added choice goes once its box is sent empty`() {
+        val own = AgentDialogOption("2", "Other", "", typed = true, checked = true, input = true)
+        assertTrue(own.copy(text = "Teal").clears)
+        assertFalse(own.copy(text = "").clears)
+        assertFalse("not a box among others", own.copy(checked = null, text = "Teal").clears)
+        assertTrue(own.copy(text = "Teal and\nblue").holds("Teal and blue"))
+        assertFalse(own.copy(text = "Teal").holds("Blue"))
+    }
 }

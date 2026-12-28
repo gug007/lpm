@@ -3,6 +3,7 @@
 //! names the call, says how the work ended and holds what a subagent reported.
 use crate::agent_conversation::{capped, first_text, flag, str_of, ToolCall};
 use crate::agent_conversation_claude::tagged;
+use crate::agent_conversation_teammate::unescaped;
 use crate::agent_conversation_thought::secs;
 use crate::agent_conversation_tools::{exited, stopped, REPORT_CHARS};
 use serde_json::Value;
@@ -46,10 +47,10 @@ fn handed_back(record: &Value) -> Option<(&str, &str)> {
 
 /// The whole report of subagent `agent` that `record` delivers, as a message or
 /// in the notification that it ended.
-pub(crate) fn report_in<'a>(record: &'a Value, agent: &str) -> Option<&'a str> {
+pub(crate) fn report_in(record: &Value, agent: &str) -> Option<String> {
     let queued = record.get("attachment");
     if let Some((from, report)) = handed_back(queued.unwrap_or(record)) {
-        return (from == agent).then_some(report);
+        return (from == agent).then(|| report.into());
     }
     let content = match queued {
         Some(queued) => queued.get("prompt"),
@@ -57,7 +58,7 @@ pub(crate) fn report_in<'a>(record: &'a Value, agent: &str) -> Option<&'a str> {
     };
     let text = notification(content?).filter(|text| tag(text, "task-id") == agent)?;
     let report = tag(text, "result");
-    (!report.is_empty() && !report.starts_with(SENT)).then_some(report)
+    (!report.is_empty() && !report.starts_with(SENT)).then(|| written(report))
 }
 
 /// The call once the work it sent off is over: a subagent with what it
@@ -68,7 +69,7 @@ pub(crate) fn came_back(call: &mut ToolCall, text: &str, handed: &HandedBack) {
         let report = tag(text, "result");
         if !report.starts_with(SENT) {
             if !report.is_empty() {
-                run.report = capped(report, REPORT_CHARS);
+                run.report = capped(&written(report), REPORT_CHARS);
             }
         } else if let Some(report) = handed.0.get(tag(text, "task-id")) {
             run.report = report.clone();
@@ -100,7 +101,7 @@ pub(crate) fn came_back(call: &mut ToolCall, text: &str, handed: &HandedBack) {
 pub(crate) fn summary(text: &str) -> Option<String> {
     let said = tag(text, "summary");
     if !said.is_empty() {
-        return Some(said.into());
+        return Some(written(said));
     }
     Some(match tag(text, "status") {
         "" => return None,
@@ -112,6 +113,20 @@ pub(crate) fn summary(text: &str) -> Option<String> {
 
 fn tag<'a>(text: &'a str, name: &str) -> &'a str {
     tagged(text, name).unwrap_or_default().trim()
+}
+
+const ENTITIES: &[&str] = &["&lt;", "&gt;", "&amp;", "&quot;", "&apos;", "&#39;"];
+
+/// A tag's text as it was written: Claude Code puts entities in place of its
+/// "<", ">" and "&". Text that still has one is from a version that didn't, and
+/// an entity in it is the agent's own.
+fn written(text: &str) -> String {
+    let bare = |at: usize| !ENTITIES.iter().any(|e| text[at..].starts_with(e));
+    if text.contains(['<', '>']) || text.match_indices('&').any(|(at, _)| bare(at)) {
+        text.into()
+    } else {
+        unescaped(text)
+    }
 }
 
 /// "… failed with exit code 2" → "2".

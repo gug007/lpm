@@ -19,31 +19,41 @@ struct ConversationAskNote: View {
 
     var body: some View {
         if editing {
-            HStack(spacing: 6) {
-                TextField("A note to go with your answer", text: $text)
-                    .font(.subheadline)
-                    .textInputAutocapitalization(.sentences)
-                    .submitLabel(.done)
-                    .focused($focused)
-                    .onSubmit {
-                        onSave(text)
+            let long = AskWords.isTooLong(text)
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(spacing: 6) {
+                    TextField("A note to go with your answer", text: $text)
+                        .font(.subheadline)
+                        .textInputAutocapitalization(.sentences)
+                        .submitLabel(.done)
+                        .focused($focused)
+                        .onSubmit {
+                            guard !long else { return focused = true }
+                            onSave(text)
+                            editing = false
+                        }
+                    Button {
                         editing = false
+                    } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.secondary)
                     }
-                Button {
-                    editing = false
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Close the note")
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Close the note")
-            }
-            .padding(.horizontal, 10)
-            .frame(minHeight: 36)
-            .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .strokeBorder(Color.orange.opacity(0.45))
+                .padding(.horizontal, 10)
+                .frame(minHeight: 36)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(Color.orange.opacity(0.45))
+                }
+                if long {
+                    Text(AskWords.noteTooLong)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
             }
             .onAppear { focused = true }
         } else if !note.isEmpty {

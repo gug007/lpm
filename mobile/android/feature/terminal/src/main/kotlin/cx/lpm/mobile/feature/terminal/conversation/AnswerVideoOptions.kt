@@ -34,7 +34,7 @@ internal fun AnswerVideoOptions(video: AnswerVideo, videos: ConversationVideos) 
             ContextMenuDivider()
             ContextMenuItem(
                 title = stringResource(R.string.conversation_video_remove),
-                onClick = { videos.remove(video) },
+                onClick = { videos.remove(video.id) },
                 icon = painterResource(DesignR.drawable.ic_delete),
                 destructive = true
             )

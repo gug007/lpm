@@ -319,7 +319,11 @@ fn replied(app: &AppHandle, token: &str, message: &Value) -> Seen {
         say(token, chat, id, "That question isn't waiting any more.");
         return Seen::Handled;
     };
-    let outcome = telegramask::reply(&ask, message["text"].as_str().unwrap_or_default());
+    let outcome = telegramask::reply(
+        &ask,
+        &entry.picked,
+        message["text"].as_str().unwrap_or_default(),
+    );
     if outcome == Outcome::Ignore {
         return Seen::Handled;
     }

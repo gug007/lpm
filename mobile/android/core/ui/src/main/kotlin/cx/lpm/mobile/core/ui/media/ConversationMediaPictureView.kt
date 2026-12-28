@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationMedia
+import cx.lpm.mobile.core.model.MediaFile
 import cx.lpm.mobile.core.ui.R
 
 /**
@@ -39,14 +40,14 @@ import cx.lpm.mobile.core.ui.R
  */
 @Composable
 fun ConversationMediaPictureView(
-    path: String,
+    file: MediaFile,
     actions: ConversationMediaActions,
     modifier: Modifier = Modifier,
     small: Boolean = false,
     opens: ConversationMedia? = null
 ) {
-    LaunchedEffect(path) { actions.onLoadPicture(path) }
-    val state = actions.picture(path)
+    LaunchedEffect(file) { actions.onLoadPicture(file) }
+    val state = actions.picture(file)
     val colors = LpmTheme.colors
     val opening = opens?.let { media ->
         val label = stringResource(R.string.ui_media_full_screen, media.name)

@@ -4,6 +4,7 @@ import { useAutoGrowTextarea } from "../../hooks/useAutoGrowTextarea";
 import { isImeComposing } from "../../imeComposing";
 import { enterHint } from "../../shortcutHints";
 import { PencilIcon, TrashIcon } from "../icons";
+import { WRITTEN_PLUGINS } from "../markdownPlugins";
 import { MessageMarkdown } from "../MessageMarkdown";
 import { BTN_PRIMARY, BTN_SECONDARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
 import { CopyNoteButton } from "./CopyNoteButton";
@@ -81,7 +82,7 @@ export const NoteRow = memo(function NoteRow({
             </div>
           </div>
         ) : (
-          <MessageMarkdown text={message.text} />
+          <MessageMarkdown text={message.text} remarkPlugins={WRITTEN_PLUGINS} />
         )}
         {message.attachments && message.attachments.length > 0 && (
           <div className="mt-2 flex flex-wrap gap-2">

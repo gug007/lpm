@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { toOpened } from "../../conversation/openedInView";
 import { markSeen } from "../../conversation/seen";
 import type { ConversationItem } from "../../conversation/types";
 import type { ConversationRowsPlace } from "./ConversationRows";
@@ -17,8 +18,10 @@ export interface ConversationScroll {
   newCount: number;
   onScroll: () => void;
   jumpToEnd: () => void;
-  /** Prompts land without taking the reader to the end, until they go there.
-   *  False when they're at it, with no place to keep. */
+  /** Goes there unless the reader has scrolled away from it. */
+  keepToEnd: () => void;
+  /** A prompt just sent lands without taking the reader to the end. False when
+   *  they're at it, with no place to keep. */
   stay: () => boolean;
   /** After the reader is brought to something above the end. */
   leaveEnd: () => void;
@@ -45,7 +48,9 @@ export function useConversationScroll(
   const [atEnd, setAtEnd] = useState(true);
   const [leftAt, setLeftAt] = useState<string | null>(null);
   const following = useRef(true);
-  const staying = useRef(false);
+  // The reply whose first line the list stopped at, for a reader who was at the
+  // end, and how far down the screen it was put.
+  const stopped = useRef<{ reply: string; top: number } | null>(null);
   const lastTop = useRef(0);
   const placed = useRef(false);
   const last = items[items.length - 1];
@@ -54,6 +59,14 @@ export function useConversationScroll(
   const lastPrompt = items.findLast((item) => item.kind === "prompt")?.id;
 
   const toEnd = useCallback(() => place.current?.toEnd(), [place]);
+  const downScreen = useCallback(
+    (id: string) => (place.current?.startOfEntry(id) ?? Infinity) - (scroller.current?.scrollTop ?? 0),
+    [scroller, place],
+  );
+  const wasAtEnd = useCallback(() => {
+    const at = stopped.current;
+    return following.current || (at !== null && Math.abs(downScreen(at.reply) - at.top) < END_SLACK);
+  }, [downScreen]);
 
   const shownFirst = useRef(firstId);
   const shownPrompt = useRef(lastPrompt);
@@ -76,15 +89,15 @@ export function useConversationScroll(
     const grewOnTop =
       firstId !== shownFirst.current && items.findIndex((item) => item.id === shownFirst.current) > 0;
     shownFirst.current = firstId;
+    const prompted = lastPrompt !== shownPrompt.current;
+    shownPrompt.current = lastPrompt;
     if (grewOnTop) return;
-    // A prompt just sent brings the reader back to the end, to watch it land,
-    // unless they sent one to stay where they are.
-    if (lastPrompt !== shownPrompt.current) {
-      shownPrompt.current = lastPrompt;
-      if (placed.current && !staying.current) following.current = true;
-    }
+    // The next turn is followed from its prompt on, by a reader the last reply
+    // stopped too. One who has scrolled away is left there: sending took them to
+    // the end, and they've left it since, or the prompt wasn't theirs.
+    if (prompted && placed.current && wasAtEnd()) following.current = true;
     if (placed.current && following.current) toEnd();
-  }, [scroller, items, follow, firstId, lastPrompt, toEnd]);
+  }, [scroller, items, follow, firstId, lastPrompt, toEnd, wasAtEnd]);
 
   const reply = last?.kind === "text" ? last.id : undefined;
   useLayoutEffect(() => {
@@ -97,10 +110,11 @@ export function useConversationScroll(
       return;
     }
     following.current = false;
+    stopped.current = { reply, top: downScreen(reply) };
     lastTop.current = el.scrollTop;
     setAtEnd(false);
     setLeftAt(reply);
-  }, [scroller, place, live, lastId, reply, toEnd]);
+  }, [scroller, place, live, lastId, reply, toEnd, downScreen]);
 
   // The end stays in view while the reader is at it, when the pane gets shorter
   // (a taller composer, a smaller window) and when what's above or below the
@@ -155,18 +169,25 @@ export function useConversationScroll(
     else if (top < lastTop.current) following.current = false;
     lastTop.current = top;
     const end = following.current;
-    if (end) staying.current = false;
+    if (end) stopped.current = null;
     setAtEnd(end);
     setLeftAt((was) => (end ? null : (was ?? lastId ?? null)));
   }, [scroller, lastId]);
 
   const jumpToEnd = useCallback(() => {
     following.current = true;
-    staying.current = false;
+    stopped.current = null;
     toEnd();
   }, [toEnd]);
 
-  const stay = useCallback(() => (staying.current = !following.current), []);
+  const keepToEnd = useCallback(() => {
+    if (wasAtEnd()) jumpToEnd();
+  }, [wasAtEnd, jumpToEnd]);
+
+  const stay = useCallback(() => {
+    stopped.current = null;
+    return !following.current;
+  }, []);
 
   // Told at once: the list growing before the scroll is heard of would put the
   // reader back at the end.
@@ -176,15 +197,16 @@ export function useConversationScroll(
   }, [scroller]);
 
   // A step the reader opens or shuts stays where they clicked it, at the end
-  // too: it opens downward, and the end is let go once it's out of view.
-  const folded = useRef(0);
+  // too: it opens downward, and the end is let go once it's out of view. One that
+  // names the list it opens (aria-controls) has it brought into view.
+  const folded = useRef<{ by: Element | null; until: number; atEnd: boolean } | null>(null);
   useEffect(() => {
     const el = scroller.current;
     if (!el) return;
     const clicked = (e: MouseEvent) => {
       const fold = e.target instanceof Element ? e.target.closest(FOLD) : null;
       if (!fold || !placed.current) return;
-      folded.current = performance.now() + OPENED_MS;
+      folded.current = { by: fold, until: performance.now() + OPENED_MS, atEnd: following.current };
       place.current?.hold(fold.getBoundingClientRect().top - el.getBoundingClientRect().top, true);
     };
     el.addEventListener("click", clicked, true);
@@ -196,13 +218,20 @@ export function useConversationScroll(
   const onRowsResize = useCallback(() => {
     const el = scroller.current;
     if (!placed.current || !el) return;
-    if (performance.now() < folded.current) {
+    const fold = folded.current;
+    if (fold && performance.now() < fold.until) {
       following.current = false;
+      const list = document.getElementById(fold.by?.getAttribute("aria-controls") ?? "");
+      if (list) {
+        fold.by = null;
+        const down = toOpened(el, list, zoom, fold.atEnd);
+        if (down > 0) place.current?.toOffset(el.scrollTop + down);
+      }
       onScroll();
     } else if (following.current) toEnd();
-  }, [scroller, toEnd, onScroll]);
+  }, [scroller, place, zoom, toEnd, onScroll]);
 
   const from = leftAt ? items.findIndex((item) => item.id === leftAt) : -1;
   const newCount = from === -1 ? 0 : items.slice(from + 1).filter(counts).length;
-  return { atEnd, newCount, onScroll, jumpToEnd, stay, leaveEnd, onRowsResize };
+  return { atEnd, newCount, onScroll, jumpToEnd, keepToEnd, stay, leaveEnd, onRowsResize };
 }

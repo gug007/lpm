@@ -1,11 +1,12 @@
 import { lazy, Suspense, useRef, useState } from "react";
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
-import { dialogAbout } from "../agentDialogAbout";
 import { questionStep } from "../agentDialogForm";
 import type { SidebarAgentRow } from "../sidebarAgents";
+import { AgentAskAbout } from "./AgentAskAbout";
 import { AgentAskOptions } from "./AgentAskOptions";
 import { AgentAskStep } from "./AgentAskStep";
 import { AskInFullButton } from "./askInFull/AskInFullButton";
+import { ConversationAskFolded } from "./conversation/ConversationAskFolded";
 
 // Loaded when first opened: it draws what the chat does, which the sidebar has
 // no other need of.
@@ -46,7 +47,6 @@ export function SidebarAgentAskCard({
 }: SidebarAgentAskCardProps) {
   const card = useRef<HTMLDivElement>(null);
   const [full, setFull] = useState<HTMLElement | null>(null);
-  const { why, what } = dialogAbout(dialog);
   const stepped = questionStep(dialog.tabs) !== null;
   const question = dialog.question && (
     <div className="max-h-60 min-w-0 flex-1 overflow-y-auto whitespace-pre-wrap text-[11.5px] font-medium leading-snug text-[var(--text-primary)]">
@@ -64,12 +64,8 @@ export function SidebarAgentAskCard({
           <AskInFullButton open={full !== null} onToggle={() => setFull(full ? null : card.current)} />
         </div>
         {stepped && question}
-        {what.length > 0 && (
-          <div className="max-h-60 overflow-y-auto whitespace-pre-wrap font-mono text-[10.5px] leading-snug text-[var(--text-primary)] [overflow-wrap:anywhere]">
-            {why.length > 0 && <div className="mb-1 text-[var(--text-secondary)]">{why.join("\n")}</div>}
-            <div>{what.join("\n")}</div>
-          </div>
-        )}
+        <ConversationAskFolded dialog={dialog} />
+        <AgentAskAbout dialog={dialog} height="max-h-60" />
         <div className="flex flex-col gap-0.5" role="group" aria-label="Answers">
           <AgentAskOptions
             // What was written in the other goes on here once it closes.

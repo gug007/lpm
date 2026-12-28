@@ -8,23 +8,13 @@ struct AgentAskInput: View {
     let agent: String
     let option: AgentDialogOption
     let sending: Bool
+    @Binding var text: String
+    /// It takes the keyboard as it opens, but not when its card comes back with it.
+    var focuses = true
     let onSend: (_ text: String, _ approve: Bool) -> Void
     let onClose: () -> Void
-    @State private var text: String
     @FocusState private var focused: Bool
     @Environment(\.isEnabled) private var enabled
-
-    static let limit = 1000
-
-    init(agent: String, option: AgentDialogOption, sending: Bool,
-         onSend: @escaping (_ text: String, _ approve: Bool) -> Void, onClose: @escaping () -> Void) {
-        self.agent = agent
-        self.option = option
-        self.sending = sending
-        self.onSend = onSend
-        self.onClose = onClose
-        _text = State(initialValue: option.text ?? "")
-    }
 
     private var plan: Bool { option.approves }
     private var ticks: Bool { option.checked != nil }
@@ -42,7 +32,8 @@ struct AgentAskInput: View {
     }
 
     var body: some View {
-        let ready = Self.ready(text, in: option) && !sending
+        let long = AskWords.isTooLong(text)
+        let ready = Self.ready(text, in: option) && !long && !sending
         VStack(alignment: .leading, spacing: 8) {
             TextField(Self.prompt(option, agent: agent), text: $text, axis: .vertical)
                 .font(.subheadline)
@@ -60,6 +51,12 @@ struct AgentAskInput: View {
                         .strokeBorder(Color.orange.opacity(0.45))
                 }
                 .onChange(of: text) { old, new in typed(old, new) }
+            if long {
+                Text(AskWords.tooLong)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             FlowLayout(spacing: 6, centered: true) {
                 button(ticks ? "Add" : "Send", fill: Color.orange.opacity(0.2), tint: .orange) { send(false) }
                     .disabled(!ready)
@@ -75,25 +72,21 @@ struct AgentAskInput: View {
                 }
             }
         }
-        .onAppear { focused = true }
+        .onAppear { if focuses { focused = true } }
     }
 
     /// Return sends, as it does on the desktop; a newline pasted in reads as a space.
     private func typed(_ old: String, _ new: String) {
-        guard new.contains(where: \.isNewline) else {
-            if new.count > Self.limit { text = String(new.prefix(Self.limit)) }
-            return
-        }
+        guard new.contains(where: \.isNewline) else { return }
         let returned = new.count == old.count + 1
-        let flat = String((returned ? new.filter { !$0.isNewline } : String(new.map { $0.isNewline ? " " : $0 }))
-            .prefix(Self.limit))
+        let flat = returned ? new.filter { !$0.isNewline } : String(new.map { $0.isNewline ? " " : $0 })
         text = flat
         if returned { send(false, flat) }
     }
 
     private func send(_ approve: Bool, _ value: String? = nil) {
         let value = value ?? text
-        guard enabled, !sending, Self.ready(value, in: option) else { return }
+        guard enabled, !sending, Self.ready(value, in: option), !AskWords.isTooLong(value) else { return }
         onSend(value, approve)
     }
 

@@ -12,6 +12,7 @@ class WebkitShimTest {
         assertEquals(
             listOf(
                 "input",
+                "enter",
                 "resize",
                 "ready",
                 "submitted",
@@ -25,7 +26,7 @@ class WebkitShimTest {
         )
         assertTrue(
             terminal.contains(
-                """for (const name of ["input","resize","ready","submitted","openPath","openURL","extent","find","selection"])"""
+                """for (const name of ["input","enter","resize","ready","submitted","openPath","openURL","extent","find","selection"])"""
             )
         )
     }

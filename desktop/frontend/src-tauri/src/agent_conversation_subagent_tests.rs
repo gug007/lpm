@@ -195,7 +195,7 @@ fn a_subagent_whose_meta_says_finished_has_ended() {
     let mut items = vec![away("toolu_1")];
     let mut subagents = Subagents::default();
     subagents.fill(&transcript, &mut items);
-    assert!(run(&items[0]).ended);
+    assert!(run(&items[0]).ended && !run(&items[0]).quiet);
     assert_eq!(run(&items[0]).steps, Some(1));
     append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
     assert!(!subagents.moved());
@@ -210,8 +210,68 @@ fn a_subagent_long_quiet_with_no_transcript_has_ended() {
     items[0].at = Some(long_ago);
     items[1].at = Some(chrono::Utc::now().timestamp_millis());
     Subagents::default().fill(&transcript, &mut items);
-    assert!(run(&items[0]).ended);
-    assert!(!run(&items[1]).ended);
+    assert!(run(&items[0]).ended && run(&items[0]).quiet);
+    assert!(!run(&items[1]).ended && !run(&items[1]).quiet);
+}
+
+#[test]
+fn a_subagent_its_turn_waits_on_is_at_work_however_long_its_step_takes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, _) = session(dir.path(), "toolu_1");
+    let mut items = vec![agent_call("toolu_2")];
+    items[0].at = Some(chrono::Utc::now().timestamp_millis() - 2 * 60 * 60 * 1000);
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert!(!run(&items[0]).ended && !run(&items[0]).quiet);
+    assert!(!subagents.moved());
+}
+
+#[test]
+fn a_subagent_that_went_quiet_is_at_work_again_once_it_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, steps) = session(dir.path(), "toolu_1");
+    append(&steps, &uses("t1", "Bash", json!({"command": "make"})));
+    let long_ago = SystemTime::now() - 4 * QUIET;
+    let file = File::options().append(true).open(&steps).unwrap();
+    file.set_modified(long_ago).unwrap();
+    let mut items = vec![away("toolu_1")];
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert!(run(&items[0]).quiet);
+    assert!(!subagents.moved());
+    append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
+    assert!(subagents.moved());
+    subagents.follows.get_mut("toolu_1").unwrap().looked = None;
+    subagents.fill(&transcript, &mut items);
+    assert!(!run(&items[0]).ended && !run(&items[0]).quiet);
+    assert_eq!(run(&items[0]).steps, Some(2));
+}
+
+#[test]
+fn a_subagent_whose_claude_is_gone_was_left_behind() {
+    let config = tempfile::tempdir().unwrap();
+    let project = config.path().join("projects").join("-shop");
+    fs::create_dir_all(&project).unwrap();
+    let (transcript, steps) = session(&project, "toolu_1");
+    append(&steps, &uses("t1", "Bash", json!({"command": "make"})));
+    let sessions = config.path().join("sessions");
+    fs::create_dir_all(&sessions).unwrap();
+    let later = chrono::Utc::now().timestamp_millis() + 60_000;
+    let claude = json!({"pid": std::process::id(), "sessionId": "s", "startedAt": later});
+    fs::write(sessions.join("1.json"), claude.to_string()).unwrap();
+    let mut items = vec![away("toolu_1"), agent_call("toolu_1")];
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert!(run(&items[0]).ended && run(&items[0]).quiet);
+    assert!(!run(&items[1]).ended && !run(&items[1]).quiet);
+    assert!(!subagents.moved());
+    let file = File::options().append(true).open(&steps).unwrap();
+    file.set_modified(SystemTime::now() + Duration::from_secs(120))
+        .unwrap();
+    assert!(subagents.moved());
+    subagents.follows.get_mut("toolu_1").unwrap().looked = None;
+    subagents.fill(&transcript, &mut items);
+    assert!(!run(&items[0]).ended && !run(&items[0]).quiet);
 }
 
 #[test]
@@ -229,9 +289,48 @@ fn a_subagent_back_is_let_go() {
     if let Body::Tool(call) = &mut back.body {
         call.over(ToolState::Done);
     }
-    subagents.fill(&transcript, &mut [back]);
+    let mut back = [back];
+    subagents.fill(&transcript, &mut back);
+    subagents.keep(&back);
     append(&steps, &uses("t2", "Grep", json!({"pattern": "retry"})));
     assert!(!subagents.moved());
+}
+
+/// A transcript of more than one read's worth of steps, its last line torn.
+fn long_steps(steps: &Path) -> u64 {
+    let line = uses("t", "Bash", json!({"command": "x".repeat(READ / 4)}));
+    let count = 9;
+    append(steps, &line.repeat(count));
+    append(steps, "{\"type\":\"assis");
+    let file = File::options().append(true).open(steps).unwrap();
+    file.set_modified(SystemTime::now() - 4 * QUIET).unwrap();
+    count as u64
+}
+
+#[test]
+fn a_subagent_is_read_to_its_end_the_first_time_and_then_over_a_few_looks() {
+    let dir = tempfile::tempdir().unwrap();
+    let (transcript, steps) = session(dir.path(), "toolu_1");
+    let count = long_steps(&steps);
+    let mut items = vec![away("toolu_1")];
+    let mut subagents = Subagents::default();
+    subagents.fill(&transcript, &mut items);
+    assert!(run(&items[0]).quiet);
+    assert_eq!(run(&items[0]).steps, Some(count));
+    assert!(
+        !subagents.moved(),
+        "a torn last line isn't looked for again"
+    );
+
+    append(&steps, "\"}\n");
+    long_steps(&steps);
+    let mut looks = 0;
+    while run(&items[0]).steps != Some(count * 2) {
+        assert!(subagents.moved() && looks < 10);
+        subagents.fill(&transcript, &mut items);
+        looks += 1;
+    }
+    assert!(looks > 1);
 }
 
 #[test]

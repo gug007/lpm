@@ -78,5 +78,9 @@ class MarkdownTableTest {
     @Test
     fun plainTextKeepsTheCellsApartByTabs() {
         assertEquals("a\tb\n1\t2", markdownPlainText("| a | b |\n|---|---|\n| 1 | 2 |"))
+        assertEquals(
+            "Test\tResult\nLogin\tpassed",
+            markdownPlainText("| Test | Result |\n|---|---|\n| **Login** | `passed` |")
+        )
     }
 }

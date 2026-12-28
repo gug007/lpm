@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { ToolItem } from "../../conversation/types";
 import { ConversationAgentRow } from "./ConversationAgentRow";
+import { ConversationScopeContext, type ConversationScope } from "./conversationScope";
 import { ConversationStateProvider } from "./ConversationStateProvider";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -28,13 +29,16 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function show(item: ToolItem, live: boolean) {
+function show(item: ToolItem, live: boolean, openAgent?: (id: string) => void) {
+  const scope = { openAgent } as unknown as ConversationScope;
   const state = { live, revealed: false, stopped: new Map() };
   act(() =>
     root.render(
-      <ConversationStateProvider value={state}>
-        <ConversationAgentRow item={item} />
-      </ConversationStateProvider>,
+      <ConversationScopeContext.Provider value={scope}>
+        <ConversationStateProvider value={state}>
+          <ConversationAgentRow item={item} />
+        </ConversationStateProvider>
+      </ConversationScopeContext.Provider>,
     ),
   );
 }
@@ -62,6 +66,16 @@ it("says in a line under a finished agent's row what it found", () => {
   expect([...container.querySelectorAll("p[title]")]).toEqual([]);
   act(() => row.click());
   expect(line()).toBe("Six functions are exported from queue.ts");
+});
+
+it("offers an agent's chat, but none for a workflow, which has no chat of its own", () => {
+  const openAgent = vi.fn();
+  const open = () => [...container.querySelectorAll("button")].find((b) => b.textContent === "Open chat");
+  show(agent("a", "List exported functions"), false, openAgent);
+  act(() => open()!.click());
+  expect(openAgent).toHaveBeenCalledWith("a");
+  show({ ...agent("w", "Review the branch"), agent: { kind: "workflow" } }, false, openAgent);
+  expect(open()).toBeUndefined();
 });
 
 it("keeps an agent that's working, or came back with nothing, to its row", () => {

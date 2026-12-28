@@ -53,7 +53,7 @@ struct AutomationConversationView: View {
         let sending = reply != nil || here.running || model.automationPending.contains(key)
         FollowingScrollView(follow: AutomationProgress(entries: entries.count,
                                                       live: otherRun == nil ? live : nil),
-                            returnToEnd: reply != nil) {
+                            sending: reply == nil ? [] : ["reply"]) {
             LazyVStack(alignment: .leading, spacing: 24) {
                 ForEach(entries) { entry in
                     AutomationMessage(entry: entry, isRoot: entry.at == thread?.root.at,

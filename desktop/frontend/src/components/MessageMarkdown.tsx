@@ -1,15 +1,14 @@
 import { createContext, memo, useContext } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
-import remarkGfm from "remark-gfm";
 import { isCalloutKind } from "./calloutLooks";
 import { codeInfo } from "./codeBlockInfo";
+import { AGENT_PLUGINS } from "./markdownPlugins";
 import { MessageCallout } from "./MessageCallout";
 import { MessageCalloutLabel } from "./MessageCalloutLabel";
 import { MessageCodeBlock } from "./MessageCodeBlock";
 import { openLink, renderWithLinks } from "./messageLinks";
 import { OWN_DIRECTION } from "./ownDirection";
 import { rehypeBreaks } from "./rehypeBreaks";
-import { remarkCallouts } from "./remarkCallouts";
 
 interface MessageMarkdownProps {
   /** 1-based source line being read aloud, tinted while it plays. */
@@ -17,10 +16,10 @@ interface MessageMarkdownProps {
   text: string;
   /** In place of the chat's own, for a view that renders some elements its way. */
   components?: Components;
+  /** An agent's words by default. */
   remarkPlugins?: Options["remarkPlugins"];
 }
 
-const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, remarkCallouts];
 const REHYPE_PLUGINS: Options["rehypePlugins"] = [rehypeBreaks];
 
 /// The source line currently being read aloud, or null. Passed by context
@@ -48,15 +47,23 @@ const SPEAKING_CLASS = " rounded bg-[var(--accent-blue)]/15 transition-colors";
 
 /// Called from inside the `components` map, which react-markdown invokes as
 /// React components — so the context read is a legal hook call.
-export function speakingClass(node: unknown): string {
+function speakingClass(node: unknown): string {
   return useIsSpeaking(node) ? SPEAKING_CLASS : "";
+}
+
+/// A task list item ("- [x] Done") is its checkbox, which hangs where the
+/// bullet would, so its words line up with the list's other items. A hook, as
+/// `speakingClass` is.
+export function itemClass(className: string | undefined, node: unknown): string {
+  const task = className?.includes("task-list-item") ? " list-none" : "";
+  return `my-0.5${task}${speakingClass(node)}`;
 }
 
 export const MessageMarkdown = memo(function MessageMarkdown({
   text,
   speakingLine = null,
   components = markdownComponents,
-  remarkPlugins = REMARK_PLUGINS,
+  remarkPlugins = AGENT_PLUGINS,
 }: MessageMarkdownProps) {
   return (
     <div className="markdown-body select-text text-sm text-[var(--text-primary)]">
@@ -128,11 +135,8 @@ export const markdownComponents: Components = {
     );
   },
   li({ children, node, className, id }) {
-    // A task list item ("- [x] Done") is its checkbox, which hangs where the
-    // bullet would, so its words line up with the list's other items.
-    const task = className?.includes("task-list-item") ? " list-none" : "";
     return (
-      <li id={id} className={`my-0.5${task}${speakingClass(node)}`}>
+      <li id={id} className={itemClass(className, node)}>
         {children}
       </li>
     );

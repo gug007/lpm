@@ -23,6 +23,10 @@ export function shellQuote(s: string): string {
   return `'${quoted}'`;
 }
 
+/** Has the agent in `id` copy what is selected in its own screen: the Ctrl+C it
+ *  copies on, said to be one, as any other stops its turn. */
+export const copyInAgent = (id: string): Promise<void> => WriteTerminal(id, "\x03", undefined, true);
+
 export function sendTerminalInput(id: string, data: string): Promise<void> {
   notePeerStopKey(id, data);
   for (let i = 0; i < data.length; i++) {
@@ -34,4 +38,12 @@ export function sendTerminalInput(id: string, data: string): Promise<void> {
     }
   }
   return WriteTerminal(id, data);
+}
+
+/** The Enter that sends a message typed for an agent, or that one `again` when nothing
+ *  came of it. The computer it runs on presses it by its screen as it is now: a
+ *  question that came up meanwhile would take it as an answer. */
+export function sendMessageEnter(id: string, again: boolean): Promise<void> {
+  notePeerStopKey(id, "\r");
+  return WriteTerminal(id, "\r", again);
 }

@@ -106,7 +106,8 @@ internal fun ConversationTrayFolded(
 internal fun trayTally(agents: List<TrayAgent>): String = listOf(
     TrayAgent.State.Working to R.plurals.conversation_agents_working,
     TrayAgent.State.Back to R.plurals.conversation_agents_back,
-    TrayAgent.State.Failed to R.plurals.conversation_agents_failed
+    TrayAgent.State.Failed to R.plurals.conversation_agents_failed,
+    TrayAgent.State.Stopped to R.plurals.conversation_agents_stopped
 ).mapNotNull { (state, words) ->
     agents.count {
         it.state == state

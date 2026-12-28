@@ -14,6 +14,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -28,15 +29,20 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.data.agents.AgentDialogState
+import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentAskTicks
+import cx.lpm.mobile.core.model.AgentDialog
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.about
 import cx.lpm.mobile.core.model.amendBoxes
+import cx.lpm.mobile.core.model.asksQuestion
+import cx.lpm.mobile.core.model.holds
+import cx.lpm.mobile.core.model.isAnswerTooLong
 import cx.lpm.mobile.core.model.step
 
 /** A waiting agent's question as its row shows it: what the Mac read, and how a pick went. */
@@ -83,20 +89,19 @@ fun AgentDialogState.ask(terminal: String, key: String): AgentAsk? {
     )
 }
 
-/** The box whose field is open, and the last written answer the Mac had taken as it opened. */
-private data class Writing(val key: String, val since: String?)
-
 /**
  * Under an agent waiting on a choice: what it asks, read off its terminal, with the
  * agent's own options to answer from the list — the desktop sidebar's card
  * (SidebarAgentAsk.tsx), in its amber. A typed option is answered in the tab, so it
  * opens the tab too ([onOpen]) — unless the Mac takes written answers ([AgentAsk.input]):
  * then a text box opens a field in the card, sent with [onWrite], and "Chat about this"
- * moves on to the reply ([onChat]) once picked. With [onAnswerInComposer], a text box is
- * written in the message box instead, when it takes it: the card marks the box picked
- * ([AgentAsk.composing]) and points there. In a conversation, where the Mac takes them
- * ([AgentAsk.amend]), a permission prompt's yes and no also go with words for the agent,
- * from the row under the options, answered as a text box is.
+ * moves on to the reply ([onChat]) once picked. A pick-many question's own choice written
+ * there and not added yet goes with its Submit (`adding`). With
+ * [onAnswerInComposer], a text box is written in the message box instead, when it takes
+ * it: the card marks the box picked ([AgentAsk.composing]) and points there. In a
+ * conversation, where the Mac takes them ([AgentAsk.amend]), a permission prompt's yes and
+ * no also go with words for the agent, from the row under the options, answered as a text
+ * box is.
  *
  * In a conversation the card shows the step the agent waits on whole, as the desktop's
  * ConversationAsk does: [title] says what it wants, [purpose] what a command is for,
@@ -111,7 +116,7 @@ private data class Writing(val key: String, val since: String?)
 @Composable
 fun AgentAskCard(
     ask: AgentAsk,
-    onPick: (AgentDialogOption) -> Unit,
+    onPick: (AgentDialogOption, adding: AskWords?) -> Unit,
     onOpen: () -> Unit,
     agent: String,
     modifier: Modifier = Modifier,
@@ -132,7 +137,8 @@ fun AgentAskCard(
     val inConversation = header != null
     val shape = RoundedCornerShape(if (inConversation) 14.dp else 12.dp)
     var noting by remember(dialog.id) { mutableStateOf(false) }
-    var writing by remember(dialog.id) { mutableStateOf<Writing?>(null) }
+    val drafts = rememberAskDrafts(ask.read)
+    LaunchedEffect(ask.written) { drafts.settle(ask.written) }
     val inset = if (inConversation) 12.dp else 10.dp
     val spacing = if (inConversation) 10.dp else 8.dp
     AskCardColumn(
@@ -158,7 +164,7 @@ fun AgentAskCard(
             AgentAskTabs(tabs, enabled = enabled, onPick = { onForm(AgentFormAction.Tab(it)) })
         }
         if (!inConversation) dialog.step?.let { AgentAskStep(it) }
-        if (dialog.folded > 0) AgentAskFolded(dialog.folded)
+        AgentAskFolded(dialog)
         val heading = title ?: dialog.question
         val headed = @Composable {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -223,10 +229,10 @@ fun AgentAskCard(
             emptyList()
         }
         val openBox = { option: AgentDialogOption ->
-            writing = if (onAnswerInComposer?.invoke(option) == true) {
-                null
+            if (onAnswerInComposer?.invoke(option) == true) {
+                drafts.close(dialog)
             } else {
-                Writing(option.key, ask.written)
+                drafts.open(dialog, option, ask.written)
             }
         }
         val choice = @Composable { option: AgentDialogOption ->
@@ -251,9 +257,13 @@ fun AgentAskCard(
                     onClick = {
                         if (ask.input && option.input) {
                             openBox(option)
+                        } else if (submits) {
+                            submit(ask, dialog, option, drafts, onPick)
                         } else {
-                            writing = null
-                            onPick(option)
+                            // Words not sent yet go with a box ticked beside them, and not
+                            // with another answer.
+                            if (!option.toggles) drafts.close(dialog)
+                            onPick(option, null)
                             if (ask.input && option.chat) {
                                 onChat()
                             } else if (option.typed) {
@@ -275,19 +285,24 @@ fun AgentAskCard(
                 color = colors.secondaryLabel
             )
         }
-        val box = writing?.takeIf { ask.input && !ask.answered && it.since == ask.written }
-            ?.let { open ->
-                (dialog.options + amends).firstOrNull { it.input && it.key == open.key }
-            }
+        val box = drafts.shown(dialog, dialog.options + amends, ask.written)
+            ?.takeIf { ask.input && (!ask.answered || ask.ticks != null) }
         if (box != null) {
             key(dialog.question, box.key) {
                 AgentAskInput(
                     agent = agent,
                     option = box,
+                    text = drafts.text(dialog, box),
+                    onText = { drafts.edit(dialog, box, it) },
                     enabled = enabled,
                     sending = ask.picking == box.key,
-                    onSend = { text, approve -> onWrite(box, text, approve) },
-                    onClose = { writing = null }
+                    focuses = drafts.opened(dialog, box, ask.written),
+                    onSend = { text, approve ->
+                        drafts.edit(dialog, box, text)
+                        drafts.send(dialog, box, ask.written)
+                        onWrite(box, text, approve)
+                    },
+                    onClose = { drafts.close(dialog, box) }
                 )
             }
         }
@@ -307,7 +322,7 @@ fun AgentAskCard(
                     onClose = { noting = false }
                 )
             }
-            if (tabs != null || dialog.preview != null) {
+            if (dialog.asksQuestion) {
                 AgentAskControls(
                     dialog = dialog,
                     enabled = enabled,
@@ -329,6 +344,34 @@ fun AgentAskCard(
                 DesignR.drawable.ic_check,
                 colors.secondaryLabel
             )
+        }
+    }
+}
+
+/** Sends a pick-many question's answers, with the own choice written and not added yet. */
+private fun submit(
+    ask: AgentAsk,
+    dialog: AgentDialog,
+    submit: AgentDialogOption,
+    drafts: AgentAskDrafts,
+    onPick: (AgentDialogOption, adding: AskWords?) -> Unit
+) {
+    val own = drafts.ownChoice(dialog, ask.written)?.takeIf { ask.input }
+    val text = own?.let { drafts.text(dialog, it) }.orEmpty()
+    when {
+        own == null -> onPick(submit, null)
+
+        own.holds(text) -> {
+            drafts.close(dialog, own)
+            onPick(submit, null)
+        }
+
+        // Its field says so.
+        isAnswerTooLong(text) -> Unit
+
+        else -> {
+            drafts.send(dialog, own, ask.written)
+            onPick(submit, AskWords(own, text))
         }
     }
 }

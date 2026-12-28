@@ -99,7 +99,7 @@ fn what_auto_mode_couldnt_check_is_approved_or_not_the_no_first() {
     assert_eq!(answer_keys(&dialog, yes), format!("{DOWN}\r"));
     assert_eq!(
         input_writes(&dialog, yes, "be quick", false),
-        [DOWN, "\t", "be quick", "\r"]
+        [DOWN, "\t", "\x1b[200~be quick\x1b[201~", "\r"]
     );
 }
 

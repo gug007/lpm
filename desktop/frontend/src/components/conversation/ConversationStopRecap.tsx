@@ -76,7 +76,7 @@ export function ConversationStopRecap({
               Undo edits…
             </button>
           )}
-          {turnUndo && <ConversationUndoTurn undo={turnUndo} />}
+          {turnUndo && <ConversationUndoTurn undo={{ ...turnUndo, paths: files?.map((file) => file.path) }} />}
         </div>
       )}
     </div>

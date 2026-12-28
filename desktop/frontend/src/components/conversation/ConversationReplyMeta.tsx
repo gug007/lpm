@@ -16,11 +16,14 @@ export function ConversationReplyMeta({
   meta,
   shown,
   filesOpen,
+  filesId,
   onFiles,
 }: {
   meta: ReplyMeta;
   shown: Record<ReplyDetail, boolean>;
   filesOpen?: boolean;
+  /** The list's, once it's open. */
+  filesId?: string;
   onFiles?: () => void;
 }) {
   const { session, terminalId } = useConversationScope();
@@ -29,7 +32,7 @@ export function ConversationReplyMeta({
     (part) => shown[part.item] && !(part.item === "worked" && meta.workLine),
   );
   const undo = terminalId ? meta.undo : undefined;
-  const line = { provider, meta, filesOpen, onFiles };
+  const line = { provider, meta, filesOpen, filesId, onFiles };
   if (!undo) return parts.length > 0 ? <ConversationReplyParts {...line} parts={parts} /> : null;
   const before = parts.filter((part) => UP_TO_FILES.includes(part.item));
   const after = parts.filter((part) => !UP_TO_FILES.includes(part.item));

@@ -13,7 +13,7 @@ export const TRAY_CURRENT = "bg-[color-mix(in_srgb,var(--text-primary)_8%,transp
 // Kind, step and tokens show only where the list has room for them.
 export const TRAY_WIDE = "hidden @[34rem]:block";
 
-const TONES: Record<TrayAgent["state"], MarkTone> = { working: "running", back: "done", failed: "failed" };
+const TONES: Record<TrayAgent["state"], MarkTone> = { working: "running", back: "done", failed: "failed", stopped: "stopped" };
 
 /** How an agent's state reads as a step's mark, for its time. */
 export const trayTone = (state: TrayAgent["state"]): MarkTone => TONES[state];
@@ -23,7 +23,8 @@ export function trayStep({ item, state }: TrayAgent): string {
   if (state === "working") return item.agent?.now || "Starting";
   if (state === "failed") return item.note ? `Failed · ${item.note}` : "Failed";
   const steps = item.agent?.steps;
-  return steps !== undefined ? `Back · ${count(steps, "step", "steps")}` : "Back";
+  const how = state === "stopped" ? "Stopped" : "Back";
+  return steps !== undefined ? `${how} · ${count(steps, "step", "steps")}` : how;
 }
 
 // One agent Claude sent off, as the agents' card lists it: its mark, what it
@@ -70,7 +71,7 @@ export const ConversationTrayRow = memo(function ConversationTrayRow({
       >
         · {step}
       </span>
-      <ConversationAgentTime item={item} tone={trayTone(state)} className="ml-auto text-xs" />
+      {state !== "stopped" && <ConversationAgentTime item={item} tone={trayTone(state)} className="ml-auto text-xs" />}
       {tokens && (
         <span
           title={used !== undefined ? `${tokenCount(used)} tokens` : undefined}

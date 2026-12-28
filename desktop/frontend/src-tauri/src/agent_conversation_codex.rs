@@ -337,7 +337,7 @@ fn texts(value: &Value) -> Vec<String> {
 }
 
 /// Codex opens a session with its instructions and surroundings in user messages.
-fn injected(text: &str) -> bool {
+pub(crate) fn injected(text: &str) -> bool {
     let text = text.trim_start();
     text.is_empty() || text.starts_with('<') || text.starts_with("# AGENTS.md instructions")
 }

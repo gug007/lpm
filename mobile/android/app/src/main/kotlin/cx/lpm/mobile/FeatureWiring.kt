@@ -107,8 +107,8 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
     },
     claudeAccountMenu = { session, project -> ClaudeAccountMenuRoute(session, project.name) },
     codexAccountMenu = { session, project -> CodexAccountMenuRoute(session, project.name) },
-    tabClaudeAccountMenu = { session, term, working ->
-        TabClaudeAccountMenuRoute(session, term, working)
+    tabClaudeAccountMenu = { session, term, agent ->
+        TabClaudeAccountMenuRoute(session, term, agent)
     },
     claudeConsentPrompt = { session, project -> ClaudeConsentPromptRoute(session, project) },
     macUpdateMenuItem = { MacUpdateMenuItemRoute() },

@@ -244,6 +244,58 @@ describe("ConversationAsk", () => {
     expect(container.querySelector("input")).toBeNull();
   });
 
+  const extras: AgentDialog = {
+    question: "Which parts?",
+    details: [],
+    options: [
+      { key: "1", label: "Search", description: "", selected: true, typed: false, checked: false },
+      { key: "2", label: "Type something", description: "", selected: false, typed: true, checked: false, input: true, text: "" },
+    ],
+    submit: { key: "\t", label: "Submit", description: "", selected: false, typed: false },
+  };
+
+  it("sends an own choice typed but not added along with Submit, past a box ticked meanwhile", async () => {
+    show(extras);
+    await act(async () => buttons()[2].click());
+    typeIn(container.querySelector("input")!, "Blog");
+    await act(async () => buttons()[1].click());
+    expect(container.querySelector("input")!.value).toBe("Blog");
+    const order: string[] = [];
+    screen.write.mockImplementationOnce(async () => (order.push("own"), "sent" as const));
+    screen.answer.mockImplementationOnce(async () => (order.push("submit"), "sent" as const));
+    await act(async () => button("⇥Submit").click());
+    expect(screen.write).toHaveBeenCalledWith("t", extras, extras.options[1], "Blog");
+    expect(order).toEqual(["own", "submit"]);
+  });
+
+  it("takes two clicks on Send as one answer", async () => {
+    show(question);
+    await act(async () => buttons()[3].click());
+    typeIn(container.querySelector("input")!, "Mint");
+    let done = (_result: "sent") => {};
+    screen.write.mockImplementationOnce(() => new Promise((resolve) => (done = resolve)));
+    const send = button("Send");
+    act(() => send.click());
+    act(() => send.click());
+    await act(async () => done("sent"));
+    expect(screen.write).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps words written for one question of a form with that question", async () => {
+    const tabs = (at: number) => ["Color", "Size"].map((label, i) => ({ label, done: false, current: i === at }));
+    const color = { ...question, question: "Which color?", tabs: tabs(0) };
+    const size = { ...question, question: "Which size?", tabs: tabs(1) };
+    show(color);
+    await act(async () => buttons().find((b) => b.textContent?.includes("Something else"))!.click());
+    typeIn(container.querySelector("input")!, "Mint");
+    show(size);
+    expect(container.querySelector("input")).toBeNull();
+    show(color);
+    expect(container.querySelector("input")!.value).toBe("Mint");
+    await act(async () => button("Cancel").click());
+    expect(container.querySelector("input")).toBeNull();
+  });
+
   it("ticks a pick-many question's boxes in place, and submits with Tab", async () => {
     const many: AgentDialog = {
       question: "Which colors do you like?",

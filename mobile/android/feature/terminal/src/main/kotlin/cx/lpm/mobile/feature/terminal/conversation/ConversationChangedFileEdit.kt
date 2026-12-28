@@ -6,6 +6,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.data.conversation.ConversationDetail
+import cx.lpm.mobile.core.designsystem.component.OpenedIsHere
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.feature.terminal.R
@@ -22,7 +23,9 @@ internal fun ConversationChangedFileEdit(
     modifier: Modifier = Modifier
 ) {
     LaunchedEffect(item.id) { actions.onLoadDetail(item) }
-    when (val detail = actions.detail(item)) {
+    val detail = actions.detail(item)
+    OpenedIsHere(detail != null && detail != ConversationDetail.Loading)
+    when (detail) {
         is ConversationDetail.Parts -> {
             val change = detail.parts.changeIndex()
             if (change != null) {

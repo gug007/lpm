@@ -10,13 +10,22 @@ interface TabClaudeAccountListProps {
   terminalId: string;
   // A turn in progress is interrupted, then carried on on the new account.
   working: boolean;
+  // So is one that waits for an answer, whose question goes with it.
+  waiting?: boolean;
   onPick: (account: string, label: string) => void;
   onClose: () => void;
 }
 
 /** The accounts a Claude tab can continue its conversation on, each with its
  *  usage, the one it runs as checked. */
-export function TabClaudeAccountList({ projectName, terminalId, working, onPick, onClose }: TabClaudeAccountListProps) {
+export function TabClaudeAccountList({
+  projectName,
+  terminalId,
+  working,
+  waiting = false,
+  onPick,
+  onClose,
+}: TabClaudeAccountListProps) {
   const machine = useClaudeAccountsOf(projectName);
   const current = useTerminalClaudeAccount(terminalId);
   const { usageOf, reserve } = useMenuAccountUsage(peerSlugOf(projectName), "claude", machine?.pool?.switchAt);
@@ -28,10 +37,16 @@ export function TabClaudeAccountList({ projectName, terminalId, working, onPick,
     onClose();
   };
 
+  const onto = waiting
+    ? "Close this question and continue on"
+    : working
+      ? "Interrupt this turn and continue it on"
+      : "Continue this conversation on";
+
   return (
     <div className="w-64">
       <div className="px-3 pb-1 pt-1 text-[10px] text-[var(--text-muted)]">
-        {working ? "Interrupt this turn and continue it on" : "Continue this conversation on"}
+        {onto}
       </div>
       {[MAIN_LOGIN, ...accounts.map((a) => a.id)].map((id) => {
         const signedIn = statuses[id]?.signedIn !== false;

@@ -37,7 +37,9 @@ internal class ConversationVideos {
 
     /** Makes a finished one again at another quality, its script and voice kept. */
     var remake: (video: AnswerVideo, quality: VideoQuality) -> Unit = { _, _ -> }
-    var remove: (video: AnswerVideo) -> Unit = {}
+
+    /** Takes away a video, or word of one that didn't finish, by its id. */
+    var remove: (id: String) -> Unit = {}
 
     /** The button shows, dimmed where there's a reason none can be made. */
     val offered: Boolean get() = made != null || off != null

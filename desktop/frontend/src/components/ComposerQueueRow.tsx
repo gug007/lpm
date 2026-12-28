@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { ArrowUp, ChevronDown, GripVertical, Pencil, X } from "lucide-react";
+import { typedMessage } from "../conversation/agentsTray";
 import { useIsTruncated } from "../hooks/useIsTruncated";
 import { cancelScheduled, editScheduled, sendScheduledNow } from "../sendLater/actions";
 import { promptPreview } from "../sendLater/preview";
@@ -24,7 +25,8 @@ export function ComposerQueueRow({ item, place, onMove }: ComposerQueueRowProps)
     disabled: !place,
   });
   const [unfolded, setUnfolded] = useState(false);
-  const { ref: textRef, truncated } = useIsTruncated(`${unfolded}${item.text}`);
+  const text = typedMessage(item.text);
+  const { ref: textRef, truncated } = useIsTruncated(`${unfolded}${text}`);
   const toggle = unfolded || truncated ? () => setUnfolded(!unfolded) : undefined;
 
   const onKeyDown = (e: KeyboardEvent) => {
@@ -49,13 +51,13 @@ export function ComposerQueueRow({ item, place, onMove }: ComposerQueueRowProps)
           {...listeners}
           onKeyDown={onKeyDown}
           title="Drag to reorder"
-          aria-label={`Move “${promptPreview(item.text, 40)}”, ${place.at} of ${place.of}. Press the up or down arrow.`}
+          aria-label={`Move “${promptPreview(text, 40)}”, ${place.at} of ${place.of}. Press the up or down arrow.`}
           className="flex h-6 w-3.5 shrink-0 cursor-grab touch-none items-center justify-center rounded text-[var(--composer-fg-muted)] hover:text-[var(--composer-fg)] active:cursor-grabbing"
         >
           <GripVertical aria-hidden size={12} />
         </button>
       )}
-      <QueuedPromptText text={item.text} unfolded={unfolded} textRef={textRef} onToggle={toggle} />
+      <QueuedPromptText text={text} unfolded={unfolded} textRef={textRef} onToggle={toggle} />
       {toggle && (
         <button
           type="button"

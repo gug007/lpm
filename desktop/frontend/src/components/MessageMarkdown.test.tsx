@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { pageSpeech } from "../tts/pageSpeech";
+import { WRITTEN_PLUGINS } from "./markdownPlugins";
 import { MessageMarkdown } from "./MessageMarkdown";
 
 vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn() }));
@@ -102,6 +103,14 @@ describe("MessageMarkdown", () => {
     await show("#### Four\n\n##### Five\n\n###### Six");
     const headings = [...host.querySelectorAll("h4, h5, h6")];
     expect(headings.map((h) => h.className.includes("font-semibold"))).toEqual([true, true, true]);
+  });
+
+  it("crosses out words between single tildes in what a person wrote, not in an agent's", async () => {
+    const text = "Takes 5~10 min and 20~30 MB.";
+    await show(text);
+    expect(host.querySelector("del")).toBeNull();
+    await act(async () => root.render(<MessageMarkdown text={text} remarkPlugins={WRITTEN_PLUGINS} />));
+    expect(host.querySelector("del")?.textContent).toBe("10 min and 20");
   });
 
   it("goes to a footnote in its own message and back", async () => {

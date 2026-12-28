@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.ui.ComposerToast
+import cx.lpm.mobile.core.ui.R as UiR
 import cx.lpm.mobile.feature.terminal.R
 
 /** What the composer's toast does: dismiss each kind of notice, and its buttons. */
@@ -50,6 +51,9 @@ internal fun ComposerNotices(
 
         problem == AskAnswerProblem.Changed ->
             stringResource(R.string.composer_ask_changed) to actions.onDismissAskProblem
+
+        problem == AskAnswerProblem.TooLong ->
+            stringResource(UiR.string.ui_agent_ask_too_long) to actions.onDismissAskProblem
 
         problem is AskAnswerProblem.Failed ->
             stringResource(R.string.composer_ask_failed, problem.error) to

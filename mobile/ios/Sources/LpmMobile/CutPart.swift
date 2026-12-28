@@ -30,4 +30,17 @@ extension ConversationStore {
             return parts[index].text
         }, show: { try await self.loadWhole(source, item) })
     }
+
+    /// All of the command `item` ran, which its line may only name or start; nil when it
+    /// couldn't be read.
+    func readCommand(_ source: AnswerSource, _ item: ConversationItem) async -> String? {
+        if case .parts(let held)? = detail(source, item), let part = held.command, !part.isCut { return part.text }
+        guard let parts = try? await requestParts(source, item, whole: true) else { return nil }
+        return parts.command?.text ?? item.tool?.subject
+    }
+}
+
+extension [ConversationPart] {
+    /// What a command's step ran.
+    var command: ConversationPart? { first { $0.label == "Command" } }
 }

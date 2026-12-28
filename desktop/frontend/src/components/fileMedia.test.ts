@@ -94,4 +94,11 @@ describe("mediaSrc", () => {
       "http://127.0.0.1:4100/abc/%2Fhome%2Fme%2Fmy%20clip.webm",
     );
   });
+
+  it("has another address for a file written again at the same path", () => {
+    expect(mediaSrc("/p/shot?.png", false, null, 1700)).toBe("lpm-media://localhost/%2Fp%2Fshot%3F.png?v=1700");
+    expect(mediaSrc("/p/shot.png", false, "http://127.0.0.1:4100/abc", 1701)).toBe(
+      "http://127.0.0.1:4100/abc/%2Fp%2Fshot.png?v=1701",
+    );
+  });
 });

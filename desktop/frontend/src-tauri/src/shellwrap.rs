@@ -61,9 +61,11 @@ const TMUX_FN: &str = r#"tmux() {
 }"#;
 
 /// zsh hands preexec the line as typed. The hooks go first, so the status is
-/// the command's own and not that of a hook the user's .zshrc added.
+/// the command's own and not that of a hook the user's .zshrc added. A program
+/// that crashed leaves the focus reports it asked for on: the shell would get
+/// them as typing, and the agent would still seem to read the terminal.
 const ZSH_COMMAND_HOOKS: &str = r#"_lpm_tab_exec() { local c=${1//[[:cntrl:]]/ }; [[ $c == ' '* ]] && c=; builtin printf '\033]7703;%s\007' "${c[1,200]}" }
-_lpm_tab_done() { local s=$? d=${PWD//[[:cntrl:]]/ }; builtin printf '\033]7706;%s\007\033]7704;%d\007' "${d[1,1000]}" $s }
+_lpm_tab_done() { local s=$? d=${PWD//[[:cntrl:]]/ }; builtin printf '\033[?1004l\033]7706;%s\007\033]7704;%d\007' "${d[1,1000]}" $s }
 preexec_functions=(_lpm_tab_exec $preexec_functions)
 precmd_functions=(_lpm_tab_done $precmd_functions)"#;
 
@@ -73,7 +75,7 @@ precmd_functions=(_lpm_tab_done $precmd_functions)"#;
 /// PS0 at the first prompt and stops the shell's children inheriting the hooks.
 const BASH_EXEC_FN: &str = r#"() { local n c; read -r n c <<< "$(HISTTIMEFORMAT= builtin history 1)"; c=${c//[[:cntrl:]]/ }; builtin printf '\033]7703;%s\007' "${c:0:200}"; }"#;
 
-const BASH_DONE_FN: &str = r#"() { local s=$? d=${PWD//[[:cntrl:]]/ }; builtin printf '\033]7706;%s\007\033]7704;%d\007' "${d:0:1000}" "$s"; [[ $PS0 == *_lpm_tab_exec* ]] || PS0='$(_lpm_tab_exec)'$PS0; export -n PROMPT_COMMAND; export -nf _lpm_tab_done _lpm_tab_exec; return $s; }"#;
+const BASH_DONE_FN: &str = r#"() { local s=$? d=${PWD//[[:cntrl:]]/ }; builtin printf '\033[?1004l\033]7706;%s\007\033]7704;%d\007' "${d:0:1000}" "$s"; [[ $PS0 == *_lpm_tab_exec* ]] || PS0='$(_lpm_tab_exec)'$PS0; export -n PROMPT_COMMAND; export -nf _lpm_tab_done _lpm_tab_exec; return $s; }"#;
 
 const BASH_DONE_FN_NAME: &str = "_lpm_tab_done";
 
@@ -373,7 +375,7 @@ mod tests {
     }
 
     /// Both shells say which folder they are in at each prompt, one with a space
-    /// in its name included.
+    /// in its name included, and turn off the focus reports a crash left on.
     #[test]
     fn a_shell_says_which_folder_it_is_in() {
         use std::io::Write;
@@ -406,7 +408,7 @@ mod tests {
                 .stderr(std::process::Stdio::null())
                 .spawn()
                 .unwrap();
-            let typed = format!("cd '{}'\ntrue\n", folder.display());
+            let typed = format!("cd '{}'\nprintf '\\033[?1004h'\n", folder.display());
             child
                 .stdin
                 .take()
@@ -417,6 +419,11 @@ mod tests {
             let mut scanner = crate::cmdmarks::Scanner::default();
             scanner.feed(&String::from_utf8_lossy(&out.stdout));
             assert_eq!(scanner.folder(), folder.to_str().map(String::from), "{shell}");
+            let last = String::from_utf8_lossy(&out.stdout)
+                .rsplit("\x1b[?1004")
+                .next()
+                .map(str::to_string);
+            assert!(last.is_some_and(|last| last.starts_with('l')), "{shell}");
         }
     }
 

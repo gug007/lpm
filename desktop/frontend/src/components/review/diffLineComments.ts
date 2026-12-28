@@ -4,6 +4,7 @@ import type * as monacoNs from "monaco-editor";
 import { isPullNotes } from "../../pullReview";
 import type { ReviewComment } from "../../reviewComments";
 import { useReviewComments } from "../../store/reviewComments";
+import { commentLine } from "./commentLine";
 import { DiffLineComment } from "./DiffLineComment";
 import { inDiff } from "./diffHunks";
 import { unifiedSpot } from "./unifiedSpot";
@@ -160,13 +161,14 @@ export function attachLineComments(
     return width <= contentLeft;
   };
   const spotOf = (c: ReviewComment): Spot | null => {
-    const line = c.endLine ?? c.line;
+    const lineIn = (model: monacoNs.editor.ITextModel) =>
+      commentLine(c, model.getLineCount(), (line) => model.getLineContent(line));
     if (c.side === "old" && unified()) {
       const changes = diff.getLineChanges();
       const old = editors.old.getModel();
       const model = editors.new.getModel();
       if (!changes || !old || !model) return null;
-      const at = unifiedSpot(changes, line ?? old.getLineCount());
+      const at = unifiedSpot(changes, lineIn(old));
       return {
         editor: editors.new,
         after: Math.min(at.after, model.getLineCount()),
@@ -176,7 +178,7 @@ export function attachLineComments(
     const editor = editors[c.side];
     const model = editor.getModel();
     if (!model) return null;
-    return { editor, after: Math.min(line ?? model.getLineCount(), model.getLineCount()) };
+    return { editor, after: lineIn(model) };
   };
   const spotKey = (s: Spot) => `${s.editor === editors.new ? "new" : "old"}:${s.after}:${s.ordinal ?? ""}`;
 

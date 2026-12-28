@@ -57,6 +57,13 @@ class AnswerVideoTest {
     }
 
     @Test
+    fun `a finished one says a newer one didn't finish`() {
+        val back = video("ready", """$media,"unfinished":{"id":"v2","why":"Out of usage"}""")
+        assertEquals(AnswerVideo.Unfinished("v2", "Out of usage"), back?.unfinished)
+        assertNull(video("ready", media)?.unfinished)
+    }
+
+    @Test
     fun `shows a picture of one on its way, and a stopped one's last`() {
         assertNull("nothing to see yet, or an older Mac", video("making")?.still)
         val still = """"still":"/m/frames/02.jpg""""

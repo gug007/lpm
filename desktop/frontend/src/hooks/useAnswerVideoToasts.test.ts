@@ -21,8 +21,10 @@ vi.mock("../conversation/agentTabView", () => ({ setAgentTabView: vi.fn() }));
 vi.mock("../toastProject", () => ({ toastProject: (project: string) => project }));
 vi.mock("../notifications/toast", () => ({ toast: { success: mocks.success, error: mocks.error } }));
 
+import { setAgentTabView } from "../conversation/agentTabView";
 import { useAnswerVideoStore } from "../store/answerVideo";
 import { useAppStore } from "../store/app";
+import { useSettingsStore } from "../store/settings";
 import { useAnswerVideoToasts } from "./useAnswerVideoToasts";
 
 const NEWS = { id: "v1", project: "shop", terminalId: "t1", ready: true, body: "How a coupon gets applied · 1:08" };
@@ -40,6 +42,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   useAnswerVideoStore.setState({ open: null, find: null });
+  useSettingsStore.setState({ agentTabView: "conversation" });
   root = createRoot(document.createElement("div"));
   act(() => root.render(createElement(Harness)));
 });
@@ -62,6 +65,19 @@ describe("useAnswerVideoToasts", () => {
     mocks.inUse.mockReturnValueOnce(true);
     emit("answer-video-done", NEWS);
     expect(mocks.success).not.toHaveBeenCalled();
+  });
+
+  it("speaks up while the tab on screen shows its terminal, and leads to the chat", () => {
+    vi.spyOn(useAppStore.getState(), "focusProjectTerminal").mockImplementation(() => {});
+    mocks.inUse.mockReturnValue(true);
+    useSettingsStore.setState({ agentTabView: undefined });
+    emit("answer-video-done", NEWS);
+    emit("answer-video-done", { ...NEWS, id: "v2", ready: false });
+    mocks.inUse.mockReturnValue(false);
+    expect(mocks.success).toHaveBeenCalledTimes(1);
+    mocks.error.mock.calls[0][1].action.onClick();
+    expect(setAgentTabView).toHaveBeenCalledWith("conversation");
+    expect(useAnswerVideoStore.getState().find).toBe("v2");
   });
 
   it("names a connected computer's project and tab as they are here", () => {

@@ -9,6 +9,8 @@ const screen = vi.hoisted(() => ({ dialog: null as AgentDialog | null, write: vi
 vi.mock("../agentDialogScreen", () => ({
   readAgentDialog: () => screen.dialog,
   useAgentDialog: (id: string | null) => (id ? screen.dialog : null),
+  showAgentDialog: async () => true,
+  sameForm: () => false,
   writeAgentDialog: screen.write,
 }));
 vi.mock("../../bridge/runtime", () => ({

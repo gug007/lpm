@@ -12,6 +12,7 @@ struct MarkdownCodeBlock: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.diagrams) private var diagrams
+    @Environment(\.readerToggles) private var readerToggles
     let code: String
     let language: String
     var file: CodeFile?
@@ -109,6 +110,7 @@ struct MarkdownCodeBlock: View {
         if folds {
             Divider()
             Button {
+                readerToggles(opens: !whole)
                 withAnimation(.snappy) { whole.toggle() }
             } label: {
                 Label(whole ? "Show Less" : "Show All \(lineCount) Lines",
@@ -139,6 +141,8 @@ struct MarkdownCodeBlock: View {
             if canDraw {
                 Button(showsCode ? "Diagram" : "Code") {
                     Haptics.tap()
+                    // Whichever takes the other's place is what they want to see.
+                    readerToggles(opens: true)
                     showsCode.toggle()
                 }
                 .font(.caption.weight(.medium))

@@ -18,6 +18,37 @@ pub struct Changed {
     /// The agent deleted it, so undoing brings it back.
     #[serde(skip_serializing_if = "std::ops::Not::not")]
     pub deleted: bool,
+    /// The name it had before the agent renamed it: undoing gives it back.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub from: Option<String>,
+}
+
+/// The file that `file` was renamed from or to between `from` and `to`, as (old
+/// name, new name) with `file` one of them.
+pub(crate) fn renamed(
+    cwd: &str,
+    from: &str,
+    to: &str,
+    file: &str,
+) -> Result<Option<(String, String)>, String> {
+    let args = [
+        "diff-tree",
+        "-r",
+        "-M",
+        "--diff-filter=R",
+        "--name-status",
+        "-z",
+        "--ignore-submodules=all",
+        from,
+        to,
+    ];
+    let out = run(cwd, &args, None)?;
+    let out = String::from_utf8_lossy(&out);
+    let fields: Vec<&str> = out.split('\0').collect();
+    Ok(fields
+        .chunks_exact(3)
+        .find(|renamed| renamed[2] == file)
+        .map(|renamed| (renamed[1].to_string(), renamed[2].to_string())))
 }
 
 /// The files that differ from `from` to `to`, by path.

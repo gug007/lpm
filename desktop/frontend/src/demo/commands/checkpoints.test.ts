@@ -36,12 +36,36 @@ describe("undoing a demo agent's turn", () => {
     expect(p.files["src/a.ts"]).toBe("before");
     expect(p.git.changes.map((c) => c.path)).toEqual(["src/other.ts"]);
     expect(promptOf("undo-session")?.checkpoint).toBeUndefined();
+    expect(promptOf("undo-session")?.undoneFiles).toEqual(["src/a.ts"]);
     expect(checkpointCommands.agent_checkpoints({ terminalId: "undo-term" })).toEqual([]);
+    expect(() => checkpointCommands.agent_checkpoint_plan({ checkpoint })).toThrow("already back");
 
     checkpointCommands.agent_checkpoint_restore({ projectName: "undo-demo", terminalId: "undo-term", checkpoint: done.undo, whole: true });
     expect(p.files["src/a.ts"]).toBe("after");
     expect(p.git.changes.map((c) => c.path).sort()).toEqual(["src/a.ts", "src/other.ts"]);
     expect(promptOf("undo-session")?.checkpoint).toBe(checkpoint);
+    expect(promptOf("undo-session")?.undoneFiles).toBeUndefined();
+  });
+
+  it("puts back what every later turn of the chat changed for a rewind", () => {
+    const p = addProject(projectFromFolder("undo-since", "/demo/undo-since"));
+    p.files = { "src/a.ts": "a2", "src/b.ts": "b2" };
+    p.git.changes = [
+      { path: "src/a.ts", status: "modified", original: "a1", modified: "a2" },
+      { path: "src/b.ts", status: "modified", original: "b1", modified: "b2" },
+    ];
+    noteTerminalSession("since-term", "since-session");
+    recordPrompt("since-session", "Fix a");
+    recordStep("since-session", edit("src/a.ts"));
+    const checkpoint = promptOf("since-session")?.checkpoint;
+    recordPrompt("since-session", "Fix b");
+    recordStep("since-session", edit("src/a.ts"));
+    recordStep("since-session", edit("src/b.ts"));
+    const asked = { projectName: "undo-since", terminalId: "since-term", checkpoint, since: true };
+    expect(checkpointCommands.agent_checkpoint_plan(asked)).toMatchObject({ files: 2, since: true });
+    checkpointCommands.agent_checkpoint_restore({ ...asked, whole: false });
+    expect(p.files).toEqual({ "src/a.ts": "a1", "src/b.ts": "b1" });
+    expect(checkpointCommands.agent_checkpoint_plan(asked)).toMatchObject({ files: 0 });
   });
 
   it("puts one file back alone, marked on the prompt, and leaves the turn the rest", () => {

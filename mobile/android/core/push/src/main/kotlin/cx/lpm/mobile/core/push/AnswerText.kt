@@ -8,6 +8,8 @@ import android.text.style.StyleSpan
 import android.text.style.TypefaceSpan
 import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushChangedFile
+import cx.lpm.mobile.core.data.push.PushDialog
+import cx.lpm.mobile.core.model.AgentAskDetails
 import cx.lpm.mobile.core.model.MarkdownFence
 
 /**
@@ -18,11 +20,17 @@ import cx.lpm.mobile.core.model.MarkdownFence
 internal fun Context.expandedText(alert: PushAlert, body: String): CharSequence {
     val text = SpannableStringBuilder(body)
     // A permission prompt shows what Allow approves: the command or file it's about.
-    alert.dialog?.text?.takeIf { it.isNotEmpty() }?.let { text.append('\n').append(it) }
+    // How much of it is missing always shows, whatever room the rest takes.
+    alert.dialog?.let { AgentAskDetails.of(it.lines) }?.let { details ->
+        details.withKept(details.aboutText("\n", PushDialog.ABOUT_ROOM))
+            .forEach { text.append('\n').append(it) }
+    }
     // A question shows each choice its buttons pick, and what it means.
     alert.choices?.text?.takeIf { it.isNotEmpty() }?.let { text.append('\n').append(it) }
     // An automation's question shows in full, above the buttons that answer it.
     alert.ask?.text?.takeIf { it.isNotEmpty() }?.let { text.append('\n').append(it) }
+    // One with more answers than fit as buttons lists them all.
+    alert.ask?.takeUnless { it.fitsButtons }?.options?.forEach { text.append('\n').append(it) }
     val answer = alert.answer?.let(::answerText) ?: alert.summary
     if (answer != null) text.append('\n').append(answer)
     if (alert.files.isNotEmpty()) {

@@ -114,7 +114,7 @@ export function MiniViewCard({ view }: { view: MiniView }) {
         </button>
       </div>
       {dialog && dialog.options.length > 0 ? (
-        <MiniViewAsk terminalId={view.termId} dialog={dialog} height={size.height} onOpen={open} />
+        <MiniViewAsk terminalId={view.termId} since={row?.since} dialog={dialog} height={size.height} onOpen={open} />
       ) : (
         <>
           <div

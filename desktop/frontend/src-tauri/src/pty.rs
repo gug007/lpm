@@ -8,6 +8,7 @@
 // .await, so the reader uses two std threads (read -> bounded channel ->
 // flush) mirroring pty.go's two goroutines, and commands are sync fns.
 use crate::config;
+use crate::ignoredhost::str_arg;
 use crate::rt::AppHandle;
 use portable_pty::{Child, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
@@ -374,6 +375,13 @@ pub fn local_session_pid(state: &PtyState, id: &str) -> Option<i32> {
     pid.map(|p| p as i32)
 }
 
+/// Whether a terminal's own shell is at its prompt, so what's typed runs as a
+/// command. None when that can't be told.
+#[tauri::command(async)]
+pub fn terminal_at_prompt(state: State<'_, PtyState>, id: String) -> Option<bool> {
+    lookup(&state, &id).ok()?.shell_at_prompt_now()
+}
+
 /// What runs in a terminal's foreground right now: the job holding its tty, or
 /// the shell itself at its prompt. Empty when that can't be told: an unknown
 /// terminal, or a remote pane whose jobs run on another machine.
@@ -629,6 +637,7 @@ fn spawn_io_threads(
         crate::ptyended::note(&sess.id, code, sess.remote, &early);
         let _ = app.emit(&format!("pty-exit-{}", sess.id), code);
         crate::remote::tee_exit(&app, &sess.id, code);
+        crate::typinghere::forget(&sess.id);
         crate::termrun::exited(&app, &sess, *sess.closed.read().unwrap());
         // Out of the map before peers are told: a peer subscribing right now is
         // then either told of the exit or finds no terminal (peer::ring_attach).
@@ -1267,15 +1276,32 @@ pub fn write_terminal(
     state: State<'_, PtyState>,
     id: String,
     data: String,
+    again: Option<bool>,
+    copy: Option<bool>,
 ) -> Result<(), String> {
-    write_input(&app, &lookup(&state, &id)?, &data)?;
+    match again {
+        Some(again) => crate::remote::press_message_enter(&app, &id, again)?,
+        None => write_input(&app, &lookup(&state, &id)?, &data, copy == Some(true))?,
+    }
     crate::dailyping::typed(&data);
     Ok(())
 }
 
 /// Input to a terminal from anywhere — its own window, the phone, a peer Mac —
 /// so the agent turn watch (agentturn.rs) sees every key that can end a turn.
-fn write_input(app: &AppHandle, sess: &Arc<PtySession>, data: &str) -> Result<(), String> {
+/// `copy`: a Ctrl+C that has the program copy what's selected in its own screen.
+fn write_input(
+    app: &AppHandle,
+    sess: &Arc<PtySession>,
+    data: &str,
+    copy: bool,
+) -> Result<(), String> {
+    let buf = put_input(sess, data)?;
+    crate::agentturn::on_input(app, sess, &buf, copy);
+    Ok(())
+}
+
+fn put_input(sess: &PtySession, data: &str) -> Result<Vec<u8>, String> {
     if *sess.closed.read().unwrap() {
         return Err(format!("terminal closed: {}", sess.id));
     }
@@ -1283,17 +1309,12 @@ fn write_input(app: &AppHandle, sess: &Arc<PtySession>, data: &str) -> Result<()
         Some(hexpart) => hex::decode(hexpart).map_err(|e| format!("decode hex: {e}"))?,
         None => data.as_bytes().to_vec(),
     };
-    // Bind to a statement so the writer guard drops before `sess`.
-    let r = sess
-        .writer
+    sess.writer
         .lock()
         .unwrap()
         .write_all(&buf)
-        .map_err(|e| e.to_string());
-    if r.is_ok() {
-        crate::agentturn::on_input(app, sess, &buf);
-    }
-    r
+        .map_err(|e| e.to_string())?;
+    Ok(buf)
 }
 
 #[tauri::command]
@@ -1487,9 +1508,27 @@ pub(crate) fn session(state: &PtyState, id: &str) -> Option<Arc<PtySession>> {
 /// Write input to a terminal from the remote server (same hex-marker contract as
 /// write_terminal). Errors mirror the command's.
 pub fn remote_write(app: &AppHandle, id: &str, data: &str) -> Result<(), String> {
+    write_from_afar(app, id, data, false)
+}
+
+/// `write_terminal` with the arguments another computer or a shared tab's guest sent.
+pub fn remote_input(app: &AppHandle, args: &serde_json::Value) -> Result<(), String> {
+    let copy = args.get("copy") == Some(&serde_json::Value::Bool(true));
+    write_from_afar(app, str_arg(args, "id"), str_arg(args, "data"), copy)
+}
+
+fn write_from_afar(app: &AppHandle, id: &str, data: &str, copy: bool) -> Result<(), String> {
     let sess =
         session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
-    write_input(app, &sess, data)
+    write_input(app, &sess, data, copy)
+}
+
+/// `remote_write` for a key lpm presses on its own, which answers nothing and
+/// nobody typed.
+pub(crate) fn remote_press(app: &AppHandle, id: &str, key: &str) -> Result<(), String> {
+    let sess =
+        session(&app.state::<PtyState>(), id).ok_or_else(|| format!("terminal not found: {id}"))?;
+    put_input(&sess, key).map(|_| ())
 }
 
 /// Resize a terminal from the remote server. One PTY has one geometry, so this

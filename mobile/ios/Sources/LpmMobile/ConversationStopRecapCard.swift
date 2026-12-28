@@ -2,8 +2,9 @@ import SwiftUI
 
 /// A turn the reader stopped, at the stop: how far its to-dos got, the files it had
 /// edited, and the to-do it was about to do. Under the last entry, with the agent
-/// idle, it offers to go on, or to undo the turn's edits from its prompt. The
-/// desktop's ConversationStopRecap.
+/// idle, it offers to go on, or to undo the turn's edits from its prompt, or from what
+/// lpm saved as the turn started where the agent can't rewind. The desktop's
+/// ConversationStopRecap.
 struct ConversationStopRecapCard: View {
     let recap: ConversationStopRecap
     /// What the stop's notice says: "You stopped Claude after 2m 14s".
@@ -62,8 +63,7 @@ struct ConversationStopRecapCard: View {
                     if let rewind = onRewind, let prompt = recap.prompt, recap.changes != nil {
                         Button("Undo Edits…") { rewind(prompt) }
                             .font(.footnote.weight(.semibold))
-                    }
-                    if let undo = TurnUndo(recap.prompt) {
+                    } else if let undo = TurnUndo(recap.prompt, paths: recap.changes?.files.map(\.path) ?? []) {
                         ConversationUndoTurnButton(undo: undo, source: source, held: false)
                     }
                 }

@@ -34,6 +34,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationProposal
 import cx.lpm.mobile.core.model.ConversationRow
@@ -99,14 +100,14 @@ private fun Line(
     val fold = stringResource(
         if (expanded) R.string.conversation_expanded else R.string.conversation_collapsed
     )
+    val toggle = rememberReaderToggle()
     Row(
         modifier
-            .clickable(
-                interactionSource = null,
-                indication = null,
-                role = Role.Button,
-                onClick = onToggle
-            )
+            .then(toggle.place)
+            .clickable(interactionSource = null, indication = null, role = Role.Button) {
+                toggle(opens = !expanded)
+                onToggle()
+            }
             .clearAndSetSemantics {
                 contentDescription = spoken
                 stateDescription = fold

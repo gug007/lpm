@@ -12,6 +12,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
 import cx.lpm.mobile.core.model.bool
+import cx.lpm.mobile.core.model.conversationKey
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -373,6 +374,31 @@ class ConversationStoreTest {
         assertEquals("All of it", read.await())
         assertEquals("All of it", f.store.readWholePrompt(TERM, "api", item))
         assertEquals(2, f.socket.sentOf("conversationDetail").size)
+    }
+
+    @Test
+    fun `the rest of what an agent was asked is read from its own chat`() = runTest {
+        val f = ready()
+        val key = conversationKey(TERM, "call")
+        f.store.watch(key, "api")
+        f.receive(
+            """{"t":"conversation","id":"$TERM","agent":"call","project":"api","ok":true,""" +
+                """"reset":true,"items":[$cut]}"""
+        )
+        val item = f.store.state.value.lists.getValue(key).items.single()
+        val read = async { f.store.readWholePrompt(key, "api", item) }
+        f.h.scheduler.runCurrent()
+        val asked = f.socket.sentOf("conversationDetail").single()
+        assertEquals("call", asked.string("agent"))
+        f.receive(
+            """{"t":"conversationDetail","ok":true,""" +
+                """"parts":[{"style":"markdown","text":"All of it"}],""" +
+                """"reqId":"${asked.string("reqId")}"}"""
+        )
+        assertEquals("All of it", read.await())
+        val held = f.store.state.value.held
+        assertEquals("All of it", ConversationStore.wholePrompt(held, key, item))
+        assertNull(ConversationStore.wholePrompt(held, TERM, item))
     }
 
     @Test

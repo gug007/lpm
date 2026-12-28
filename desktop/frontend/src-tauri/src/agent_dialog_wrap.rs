@@ -3,7 +3,7 @@
 //! edge: a path, or a sentence in Chinese or Japanese, which has no spaces in it.
 //! The twin of src/agentDialogWrap.ts.
 use super::re;
-use crate::termvt::char_width;
+use crate::termwidth::char_width;
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -17,8 +17,17 @@ const EDGE_SLACK: usize = 6;
 const BROKEN_SLACK: usize = 3;
 // What a row starts with before its text: its indent, and the gutter beside it.
 static LEAD: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(?:[│╭]\s*)?"));
+// A command, a table's row: nothing else starts a row so.
+static OWN_LINE: LazyLock<Regex> = LazyLock::new(|| re(r"^(?:\$ \S|\|)"));
+// A row that holds one path or link and nothing more.
+static LONE_PATH: LazyLock<Regex> = LazyLock::new(|| re(r"^\S*[^\s/]/\S+$|^[~/]\S+$"));
+static SENTENCE_END: LazyLock<Regex> = LazyLock::new(|| re(r"[:?.!…]$"));
 
-fn text_width(text: &str) -> usize {
+/// What the character at a place in a row is drawn in, its last one without a place;
+/// None where the screen doesn't say.
+pub(super) type Ink<'a> = &'a dyn Fn(&str, Option<usize>) -> Option<u32>;
+
+pub(super) fn text_width(text: &str) -> usize {
     text.chars().map(char_width).sum()
 }
 
@@ -78,4 +87,43 @@ pub(super) fn carries_on(above: &str, row: &str, cols: usize, asked: bool) -> bo
     }
     let wide = start.is_some_and(|c| char_width(c) > 1);
     !asked || row_width(above) + if wide { EDGE_SLACK } else { WRAP_MARGIN } >= cols
+}
+
+/// Whether `row`, under `above` ("" for none), starts a line of its own, which a long
+/// command, path or link in a list does though it wouldn't have fit up there.
+/// `listed` is whether the line above is one.
+pub(super) fn starts_line(above: &str, row: &str, cols: usize, listed: bool) -> bool {
+    if !above.is_empty() && broke_word(above, row, cols) {
+        return false;
+    }
+    let text = row_text(row);
+    if OWN_LINE.is_match(text) {
+        return true;
+    }
+    if LONE_PATH.is_match(text) {
+        return above.is_empty() || listed || SENTENCE_END.is_match(above.trim_end());
+    }
+    listed
+        && LONE_PATH.is_match(row_text(above))
+        && text.chars().next().is_some_and(char::is_uppercase)
+}
+
+/// What the number of the answer in `row`, at `number`, is drawn in, which Claude
+/// also draws what describes the answer in. None where its label, at `label`, is
+/// too, and so says nothing.
+pub(super) fn describing_ink(row: &str, number: usize, label: usize, ink: Ink) -> Option<u32> {
+    let drawn = ink(row, Some(number));
+    drawn.filter(|_| drawn != ink(row, Some(label)))
+}
+
+/// Whether `row`, under `above`, carries a label on, by what it's drawn in; None
+/// where that doesn't say. A label can end in the grey of `describing` too: "Yes, and
+/// switch to auto mode · auto mode handles these prompts".
+pub(super) fn drawn_on(above: &str, row: &str, describing: Option<u32>, ink: Ink) -> Option<bool> {
+    let describing = describing?;
+    let start = row.chars().position(|c| !c.is_whitespace())?;
+    if ink(row, Some(start))? != describing {
+        return Some(true);
+    }
+    (ink(above, None) != Some(describing)).then_some(false)
 }

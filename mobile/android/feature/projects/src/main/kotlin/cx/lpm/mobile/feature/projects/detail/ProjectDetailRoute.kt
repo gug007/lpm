@@ -213,8 +213,8 @@ fun ProjectDetailRoute(
         },
         belowServices = { slots.backgroundRuns(key.session, key.project) },
         usage = { slots.projectUsage(key.session, key.project) },
-        tabClaudeAccountMenu = { term, working ->
-            slots.tabClaudeAccountMenu(this, key.session, term, working)
+        tabClaudeAccountMenu = { term, agent ->
+            slots.tabClaudeAccountMenu(this, key.session, term, agent)
         },
         tabShares = shareState.shares
     )

@@ -106,7 +106,7 @@ describe("mergeSessionRows", () => {
     const rows = merge({
       history: [
         historyEntry({
-          sessionTitle: "Ship the picker",
+          label: "Ship the picker",
           sessionTitleId: CLAUDE_ID,
           sessionTitleSource: "manual",
         }),
@@ -116,6 +116,21 @@ describe("mergeSessionRows", () => {
 
     expect(rows[0].title).toBe("Ship the picker");
     expect(rows[0].sessionTitleSource).toBe("manual");
+  });
+
+  it("lists a renamed tab by its new name, and finds it by that", () => {
+    const entry = historyEntry({ label: "Checkout work", sessionTitle: undefined, sessionTitleSource: "manual" });
+    const input = { history: [entry], sessions: [session({ title: "Say hi" })] };
+    expect(merge(input)[0].title).toBe("Checkout work");
+    expect(merge({ ...input, search: "checkout" })).toHaveLength(1);
+    const resumed = { ...entry, sessionTitle: "Say hi" };
+    expect(merge({ ...input, history: [resumed] })[0].title).toBe("Checkout work");
+  });
+
+  it("lists a chat another computer named by what it's called now", () => {
+    const entry = historyEntry({ label: "Fix login bug", sessionTitle: undefined, sessionTitleSource: "host" });
+    const rows = merge({ history: [entry], sessions: [session({ title: "Rework the login form" })] });
+    expect(rows[0].title).toBe("Rework the login form");
   });
 
   it("searches titles, prompts and branches", () => {
@@ -191,7 +206,7 @@ describe("mergeSessionRows", () => {
 
   it("records where each title came from", () => {
     const named = merge({
-      history: [historyEntry({ sessionTitle: "Ship the picker", sessionTitleSource: "manual" })],
+      history: [historyEntry({ label: "Ship the picker", sessionTitleSource: "manual" })],
       sessions: [session()],
     });
     expect(named[0].titleOrigin).toBe("named");
@@ -307,8 +322,7 @@ describe("sessions from Gemini, OpenCode and Cursor", () => {
       history: [
         historyEntry({
           resumeCmd: `gemini --resume ${GEMINI_ID}`,
-          label: "Gemini",
-          sessionTitle: "Payments",
+          label: "Payments",
           sessionTitleSource: "manual",
         }),
       ],

@@ -5,6 +5,7 @@ import SwiftUI
 struct ConversationTeammateRow: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     let message: ConversationTeammateMessage
+    @Environment(\.readerToggles) private var readerToggles
     @State private var expanded = false
 
     private var failed: Bool { message.state == .failed }
@@ -14,7 +15,9 @@ struct ConversationTeammateRow: View {
 
     var body: some View {
         ConversationStepBox(failed: failed) {
-            Button { expanded.toggle() } label: {
+            Button {
+                readerToggles.flip($expanded)
+            } label: {
                 HStack(alignment: .firstTextBaseline, spacing: 7) {
                     Circle()
                         .fill(message.tint.accent)

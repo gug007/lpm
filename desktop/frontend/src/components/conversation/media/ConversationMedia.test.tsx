@@ -70,6 +70,15 @@ describe("a reply's pictures and videos", () => {
     expect(label("shot.png, full window")).not.toBeNull();
   });
 
+  it("loads a picture again once its file is written again", () => {
+    const src = () => container.querySelector("img")!.getAttribute("src");
+    show([], [{ path: "/p/shot.png", kind: "image", version: 1 }]);
+    const before = src();
+    show([], [{ path: "/p/shot.png", kind: "image", version: 2 }]);
+    expect(src()).not.toBe(before);
+    expect(src()).toContain(encodeURIComponent("/p/shot.png"));
+  });
+
   it("opens the reply's files at full window and steps through them", () => {
     show([hero], [{ path: "/p/shot.png", kind: "image" }]);
     act(() => label("hero.png, full window")!.click());

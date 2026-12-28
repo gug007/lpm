@@ -78,7 +78,11 @@ data class ConversationReplyMeta(
             val started = prompt?.startsTurn == true
             val turn = prompt?.takeIf { it.startsTurn }?.turn
             val changes = if (started && files) ConversationChanges.of(items, least = 1) else null
-            val undo = if (started) TurnUndo.of(prompt) else null
+            val undo = if (started) {
+                TurnUndo.of(prompt) { ConversationRewind.editedPaths(items, changes) }
+            } else {
+                null
+            }
             if (turn == null && last.at == null && worked == null && changes == null &&
                 undo == null
             ) {

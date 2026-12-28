@@ -4,6 +4,7 @@ import { useViewerArrows } from "../../../hooks/useViewerArrows";
 import { revealLabel } from "../../../machineWords";
 import { basename } from "../../../path";
 import { isPeerMarked, stripMarker } from "../../../peer/markers";
+import type { SrcOf } from "../../fileMedia";
 import { copyAbsolutePath, revealInFinder } from "../../files/fileActions";
 import { Modal } from "../../ui/Modal";
 import { ConversationMenu, type ConversationMenuItem } from "../ConversationMenu";
@@ -22,13 +23,16 @@ export function MediaViewer({
   index,
   startAt,
   src,
+  onTime,
   onStep,
   onClose,
 }: {
   items: ViewedMedia[];
   index: number;
   startAt?: number;
-  src: (path: string) => string | null;
+  src: SrcOf;
+  /** Where the open video has got to. */
+  onTime: (seconds: number) => void;
   onStep: (index: number) => void;
   onClose: () => void;
 }) {
@@ -40,7 +44,7 @@ export function MediaViewer({
   useViewerArrows(step);
   if (!item) return null;
 
-  const shown = src(item.path);
+  const shown = src(item.path, item.version);
   const actions: ConversationMenuItem[] = [
     ...(item.kind === "image" && shown ? [{ label: "Copy image", onClick: () => void copyImage(shown).catch(() => {}) }] : []),
     ...(item.name ? [] : [{ label: "Copy path", onClick: () => void copyAbsolutePath(item.path) }]),
@@ -81,7 +85,7 @@ export function MediaViewer({
             <ChevronLeft size={20} />
           </button>
           <div className="flex h-full min-w-0 flex-1 items-center justify-center">
-            <MediaViewerStage key={item.path} media={item} src={shown} startAt={startAt} />
+            <MediaViewerStage key={item.path} media={item} src={shown} startAt={startAt} onTime={onTime} />
           </div>
           <button
             type="button"

@@ -3,7 +3,7 @@
 //! agent's own transcript says what it did, which tells the turn's changes from
 //! those of an agent working beside it, and a turn that only talked from one
 //! that worked.
-use crate::agent_checkpoint_git::real_path;
+use crate::agent_checkpoint_git::{from_top, held_at, real_path};
 use crate::agent_checkpoint_store::{self as store, Record};
 use crate::agent_conversation::{Body, Item, Reader, What};
 use crate::agent_conversation_codex_commands::absolute;
@@ -97,7 +97,8 @@ fn others_alone(
     own: &[String],
     theirs: impl Iterator<Item = String>,
 ) -> Vec<String> {
-    let named = |path: &str| inside(&turn.top, &turn.dir, path);
+    let changed: HashSet<&str> = files.iter().map(String::as_str).collect();
+    let named = |path: &str| among(&turn.top, &turn.dir, path, |file| changed.contains(file));
     let own: HashSet<String> = own.iter().filter_map(|path| named(path)).collect();
     let theirs: HashSet<String> = theirs.filter_map(|path| named(&path)).collect();
     files
@@ -109,11 +110,16 @@ fn others_alone(
 
 /// `path` from the worktree's top, as git names it.
 pub(crate) fn inside(top: &str, dir: &str, path: &str) -> Option<String> {
-    let top = format!("{}/", top.replace('\\', "/").trim_end_matches('/'));
     let path = absolute(path, dir).replace('\\', "/");
-    path.strip_prefix(&top)
-        .map(String::from)
-        .or_else(|| real_path(&path).strip_prefix(&top).map(String::from))
+    from_top(top, &path).or_else(|| from_top(top, &real_path(&path)))
+}
+
+/// The file `path` names, from the worktree's top, when it is one of those asked
+/// for: through its links too, as an edit to a linked CLAUDE.md changes AGENTS.md.
+pub(crate) fn among(top: &str, dir: &str, path: &str, of: impl Fn(&str) -> bool) -> Option<String> {
+    inside(top, dir, path)
+        .filter(|file| of(file))
+        .or_else(|| held_at(top, &absolute(path, dir).replace('\\', "/")).filter(|file| of(file)))
 }
 
 #[cfg(test)]

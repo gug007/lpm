@@ -47,7 +47,7 @@ function render(dialog: AgentDialog | null) {
   act(() =>
     root.render(
       <div onClick={onCard}>
-        <BoardCardReply terminalId="t1" agentName="Claude" onOpen={onOpen} />
+        <BoardCardReply since={null} terminalId="t1" agentName="Claude" onOpen={onOpen} />
       </div>,
     ),
   );

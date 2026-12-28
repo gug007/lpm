@@ -34,6 +34,9 @@ const SPACED = /[_|<>[\]{}=#]/g;
 export const DECORATIVE =
   /[←-⇿⌀-⏿─-➿⬀-⯿️\u{1F000}-\u{1FAFF}]/gu;
 
+/** "5~10 min" is said as a range: without its "~" it would read as 510. */
+export const sayRanges = (text: string) => text.replace(/(\d)~(?=\d)/g, "$1–");
+
 /** One spoken run of text, tagged with the 1-based source line it came from. */
 export interface SpeechBlock {
   line: number;
@@ -129,9 +132,7 @@ function tableCells(line: string): string | null {
 
 function clean(text: string): string {
   return dropWordlessTokens(
-    text
-      .replace(INLINE_LINK, "$1")
-      .replace(URL, " ")
+    sayRanges(text.replace(INLINE_LINK, "$1").replace(URL, " "))
       .replace(DELETED, "")
       .replace(SPACED, " ")
       .replace(DECORATIVE, " "),

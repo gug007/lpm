@@ -134,7 +134,7 @@ describe("a reply's footer", () => {
     expect(chip?.getAttribute("aria-expanded")).toBe("false");
     click(chip);
     expect(chip?.getAttribute("aria-expanded")).toBe("true");
-    expect(byText("Review changes")).toBeTruthy();
+    expect(document.getElementById(chip!.getAttribute("aria-controls")!)?.contains(byText("Review changes")!)).toBe(true);
     act(() => useSettingsStore.setState({ replyFooter: { items: { files: false, worked: false } } }));
     expect(container.textContent).not.toContain("Worked");
     expect(byText("Review changes")).toBeUndefined();

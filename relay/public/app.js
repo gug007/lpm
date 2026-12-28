@@ -162,9 +162,9 @@ function ensureView() {
   return view;
 }
 
-function type(data) {
+function type(data, again) {
   if (!canType || !channel || !data) return;
-  channel.send({ t: "invoke", reqId: ++reqId, cmd: "write_terminal", args: { id: terminalId, data } });
+  channel.send({ t: "invoke", reqId: ++reqId, cmd: "write_terminal", args: { id: terminalId, data, again } });
 }
 
 // While the host keeps the tab view only, the composer stays in place, inert

@@ -4,13 +4,13 @@ import Foundation
 /// answered on the Mac, or the next one asked in the same wait, draws without a report
 /// of its own, so the screen is read again, at most once a second, while the terminal
 /// draws, and every few seconds where it isn't streamed here, as in the project list.
-/// Read only while the app is on screen, at once when it comes back, and once per tab
+/// Read only while the app is on screen and linked, at once when it comes back, and once per tab
 /// however many of its cards show.
 @MainActor
 final class AgentDialogWait {
     /// Reads `terminal`'s screen for its waiting card.
     var ask: (_ project: String, _ terminal: String) -> Void = { _, _ in }
-    /// Whether the app is on screen.
+    /// Whether the app is on screen, with a link to read over.
     var onScreen: () -> Bool = { true }
 
     private let timers: GenerationTimeout<String>
@@ -74,8 +74,9 @@ final class AgentDialogWait {
         return true
     }
 
-    /// The app came on screen.
+    /// The app came on screen, or its link came back: read once both have.
     func cameBack() {
+        guard onScreen() else { return }
         let back = away
         away = [:]
         back.values.forEach { $0.resume() }

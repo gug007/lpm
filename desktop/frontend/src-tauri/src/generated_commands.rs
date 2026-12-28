@@ -463,6 +463,7 @@ macro_rules! all_command_handlers {
             run_after_take,
             background_action_runs,
             terminal_foreground_command,
+            terminal_at_prompt,
             terminal_folder,
             message_history_set_folder,
             message_history_toggle_favorite,

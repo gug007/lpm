@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.data.conversation
 
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.client.keepConversation
 import cx.lpm.mobile.core.data.client.makeAnswerVideo
 import cx.lpm.mobile.core.data.client.pinConversation
 import cx.lpm.mobile.core.data.client.remakeAnswerVideo
@@ -117,6 +118,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         client.onConversation = { update ->
             if (update.id.isNotEmpty()) {
                 edit(update.key) { it.with(update) }
+                if (update.error == null && update.reset) sayKept(update.key)
                 if (update.error == null && update.agent == null) {
                     seen.arrived(update.id, state.value.lists[update.id]?.items?.lastOrNull()?.id)
                 }
@@ -128,8 +130,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         client.onAgentMode = { modes.deliver(it.reqId, it) }
         client.onConversationDetail = { parts.deliver(it.reqId, it) }
         client.onConversationImage = { pictures.deliver(it.reqId, it) }
-        client.onRewindAgent =
-            { reqId, error, undo -> rewinds.deliver(reqId, Rewound(error, undo)) }
+        client.onRewindAgent = { rewinds.deliver(it.reqId, Rewound.of(it)) }
         session.store<TerminalsStore>().onSubmitted = ::noteSent
     }
 
@@ -180,7 +181,8 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     /**
      * Has Claude Code go back to before [plan]'s prompt ([code]: its files too; [stop]:
-     * stopping a turn at work first); null when it did, else what went wrong.
+     * stopping a turn at work first); null when it did, else what went wrong. Files that
+     * couldn't go back with it are said over the tab.
      */
     suspend fun rewind(
         terminal: String,
@@ -196,10 +198,12 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             }
         ) {
             is MacAnswer.Reply -> answer.value.error.also {
-                val undo = answer.value.undo
-                if (it == null && undo != null) {
-                    session.stores.filterIsInstance<UndoTurnStore>().singleOrNull()
-                        ?.rewound(terminal, undo, resend = stop)
+                val (_, undo, stayed) = answer.value
+                val undoTurns = session.stores.filterIsInstance<UndoTurnStore>().singleOrNull()
+                when {
+                    it != null -> Unit
+                    stayed != null -> undoTurns?.filesStayed(terminal, stayed)
+                    undo != null -> undoTurns?.rewound(terminal, undo, resend = stop)
                 }
             }
 
@@ -233,6 +237,14 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
     }
 
+    /** The entries [terminal]'s list holds from before the Mac's are kept current too. */
+    private fun sayKept(terminal: String) {
+        val kept = state.value.lists[terminal]?.kept ?: return
+        val (id, agent) = splitConversationKey(terminal)
+        client?.keepConversation(id, kept, agent)
+        edit(terminal) { it.copy(start = kept.from) }
+    }
+
     fun loadEarlier(terminal: String, project: String) {
         val list = state.value.lists[terminal] ?: return
         val first = list.items.firstOrNull() ?: return
@@ -258,6 +270,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                     )
                 }
             }
+            sayKept(terminal)
         }
     }
 
@@ -291,6 +304,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
                 else -> list.copy(items = added + list.items, more = more)
             }
         }
+        sayKept(terminal)
         return state.value.lists[terminal]?.items.orEmpty().any { it.id == id }
     }
 
@@ -601,11 +615,13 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         private const val REQUEST_TIMEOUT_MS = 20_000L
         private const val IMAGE_TIMEOUT_MS = 30_000L
 
-        // The Mac walks Claude's list a row at a time, reading the screen as it goes.
-        private const val REWIND_TIMEOUT_MS = 60_000L
+        // The Mac walks Claude's list a row at a time, reading the screen as it goes. Longer
+        // than the slowest one takes it (remote/rewind.rs): given up on here, it would still
+        // go ahead there.
+        private const val REWIND_TIMEOUT_MS = 90_000L
 
         // Stopping a turn first can take the Mac up to 15s more.
-        private const val STOP_REWIND_TIMEOUT_MS = 80_000L
+        private const val STOP_REWIND_TIMEOUT_MS = 110_000L
 
         private const val IMAGE_FAILED = "Couldn't load the image."
 
@@ -653,5 +669,22 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     }
 }
 
-/** What the Mac said about a rewind: null when it went back, with the copy that brings the files back when lpm put them back. */
-private data class Rewound(val error: String?, val undo: String? = null)
+/**
+ * What the Mac said about a rewind: a null [error] when Claude went back, with the copy that
+ * brings the files back when lpm put them back, or why they [stayed].
+ */
+private data class Rewound(val error: String?, val undo: String?, val stayed: String?) {
+    companion object {
+        private const val STAYED = "Claude went back, but lpm couldn't put the files back."
+
+        /** An older Mac says the files stayed as if Claude hadn't gone back either. */
+        fun of(reply: Inbound.RewindAgent): Rewound {
+            val said = reply.filesError ?: reply.error?.takeIf { it.startsWith(STAYED) }
+            return Rewound(
+                error = reply.error.takeIf { said == null },
+                undo = reply.undo,
+                stayed = said?.removePrefix(STAYED)?.trim()
+            )
+        }
+    }
+}

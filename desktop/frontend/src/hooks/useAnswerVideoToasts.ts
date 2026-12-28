@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { EventsOn } from "../../bridge/runtime";
-import { tabInUse } from "../agentToasts";
+import { chatInUse } from "../chatInUse";
 import { toast } from "../notifications/toast";
 import { prefixName } from "../peer/markers";
-import { findAnswerVideo } from "../store/answerVideo";
+import { findAnswerVideo, showAnswerVideo } from "../store/answerVideo";
 import { useAppStore } from "../store/app";
 import { toastProject } from "../toastProject";
 
@@ -31,14 +31,18 @@ export function useAnswerVideoToasts(): void {
       const local = (name: string) => (news.slug ? prefixName(news.slug, name) : name);
       const project = local(news.project);
       const terminalId = news.terminalId ? local(news.terminalId) : null;
-      if (tabInUse(project, terminalId)) return;
+      if (chatInUse(project, terminalId)) return;
       const toTab = () => terminalId && useAppStore.getState().focusProjectTerminal(project, terminalId);
       const options = { id: `answer-video:${news.id}`, description: news.body, project: toastProject(project) };
       if (!news.ready) {
+        const see = () => {
+          showAnswerVideo(news.id);
+          toTab();
+        };
         toast.error("The video didn't finish", {
           ...options,
           event: "agentError",
-          action: terminalId ? { label: "Open tab", onClick: toTab } : undefined,
+          action: terminalId ? { label: "Open tab", onClick: see } : undefined,
         });
         return;
       }

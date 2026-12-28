@@ -1,5 +1,6 @@
 import { EventsEmit, EventsOn } from "../bridge/runtime";
 import type { PaneNode } from "./paneTree";
+import type { PersistedHistoryEntry } from "./terminals";
 
 // A project's terminals are owned by the main window; a detached window is a
 // live, co-interactive MIRROR that adopts the main window's PTYs rather than
@@ -75,6 +76,18 @@ export function broadcastMirrorTree(project: string, payload: MirrorTreePayload)
 export function onMirrorTree(project: string, cb: (p: MirrorTreePayload) => void): () => void {
   return EventsOn(TREE, (m: MirrorTreePayload & { project?: string }) => {
     if (m && m.project === project) cb(m);
+  });
+}
+
+// --- closed chats (owner -> mirror). Closing runs in the owner, so only it knows
+//     which chats the closed tabs left, under which names. ---
+const CLOSED = "mirror-closed-sessions";
+export function broadcastMirrorClosed(project: string, closed: PersistedHistoryEntry[]): void {
+  EventsEmit(CLOSED, { project, closed });
+}
+export function onMirrorClosed(project: string, cb: (closed: PersistedHistoryEntry[]) => void): () => void {
+  return EventsOn(CLOSED, (m: { project?: string; closed?: PersistedHistoryEntry[] }) => {
+    if (m && m.project === project && m.closed) cb(m.closed);
   });
 }
 

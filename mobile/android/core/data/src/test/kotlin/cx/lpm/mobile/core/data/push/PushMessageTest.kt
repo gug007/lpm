@@ -216,7 +216,9 @@ class PushMessageTest {
         val allow = alert.answer(AgentAnswerAction.Allow)
         assertEquals("abc", allow?.dialog)
         assertEquals("1", allow?.option)
-        assertNull(alert.answer(AgentAnswerAction.Deny)?.dialog)
+        val deny = alert.answer(AgentAnswerAction.Deny)
+        assertEquals("abc", deny?.dialog)
+        assertNull(deny?.option)
         assertEquals(
             "Allow picks “Yes, allow all edits”",
             alert.dialog?.copy(details = emptyList(), allow = "Yes, allow all edits")?.text

@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.ui.media
 
 import cx.lpm.mobile.core.data.session.MacFileBytes
+import cx.lpm.mobile.core.model.MediaFile
 import cx.lpm.mobile.core.ui.DecodedImage
 import cx.lpm.mobile.core.ui.decodeImage
 import kotlinx.coroutines.CoroutineScope
@@ -29,32 +30,32 @@ sealed interface ConversationMediaPicture {
 
 /**
  * The pictures answers name and videos' stills (iOS `ConversationMediaStore`), pulled
- * off the Mac a range at a time as their rows show and scaled to what a row needs, by
- * path. A few screens' worth are kept.
+ * off the Mac a range at a time as their rows show and scaled to what a row needs. A few
+ * screens' worth are kept.
  */
 class ConversationMediaPictures(
     private val files: MacFileBytes?,
     private val scope: CoroutineScope,
     private val project: String
 ) {
-    private val mutable = MutableStateFlow<Map<String, ConversationMediaPicture>>(emptyMap())
-    val pictures: StateFlow<Map<String, ConversationMediaPicture>> = mutable.asStateFlow()
+    private val mutable = MutableStateFlow<Map<MediaFile, ConversationMediaPicture>>(emptyMap())
+    val pictures: StateFlow<Map<MediaFile, ConversationMediaPicture>> = mutable.asStateFlow()
 
-    fun load(path: String) {
+    fun load(file: MediaFile) {
         val files = files ?: return
-        when (mutable.value[path]) {
+        when (mutable.value[file]) {
             ConversationMediaPicture.Loading, is ConversationMediaPicture.Loaded -> return
             else -> Unit
         }
-        mutable.update { it + (path to ConversationMediaPicture.Loading) }
+        mutable.update { it + (file to ConversationMediaPicture.Loading) }
         scope.launch {
-            val image = files.read(project, path)?.let { bytes ->
+            val image = files.read(project, file.path)?.let { bytes ->
                 withContext(Dispatchers.Default) { decodeImage(bytes, LONG_SIDE) }
             }
             mutable.update { shown ->
                 val next = LinkedHashMap(shown)
-                next.remove(path)
-                next[path] =
+                next.remove(file)
+                next[file] =
                     image?.let(ConversationMediaPicture::Loaded) ?: ConversationMediaPicture.Failed
                 var total = next.values.sumOf { it.bytes }
                 val oldest = next.values.iterator()

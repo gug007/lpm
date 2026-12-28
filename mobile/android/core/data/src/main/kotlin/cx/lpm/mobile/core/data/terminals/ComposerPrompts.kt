@@ -10,6 +10,12 @@ import cx.lpm.mobile.core.data.session.SessionStore
 interface ComposerPrompts : SessionStore {
     /** Add [text] at the end of the prompt typed for terminal [termId], if it has one. */
     fun append(termId: String, text: String)
+
+    /**
+     * Puts a message that couldn't go into terminal [termId] in its prompt box, saying why:
+     * its agent [asks] something, which would have taken it as the answer.
+     */
+    fun keep(termId: String, project: String, text: String, asks: Boolean)
 }
 
 /** The session's composers; null where no feature provides them (a test's session). */

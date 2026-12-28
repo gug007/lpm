@@ -85,7 +85,7 @@ internal fun ConversationPendingPrompt(
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    if (prompt.heldBy == PromptHold.Stays || prompt.heldBy == PromptHold.Quit) {
+                    if (prompt.heldBy != null && prompt.heldBy != PromptHold.Closes) {
                         Choice(
                             R.string.conversation_show_terminal,
                             DesignR.drawable.ic_terminal,
@@ -230,7 +230,7 @@ private fun whatHappened(heldBy: PromptHold?, agent: String?): String {
 
         PromptHold.Quit -> stringResource(R.string.conversation_agent_quit, name)
 
-        PromptHold.Closes, PromptHold.Stays -> stringResource(
+        PromptHold.Closes, PromptHold.Stays, PromptHold.Asks -> stringResource(
             R.string.conversation_panel_open,
             name
         )

@@ -33,6 +33,9 @@ export interface AnswerVideo {
   /** A picture of it so far, until it's ready. */
   still?: string;
   error?: string;
+  /** A newer one that was to take a finished one's place and didn't finish,
+   *  until it's dismissed. */
+  unfinished?: { id: string; why: string };
   media?: ReplyMedia;
   /** What it says. */
   lines?: AnswerVideoLine[];

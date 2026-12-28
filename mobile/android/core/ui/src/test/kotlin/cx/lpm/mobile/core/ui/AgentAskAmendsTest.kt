@@ -53,7 +53,7 @@ class AgentAskAmendsTest {
             LpmTheme {
                 AgentAskCard(
                     ask = ask,
-                    onPick = { events += "pick ${it.key}" },
+                    onPick = { option, _ -> events += "pick ${option.key}" },
                     onOpen = { events += "open" },
                     agent = "Claude",
                     onWrite = { option, text, approve ->

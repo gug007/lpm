@@ -80,7 +80,7 @@ describe("spaceAbove", () => {
 
   it("keeps a prompt with its own work, well clear of the turn before", () => {
     const prompt: ConversationRow = { kind: "item", id: "p", item: { id: "p", kind: "prompt", text: "Ship it" } };
-    const day: ConversationRow = { kind: "day", id: "d", day: 0 };
+    const day: ConversationRow = { kind: "day", id: "d", label: "Today" };
     expect(spaceAbove(words, prompt, false)).toBe("pt-8");
     expect(spaceAbove(words, prompt, true)).toBe("pt-8");
     expect(spaceAbove(prompt, words, true)).toBe("pt-3");

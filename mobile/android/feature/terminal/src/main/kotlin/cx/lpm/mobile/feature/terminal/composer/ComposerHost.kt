@@ -402,7 +402,8 @@ internal fun ComposerHost(
                                 inChat && state.ask == null && state.composer.editing == null
                             },
                             onQueue = sendWhenDone.takeIf {
-                                mode.onSend == null && state.queue.canQueue && state.ask == null
+                                mode.onSend == null && state.queue.canQueue &&
+                                    state.ask == null && state.composer.editing == null
                             },
                             // A video or an image is made once, by this tab's agent: it
                             // isn't run in copies.

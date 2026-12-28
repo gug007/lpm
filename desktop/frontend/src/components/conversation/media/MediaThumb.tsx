@@ -27,7 +27,7 @@ export function MediaThumb({
       style={style}
       className={`relative cursor-zoom-in overflow-hidden outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] ${className}`}
     >
-      <MediaPicture src={src} small />
+      <MediaPicture key={src} src={src} small />
     </button>
   );
 }

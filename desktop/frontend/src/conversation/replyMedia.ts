@@ -1,19 +1,22 @@
 import type { ReplyMedia } from "./types";
 
-// What a reply shows of the files its pieces name, each once and read from
-// where this window reaches them: what lpm made shows large under its words, the
+// What a reply shows of the files its pieces name, each once, as it was last
+// written, and read from where this window reaches them: what lpm made shows large under its words, the
 // rest (a screenshot the agent took) small after it.
 export function replyMedia(
   media: ReplyMedia[],
   resolve: (path: string) => string,
 ): { made: ReplyMedia[]; named: ReplyMedia[] } {
-  const seen = new Set<string>();
-  const all: ReplyMedia[] = [];
+  const byPath = new Map<string, ReplyMedia>();
   for (const m of media) {
-    if (seen.has(m.path)) continue;
-    seen.add(m.path);
-    all.push({ ...m, path: resolve(m.path), ...(m.poster ? { poster: resolve(m.poster) } : {}) });
+    const had = byPath.get(m.path);
+    if (!had || (m.version ?? 0) > (had.version ?? 0)) byPath.set(m.path, m);
   }
+  const all = [...byPath.values()].map((m) => ({
+    ...m,
+    path: resolve(m.path),
+    ...(m.poster ? { poster: resolve(m.poster) } : {}),
+  }));
   return { made: all.filter((m) => m.made), named: all.filter((m) => !m.made) };
 }
 

@@ -35,7 +35,7 @@ export function MediaImage({ media, src, onOpen }: { media: ReplyMedia; src: str
         style={{ aspectRatio: aspectOf(media, 3 / 2) }}
         className="group/media relative max-h-[560px] cursor-zoom-in overflow-hidden rounded-[14px] outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]"
       >
-        <MediaPicture src={src} />
+        <MediaPicture key={src} src={src} />
         <div className="absolute right-2.5 top-2.5 flex gap-1.5 opacity-0 transition-opacity group-hover/media:opacity-100 group-focus-within/media:opacity-100">
           <MediaOverlayButton
             label={copied === null ? "Copy image" : copied ? "Copied" : "Couldn't copy"}

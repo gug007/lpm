@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import type { AnswerVideo } from "../../../conversation/answerVideo";
 import { useAnswerVideoStore } from "../../../store/answerVideo";
-import { forgetVideoPlaces, keepVideoPlace } from "../../../conversation/videoPlace";
+import { forgetVideoPlaces, keepVideoPlace, videoPlace } from "../../../conversation/videoPlace";
+import { revealLabel } from "../../../machineWords";
 import { useSettingsStore } from "../../../store/settings";
 import { useVideoPlayerStore } from "../../../store/videoPlayer";
 import { HERE, patchVideoSetup } from "../../../store/videoSetup";
@@ -87,8 +88,8 @@ function show(state: Partial<ConversationState> = {}, extra: Partial<Conversatio
 const withVideo = (video: AnswerVideo) => show({ videos: new Map([["t", video]]) });
 
 const button = (label: string) => container.querySelector<HTMLElement>(`[aria-label="${label}"]`);
-const byText = (text: string) =>
-  [...container.querySelectorAll<HTMLElement>("button")].find((el) => el.textContent?.trim() === text);
+const byText = (text: string, within: ParentNode = container) =>
+  [...within.querySelectorAll<HTMLElement>("button")].find((el) => el.textContent?.trim() === text);
 const click = (el: HTMLElement | null | undefined) => act(() => el?.click());
 const row = () => [...container.querySelectorAll("button[aria-label]")].map((el) => el.getAttribute("aria-label"));
 
@@ -330,6 +331,41 @@ describe("an answer's video", () => {
     click(button("Play How a coupon gets applied, 0:31 left"));
     act(() => void player()!.dispatchEvent(new Event("loadedmetadata")));
     expect(player()!.currentTime).toBe(37);
+  });
+
+  it("goes on from where its full window was left", () => {
+    withVideo(ready);
+    click(poster());
+    click(button("Full window"));
+    const large = document.querySelector<HTMLVideoElement>("video[controls]")!;
+    Object.defineProperty(large, "duration", { value: 68 });
+    large.currentTime = 41;
+    act(() => void large.dispatchEvent(new Event("timeupdate", { bubbles: true })));
+    click(document.querySelector<HTMLElement>('[aria-label="Close"]'));
+    expect(document.querySelector("video[controls]")).toBeNull();
+    expect(player()!.currentTime).toBe(41);
+    expect(container.textContent).toContain("0:41 / 1:08");
+    expect(videoPlace("/v/v.mp4")).toBe(41);
+  });
+
+  it("offers to show its file only where the file is", () => {
+    withVideo(ready);
+    click(button("Video options"));
+    expect(byText("Make it again", document)).toBeDefined();
+    expect(byText(revealLabel(), document)).toBeDefined();
+    show({ videos: new Map([["t", ready]]) }, { resolve: (path) => `/@peer-0123abcd${path}` });
+    expect(byText("Make it again", document)).toBeDefined();
+    expect(byText(revealLabel(), document)).toBeUndefined();
+  });
+
+  it("says a newer one didn't finish under the one that's back, until that's dismissed", () => {
+    withVideo({ ...ready, unfinished: { id: "v2", why: "It stopped while recording the voice" } });
+    expect(poster()).not.toBeNull();
+    expect(container.textContent).toContain("The new video didn’t finish · It stopped while recording the voice");
+    click(button("Dismiss"));
+    expect(remove).toHaveBeenCalledWith("v2");
+    withVideo(ready);
+    expect(container.textContent).not.toContain("didn’t finish");
   });
 
   it("plays at the speed picked, with what it says over it", () => {

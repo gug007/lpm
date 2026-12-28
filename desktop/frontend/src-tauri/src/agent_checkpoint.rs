@@ -231,7 +231,7 @@ fn save_turn(app: &AppHandle, tree: &Worktree, job: &Job, dir: &str, repo: &Repo
             undone: false,
             safety: false,
             undid: Vec::new(),
-            undid_file: None,
+            undid_files: Vec::new(),
         });
     }
     let unnamed = |r: &Record| r.pane == job.pane && r.session.is_empty();
@@ -266,13 +266,19 @@ fn end_open_turn(job: &Job, dir: &str, session: &str, snap: &Snap) -> bool {
     let Some(turn) = open else {
         return false;
     };
+    end_turn(&turn, dir, session, snap, job.phase == Phase::Stop);
+    true
+}
+
+/// `turn` ended with the files as `snap` has them.
+pub(crate) fn end_turn(turn: &Record, dir: &str, session: &str, snap: &Snap, stopped: bool) {
     let ended = now_millis();
     let changed = cgit::changed_files(dir, &turn.start.commit, &snap.commit).ok();
     let session = match turn.session.as_str() {
         "" => session,
         known => known,
     };
-    let theirs = not_its(&turn, session, changed.as_deref().unwrap_or_default(), ended);
+    let theirs = not_its(turn, session, changed.as_deref().unwrap_or_default(), ended);
     let files = changed.map(|all| u32::try_from(all.len() - theirs.len()).unwrap_or(u32::MAX));
     store::change(|records| {
         if let Some(r) = records.iter_mut().find(|r| r.id == turn.id) {
@@ -280,10 +286,9 @@ fn end_open_turn(job: &Job, dir: &str, session: &str, snap: &Snap) -> bool {
             r.ended = Some(ended);
             r.files = files;
             r.theirs.clone_from(&theirs);
-            r.stopped = job.phase == Phase::Stop;
+            r.stopped = stopped;
         }
     });
-    true
 }
 
 /// Saves left behind by a run that stopped before noting them.

@@ -289,6 +289,7 @@ struct ConversationToolDetail: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fills(detail?.isHere == true, opened: !calm)
         .task(id: tool.state) {
             if calm, detail == nil {
                 try? await Task.sleep(for: Self.calmWait)

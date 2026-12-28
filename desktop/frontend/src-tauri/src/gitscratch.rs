@@ -75,6 +75,10 @@ impl ScratchIndex {
         git_out_env(&self.cwd, args, &[("GIT_INDEX_FILE", self.path.as_str())])
     }
 
+    pub(crate) fn cwd(&self) -> &str {
+        &self.cwd
+    }
+
     fn remove(&self) {
         if local(&self.cwd) {
             let _ = std::fs::remove_file(&self.path);

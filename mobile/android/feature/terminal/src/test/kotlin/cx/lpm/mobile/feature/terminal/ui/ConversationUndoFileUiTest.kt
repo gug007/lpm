@@ -145,6 +145,25 @@ class ConversationUndoFileUiTest {
     }
 
     @Test
+    fun `a renamed file goes back to its old name`() {
+        ask(
+            UndoPlan(files = 1, list = listOf(UndoFile("src/new.ts", from = "src/old.ts"))),
+            UndoTarget.File("/p/src/new.ts", "new.ts", "src/new.ts")
+        )
+        compose.onNodeWithText(
+            "new.ts goes back to being old.ts, as it was before “Restyle the home page”.",
+            substring = true
+        ).assertExists()
+    }
+
+    @Test
+    fun `it says which files lpm can't put back`() {
+        ask(UndoPlan(files = 2, covered = false, uncovered = listOf(".env")))
+        compose.onNodeWithText("lpm has no copy of .env, so it stays as it is.", substring = true)
+            .assertExists()
+    }
+
+    @Test
     fun `an older Mac's question has no list`() {
         ask(UndoPlan(files = 2))
         compose.onNodeWithText("2 files go back", substring = true).assertExists()

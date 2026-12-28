@@ -19,6 +19,44 @@ data class AgentDialogTab(
     }
 }
 
+/** Whether both are questions of the same form. */
+fun AgentDialog.sameForm(other: AgentDialog): Boolean =
+    tabs != null && tabs.map { it.label } == other.tabs?.map { it.label }
+
+/**
+ * Whether an answer given to [other], for [option] when it's one's, still goes to this: boxes
+ * other than its own may have been ticked since and the form's other questions answered,
+ * which changes its id.
+ */
+fun AgentDialog.stillAsks(other: AgentDialog, option: AgentDialogOption? = null): Boolean {
+    if (id == other.id) return true
+    val now = option?.let { o -> options.firstOrNull { it.key == o.key } }
+    if (option?.checked != now?.checked) return false
+    val ticks = tabs != null || options.any { it.checked != null }
+    return ticks && question == other.question && details == other.details &&
+        tabs?.map { it.label } == other.tabs?.map { it.label } && currentTab == other.currentTab &&
+        options.map { it.key to it.label } == other.options.map { it.key to it.label }
+}
+
+/** The place in the form of the question on screen, counted from 0; -1 for none. */
+val AgentDialog.currentTab: Int get() = tabs?.indexOfFirst { it.current } ?: -1
+
+private val cancel = Regex("^cancel$", RegexOption.IGNORE_CASE)
+
+/**
+ * The agent asks a question of its own, which has no "No" to turn it down with, as a
+ * permission prompt or a plan has.
+ */
+val AgentDialog.asksQuestion: Boolean
+    get() = mcpForm == null && (
+        tabs != null || preview != null ||
+            options.any { it.chat || (it.input && !it.approves && !it.amends) }
+        )
+
+/** Whether [option], on a form's Submit step, puts its questions away rather than answering. */
+fun AgentDialog.cancels(option: AgentDialogOption): Boolean =
+    tabs?.lastOrNull()?.current == true && cancel.matches(option.label.trim())
+
 /** What a form's controls do, sent as `answerAgent`'s `form`. */
 sealed interface AgentFormAction {
     val kind: String

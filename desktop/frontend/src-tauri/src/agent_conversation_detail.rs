@@ -168,7 +168,7 @@ fn reported(transcript: &Transcript, agent: &str) -> io::Result<String> {
     each_line_with(transcript, agent, |line| {
         if let Ok(record) = serde_json::from_str::<Value>(line) {
             if let Some(found) = background::report_in(&record, agent) {
-                report = found.to_string();
+                report = found;
             }
         }
         true

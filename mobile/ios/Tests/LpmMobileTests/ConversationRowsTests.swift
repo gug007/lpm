@@ -360,6 +360,19 @@ final class ConversationRowsTests: XCTestCase {
         XCTAssertEqual(ids([prompt("p", -24 * 60), text("t", 1)], live: true), ["day:p", "p", "day:t", "t"])
     }
 
+    func testNamesADayAgainOnceItsOver() {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: now)
+        let midnights = Array(MidnightSchedule().entries(from: now, mode: .normal).prefix(3))
+        XCTAssertEqual(midnights.map { calendar.dateComponents([.day], from: today, to: $0).day }, [0, 1, 2])
+        XCTAssertEqual(ConversationDayDivider.label(today, now: midnights[0]), "Today")
+        XCTAssertEqual(ConversationDayDivider.label(today, now: midnights[1]), "Yesterday")
+        XCTAssertFalse(["Today", "Yesterday"].contains(ConversationDayDivider.label(today, now: midnights[2])))
+        let time = now.formatted(date: .omitted, time: .shortened)
+        XCTAssertEqual(conversationWhen(now, now: midnights[0]), time)
+        XCTAssertEqual(conversationWhen(now, now: midnights[1]), "Yesterday \(time)")
+    }
+
     func testAddsUpMoreThanOneEditByFile() {
         let edit = { (id: String, path: String, added: Int?, removed: Int?) -> ConversationItem in
             var extra: [String: Any] = ["path": path, "subject": (path as NSString).lastPathComponent]

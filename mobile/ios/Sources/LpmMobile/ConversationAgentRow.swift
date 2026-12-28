@@ -27,7 +27,7 @@ struct ConversationAgentRow: View {
         let kind = run?.kindName
         let doing = doing
         let time = tool.agentTime(since: item.at, running: running)
-        ConversationStepLine(state: tool.state, running: running,
+        ConversationStepLine(state: tool.agentState, running: running,
                              spoken: [subject, kind, doing, failedNote, time].compactMap { $0 }
                                  .joined(separator: ", "), tinted: true) { _ in
             // The subject and the step give way first, so its kind always shows.

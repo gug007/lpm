@@ -34,7 +34,7 @@ data class ClosingQuestion(val question: String, val options: List<String>) {
         )
         private val wh =
             Regex("\\b(?:which|what|how|where|when|who|whom|whose|why)\\b", RegexOption.IGNORE_CASE)
-        private val notBlock = Regex("^(?:[-*+>#|]|\\d+[.)]\\s|```)")
+        private val notBlock = Regex("^(?:[-*+]\\s|[>#|]|\\d+[.)]\\s|```)")
         private val listLine = Regex("^\\s*(?:[-*+]|\\d+[.)])\\s", RegexOption.MULTILINE)
 
         // What an agent offers to do. Verbs that ask the reader for something (send, tell,
@@ -49,6 +49,25 @@ data class ClosingQuestion(val question: String, val options: List<String>) {
                 "test|tidy|trim|try|turn|undo|update|upgrade|use|verify|wait|wire|write"
         private val offersTo = Regex(
             "^(?:(?:so|ok(?:ay)?|now|then|also),?\\s+)?(?=(?:re-?)?(?:$VERBS)\\b)",
+            RegexOption.IGNORE_CASE
+        )
+
+        // Asks the reader for something said or sent, which yes or no wouldn't answer.
+        private val asks = Regex(
+            "^(?:(?:so|ok(?:ay)?|now|then),?\\s+)?(?:can|could|would|will)\\s+you\\s+" +
+                "(?:please\\s+)?(?:tell|share|paste|send|give|show|provide|describe|explain|" +
+                "clarify|specify|name|pick|choose|list|say|point|upload|attach|let me know)\\b",
+            RegexOption.IGNORE_CASE
+        )
+
+        // A second question rather than the second way: "or is it fine as it is?".
+        private val asksAgain = Regex(
+            "^(?:which|what|how|where|when|who|whom|whose|why|is|are|was|were|does|did|can|" +
+                "could|would|will|should|shall|do\\s+(?:i|you|we|they))\\b",
+            RegexOption.IGNORE_CASE
+        )
+        private val sentenceEnd = Regex(
+            "(?<=[.!?])(?<!\\b(?:e\\.g|i\\.e|vs)\\.)\\s+(?=\\S)",
             RegexOption.IGNORE_CASE
         )
         private const val MAX_WORDS = 7
@@ -67,7 +86,7 @@ data class ClosingQuestion(val question: String, val options: List<String>) {
             }
             val words = plain(last)
             if (!words.endsWith("?")) return null
-            val question = words.split(Regex("(?<=[.!?])\\s+(?=\\S)")).last()
+            val question = words.split(sentenceEnd).last()
             val afterList = blocks.size > 1 && listLine.containsMatchIn(blocks[blocks.size - 2])
             return ClosingQuestion(question, if (afterList) emptyList() else optionsOf(question))
         }
@@ -76,21 +95,25 @@ data class ClosingQuestion(val question: String, val options: List<String>) {
             val body = question.dropLast(1).trim()
             val ors = body.split(Regex(",?\\s+or\\s+", RegexOption.IGNORE_CASE)).map { it.trim() }
             if (ors.size != 2) return if (ors.size == 1) yesOrNo(body) else emptyList()
-            val (first, second) = ors
-            if (second.equals("not", ignoreCase = true)) return yesOrNo(first)
+            val (first, last) = ors
+            if (last.equals("not", ignoreCase = true)) return yesOrNo(first)
+            val second = last.replaceFirst(offer, "")
             val a = (lead.find(first) ?: offersTo.find(first))
                 ?.let { first.substring(it.range.last + 1) }.orEmpty()
-            val picks = a.isNotEmpty() && fits(a) && fits(second) && !wh.containsMatchIn(a)
+            val picks = a.isNotEmpty() && fits(a) && fits(second) &&
+                !wh.containsMatchIn(a) && !asksAgain.containsMatchIn(second)
             return if (picks) listOf(capital(a), capital(second)) else emptyList()
         }
 
         private fun yesOrNo(body: String): List<String> {
             val takesIt = yesNo.containsMatchIn(body) || offersTo.containsMatchIn(body)
-            return if (takesIt && !wh.containsMatchIn(body)) listOf("Yes", "No") else emptyList()
+            val asksForWords = asks.containsMatchIn(body) || wh.containsMatchIn(body)
+            return if (takesIt && !asksForWords) listOf("Yes", "No") else emptyList()
         }
 
-        private fun fits(part: String) =
-            part.isNotEmpty() && ',' !in part && part.split(Regex("\\s+")).size <= MAX_WORDS
+        private fun fits(part: String) = part.isNotEmpty() && ',' !in part &&
+            part.count { it == '(' } == part.count { it == ')' } &&
+            part.split(Regex("\\s+")).size <= MAX_WORDS
 
         private fun capital(part: String) =
             part.take(1).uppercase() + part.drop(1).trimEnd('.', ',', ';', ':')

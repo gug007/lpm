@@ -11,6 +11,7 @@ import { MediaVideoPoster } from "../media/MediaVideoPoster";
 import { useMediaViewer } from "../media/useMediaViewer";
 import { AnswerVideoFrame } from "./AnswerVideoFrame";
 import { AnswerVideoMenu } from "./AnswerVideoMenu";
+import { AnswerVideoUnfinished } from "./AnswerVideoUnfinished";
 
 const PILL = `${PILL_BUTTON} h-7 shrink-0 whitespace-nowrap tabular-nums`;
 
@@ -43,7 +44,7 @@ export function AnswerVideoReady({
     [video.id],
   );
   const title = answerVideoTitle(video);
-  const poster = shown.poster ? src(shown.poster) : null;
+  const poster = shown.poster ? src(shown.poster, shown.version) : null;
   const sharper = video.quality === "low" ? betterThan(video.quality)[0] : undefined;
   const ask = () => {
     playing.current?.pause();
@@ -85,7 +86,7 @@ export function AnswerVideoReady({
             media={shown}
             poster={poster}
             lines={video.lines}
-            onOpen={(at) => openWindow(0, at)}
+            onOpen={(at, back) => openWindow(0, at, back)}
             onTime={(el) => {
               playing.current = el;
               setSeconds(Math.floor(el.currentTime));
@@ -95,6 +96,7 @@ export function AnswerVideoReady({
           <MediaVideoPoster name={title} media={shown} poster={poster} onPlay={() => openAnswerVideo(video.id)} />
         )}
       </AnswerVideoFrame>
+      {video.unfinished && <AnswerVideoUnfinished {...video.unfinished} />}
       {viewer}
     </>
   );

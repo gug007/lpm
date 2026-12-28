@@ -686,6 +686,10 @@
 {"at": 62500, "frame": {"t": "notesDeleteChat", "project": "storefront", "chatId": "chat-65"}}
 {"at": 62500, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-56", "pinned": true}}
 {"at": 62500, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-x", "pinned": true}}
+{"at": 63300, "frame": {"t": "answerVideoRemake", "id": "demo-storefront-claude", "project": "storefront", "video": "demo-video-3", "quality": "low", "reqId": "v-7"}}
+{"at": 63350, "frame": {"t": "answerVideoRemove", "id": "demo-storefront-claude", "video": "demo-video-4", "reqId": "v-8"}}
+{"at": 63400, "frame": {"t": "answerVideo", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "depth": "idea", "reqId": "v-9"}}
+{"at": 63450, "frame": {"t": "answerVideoRemove", "id": "demo-storefront-claude", "video": "demo-video-5", "reqId": "v-10"}}
 {"at": 63500, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
 {"at": 63500, "frame": {"t": "notesChats", "project": "storefront"}}
 {"at": 63500, "frame": {"t": "notesSearch", "project": "storefront", "query": "EDITED"}}

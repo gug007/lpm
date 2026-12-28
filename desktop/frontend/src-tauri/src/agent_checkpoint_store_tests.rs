@@ -32,7 +32,7 @@ pub(crate) fn turn(id: &str, session: &str, at: i64) -> Record {
         undone: false,
         safety: false,
         undid: Vec::new(),
-        undid_file: None,
+        undid_files: Vec::new(),
     }
 }
 
@@ -164,7 +164,7 @@ fn a_feed_fills_only_its_own_sessions_prompts() {
         records.push(turn("fill-b", "codex/fill-other", now - 10_000));
     });
     let mut items = vec![prompt("p1", now - 30_000), prompt("p2", now - 10_000)];
-    fill(Some(&ours), &mut items);
+    fill(Some(&ours), &mut items, &[]);
     assert_eq!(checkpoints(&items), vec![Some("fill-a".to_string()), None]);
 }
 
@@ -186,7 +186,7 @@ fn a_prompt_names_the_files_of_its_turn_undone_by_themselves() {
     all.undone = true;
     change(|records| records.extend([some, all]));
     let mut items = vec![prompt("p1", now - 30_000), prompt("p2", now - 10_000)];
-    fill(Some(&session), &mut items);
+    fill(Some(&session), &mut items, &[]);
     assert_eq!(
         checkpoints(&items),
         vec![Some("fill-some".to_string()), None]
@@ -197,6 +197,61 @@ fn a_prompt_names_the_files_of_its_turn_undone_by_themselves() {
         };
         assert_eq!(undone_files, &["/work/src/a.ts"]);
     }
+}
+
+#[test]
+fn a_prompt_names_every_file_of_a_turn_undone_whole_but_those_lpm_left() {
+    let session = AgentSession {
+        provider: "codex".into(),
+        session_id: "fill-whole".into(),
+    };
+    let now = crate::status::now_millis();
+    let went_back = |file: &str| TakenBack {
+        file: file.into(),
+        path: String::new(),
+    };
+    let mut whole = turn("fill-whole", "codex/fill-whole", now - 30_000);
+    whole.taken_back = vec![went_back("src/a.ts"), went_back("b.ts")];
+    whole.undone = true;
+    change(|records| records.push(whole));
+    let edit = |id: &str, path: &str, at: i64| Item {
+        body: Body::Tool(ToolCall::file(What::Edit, "Edited", path)),
+        ..prompt(id, at)
+    };
+    let mut items = vec![
+        prompt("p1", now - 30_000),
+        edit("e1", "/repo/src/a.ts", now - 29_000),
+        edit("e2", "b.ts", now - 28_000),
+        edit("e3", "b.ts", now - 27_000),
+        edit("e4", "/repo/.env", now - 26_000),
+        prompt("p2", now - 10_000),
+        edit("e5", "src/a.ts", now - 9_000),
+    ];
+    let undone = |items: &[Item]| match &items[0].body {
+        Body::Prompt { undone_files, .. } => undone_files.clone(),
+        _ => panic!("a prompt"),
+    };
+    fill(Some(&session), &mut items, &[]);
+    assert_eq!(undone(&items), ["/repo/src/a.ts", "b.ts"]);
+    change(|records| {
+        let turn = records.iter_mut().find(|r| r.id == "fill-whole").unwrap();
+        turn.taken_back.clear();
+        turn.undone = false;
+    });
+    fill(Some(&session), &mut items, &[]);
+    assert!(undone(&items).is_empty());
+}
+
+#[test]
+fn a_copy_noted_by_an_older_lpm_still_reads() {
+    let mut old = serde_json::to_value(turn("t1", "claude/s", 10_000)).unwrap();
+    old["safety"] = serde_json::json!(true);
+    old["undid"] = serde_json::json!(["t0"]);
+    old["undidFile"] = serde_json::json!(["t0", "a.txt"]);
+    old["takenBack"] = serde_json::json!([{ "file": "a.txt", "path": "a.txt" }]);
+    let read: Record = serde_json::from_value(old).unwrap();
+    assert_eq!(read.undid, ["t0"]);
+    assert!(read.end.is_none() && read.undid_files.is_empty());
 }
 
 #[test]

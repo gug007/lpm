@@ -1,7 +1,7 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { setCheckpoint } from "../agents/transcript";
-import { leftIn, terminalSession, turnFiles, turnsSince } from "../agents/turnFiles";
+import { leftIn, terminalSession, turnFiles, turnsSince, type TurnEdit } from "../agents/turnFiles";
 import type { SeedChange } from "../seed/types";
 import { project, type Project } from "./state";
 
@@ -9,13 +9,19 @@ import { project, type Project } from "./state";
 // project's last commit has them, as the Mac puts back what it saved as the
 // turn started, and the toast's Undo brings them back.
 const GONE = "lpm no longer keeps the files from before this turn.";
+const ALREADY = "This turn's files are already back to how they were before it.";
+const FILE_ALREADY = "This file is already back to how it was before this turn.";
 
 const NAMED = 6;
 
+/** A file that went back, and the turn it was of. */
+interface WentBack {
+  checkpoint: string;
+  path: string;
+}
+
 interface Taken {
-  checkpoints: string[];
-  /** The one file undone. */
-  path?: string;
+  files: WentBack[];
   changes: SeedChange[];
 }
 
@@ -48,41 +54,63 @@ function putBack(p: Project, changes: SeedChange[]): void {
   }
 }
 
-function marked(checkpoints: string[], undone: boolean): void {
-  for (const id of checkpoints) {
+function mark(files: WentBack[], undone: boolean): void {
+  for (const { checkpoint, path } of files) {
+    const back = turnFiles(checkpoint)?.takenBack;
+    if (undone) back?.add(path);
+    else back?.delete(path);
+  }
+  for (const id of new Set(files.map((file) => file.checkpoint))) {
     const turn = turnFiles(id);
     if (!turn) continue;
-    turn.undone = undone;
-    setCheckpoint(turn.sessionId, turn.promptId, undone ? undefined : id);
+    turn.undone = leftIn(turn).length === 0;
+    setCheckpoint(turn.sessionId, turn.promptId, turn.undone ? undefined : id);
   }
 }
 
-function plan(id: string, only?: string) {
+/** What undoing turn `id` puts back or, `since`, rewinding its chat to before it. */
+function reach(id: string, since = false): (WentBack & TurnEdit)[] {
   const turn = turnFiles(id);
   if (!turn) throw new Error(GONE);
-  const files = leftIn(turn).filter(([path]) => !only || path === only);
-  const list = files.slice(0, NAMED).map(([path, { added, removed, created }]) => ({
-    path,
-    added,
-    removed,
-    ...(created && { created }),
-  }));
-  return { files: files.length, list, applies: true, later: 0, headMoved: false, others: false, covered: true };
+  const turns = since ? turnsSince(turn.sessionId, turn.at) : [[id, turn] as const];
+  const files = turns.flatMap(([checkpoint, own]) => leftIn(own).map(([path, edit]) => ({ checkpoint, path, ...edit })));
+  if (files.length === 0 && !since) throw new Error(ALREADY);
+  return files;
 }
 
-function save(p: Project, done: Taken): { undo: string } {
+function plan(files: (WentBack & TurnEdit)[], since = false) {
+  const list = new Map<string, { path: string; added: number; removed: number; created?: true }>();
+  for (const { path, added, removed, created } of files) {
+    const had = list.get(path);
+    if (had) Object.assign(had, { added: had.added + added, removed: had.removed + removed });
+    else list.set(path, { path, added, removed, ...(created && { created }) });
+  }
+  return {
+    files: list.size,
+    list: [...list.values()].slice(0, NAMED),
+    applies: true,
+    later: 0,
+    headMoved: false,
+    others: false,
+    covered: true,
+    ...(since && { since }),
+  };
+}
+
+function oneFile(id: string, path: string) {
+  const files = turnFiles(id)?.undone ? [] : reach(id).filter((file) => file.path === path);
+  if (files.length === 0) throw new Error(FILE_ALREADY);
+  return files;
+}
+
+function undo(p: Project, files: WentBack[]): { undo?: string } {
+  if (files.length === 0) return {};
+  const changes = takeBack(p, new Set(files.map((file) => file.path)));
+  mark(files, true);
   emitEvent("git-changed", { path: p.root, files: null });
   const saved = `demo-undo-${++undos}`;
-  taken.set(saved, done);
+  taken.set(saved, { files, changes });
   return { undo: saved };
-}
-
-function markFile(checkpoint: string, path: string, undone: boolean): void {
-  const turn = turnFiles(checkpoint);
-  if (!turn) return;
-  if (undone) turn.takenBack.add(path);
-  else turn.takenBack.delete(path);
-  marked([checkpoint], leftIn(turn).length === 0);
 }
 
 export const checkpointCommands: CommandMap = {
@@ -94,40 +122,21 @@ export const checkpointCommands: CommandMap = {
       .map(([id, turn]) => ({ id, at: turn.at, files: leftIn(turn).length }))
       .reverse();
   },
-  agent_checkpoint_plan: (args) => plan(str(args.checkpoint)),
-  agent_checkpoint_file_plan: (args) => plan(str(args.checkpoint), str(args.path)),
-  agent_checkpoint_file_restore: (args) => {
-    const id = str(args.checkpoint);
-    const path = str(args.path);
-    const p = owner(str(args.projectName));
-    if (!turnFiles(id)) throw new Error(GONE);
-    const changes = takeBack(p, new Set([path]));
-    markFile(id, path, true);
-    return save(p, { checkpoints: [id], path, changes });
+  agent_checkpoint_plan: (args) => {
+    const since = args.since === true;
+    return plan(reach(str(args.checkpoint), since), since);
   },
+  agent_checkpoint_file_plan: (args) => plan(oneFile(str(args.checkpoint), str(args.path))),
+  agent_checkpoint_file_restore: (args) => undo(owner(str(args.projectName)), oneFile(str(args.checkpoint), str(args.path))),
   agent_checkpoint_restore: (args) => {
     const id = str(args.checkpoint);
     const p = owner(str(args.projectName));
-    const undo = taken.get(id);
-    if (undo) {
-      taken.delete(id);
-      putBack(p, undo.changes);
-      if (undo.path) markFile(undo.checkpoints[0], undo.path, false);
-      else marked(undo.checkpoints, false);
-      emitEvent("git-changed", { path: p.root, files: null });
-      return {};
-    }
-    const turn = turnFiles(id);
-    if (!turn) throw new Error(GONE);
-    const checkpoints = args.whole ? turnsSince(turn.sessionId, turn.at).map(([at]) => at) : [id];
-    const paths = new Set(
-      checkpoints.flatMap((at) => {
-        const undoing = turnFiles(at);
-        return undoing ? leftIn(undoing).map(([path]) => path) : [];
-      }),
-    );
-    const changes = takeBack(p, paths);
-    marked(checkpoints, true);
-    return save(p, { checkpoints, changes });
+    const undone = taken.get(id);
+    if (!undone) return undo(p, reach(id, args.since === true || args.whole === true));
+    taken.delete(id);
+    putBack(p, undone.changes);
+    mark(undone.files, false);
+    emitEvent("git-changed", { path: p.root, files: null });
+    return {};
   },
 };

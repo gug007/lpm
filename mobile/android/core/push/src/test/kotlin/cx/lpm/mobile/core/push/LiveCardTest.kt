@@ -64,13 +64,16 @@ class LiveCardTest {
         assertEquals("srv-1", allow.serverId)
         assertEquals("d1", allow.dialog)
         assertEquals("1", allow.option)
-        assertNull(ask.alert.answer(AgentAnswerAction.Deny)!!.dialog)
+        assertEquals("d1", ask.alert.answer(AgentAnswerAction.Deny)!!.dialog)
 
         val picks = PushDialog("d1", "Proceed?", emptyList(), "Yes, and don't ask again", "2")
         assertEquals(
             "Proceed? · Allow picks “Yes, and don't ask again”",
             card(rateLimiting.copy(dialog = picks)).ask?.subject
         )
+        val long = dialog.copy(details = listOf("Bash command", "x".repeat(400), "… 3 more lines"))
+        val told = card(rateLimiting.copy(dialog = long)).ask!!.subject
+        assertTrue(told, told.length < 350 && told.endsWith("… · … 3 more lines"))
         assertNull(card(checkout.copy(dialog = dialog)).ask)
         assertNull(card(rateLimiting.copy(dialog = dialog), live = false).ask)
         assertNull(ask.alert.answer(AgentAnswerAction.Always))

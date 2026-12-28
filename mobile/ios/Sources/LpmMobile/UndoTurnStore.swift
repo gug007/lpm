@@ -33,9 +33,16 @@ struct TurnToast: Equatable, Identifiable {
     @ObservationIgnored let plans = MacRequests<UndoPlan>(timeout: .seconds(30))
     @ObservationIgnored let undos = MacRequests<String>(timeout: .seconds(60))
     @ObservationIgnored let redos = MacRequests<Bool>(timeout: .seconds(60))
+    @ObservationIgnored private var goes: Task<Void, Never>?
+    @ObservationIgnored private let stays: (TurnToast) -> Duration
+
+    init(stays: @escaping (TurnToast) -> Duration = \.visibleFor) {
+        self.stays = stays
+    }
 
     func reset() {
         ask = nil
+        goes?.cancel()
         toast = nil
         checking = []
         failAll()
@@ -48,9 +55,17 @@ struct TurnToast: Equatable, Identifiable {
         redos.failAll()
     }
 
-    /// The toast shown over `terminal`'s tab, unless another took its place.
+    /// The toast shown over `terminal`'s tab, unless another took its place. Its time
+    /// runs out with its tab off screen too, or its Undo would be there days later.
     func show(_ toast: TurnToast) {
         self.toast = toast
+        goes?.cancel()
+        guard !toast.busy else { return }
+        let time = stays(toast)
+        goes = Task { [weak self] in
+            try? await Task.sleep(for: time)
+            if !Task.isCancelled { self?.dismiss(toast.id) }
+        }
     }
 
     func dismiss(_ id: UUID) {

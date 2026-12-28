@@ -40,7 +40,7 @@ describe("Claude Code's questions under the Ask tabs", () => {
     const box = dialog.options[3];
     expect(box).toMatchObject({ label: "Type something.", typed: true, input: true, text: "" });
     expect(dialog.options.filter((option) => option.input)).toHaveLength(1);
-    expect(inputWrites(dialog, box, "blonde")).toEqual(["\x1b[B\x1b[B\x1b[B", "\x15", "blonde", "\r"]);
+    expect(inputWrites(dialog, box, "blonde")).toEqual(["\x1b[B\x1b[B\x1b[B", "\x15", "\x1b[200~blonde\x1b[201~", "\r"]);
   });
 
   it("finds a pick-many question's way on under its boxes", () => {

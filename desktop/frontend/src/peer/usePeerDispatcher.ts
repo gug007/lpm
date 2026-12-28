@@ -25,7 +25,7 @@ function adoptPeerTerminal(cmd: string, args: unknown, value: unknown): void {
   const isConfig = cmd === "start_terminal_for_config";
   // The name, icon and color the Mac that ran it gave the tab; a config
   // terminal's key when it gave none (an older Mac).
-  const tab = (a.tab ?? {}) as { label?: unknown; emoji?: unknown; color?: unknown; actionName?: unknown };
+  const tab = (a.tab ?? {}) as Partial<Record<"label" | "emoji" | "color" | "actionName" | "named", unknown>>;
   const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
   const configName = isConfig ? text(a.terminalName) : undefined;
   const label = text(tab.label) ?? configName ?? "";
@@ -40,6 +40,8 @@ function adoptPeerTerminal(cmd: string, args: unknown, value: unknown): void {
     actionName: text(tab.actionName) ?? (resumable ? configName : undefined),
     emoji: text(tab.emoji),
     color: text(tab.color),
+    // A name someone gave it, which its conversation's own doesn't replace.
+    ...(tab.named === true ? { sessionTitleSource: "manual" as const } : {}),
     // A Mac that leaves bringing the tab back after a restart to this one says so.
     ...(a.restoreHere === true ? { restoreHere: true } : {}),
   };

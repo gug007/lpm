@@ -62,7 +62,7 @@ import { takeAgentModeKey } from "../agentModeKey";
 import { useAgentAskFocus } from "../hooks/useAgentAskFocus";
 import { providerMeta } from "../agentStatus";
 import { stopKeys } from "../agentStop";
-import { forwardedTo } from "../conversation/agentsTray";
+import { forwardedTo, typedMessage } from "../conversation/agentsTray";
 import { setOpenAgent, useOpenAgent } from "../store/agentTray";
 import { useAgentStop } from "../hooks/useAgentStop";
 import { EMPTY_PICK, switchableCLI } from "../agentModelSwitch";
@@ -202,11 +202,12 @@ import { useComposerAnswer } from "../hooks/useComposerAnswer";
 import { useComposerAskAnswer } from "../hooks/useComposerAskAnswer";
 import { useComposerAskChoice } from "../hooks/useComposerAskChoice";
 import { answerInComposer, askAnswerPlaceholder } from "../store/askAnswer";
+import { useBoxedAnswer } from "../store/boxedAnswer";
 import { answerBox } from "../agentDialogInput";
 import { useVideoSubjects } from "../hooks/useVideoSubjects";
 import { DEFAULT_VIDEO_SUBJECT, type VideoSubject } from "../videoSubjects";
 import { VIDEO_SKILL } from "../videoRequest";
-import { missingNote, useLpmCommandRun } from "../hooks/useLpmCommandRun";
+import { useLpmCommandRun } from "../hooks/useLpmCommandRun";
 import { useCommandsOpen } from "../store/commandsOpen";
 import {
   detectAICLI,
@@ -221,6 +222,7 @@ import { findPart, withPart, type PromptPart } from "../composerPart";
 import { useMentions } from "../hooks/useMentions";
 import { useRefineSelection } from "../hooks/useRefineSelection";
 import type { ForkedTab } from "../hooks/terminals/types";
+import type { AICLI } from "../types";
 import { useSendElsewhere } from "../hooks/useSendElsewhere";
 import { useScheduledEdit } from "../hooks/useScheduledEdit";
 import { useMemorySessions } from "../hooks/useMemorySessions";
@@ -477,7 +479,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // agent); plain shells get no menu. Commands load lazily on focus.
   const slashCli = detectAICLI(launchCmd);
   const agentName = session?.provider ?? slashCli ?? "";
-  const agentStop = useAgentStop(terminalId, historyKey, agentWorking, inChat && session?.provider === "claude", agentName);
+  const agentStop = useAgentStop(terminalId, historyKey, agentWorking, inChat && session?.provider === "claude", agentName, (sent) =>
+    rememberSent(typedMessage(sent.text), sent.images),
+  );
   const projectIsRemote = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.isRemote ?? false);
   const projectChipLookup = useCallback(() => projectMentionChipsFor(useAppStore.getState().projects), []);
   const chipFieldMentions = useCallback(
@@ -1011,9 +1015,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       // nothing typed here is lost by the arrival.
       syncState();
       const tab = tabFromPrompt(text, images, ties);
+      const blank = isLoneBlank(tabs.current);
       // The field also isn't ours to swap while an action is rewriting it.
-      const swap = !typingHere && !rewriting();
-      if (swap && isLoneBlank(tabs.current)) tabs.current = [tab];
+      const swap = (blank || !typingHere) && !rewriting();
+      if (swap && blank) tabs.current = [tab];
       else tabs.current.push(tab);
       if (swap) loadTab(tab);
       refreshTabView();
@@ -1574,7 +1579,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // the recall ring, record durable history, then clear the field. Shared by the
   // manual ↵ send and the run-in-duplicates "copy #1" send, which fires the same
   // prompt into this terminal while the dialog spins up the extra copies.
-  const deliverPrompt = async (text: string, images: Record<string, string>, stay = false): Promise<boolean> => {
+  // `skillFor` is the agent whose lpm skill, typed as `/name args`, is worked out first.
+  const deliverPrompt = async (
+    written: string,
+    images: Record<string, string>,
+    stay = false,
+    skillFor?: AICLI | null,
+  ): Promise<boolean> => {
     const editor = editorRef.current;
     if (!editor) return false;
     // A model switch has the agent's picker open and drives it with raw keys; a
@@ -1590,12 +1601,17 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     sending.current.set(sentId, serializeEditor(editor));
     const draftId = draftOf(sentId);
     try {
+      let text: string | null = written;
+      if (skillFor && lpmRun.match(written)) {
+        text = await readySkill(sentId, written, skillFor);
+        if (text === null || heldBySwitch(terminalId)) return false;
+      }
       if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
       if (!(await submitHere(text, images, sentId, stay))) return false;
       const todoId = takeTodo(sentId);
       if (todoId) todoSentIn(todoId, projectName, terminalId, agentName);
       noteSlashSent(text);
-      settleSent(sentId, editor, text, images, draftId);
+      settleSent(sentId, editor, typedMessage(text), images, draftId);
       return true;
     } finally {
       sending.current.delete(sentId);
@@ -1612,20 +1628,29 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // An answer written for the agent's question goes into the question, and is
   // remembered for ↑ as a sent message is.
-  const deliverAnswer = async (text: string, images: Record<string, string>, approve: boolean) => {
+  const deliverAnswer = async (text: string, images: Record<string, string>, approve: boolean): Promise<boolean> => {
     const editor = editorRef.current;
     const sentId = activeId.current;
-    if (!editor || sending.current.has(sentId)) return;
+    if (!editor || sending.current.has(sentId)) return false;
     sending.current.set(sentId, serializeEditor(editor));
     const draftId = draftOf(sentId);
     try {
       if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
-      if (!(await askAnswer.send(text, images, approve))) return;
-      settleSent(sentId, editor, text, images, draftId);
+      if (!(await askAnswer.send(text, images, approve))) return false;
+      if (text.trim()) settleSent(sentId, editor, text, images, draftId);
+      else finishSend(sentId, editor);
+      return true;
     } finally {
       sending.current.delete(sentId);
     }
   };
+
+  useBoxedAnswer(terminalId, async () => {
+    const editor = editorRef.current;
+    const value = editor ? serializeEditor(editor) : "";
+    if (!value.trim() && !askAnswer.clears) return true;
+    return deliverAnswer(value, Object.fromEntries(imagePaths.current), false);
+  });
 
   const approveAnswer = () => {
     const editor = editorRef.current;
@@ -1671,6 +1696,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (scheduledEdit) return scheduledEdit.save();
     const value = serializeEditor(editor);
     if (!value.trim()) {
+      if (askAnswer.clears) return void deliverAnswer("", {}, false);
       const recap = videoIdle && videoSubjects.find((s) => s.id === DEFAULT_VIDEO_SUBJECT);
       if (recap) await sendVideoSubject(recap);
       else launch?.start("", {});
@@ -1679,12 +1705,14 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // Snapshot the token→local-path map now (before it's cleared) — a plain-object
     // copy, so a concurrent send clearing the live map can't strip paths mid-upload.
     const images = Object.fromEntries(imagePaths.current);
-    if (askAnswer.target) return deliverAnswer(value, images, false);
+    if (askAnswer.target) return void deliverAnswer(value, images, false);
     // A message sent while the agent's question waits answers it in its box,
     // as a pasted prompt would only pick the highlighted answer.
     const onScreen = readAgentDialog(terminalId);
     const box = answerBox(onScreen);
-    if (onScreen && box && answerInComposer(terminalId, onScreen, box)) return deliverAnswer(value, images, false);
+    if (!forwardTo && onScreen && box && answerInComposer(terminalId, onScreen, box)) {
+      return void deliverAnswer(value, images, false);
+    }
     const local = runChatCommand(terminalId, value);
     if (local === "done") return letGo(value, images);
     if (local) return;
@@ -1697,9 +1725,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       if ((await deliverPrompt(wrapPrompt(value), images, stay)) && !forwardTo) answer.sent(value);
       return;
     }
-    const run = slashCli ? lpmRun.match(value) : null;
-    if (run) return runLpmCommand(run.name, run.args, images, stay);
-    await deliverPrompt(value, images, stay);
+    await deliverPrompt(value, images, stay, slashCli);
   };
 
   const sendVideoSubject = async (subject: VideoSubject) => {
@@ -1708,29 +1734,41 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // `/name args` for one of the user's lpm skills: the agent runs it as a skill
   // when it can, else it gets the prompt with the arguments filled in. One still
-  // unfilled puts the prompt in the input instead, to finish by hand.
-  const runLpmCommand = async (name: string, args: string, images: Record<string, string>, stay: boolean) => {
-    const expanded = await lpmRun.expand(name, args, slashCli ?? undefined);
-    if (!expanded) return;
-    if (expanded.missing.length > 0) {
-      loadFromHistory(expanded.text, images, activeTab());
-      toast.info(missingNote(expanded.missing));
-      return;
-    }
-    await deliverPrompt(expanded.text, images, stay);
-  };
+  // unfilled puts the prompt in the input instead, to finish by hand, ahead of
+  // what was typed there since. `id`: the prompt being sent.
+  const readySkill = (id: string, text: string, cli?: AICLI) =>
+    lpmRun.ready(text, cli, (prompt) => {
+      const editor = editorRef.current;
+      switchTab(id);
+      if (!editor || activeId.current !== id) return;
+      const since = unsentRemainder(sending.current.get(id) ?? text, serializeEditor(editor));
+      loadFromHistory(since ? `${prompt} ${since}` : prompt, Object.fromEntries(imagePaths.current), activeTab());
+      sendLater.close();
+      elsewhere.close();
+    });
+
+  // A prompt kept for later, as Send would have it go now.
+  const readyForLater = async ({ id, text }: ComposerPrompt) =>
+    slashCli && !forwardTo && !answer.kind ? readySkill(id, text, slashCli) : text;
 
   // Fire a message chosen from the history popover straight at the terminal,
-  // without loading it into the composer first. Images resolve exactly like a
-  // live send; a delivered message is recorded so it bumps to the top of history,
-  // then focus moves to the terminal to watch the result.
+  // without loading it into the composer first. It goes where a live send would,
+  // to the chat for a command it answers itself or to the agent open through
+  // Claude; a delivered message is recorded so it bumps to the top of history,
+  // then focus moves to the terminal to watch the result, unless the chat hides it.
   const sendFromHistory = async (text: string, images: Record<string, string>, ties?: PromptTies) => {
-    if (!text.trim() || heldBySwitch(terminalId)) return;
-    if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
-    if (!(await submitHere(text, images))) return;
+    if (!text.trim()) return;
+    const local = runChatCommand(terminalId, text);
+    if (local === "kept") return;
+    if (!local) {
+      if (heldBySwitch(terminalId)) return;
+      if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
+      if (!(await submitHere(forwardTo ? forwardedTo(forwardTo, text) : text, images))) return;
+    }
     noteSlashSent(text);
     recordMessage({ text, projectName, terminalId: historyKey, terminalLabel: targetLabel, images, draftId: ties?.draftId });
-    onFocusTerminal();
+    if (inChat) editorRef.current?.focus();
+    else onFocusTerminal();
   };
 
   // File the current prompt away without sending it (`keep` stores it and says
@@ -1849,6 +1887,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     agent: agentName,
     edited: editedHere,
     readPrompt,
+    ready: readyForLater,
     claim: (id) => {
       if (sending.current.has(id) || !editorRef.current) return false;
       sending.current.set(id, serializeEditor(editorRef.current));
@@ -1870,6 +1909,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     terminalId,
     editing: editingHere,
     read: readPrompt,
+    ready: readyForLater,
     claim: (id) => {
       if (sending.current.has(id) || !editorRef.current) return false;
       sending.current.set(id, serializeEditor(editorRef.current));
@@ -1932,6 +1972,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const elsewhere = useSendElsewhere({
     projectName,
     terminalId,
+    cli: slashCli,
     cwd,
     hold: () => {
       const editor = editorRef.current;
@@ -1945,6 +1986,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       return { id, text, images, draftId: draftOf(id), todoId: todoStillWaits(todoId) ? todoId : undefined };
     },
     letGo: (id) => sending.current.delete(id),
+    ready: ({ id, text }, cli) => readySkill(id, text, cli),
     retire: ({ id }, to) => {
       const gone = takeTodo(id);
       if (gone && to) todoWentTo(gone, to.row, to.mode);
@@ -3229,7 +3271,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           answer={{ kind: answer.kind, tools: answer.tools, turnOff: answer.turnOff, agent: slashCli }}
           send={{
             // An agent not started yet starts with nothing typed too.
-            disabled: disabled && !launching,
+            disabled: disabled && !launching && !askAnswer.clears,
             busy: busy || heldPrompts.includes(activeTabId) || savingImages,
             label: scheduledEdit ? "Save" : launch?.label,
             scheduled: scheduledEdit

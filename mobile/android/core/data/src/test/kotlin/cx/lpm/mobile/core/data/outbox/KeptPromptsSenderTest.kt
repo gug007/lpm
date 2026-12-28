@@ -3,8 +3,10 @@ package cx.lpm.mobile.core.data.outbox
 import cx.lpm.mobile.core.data.link.QueuedAction
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.data.mac.ThisDevice
+import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.KeptPrompt
 import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -30,10 +32,15 @@ class KeptPromptsSenderTest {
         ThisDevice("Test Phone")
     )
 
-    private fun SessionHarness.keep(id: String, mac: String, tab: String = "tab-1") = outbox.add(
+    private fun SessionHarness.keep(
+        id: String,
+        mac: String,
+        tab: String = "tab-1",
+        text: String = "do $id"
+    ) = outbox.add(
         KeptPrompt(
             id = id, mac = mac, project = "shop", terminal = "term-1", tab = tab,
-            label = "Claude", agent = "claude", text = "do $id", queuedAt = clock.millis()
+            label = "Claude", agent = "claude", text = text, queuedAt = clock.millis()
         )
     )
 
@@ -81,10 +88,10 @@ class KeptPromptsSenderTest {
     }
 
     @Test
-    fun `a closed tab's prompt goes to the project's drafts`() = runTest {
+    fun `a closed tab's prompt goes to the project's drafts, as it was written`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady(features = listOf("queuedPrompts"))
-        h.keep("a", h.active)
+        h.keep("a", h.active, text = ConversationAgentsTray.forwarded("reviewer", "do a"))
         val sweep = sweep(h)
         socket.answer("a", "That tab isn't open on the Mac any more.")
         settle(4_001)
@@ -216,5 +223,66 @@ class KeptPromptsSenderTest {
         assertFalse("typed in at first", store.leavesToOutbox(id, "term-1", "shop"))
         testScheduler.advanceTimeBy(QueuedAction.LIFETIME_MS + 1)
         assertTrue("queued on the Mac later on", store.leavesToOutbox(id, "term-1", "shop"))
+    }
+
+    private fun FakeSocket.asks(value: String = "Waiting") = receive(
+        """{"t":"projects","projects":[{"name":"shop","running":true,"statusEntries":[""" +
+            """{"key":"k","value":"$value","priority":30,"timestamp":1792089000123,""" +
+            """"paneID":"term-1"}]}]}"""
+    )
+
+    private fun SessionHarness.showTerminal() = terminals.openTerminalScreen(
+        "term-1",
+        this,
+        TerminalHooks({ _, _, _, _ -> }, {}, {}, { _, done -> done("") })
+    )
+
+    @Test
+    fun `one kept while the link was down isn't typed into a question`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf("queuedPrompts"))
+        h.showTerminal()
+        h.keep("a", h.active)
+        val store = h.session.store<KeptPromptsStore>()
+        socket.asks("Running")
+        settle()
+        assertFalse(store.leavesToOutbox("a", "term-1", "shop"))
+        socket.asks()
+        settle()
+        assertTrue(store.leavesToOutbox("a", "term-1", "shop"))
+    }
+
+    @Test
+    fun `without the Mac's queue it's the message box's again`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        h.showTerminal()
+        h.keep("a", h.active)
+        socket.asks()
+        settle()
+        val store = h.session.store<KeptPromptsStore>()
+        assertFalse(store.leavesToOutbox("a", "term-1", "shop"))
+        testScheduler.advanceTimeBy(QueuedAction.LIFETIME_MS + 1)
+        assertFalse(store.leavesToOutbox("a", "term-1", "shop"))
+    }
+
+    @Test
+    fun `the Mac's queue holds it while the agent on screen asks`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf("queuedPrompts"))
+        h.showTerminal()
+        h.keep("a", h.active)
+        socket.asks("Running")
+        settle()
+        sweep(h).join()
+        assertTrue("it's typed in on screen", socket.sentOf("queuePrompt").isEmpty())
+        socket.asks()
+        settle()
+        val sweep = sweep(h)
+        assertEquals(1, socket.sentOf("queuePrompt").size)
+        socket.answer("a")
+        settle()
+        sweep.join()
+        assertTrue(h.outbox.prompts.value.isEmpty())
     }
 }

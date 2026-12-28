@@ -5,7 +5,8 @@ import SwiftUI
 /// the one its reply ends on when there are answers to pick from. A long one keeps to
 /// part of the screen and scrolls, with the chat still above. A reply's question stays
 /// folded once the agent goes from finished to waiting on it, and the next one comes
-/// unfolded. The desktop's ConversationAskDock.
+/// unfolded. Over the chat of an agent it sent off, only what the terminal asks shows.
+/// The desktop's ConversationAskDock.
 struct ConversationAskDock: ViewModifier {
     @Environment(AppModel.self) private var model
     let source: AnswerSource
@@ -37,17 +38,17 @@ struct ConversationAskDock: ViewModifier {
 
     private var ask: Ask? {
         // An agent's own chat shows in place of this one.
-        guard model.conversations.openAgents[source.terminal] == nil else { return nil }
+        let away = model.conversations.openAgents[source.terminal] != nil
         if let waiting {
             if let read = model.agentDialogs.read(terminal: source.terminal, key: waiting.id), let dialog = read.dialog {
                 return .dialog(waiting, read, dialog,
                                step: ConversationAsk.stepAsked(ConversationAsk.askedSteps(items), dialog))
             }
-            if answering { return nil }
+            if answering || (away && question != nil) { return nil }
             return question.map { .reply($0, waiting) } ?? .unread(waiting)
         }
         if readsScreen, model.agentDialogs.startRead(terminal: source.terminal)?.dialog != nil { return .screen }
-        guard let question, !question.options.isEmpty else { return nil }
+        guard !away, let question, !question.options.isEmpty else { return nil }
         return .reply(question, nil)
     }
 

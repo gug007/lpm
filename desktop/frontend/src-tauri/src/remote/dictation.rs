@@ -102,8 +102,8 @@ pub(super) fn handle(
             WATCH.to_string(),
             RemoteWatch {
                 stop,
-                _watcher: None,
                 take: Some(take),
+                ..Default::default()
             },
         );
         return;

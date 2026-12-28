@@ -9,8 +9,9 @@ struct ConversationChangedFileEdit: View {
     let path: String
 
     var body: some View {
+        let detail = model.conversations.detail(source, item)
         Group {
-            switch model.conversations.detail(source, item) {
+            switch detail {
             case .parts(let parts):
                 if let at = parts.changeIndex {
                     ConversationPartView(part: parts[at].unlabeled, ext: (path as NSString).pathExtension,
@@ -25,6 +26,7 @@ struct ConversationChangedFileEdit: View {
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .fills(detail?.isHere == true)
         .task { await model.conversations.loadDetail(source, item) }
     }
 

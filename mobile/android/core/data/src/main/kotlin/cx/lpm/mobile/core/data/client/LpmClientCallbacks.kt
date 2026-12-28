@@ -435,7 +435,7 @@ abstract class LpmClientCallbacks {
     var onApnsToken: ((ok: Boolean) -> Unit)? = null
     var onPushToken: ((ok: Boolean) -> Unit)? = null
     var onAnswerAgent: ((reqId: String, error: String?) -> Unit)? = null
-    var onRewindAgent: ((reqId: String, error: String?, undo: String?) -> Unit)? = null
+    var onRewindAgent: ((reply: Inbound.RewindAgent) -> Unit)? = null
     var onStartCheck: ((reply: StartCheckReply) -> Unit)? = null
     var onStartFix: ((reply: StartFixReply) -> Unit)? = null
     var onStopAgent: ((reqId: String, back: Boolean?) -> Unit)? = null

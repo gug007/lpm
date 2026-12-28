@@ -46,11 +46,9 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.ConversationNotices
 import cx.lpm.mobile.core.model.WorkingActivity
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.launch
 
 /** The widest a conversation's lines get: what a reader takes in at once, with its margins. */
@@ -154,29 +152,30 @@ private fun Rows(
     val pinned = state.placed.isNotEmpty()
     val room = if (pinned) ROW_GAP else PinnedPrompt.room()
     val follow = rememberConversationFollow(list, END_MARKER + ROW_GAP, room)
+    val latest by rememberUpdatedState(viewed)
+    val held = remember(follow) { follow.heldRow { latest.indexOfKey(it) } }
     val pinning = rememberConversationPinning(state, pins)
     val scope = rememberCoroutineScope()
     val entries by rememberUpdatedState(state.items)
-    val sending by rememberUpdatedState(state.sending.any { it.onItsWay && !it.stay })
+    val sending by rememberUpdatedState(
+        state.sending.filter { it.onItsWay && !it.stay }.map { it.id }
+    )
     val seen by rememberUpdatedState(onReadUpTo)
-    // Only scrolling decides where the reader is.
-    LaunchedEffect(follow) {
-        var was = false
-        snapshotFlow { list.isScrollInProgress to follow.nearEnd }.collect { (scrolling, _) ->
-            if (scrolling || was) follow.scrolled()
-            was = scrolling
-        }
-    }
+    LaunchedEffect(follow) { follow.watch(held) }
     LaunchedEffect(follow) {
         snapshotFlow { follow.atEnd }.collect { now ->
             follow.leftAt = if (now) null else entries.lastOrNull()?.id
         }
     }
     FollowStay(stay, state, follow, onHoldTurns)
-    // Sending takes the reader back to the end, wherever they are. Launched, as a scroll
-    // another one cuts short ends whoever waits on it.
+    // Sending takes the reader back to the end, wherever they are, with others still on
+    // their way too. Launched, as a scroll another one cuts short ends whoever waits on it.
     LaunchedEffect(follow) {
-        snapshotFlow { sending }.drop(1).filter { it }.collect { launch { follow.toEnd() } }
+        var was = sending
+        snapshotFlow { sending }.collect { now ->
+            if (now.isNotEmpty() && now.last() !in was) launch { follow.toEnd() }
+            was = now
+        }
     }
     // Where the screen opens: what came in since the last look, at the top. Once, so a
     // turned screen stays where the reader took it.
@@ -290,7 +289,10 @@ private fun Rows(
         }
     ) {
         LazyColumn(
-            modifier = Modifier.fillMaxSize().onGloballyPositioned { pinning.list = it },
+            modifier = Modifier
+                .fillMaxSize()
+                .holdsRows(held)
+                .onGloballyPositioned { pinning.list = it },
             state = list,
             reverseLayout = true,
             contentPadding = PaddingValues(horizontal = SIDE_MARGIN, vertical = ROW_GAP),
@@ -315,27 +317,30 @@ private fun Rows(
             if (state.awaitingShown) {
                 item(key = "awaiting") { ConversationAwaiting(Modifier.readable()) }
             }
-            items(state.sending.asReversed(), key = { "sending:${it.id}" }) { prompt ->
-                ConversationPendingPrompt(
-                    prompt,
-                    modifier = Modifier.readable(),
-                    agent = actions.agent,
-                    links = remember(actions) { actions.promptLinks(null) },
-                    onRetry = {
-                        if (actions.onSend(prompt.text)) actions.onDismissSending(prompt.id)
-                    },
-                    onCloseAndSend = {
-                        if (actions.onCloseAndSend(prompt.text)) actions.onDismissSending(prompt.id)
-                    },
-                    onEdit = {
-                        actions.onCompose(prompt.text)
-                        actions.onDismissSending(prompt.id)
-                    },
-                    onShowTerminal = actions.onShowTerminal,
-                    onDismiss = { actions.onDismissSending(prompt.id) },
-                    onTakeBack = actions.onTakeBack?.let { take -> { take(prompt) } },
-                    takingBack = actions.takingBack()
-                )
+            items(state.sending.asReversed(), key = { sendingKey(it.id) }) { prompt ->
+                HoldableRow(held, sendingKey(prompt.id)) {
+                    ConversationPendingPrompt(
+                        prompt,
+                        modifier = Modifier.readable(),
+                        agent = actions.agent,
+                        links = remember(actions) { actions.promptLinks(null) },
+                        onRetry = {
+                            if (actions.onSend(prompt.text)) actions.onDismissSending(prompt.id)
+                        },
+                        onCloseAndSend = {
+                            val sent = actions.onCloseAndSend(prompt.text)
+                            if (sent) actions.onDismissSending(prompt.id)
+                        },
+                        onEdit = {
+                            actions.onCompose(prompt.text)
+                            actions.onDismissSending(prompt.id)
+                        },
+                        onShowTerminal = actions.onShowTerminal,
+                        onDismiss = { actions.onDismissSending(prompt.id) },
+                        onTakeBack = actions.onTakeBack?.let { take -> { take(prompt) } },
+                        takingBack = actions.takingBack()
+                    )
+                }
             }
             if (state.marksReadAlone) {
                 item(key = "read") {
@@ -345,12 +350,14 @@ private fun Rows(
                 }
             }
             state.plan?.let { todos ->
-                item(key = "plan") {
-                    ConversationPlanCard(
-                        todos,
-                        Modifier.readable(),
-                        turn = state.liveTurn.orEmpty()
-                    )
+                item(key = PLAN_KEY) {
+                    HoldableRow(held, PLAN_KEY) {
+                        ConversationPlanCard(
+                            todos,
+                            Modifier.readable(),
+                            turn = state.liveTurn.orEmpty()
+                        )
+                    }
                 }
             }
             val rows = viewed.drawn
@@ -362,25 +369,27 @@ private fun Rows(
                 val row = drawn.row
                 val above = rows.getOrNull(rows.lastIndex - at - 1)
                 val startsNew = row.id == state.newRow
-                ConversationPlacedRow(
-                    drawn,
-                    above,
-                    gap = viewRowGapAbove(above, drawn, startsNew),
-                    modifier = Modifier.readable(),
-                    startsNew = startsNew
-                ) {
-                    // Only the row with the previewed edit is given it, so a new one
-                    // leaves the others as they are.
-                    ConversationRowView(
-                        row,
-                        live = state.paced,
-                        actions = actions,
-                        next = !state.paced && row.id == state.items.lastOrNull()?.id,
-                        stoppedAfter = state.stopped[row.id],
-                        meter = meter.takeIf { row.id == state.compacted },
-                        preview = state.preview?.takeIf { row.holds(it) },
-                        readMark = state.readMark.takeIf { row.id == state.reply }
-                    )
+                HoldableRow(held, drawn.id) {
+                    ConversationPlacedRow(
+                        drawn,
+                        above,
+                        gap = viewRowGapAbove(above, drawn, startsNew),
+                        modifier = Modifier.readable(),
+                        startsNew = startsNew
+                    ) {
+                        // Only the row with the previewed edit is given it, so a new one
+                        // leaves the others as they are.
+                        ConversationRowView(
+                            row,
+                            live = state.paced,
+                            actions = actions,
+                            next = !state.paced && row.id == state.items.lastOrNull()?.id,
+                            stoppedAfter = state.stopped[row.id],
+                            meter = meter.takeIf { row.id == state.compacted },
+                            preview = state.preview?.takeIf { row.holds(it) },
+                            readMark = state.readMark.takeIf { row.id == state.reply }
+                        )
+                    }
                 }
             }
             if (state.more) {
@@ -450,22 +459,3 @@ private const val AHEAD_ROWS = 8
 /** A line a reader takes in at once, on a tablet or a phone on its side. */
 internal fun Modifier.readable(): Modifier =
     widthIn(max = MAX_WIDTH - SIDE_MARGIN * 2).fillMaxWidth()
-
-/** The agent the status is of, which only has one while it works. */
-private fun atWork(state: ConversationUiState) = state.agent?.takeIf {
-    state.working && !ConversationNotices.died(state.items, codex = it.provider == "Codex")
-}
-
-/**
- * The list index of the newest row: after the end, the status, the lines awaiting an
- * answer, what's sending, Mark as Read on its own and the plan pinned above it.
- */
-private fun firstRowIndex(state: ConversationUiState): Int =
-    1 + (if (atWork(state) != null) 1 else 0) +
-        (if (state.awaitingShown) 1 else 0) + state.sending.size +
-        (if (state.marksReadAlone) 1 else 0) + (if (state.plan != null) 1 else 0)
-
-/** The list index of row [id], the list running newest first; null while it isn't loaded. */
-private fun listIndexOf(state: ConversationUiState, id: String): Int? =
-    state.rows.indexOfFirst { it.id == id }.takeIf { it >= 0 }
-        ?.let { at -> firstRowIndex(state) + state.rows.lastIndex - at }

@@ -31,7 +31,9 @@ export function DiffLineComment({ project, id }: { project: string; id: string }
             type="button"
             aria-label={`Edit ${what}`}
             title="Edit"
-            onClick={() => useReviewComments.getState().edit(project, id)}
+            onClick={(e) =>
+              useReviewComments.getState().edit(project, id, e.currentTarget.closest("[data-code-rows]") ?? undefined)
+            }
             className={ICON_BUTTON}
           >
             <Pencil size={12} aria-hidden="true" />

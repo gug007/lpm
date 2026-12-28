@@ -45,6 +45,32 @@ describe("closingQuestion", () => {
     }
   });
 
+  it("names the second way without asking it again", () => {
+    expect(closingQuestion("Want me to fix it now, or should I leave it?")?.options).toEqual(["Fix it now", "Leave it"]);
+    expect(closingQuestion("Should I push now or do it later?")?.options).toEqual(["Push now", "Do it later"]);
+    expect(closingQuestion("Should I fix it, or is it fine as it is?")?.options).toEqual([]);
+    expect(closingQuestion("Want me to fix it, or what do you prefer?")?.options).toEqual([]);
+  });
+
+  it("reads a question in bold, and one with an example in it", () => {
+    expect(closingQuestion("Done.\n\n**Want me to commit this?**")).toEqual({
+      question: "Want me to commit this?",
+      options: ["Yes", "No"],
+    });
+    expect(closingQuestion("Should I add a rate limit (e.g. 100 req/min) or caching?")).toEqual({
+      question: "Should I add a rate limit (e.g. 100 req/min) or caching?",
+      options: ["Add a rate limit (e.g. 100 req/min)", "Caching"],
+    });
+    expect(closingQuestion("Should I keep it (the cache or the index)?")?.options).toEqual([]);
+  });
+
+  it("asks for words when it asks the reader to say or send something", () => {
+    for (const question of ["Can you tell me the port number?", "Could you please paste the log?", "Would you share the file?"]) {
+      expect(closingQuestion(question)).toEqual({ question, options: [] });
+    }
+    expect(closingQuestion("Can you run the build?")?.options).toEqual(["Yes", "No"]);
+  });
+
   it("asks for words when the answer can't be picked", () => {
     expect(closingQuestion("Which port should the server use?")).toEqual({
       question: "Which port should the server use?",

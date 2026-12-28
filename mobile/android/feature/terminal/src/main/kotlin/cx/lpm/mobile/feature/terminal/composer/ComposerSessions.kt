@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.terminals.ComposerPrompts
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.ComposerAction
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.TerminalInfo
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
@@ -68,6 +69,23 @@ class ComposerSessions(
         stores[termId]?.appendText(text)
     }
 
+    private val back = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /**
+     * Terminals with a message put back in their prompt box that their screen hasn't said
+     * yet, and whether the agent's question kept it out.
+     */
+    val keptBack: StateFlow<Map<String, Boolean>> = back.asStateFlow()
+
+    override fun keep(termId: String, project: String, text: String, asks: Boolean) {
+        val label = session.store<TerminalsStore>().state.value.terminals[project]
+            ?.firstOrNull { it.id == termId }?.label.orEmpty()
+        store(termId, project, label).takeBack(ConversationAgentsTray.typed(text))
+        back.update { it + (termId to asks) }
+    }
+
+    fun saidKept(termId: String) = back.update { it - termId }
+
     /** Hand what was typed for a tab to the tab lpm reopened in its place. */
     fun carryDraft(from: String, to: TerminalInfo) {
         val draft = stores.remove(from) ?: return
@@ -113,6 +131,7 @@ class ComposerSessions(
         stores.clear()
         transformRoutes.clear()
         actions.value = emptyList()
+        back.value = emptyMap()
         counts.value = emptyMap()
     }
 

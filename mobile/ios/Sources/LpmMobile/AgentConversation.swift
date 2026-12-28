@@ -27,7 +27,7 @@ struct ConversationItem: Identifiable, Equatable {
     /// On a prompt: lpm's copy of the files from as its turn started, which undoing
     /// the turn names. Nil when lpm has none, once the turn is undone, or from older Macs.
     let checkpoint: String?
-    /// On a prompt: the files of its turn undone one by one, as its edits name them.
+    /// On a prompt: the files of its turn undone one by one or with the whole turn, as its edits name them.
     let undoneFiles: [String]
     /// On a failed request a plan's limit stopped: the agent went on by itself once it reset.
     let resumed: Bool
@@ -35,6 +35,8 @@ struct ConversationItem: Identifiable, Equatable {
     let cut: Bool
     /// What a cut one that ended inside a block draws as until the rest is read.
     let closed: String?
+    /// The Mac's mark of what it says, from Macs that keep older entries current (ConversationKept).
+    let mark: String?
 
     var tool: ConversationTool? {
         if case .tool(let tool) = kind { return tool }
@@ -69,7 +71,7 @@ struct ConversationItem: Identifiable, Equatable {
     /// Whether it's the prompt that said `sent`.
     func says(_ sent: String) -> Bool {
         guard let shown = prompt?.trimmingCharacters(in: .whitespacesAndNewlines) else { return false }
-        return cut ? sent.hasPrefix(shown.dropLast()) : sent == shown
+        return cut ? sentWords(sent).hasPrefix(sentWords(String(shown.dropLast()))) : sentWords(sent) == sentWords(shown)
     }
 
     /// The same call, marked `retried`, `gotPast` or `sharesName`.
@@ -92,6 +94,7 @@ struct ConversationItem: Identifiable, Equatable {
         undoneFiles = o["undoneFiles"] as? [String] ?? []
         resumed = o["resumed"] as? Bool ?? false
         cut = o["cut"] as? Bool ?? false
+        mark = o["v"] as? String
         let text = o["text"] as? String ?? ""
         closed = cut ? PromptPieces.closeCut(text) : nil
         switch o["kind"] as? String {
@@ -115,6 +118,9 @@ struct ConversationMedia: Equatable, Identifiable {
 
     let path: String
     let kind: Kind
+    /// When the file was last written, in epoch ms: one written again at the same path is
+    /// another. Nil from a Mac that doesn't say.
+    let version: Int?
     /// lpm made it, so it shows large under the answer's words rather than small.
     let made: Bool
     let width: Int?
@@ -124,7 +130,11 @@ struct ConversationMedia: Equatable, Identifiable {
     let poster: String?
 
     var id: String { path }
-    var name: String { (path as NSString).lastPathComponent }
+    /// The path's last part, which `\` splits too on Windows.
+    var name: String {
+        let windows = path.hasPrefix("\\\\") || path.range(of: "^[A-Za-z]:[\\\\/]", options: .regularExpression) != nil
+        return path.split { $0 == "/" || windows && $0 == "\\" }.last.map(String.init) ?? path
+    }
     /// Width over height; nil until the Mac says.
     var aspect: CGFloat? {
         guard let width, let height, width > 0, height > 0 else { return nil }
@@ -136,6 +146,7 @@ struct ConversationMedia: Equatable, Identifiable {
               let kind = Kind(rawValue: o["kind"] as? String ?? "") else { return nil }
         self.path = path
         self.kind = kind
+        version = (o["version"] as? NSNumber)?.intValue
         made = o["made"] as? Bool ?? false
         width = (o["width"] as? NSNumber)?.intValue
         height = (o["height"] as? NSNumber)?.intValue
@@ -144,10 +155,16 @@ struct ConversationMedia: Equatable, Identifiable {
     }
 
     /// What an answer in pieces shows: lpm's work large under the words, the rest
-    /// small, each file once.
+    /// small, each file once, as it was last written.
     static func placed(_ items: [ConversationItem]) -> (made: [ConversationMedia], named: [ConversationMedia]) {
-        var seen = Set<String>()
-        let all = items.flatMap(\.media).filter { seen.insert($0.path).inserted }
+        var all: [ConversationMedia] = []
+        for media in items.flatMap(\.media) {
+            if let at = all.firstIndex(where: { $0.path == media.path }) {
+                if media.version ?? 0 > all[at].version ?? 0 { all[at] = media }
+            } else {
+                all.append(media)
+            }
+        }
         return (all.filter(\.made), all.filter { !$0.made })
     }
 }
@@ -258,6 +275,8 @@ struct ConversationAgentRun: Equatable {
     let tokens: Int?
     /// Its own transcript says it's over, before the session heard back from it.
     let ended: Bool
+    /// It's over only because it went quiet: cut off, so it reported nothing.
+    let quiet: Bool
 
     init(_ o: [String: Any]) {
         kind = o["kind"] as? String ?? ""
@@ -268,7 +287,11 @@ struct ConversationAgentRun: Equatable {
         now = o["now"] as? String ?? ""
         tokens = (o["tokens"] as? NSNumber)?.intValue
         ended = o["ended"] as? Bool ?? false
+        quiet = o["quiet"] as? Bool ?? false
     }
+
+    /// "3m 5s", once it's back.
+    var tookText: String? { took.map { formatDuration(Int($0.rounded())) } }
 
     /// "Explore" for the kind "explore"; nil for none.
     var kindName: String? { kind.isEmpty ? nil : kind.prefix(1).uppercased() + kind.dropFirst() }
@@ -286,8 +309,8 @@ extension ConversationTool {
     /// `date` since `start`: "Running" with no start, "Stopped" when left running.
     func agentTime(since start: Date?, running: Bool, at date: Date = .now) -> String? {
         if running { return start.map { formatDuration(max(0, Int(date.timeIntervalSince($0)))) } ?? "Running" }
-        if state == .running { return "Stopped" }
-        return agent?.took.map { formatDuration(Int($0.rounded())) }
+        if agentState == .running { return "Stopped" }
+        return agent?.tookText
     }
 
     /// "Explore agent · 3m 5s · 31 steps", the time counted up to `date` while it works.
@@ -370,6 +393,9 @@ extension Wire {
     }
     static func conversationUnwatch(id: String, agent: String? = nil) -> String {
         named(["t": "conversationUnwatch", "id": id], agent)
+    }
+    static func conversationKept(id: String, _ kept: ConversationKept, agent: String? = nil) -> String {
+        named(["t": "conversationKept", "id": id, "from": kept.from, "before": kept.before, "marks": kept.marks], agent)
     }
     /// Back from `before` to the entry `until` when it's given, else the few before it.
     static func conversationPage(id: String, project: String, before: String, until: String? = nil, reqId: String,

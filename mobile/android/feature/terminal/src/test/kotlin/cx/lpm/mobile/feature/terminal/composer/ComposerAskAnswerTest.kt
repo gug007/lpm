@@ -316,7 +316,7 @@ class ComposerAskAnswerTest {
     }
 
     @Test
-    fun `the Mac's refusal means the question changed, and keeps the message`() = runTest {
+    fun `a question that has gone puts the answer away, and keeps the message`() = runTest {
         val s = setup()
         s.vm.composerShown(true)
         s.socket.plan()
@@ -398,7 +398,7 @@ class ComposerAskAnswerTest {
             settle = {},
             onSent = { _, _ -> }
         )
-        helper.composerShown(true)
+        helper.composerShown(true) { BoxedWords.None }
         s.socket.plan()
         testScheduler.runCurrent()
         answerIn(s, "3")

@@ -2,7 +2,7 @@ import Foundation
 
 /// One agent Claude sent off, as the list over the composer shows it.
 struct TrayAgent: Identifiable, Equatable {
-    enum State: Equatable { case working, back, failed }
+    enum State: Equatable { case working, back, failed, stopped }
 
     /// The call that sent it off.
     let id: String
@@ -30,7 +30,7 @@ struct OpenAgent: Equatable {
 /// Which agents the list over the composer shows, and how (desktop `agentsTray.ts`).
 enum ConversationAgentsTray {
     /// What a call sent to the background says until it's back.
-    private static let away = "in the background"
+    static let away = "in the background"
     /// The most agent lines shown before the ones back fold into "Show N more".
     static let lines = 5
 
@@ -48,9 +48,19 @@ enum ConversationAgentsTray {
 
     static func agent(_ item: ConversationItem, live: Bool) -> TrayAgent? {
         guard let tool = item.tool, tool.agent != nil else { return nil }
-        let state: TrayAgent.State = isOut(tool, live: live) ? .working : tool.state == .failed ? .failed : .back
-        return TrayAgent(id: item.id, tool: tool, at: item.at, state: state)
+        return TrayAgent(id: item.id, tool: tool, at: item.at, state: state(tool, live: live))
     }
+
+    private static func state(_ tool: ConversationTool, live: Bool) -> TrayAgent.State {
+        if isOut(tool, live: live) { return .working }
+        if tool.state == .failed { return .failed }
+        // Over by its own transcript, though its call hasn't come back yet.
+        if tool.state == .running, live { return .back }
+        return tool.agentState == .running ? .stopped : .back
+    }
+
+    /// The agent that sent it off has its report.
+    static func hasReported(_ tool: ConversationTool) -> Bool { tool.state == .done && tool.note != away }
 
     /// The agent call `id` among `items`, out or not.
     static func find(_ items: [ConversationItem], _ id: String, live: Bool) -> TrayAgent? {
@@ -95,7 +105,7 @@ enum ConversationAgentsTray {
 
     /// "3 working, 1 back, 1 failed".
     static func tally(_ agents: [TrayAgent]) -> String {
-        [(TrayAgent.State.working, "working"), (.back, "back"), (.failed, "failed")]
+        [(TrayAgent.State.working, "working"), (.back, "back"), (.failed, "failed"), (.stopped, "stopped")]
             .map { state, label in (agents.filter { $0.state == state }.count, label) }
             .filter { $0.0 > 0 }
             .map { "\($0.0) \($0.1)" }
@@ -108,6 +118,7 @@ enum ConversationAgentsTray {
         case .working: .running
         case .back: .done
         case .failed: .failed
+        case .stopped: .stopped
         }
     }
 
@@ -119,22 +130,40 @@ enum ConversationAgentsTray {
             return now.isEmpty ? "Starting" : now
         case .failed:
             return agent.tool.note.isEmpty ? "Failed" : "Failed · \(agent.tool.note)"
-        case .back:
-            return agent.tool.agent?.steps.map { "Back · \(conversationCount($0, "step", "steps"))" } ?? "Back"
+        case .back, .stopped:
+            let how = agent.state == .stopped ? "Stopped" : "Back"
+            return agent.tool.agent?.steps.map { "\(how) · \(conversationCount($0, "step", "steps"))" } ?? how
         }
     }
 
-    /// A message for an agent at work, as Claude gets it to pass on: Claude Code has
-    /// no way in for one typed at the prompt unless the agent was named.
     /// What main, Claude itself, is at while its agents are out: its own step, else
-    /// "Waiting on 3 agents".
-    static func mainStep(_ agents: [TrayAgent], busy: Bool, activity: String?) -> String {
+    /// "Waiting on 3 agents". `asking` while it waits for an answer, to its own question or
+    /// an agent's.
+    static func mainStep(_ agents: [TrayAgent], busy: Bool, asking: Bool = false, activity: String?) -> String {
+        if asking { return "Waiting for your answer" }
         if busy { return activity ?? "Working" }
         let n = agents.filter { $0.state == .working }.count
         return n > 0 ? "Waiting on \(conversationCount(n, "agent", "agents"))" : "All agents are back"
     }
 
+    /// A message for an agent at work, as Claude gets it to pass on: Claude Code has
+    /// no way in for one typed at the prompt unless the agent was named. One passed on
+    /// before, back to be sent again, is asked for once.
     static func forwarded(to name: String, _ text: String) -> String {
-        "Pass this message on to the \"\(name)\" agent with SendMessage, word for word:\n\n\(text)"
+        "Pass this message on to the \"\(name)\" agent with SendMessage, word for word:\n\n\(typed(text))"
+    }
+
+    /// The message as it was written, without what asks Claude to pass it on.
+    static func typed(_ text: String) -> String {
+        let asked = "^Pass this message on to the \".*\" agent with SendMessage, word for word:\n\n"
+        return text.replacingOccurrences(of: asked, with: "", options: .regularExpression)
+    }
+}
+
+extension ConversationTool {
+    /// An agent's call as its card draws it: one in the background that went quiet was
+    /// left running, though the call that sent it off came back at once.
+    var agentState: State {
+        note == ConversationAgentsTray.away && agent?.quiet == true ? .running : state
     }
 }

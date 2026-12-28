@@ -149,6 +149,20 @@ class WireSessionTest {
     }
 
     @Test
+    fun answerAgentNamesTheDialogItAnswersAndADenyHasNoOption() {
+        assertFrame(
+            """{ "t": "answerAgent", "project": "api", "terminalId": "t-1", "key": "k", "ts": 5,
+                 "action": "allow", "dialog": "d-1", "option": "1", "reqId": "r-1" }""",
+            Wire.answerAgent("api", "t-1", "k", 5, "allow", null, "r-1", "d-1", "1")
+        )
+        assertFrame(
+            """{ "t": "answerAgent", "project": "api", "terminalId": "t-1", "key": "k", "ts": 5,
+                 "action": "deny", "dialog": "d-1", "reqId": "r-2" }""",
+            Wire.answerAgent("api", "t-1", "k", 5, "deny", null, "r-2", "d-1")
+        )
+    }
+
+    @Test
     fun agentDialogAsksForATerminalsDialogAndPicksFromIt() {
         assertFrame(
             """{ "t": "agentDialog", "project": "api", "terminalId": "t-1", "aside": true }""",

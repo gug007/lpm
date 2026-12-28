@@ -51,16 +51,20 @@ internal class ConversationFollow(
     var leftAt by mutableStateOf<String?>(null)
 
     /** The reader is within [FOLLOW_SLACK] of the end, laid out as it is now. */
-    val nearEnd: Boolean
-        get() {
-            val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return false
-            val distance = when (first.index) {
-                0 -> -first.offset
-                1 -> -first.offset + endGap
-                else -> return false
-            }
-            return distance <= slack
+    val nearEnd: Boolean get() = isWithin(slack)
+
+    /** The end is on screen, with nothing left to scroll to. */
+    private val showsEnd: Boolean get() = isWithin(0)
+
+    private fun isWithin(slack: Int): Boolean {
+        val first = list.layoutInfo.visibleItemsInfo.firstOrNull() ?: return false
+        val distance = when (first.index) {
+            0 -> -first.offset
+            1 -> -first.offset + endGap
+            else -> return false
         }
+        return distance <= slack
+    }
 
     /** The end is on screen, and not on the way somewhere. */
     val seesEnd: Boolean get() = heading == null && nearEnd
@@ -86,6 +90,35 @@ internal class ConversationFollow(
     suspend fun held() {
         withFrameNanos {}
         if (heading == null) atEnd = nearEnd
+    }
+
+    /** Keeps what the reader looks at in place in [list], where [indexOf] finds its rows. */
+    fun heldRow(indexOf: (key: Any) -> Int?) = ConversationHeldRow(
+        list,
+        atEnd = { atEnd },
+        indexOf = indexOf,
+        above = { above },
+        moving = { heading != null },
+        onHold = { atEnd = showsEnd }
+    )
+
+    /**
+     * Follows the reader: only scrolling takes them from the end, and rows that get shorter
+     * can bring it back. With a line [held] in place, they're only there once it's all in view.
+     */
+    suspend fun watch(held: ConversationHeldRow) {
+        var was = false
+        var wasNear = true
+        snapshotFlow { Triple(list.isScrollInProgress, nearEnd, showsEnd) }
+            .collect { (scrolling, near, end) ->
+                if ((scrolling || was) && !held.holdsLine) {
+                    scrolled()
+                } else if (heading == null && (end || (near && !wasNear))) {
+                    atEnd = true
+                }
+                was = scrolling
+                wasNear = near
+            }
     }
 
     suspend fun toEnd() {

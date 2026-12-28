@@ -1,12 +1,12 @@
 import { count } from "../../count";
-import type { TrayAgent } from "../../conversation/agentsTray";
+import { hasReported, type TrayAgent } from "../../conversation/agentsTray";
 import { ConversationMark } from "./ConversationMark";
 import { MONO } from "./conversationScope";
-import { trayTone } from "./ConversationTrayRow";
+import { trayStep, trayTone } from "./ConversationTrayRow";
 import { useAgentTime } from "./useAgentTime";
 
 // Under an agent's own chat: what it's at while it works, or how it ended, its
-// report with `main`, the agent that sent it off.
+// report with `main`, the agent that sent it off, once that has it.
 export function ConversationAgentStatus({ agent, main }: { agent: TrayAgent; main: string }) {
   const { item, state } = agent;
   const time = useAgentTime(item, trayTone(state));
@@ -29,7 +29,19 @@ export function ConversationAgentStatus({ agent, main }: { agent: TrayAgent; mai
       </p>
     );
   }
-  const said = [time ? `Back after ${time}` : "Back", steps !== undefined && count(steps, "step", "steps"), `its report went to ${main}`];
+  if (state === "stopped") {
+    return (
+      <p className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--text-muted)]">
+        <ConversationMark tone="stopped" />
+        <span className="min-w-0 truncate">{trayStep(agent)}</span>
+      </p>
+    );
+  }
+  const said = [
+    time ? `Back after ${time}` : "Back",
+    steps !== undefined && count(steps, "step", "steps"),
+    hasReported(item) && `its report went to ${main}`,
+  ];
   return (
     <p className="flex min-w-0 items-center gap-2 text-[13px] text-[var(--accent-green-text)]">
       <ConversationMark tone="done" />

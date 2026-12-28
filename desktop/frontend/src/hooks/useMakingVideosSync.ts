@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { EventsOn } from "../../bridge/runtime";
 import { tabInUse } from "../agentToasts";
+import { chatInUse } from "../chatInUse";
 import { tabHomeName } from "../components/ProjectNameDisplay";
 import { newlyEnded, type MakingVideo } from "../makingVideos";
 import { toast } from "../notifications/toast";
@@ -43,7 +44,7 @@ export function useMakingVideosSync(): void {
     const offVideos = useMakingVideosStore.subscribe((s, prev) => {
       if (s.videos === prev.videos) return;
       const ended = newlyEnded(prev.videos, s.videos);
-      const watched = ended.filter((v) => tabInUse(v.project, v.terminalId ?? null));
+      const watched = ended.filter((v) => (v.answer ? chatInUse : tabInUse)(v.project, v.terminalId ?? null));
       if (watched.length > 0) s.open(watched.map((v) => v.id));
       ended.filter((v) => v.stage === "failed" && !v.answer && !watched.includes(v)).forEach(tellFailed);
     });

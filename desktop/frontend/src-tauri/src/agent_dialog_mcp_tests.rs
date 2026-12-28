@@ -131,7 +131,8 @@ fn on_decline() -> Vec<String> {
 }
 
 fn form(lines: &[String]) -> McpForm {
-    read(lines, &|i| lines[i].trim() == "This field is required").expect("an MCP form")
+    let wrong = |i: usize| lines[i].trim() == "This field is required";
+    read(lines, &wrong, 80, &|_, _| None, false).expect("an MCP form")
 }
 
 fn keys(form: &McpForm, action: McpFormAction) -> Vec<String> {

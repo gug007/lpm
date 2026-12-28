@@ -45,8 +45,9 @@ private const val SHOWN_NAMES = 3
 /**
  * A turn the reader stopped, at the stop: how far its to-dos got, the files it had
  * edited, and the to-do it was about to do. Under the last entry ([next]), with the agent
- * idle, it offers to go on, or to undo the turn's edits from its prompt. [said]: the
- * stop, as its notice words it. The desktop's ConversationStopRecap.
+ * idle, it offers to go on, or to undo the turn's edits from its prompt, or with [undoTurn]
+ * where the agent can't rewind. [said]: the stop, as its notice words it. The desktop's
+ * ConversationStopRecap.
  */
 @Composable
 internal fun ConversationStopRecapCard(
@@ -56,7 +57,7 @@ internal fun ConversationStopRecapCard(
     onContinue: () -> Unit,
     onRewind: ((ConversationItem) -> Unit)?,
     modifier: Modifier = Modifier,
-    /** Undoing the turn from the files lpm saved before it, beside Continue. */
+    /** Undoing the turn from the files lpm saved before it. */
     undoTurn: @Composable () -> Unit = {}
 ) {
     val colors = LpmTheme.colors
@@ -155,8 +156,9 @@ internal fun ConversationStopRecapCard(
                         onClick = { onRewind(prompt) },
                         textStyle = type.footnote.copy(fontWeight = FontWeight.SemiBold)
                     )
+                } else {
+                    undoTurn()
                 }
-                undoTurn()
             }
         }
     }

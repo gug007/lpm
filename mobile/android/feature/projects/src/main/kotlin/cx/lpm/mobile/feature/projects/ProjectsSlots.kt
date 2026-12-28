@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.data.link.ConnectionIssue
 import cx.lpm.mobile.core.designsystem.component.MessageReading
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -61,7 +62,7 @@ class ProjectsSlots(
     val tabClaudeAccountMenu: @Composable ColumnScope.(
         session: SessionKey,
         terminal: TerminalInfo,
-        working: Boolean
+        agent: AgentState?
     ) -> Unit = { _, _, _ -> },
     /**
      * Beside a project's menu: asks before accounts the Claude Account menu adds to a

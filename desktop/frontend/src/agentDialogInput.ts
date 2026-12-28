@@ -9,7 +9,7 @@
 // the agent.
 
 import type { AgentDialog, AgentDialogOption } from "./agentDialog";
-import { ANY_RULE, isBlank, refuses } from "./agentDialogBody";
+import { ANY_RULE, CANCEL_HINT, isBlank, refuses } from "./agentDialogBody";
 import { DOWN, UP } from "./agentDialogForm";
 import { shutLineBreak } from "./lineBreakKey";
 
@@ -19,7 +19,6 @@ const CHAT = /^chat about this$/i;
 const APPROVE_HINT = /^\s*shift\+tab to approve with this feedback\s*$/i;
 // Beside a preview, "Chat about this" is drawn past a rule without a number.
 const CHAT_ROW = /^(\s*[❯›▶]\s*|\s*)chat about this\s*$/i;
-const CANCEL_HINT = /\besc to cancel\b/i;
 export const AMEND_HINT = /\btab to amend\b/i;
 // What the hint says while one of those boxes is open.
 const OPEN_HINT = /^\s*(?:ctrl\+x ctrl\+k twice to stop background agents · )?esc to cancel\s*$/i;
@@ -31,6 +30,8 @@ const OWN_ANSWER = "Type something.";
 const PLAN_CHANGE = "Tell Claude what to change";
 const CHAT_LABEL = "Chat about this";
 const CLEAR_LINE = "\x15";
+// Pasted, a picture's path goes as the picture, and its words are gone from the box.
+const PICTURE = /^['"]?(?:[~/]|[a-z]:[\\/]|\\\\)[^\r]*\.(?:png|jpe?g|gif|webp)['"]?$/i;
 // Claude takes a longer run of keys for pasted text.
 const CLEARS_AT_ONCE = 16;
 const MAX_CLEARS = 96;
@@ -44,12 +45,14 @@ const TAB = "\t";
  *  by what it is, and holds the text. `below` is the rows under the last. Where
  *  its hint offers Tab to amend, the first yes and the no are marked `amends`;
  *  where it doesn't, such a box may be open, and its words its row's label.
- *  Under the "Ask" tabs (`ask`) the last is a box. */
+ *  Under the "Ask" tabs (`ask`) the last is a box, unless more follow it that
+ *  the screen has no room for (`goesOn`). */
 export function withInputs(
   options: AgentDialogOption[],
   ruled: boolean[],
   below: string[],
   ask = false,
+  goesOn = false,
 ): AgentDialogOption[] {
   const plan = below.slice(0, 4).some((row) => APPROVE_HINT.test(row));
   const amend = below.slice(0, 4).some((row) => AMEND_HINT.test(row));
@@ -57,8 +60,8 @@ export function withInputs(
   const yes = options.findIndex((option) => !refuses(option));
   return options.map((option, i) => {
     const next = options[i + 1];
-    if (CHAT.test(option.label) && !(ask && next)) return { ...option, typed: true, chat: true };
-    const own = next ? ruled[i + 1] && CHAT.test(next.label) : ask;
+    if (CHAT.test(option.label) && !(ask && (next || goesOn))) return { ...option, typed: true, chat: true };
+    const own = next ? ruled[i + 1] && CHAT.test(next.label) : ask && !goesOn;
     // Under the "Ask" tabs a box is drawn last: "Type something" above it is an answer.
     const placeholder = (PLACEHOLDER.test(option.label) && (own || !ask)) || ((amend || open) && AMENDED_NO.test(option.label));
     const approves = plan && i === options.length - 1;
@@ -130,9 +133,9 @@ export function arrowsTo(dialog: AgentDialog, option: AgentDialogOption): string
 
 /** Whether a number key wouldn't pick from where the highlight is: a text box,
  *  or a yes or no with one open, takes it as text, and a preview's "Chat about
- *  this" ignores it. */
+ *  this" and a pick-many question's Submit ignore it. */
 export function offNumbers(dialog: AgentDialog): boolean {
-  return dialog.options.some((option) => option.selected && (option.input || option.unnumbered));
+  return !!dialog.submit?.selected || dialog.options.some((option) => option.selected && (option.input || option.unnumbered));
 }
 
 /** What to type to pick `option` where a number can't: the arrow keys to it and
@@ -155,8 +158,9 @@ function clears(held: string): string[] {
   return keys.match(new RegExp(`.{1,${CLEARS_AT_ONCE}}`, "g")) ?? [];
 }
 
-/** `text` as a box takes it: its lines in one paste, where a line break typed
- *  would send the first. Empty lines go, as the box's rows end at one for the
+/** `text` as a box takes it: in one paste, where a line break typed would send the
+ *  first line, and words an agent was too busy to read would run into the keys
+ *  before and after them. Empty lines go, as the box's rows end at one for the
  *  parser. */
 function typedIn(text: string): string {
   const lines = text
@@ -165,7 +169,7 @@ function typedIn(text: string): string {
     .map((line) => line.replace(/\s+/g, " ").trim())
     .filter(Boolean);
   const kept = shutLineBreak(lines.join("\r"));
-  return lines.length > 1 ? `\x1b[200~${kept}\x1b[201~` : kept;
+  return !kept || PICTURE.test(kept) ? kept : `\x1b[200~${kept}\x1b[201~`;
 }
 
 /** The writes that leave `text` as the answer in `option`'s box: move there,
@@ -184,6 +188,17 @@ export function inputWrites(dialog: AgentDialog, option: AgentDialogOption, text
   if (approve && option.approves) writes.push(SHIFT_TAB);
   else if (option.checked === undefined && answer) writes.push("\r");
   return writes;
+}
+
+/** What `text` says whatever rows it's drawn over, without what can't be seen in it. */
+export const packed = (text = ""): string => text.replace(/[\s\p{Cf}\uFE0F]+/gu, "");
+
+/** The box of `dialog` whose words Claude would send along with `option`, a listed
+ *  answer picked in its place; undefined where a pick leaves them out or is meant
+ *  to go with them. */
+export function boxToEmpty(dialog: AgentDialog, option: AgentDialogOption): AgentDialogOption | undefined {
+  if (option.typed || option.checked !== undefined || dialog.submit) return undefined;
+  return dialog.options.find((o) => o.input && o.text);
 }
 
 /** The box of `dialog`, a question on screen, that a message sent while it

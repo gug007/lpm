@@ -84,4 +84,17 @@ describe("promptPieces", () => {
     expect(shape("Make @/Users/me/api match", ctx)).toEqual(["text:Make ", "chip(project):api", "text: match"]);
     expect(shape("```\ncd @/Users/me/api\n```", ctx)).toEqual(["code():cd @/Users/me/api"]);
   });
+
+  it("reads a \">\" after a command or a mention as typed, and one that starts a line as a quote", () => {
+    const projects = new Map<string, ChipSpec>([["@/Users/me/api", { kind: "project", label: "api" }]]);
+    const ctx = { projects, saved: new Map<string, ChipSpec>() };
+    expect(shape("/review > 3 files")).toEqual(["command:/review", "text: > 3 files"]);
+    expect(shape("/review\n> 3 files")).toEqual(["command:/review", "quote:3 files"]);
+    expect(shape("Is @/Users/me/api > web?\n> yes", ctx)).toEqual([
+      "text:Is ",
+      "chip(project):api",
+      "text: > web?",
+      "quote:yes",
+    ]);
+  });
 });

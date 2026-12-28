@@ -1,7 +1,7 @@
 import type { Terminal } from "@xterm/xterm";
 import { interactiveSessions } from "../components/InteractivePane";
 import { screenLines } from "../components/terminal/consoleActions";
-import { agentInput, agentInputText } from "./rewindScreen";
+import { agentInput, agentInputText, inShellMode } from "./rewindScreen";
 import { typedLines } from "./typedLines";
 
 const POLL_MS = 60;
@@ -15,6 +15,8 @@ export const heldInput = (terminalId: string): string | null => agentInput(shown
 
 /** All of it, wrapped as it's drawn, "" when the box is empty. */
 export const heldInputText = (terminalId: string): string => agentInputText(shown(terminalId, typedLines));
+
+export const heldInShellMode = (terminalId: string): boolean => inShellMode(shown(terminalId, typedLines));
 
 /** Whether a message is still being typed into the agent. */
 export const isDelivering = (terminalId: string): boolean => interactiveSessions.get(terminalId)?.delivering ?? false;

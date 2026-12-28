@@ -25,14 +25,14 @@ extension AppModel {
     }
 
     /// Whether a kept prompt goes through the Mac's own queue rather than being typed
-    /// into the terminal on screen: one that has waited a while finds the agent anywhere,
-    /// a question included, which the queue holds it for.
-    /// A Mac without that queue gets it typed in while nothing is asked there.
+    /// into the terminal on screen: one whose agent asks something by now, which the queue
+    /// holds it for, or that has waited a while and finds the agent anywhere.
     func leavesToOutbox(_ prompt: WaitingPrompt, terminal: String, project: String) -> Bool {
         guard prompt.kept else { return false }
         if outbox.sending.contains(prompt.id) { return true }
-        guard Date().timeIntervalSince(prompt.queuedAt) >= QueuedAction.lifetime else { return false }
-        return queued.available || agentRow(terminal: terminal, project: project)?.state == .needsYou
+        guard queued.available else { return false }
+        return Date().timeIntervalSince(prompt.queuedAt) >= QueuedAction.lifetime
+            || holdsPrompts(terminal: terminal, project: project)
     }
 
     /// Send the prompts kept for every Mac that answers: the live one over its link,
@@ -67,11 +67,12 @@ extension AppModel {
         }
     }
 
-    /// Its terminal is on screen and it hasn't waited long: it's typed in there once the
-    /// screen is back, as if it had just been sent.
+    /// Its terminal is on screen, asks nothing, and it hasn't waited long: it's typed in
+    /// there once the screen is back, as if it had just been sent.
     private func typesSoon(_ prompt: KeptPrompt) -> Bool {
         terminalScreens.current(prompt.terminal) != nil
             && Date().timeIntervalSince(prompt.queuedAt) < QueuedAction.lifetime
+            && !holdsPrompts(terminal: prompt.terminal, project: prompt.project)
     }
 
     private func sendOnErrand(_ prompts: [KeptPrompt], to mac: MacRecord) async {
@@ -114,7 +115,7 @@ extension AppModel {
             case .refused(let reason) where open != nil:
                 stopWaiting(prompt, reason)
             case .refused:
-                client.historySaveDraft(message: prompt.text, project: prompt.project, id: nil,
+                client.historySaveDraft(message: ConversationAgentsTray.typed(prompt.text), project: prompt.project, id: nil,
                                         label: prompt.label, images: nil, draft: prompt.draft)
                 outbox.remove(prompt.id)
                 composerDropped(prompt.id)
@@ -146,7 +147,8 @@ extension AppModel {
         let project = projectLabel(prompt.project)
         let content = UNMutableNotificationContent()
         content.title = failure == nil ? "Prompt sent to \(project)" : "Couldn't send a prompt to \(project)"
-        content.body = [failure, String(prompt.text.prefix(200))].compactMap { $0 }.joined(separator: "\n")
+        let text = ConversationAgentsTray.typed(prompt.text)
+        content.body = [failure, String(text.prefix(200))].compactMap { $0 }.joined(separator: "\n")
         content.threadIdentifier = prompt.project
         var info: [String: Any] = ["project": prompt.project, "target": "terminal", "terminalId": prompt.terminal]
         if let serverId = macs.first(where: { $0.localId == prompt.mac })?.serverId { info["serverId"] = serverId }

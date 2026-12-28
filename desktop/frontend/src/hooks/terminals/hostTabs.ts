@@ -153,7 +153,7 @@ function withHostNames(t: TerminalInstance, host: HostTerminal): TerminalInstanc
     label: host.label!,
     sessionTitle: undefined,
     sessionTitleId: undefined,
-    sessionTitleSource: "manual",
+    sessionTitleSource: "host",
   };
 }
 

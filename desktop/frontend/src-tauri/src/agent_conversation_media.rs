@@ -4,6 +4,7 @@
 use crate::agent_conversation::{is_false, Body, Item};
 use crate::gallery::Chapter;
 use crate::image_size::image_size;
+use crate::recent_folders::modified_ms;
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -29,6 +30,10 @@ pub(crate) enum Kind {
 pub(crate) struct Media {
     pub(crate) path: String,
     pub(crate) kind: Kind,
+    /// When the file was last written, in ms since the epoch: one written again
+    /// at the same path is another picture.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) version: Option<i64>,
     /// lpm made it: an image `lpm generate` saved, or a video. It shows large
     /// under the reply's words; anything else shows small.
     #[serde(skip_serializing_if = "is_false")]
@@ -68,12 +73,10 @@ impl Found {
     /// Gives each reply in `items` what it names.
     pub(crate) fn fill(&mut self, items: &mut [Item]) {
         let mut made: Option<HashSet<String>> = None;
-        let mut seen = HashSet::new();
         for item in items.iter_mut() {
             let Body::Text { text, media } = &mut item.body else {
                 continue;
             };
-            seen.insert(item.id.clone());
             let hash = hash_of(text);
             if let Some((_, known)) = self.by_item.get(&item.id).filter(|(h, _)| *h == hash) {
                 media.clone_from(known);
@@ -86,7 +89,12 @@ impl Found {
             });
             self.by_item.insert(item.id.clone(), (hash, media.clone()));
         }
-        self.by_item.retain(|id, _| seen.contains(id));
+    }
+
+    /// Forgets what every reply but those of `items` names.
+    pub(crate) fn keep(&mut self, items: &[Item]) {
+        let kept: HashSet<&str> = items.iter().map(|item| item.id.as_str()).collect();
+        self.by_item.retain(|id, _| kept.contains(id.as_str()));
     }
 }
 
@@ -242,6 +250,7 @@ fn image(path: &Path, shown: String, made: &mut dyn FnMut(&str) -> bool) -> Medi
         made: made(&shown),
         path: shown,
         kind: Kind::Image,
+        version: modified_ms(path),
         width: size.map(|s| s.0),
         height: size.map(|s| s.1),
         duration: None,
@@ -255,6 +264,7 @@ pub(crate) fn video(path: &Path, shown: String) -> Media {
     Media {
         path: shown,
         kind: Kind::Video,
+        version: modified_ms(path),
         made: true,
         width: None,
         height: None,

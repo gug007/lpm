@@ -11,7 +11,6 @@
 
 import {
   ASK_TABS,
-  chosenLabel,
   FORM_TABS,
   readAskReview,
   readNote,
@@ -22,9 +21,8 @@ import {
   type AgentDialogTab,
 } from "./agentDialogForm";
 import {
-  ANY_RULE,
   isBlank,
-  KEY_HINT,
+  NAMED_RULE,
   placeInLine,
   readBody,
   readRemarks,
@@ -34,13 +32,14 @@ import {
   TRANSCRIPT_LINE,
 } from "./agentDialogBody";
 import { askedOverDraft } from "./agentDialogDraft";
-import { cutFold } from "./agentDialogFold";
-import { arrowAnswer, cutChatRow, SUBMIT_KEY, withChatRow, withInputs } from "./agentDialogInput";
+import { asksUnderHint, cutFold, cutUnlisted, type Lacks } from "./agentDialogFold";
+import { arrowAnswer, cutChatRow, SUBMIT_KEY, withChatRow } from "./agentDialogInput";
 import { readMcpForm, sameMcpForm, type McpForm } from "./agentDialogMcpForm";
+import { CHECKBOX, firstOptionRow, lastOptionRow, OPTION, PROMPT_ROW, readOptions } from "./agentDialogOptions";
 import { readUnnumbered, unnumberedKeys } from "./agentDialogUnnumbered";
-import { carriesOn, joinWrapped } from "./agentDialogWrap";
+import type { Ink } from "./agentDialogWrap";
 
-export { refuses } from "./agentDialogBody";
+export { NAMED_RULE, refuses } from "./agentDialogBody";
 export { SUBMIT_KEY } from "./agentDialogInput";
 
 export interface AgentDialogOption {
@@ -109,149 +108,22 @@ export interface AgentDialog {
   /** How many rows of its top Claude folded away, as the screen can't hold it
    *  whole (unfoldDialog.ts makes room). */
   folded?: number;
+  /** How many answers Claude left out for the same reason. */
+  unlisted?: number;
+  /** Words were typed in it, and it takes no Enter until an arrow key moves the
+   *  highlight (agentDialogUnnumbered.ts). */
+  stalled?: boolean;
 }
 
-const OPTION = /^(\s*)([❯›>▶]\s*)?(\d{1,2})\.\s+(\S.*?)\s*$/;
-// A pick-many question's box before each label: "[ ] Red", "[✔] Green".
-const CHECKBOX = /^\[(.)\]\s+/;
-const SUBMIT_ROW = /^\s*([❯›>▶]\s*)?(Submit|Next)\s*$/;
 // A preview's box, drawn beside the options from option 1's row down.
 const PREVIEW_TOP = /\s┌─+┐\s*$/;
 const PREVIEW_BOTTOM = /\s└─+┘\s*$/;
 const PREVIEW_EDGE = /\s+[┌│└].*$/;
-// The row an agent takes messages on, in the first column: the text box of a
-// dialog (Codex's notes) has the marker too, indented like the options.
-const PROMPT_ROW = /^[❯›](?:\s|$)/;
-// The rule a named session's name is drawn in, under the dialog's hint.
-export const NAMED_RULE = /^\s*[─━]{2,} \S.*? [─━]+\s*$/;
-const MAX_FOOTER_LINES = 3;
-// Under the "Ask" tabs the last option is the text box, whose text wraps over
-// as many rows as it needs, down to this hint.
-const ASK_HINT = /^\s*↑\/↓ to navigate · /;
-const MAX_BOX_LINES = 20;
 const SUBMIT_ANSWERS = /^submit answers$/i;
 const CANCEL = /^cancel$/i;
 
-const INDENTED = /^\s{2,}\S/;
 // The keys a panel of Codex's says it takes, on its last rows.
 const PANEL_KEYS = /\b(?:enter|esc)\b.* to\b/i;
-
-// The column an option's number starts in, past its indent and the highlight.
-const numberColumn = (m: RegExpExecArray) => m[1].length + (m[2]?.length ?? 0);
-
-/** `line` as an option row whose number sits in `column`, the options' own: a
- *  description that starts "2. " is indented past the number of the option it
- *  describes. A number a digit wider may sit a column to the left. */
-function optionAt(line: string, column: number): RegExpExecArray | null {
-  const m = OPTION.exec(line);
-  return m && numberColumn(m) <= column + 1 ? m : null;
-}
-
-/** Whether the numbered row `i` is the description of the option above it,
- *  over the rows that option's label and description wrap onto. */
-function describes(lines: string[], i: number): boolean {
-  for (let j = i - 1; j >= 0 && !isBlank(lines[j]); j--) {
-    const m = OPTION.exec(lines[j]);
-    if (m) return !optionAt(lines[i], numberColumn(m));
-    if (!INDENTED.test(lines[j])) return false;
-  }
-  return false;
-}
-
-function lastOptionRow(lines: string[]): number {
-  const hint = lines.findLast((line) => !isBlank(line));
-  const most = hint && ASK_HINT.test(hint) ? MAX_BOX_LINES : MAX_FOOTER_LINES;
-  let footer = 0;
-  for (let i = lines.length - 1; i >= 0; i--) {
-    if (OPTION.test(lines[i]) && !describes(lines, i)) return i;
-    // A numbered message the user just sent reads like options, but has the
-    // prompt below it.
-    if (PROMPT_ROW.test(lines[i])) return -1;
-    if (!isBlank(lines[i]) && !ANY_RULE.test(lines[i]) && ++footer > most) return -1;
-  }
-  return -1;
-}
-
-/** The row of option 1, walking up from the last option through the rows
- *  between them: descriptions, wrapped labels, rules and blank lines. */
-function firstOptionRow(lines: string[], last: number): number {
-  const at = OPTION.exec(lines[last])!;
-  const column = numberColumn(at);
-  let expected = Number(at[3]);
-  for (let i = last; i >= 0; i--) {
-    const m = optionAt(lines[i], column);
-    if (m) {
-      if (Number(m[3]) !== expected) return -1;
-      if (expected === 1) return i;
-      expected--;
-    } else if (
-      !isBlank(lines[i]) &&
-      !ANY_RULE.test(lines[i]) &&
-      !INDENTED.test(lines[i]) &&
-      !SUBMIT_ROW.test(lines[i])
-    ) {
-      return -1;
-    }
-  }
-  return -1;
-}
-
-function readOptions(
-  lines: string[],
-  first: number,
-  last: number,
-  cols: number,
-  ask: boolean,
-  answered: boolean,
-): Pick<AgentDialog, "options" | "submit"> {
-  const options: AgentDialogOption[] = [];
-  const ruled: boolean[] = [];
-  let rule = false;
-  let submit: AgentDialogOption | undefined;
-  let above = "";
-  let end = last;
-  while (ask && end + 1 < lines.length && !isBlank(lines[end + 1])) end++;
-  const column = numberColumn(OPTION.exec(lines[first])!);
-  for (let i = first; i <= end; i++) {
-    const line = lines[i];
-    const m = optionAt(line, column);
-    if (m) {
-      options.push({ key: m[3], label: m[4], description: "", selected: !!m[2], typed: false });
-      ruled.push(rule);
-      rule = false;
-      above = line;
-      continue;
-    }
-    if (ANY_RULE.test(line)) rule = true;
-    const option = options[options.length - 1];
-    if (!option || isBlank(line) || ANY_RULE.test(line)) {
-      above = "";
-      continue;
-    }
-    const row = SUBMIT_ROW.exec(line);
-    if (row && CHECKBOX.test(option.label)) {
-      submit = { key: SUBMIT_KEY, label: row[2], description: "", selected: !!row[1], typed: false };
-      above = "";
-      continue;
-    }
-    if (option.description) option.description = joinWrapped(option.description, above, line, cols);
-    else if (carriesOn(above, line, cols, ask)) option.label = joinWrapped(option.label, above, line, cols);
-    else option.description = line.trim();
-    above = line;
-  }
-  // The agent's own words can end like a key hint or a tick, or start like a box:
-  // those are Claude's only where it draws them.
-  const boxes = !ask || options.every((option) => CHECKBOX.test(option.label));
-  const read = options.map((option) => {
-    const hinted = ask ? option.label : option.label.replace(KEY_HINT, "");
-    const { label, chosen } = answered ? chosenLabel(hinted) : { label: hinted, chosen: false };
-    if (chosen) option.chosen = true;
-    const box = boxes ? CHECKBOX.exec(label) : null;
-    if (!box) return { ...option, label };
-    return { ...option, label: label.slice(box[0].length), checked: box[1] !== " " };
-  });
-  return { options: withInputs(read, ruled, lines.slice(last + 1), ask), ...(submit && { submit }) };
-}
 
 /** The rows with the preview box beside the options cut away, and the notes
  *  row under it, with what the box and the notes row hold; null when no box
@@ -280,12 +152,6 @@ function tabsRow(lines: string[], first: number): string | undefined {
   return undefined;
 }
 
-/** Whether a dialog whose tabs are folded away is one of the "Ask" questions. */
-function askHinted(lines: string[]): boolean {
-  const hint = lines.findLast((line) => !isBlank(line));
-  return !!hint && ASK_HINT.test(hint);
-}
-
 /** Whether the numbered rows are a list typed in the agent's own message box,
  *  which marks its first row as a dialog does its highlighted option: Claude's
  *  sits right under the box's rule, where a dialog says something first, and
@@ -297,24 +163,26 @@ function typedInBox(lines: string[], first: number, last: number): boolean {
   return SOLID_RULE.test(above) || NAMED_RULE.test(above);
 }
 
-function readDialog(lines: string[], cols: number, folded: boolean): AgentDialog | null {
+function readDialog(lines: string[], cols: number, { folded, unlisted }: Lacks, ink?: Ink): AgentDialog | null {
   const last = lastOptionRow(lines);
   if (last < 0) return null;
-  const first = firstOptionRow(lines, last);
+  const first = firstOptionRow(lines, last, unlisted);
   if (first < 0 || typedInBox(lines, first, last)) return null;
   const row = tabsRow(lines, first);
-  const ask = row === undefined ? folded && askHinted(lines) : ASK_TABS.test(row);
+  const opening = OPTION.exec(lines[first])!;
+  const boxed = CHECKBOX.test(opening[4]);
+  const ask = row === undefined ? folded > 0 && asksUnderHint(lines, boxed) : ASK_TABS.test(row);
   const tabs = row === undefined ? undefined : readTabs(row);
   // Of a form's questions, only one already answered has its answer ticked.
   const answered = !ask || !tabs || tabs.slice(0, -1).some((tab) => tab.done);
   // The review ends at Cancel; a question whose first answer reads the same ends
   // at the box for one's own.
-  const submits =
-    ask && SUBMIT_ANSWERS.test(OPTION.exec(lines[first])![4]) && CANCEL.test(OPTION.exec(lines[last])?.[4] ?? "");
-  const { options: read, submit } = readOptions(lines, first, last, cols, ask && !submits, answered);
+  const submits = ask && SUBMIT_ANSWERS.test(opening[4]) && CANCEL.test(OPTION.exec(lines[last])?.[4] ?? "");
+  const goesOn = unlisted >= Number(opening[3]);
+  const { options: read, submit } = readOptions(lines, first, last, cols, ask && !submits, answered, goesOn, ink);
   const options = read.filter((option) => option.key.length === 1);
-  if (options.length < 2 || !(options.some((option) => option.selected) || submit?.selected)) return null;
-  const body = readBody(lines, first, folded);
+  if (options.length + unlisted < 2 || !(options.some((option) => option.selected) || submit?.selected)) return null;
+  const body = readBody(lines, first, folded > 0);
   const review = submits ? readAskReview(body) : tabs && readReview(body);
   const place = ask ? undefined : placeInLine(body);
   const remarks = ask || (tabs && tabs.length > 1) ? [] : readRemarks(lines, first, cols);
@@ -330,34 +198,36 @@ function readDialog(lines: string[], cols: number, folded: boolean): AgentDialog
 
 /** The dialog at the bottom of `lines` (the screen's rows, top first), or null
  *  when the screen ends in anything else. `cols` is the screen's width; `wrong`
- *  says whether a row is drawn red. */
-export function parseAgentDialog(drawn: string[], cols: number, wrong?: (line: string) => boolean): AgentDialog | null {
+ *  says whether a row is drawn red, and `ink` what its characters are drawn in. */
+export function parseAgentDialog(
+  drawn: string[],
+  cols: number,
+  wrong?: (line: string) => boolean,
+  ink?: Ink,
+): AgentDialog | null {
   const lines = askedOverDraft(drawn) ?? drawn;
   const last = lines.findLastIndex((line) => !isBlank(line));
-  const { rows, folded } = cutFold(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines);
-  const dialog = parseRows(rows, cols, folded > 0, wrong);
-  return dialog && folded ? { ...dialog, folded } : dialog;
+  const { rows, folded, unlisted } = cutFold(last >= 0 && NAMED_RULE.test(lines[last]) ? lines.slice(0, last) : lines);
+  const mcpForm = readMcpForm(rows, wrong, cols, ink, lines !== drawn);
+  if (mcpForm) return { question: mcpForm.message, details: [], options: [], mcpForm, ...(folded > 0 && { folded }) };
+  const list = cutUnlisted(rows);
+  const lacks = { folded, unlisted: unlisted + list.unlisted };
+  const dialog = parseRows(list.rows, cols, lacks, ink);
+  return dialog && { ...dialog, ...(folded > 0 && { folded }), ...(lacks.unlisted > 0 && { unlisted: lacks.unlisted }) };
 }
 
-function parseRows(
-  lines: string[],
-  cols: number,
-  folded: boolean,
-  wrong?: (line: string) => boolean,
-): AgentDialog | null {
-  const mcpForm = readMcpForm(lines, wrong);
-  if (mcpForm) return { question: mcpForm.message, details: [], options: [], mcpForm };
+function parseRows(lines: string[], cols: number, lacks: Lacks, ink?: Ink): AgentDialog | null {
   const chat = cutChatRow(lines);
-  const ruled = chat && readNumbered(chat.rows, cols, folded);
+  const ruled = chat && readNumbered(chat.rows, cols, lacks, ink);
   if (ruled) return withChatRow(ruled, chat.selected);
-  return readNumbered(lines, cols, folded) ?? readUnnumbered(lines, cols);
+  return readNumbered(lines, cols, lacks, ink) ?? readUnnumbered(lines, cols);
 }
 
-function readNumbered(lines: string[], cols: number, folded: boolean): AgentDialog | null {
+function readNumbered(lines: string[], cols: number, lacks: Lacks, ink?: Ink): AgentDialog | null {
   const cut = withoutPreview(lines);
-  const dialog = cut && readDialog(cut.rows, cols, folded);
+  const dialog = cut && readDialog(cut.rows, cols, lacks, ink);
   if (dialog) return { ...dialog, previews: true, preview: cut.preview, ...(cut.note !== undefined && { note: cut.note }) };
-  return readDialog(lines, cols, folded);
+  return readDialog(lines, cols, lacks, ink);
 }
 
 /** Whether picking `option` ticks or clears its box instead of answering. */

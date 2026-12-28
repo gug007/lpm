@@ -48,6 +48,8 @@ export function MessageCodeLines({ code, lang }: { code: string; lang: string })
     return texts.map((text) => ({ text, paths: findPaths(blankLinks(text), lang) }));
   }, [findPaths, lines, code, lang]);
 
+  const shown: (Token[] | string)[] | undefined = lines ?? found?.map(({ text }) => text);
+
   const count = useMemo(() => {
     let n = 1;
     for (let i = code.indexOf("\n"); i !== -1; i = code.indexOf("\n", i + 1)) n++;
@@ -64,24 +66,14 @@ export function MessageCodeLines({ code, lang }: { code: string; lang: string })
           className={`select-text px-3 py-2 text-[12.5px] leading-5 ${wrap} ${folded ? "max-h-[19rem] overflow-y-hidden" : ""}`}
         >
           <code className="font-mono">
-            {lines
-              ? lines.map((tokens, i) => (
-                  <div key={i}>
-                    {tokens.length === 0 ? (
-                      <span>&nbsp;</span>
-                    ) : (
-                      <MessageCodeLine tokens={tokens} paths={found?.[i]?.paths} />
-                    )}
-                  </div>
+            {shown
+              ? shown.map((tokens, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && "\n"}
+                    <MessageCodeLine tokens={tokens} paths={found?.[i]?.paths} />
+                  </Fragment>
                 ))
-              : found
-                ? found.map(({ text, paths }, i) => (
-                    <Fragment key={i}>
-                      {i > 0 && "\n"}
-                      <MessageCodeLine tokens={text} paths={paths} />
-                    </Fragment>
-                  ))
-                : renderWithLinks(code)}
+              : renderWithLinks(code)}
           </code>
         </pre>
         {folded && (

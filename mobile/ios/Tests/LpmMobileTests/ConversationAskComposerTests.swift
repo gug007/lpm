@@ -167,7 +167,7 @@ final class ConversationAskComposerTests: XCTestCase {
         store.answer(target, text: "Again", approve: false) { sent = true } failed: { told.append($0) }
         XCTAssertTrue(told.isEmpty, "a second send waits on the first")
         await waitUntil { !told.isEmpty }
-        XCTAssertEqual(told, [AskAnswerStore.changed])
+        XCTAssertEqual(told, ["This prompt was already answered."], "the Mac's own reason")
         XCTAssertFalse(sent)
         XCTAssertNil(store.answers.targets[demo])
     }

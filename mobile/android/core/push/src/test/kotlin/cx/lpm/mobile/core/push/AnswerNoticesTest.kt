@@ -228,6 +228,23 @@ class AnswerNoticesTest {
     }
 
     @Test
+    fun aButtonKeepsAnsweringTheQuestionItWasDrawnFor() {
+        val first = permission.copy(
+            dialog = PushDialog("d1", "Proceed?", listOf("npm run build"), "Yes", "1")
+        )
+        val second = first.copy(dialog = first.dialog?.copy(id = "d2"))
+        val again = first.copy(ts = first.ts!! + 5_000)
+        val shown = app.answerActions(first, "c1")
+        app.answerActions(second, "c1")
+        app.answerActions(again, "c1")
+        for (button in shown) {
+            val pressed = AnswerRequest.from(shadowOf(button.actionIntent).savedIntent)!!.answer!!
+            assertEquals("d1", pressed.dialog)
+            assertEquals(first.ts, pressed.ts)
+        }
+    }
+
+    @Test
     fun anAutomationsQuestionTakesAPressOrWords() {
         val asking = alert(emptyList()).copy(
             target = "automation",

@@ -122,7 +122,8 @@ internal fun ConversationNoticeView(
             }
             if (recap != null) {
                 ConversationStopRecapCard(recap, said, next, carryOn, actions.onRewind, modifier) {
-                    TurnUndo.of(recap.prompt)?.let {
+                    val edited = { recap.changes?.files.orEmpty().map { it.path } }
+                    TurnUndo.of(recap.prompt, edited)?.let {
                         ConversationUndoTurnButton(it, actions, held = false)
                     }
                 }

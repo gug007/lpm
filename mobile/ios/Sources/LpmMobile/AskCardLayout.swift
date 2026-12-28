@@ -77,6 +77,7 @@ struct AskCardSubject<Content: View>: View {
     var folded = 0
     @ViewBuilder let content: () -> Content
     @ScaledMetric(relativeTo: .footnote) private var line: CGFloat = 16
+    @ScaledMetric(relativeTo: .caption) private var bar: CGFloat = AskLinesLeft.bar
     @State private var left = 0
 
     var body: some View {
@@ -86,16 +87,17 @@ struct AskCardSubject<Content: View>: View {
             ScrollViewReader { scroller in
                 ScrollView {
                     stack
-                        .onGeometryChange(for: Int.self) { [line] geo in
+                        .onGeometryChange(for: Int.self) { [line, bar] geo in
                             AskLinesLeft.count(bottom: geo.frame(in: .scrollView).maxY,
-                                               viewport: geo.bounds(of: .scrollView)?.height ?? 0, line: line)
+                                               viewport: geo.bounds(of: .scrollView)?.height ?? 0, line: line,
+                                               bar: bar)
                         } action: { left = $0 }
                         .id(0)
                 }
                 .scrollBounceBehavior(.basedOnSize)
                 .overlay(alignment: .bottom) {
                     if left > 0 {
-                        AskMoreLines(count: left + folded) {
+                        AskMoreLines(count: left + folded, bar: bar) {
                             withAnimation { scroller.scrollTo(0, anchor: .bottom) }
                         }
                     }

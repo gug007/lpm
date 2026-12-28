@@ -12,7 +12,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
@@ -36,7 +35,6 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.TurnToast
 import cx.lpm.mobile.feature.terminal.R
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
-import kotlinx.coroutines.delay
 
 /**
  * Undoing a turn over a tab (iOS `UndoTurnHost`): the question first, the toast after
@@ -58,11 +56,6 @@ internal fun BoxScope.UndoTurnHost(
     }
     state.toast?.takeIf { it.terminal == target.terminal }?.let { toast ->
         key(toast.id) {
-            LaunchedEffect(Unit) {
-                if (toast.busy) return@LaunchedEffect
-                delay(toast.visibleForMs)
-                viewModel.dismiss(toast.id)
-            }
             val tell = toast.tell?.let { tellText(it, toast.file) }
             UndoTurnToast(
                 toast = toast,
@@ -103,8 +96,10 @@ private fun UndoTurnToast(
 ) {
     val undo = toast.undo
     val buttons = undo != null || onTell != null
-    // Why one file couldn't be undone goes under the line that names it.
-    val detail = toast.error.takeIf { toast.file != null }
+    // Why the files couldn't go back goes under the line that names them.
+    val detail = toast.error.takeIf {
+        toast.file != null || toast.says == TurnToast.Says.FilesStayed
+    }
     val shape = if (detail == null) CircleShape else RoundedCornerShape(18.dp)
     Row(
         modifier

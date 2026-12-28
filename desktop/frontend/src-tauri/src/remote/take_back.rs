@@ -2,7 +2,7 @@
 //! chat. ↑ brings the whole queue back into Claude's input box, which the chat
 //! hides, so the others are typed in again, in their order. The desktop's twin is
 //! src/conversation/takeBackQueued.ts.
-use super::agent_screen::{gone, is_claude, on_screen, until};
+use super::agent_screen::{gone, is_claude, on_screen, until, unwrapped};
 use super::RemoteHub;
 use crate::agent_rewind as screen;
 use crate::rt::AppHandle;
@@ -152,18 +152,17 @@ fn take_back(claude: &dyn Terminal, queued: &[String], at: usize) -> Result<&'st
 /// Whether `held`, what Claude's box shows, is `queued` one under another: a
 /// picture is a label there, and so is a long paste.
 fn holds_queued(held: &str, queued: &[String]) -> bool {
-    let packed = |text: &str| text.split_whitespace().collect::<String>();
     let shown = screen::LABEL.replace_all(held, |label: &regex::Captures| match &label[1] {
         "Image" => "",
         _ => "\0",
     });
     let shown: Vec<String> = shown
         .split('\0')
-        .map(|words| regex::escape(&packed(words)))
+        .map(|words| regex::escape(&unwrapped(words)))
         .collect();
     let sent: String = queued
         .iter()
-        .map(|text| packed(&screen::LABEL.replace_all(text, "")))
+        .map(|text| unwrapped(&screen::LABEL.replace_all(text, "")))
         .collect();
     Regex::new(&format!("(?s)^{}$", shown.join(".+"))).is_ok_and(|shown| shown.is_match(&sent))
 }

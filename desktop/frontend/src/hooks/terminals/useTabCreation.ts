@@ -64,6 +64,7 @@ import { noteOpenedByOtherMac } from "../../peer/openedByOtherMac";
 import { isPeerName } from "../../peer/markers";
 import { notePlacedTab } from "../../peer/placedTabs";
 import { forkPlace } from "./forkPlace";
+import { bringBackHeldChat } from "./heldChat";
 import { nextId, appendTerminal, insertTerminal, configLaunchCmds, foldAgentPrompt, reuseLaunch } from "./util";
 import { type ForkedTab, type StartedTab, type TerminalStartOpts } from "./types";
 import { pinLaunchMode } from "../../agentLaunchMode";
@@ -336,12 +337,16 @@ export function useTabCreation({
   const resumeFromHistory = useCallback(
     async (entry: PersistedHistoryEntry, background = false) => {
       if (IS_MIRROR_WINDOW) return forward("resumeFromHistory", entry, background);
+      const { resumeCmd } = entry;
+      if (bringBackHeldChat({ projectName, resumeCmd, background, treeRef, focusedRef, applyTree })) return;
       let id: string;
       const sessionId = accountSessionId(entry.resumeCmd);
       try {
+        const named = entry.sessionTitleSource === "manual" || undefined;
+        const look = { label: entry.label, actionName: entry.actionName, named };
         id = entry.actionName
-          ? await StartTerminalForRestore(projectName, entry.actionName, sessionId)
-          : await StartTerminal(projectName, sessionId);
+          ? await StartTerminalForRestore(projectName, entry.actionName, sessionId, undefined, look)
+          : await StartTerminal(projectName, sessionId, undefined, look);
       } catch (err) {
         terminalStartFailed(err, "Couldn't resume the session");
         return;
@@ -358,7 +363,8 @@ export function useTabCreation({
       const term = makeTerminal(id, entry.label, {
         sessionTitle,
         sessionTitleId: entry.sessionTitleId,
-        sessionTitleSource: entry.sessionTitleSource,
+        // Its computer names it again, by what the conversation is called now.
+        sessionTitleSource: entry.sessionTitleSource === "host" ? undefined : entry.sessionTitleSource,
         startCmd: entry.startCmd,
         resumeCmd: entry.resumeCmd,
         actionName: entry.actionName,
@@ -366,7 +372,7 @@ export function useTabCreation({
       addTerminal(term, undefined, background);
       scheduleCmdInject(id, entry.resumeCmd);
     },
-    [projectName, addTerminal, scheduleCmdInject, forward],
+    [projectName, addTerminal, applyTree, scheduleCmdInject, forward],
   );
 
   // Fork a live agent session into a sibling tab: the new terminal continues
@@ -389,6 +395,10 @@ export function useTabCreation({
       if (!current) return null;
       const tab = findPane(current, paneId)?.tabs.find((t) => t.id === termId);
       if (!tab?.resumeCmd || !isTerminalTab(tab) || !canForkSession(tab.resumeCmd)) return null;
+      const named = () => {
+        const next = nextFork(tab, collectTerminals(treeRef.current ?? current));
+        return { ...next, label: forkLabel(tab.label, next.n) };
+      };
       let id: string;
       let written: string | undefined;
       // The fork starts on the account this project's new sessions use, so
@@ -402,9 +412,10 @@ export function useTabCreation({
           if (cut === true) written = forkId;
           else if (at) toast.info(FORKED_WHOLE);
         }
+        const look = { label: named().label, emoji: tab.emoji, color: tab.color, actionName: tab.actionName };
         id = tab.actionName
-          ? await StartTerminalForRestore(projectName, tab.actionName, codexSource)
-          : await StartTerminal(projectName, codexSource);
+          ? await StartTerminalForRestore(projectName, tab.actionName, codexSource, undefined, look)
+          : await StartTerminal(projectName, codexSource, undefined, look);
       } catch (err) {
         toast.error(`Couldn't fork the session: ${String(err)}`);
         return null;
@@ -413,8 +424,7 @@ export function useTabCreation({
       const from = resumableSessionOf(tab)?.sessionId;
       const historyKey = crypto.randomUUID();
       if (draft) startComposerDraft(historyKey, draft);
-      const { n, root } = nextFork(tab, collectTerminals(treeRef.current ?? current));
-      const label = forkLabel(tab.label, n);
+      const { n, root, label } = named();
       addTerminal(
         makeTerminal(id, label, {
           historyKey,

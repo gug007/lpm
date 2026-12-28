@@ -2,6 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { AgentConversationPin, AgentConversationUnpin } from "../../../bridge/commands";
 import type { AgentSessionRef } from "../../agentSession";
 import { placePins, type ChatPin, type PlacedPin } from "../../conversation/chatPins";
+import { NOT_THERE } from "../../conversation/loadBack";
 import type { ConversationRow } from "../../conversation/rows";
 import type { ConversationFeed } from "../../conversation/useConversationFeed";
 import { toast } from "../../notifications/toast";
@@ -81,8 +82,9 @@ export function useChatPins(
       if (at.row !== undefined) return arrive(at);
       wanted.current = id;
       setFinding(id);
-      void feed.loadBack(id).then((there) => {
-        if (!there) wanted.current = null;
+      void feed.loadBack(id).then((loaded) => {
+        if (loaded !== "there") wanted.current = null;
+        if (loaded === "gone") toast.error(NOT_THERE);
         setFinding(null);
       });
     },

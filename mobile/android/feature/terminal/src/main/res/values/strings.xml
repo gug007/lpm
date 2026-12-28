@@ -167,9 +167,14 @@
         <item quantity="other">%d files changed since then. Claude restores them from its checkpoints, and forgets everything after the prompt.</item>
     </plurals>
     <plurals name="conversation_rewind_lpm_files">
-        <item quantity="one">%d file changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it.</item>
-        <item quantity="other">%d files changed since then. lpm puts every file back as it was before the prompt, what commands changed included, and Claude forgets everything after it.</item>
+        <item quantity="one">%d file changed since then. lpm puts it back as it was before the prompt, what commands changed included, and Claude forgets everything after it.</item>
+        <item quantity="other">%d files changed since then. lpm puts them back as they were before the prompt, what commands changed included, and Claude forgets everything after it.</item>
     </plurals>
+    <plurals name="conversation_rewind_every_file">
+        <item quantity="one">%d file changed since then. lpm puts every file back as it was before the prompt, changes made outside this chat included, and Claude forgets everything after it.</item>
+        <item quantity="other">%d files changed since then. lpm puts every file back as it was before the prompt, changes made outside this chat included, and Claude forgets everything after it.</item>
+    </plurals>
+    <string name="conversation_rewind_already_back">Claude forgets everything after the prompt. The files are already back to how they were before it.</string>
     <string name="conversation_rewind_unchanged">Claude forgets everything after the prompt. No files changed since then.</string>
     <string name="conversation_rewind_ran">Claude forgets everything after the prompt. Files stay as they are, including anything its commands changed since then.</string>
     <string name="conversation_rewind_commands_stay">%1$s Anything its commands changed stays as it is.</string>
@@ -228,6 +233,7 @@
     <string name="conversation_video_lesson_label">Watch the lesson, %1$s</string>
     <string name="conversation_video_making">Making a video of this answer</string>
     <string name="conversation_video_failed">The video didn’t finish</string>
+    <string name="conversation_video_unfinished">The new video didn’t finish · %1$s</string>
     <string name="conversation_video_stop">Stop</string>
     <string name="conversation_video_stopping">Stopping…</string>
     <string name="conversation_video_ready">Video ready</string>
@@ -299,6 +305,7 @@
     <string name="conversation_agent_line_starting">Starting</string>
     <string name="conversation_agent_line_back">Back</string>
     <string name="conversation_agent_line_back_steps">Back · %1$s</string>
+    <string name="conversation_agent_line_stopped_steps">Stopped · %1$s</string>
     <string name="conversation_agent_line_failed">Failed</string>
     <string name="conversation_agent_line_failed_note">Failed · %1$s</string>
     <string name="conversation_agent_status_working">Working</string>
@@ -363,6 +370,10 @@
     <plurals name="conversation_agents_failed">
         <item quantity="one">%1$d failed</item>
         <item quantity="other">%1$d failed</item>
+    </plurals>
+    <plurals name="conversation_agents_stopped">
+        <item quantity="one">%1$d stopped</item>
+        <item quantity="other">%1$d stopped</item>
     </plurals>
     <plurals name="conversation_agent_steps">
         <item quantity="one">%1$s step</item>
@@ -703,6 +714,7 @@
     <string name="undo_file_confirm">Undo file</string>
     <string name="undo_file_text">%1$s goes back to how it was %2$s. The turn\'s other files stay as they are. lpm keeps a copy, so you can bring it back.</string>
     <string name="undo_file_created">%1$s wasn\'t there %2$s, so it\'s deleted. lpm keeps a copy, so you can bring it back.</string>
+    <string name="undo_file_renamed">%1$s goes back to being %2$s, as it was %3$s. The turn\'s other files stay as they are. lpm keeps a copy, so you can bring it back.</string>
     <string name="undo_file_undoing">Undoing %1$s…</string>
     <string name="undo_file_undone">%1$s undone</string>
     <string name="undo_file_failed">Couldn\'t undo %1$s</string>
@@ -721,6 +733,9 @@
     </plurals>
     <string name="undo_turn_others_stay">Another agent has worked in this folder since. Its changes stay.</string>
     <string name="undo_turn_others_go">Another agent has worked in this folder since. Its changes go too.</string>
+    <string name="undo_turn_uncovered">lpm has no copy of %1$s, so it stays as it is.</string>
+    <string name="undo_turn_uncovered_two">lpm has no copy of %1$s and %2$s, so they stay as they are.</string>
+    <string name="undo_turn_uncovered_more">lpm has no copy of %1$s, %2$s and %3$s more, so they stay as they are.</string>
     <string name="undo_turn_head_moved">Commits made since stay on the branch.</string>
     <string name="undo_turn_undoing">Undoing the turn…</string>
     <string name="undo_turn_rewinding">Rewinding files…</string>
@@ -729,6 +744,7 @@
     <string name="undo_turn_bringing_back">Bringing the files back…</string>
     <string name="undo_turn_files_back">Files are back</string>
     <string name="undo_turn_rewound">Rewound. The prompt is back in the composer.</string>
+    <string name="undo_turn_files_stayed">Claude went back, but lpm couldn\'t put the files back.</string>
     <string name="undo_turn_undo">Undo</string>
     <string name="undo_turn_tell">Tell the agent</string>
     <string name="undo_turn_tell_text">I undid the changes from the turn starting “%1$s”.</string>

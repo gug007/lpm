@@ -14,7 +14,7 @@ struct ConversationStepMenu: View {
     var body: some View {
         Button { UIPasteboard.general.string = spoken } label: { Label("Copy", systemImage: "doc.on.doc") }
         if tool.what == "run", !tool.subject.isEmpty {
-            Button { UIPasteboard.general.string = tool.subject } label: {
+            Button { Task { await model.copyCommand(source, item) } } label: {
                 Label("Copy Command", systemImage: "terminal")
             }
         }

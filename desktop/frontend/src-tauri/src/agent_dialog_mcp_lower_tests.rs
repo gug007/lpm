@@ -28,7 +28,7 @@ fn profile(fields: &[&str], hint: &str) -> Vec<String> {
 }
 
 fn form(lines: &[String]) -> McpForm {
-    read(lines, &|_| false).expect("an MCP form")
+    read(lines, &|_| false, 80, &|_, _| None, false).expect("an MCP form")
 }
 
 #[test]

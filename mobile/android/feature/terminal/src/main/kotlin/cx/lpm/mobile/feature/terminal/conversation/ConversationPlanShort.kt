@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ConversationShortPlan
 import cx.lpm.mobile.core.model.ConversationTodo
@@ -38,6 +39,7 @@ internal fun ConversationPlanShort(
     turn: String?
 ) {
     var whole by rememberSaveable(turn) { mutableStateOf(false) }
+    val toggle = rememberReaderToggle(foot = true)
     if (!whole && plan.done > 0) Done(plan.done)
     (if (whole) todos else plan.next).forEach { ConversationTodoLine(it) }
     LinkButton(
@@ -56,8 +58,8 @@ internal fun ConversationPlanShort(
                 todos.size
             )
         },
-        onClick = { whole = !whole },
-        modifier = Modifier.padding(start = 22.dp),
+        onClick = { toggle.flip(whole) { whole = it } },
+        modifier = toggle.place.padding(start = 22.dp),
         textStyle = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold)
     )
 }

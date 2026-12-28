@@ -1,5 +1,6 @@
 import { aspectOf } from "../../../conversation/replyMedia";
 import type { ReplyMedia } from "../../../conversation/types";
+import type { SrcOf } from "../../fileMedia";
 import { MediaThumb } from "./MediaThumb";
 
 const HEIGHT = 160;
@@ -12,7 +13,7 @@ export function MediaShots({
   onOpen,
 }: {
   media: ReplyMedia[];
-  src: (path: string) => string | null;
+  src: SrcOf;
   onOpen: (index: number) => void;
 }) {
   return (
@@ -21,7 +22,7 @@ export function MediaShots({
         <MediaThumb
           key={m.path}
           media={m}
-          src={src(m.path)}
+          src={src(m.path, m.version)}
           onOpen={() => onOpen(i)}
           style={{ width: Math.round(Math.min(Math.max(HEIGHT * aspectOf(m, 3 / 4), 90), 300)), height: HEIGHT }}
           className="max-w-full rounded-[10px] shadow-[0_0_0_1px_var(--border)]"

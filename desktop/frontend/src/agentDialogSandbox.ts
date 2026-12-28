@@ -56,3 +56,7 @@ export function readSandboxAsk(lines: string[], cols: number): AgentDialog | nul
   }
   return null;
 }
+
+/** Whether `dialog` is one of these: each of its answers is a chord. */
+export const isSandboxAsk = (dialog: AgentDialog): boolean =>
+  dialog.options.length > 0 && dialog.options.every((option) => option.press !== undefined && /^[\x01-\x1a]\S$/.test(option.press));

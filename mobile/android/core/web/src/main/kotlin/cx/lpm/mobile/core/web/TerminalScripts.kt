@@ -12,6 +12,7 @@ internal object TerminalScripts {
     val handlers =
         listOf(
             "input",
+            "enter",
             "resize",
             "ready",
             "submitted",

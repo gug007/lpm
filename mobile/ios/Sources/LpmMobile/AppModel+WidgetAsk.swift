@@ -16,8 +16,9 @@ extension AgentWidgetAsk {
               !read.key.isEmpty, !dialog.options.contains(where: { $0.checked != nil }) else { return nil }
         let plain = dialog.options.filter { !$0.typed }
         guard !plain.isEmpty, plain.count <= Self.maxOptions else { return nil }
-        self.init(id: dialog.id, ts: read.ts, question: dialog.question,
-                  details: dialog.details.filter { !$0.isEmpty }.joined(separator: "\n"),
+        let details = dialog.details.filter { !$0.isEmpty }
+            + [AgentAskDetails.leftOut(dialog.more.count + dialog.folded)].compactMap { $0 }
+        self.init(id: dialog.id, ts: read.ts, question: dialog.question, details: details.joined(separator: "\n"),
                   options: plain.map { Option(action: .pick, key: $0.key, label: $0.label) },
                   written: dialog.options.contains { $0.input || $0.amends })
     }

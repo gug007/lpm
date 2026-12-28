@@ -98,6 +98,8 @@ data class AgentDialog(
     val notice: Boolean = false,
     /** How many rows of its start the terminal has no room to draw; 0 for none. */
     val folded: Int = 0,
+    /** How many of its answers the terminal has no room to draw; 0 for none. */
+    val unlisted: Int = 0,
     /**
      * Asked beside the agent's message box, which still takes messages: Claude's sandbox,
      * whether to let a command reach a site or a folder.
@@ -127,7 +129,8 @@ data class AgentDialog(
             val options = o.objects("options").orEmpty().mapNotNull(AgentDialogOption::parse)
             val submit = o.obj("submit")?.let(AgentDialogOption::parse)
             val mcpForm = McpForm.parse(o.obj("mcpForm"))
-            if (options.size < 2 && mcpForm == null && submit == null) return null
+            val unlisted = o.int("unlisted") ?: 0
+            if (options.size + unlisted < 2 && mcpForm == null && submit == null) return null
             return AgentDialog(
                 id = id,
                 question = o.string("question").orEmpty(),
@@ -142,6 +145,7 @@ data class AgentDialog(
                 mcpForm = mcpForm,
                 notice = o.bool("notice") ?: false,
                 folded = o.int("folded") ?: 0,
+                unlisted = unlisted,
                 aside = o.bool("aside") ?: false,
                 place = o.string("place")?.takeIf { it.isNotEmpty() }
             )
@@ -162,6 +166,9 @@ data class AgentDialogRead(
     val dialog: AgentDialog?,
     val screen: List<String> = emptyList()
 ) {
+    /** Whether [other] was read in the same wait: asked again, a question has a report of its own. */
+    fun sameWait(other: AgentDialogRead): Boolean = key == other.key && ts == other.ts
+
     companion object {
         fun parse(o: JsonObject): AgentDialogRead = AgentDialogRead(
             project = o.string("project").orEmpty(),

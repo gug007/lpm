@@ -50,9 +50,14 @@ data class McpFormField(
     val error: String? = null,
     /** Choices scrolled out of sight above and below the ones shown. */
     val choicesAbove: Int = 0,
-    val choicesBelow: Int = 0
+    val choicesBelow: Int = 0,
+    /** The Mac's screen has room for the start of [value] only, and "…" after it. */
+    val cut: Boolean = false
 ) {
     enum class Kind { Text, List, Toggle }
+
+    /** What its text field starts out with: one cut short is only ever written again. */
+    val written: String get() = if (cut) "" else value
 
     companion object {
         fun parse(o: JsonObject): McpFormField = McpFormField(
@@ -73,7 +78,8 @@ data class McpFormField(
             description = o.string("description"),
             error = o.string("error"),
             choicesAbove = o.int("choicesAbove") ?: 0,
-            choicesBelow = o.int("choicesBelow") ?: 0
+            choicesBelow = o.int("choicesBelow") ?: 0,
+            cut = o.bool("cut") ?: false
         )
     }
 }

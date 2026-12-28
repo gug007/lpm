@@ -44,6 +44,6 @@ struct ConversationUndoTurnButton: View {
         if held { return model.holdUndoTurn(terminal: source.terminal) }
         Haptics.tap()
         model.startUndoTurn(UndoTarget(project: source.project, terminal: source.terminal,
-                                       checkpoint: undo.checkpoint, prompt: undo.prompt))
+                                       checkpoint: undo.checkpoint, prompt: undo.prompt, paths: undo.paths))
     }
 }

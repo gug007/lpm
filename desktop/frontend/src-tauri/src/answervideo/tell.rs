@@ -1,7 +1,6 @@
 //! Says a video is ready, or didn't finish: a toast in lpm, a banner while it's
 //! in the background, and the phones that hear when an agent is done. A
 //! connected computer's is told here too.
-use super::progress::STEPS;
 use super::store::{self, Kept, Stage};
 use crate::notifychannels::NotificationEvent;
 use crate::projectnotify::About;
@@ -81,12 +80,7 @@ fn title(ready: bool) -> &'static str {
 
 fn said(video: &Kept, length: Option<f64>) -> String {
     if video.stage != Stage::Ready {
-        return video.error.clone().unwrap_or_else(|| {
-            format!(
-                "It stopped while {}",
-                STEPS[video.step.min(STEPS.len() - 1)]
-            )
-        });
+        return video.why();
     }
     let length = length.map(|secs| {
         let secs = secs.round() as u64;

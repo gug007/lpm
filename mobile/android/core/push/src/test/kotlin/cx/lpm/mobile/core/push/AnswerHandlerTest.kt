@@ -11,6 +11,7 @@ import cx.lpm.mobile.core.data.push.AgentAnswers
 import cx.lpm.mobile.core.data.push.JobAnswers
 import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushAsk
+import cx.lpm.mobile.core.data.push.PushDialog
 import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.data.widget.AgentWidgetStore
 import cx.lpm.mobile.core.model.string
@@ -107,6 +108,29 @@ class AnswerHandlerTest {
 
         assertTrue(manager.activeNotifications.isEmpty())
         assertTrue(run.finished)
+    }
+
+    @Test
+    fun wordsTooLongToSendStayInTheAlertWhichCanStillBeAnswered() = runTest {
+        val run = handler()
+        val words = "word ".repeat(250).trim()
+        val asked = alert.copy(
+            actions = alert.actions + AgentAnswerAction.Input,
+            dialog = PushDialog("d1", "Proceed?", emptyList(), "Yes", "1", "2", "Tell Claude")
+        )
+        run.handler.handle(AnswerRequest(asked, "c1", AgentAnswerAction.Input, words, "2")) {
+            run.finished = true
+        }
+        testScheduler.runCurrent()
+
+        assertTrue(run.finished)
+        assertTrue(run.t.transport.sockets.isEmpty())
+        val n = manager.activeNotifications.single().notification
+        val text = n.extras.getCharSequence(Notification.EXTRA_TEXT).toString()
+        val said = "Not sent: That answer is too long. Keep it under 1,000 characters.\n\n"
+        assertTrue(text, text.startsWith(said + words.take(900)))
+        assertTrue("cut words don't look whole", text.endsWith("…"))
+        assertTrue(n.actions.map { it.title }.containsAll(listOf("Allow", "Deny")))
     }
 
     @Test

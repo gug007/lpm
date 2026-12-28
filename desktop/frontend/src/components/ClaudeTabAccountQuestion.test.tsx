@@ -60,7 +60,7 @@ beforeEach(() => {
     byProject: { storefront: { t1: "Fix checkout rounding", t2: "Plan five features", t3: "Write release notes" } },
   });
   useProjectClaudeTabs.setState({
-    byProject: { storefront: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"] } },
+    byProject: { storefront: { ids: ["t1", "t2", "t3"], selected: "t1", working: ["t1"], waiting: [] } },
   });
   useTabAccountQuestion.setState({
     question: {
@@ -98,6 +98,22 @@ describe("ClaudeTabAccountQuestion", () => {
     act(() => box("Plan five features").click());
     act(() => button("Move 2 tabs").click());
     expect(mocks.answer).toHaveBeenCalledWith(["t1", "t2"]);
+  });
+
+  // Its question was called idle, and Claude stayed stopped on the new account.
+  it("says what happens to a tab that waits for an answer", () => {
+    act(() =>
+      useProjectClaudeTabs.setState({
+        byProject: { storefront: { ids: ["t1", "t2", "t3"], selected: "t1", working: [], waiting: ["t2"] } },
+      }),
+    );
+    expect(rows()[1].textContent).toBe("Plan five featuresWork · waiting for your answer");
+    expect(document.body.textContent).not.toContain("has its question closed");
+    act(() => box("Plan five features").click());
+    expect(document.body.textContent).toContain(
+      "A tab waiting for your answer has its question closed, then picks up on Personal, where Claude can ask again.",
+    );
+    expect(document.body.textContent).not.toContain("has its turn interrupted");
   });
 
   it("holds back Move with nothing ticked, but not New sessions only", () => {

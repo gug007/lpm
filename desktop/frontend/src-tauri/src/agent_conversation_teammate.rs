@@ -177,7 +177,7 @@ fn attribute(attributes: &str, name: &str) -> Option<String> {
     }
 }
 
-fn unescaped(value: &str) -> String {
+pub(crate) fn unescaped(value: &str) -> String {
     value
         .replace("&quot;", "\"")
         .replace("&apos;", "'")

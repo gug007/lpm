@@ -1,12 +1,14 @@
 import { GitFork } from "lucide-react";
 import type { ForkMark } from "../../conversation/forkMarks";
 import { forkWhen } from "../../conversation/rowLabels";
+import { useToday } from "../../hooks/useToday";
 import { useConversationScope } from "./conversationScope";
 
 // Where this chat and a fork of it part, with the way to the other one while
 // its tab is open.
 export function ConversationForkMark({ mark }: { mark: ForkMark }) {
   const { openTab } = useConversationScope();
+  const today = useToday();
   const tab = mark.tab;
   const open = tab && openTab ? () => openTab(tab) : undefined;
   const lead = mark.kind === "from" ? "Forked from" : "Forked here into";
@@ -19,7 +21,7 @@ export function ConversationForkMark({ mark }: { mark: ForkMark }) {
       <span className="h-px flex-1 bg-[var(--border)]" />
       <GitFork size={12} className="shrink-0" aria-hidden />
       <span className="min-w-0 truncate">
-        {lead} <span className="font-semibold text-[var(--text-secondary)]">{mark.label}</span> · {forkWhen(mark.at)}
+        {lead} <span className="font-semibold text-[var(--text-secondary)]">{mark.label}</span> · {forkWhen(mark.at, today)}
       </span>
       {open && (
         <button

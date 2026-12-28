@@ -46,6 +46,11 @@ final class UndoTurnTests: XCTestCase {
             "Another agent has worked in this folder since. Its changes stay.",
             "Commits made since stay on the branch.",
         ])
+        let missing = { UndoTurnText.text(UndoPlan(files: 1, covered: false, uncovered: $0), prompt: nil)[1] }
+        XCTAssertEqual(missing([".env"]), "lpm has no copy of .env, so it stays as it is.")
+        XCTAssertEqual(missing([".env", "a.log"]), "lpm has no copy of .env and a.log, so they stay as they are.")
+        XCTAssertEqual(missing([".env", "a.log", "b", "c"]),
+                       "lpm has no copy of .env, a.log and 2 more, so they stay as they are.")
         let whole = UndoPlan(files: 2, applies: false, later: 1, others: true)
         XCTAssertEqual(UndoTurnText.title(whole), "Rewind files to before this turn?")
         XCTAssertEqual(UndoTurnText.confirm(whole), "Rewind files")
@@ -85,6 +90,13 @@ final class UndoTurnTests: XCTestCase {
         XCTAssertEqual(UndoTurnText.text(made, prompt: nil, file: file), [
             "a.ts wasn't there before this turn, so it's deleted. lpm keeps a copy, so you can bring it back.",
         ])
+        let renamed = { UndoPlan(files: 1, list: [UndoFile(path: "src/a.ts", from: $0)]) }
+        XCTAssertEqual(UndoTurnText.text(renamed("src/old.ts"), prompt: "Rename it", file: file), [
+            "a.ts goes back to being old.ts, as it was before “Rename it”. The turn's other files stay as they are. "
+                + "lpm keeps a copy, so you can bring it back.",
+        ])
+        XCTAssertTrue(UndoTurnText.text(renamed("lib/a.ts"), prompt: nil, file: file)[0]
+            .hasPrefix("a.ts goes back to being lib/a.ts, as"))
         XCTAssertEqual(UndoTurnText.busy(plan, file: file), "Undoing a.ts…")
         XCTAssertEqual(UndoTurnText.done(plan, file: file), "a.ts undone")
         XCTAssertEqual(UndoTurnText.failed(file), "Couldn't undo a.ts")
@@ -123,14 +135,18 @@ final class UndoTurnTests: XCTestCase {
         }
         let plan = try frame(Wire.undoTurnPlan(checkpoint: "cp-1", paths: ["a.ts"], reqId: "r"))
         XCTAssertEqual(plan["paths"] as? [String], ["a.ts"])
+        XCTAssertNil(plan["since"])
         XCTAssertNil(try frame(Wire.undoTurnPlan(checkpoint: "cp-1", reqId: "r"))["paths"])
+        XCTAssertEqual(try frame(Wire.undoTurnPlan(checkpoint: "cp-1", since: true, reqId: "r"))["since"] as? Bool, true)
         let undo = try frame(Wire.undoTurn(terminalId: "t-1", checkpoint: "cp-1", whole: true, reqId: "r"))
         XCTAssertEqual(undo["whole"] as? Bool, true)
         XCTAssertEqual(try frame(Wire.undoTurnRedo(terminalId: "t-1", undo: "u-1", reqId: "r"))["undo"] as? String,
                        "u-1")
         let both = try frame(Wire.rewindAgent(project: "api", terminalId: "t-1", item: "e", prompt: "x", skip: 0,
-                                              code: true, checkpoint: "cp-1", paths: ["a.ts"], reqId: "r"))
+                                              code: true, checkpoint: "cp-1", paths: ["a.ts"], whole: true,
+                                              reqId: "r"))
         XCTAssertEqual(both["checkpoint"] as? String, "cp-1")
+        XCTAssertEqual(both["whole"] as? Bool, true)
         XCTAssertEqual(both["paths"] as? [String], ["a.ts"])
         let chat = try frame(Wire.rewindAgent(project: "api", terminalId: "t-1", item: "e", prompt: "x", skip: 0,
                                               code: false, checkpoint: "cp-1", paths: ["a.ts"], reqId: "r"))
@@ -145,6 +161,10 @@ final class UndoTurnTests: XCTestCase {
             #"{"t":"undoTurnPlan","ok":true,"reqId":"r","plan":{"files":2,"applies":false,"covered":true}}"#
         ) else { return XCTFail("not read as a plan") }
         XCTAssertEqual(read, UndoPlan(files: 2, applies: false, covered: true))
+        XCTAssertEqual(UndoPlan(["files": 3, "applies": true, "since": true, "uncovered": [".env"],
+                                 "list": [["path": "b.ts", "from": "a.ts"]]]),
+                       UndoPlan(files: 3, list: [UndoFile(path: "b.ts", from: "a.ts")], covered: false,
+                                uncovered: [".env"], since: true))
         guard case let .undoTurnPlan(_, one, _) = Wire.Inbound.parse(
             #"{"t":"undoFilePlan","ok":true,"reqId":"r","plan":{"files":1,"applies":true,"covered":true,"list":[{"path":"a.ts","added":2,"removed":1,"created":true}]}}"#
         ) else { return XCTFail("not read as a file's plan") }
@@ -164,10 +184,66 @@ final class UndoTurnTests: XCTestCase {
             return XCTFail("not read as a bring-back")
         }
         XCTAssertEqual(failed, "The files couldn't be brought back.")
-        guard case let .rewindAgent(_, _, rewound) = Wire.Inbound.parse(
+        guard case let .rewindAgent(_, rewound) = Wire.Inbound.parse(
             #"{"t":"rewindAgent","ok":true,"reqId":"r","undo":"u-2"}"#
         ) else { return XCTFail("not read as a rewind") }
-        XCTAssertEqual(rewound, "u-2")
+        XCTAssertEqual(rewound, RewindReply(error: nil, undo: "u-2", filesError: nil))
+        XCTAssertEqual(rewound.toast("t", resending: false)?.undo, "u-2")
+    }
+
+    func testFilesThatStayedAreToldApartFromARewindThatFailed() {
+        let why = "Claude went back, but lpm couldn't put the files back. Wait for the agent to finish."
+        for frame in [["ok": true, "filesError": why], ["ok": false, "error": why]] as [[String: Any]] {
+            let text = try? JSONSerialization.data(withJSONObject: frame.merging(["t": "rewindAgent", "reqId": "r"]) { $1 })
+            guard let text, case let .rewindAgent(_, reply) = Wire.Inbound.parse(String(decoding: text, as: UTF8.self))
+            else { return XCTFail("not read as a rewind") }
+            XCTAssertNil(reply.error)
+            let toast = reply.toast("t", resending: false)
+            XCTAssertEqual(toast?.text, "Claude went back, but lpm couldn't put the files back.")
+            XCTAssertEqual(toast?.detail, "Wait for the agent to finish.")
+            XCTAssertNil(toast?.undo)
+        }
+        let failed = RewindReply(error: "Claude didn't open its rewind list.", undo: nil, filesError: nil)
+        XCTAssertEqual(failed.error, "Claude didn't open its rewind list.")
+        XCTAssertNil(failed.toast("t", resending: false))
+    }
+
+    @MainActor
+    func testARewindSaysWhoseChangesGoBack() throws {
+        var plan = try XCTUnwrap(ConversationRewind.plan([prompt("p", checkpoint: "cp-p"), edit("a")], id: "p"))
+        XCTAssertEqual(plan.count, 1)
+        plan.files = .init(count: 3, whole: false, others: true)
+        XCTAssertEqual(ConversationRewindPrompt.message(plan),
+                       "3 files changed since then. lpm puts them back as they were before the prompt, what commands "
+                           + "changed included, and Claude forgets everything after it. Another agent has worked in "
+                           + "this folder since. Its changes stay.")
+        plan.files = .init(count: 5, whole: true, others: true)
+        XCTAssertEqual(ConversationRewindPrompt.message(plan),
+                       "5 files changed since then. lpm puts every file back as it was before the prompt, changes made "
+                           + "outside this chat included, and Claude forgets everything after it. Another agent has "
+                           + "worked in this folder since. Its changes go too.")
+        plan.files = .init(count: 0, whole: false, others: false)
+        XCTAssertEqual(plan.count, 0)
+        XCTAssertEqual(ConversationRewindPrompt.message(plan),
+                       "Claude forgets everything after the prompt. The files are already back to how they were before it.")
+    }
+
+    func testARewindKnowsThePicturesItsPromptHolds() {
+        let seen = item(["id": "p", "kind": "prompt", "text": "What's wrong here?", "images": 2])
+        XCTAssertEqual(ConversationRewind.plan([seen, edit("a")], id: "p")?.images, 2)
+    }
+
+    @MainActor
+    func testAToastGoesWithItsTabOffScreen() async throws {
+        let store = UndoTurnStore(stays: { _ in .milliseconds(50) })
+        let toast = TurnToast(terminal: "t", text: "Turn undone", undo: "u")
+        store.show(toast)
+        XCTAssertEqual(store.toast, toast)
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNil(store.toast)
+        store.show(TurnToast(terminal: "t", text: "Undoing the turn…", busy: true))
+        try await Task.sleep(for: .milliseconds(400))
+        XCTAssertNotNil(store.toast, "it stays while it's going")
     }
 
     func testAFinishedTurnOffersItsUndoOnItsReplyOrUnderIt() {
@@ -175,6 +251,7 @@ final class UndoTurnTests: XCTestCase {
             return XCTFail("the reply")
         }
         XCTAssertEqual(meta?.undo?.checkpoint, "cp-p")
+        XCTAssertEqual(meta?.undo?.paths, ["a.ts"])
         guard case let .turnEnd(end) = rows([prompt("p", checkpoint: "cp-p"), edit("a")]).last else {
             return XCTFail("the turn's end")
         }
@@ -242,12 +319,19 @@ final class UndoTurnTests: XCTestCase {
         XCTAssertEqual(server.world.git["storefront"]?.files.map(\.path),
                        before.filter { $0 != "lib/payments.ts" && $0 != "README.md" })
         XCTAssertNil(server.world.conversations[tab]?.first?["checkpoint"])
+        XCTAssertEqual(server.world.conversations[tab]?.first?["undoneFiles"] as? [String],
+                       ["lib/payments.ts", "README.md"])
+        replies.removeAll()
+        server.receive(Wire.undoTurnPlan(checkpoint: "cp-\(tab)/p", reqId: "r2b"))
+        let refused = await reply("undoTurnPlan")
+        XCTAssertEqual(refused?["error"] as? String, "This turn's files are already back to how they were before it.")
 
         server.receive(Wire.undoTurnRedo(terminalId: tab, undo: "demo-undo-1", reqId: "r4"))
         let back = await reply("undoTurnRedo")
         XCTAssertEqual(back?["ok"] as? Bool, true)
         XCTAssertEqual(Set(server.world.git["storefront"]?.files.map(\.path) ?? []), Set(before))
         XCTAssertEqual(server.world.conversations[tab]?.first?["checkpoint"] as? String, "cp-\(tab)/p")
+        XCTAssertNil(server.world.conversations[tab]?.first?["undoneFiles"])
 
         replies.removeAll()
         server.receive(Wire.undoTurnRedo(terminalId: tab, undo: "demo-undo-1", reqId: "r5"))

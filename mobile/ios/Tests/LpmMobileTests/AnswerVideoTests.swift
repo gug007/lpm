@@ -98,6 +98,13 @@ final class AnswerVideoTests: XCTestCase {
         XCTAssertEqual(AnswerVideo(video(["stage": "failed"]))?.failedLabel, "It stopped while recording the voice")
     }
 
+    func testAFinishedOneSaysANewerOneDidntFinish() {
+        let back = AnswerVideo(video(["stage": "ready", "media": media, "unfinished": ["id": "v2", "why": "Out of usage"]]))
+        XCTAssertEqual(back?.unfinished?.id, "v2")
+        XCTAssertEqual(back?.unfinished?.why, "Out of usage")
+        XCTAssertNil(AnswerVideo(video(["stage": "ready", "media": media]))?.unfinished)
+    }
+
     func testAsksAboutAMomentWithTheWordsSaidThere() {
         let lines: [[String: Any]] = [["at": 1, "text": "First."], ["at": 9.5, "text": "Second."]]
         let ready = AnswerVideo(video(["stage": "ready", "media": media, "lines": lines]))!

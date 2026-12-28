@@ -35,6 +35,7 @@ class WatchWireTest {
             WatchRequest.Items,
             WatchRequest.Answer("tag", "reply", "Run the tests"),
             WatchRequest.Answer("tag", "allow"),
+            WatchRequest.Answer("tag", "allow", asked = WatchQuestion("d1", 42)),
             WatchRequest.TalkPlan("start claude in api"),
             WatchRequest.TalkRun("plan-1"),
             WatchRequest.TalkPick("plan-1", "billing")
@@ -80,6 +81,17 @@ class WatchWireTest {
         val old = WatchWire.encode(WatchReply(items = listOf(item))).decodeToString()
         assertFalse("demo" in old)
         assertFalse(WatchWire.reply(old.encodeToByteArray())!!.items!!.single().demo)
+    }
+
+    @Test
+    fun anItemCarriesTheQuestionItAsksAndAnOlderAppLeavesItOut() {
+        val asking = item.copy(asked = WatchQuestion("d1", 42))
+        val sent = WatchWire.encode(WatchReply(items = listOf(asking)))
+        assertEquals(asking, WatchWire.reply(sent)!!.items!!.single())
+        val old = WatchWire.encode(WatchReply(items = listOf(item)))
+        assertNull(WatchWire.reply(old)!!.items!!.single().asked)
+        val press = """{"t":"answer","item":"tag","action":"allow"}""".encodeToByteArray()
+        assertEquals(WatchRequest.Answer("tag", "allow"), WatchWire.request(press))
     }
 
     @Test

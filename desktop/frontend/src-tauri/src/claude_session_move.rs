@@ -6,7 +6,7 @@
 use crate::claude_dirs::{find_transcript, modified, AccountDir};
 use crate::pty::PtyState;
 use crate::rt::AppHandle;
-use crate::status::{StatusStore, STATUS_RUNNING};
+use crate::status::{StatusEntry, StatusStore, STATUS_RUNNING, STATUS_WAITING};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -78,21 +78,44 @@ pub fn move_claude_tab_to_account(
     })
 }
 
+/// What the end of a tab's terminal cuts short.
+#[derive(Debug, PartialEq)]
+enum CutShort {
+    Nothing,
+    Turn,
+    Question,
+}
+
+fn cut_short(entries: &[StatusEntry]) -> CutShort {
+    let any = |value: &str| entries.iter().any(|e| e.value == value);
+    if any(STATUS_WAITING) {
+        CutShort::Question
+    } else if any(STATUS_RUNNING) {
+        CutShort::Turn
+    } else {
+        CutShort::Nothing
+    }
+}
+
 /// Interrupt a turn in progress the way Esc does, so Claude Code ends it itself
 /// and saves where it stopped, then wait for that save to reach the transcript.
-/// True when a turn was running.
+/// Esc on a question would save a no to it, so one still open is left to end with
+/// its terminal, unanswered. True when a turn was running or waited for an answer.
 pub(crate) fn interrupt_turn(
     app: &AppHandle,
     project: &str,
     terminal_id: &str,
     transcript: Option<&Path>,
 ) -> bool {
-    let running = app
+    let entries = app
         .state::<Arc<StatusStore>>()
-        .live_agent_entries_on(project, terminal_id)
-        .iter()
-        .any(|e| e.value == STATUS_RUNNING);
-    if !running || crate::pty::remote_write(app, terminal_id, "\x1b").is_err() {
+        .live_agent_entries_on(project, terminal_id);
+    match cut_short(&entries) {
+        CutShort::Nothing => return false,
+        CutShort::Question => return true,
+        CutShort::Turn => {}
+    }
+    if crate::pty::remote_write(app, terminal_id, "\x1b").is_err() {
         return false;
     }
     let Some(transcript) = transcript else {
@@ -188,6 +211,24 @@ mod tests {
         let history = config.join("file-history").join(SID);
         std::fs::create_dir_all(&history).unwrap();
         std::fs::write(history.join("x@v1"), "v1").unwrap();
+    }
+
+    // A tab that waited for an answer moved as if it were idle: its question was
+    // gone and Claude stayed stopped on the new account.
+    #[test]
+    fn a_tab_that_waits_for_an_answer_carries_on_like_a_running_one() {
+        let on = |value: &str| StatusEntry {
+            key: "claude_code_s1".into(),
+            value: value.into(),
+            ..Default::default()
+        };
+        assert_eq!(cut_short(&[]), CutShort::Nothing);
+        assert_eq!(cut_short(&[on(STATUS_RUNNING)]), CutShort::Turn);
+        assert_eq!(cut_short(&[on(STATUS_WAITING)]), CutShort::Question);
+        assert_eq!(
+            cut_short(&[on(STATUS_RUNNING), on(STATUS_WAITING)]),
+            CutShort::Question
+        );
     }
 
     #[test]

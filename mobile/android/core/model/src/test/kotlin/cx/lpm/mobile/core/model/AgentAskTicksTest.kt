@@ -65,4 +65,50 @@ class AgentAskTicksTest {
         assertNull(ticks.next(dialog(question = "Which browsers?")))
         assertNull(AgentAskTicks.of(first.submit!!, first))
     }
+
+    private val own = AgentDialogOption(
+        "4",
+        "Something else",
+        description = "",
+        typed = true,
+        checked = false,
+        input = true,
+        text = ""
+    )
+
+    private fun withOwn(from: AgentDialog, text: String = "") = from.copy(
+        options = from.options + own.copy(checked = text.isNotEmpty(), text = text)
+    )
+
+    @Test
+    fun `the person's own choice goes in after the boxes, before Submit`() {
+        val first = withOwn(dialog())
+        val ticks = AgentAskTicks.of(first.options[0], first)!!.adding("Settings", own)!!
+        assertEquals(true, ticks.shown(own))
+        val all = (ticks + first.submit!!)!!
+        val (words, box) = all.next(withOwn(dialog("1")))!!
+        assertEquals("4", box.key)
+        assertEquals("Settings", words.text)
+        assertFalse(words.wrote(withOwn(dialog("1"))))
+        val written = withOwn(dialog("1"), "Settings")
+        assertTrue(words.wrote(written))
+        assertEquals(AgentDialogOption.SUBMIT_KEY, words.next(written)!!.second.key)
+        assertNull("nothing follows Submit", all.adding("More", own))
+    }
+
+    @Test
+    fun `new words in a ticked box are on their way until the box holds them`() {
+        val shown = withOwn(dialog(), "Settings")
+        val box = shown.options.last()
+        val ticks = AgentAskTicks.writing("Settings and\nhelp", box, shown)!!
+        assertFalse("still the old words", ticks.wrote(shown))
+        assertTrue("a wrapped line", ticks.wrote(withOwn(dialog(), "Settings and help")))
+        val cleared = AgentAskTicks.writing("", box, shown)!!
+        assertEquals(false, cleared.shown(box))
+        assertTrue(cleared.wrote(withOwn(dialog())))
+        assertNull(
+            "a plain question's box",
+            AgentAskTicks.writing("a", own.copy(checked = null), shown)
+        )
+    }
 }

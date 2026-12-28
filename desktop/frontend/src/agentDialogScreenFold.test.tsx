@@ -3,6 +3,7 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { CLAUDE_ASK_FOLDED, CLAUDE_ASK_UNFOLDED } from "./agentDialogFold.fixtures";
+import captured from "./agentDialogCaptured.fixtures.json";
 import { parseAgentDialog } from "./agentDialog";
 
 const pane = vi.hoisted(() => ({ rows: [] as string[], at: 0, unfold: vi.fn() }));
@@ -65,4 +66,16 @@ it("shows a cut-off question at once where its terminal can't grow", async () =>
   pane.unfold.mockResolvedValue(false);
   await mount();
   expect(drawn.at(-1)).toBe(6);
+});
+
+it("makes room for the answers a list has none for, and holds the cut one back meanwhile", async () => {
+  draw(captured.find((screen) => screen.name === "a list cut short below")!.rows);
+  pane.unfold.mockResolvedValue(true);
+  await mount();
+  expect(pane.unfold).toHaveBeenCalledWith("t1", 36);
+  await wait(800);
+  expect(drawn.at(-1)).toBeNull();
+  draw(CLAUDE_ASK_UNFOLDED);
+  await wait(400);
+  expect(drawn.at(-1)).toBe(0);
 });

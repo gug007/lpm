@@ -15,7 +15,13 @@ struct AgentLiveAsk: View {
                 Text(ask.subject)
                     .font(.system(size: 13, design: .monospaced))
                     .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                    .lineLimit(ask.kept.isEmpty ? 2 : 1)
+            }
+            if !ask.kept.isEmpty {
+                Text(ask.kept)
+                    .font(.system(size: 13))
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             HStack(spacing: 8) {
                 answer("Deny", .deny, ink: .white, ground: Color.white.opacity(0.14))

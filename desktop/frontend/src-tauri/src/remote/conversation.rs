@@ -4,6 +4,8 @@
 // `conversationWatch` pushes the newest entries at once and then whatever
 // changes, on the cadence of the live service logs: an agent at work appends to
 // its transcript all the time, and only what was appended is read and sent.
+// `conversationKept` has the watch follow the entries the phone holds from before
+// the ones it was sent.
 // `conversationPage` answers with what came before an entry,
 // `conversationDetail` with what one tool call was given and returned,
 // `conversationImage` with a picture pasted with a prompt, and
@@ -14,17 +16,20 @@
 // has none before its first hook.
 use super::agent_mode;
 use super::agent_screen::on_screen;
-use super::RemoteHub;
+use super::{RemoteHub, RemoteWatch};
 use crate::agent_conversation_detail::PART_CHARS;
 use crate::agent_conversation_feed::{detail, image, limit_of, page, Feed};
+use crate::agent_conversation_kept::Kept;
 use crate::agent_conversation_pins as pins;
 use crate::agent_screen_held;
 use crate::ignoredhost::str_arg;
 use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
+use serde::Deserialize;
 use serde_json::{json, Value};
+use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{SyncSender, TrySendError};
+use std::sync::mpsc::{self, Sender, SyncSender, TrySendError};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -55,8 +60,9 @@ pub(super) fn watch(
     out: SyncSender<String>,
     v: &Value,
     away: Arc<super::away::Away>,
-) -> Arc<AtomicBool> {
+) -> (Arc<AtomicBool>, Sender<Kept>) {
     let stop = Arc::new(AtomicBool::new(false));
+    let (keep, said) = mpsc::channel::<Kept>();
     let stopped = stop.clone();
     let (hub, app) = (hub.clone(), app.clone());
     let (id, project) = (
@@ -90,6 +96,9 @@ pub(super) fn watch(
             let videos = own.map(|session| crate::videomaking::chat::of(&app, session));
             feed.film(videos.unwrap_or_default());
             feed.read(session);
+            for kept in said.try_iter() {
+                feed.keep(&kept);
+            }
             if let Some((frame, sent)) = feed.frame() {
                 match out.try_send(frame.to_string()) {
                     Ok(()) => feed.sent(sent),
@@ -101,7 +110,18 @@ pub(super) fn watch(
             std::thread::sleep(POLL);
         }
     });
-    stop
+    (stop, keep)
+}
+
+/// Tells the terminal's watch what the phone holds from before its list.
+pub(super) fn keep(watches: &HashMap<String, RemoteWatch>, v: &Value) {
+    let watch = watches.get(&key(str_arg(v, "id"), str_arg(v, "agent")));
+    let Some(watch) = watch.and_then(|watch| watch.kept.as_ref()) else {
+        return;
+    };
+    if let Ok(kept) = Kept::deserialize(v) {
+        let _ = watch.send(kept);
+    }
 }
 
 pub(super) fn handle(hub: &RemoteHub, out: &SyncSender<String>, t: &str, v: &Value) {

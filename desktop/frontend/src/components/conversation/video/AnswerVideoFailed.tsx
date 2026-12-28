@@ -1,14 +1,15 @@
-import { TriangleAlert, X } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import { failedLabel, type AnswerVideo } from "../../../conversation/answerVideo";
 import { useGallerySrc } from "../../gallery/useGallerySrc";
 import { PILL_BUTTON, useConversationScope } from "../conversationScope";
 import { AnswerVideoFrame } from "./AnswerVideoFrame";
+import { DismissVideoButton } from "./DismissVideoButton";
 import { VideoStill } from "./VideoStill";
 
 // A video that stopped before it was done, over the last there was to see of it:
 // where it got to or why, and another go.
 export function AnswerVideoFailed({ video, onAgain }: { video: AnswerVideo; onAgain: () => void }) {
-  const { video: actions, resolve } = useConversationScope();
+  const { resolve } = useConversationScope();
   const src = useGallerySrc();
   const why = failedLabel(video);
   return (
@@ -23,14 +24,7 @@ export function AnswerVideoFailed({ video, onAgain }: { video: AnswerVideo; onAg
           <button type="button" onClick={onAgain} className={`${PILL_BUTTON} h-7 whitespace-nowrap`}>
             Try again
           </button>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => actions?.remove(video.id)}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-          >
-            <X size={13} aria-hidden />
-          </button>
+          <DismissVideoButton id={video.id} />
         </span>
       }
     >

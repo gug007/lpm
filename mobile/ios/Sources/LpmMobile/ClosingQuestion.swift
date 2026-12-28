@@ -16,14 +16,23 @@ struct ClosingQuestion: Equatable {
     /// What an agent offers to do. Verbs that ask the reader for something (send, tell,
     /// pick, name) are left out: yes or no wouldn't answer them.
     private static let offersTo = #/(?i)(?:(?:so|ok(?:ay)?|now|then|also),?\s+)?(?=(?:re-?)?(?:add|apply|archive|build|bump|check|clean|close|commit|continue|convert|copy|create|delete|deploy|disable|draft|drop|enable|expand|extend|extract|finish|fit|fix|generate|go|implement|include|install|investigate|keep|leave|make|merge|migrate|move|open|patch|proceed|publish|push|rebase|refactor|remove|rename|replace|reset|restart|restore|retry|revert|rewrite|roll|run|save|score|ship|simplify|skip|split|squash|start|stash|stop|swap|switch|tackle|test|tidy|trim|try|turn|undo|update|upgrade|use|verify|wait|wire|write)\b)/#
+    /// Asks the reader for something said or sent, which yes or no wouldn't answer.
+    private static let asks = #/(?i)(?:(?:so|ok(?:ay)?|now|then),?\s+)?(?:can|could|would|will)\s+you\s+(?:please\s+)?(?:tell|share|paste|send|give|show|provide|describe|explain|clarify|specify|name|pick|choose|list|say|point|upload|attach|let me know)\b/#
+    /// A second question rather than the second way: "or is it fine as it is?".
+    private static let asksAgain = #/(?i)(?:which|what|how|where|when|who|whom|whose|why|is|are|was|were|does|did|can|could|would|will|should|shall|do\s+(?:i|you|we|they))\b/#
+    private static let shortened = ["e.g", "i.e", " vs"]
     private static let maxWords = 7
     private static let maxChars = 400
 
     /// The question in fewer words, where the reply already asks it whole: what the
     /// agent offers to do, "Push it?" for "Should I push it?".
     var short: String {
-        let rest = question.prefixMatch(of: Self.offer).map { question[$0.range.upperBound...] } ?? question[...]
+        let rest = Self.withoutOffer(question)
         return rest.prefix(1).uppercased() + rest.dropFirst()
+    }
+
+    private static func withoutOffer(_ text: String) -> String {
+        text.prefixMatch(of: offer).map { String(text[$0.range.upperBound...]) } ?? text
     }
 
     /// Nil for a reply that doesn't end on a question.
@@ -33,10 +42,12 @@ struct ClosingQuestion: Equatable {
         let blocks = trimmed.split(separator: #/\n\s*\n/#, omittingEmptySubsequences: false).map(String.init)
         let last = blocks.last?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         guard !last.isEmpty, last.count <= maxChars,
-              last.prefixMatch(of: #/(?:[-*+>#|]|\d+[.)]\s|```)/#) == nil else { return nil }
+              last.prefixMatch(of: #/(?:[-*+]\s|[>#|]|\d+[.)]\s|```)/#) == nil else { return nil }
         let words = plain(last)
         guard words.hasSuffix("?") else { return nil }
-        let start = words.ranges(of: #/[.!?]\s+(?=\S)/#).last?.upperBound ?? words.startIndex
+        let ends = words.ranges(of: #/[.!?]\s+(?=\S)/#)
+        let start = ends.last { end in !shortened.contains { words[..<end.lowerBound].lowercased().hasSuffix($0) } }?.upperBound
+            ?? words.startIndex
         let question = String(words[start...])
         let afterList = blocks.count > 1
             && blocks[blocks.count - 2].firstMatch(of: #/^\s*(?:[-*+]|\d+[.)])\s/#.anchorsMatchLineEndings()) != nil
@@ -48,20 +59,23 @@ struct ClosingQuestion: Equatable {
         let ors = body.split(separator: #/(?i),?\s+or\s+/#, omittingEmptySubsequences: false)
             .map { $0.trimmingCharacters(in: .whitespaces) }
         guard ors.count == 2 else { return ors.count == 1 ? yesOrNo(body) : [] }
-        let (first, second) = (ors[0], ors[1])
-        if second.lowercased() == "not" { return yesOrNo(first) }
+        let first = ors[0]
+        if ors[1].lowercased() == "not" { return yesOrNo(first) }
+        let second = withoutOffer(ors[1])
         let lead = first.prefixMatch(of: lead)?.range ?? first.prefixMatch(of: offersTo)?.range
         let a = lead.map { String(first[$0.upperBound...]) } ?? ""
-        return !a.isEmpty && fits(a) && fits(second) && a.firstMatch(of: wh) == nil ? [capital(a), capital(second)] : []
+        return !a.isEmpty && fits(a) && fits(second) && a.firstMatch(of: wh) == nil && second.prefixMatch(of: asksAgain) == nil
+            ? [capital(a), capital(second)] : []
     }
 
     private static func yesOrNo(_ body: String) -> [String] {
         (body.prefixMatch(of: yesNo) != nil || body.prefixMatch(of: offersTo) != nil)
-            && body.firstMatch(of: wh) == nil ? ["Yes", "No"] : []
+            && body.prefixMatch(of: asks) == nil && body.firstMatch(of: wh) == nil ? ["Yes", "No"] : []
     }
 
     private static func fits(_ part: String) -> Bool {
-        !part.isEmpty && !part.contains(",") && part.split(whereSeparator: \.isWhitespace).count <= maxWords
+        !part.isEmpty && !part.contains(",") && part.filter { $0 == "(" }.count == part.filter { $0 == ")" }.count
+            && part.split(whereSeparator: \.isWhitespace).count <= maxWords
     }
 
     private static func capital(_ part: String) -> String {

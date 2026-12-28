@@ -258,10 +258,12 @@ struct TerminalComposer: View {
         guard !disabled else { return false }
         switch sendState {
         case .ready, .droppedFailures: return !store.transforming
-        case .empty: return videoIdle
+        case .empty: return videoIdle || clearsChoice
         case .pending: return false
         }
     }
+    /// Sent empty, the message box takes back the own choice it added to the question.
+    private var clearsChoice: Bool { askTarget?.clears == true && !store.transforming }
 
     // MARK: video without a prompt
 
@@ -312,13 +314,13 @@ struct TerminalComposer: View {
     /// Keyed off an empty draft, not a disabled Send: Send is also disabled during
     /// an upload, when it has to stay.
     private var micInSendSeat: Bool {
-        guard case .empty = sendState, !videoIdle else { return false }
+        guard case .empty = sendState, !videoIdle, !clearsChoice else { return false }
         return !disabled && !store.transforming && !stopInSendSeat
     }
     /// The agent is at work and nothing is typed: Stop takes Send's place, as on the
     /// desktop, and Send comes back with the first word, to queue it.
     private var stopInSendSeat: Bool {
-        guard case .empty = sendState, !videoIdle, !disabled else { return false }
+        guard case .empty = sendState, !videoIdle, !clearsChoice, !disabled else { return false }
         return agentWorking
     }
     /// With something typed Stop keeps a small seat beside Send: what's being written may
@@ -462,7 +464,7 @@ struct TerminalComposer: View {
             .onChange(of: toast) { _, shown in store.forgetClosed(except: shown?.reopens) }
             .modifier(SlowLinkToast(toast: $toast))
             .modifier(TakeBackNotice(terminal: termId, toast: $toast))
-            .modifier(ComposerAskAnswerWatch(store: store))
+            .modifier(ComposerAskAnswerWatch(store: store, words: boxedWords, toast: $toast))
             .modifier(ComposerResendPrompt(resend: $resend, rewind: { plan, code in
                 await model.rewind(project: project, terminal: termId, plan: plan, code: code, stop: true)
             }, onRewound: { tab in
@@ -487,7 +489,7 @@ struct TerminalComposer: View {
         let terminal = model.terminals[project]?.first { $0.id == termId }
         firstCopy = FirstCopy(store.activeTab, total: total, terminal: terminal)
         if firstCopy == nil {
-            toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
+            toast = Self.uploading
         }
     }
 
@@ -1013,8 +1015,8 @@ struct TerminalComposer: View {
                 .disabled(!canSend)
         }
 
-        if canQueue && askTarget == nil {
-            Button { sendComposed(.whenDone) } label: { Label("Send when done", systemImage: "text.badge.plus") }
+        if canQueue && askTarget == nil && editing == nil && !expandingCommand {
+            Button { sendTyped(.whenDone) } label: { Label("Send when done", systemImage: "text.badge.plus") }
                 .disabled(!canSend)
         }
 
@@ -1097,7 +1099,7 @@ struct TerminalComposer: View {
     /// instead, filled in by the Mac.
     private func sendTyped(_ way: SendWay = .now) {
         if !answerOn, askTarget == nil, lpmCommandsOn, let run = LpmCommandRules.parseRun(store.text),
-           let cmd = lpmCommand(run.name), askReply == .prompt {
+           let cmd = lpmCommand(run.name), way == .whenDone || askReply == .prompt {
             runLpmCommand(cmd.name, args: run.args, way)
             return
         }
@@ -1130,9 +1132,10 @@ struct TerminalComposer: View {
     private func sendComposed(_ way: SendWay = .now, approve: Bool = false) {
         switch sendState {
         case .empty:
+            if let askTarget, askTarget.clears { return deliverAnswer(askTarget, "", approve: false) }
             if videoIdle { sendVideo(VideoSubject.defaultSubject) }
         case .pending:
-            toast = ComposerToast(text: "Still uploading an attachment — try again in a moment.")
+            toast = Self.uploading
         case .ready(let body):
             sendBody(body, way, approve: approve)
         case .droppedFailures(let body):
@@ -1147,7 +1150,7 @@ struct TerminalComposer: View {
             _ = model.agentDialogs.answers.start(target.option, of: target.read, agent: target.agent)
             return deliverAnswer(target, body, approve: false)
         }
-        if way != .whenDone, answerKind == nil, chatCommand(body) == nil, askReply == .wait,
+        if way != .whenDone, openAgent == nil, answerKind == nil, chatCommand(body) == nil, askReply == .wait,
            let choice = model.askChoice(terminal: termId, project: project) {
             return model.agentDialogs.answers.offer(choice)
         }
@@ -1169,20 +1172,56 @@ struct TerminalComposer: View {
     /// What a message sent now does while the agent waits on a question this
     /// message box knows of (AskAnswerReply.swift).
     private var askReply: AskReply {
-        onSend == nil ? model.askReply(terminal: termId, project: project) : .prompt
+        guard onSend == nil else { return .prompt }
+        let reply = model.askReply(terminal: termId, project: project)
+        return openAgent == nil ? reply : reply.toHelper
     }
 
     /// An answer written for the agent's question goes into the question, and is
     /// remembered as a sent prompt is.
     private func deliverAnswer(_ target: AskAnswerTarget, _ body: String, approve: Bool) {
+        model.agentDialogs.answer(target, text: body, approve: approve, done: answered(body)) {
+            toast = ComposerToast(text: $0)
+        }
+    }
+
+    /// What becomes of the answer written here once the question has it.
+    private func answered(_ body: String) -> () -> Void {
         let sent = SentDraft(store.activeTab)
         let draft = store.activeTab.draft
-        model.agentDialogs.answer(target, text: body, approve: approve) {
-            store.noteSent(body, label: label, draft: draft)
+        return {
+            if !body.isEmpty { store.noteSent(body, label: label, draft: draft) }
             store.afterSend(sent)
             dictation.noteSent()
             withAnimation(.easeOut(duration: 0.2)) { isFull = false }
-        } failed: { toast = ComposerToast(text: $0) }
+        }
+    }
+
+    /// The own choice written here for the question whose card sends it now.
+    private func boxedWords() -> BoxedWords {
+        guard let askTarget else { return .none }
+        let body: String
+        switch sendState {
+        case .empty: body = ""
+        case .pending:
+            toast = Self.uploading
+            return .held
+        case .ready(let text), .droppedFailures(let text): body = text
+        }
+        guard !body.isEmpty || askTarget.clears else { return .none }
+        guard !AskWords.isTooLong(body) else {
+            toast = ComposerToast(text: AskWords.tooLong)
+            return .held
+        }
+        let settle = answered(body)
+        return .words(AskWords(option: askTarget.option, text: body, done: {
+            model.agentDialogs.answers.clear(termId)
+            settle()
+        }, failed: { toast = ComposerToast(text: $0) }))
+    }
+
+    private static var uploading: ComposerToast {
+        ComposerToast(text: "Still uploading an attachment — try again in a moment.")
     }
 
     /// The composed prompt as it goes out: an ask for a video or an image
@@ -1229,7 +1268,7 @@ struct TerminalComposer: View {
     /// draft it was opened from, which that message then is.
     private func dispatch(_ body: String, _ way: SendWay = .now, todo: String? = nil, draft: String? = nil) -> Bool {
         if way == .whenDone {
-            model.queued.queue(project: project, terminal: termId, text: body, todo: todo,
+            model.queued.queue(project: project, terminal: termId, text: forwarded(body), todo: todo,
                                at: store.activeTab.queuedAt, draft: draft)
         } else {
             switch sendNow(body, stay: way == .staying, todo: todo) {
@@ -1242,7 +1281,7 @@ struct TerminalComposer: View {
                     toast = ComposerToast(text: notSentWarning)
                     return false
                 }
-                store.queue(body, todo: todo, draft: draft)
+                store.queue(forwarded(body), todo: todo, draft: draft)
             }
         }
         Haptics.tap()
@@ -1288,8 +1327,7 @@ struct TerminalComposer: View {
             toast = ComposerToast(text: AskReply.waitTitle, detail: AskReply.waitDetail)
             return .held
         }
-        let text = forwardTo.map { ConversationAgentsTray.forwarded(to: $0, text) } ?? text
-        return model.submit(termId, text, stay: stay, todo: todo) ? .sent : .offline
+        return model.submit(termId, forwarded(text), stay: stay, todo: todo) ? .sent : .offline
     }
 
     /// /rewind or /status sent while the tab shows its chat, which answers it there.
@@ -1308,6 +1346,11 @@ struct TerminalComposer: View {
     /// The name of the open agent Claude passes a message on to. No other agent does.
     private var forwardTo: String? {
         terminalCli == "claude" ? openAgent.flatMap { $0.working ? $0.name : nil } : nil
+    }
+
+    /// A prompt as the terminal gets it, for Claude to pass on while an agent at work is open.
+    private func forwarded(_ text: String) -> String {
+        forwardTo.map { ConversationAgentsTray.forwarded(to: $0, text) } ?? text
     }
 
     private var notSentWarning: String {
@@ -1348,14 +1391,14 @@ struct TerminalComposer: View {
     /// prompt with every variable given, like a typed message; one still unfilled
     /// leaves the prompt in the input to finish by hand.
     private func runLpmCommand(_ name: String, args: String, _ way: SendWay) {
+        let run = SentDraft(store.activeTab)
         expandLpmCommand(name, args: args) { expanded in
-            store.reword(expanded.text)
-            if expanded.missing.isEmpty {
-                sendComposed(way)
-            } else {
-                toast = ComposerToast(text: LpmCommandRules.missingNote(expanded.missing))
-                focused = true
+            store.workedOut(run, as: expanded.text) {
+                if expanded.missing.isEmpty { sendComposed(way) }
             }
+            guard !expanded.missing.isEmpty else { return }
+            toast = ComposerToast(text: LpmCommandRules.missingNote(expanded.missing))
+            focused = true
         }
     }
 

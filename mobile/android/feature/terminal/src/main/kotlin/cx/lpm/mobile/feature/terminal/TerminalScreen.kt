@@ -53,6 +53,7 @@ private const val BANNER_ANIMATION_MS = 200
 /** What the terminal's web view reports, routed to the view model. */
 internal class TerminalStreamCallbacks(
     val onInput: (String) -> Unit,
+    val onEnter: (again: Boolean) -> Unit,
     val onResize: (cols: Int, rows: Int) -> Unit,
     val onRevive: () -> Unit,
     val onPageRestart: () -> Unit,
@@ -163,6 +164,7 @@ internal fun TerminalScreen(
                     TerminalWebView(
                         controller = controller,
                         onInput = stream.onInput,
+                        onEnter = stream.onEnter,
                         onResize = stream.onResize,
                         modifier = Modifier.fillMaxSize(),
                         controlled = state.controlled,

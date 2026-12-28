@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
+import cx.lpm.mobile.core.designsystem.component.rememberReaderToggle
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.designsystem.theme.isLargeText
 import cx.lpm.mobile.core.model.ConversationEditsSum
@@ -75,7 +76,8 @@ internal fun ConversationWorkRow(
 ) {
     val colors = LpmTheme.colors
     val detailed = detailedChat()
-    val (expanded, toggle) = rememberOpenedWork(id)
+    val (expanded, open) = rememberOpenedWork(id)
+    val toggle = rememberReaderToggle()
     val seconds = work.worked
     val worked = when {
         edits != null -> null
@@ -96,9 +98,10 @@ internal fun ConversationWorkRow(
     )
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(ROW_GAP)) {
         Row(
-            Modifier
+            toggle.place
                 .clickable(interactionSource = null, indication = null, role = Role.Button) {
-                    toggle()
+                    toggle(opens = !expanded)
+                    open()
                 }
                 .clearAndSetSemantics {
                     val said = buildList {

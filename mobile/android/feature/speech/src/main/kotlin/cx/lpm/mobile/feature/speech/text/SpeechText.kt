@@ -42,7 +42,8 @@ object SpeechText {
                 is MarkdownBlock.Kind.Heading -> emit(text, block.id, 500)
 
                 is MarkdownBlock.Kind.ListItem -> {
-                    val parts = Sentences.split(text)
+                    val parts = text.split("\n\n")
+                        .flatMap { Sentences.split(it.replace('\n', ' ')) }
                     parts.forEachIndexed { i, s ->
                         emit(s, block.id, if (i == parts.lastIndex) 350 else 100)
                     }
@@ -118,6 +119,7 @@ object SpeechText {
         s = FOOTNOTE.replace(s, " ")
         s = HTML_TAG.replace(s, " ")
         s = TASK_BOX.replace(s, " ")
+        s = RANGE.replace(s, "$1–")
         return s
     }
 
@@ -192,6 +194,9 @@ object SpeechText {
 
     /** A task-list box at the start of a list item: `[ ]`, `[x]`, `[X]`. */
     private val TASK_BOX = Regex("^\\s*\\[[ xX]?\\]\\s*")
+
+    /** "5~10 min" is said as a range: without its "~" it would read as 510. */
+    private val RANGE = Regex("(\\d)~(?=\\d)")
     private val LINK_DEFINITION = Regex("^\\s*\\[[^\\]]+\\]:\\s*\\S*\\s*$")
     private val WHITESPACE = Regex("\\s+")
     private const val DELETED = "*`~^\\"

@@ -10,12 +10,12 @@ extension DemoWorld {
         /// When the turn started, epoch ms.
         let at: Int
         var edits: [TurnEdit]
-        /// The files undone one by one.
+        /// The files undone, one by one or with the whole turn.
         var takenBack: [String] = []
-        var undone = false
 
         /// What undoing the turn puts back.
         var left: [TurnEdit] { edits.filter { !takenBack.contains($0.path) } }
+        var undone: Bool { left.isEmpty }
     }
 
     /// What a turn did to one file.
@@ -29,9 +29,8 @@ extension DemoWorld {
     /// What an undo took back, for its Undo to put back.
     struct TurnUndone {
         let project: String
-        let checkpoints: [String]
-        /// The one file taken back.
-        var path: String? = nil
+        /// The files that went back, by the turn each was of.
+        let paths: [String: [String]]
         let files: [GitFile]
     }
 }
@@ -42,6 +41,7 @@ extension DemoWorld {
 /// them back. The desktop demo's commands/checkpoints.ts.
 extension DemoServer {
     private static let turnGone = "lpm no longer keeps the files from before this turn."
+    private static let turnBack = "This turn's files are already back to how they were before it."
     private static let fileBack = "This file is already back to how it was before this turn."
 
     func registerUndoTurnHandlers() {
@@ -55,12 +55,13 @@ extension DemoServer {
         register("undoTurnPlan") { [weak self] o in
             guard let self else { return }
             var reply: [String: Any] = ["t": "undoTurnPlan", "reqId": o["reqId"] ?? ""]
-            if let turn = self.world.turnFiles[o["checkpoint"] as? String ?? ""] {
-                reply["ok"] = true
-                reply["plan"] = Self.undoPlan(turn.left)
-            } else {
+            let checkpoint = o["checkpoint"] as? String ?? "", since = o["since"] as? Bool ?? false
+            if let error = self.demoCantUndo(checkpoint, since: since) {
                 reply["ok"] = false
-                reply["error"] = Self.turnGone
+                reply["error"] = error
+            } else {
+                reply["ok"] = true
+                reply["plan"] = Self.undoPlan(self.demoReach(checkpoint, since: since).flatMap(\.turn.left), since: since)
             }
             self.pushAfter(0.3, reply)
         }
@@ -82,7 +83,7 @@ extension DemoServer {
             var reply: [String: Any] = ["t": "undoFile", "reqId": o["reqId"] ?? ""]
             let checkpoint = o["checkpoint"] as? String ?? "", path = o["path"] as? String ?? ""
             if self.world.turnFiles[checkpoint]?.left.contains(where: { $0.path == path }) == true,
-               let undo = self.demoTakeBack([path], [checkpoint], file: path) {
+               let undo = self.demoTakeBack([checkpoint: [path]]) {
                 reply["ok"] = true
                 reply["undo"] = undo
             } else {
@@ -94,12 +95,13 @@ extension DemoServer {
         register("undoTurn") { [weak self] o in
             guard let self else { return }
             var reply: [String: Any] = ["t": "undoTurn", "reqId": o["reqId"] ?? ""]
-            if let undo = self.demoUndoTurn(o["checkpoint"] as? String ?? "", whole: o["whole"] as? Bool ?? false) {
-                reply["ok"] = true
-                reply["undo"] = undo
-            } else {
+            let checkpoint = o["checkpoint"] as? String ?? "", whole = o["whole"] as? Bool ?? false
+            if let error = self.demoCantUndo(checkpoint) {
                 reply["ok"] = false
-                reply["error"] = Self.turnGone
+                reply["error"] = error
+            } else {
+                reply["ok"] = true
+                reply["undo"] = self.demoTakeBack(checkpoint, since: whole)
             }
             self.pushAfter(0.6, reply)
         }
@@ -113,10 +115,7 @@ extension DemoServer {
                     repo?.files.append(file)
                 }
                 self.world.git[taken.project] = repo
-                if let path = taken.path, let checkpoint = taken.checkpoints.first {
-                    self.world.turnFiles[checkpoint]?.takenBack.removeAll { $0 == path }
-                }
-                self.demoMarkTurns(taken.checkpoints, undone: false)
+                self.demoMarkTurns(taken.paths, undone: false)
                 self.pushGitChanged(taken.project)
                 reply["ok"] = true
             } else {
@@ -157,53 +156,76 @@ extension DemoServer {
             .sorted { $0.turn.at != $1.turn.at ? $0.turn.at < $1.turn.at : $0.id < $1.id }
     }
 
-    /// Takes back what the turn from `checkpoint` changed, or with `whole` what every
-    /// turn since did too; the id its Undo names, nil when lpm keeps no such turn.
-    private func demoUndoTurn(_ checkpoint: String, whole: Bool) -> String? {
-        guard let turn = world.turnFiles[checkpoint] else { return nil }
-        let checkpoints = whole
-            ? demoTurns(turn.terminal).filter { $0.turn.at >= turn.at }.map(\.id)
-            : [checkpoint]
-        return demoTakeBack(Set(checkpoints.flatMap { world.turnFiles[$0]?.left.map(\.path) ?? [] }), checkpoints)
+    /// The turn from `checkpoint` or, with `since`, every one the tab took from it on.
+    private func demoReach(_ checkpoint: String, since: Bool) -> [(id: String, turn: DemoWorld.TurnFiles)] {
+        guard let turn = world.turnFiles[checkpoint] else { return [] }
+        guard since else { return [(id: checkpoint, turn: turn)] }
+        return demoTurns(turn.terminal).filter { $0.turn.at >= turn.at }
     }
 
-    /// Takes `paths` back to how they were before the turns from `checkpoints`, or the one
-    /// `file` of its turn, which keeps its checkpoint for the others.
-    private func demoTakeBack(_ paths: Set<String>, _ checkpoints: [String], file: String? = nil) -> String? {
-        guard let first = checkpoints.first, let turn = world.turnFiles[first],
+    private func demoCantUndo(_ checkpoint: String, since: Bool = false) -> String? {
+        guard let turn = world.turnFiles[checkpoint] else { return Self.turnGone }
+        return turn.undone && !since ? Self.turnBack : nil
+    }
+
+    /// Takes back what the turn from `checkpoint` changed, or with `since` what every turn
+    /// since did too; the id its Undo names, nil when nothing goes back.
+    func demoTakeBack(_ checkpoint: String, since: Bool) -> String? {
+        demoTakeBack(Dictionary(uniqueKeysWithValues: demoReach(checkpoint, since: since)
+            .map { ($0.id, $0.turn.left.map(\.path)) }))
+    }
+
+    /// Takes the files back to how they were before the turn each is named for.
+    private func demoTakeBack(_ files: [String: [String]]) -> String? {
+        let paths = Set(files.values.joined())
+        guard !paths.isEmpty, let first = files.keys.first, let turn = world.turnFiles[first],
               let project = demoTerminal(turn.terminal)?.project else { return nil }
         var repo = world.git[project]
         let taken = repo?.files.filter { paths.contains($0.path) } ?? []
         repo?.files.removeAll { paths.contains($0.path) }
         world.git[project] = repo
-        if let file { world.turnFiles[first]?.takenBack.append(file) }
-        demoMarkTurns(checkpoints, undone: world.turnFiles[first]?.left.isEmpty == true || file == nil)
+        demoMarkTurns(files, undone: true)
         pushGitChanged(project)
         let undo = "demo-undo-\(world.turnUndoNextId)"
         world.turnUndoNextId += 1
-        world.turnUndos[undo] = DemoWorld.TurnUndone(project: project, checkpoints: checkpoints, path: file, files: taken)
+        world.turnUndos[undo] = DemoWorld.TurnUndone(project: project, paths: files, files: taken)
         return undo
     }
 
-    private static func undoPlan(_ edits: [DemoWorld.TurnEdit]) -> [String: Any] {
-        ["files": edits.count, "applies": true, "later": 0, "headMoved": false, "others": false, "covered": true,
-         "list": edits.prefix(6).map { edit in
-             var file: [String: Any] = ["path": edit.path, "added": edit.added, "removed": edit.removed]
-             if edit.created { file["created"] = true }
-             return file
-         }]
+    private static func undoPlan(_ edits: [DemoWorld.TurnEdit], since: Bool = false) -> [String: Any] {
+        var files: [DemoWorld.TurnEdit] = []
+        for edit in edits {
+            if let had = files.firstIndex(where: { $0.path == edit.path }) {
+                files[had].added += edit.added
+                files[had].removed += edit.removed
+            } else {
+                files.append(edit)
+            }
+        }
+        var plan: [String: Any] = [
+            "files": files.count, "applies": true, "later": 0, "headMoved": false, "others": false, "covered": true,
+            "list": files.prefix(6).map { edit in
+                var file: [String: Any] = ["path": edit.path, "added": edit.added, "removed": edit.removed]
+                if edit.created { file["created"] = true }
+                return file
+            },
+        ]
+        if since { plan["since"] = true }
+        return plan
     }
 
-    /// Takes the turns' checkpoints off their prompts, or puts them back, with the files
-    /// undone one by one, as the Mac's next conversation frame does.
-    private func demoMarkTurns(_ checkpoints: [String], undone: Bool) {
-        for checkpoint in checkpoints {
+    /// Marks the files on their turns' prompts, or takes the marks away, and a turn's
+    /// checkpoint off its prompt once all of it is undone, as the Mac's next conversation
+    /// frame does.
+    private func demoMarkTurns(_ files: [String: [String]], undone: Bool) {
+        for (checkpoint, paths) in files {
             guard var turn = world.turnFiles[checkpoint] else { continue }
-            turn.undone = undone
+            turn.takenBack.removeAll { paths.contains($0) }
+            if undone { turn.takenBack += paths }
             world.turnFiles[checkpoint] = turn
             guard var items = world.conversations[turn.terminal],
                   let at = items.firstIndex(where: { $0["id"] as? String == turn.prompt }) else { continue }
-            if undone { items[at]["checkpoint"] = nil } else { items[at]["checkpoint"] = checkpoint }
+            items[at]["checkpoint"] = turn.undone ? nil : checkpoint
             items[at]["undoneFiles"] = turn.takenBack.isEmpty ? nil : turn.takenBack
             world.conversations[turn.terminal] = items
             if world.conversationWatches.contains(turn.terminal) {

@@ -1,4 +1,5 @@
 import { findChips, type ChipSpec } from "../components/composerChips";
+import { typedMessage } from "../conversation/agentsTray";
 
 export type PromptPart =
   | { kind: "text"; text: string }
@@ -29,9 +30,10 @@ export function promptParts(text: string): PromptPart[] {
 }
 
 // A prompt as a one-line label: image chips dropped, what it carries named
-// rather than spelled out, whitespace collapsed.
+// rather than spelled out, whitespace collapsed; one for an agent at work as it
+// was written.
 export function promptPreview(text: string, max = 80): string {
-  const plain = promptParts(text)
+  const plain = promptParts(typedMessage(text))
     .map((part) => (part.kind === "text" ? part.text : part.kind === "chip" ? ` ${part.spec.label} ` : " "))
     .join("")
     .replace(/\s+/g, " ")

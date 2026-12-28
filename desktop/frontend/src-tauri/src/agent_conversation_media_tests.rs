@@ -91,6 +91,24 @@ fn names_a_file_once() {
 }
 
 #[test]
+fn a_file_written_again_is_another_version() {
+    let dir = tempfile::tempdir().unwrap();
+    let file = dir.path().join("shot.png");
+    let text = format!("Saved {}", file.display());
+    let written = |at: u64| {
+        fs::write(&file, png(10, 10)).unwrap();
+        let at = std::time::UNIX_EPOCH + std::time::Duration::from_secs(at);
+        let open = fs::File::options().write(true).open(&file).unwrap();
+        open.set_modified(at).unwrap();
+        found_in(&text, dir.path(), &[]).remove(0)
+    };
+    assert_eq!(written(100).version, Some(100_000));
+    let again = written(200);
+    assert_eq!(again.version, Some(200_000));
+    assert_eq!(serde_json::to_value(&again).unwrap()["version"], 200_000);
+}
+
+#[test]
 fn a_video_brings_its_poster_and_chapters() {
     let dir = tempfile::tempdir().unwrap();
     let folder = dir.path().join("how-lpm-works");

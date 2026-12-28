@@ -1,5 +1,8 @@
 import { plural } from "../projectArchive";
+import { editedPaths } from "../conversation/rewindChoices";
 import type { ConversationItem } from "../conversation/types";
+import { namesInShort } from "../namesInShort";
+import { folderName } from "../path";
 
 // Undoing an agent's turn from the files lpm saved as it started and ended
 // (agent_checkpoint_restore.rs), and what the dialog that asks first says.
@@ -22,6 +25,8 @@ export interface UndoFile {
   created?: true;
   /** The agent deleted it: undoing brings it back. */
   deleted?: true;
+  /** The name it had before the agent renamed it: undoing gives it back. */
+  from?: string;
 }
 
 /** What undoing a turn would do. */
@@ -40,6 +45,10 @@ export interface UndoPlan {
   others: boolean;
   /** lpm keeps every one of the paths asked about. */
   covered: boolean;
+  /** Those it doesn't, which stay as they are. */
+  uncovered?: string[];
+  /** It is of every turn the chat took from this one on, as asked: an older lpm answers for this turn alone. */
+  since?: true;
 }
 
 export interface Undone {
@@ -51,6 +60,8 @@ export interface Undone {
 export interface TurnUndo {
   checkpoint: string;
   prompt: string;
+  /** The files the agent says it edited, of which lpm may not have a copy. */
+  paths?: string[];
 }
 
 /** A turn to undo, in the tab it ran in. */
@@ -59,6 +70,7 @@ export interface UndoTarget {
   terminalId: string;
   checkpoint: string;
   prompt?: string;
+  paths?: string[];
   /** The one file to undo, as the chat names it, its name and it from the project's folder. */
   file?: { path: string; name: string; from: string };
 }
@@ -70,11 +82,17 @@ export function firstLine(text: string): string {
   return line.length > QUOTED ? `${line.slice(0, QUOTED - 1).trimEnd()}…` : line;
 }
 
-/** The undo a turn starting at `item` offers, when lpm saved the files before it. */
-export function turnUndoOf(item: ConversationItem | undefined): TurnUndo | undefined {
-  return item?.kind === "prompt" && item.checkpoint
-    ? { checkpoint: item.checkpoint, prompt: firstLine(item.text) }
-    : undefined;
+/** The undo a turn starting at `item` offers, when lpm saved the files before it. `turn` is all
+ *  of it, and `files` those it changed, where they are known already. */
+export function turnUndoOf(
+  item: ConversationItem | undefined,
+  turn: ConversationItem[] = [],
+  files?: { path: string }[],
+): TurnUndo | undefined {
+  if (item?.kind !== "prompt" || !item.checkpoint) return undefined;
+  const undo = { checkpoint: item.checkpoint, prompt: firstLine(item.text) };
+  const paths = files ? files.map((file) => file.path) : editedPaths(turn);
+  return paths.length > 0 ? { ...undo, paths } : undo;
 }
 
 export const WAIT_FOR_AGENT = "Wait for the agent to finish";
@@ -99,11 +117,27 @@ const before = (prompt?: string) => (prompt ? `before “${prompt}”` : "before
 
 const KEPT = "lpm keeps a copy, so you can bring it back.";
 
+/** A renamed file's old name, with its folder when only that changed. */
+function oldName(name: string, from: string): string {
+  const old = folderName(from) || from;
+  return old === name ? from : old;
+}
+
+/** The files the turn changed that lpm can't put back. */
+function uncoveredText(names: string[]): string {
+  if (names.length === 1) return `lpm has no copy of ${names[0]}, so it stays as it is.`;
+  return `lpm has no copy of ${namesInShort(names)}, so they stay as they are.`;
+}
+
 /** What the dialog says, a sentence or two to a line. */
 export function undoText(plan: UndoPlan, { prompt, file }: Undoing = {}): string[] {
   if (file) {
+    const { created, from } = plan.list?.[0] ?? {};
+    if (from) {
+      return [`${file.name} goes back to being ${oldName(file.name, from)}, as it was ${before(prompt)}. The turn's other files stay as they are. ${KEPT}`];
+    }
     return [
-      plan.list?.[0]?.created
+      created
         ? `${file.name} wasn't there ${before(prompt)}, so it's deleted. ${KEPT}`
         : `${file.name} goes back to how it was ${before(prompt)}. The turn's other files stay as they are. ${KEPT}`,
     ];
@@ -124,6 +158,7 @@ export function undoText(plan: UndoPlan, { prompt, file }: Undoing = {}): string
   if (plan.others) {
     lines.push(`Another agent has worked in this folder since. ${plan.applies ? "Its changes stay." : "Its changes go too."}`);
   }
+  if (plan.uncovered?.length) lines.push(uncoveredText(plan.uncovered));
   if (plan.headMoved) lines.push("Commits made since stay on the branch.");
   return lines;
 }

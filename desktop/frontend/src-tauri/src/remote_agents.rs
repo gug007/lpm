@@ -287,12 +287,13 @@ impl<'a> SessionRow<'a> {
 }
 
 fn row_title(session: &AgentSessionSummary, entry: Option<&Value>, preview: &str) -> String {
-    let manual = entry
-        .filter(|e| e["sessionTitleSource"] == "manual")
-        .and_then(|e| e["sessionTitle"].as_str())
-        .filter(|t| !t.is_empty());
-    if let Some(name) = manual {
-        return name.to_string();
+    let first = |names: [&Value; 2]| {
+        let mut names = names.into_iter().filter_map(Value::as_str);
+        names.find(|name| !name.is_empty()).map(String::from)
+    };
+    let renamed = entry.filter(|e| e["sessionTitleSource"] == "manual");
+    if let Some(name) = renamed.and_then(|e| first([&e["label"], &e["sessionTitle"]])) {
+        return name;
     }
     let named = clean_prompt(session.title.as_deref());
     if !named.is_empty() {
@@ -302,13 +303,8 @@ fn row_title(session: &AgentSessionSummary, entry: Option<&Value>, preview: &str
         return preview.to_string();
     }
     entry
-        .and_then(|e| {
-            [&e["sessionTitle"], &e["label"]]
-                .into_iter()
-                .find_map(|v| v.as_str().filter(|s| !s.is_empty()))
-        })
-        .unwrap_or(UNTITLED)
-        .to_string()
+        .and_then(|e| first([&e["sessionTitle"], &e["label"]]))
+        .unwrap_or_else(|| UNTITLED.to_string())
 }
 
 /// Pasting an image leaves `[Image #N]` in the transcript's opening prompt; it's

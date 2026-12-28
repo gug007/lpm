@@ -102,6 +102,23 @@ class SpeechMarksTest {
     }
 
     @Test
+    fun `reads a range written with a tilde as one`() {
+        val segments = SpeechText.segments("It takes 5~10 min and 20~30 MB.")
+        assertEquals(listOf("It takes 5–10 min and 20–30 MB."), segments.map { it.text })
+    }
+
+    @Test
+    fun `reads a wrapped list item without stopping at its lines`() {
+        val text = "- Cover the parser\n  and the empty case.\n\n  Then ship it."
+        val segments = SpeechText.segments(text)
+        assertEquals(
+            listOf("Cover the parser and the empty case.", "Then ship it."),
+            segments.map { it.text }
+        )
+        assertEquals(listOf(0, 0), segments.map { it.blockId })
+    }
+
+    @Test
     fun `reads a callout's kind before its words, and marks the words as shown`() {
         val text = "> [!WARNING]\n> This drops the table."
         val segments = SpeechText.segments(text)

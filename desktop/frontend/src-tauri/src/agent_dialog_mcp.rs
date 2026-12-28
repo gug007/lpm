@@ -3,7 +3,9 @@
 //! (agentDialogMcpForm.ts): its fields, one highlighted, under the server's
 //! message and over Accept and Decline — or no fields, only the question, or a
 //! link the server asks to open. agent_dialog_mcp_keys.rs fills it in.
-use super::{re, GUTTER};
+use super::mcp_value::{Drawn, ValueRow};
+use super::wrap::Ink;
+use super::{indent, re, GUTTER};
 use regex::{Captures, Regex};
 use serde::{Deserialize, Serialize};
 use std::sync::LazyLock;
@@ -46,6 +48,9 @@ pub struct McpFormField {
     pub required: bool,
     /// What it holds, "" while it holds nothing.
     pub value: String,
+    /// The screen has room for the start of `value` only, and "…" after it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub cut: bool,
     pub current: bool,
     /// How the highlighted field takes an answer; the others don't say.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -119,10 +124,6 @@ pub enum McpFormAction {
     Decline,
 }
 
-fn indent(line: &str) -> usize {
-    line.chars().take_while(|c| c.is_whitespace()).count()
-}
-
 fn is_zero(count: &usize) -> bool {
     *count == 0
 }
@@ -133,8 +134,15 @@ fn is_hint(line: &str) -> bool {
 
 /// The MCP form at the bottom of `lines`, or None when there is none. `wrong`
 /// says whether row `i` is drawn red, as what's wrong with a field is and what
-/// it's for isn't.
-pub fn read<S: AsRef<str>>(lines: &[S], wrong: &dyn Fn(usize) -> bool) -> Option<McpForm> {
+/// it's for isn't, and `ink` what its characters are drawn in: a text's rows are as
+/// its first is. One over unsent text (`held`) has another hint, already cut off `lines`.
+pub(super) fn read<S: AsRef<str>>(
+    lines: &[S],
+    wrong: &dyn Fn(usize) -> bool,
+    cols: usize,
+    ink: Ink,
+    held: bool,
+) -> Option<McpForm> {
     let line = |i: usize| lines[i].as_ref();
     let top = (0..lines.len()).rev().find(|&i| HEADER.is_match(line(i)))?;
     // The hint wraps on a narrow screen.
@@ -142,7 +150,11 @@ pub fn read<S: AsRef<str>>(lines: &[S], wrong: &dyn Fn(usize) -> bool) -> Option
         let rest = lines.get(i + 1).map_or("", |line| line.as_ref().trim());
         format!("{} {rest}", line(i).trim_end())
     };
-    let hint = (top + 1..lines.len()).find(|&i| is_hint(&hint_at(i)))?;
+    let hint = if held {
+        lines.len()
+    } else {
+        (top + 1..lines.len()).find(|&i| is_hint(&hint_at(i)))?
+    };
     let buttons = (top + 1..lines.len()).find(|&i| BUTTONS.is_match(line(i)))?;
     if buttons > hint {
         return None;
@@ -179,7 +191,13 @@ pub fn read<S: AsRef<str>>(lines: &[S], wrong: &dyn Fn(usize) -> bool) -> Option
     if link {
         form.url = Some(read_link(&lines[i..buttons]));
     } else {
-        read_fields(lines, i..buttons, &mut form, wrong);
+        let drawn = Drawn {
+            wrong,
+            cols,
+            ink,
+            grey: lines.get(hint).and_then(|row| ink(row.as_ref(), None)),
+        };
+        read_fields(lines, i..buttons, &mut form, &drawn);
     }
     let pressed = BUTTONS.captures(line(buttons))?;
     form.button = if pressed.get(1).is_some() {
@@ -189,8 +207,12 @@ pub fn read<S: AsRef<str>>(lines: &[S], wrong: &dyn Fn(usize) -> bool) -> Option
     } else {
         None
     };
-    let toggles = HINT_TOGGLE.is_match(&hint_at(hint));
     if let Some(current) = form.fields.iter_mut().find(|field| field.current) {
+        let toggles = if held {
+            matches!(current.value.as_str(), "Yes" | "No")
+        } else {
+            HINT_TOGGLE.is_match(&hint_at(hint))
+        };
         current.kind = Some(
             if current.choices.is_some() || current.kind == Some(McpFieldKind::List) {
                 McpFieldKind::List
@@ -234,10 +256,11 @@ fn read_fields<S: AsRef<str>>(
     lines: &[S],
     rows: std::ops::Range<usize>,
     form: &mut McpForm,
-    wrong: &dyn Fn(usize) -> bool,
+    drawn: &Drawn,
 ) {
     let mut column: Option<usize> = None;
     let mut value_below = false;
+    let mut text: Option<ValueRow> = None;
     for at in rows {
         let line = lines[at].as_ref();
         if line.trim().is_empty() {
@@ -262,7 +285,14 @@ fn read_fields<S: AsRef<str>>(
                 field[1].chars().count() + field.get(2).map_or(0, |m| m.as_str().chars().count());
             if column.is_none_or(|column| starts <= column) {
                 column = Some(starts);
-                form.fields.push(read_field(&field));
+                let mut added = read_field(&field);
+                drawn.cut_short(&mut added, line);
+                let written = field
+                    .get(5)
+                    .map_or(0, |value| value.as_str().chars().count());
+                let at = line.trim_end().chars().count() - written;
+                text = drawn.value(line, at, &added.value);
+                form.fields.push(added);
                 value_below = field.get(5).is_none();
                 continue;
             }
@@ -275,6 +305,12 @@ fn read_fields<S: AsRef<str>>(
         }
         if std::mem::take(&mut value_below) && indent(line) <= column.unwrap_or(0) + VALUE_INDENT {
             set_value(last, line.trim());
+            drawn.cut_short(last, line);
+            text = drawn.value(line, indent(line), &last.value);
+            continue;
+        }
+        text = text.and_then(|above| drawn.carry_on(above, last, line));
+        if text.is_some() {
             continue;
         }
         // Under a field: the choices of its open list, what it's for, or what is wrong with it.
@@ -289,15 +325,15 @@ fn read_fields<S: AsRef<str>>(
                     current: choice.get(1).is_some(),
                 });
         } else {
-            let note = if wrong(at) {
+            let note = if (drawn.wrong)(at) {
                 &mut last.error
             } else {
                 &mut last.description
             };
-            let text = line.trim();
+            let said = line.trim();
             *note = Some(match note.take() {
-                Some(before) => format!("{before} {text}"),
-                None => text.to_string(),
+                Some(before) => format!("{before} {said}"),
+                None => said.to_string(),
             });
         }
     }

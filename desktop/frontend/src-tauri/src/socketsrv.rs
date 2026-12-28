@@ -1363,7 +1363,7 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         pane_id: pane_id.clone(),
         held: options.contains_key("hold"),
         tool: options.contains_key("tool"),
-        askers: options.get("asker").cloned().into_iter().collect(),
+        askers: asker(&options).into_iter().collect(),
         form: options.contains_key("form"),
         compact: options.contains_key("compact"),
         // Filled in by the store, which is the only thing that sees the state
@@ -1425,19 +1425,16 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
     }
     let agent = crate::status::is_agent_key(&entry.key);
     let last = store.get(project, &entry.key);
-    let route = if agent {
-        crate::statusask::route(last.as_ref(), &entry, answered)
-    } else {
-        crate::statusask::Route::Publish
+    let prompt = options.contains_key("prompt");
+    let route = match (agent, prompt) {
+        (true, true) => crate::statusask::prompted(last.as_ref(), &entry),
+        (true, false) => crate::statusask::route(last.as_ref(), &entry, answered),
+        (false, _) => crate::statusask::Route::Publish,
     };
     match route {
         crate::statusask::Route::Ignore => return "OK".into(),
         crate::statusask::Route::Amend(askers) => {
-            store.amend(project, &entry.key, |e| {
-                e.askers = askers;
-                e.held |= entry.held;
-                e.form |= entry.form;
-            });
+            crate::nextinline::reported(app, store, project, &entry, askers, prompt);
             // A finish still waits its turn behind the question (donehold.rs).
             if value != crate::status::STATUS_DONE {
                 return "OK".into();
@@ -1456,7 +1453,7 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
             let _ = app.emit("status-changed", &home);
         }
     }
-    if options.contains_key("prompt") {
+    if prompt {
         if !options.contains_key("wake") {
             crate::bgtasks::settle(project, &entry.key);
         }
@@ -1482,7 +1479,6 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
     }
     match last.filter(|last| crate::nextask::ends_wait(last, &entry)) {
         Some(asked) => {
-            let prompt = options.contains_key("prompt");
             crate::nextask::wait_ends(app, store, project, asked, entry, prompt);
         }
         None => {
@@ -1490,6 +1486,15 @@ fn cmd_set_status(args: &[String], store: &StatusStore, app: &AppHandle) -> Stri
         }
     }
     "OK".into()
+}
+
+/// Who a Waiting report says asked, and what kind of question it is.
+fn asker(options: &HashMap<String, String>) -> Option<crate::status::Asker> {
+    Some(crate::status::Asker {
+        id: options.get("asker")?.clone(),
+        form: options.contains_key("form"),
+        held: options.contains_key("hold"),
+    })
 }
 
 /// Whether a report is the agent's own word on its turn, which a Done held back
@@ -1535,10 +1540,7 @@ pub(crate) fn publish(
     }
     crate::agent_checkpoint::reported(app, project, &held);
     if !store.is_closing(pane_id) {
-        let _ = app.emit("status-changed", project);
-        if crate::notifychannels::NotificationEvent::of_status(&held.value).is_some() {
-            crate::statusroute::announce(app, project, &held);
-        }
+        tell(app, project, &held);
         if held.value == crate::status::STATUS_DONE {
             crate::jobs::event_runs::agent_finished(app, project, &held);
         }
@@ -1547,6 +1549,14 @@ pub(crate) fn publish(
         crate::agentturn::nudge();
     }
     true
+}
+
+/// Tell everyone who listens what `entry` says now.
+pub(crate) fn tell(app: &AppHandle, project: &str, entry: &StatusEntry) {
+    let _ = app.emit("status-changed", project);
+    if crate::notifychannels::NotificationEvent::of_status(&entry.value).is_some() {
+        crate::statusroute::announce(app, project, entry);
+    }
 }
 
 /// `agent_child <project> <key> <child> start|stop`: a sub-agent of the agent
@@ -1583,9 +1593,9 @@ fn cmd_agent_child(args: &[String], app: &AppHandle) -> String {
             let Some(open) = store.get(project, key) else {
                 return "OK".into();
             };
-            match crate::statusask::route(Some(&open), &open, Some(child)) {
+            match crate::statusask::stopped(&open, child) {
                 crate::statusask::Route::Amend(askers) => {
-                    store.amend(project, key, |e| e.askers = askers);
+                    crate::nextinline::left_with(app, &store, project, key, askers);
                 }
                 crate::statusask::Route::Publish => {
                     publish(app, &store, project, crate::agentturn::running(&open));

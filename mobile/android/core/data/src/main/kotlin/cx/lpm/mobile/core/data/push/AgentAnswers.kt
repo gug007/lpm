@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.data.push
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.LpmClientFactory
 import cx.lpm.mobile.core.data.client.answerAgent
+import cx.lpm.mobile.core.data.client.answeredSince
 import cx.lpm.mobile.core.data.link.HostProber
 import cx.lpm.mobile.core.data.mac.CredentialStore
 import cx.lpm.mobile.core.data.mac.MacStore
@@ -10,6 +11,7 @@ import cx.lpm.mobile.core.data.mac.ThisDevice
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.review.ReviewAsk
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.terminals.composerPrompts
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -58,8 +60,13 @@ class AgentAnswers @Inject constructor(
         val live = liveClient(answer.serverId)
         return withTimeoutOrNull(BUDGET_MS) {
             if (live != null) {
-                val reply = withTimeoutOrNull(LIVE_MS) { overLive(live.first, answer) }
+                val reqId = UUID.randomUUID().toString()
+                val reply = withTimeoutOrNull(LIVE_MS) { overLive(live.first, answer, reqId) }
                 if (reply != null) return@withTimeoutOrNull reply.outcome
+                // Answered in the app meanwhile: this one mustn't get there first.
+                if (live.first.answeredSince(reqId, answer.terminalId)) {
+                    return@withTimeoutOrNull AnswerOutcome.Sent
+                }
                 // A quiet link: the Mac takes only the first answer to a prompt, so an
                 // Allow, Deny or pick can be tried again on a connection of its own;
                 // written words (a reply, an answer typed into a dialog) aren't sent twice.
@@ -76,6 +83,15 @@ class AgentAnswers @Inject constructor(
                 c.answerAgent(answer, reqId)
             }?.outcome ?: AnswerOutcome.Unreachable(mac.displayName)
         } ?: AnswerOutcome.Unreachable(mac?.displayName ?: live?.second)
+    }
+
+    /** Puts the words of an answer that can't go in its tab's message box, with its Mac open. */
+    fun keep(answer: AgentAnswer) {
+        val text = answer.text ?: return
+        val mac = session?.state?.value?.activeRecord ?: return
+        if (mac.via != null || answer.serverId.isNullOrEmpty()) return
+        if (mac.serverId != answer.serverId) return
+        session?.composerPrompts()?.keep(answer.terminalId, answer.project, text, asks = true)
     }
 
     /** The live Mac's reply to an answer sent over its link. */
@@ -95,8 +111,7 @@ class AgentAnswers @Inject constructor(
         return client to record.displayName
     }
 
-    private suspend fun overLive(client: LpmClient, answer: AgentAnswer): Reply {
-        val reqId = UUID.randomUUID().toString()
+    private suspend fun overLive(client: LpmClient, answer: AgentAnswer, reqId: String): Reply {
         val reply = CompletableDeferred<Reply>()
         waiting[reqId] = reply
         return try {

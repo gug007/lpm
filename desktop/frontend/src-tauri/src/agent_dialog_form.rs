@@ -3,8 +3,7 @@
 // options when they have one, and a note to go with the answer. The twin of
 // src/agentDialogForm.ts: keep the two in step.
 use super::{
-    parse, re, AgentDialog, OPTION, PREVIEW_BOTTOM, PREVIEW_EDGE, PREVIEW_TOP,
-    SOLID_RULE, TRANSCRIPT_LINE,
+    re, AgentDialog, OPTION, PREVIEW_BOTTOM, PREVIEW_EDGE, PREVIEW_TOP, SOLID_RULE, TRANSCRIPT_LINE,
 };
 use crate::termgrid::Grid;
 #[cfg(test)]
@@ -39,7 +38,9 @@ pub enum FormAction {
 pub(super) static FORM_TABS: LazyLock<Regex> =
     LazyLock::new(|| re(r"^\s*(?:(?:←\s*)?[☐☒✔]\s|Ask(?: · | {2,})\S)"));
 static ASK_TITLE: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*Ask(?: · | {2,})"));
-static ASK_GAP: LazyLock<Regex> = LazyLock::new(|| re(r"\s{2,}"));
+// Two spaces can stand in a label: Claude leaves two columns to an emoji newer than
+// the terminal's widths, which draws it over one.
+static ASK_GAP: LazyLock<Regex> = LazyLock::new(|| re(r"\s{3,}"));
 // "Color:  Red", under the "Ask" tabs.
 static ASK_REVIEW: LazyLock<Regex> = LazyLock::new(|| re(r"^\s*(\S.*?):\s{2,}(\S.*)$"));
 static TAB_SPLIT: LazyLock<Regex> = LazyLock::new(|| re(r"\s{2,}[☐☒✔]\s"));
@@ -57,8 +58,6 @@ const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 const ESC: &str = "\x1b";
 const CLEAR_LINE: &str = "\x15";
-/// Anything longer belongs in the terminal.
-const MAX_NOTE_CHARS: usize = 1000;
 
 const MARKS: [char; 3] = ['☐', '☒', '✔'];
 const REVIEW_TITLE: &str = "Review your answers";
@@ -77,7 +76,7 @@ fn read_ask_tabs(row: &str) -> Vec<AgentDialogTab> {
         .map(|(i, tab)| {
             let (label, chosen) = chosen_label(tab);
             AgentDialogTab {
-                label,
+                label: label.to_string(),
                 done: chosen || i + 1 == labels.len(),
                 current: false,
             }
@@ -147,7 +146,7 @@ pub(super) fn with_current_tab(tabs: &mut [AgentDialogTab], lit: &str, before: &
     let same: Vec<usize> = (0..tabs.len())
         .filter(|&i| tabs[i].label == label)
         .collect();
-    let earlier = before.matches(label.as_str()).count();
+    let earlier = before.matches(label).count();
     let Some(&at) = same.get(earlier).or(same.last()) else {
         return;
     };
@@ -157,10 +156,10 @@ pub(super) fn with_current_tab(tabs: &mut [AgentDialogTab], lit: &str, before: &
 }
 
 /// A label without the tick that says it was the answer given, and whether it had one.
-pub(super) fn chosen_label(label: &str) -> (String, bool) {
-    match label.strip_suffix(" ✔") {
-        Some(rest) => (rest.to_string(), true),
-        None => (label.to_string(), false),
+pub(super) fn chosen_label(label: &str) -> (&str, bool) {
+    match label.strip_suffix('✔') {
+        Some(rest) if rest.ends_with(char::is_whitespace) => (rest.trim_end(), true),
+        _ => (label, false),
     }
 }
 
@@ -283,7 +282,6 @@ pub fn form_writes(tabs: Option<&[AgentDialogTab]>, action: &FormAction) -> Opti
         FormAction::Cancel => vec![ESC],
         FormAction::Note { text } => {
             let line: String = text.split_whitespace().collect::<Vec<_>>().join(" ");
-            let line: String = line.chars().take(MAX_NOTE_CHARS).collect();
             // Esc goes with what comes before it: one written alone is the key
             // that stops the agent (agentturn.rs).
             return Some(if line.is_empty() {
@@ -364,12 +362,13 @@ pub fn read_screen(output: &str, cols: u16, rows: u16) -> Option<AgentDialog> {
 }
 
 /// A screen of `cols` × `rows` that keeps what a dialog is read by: which cells
-/// are drawn highlighted, which faint, and which rows start in red.
+/// are drawn highlighted, which faint, and what each is drawn in.
 pub fn dialog_grid(cols: u16, rows: u16) -> Grid {
     let mut grid = Grid::new(cols.into(), rows.into());
     grid.track_highlight();
     grid.track_faint();
     grid.track_red();
+    grid.track_ink();
     grid
 }
 
@@ -377,15 +376,20 @@ pub fn dialog_grid(cols: u16, rows: u16) -> Grid {
 /// drawn highlighted.
 pub fn read_grid(grid: &Grid) -> Option<AgentDialog> {
     let lines = grid.drawn_rows();
-    if let Some(form) = super::mcp::read(&lines, &|i| grid.starts_red(i)) {
+    let cols = grid.own_cols();
+    let ink = grid.inks(&lines);
+    let held = super::above_draft(&lines);
+    let (rows, lacks) = super::fold::cut_fold(held.unwrap_or(&lines));
+    let wrong = |i| grid.starts_red(i);
+    if let Some(form) = super::mcp::read(&rows, &wrong, cols, &ink, held.is_some()) {
         return Some(AgentDialog {
             question: form.message.clone(),
             mcp_form: Some(form),
-            folded: super::folded_rows(&lines),
+            folded: lacks.folded,
             ..Default::default()
         });
     }
-    let mut dialog = parse(&lines, grid.own_cols())?;
+    let mut dialog = super::parse_inked(&lines, cols, &ink)?;
     if let Some(tabs) = dialog
         .tabs
         .as_mut()

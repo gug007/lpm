@@ -31,3 +31,22 @@ internal fun unsentRemainder(sent: String, now: String): String {
     if (now.trimEnd() == gone) return ""
     return if (now.startsWith(gone)) now.drop(gone.length).trimStart() else now
 }
+
+/**
+ * [prompt] takes the place of the `/name args` it was worked out from, [run], for [send] to
+ * send. What was typed after that meanwhile stays in the message box.
+ */
+internal fun ComposerStore.workedOut(run: SentDraft, prompt: String, send: () -> Unit) {
+    val index = current.tabs.indexOfFirst { it.id == run.tab }
+    if (index < 0) return
+    switchTab(index)
+    val since = unsentRemainder(run.text, current.text)
+    reword(prompt)
+    send()
+    if (since.isEmpty()) return
+    if (current.activeTab.id == run.tab) {
+        reword("$prompt $since")
+    } else {
+        takeBack(since)
+    }
+}

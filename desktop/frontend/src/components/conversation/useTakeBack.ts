@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { driving } from "../../conversation/driving";
 import { promptToEdit, type PendingPrompt } from "../../conversation/pending";
 import { takeBackQueued, type QueuedTaken } from "../../conversation/takeBackQueued";
 import { toast } from "../../notifications/toast";
@@ -41,7 +42,7 @@ export function useTakeBack(
       busy.current = true;
       setTaking(id);
       try {
-        const taken = await takeBackQueued(terminalId, queued, at);
+        const taken = await driving(terminalId, () => takeBackQueued(terminalId, queued, at));
         if (taken !== "taken") return WHY[taken]();
         const { text, images } = promptToEdit(queued[at]);
         dismiss(id);

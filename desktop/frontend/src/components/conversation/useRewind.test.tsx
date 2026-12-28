@@ -9,6 +9,8 @@ const commands = vi.hoisted(() => ({
   AgentConversationDetail: vi.fn(),
   AgentCheckpointPlan: vi.fn(),
   AgentCheckpointRestore: vi.fn(),
+  AgentConversationImage: vi.fn(),
+  SaveClipboardImage: vi.fn(),
 }));
 vi.mock("../../../bridge/commands", () => commands);
 const agent = vi.hoisted(() => ({ rewindAgent: vi.fn(() => Promise.resolve()), rewindForResend: vi.fn(() => Promise.resolve()) }));
@@ -31,7 +33,7 @@ const items: ConversationItem[] = [
   { id: "e1", kind: "tool", what: "edit", verb: "Edited", path: "/app/a.ts", state: "done" },
   { id: "t1", kind: "text", text: "Done." },
 ];
-const plan = { files: 1, applies: true, later: 0, headMoved: false, others: false, covered: true };
+const plan = { files: 1, applies: true, later: 0, headMoved: false, others: false, covered: true, since: true };
 
 let root: Root;
 let rewinds: Rewinds;
@@ -80,13 +82,35 @@ afterEach(() => {
 describe("useRewind with lpm's checkpoints", () => {
   it("rewinds Claude's chat only and puts the files back itself", async () => {
     const asked = await rewindAnswering(items, true);
-    expect(commands.AgentCheckpointPlan).toHaveBeenCalledWith("app", "term", "c1", ["/app/a.ts"]);
+    expect(commands.AgentCheckpointPlan).toHaveBeenCalledWith("app", "term", "c1", ["/app/a.ts"], true);
+    expect(asked.plan.files).toEqual({ count: 1, whole: false, others: false });
     expect(asked.plan.checkpoint).toBe("c1");
     expect(agent.rewindAgent).toHaveBeenCalledWith("term", expect.objectContaining({ prompt: "Fix it" }), false);
-    expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", true);
+    expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", false, true);
     const options = toast.success.mock.calls[0][1] as unknown as { actions: { label: string }[] };
     expect(options.actions.map((a) => a.label)).toEqual(["Undo"]);
     expect(edit).toHaveBeenCalledWith("Fix it");
+  });
+
+  it("marks the chat gone back before the files are, so a prompt sent meanwhile stays in it", async () => {
+    await rewindAnswering(items, true);
+    const [marked] = commands.AgentConversationRewound.mock.invocationCallOrder;
+    const [restored] = commands.AgentCheckpointRestore.mock.invocationCallOrder;
+    expect(marked).toBeLessThan(restored);
+  });
+
+  it("puts every file back when the chat's changes won't come off alone", async () => {
+    commands.AgentCheckpointPlan.mockResolvedValue({ ...plan, files: 4, applies: false, others: true });
+    const asked = await rewindAnswering(items, true);
+    expect(asked.plan.files).toEqual({ count: 4, whole: true, others: true });
+    expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", true, true);
+  });
+
+  it("expects every file back from a computer on an older lpm", async () => {
+    commands.AgentCheckpointPlan.mockResolvedValue({ ...plan, files: 3, since: undefined });
+    const asked = await rewindAnswering(items, true);
+    expect(asked.plan.files).toEqual({ count: 1, whole: true, others: false });
+    expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", true, true);
   });
 
   it("leaves the files to Claude when lpm doesn't hold every one", async () => {
@@ -111,13 +135,30 @@ describe("useRewind with lpm's checkpoints", () => {
     expect(commands.AgentCheckpointRestore).not.toHaveBeenCalled();
   });
 
-  it("says when Claude went back but the files couldn't", async () => {
+  it("says when Claude went back but the files couldn't, with the prompt back all the same", async () => {
     commands.AgentCheckpointRestore.mockRejectedValue("Wait for the agent to finish.");
     await rewindAnswering(items, true);
+    expect(commands.AgentConversationRewound).toHaveBeenCalledWith("app", "claude", "s1", "p1");
+    expect(edit).toHaveBeenCalledWith("Fix it");
+    expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).toHaveBeenCalledWith(
       "Claude went back, but lpm couldn't put the files back. Wait for the agent to finish.",
       { id: "t1" },
     );
+  });
+
+  it("sends an edited prompt on when only the files couldn't go back", async () => {
+    commands.AgentCheckpointRestore.mockRejectedValue("No.");
+    act(() => root.render(<Harness list={items} />));
+    let done!: Promise<boolean>;
+    act(() => {
+      done = rewinds.resend!(saved);
+    });
+    await flush();
+    act(() => rewinds.ask!.answer(true));
+    expect(await act(() => done)).toBe(true);
+    expect(commands.AgentConversationRewound).toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledWith("Claude went back, but lpm couldn't put the files back. No.", { id: "t1" });
   });
 
   it("rewinds for a resend the same way", async () => {
@@ -130,7 +171,24 @@ describe("useRewind with lpm's checkpoints", () => {
     act(() => rewinds.ask!.answer(true));
     expect(await act(() => done)).toBe(true);
     expect(agent.rewindForResend).toHaveBeenCalledWith("term", "p1", false, expect.any(Function), expect.any(Function));
-    expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", true);
+    expect(commands.AgentCheckpointRestore).toHaveBeenCalledWith("app", "term", "c1", false, true);
+  });
+
+  it("puts the prompt's pictures back with its words", async () => {
+    const seen: PromptItem = { id: "p3", kind: "prompt", text: "What's wrong here?", images: 2 };
+    commands.AgentConversationImage.mockResolvedValue({ mime: "image/png", data: "AAAA" });
+    commands.SaveClipboardImage.mockResolvedValueOnce("/tmp/1.png").mockResolvedValueOnce("/tmp/2.png");
+    await rewindAnswering([seen], false);
+    expect(edit).toHaveBeenCalledWith("[Image #1] [Image #2] What's wrong here?", { 1: "/tmp/1.png", 2: "/tmp/2.png" });
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("puts back what it can read and says a picture is missing", async () => {
+    const seen: PromptItem = { id: "p4", kind: "prompt", text: "And here?", images: 1 };
+    commands.AgentConversationImage.mockRejectedValue(new Error("gone"));
+    await rewindAnswering([seen], false);
+    expect(edit).toHaveBeenCalledWith("And here?");
+    expect(toast.error).toHaveBeenCalledWith("Couldn't add the image");
   });
 
   it("puts all of a long prompt back, and rewinds nothing when it can't be read", async () => {

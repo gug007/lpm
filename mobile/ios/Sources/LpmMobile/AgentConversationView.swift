@@ -112,14 +112,7 @@ struct AgentConversationView: View {
                                                  }
                                                  reveal = ConversationReveal(place.row)
                                              },
-                                             cut: { item in
-                                                 guard item.cut else { return nil }
-                                                 return CutPrompt(whole: model.conversations.wholePrompt(source, item),
-                                                                  closed: item.closed) { quiet in
-                                                     quiet ? await model.conversations.readWholePrompt(source, item)
-                                                         : await model.wholePrompt(source, item)
-                                                 }
-                                             })
+                                             cut: { model.cutPrompt(source, $0) })
         let last = shown.live ? nil : list.items.last?.id
         let preview = shown.working ? ConversationEditPreview.previewed(list.items) : nil
         let landed = landing.read(last: list.items.last?.id, reply: list.items.last?.isText == true ? shown.reply : nil,
@@ -148,7 +141,7 @@ struct AgentConversationView: View {
         let room = placed.isEmpty ? ConversationPinnedPrompt.room(typeSize) : conversationRowGap
         let line = placed.isEmpty ? room : room + 1
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
-                            returnToEnd: list.sending.contains { $0.onItsWay && !$0.stay },
+                            sending: list.sending.filter { $0.onItsWay && !$0.stay }.map(\.id.uuidString),
                             entries: shown.entries, newest: shown.newest, sent: stay.note(list.sending),
                             ready: readyVideo.row(in: shown.viewed).map { row in { readyVideo.seen(); reveal = .top(of: row) } },
                             start: newRow, reveal: reveal, landing: landed, above: room, drawnAs: mode.rawValue,
@@ -224,7 +217,8 @@ struct AgentConversationView: View {
                                         live: shown.working ? list.items.last(where: \.startsTurn)?.id : nil,
                                         stay: $stay))
         .modifier(ConversationAgentsLayer(source: source, items: list.items, live: live,
-                                          busy: agent?.state == .working, surface: surface,
+                                          busy: agent?.state == .working, asking: agent?.state == .needsYou,
+                                          surface: surface,
                                           onOpenPath: onOpenPath, onCompose: onCompose))
         .modifier(ConversationAskDock(source: source, waiting: waiting, items: list.items,
                                       question: waitingOn ?? asked, answering: awaiting,
@@ -232,7 +226,7 @@ struct AgentConversationView: View {
                                       onSend: onSend, onShowTerminal: onShowTerminal, onFocusComposer: onFocusComposer))
         .modifier(ConversationRewindPrompt(source: source, plan: $rewinding,
                                            busy: model.rewinding.contains(source.terminal),
-                                           rewind: { await onRewind?($0, $1) ?? nil }, onCompose: onCompose))
+                                           rewind: { await onRewind?($0, $1) ?? nil }))
         .modifier(ConversationCommandSheets(source: source, rewinding: $rewinding))
         .modifier(SpeechBarInset(store: model.speech, background: surface))
         .frame(maxWidth: .infinity, maxHeight: .infinity)

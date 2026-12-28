@@ -84,7 +84,7 @@ function checkpointTurn(
 }
 
 /** A prompt's checkpoint set, or taken away as an undo of its turn does, with the
- *  files of it undone by themselves. */
+ *  files of it that went back. */
 export function setCheckpoint(sessionId: string, promptId: string, checkpoint: string | undefined): void {
   const into = sessions.get(sessionId);
   const at = into?.items.findIndex((item) => item.id === promptId) ?? -1;

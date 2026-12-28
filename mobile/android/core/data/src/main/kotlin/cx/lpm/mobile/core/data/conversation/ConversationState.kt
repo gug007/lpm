@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.model.AgentVideo
 import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ConversationHeld
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationKept
 import cx.lpm.mobile.core.model.ConversationMode
 import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ConversationPin
@@ -20,6 +21,8 @@ data class ConversationList(
     val loaded: Boolean = false,
     val error: String? = null,
     val loadingEarlier: Boolean = false,
+    /** The entry the Mac keeps it current from. */
+    val start: String? = null,
     /** Prompts sent from here the transcript doesn't have yet, oldest first. */
     val sending: List<PendingPrompt> = emptyList(),
     /** How full the agent's context window is, as the last frame that said put it. */
@@ -37,6 +40,9 @@ data class ConversationList(
     /** The videos the agent itself makes. */
     val agentVideos: List<AgentVideo> = emptyList()
 ) {
+    /** What it holds from before the entries the Mac keeps current. */
+    val kept: ConversationKept? get() = ConversationKept.of(items, start)
+
     /** The list once the Mac's [update] is in it. */
     fun with(update: ConversationUpdate): ConversationList = when {
         update.error != null -> copy(error = update.error)
@@ -62,19 +68,13 @@ data class ConversationList(
      * anything else is another conversation.
      */
     private fun reset(update: ConversationUpdate): ConversationList {
-        val known = items.mapTo(HashSet()) { it.id }
         val first = update.items.firstOrNull()?.id
         val head = items.indexOfFirst { it.id == first }
-        // A list sent again, as on a reconnect, still lacks what's queued: only the
-        // prompts it brings say what got there.
-        val arrived = update.items.filter { it.isPrompt && it.id !in known }.toMutableList()
-        val waiting = sending.filterNot { sent ->
-            arrived.firstOrNull { it.says(sent.text) }?.let(arrived::remove) == true
-        }
+        val waiting = sending.settled(update.items, before = items, loaded = loaded)
         return if (head > 0) {
-            copy(items = items.take(head) + update.items, sending = waiting)
+            copy(items = items.take(head) + update.items, start = first, sending = waiting)
         } else {
-            copy(items = update.items, more = update.more, sending = waiting)
+            copy(items = update.items, more = update.more, start = first, sending = waiting)
         }
     }
 
@@ -88,11 +88,7 @@ data class ConversationList(
                 next[at] = item
             } else {
                 next += item
-                // A prompt the agent wrote down is the oldest still on its way.
-                if (item.isPrompt && waiting.isNotEmpty()) {
-                    val settled = waiting.indexOfFirst { it.onItsWay }.coerceAtLeast(0)
-                    waiting = waiting.filterIndexed { at, _ -> at != settled }
-                }
+                waiting = waiting.settled(listOf(item), inOrder = true)
             }
         }
         return copy(items = next, sending = waiting)
@@ -101,18 +97,21 @@ data class ConversationList(
 
 /**
  * What kept a prompt out of the agent's terminal: a panel open in there in place of the
- * input box, which Esc closes or only steps back in, or the shell of an agent that quit.
+ * input box, which Esc closes or only steps back in, the shell of an agent that quit, or a
+ * question, which would take it as its answer.
  */
 enum class PromptHold {
     Closes,
     Stays,
-    Quit;
+    Quit,
+    Asks;
 
     companion object {
         /** As the terminal's page says it. */
         fun of(held: String): PromptHold = when (held) {
             "close" -> Closes
             "quit" -> Quit
+            "ask" -> Asks
             else -> Stays
         }
     }

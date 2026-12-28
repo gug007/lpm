@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { AgentSessionRef } from "../../agentSession";
 import type { AgentSessionSummary } from "../../agentSessions";
 import type { ForkMark } from "../../conversation/forkMarks";
@@ -8,6 +8,7 @@ import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { useAppStore } from "../../store/app";
 import { useComposerStore } from "../../store/composer";
 import { formatQuote } from "../composerQuote";
+import { learnChatShell } from "../terminal/learnShellPrompt";
 import { ConversationView } from "./ConversationView";
 import type { ConversationActions, RecentChats } from "./conversationScope";
 import { terminalChatActions } from "./terminalChatActions";
@@ -85,6 +86,7 @@ export function TabConversation({
   // doesn't draw every answer again.
   const latest = useRef({ paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd, startCmd });
   latest.current = { paneId, label, onReviewChanges, onFork, onForkCopy, onSwitchAccount, onOpenChat, session, status, launchCmd, startCmd };
+  useEffect(() => void learnChatShell(terminalId), [terminalId]);
   const canOpenChats = !!onOpenChat;
   const movable = !!onSwitchAccount && session.provider === "claude";
   // Only Claude's conversation can be cut at a message; a Codex fork takes it whole.

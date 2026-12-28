@@ -65,10 +65,7 @@ extension AppModel {
         var text = prompt.text
         if let entry, let whole = await wholePrompt(source, entry) { text = whole }
         let composer = composerStore(for: term.id, project: term.project, label: term.label)
-        composer.appendParagraph(text)
-        guard let item = prompt.item, conversations.showsImages else { return }
-        composer.addPictures(prompt.images) { [weak self] in
-            await self?.conversations.imageData(source, item: item, index: $0)
-        }
+        composer.appendParagraph(ConversationAgentsTray.typed(text))
+        if let item = prompt.item { addPictures(prompt.images, of: item, source, to: composer) }
     }
 }

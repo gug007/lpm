@@ -2,11 +2,12 @@ import SwiftUI
 
 /// How much of what a question is about is still out of view under its scroll.
 enum AskLinesLeft {
+    /// How tall the bar that says so is, at the default text size.
     static let bar: CGFloat = 24
 
     /// Lines `line` tall below a scroll `viewport` tall whose content ends at `bottom`,
     /// the ones the bar that says so covers among them; 0 at its end.
-    static func count(bottom: CGFloat, viewport: CGFloat, line: CGFloat) -> Int {
+    static func count(bottom: CGFloat, viewport: CGFloat, line: CGFloat, bar: CGFloat = bar) -> Int {
         let hidden = bottom - viewport
         guard viewport > 0, hidden > 1 else { return 0 }
         return max(1, Int(((hidden + bar) / line).rounded(.up)))
@@ -17,6 +18,7 @@ enum AskLinesLeft {
 /// to its end. The desktop's ConversationAskScroll.
 struct AskMoreLines: View {
     let count: Int
+    var bar = AskLinesLeft.bar
     let onEnd: () -> Void
 
     var body: some View {
@@ -29,7 +31,7 @@ struct AskMoreLines: View {
             .font(.caption.weight(.semibold))
             .lineLimit(1)
             .padding(.horizontal, 10)
-            .frame(height: AskLinesLeft.bar)
+            .frame(height: bar)
             .background(.regularMaterial)
             .overlay(alignment: .top) { Divider() }
             .contentShape(Rectangle())

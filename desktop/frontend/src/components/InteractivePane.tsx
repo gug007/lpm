@@ -22,7 +22,7 @@ import {
   UploadAndQuoteForTerminal,
   UploadClipboardImageForTerminal,
 } from "../../bridge/commands";
-import { sendTerminalInput, shellQuote } from "../terminal-io";
+import { copyInAgent, sendTerminalInput, shellQuote } from "../terminal-io";
 import { inPassiveColumn } from "../sideBySide";
 import { quoteImagePathForPaste } from "../composerValue";
 import { canFitHost, getTerminalTheme, isAtBottom, openTerminalLink, TERMINAL_FONT_FAMILY } from "./terminal-utils";
@@ -730,7 +730,7 @@ function createInteractiveSession(
     if (!canAppCopy()) return false;
     lastAppDragAt = 0;
     lastUserInputAt = Date.now();
-    sendTerminalInput(terminalId, "\x03").catch(() => {});
+    copyInAgent(terminalId).catch(() => {});
     return true;
   };
 

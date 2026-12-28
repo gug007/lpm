@@ -313,31 +313,44 @@ fun LpmClient.requestWake(targets: List<WakeTarget>, port: Int) = send(Wire.wake
 fun LpmClient.sendLiveActivity(on: Boolean) = send(Wire.liveActivity(on))
 
 /** A notification's answer; live only, so a dead link times out rather than resending it. */
-fun LpmClient.answerAgent(a: AgentAnswer, reqId: String) = sendLive(
-    Wire.answerAgent(
-        a.project,
-        a.terminalId,
-        a.key,
-        a.ts,
-        a.action.wire,
-        a.text,
-        reqId,
-        a.dialog,
-        a.option
+fun LpmClient.answerAgent(a: AgentAnswer, reqId: String) {
+    latestAnswers[a.terminalId] = reqId
+    sendLive(
+        Wire.answerAgent(
+            a.project,
+            a.terminalId,
+            a.key,
+            a.ts,
+            a.action.wire,
+            a.text,
+            reqId,
+            a.dialog,
+            a.option
+        )
     )
-)
+}
 
+/** What's on the agent's screen now; live only, as whoever shows it asks again once linked. */
 fun LpmClient.requestAgentDialog(project: String, terminalId: String, start: Boolean = false) =
-    send(Wire.agentDialog(project, terminalId, start))
+    sendLive(Wire.agentDialog(project, terminalId, start))
+
+/** Whether another answer was given in [terminal] after the one sent as [reqId]. */
+internal fun LpmClient.answeredSince(reqId: String, terminal: String): Boolean =
+    latestAnswers[terminal]?.let { it != reqId } ?: false
+
+private fun LpmClient.sendAnswer(read: AgentDialogRead, text: String, reqId: String) {
+    latestAnswers[read.terminalId] = reqId
+    send(text, reqId)
+}
 
 fun LpmClient.pickAgentDialog(read: AgentDialogRead, option: String, reqId: String) =
-    send(Wire.pickAgentDialog(read, option, reqId))
+    sendAnswer(read, Wire.pickAgentDialog(read, option, reqId), reqId)
 
 fun LpmClient.actOnAgentDialog(read: AgentDialogRead, form: AgentFormAction, reqId: String) =
-    send(Wire.actOnAgentDialog(read, form, reqId))
+    sendAnswer(read, Wire.actOnAgentDialog(read, form, reqId), reqId)
 
 fun LpmClient.actOnMcpForm(read: AgentDialogRead, action: McpFormAction, reqId: String) =
-    send(Wire.actOnMcpForm(read, action, reqId))
+    sendAnswer(read, Wire.actOnMcpForm(read, action, reqId), reqId)
 
 fun LpmClient.writeAgentDialog(
     read: AgentDialogRead,
@@ -345,7 +358,7 @@ fun LpmClient.writeAgentDialog(
     text: String,
     approve: Boolean,
     reqId: String
-) = send(Wire.writeAgentDialog(read, option, text, approve, reqId))
+) = sendAnswer(read, Wire.writeAgentDialog(read, option, text, approve, reqId), reqId)
 
 fun LpmClient.rewindAgent(
     project: String,
@@ -365,7 +378,8 @@ fun LpmClient.rewindAgent(
         reqId,
         stop,
         plan.checkpoint,
-        plan.paths
+        plan.paths,
+        plan.files?.whole ?: true
     )
 )
 
@@ -377,8 +391,12 @@ fun LpmClient.stopAgent(project: String, terminalId: String, prompt: String, req
 
 fun LpmClient.undoTurns(terminalId: String, reqId: String) = send(Wire.undoTurns(terminalId, reqId))
 
-fun LpmClient.undoTurnPlan(checkpoint: String, paths: List<String>?, reqId: String) =
-    send(Wire.undoTurnPlan(checkpoint, reqId, paths))
+fun LpmClient.undoTurnPlan(
+    checkpoint: String,
+    paths: List<String>,
+    reqId: String,
+    since: Boolean = false
+) = send(Wire.undoTurnPlan(checkpoint, reqId, paths, since))
 
 fun LpmClient.undoTurn(terminalId: String, checkpoint: String, whole: Boolean, reqId: String) =
     send(Wire.undoTurn(terminalId, checkpoint, whole, reqId))
@@ -475,6 +493,8 @@ fun LpmClient.launchLpm() = send(Wire.launchLpm())
 fun LpmClient.claim(id: String) = send(Wire.claim(id))
 
 fun LpmClient.sendInput(id: String, data: String) = sendLive(Wire.input(id, data))
+
+fun LpmClient.sendEnter(id: String, again: Boolean) = sendLive(Wire.enter(id, again))
 
 fun LpmClient.resize(id: String, cols: Int, rows: Int) = sendLive(Wire.resize(id, cols, rows))
 

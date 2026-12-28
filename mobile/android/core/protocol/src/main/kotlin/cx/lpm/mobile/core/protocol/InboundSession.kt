@@ -75,7 +75,8 @@ internal val sessionParsers = parsers {
         Inbound.RewindAgent(
             reqId = o["reqId"].reqIdString(),
             error = o.failure("Claude couldn't rewind."),
-            undo = if (o.ok) o.string("undo") else null
+            undo = if (o.ok) o.string("undo") else null,
+            filesError = if (o.ok) o.string("filesError") else null
         )
     }
     put("stopAgent") { o ->

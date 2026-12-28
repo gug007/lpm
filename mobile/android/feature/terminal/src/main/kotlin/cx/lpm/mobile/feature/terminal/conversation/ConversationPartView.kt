@@ -37,6 +37,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.LinkButton
+import cx.lpm.mobile.core.designsystem.component.LocalReaderToggles
 import cx.lpm.mobile.core.designsystem.component.MarkdownCodeInfo
 import cx.lpm.mobile.core.designsystem.component.MarkdownText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -74,6 +75,7 @@ internal fun ConversationPartView(
 ) {
     var full by rememberSaveable { mutableStateOf(false) }
     val load = rememberPartLoad()
+    val toggles = LocalReaderToggles.current
     val wraps = remember(part) {
         part.style == ConversationPart.Style.Diff && MarkdownCodeInfo.diffOffersWrap(part.text)
     }
@@ -92,8 +94,18 @@ internal fun ConversationPartView(
         if (part.label.isNotEmpty()) {
             PartLabel(part, load, rest, wraps = wraps && file == null)
         }
-        val loaded = { if (part.style != ConversationPart.Style.Markdown) full = true }
-        if (part.earlier > 0) ConversationPartCut(part, rest, load, onLoad = loaded)
+        val inPlace = part.style == ConversationPart.Style.Markdown
+        val loaded = {
+            if (inPlace) {
+                toggles?.filled()
+            } else {
+                full = true
+            }
+            Unit
+        }
+        if (part.earlier > 0) {
+            ConversationPartCut(part, rest, load, inPlace = inPlace, onLoad = loaded)
+        }
         if (folds && tail) ShowAll(lines.size, hidden, tail = true) { full = true }
         if (part.style == ConversationPart.Style.Markdown) {
             MarkdownText(part.text)
@@ -101,7 +113,9 @@ internal fun ConversationPartView(
             PartBox(part.style, shown, folds, tail, file, wraps, onOpenPath)
         }
         if (folds && !tail) ShowAll(lines.size, hidden, tail = false) { full = true }
-        if (part.earlier == 0) ConversationPartCut(part, rest, load, onLoad = loaded)
+        if (part.earlier == 0) {
+            ConversationPartCut(part, rest, load, inPlace = inPlace, onLoad = loaded)
+        }
     }
     ConversationPartAlert(load)
     if (full) {

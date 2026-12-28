@@ -4,8 +4,9 @@
 //! bounded number, reads a bounded number of bytes, only parses a line whose raw
 //! text holds the words, and gives up as soon as a newer search starts.
 use crate::agent_conversation::str_of;
-use crate::agent_conversation_claude::block_id;
-use crate::agent_conversation_codex_entries::CodexEntries;
+use crate::agent_conversation_claude::{asked, block_id, from_person};
+use crate::agent_conversation_codex::injected;
+use crate::agent_conversation_codex_entries::{marked_up, CodexEntries};
 use crate::agent_conversation_opencode_search as opencode;
 use crate::agent_last_answer_codex::codex_rollout_path;
 use crate::agent_sessions::{content_text, AgentSessionSummary};
@@ -246,6 +247,12 @@ fn scan(
         let Ok(record) = serde_json::from_slice::<Value>(&line) else {
             continue;
         };
+        if let Some((text, item)) = marked_up(&record) {
+            if let Some(at) = matcher.words.find(&text).filter(|_| !full) {
+                hits.push(hit(transcript, "prompt", &text, at.range(), item));
+            }
+            continue;
+        }
         if entries.take(&record, lines, &mut hits) || full {
             continue;
         }
@@ -277,9 +284,9 @@ fn claude_entry(record: &Value, matcher: &Matcher) -> String {
 }
 
 /// Who said what in one transcript record: the reader's prompt or the agent's
-/// reply, leaving out tool calls and results, and what the CLI wraps in markup
-/// (slash commands, reminders, a teammate's message, the instructions Codex
-/// sends ahead).
+/// reply, leaving out tool calls and results, and the prompts the CLI wraps in
+/// markup (slash commands, reminders, a teammate's message, the instructions
+/// Codex sends ahead). Markup of the reader's own, or in a reply, is said.
 fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
     let (role, content) = if provider == "codex" {
         let payload = record.get("payload")?;
@@ -292,6 +299,7 @@ fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
         if ["isMeta", "isSidechain", "isCompactSummary"]
             .into_iter()
             .any(flagged)
+            || !from_person(record)
         {
             return None;
         }
@@ -308,11 +316,14 @@ fn said(provider: &str, record: &Value) -> Option<(&'static str, String)> {
         _ => return None,
     };
     let text = content_text(content, "\n")?;
-    let trimmed = text.trim_start();
-    if trimmed.is_empty() || trimmed.starts_with('<') || trimmed.starts_with("# AGENTS.md") {
-        return None;
-    }
-    Some((said_by, text))
+    let command = |text: &str| text.starts_with("<command-") || text.starts_with("<bash-input");
+    let text = match (said_by, provider) {
+        ("prompt", "codex") if injected(&text) => return None,
+        ("prompt", "claude") if command(text.trim_start()) => return None,
+        ("prompt", "claude") => asked(record)?,
+        _ => text,
+    };
+    (!text.trim().is_empty()).then_some((said_by, text))
 }
 
 fn hit(

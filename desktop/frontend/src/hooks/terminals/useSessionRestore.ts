@@ -5,6 +5,7 @@ import {
   collectPersistedTabs,
   getProjectTerminals,
   rememberLostSessions,
+  updateProjectTerminalsCache,
   type PersistedTab,
 } from "../../terminals";
 import {
@@ -16,6 +17,7 @@ import {
 } from "../../paneTree";
 import {
   IS_MIRROR_WINDOW,
+  onMirrorClosed,
   onMirrorTree,
   requestMirrorTree,
 } from "../../mirror";
@@ -80,6 +82,9 @@ export function useSessionRestore({
     // Re-request until the owner answers so mount ordering doesn't matter.
     if (IS_MIRROR_WINDOW) {
       let gotTree = false;
+      const offClosed = onMirrorClosed(projectName, (history) =>
+        updateProjectTerminalsCache(projectName, { ...getProjectTerminals(projectName), history }),
+      );
       const off = onMirrorTree(projectName, (payload) => {
         gotTree = true;
         setRestoring(null);
@@ -103,6 +108,7 @@ export function useSessionRestore({
       window.addEventListener("focus", onWinFocus);
       return () => {
         off();
+        offClosed();
         clearInterval(retry);
         clearTimeout(stopRetry);
         window.removeEventListener("focus", onWinFocus);

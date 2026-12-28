@@ -308,6 +308,7 @@ targets:
       - Sources/LpmMobile/MarkdownFence.swift
       - Sources/LpmMobile/MarkdownCodeBlock.swift
       - Sources/LpmMobile/CodeWrapButton.swift
+      - Sources/LpmMobile/ReaderToggles.swift
       - Sources/LpmMobile/MarkdownDiagram.swift
       - Sources/LpmMobile/ShellCommand.swift
       - Sources/LpmMobile/PlainCommands.swift

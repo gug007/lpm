@@ -12,6 +12,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSectionHeader
 import cx.lpm.mobile.core.designsystem.component.ContextMenuSubmenu
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -22,11 +23,11 @@ import cx.lpm.mobile.core.model.detail
 fun ColumnScope.TabClaudeAccountMenuRoute(
     session: SessionKey,
     term: TerminalInfo,
-    working: Boolean,
+    agent: AgentState?,
     viewModel: TabClaudeAccountMenuViewModel = tabClaudeAccountViewModel(session)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TabClaudeAccountMenu(state, term, working, onPick = rememberSwitch(viewModel, term))
+    TabClaudeAccountMenu(state, term, agent, onPick = rememberSwitch(viewModel, term))
 }
 
 /** The same accounts listed straight in a menu: a limit bar's Other account. */
@@ -37,7 +38,7 @@ fun ColumnScope.TabClaudeAccountChoicesRoute(
     viewModel: TabClaudeAccountMenuViewModel = tabClaudeAccountViewModel(session)
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    TabClaudeAccountChoices(state, term, working = false, onPick = rememberSwitch(viewModel, term))
+    TabClaudeAccountChoices(state, term, agent = null, onPick = rememberSwitch(viewModel, term))
 }
 
 @Composable
@@ -64,13 +65,13 @@ private fun rememberSwitch(
 /**
  * The account the tab's conversation runs as, and the Mac's other accounts to continue
  * it on, each with its usage, as on the desktop. A turn in progress is interrupted and
- * carried on there.
+ * carried on there, and a question that waits is closed.
  */
 @Composable
 fun ColumnScope.TabClaudeAccountMenu(
     state: TabClaudeAccountMenuUiState,
     term: TerminalInfo,
-    working: Boolean,
+    agent: AgentState?,
     onPick: (ClaudeAccountInfo) -> Unit
 ) {
     val accounts = state.accounts ?: return
@@ -80,7 +81,7 @@ fun ColumnScope.TabClaudeAccountMenu(
         icon = painterResource(DesignR.drawable.ic_account_circle),
         subtitle = term.claudeAccount?.let(accounts::label)
     ) {
-        TabClaudeAccountChoices(state, term, working, onPick)
+        TabClaudeAccountChoices(state, term, agent, onPick)
     }
 }
 
@@ -89,14 +90,14 @@ fun ColumnScope.TabClaudeAccountMenu(
 fun ColumnScope.TabClaudeAccountChoices(
     state: TabClaudeAccountMenuUiState,
     term: TerminalInfo,
-    working: Boolean,
+    agent: AgentState?,
     onPick: (ClaudeAccountInfo) -> Unit
 ) {
     val accounts = state.accounts ?: return
-    val heading = if (working) {
-        R.string.claudeaccount_tab_interrupt
-    } else {
-        R.string.claudeaccount_tab_continue
+    val heading = when (agent) {
+        AgentState.NeedsYou -> R.string.claudeaccount_tab_close_question
+        AgentState.Working -> R.string.claudeaccount_tab_interrupt
+        else -> R.string.claudeaccount_tab_continue
     }
     ContextMenuSectionHeader(stringResource(heading))
     accounts.accounts.forEach { a ->

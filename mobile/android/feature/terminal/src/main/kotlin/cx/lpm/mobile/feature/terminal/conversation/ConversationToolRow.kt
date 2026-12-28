@@ -84,10 +84,10 @@ internal fun ConversationToolRow(
             ConversationStepMenu(
                 expanded = menuOpen,
                 onDismiss = { menuOpen = false },
+                item = item,
                 tool = tool,
                 spoken = said,
-                detail = actions.detail(item),
-                onOpenPath = actions.onOpenPath
+                actions = actions
             )
         }
     ) {

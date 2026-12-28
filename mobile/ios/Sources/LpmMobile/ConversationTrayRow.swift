@@ -60,7 +60,7 @@ struct ConversationTrayRow: View {
     private var time: some View {
         if agent.state == .working, let at = agent.at {
             ConversationStepClock(since: at, font: .caption, style: .secondary)
-        } else if let time = agent.tool.agentTime(since: agent.at, running: agent.state == .working) {
+        } else if let time = agent.state == .working ? "Running" : agent.tool.agent?.tookText {
             Text(time).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
         }
     }

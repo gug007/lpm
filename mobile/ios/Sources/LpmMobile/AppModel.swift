@@ -1881,11 +1881,19 @@ final class AppModel {
         }
         client?.subscribe(id)
     }
+    /// The screen is out of sight, up only until its messages are in.
+    func leaveTerminalScreen(_ id: String, key: AnyObject) {
+        letGo(id, terminalScreens.leave(id, key: key))
+    }
     func closeTerminalScreen(_ id: String, key: AnyObject) {
-        switch terminalScreens.close(id, key: key) {
+        letGo(id, terminalScreens.close(id, key: key))
+    }
+    private func letGo(_ id: String, _ closed: TerminalScreens.Closed) {
+        switch closed {
         case .covered: break
         // The copy underneath stopped receiving while the newer one was up.
         case .revealed: client?.subscribe(id)
+        case .unseen: client?.leave(id)
         case .last: client?.unsubscribe(id)
         }
     }
@@ -1897,6 +1905,8 @@ final class AppModel {
     /// the app was away, keeping what it already shows.
     func resync(_ id: String) { client?.resync(id) }
     func input(_ id: String, _ data: String) { client?.sendInput(id, data) }
+    /// The Enter that sends a message typed for an agent, or that one `again`.
+    func pressEnter(_ id: String, again: Bool) { client?.sendEnter(id, again: again) }
     func resize(_ id: String, cols: Int, rows: Int) {
         // Only the owner drives the single shared PTY size; a non-owning phone
         // must not fight the desktop over it (Rust drops it anyway, but don't
@@ -1948,7 +1958,7 @@ final class AppModel {
 
     /// Whether a message submitted from here is still on its way into the terminal:
     /// an agent that is starting takes it once it's up.
-    func isSubmitting(_ id: String) -> Bool { terminalScreens.current(id)?.submitting() == true }
+    func isSubmitting(_ id: String) -> Bool { terminalScreens.live(id).contains { $0.submitting() } }
 
     /// Waits, in a sheet, while something its services need is missing.
     func startProject(_ p: Project, profile: String = "") {
@@ -2702,6 +2712,12 @@ final class AppModel {
         return s
     }
 
+    /// The composer of `terminal`, one of the tabs of `project`.
+    func composer(of terminal: String, project: String) -> ComposerStore {
+        let label = terminals[project]?.first { $0.id == terminal }?.label ?? ""
+        return composerStore(for: terminal, project: project, label: label)
+    }
+
     /// A kept prompt reached its Mac, or left for the project's drafts.
     func composerDropped(_ prompt: UUID) {
         for store in composerStores.values { store.waiting.removeAll { $0.id == prompt } }
@@ -3187,6 +3203,7 @@ final class AppModel {
                 self.talk.noteReady(features: c.hostFeatures)
                 self.runAfter.noteReady(features: c.hostFeatures)
                 self.tellWhen.noteReady(features: c.hostFeatures)
+                self.agentDialogs.cameOnScreen()
                 self.todos.noteReady(features: c.hostFeatures)
                 self.queued.noteReady(features: c.hostFeatures)
                 if c.hostFeatures.contains(LpmClient.dictationFeature) { self.computerDictation?.linkReady(c) }
@@ -3249,8 +3266,8 @@ final class AppModel {
         c.onAnswerAgent = { [weak self] reqId, error in
             self?.noteAnswerAgent(reqId: reqId, error: error)
         }
-        c.onRewindAgent = { [weak self] reqId, error, undo in
-            self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: RewindReply(error: error, undo: undo))
+        c.onRewindAgent = { [weak self] reqId, reply in
+            self?.rewindWaiters.removeValue(forKey: reqId)?.resume(returning: reply)
         }
         c.onStopAgent = { [weak self] reqId, back, error in
             self?.stops.deliver(reqId: reqId, back, error: error)
@@ -3565,13 +3582,13 @@ final class AppModel {
 
     private func wireTerminalStreams(_ c: LpmClient) {
         c.onSeed = { [weak self] id, cols, rows, data, reset in
-            self?.terminalScreens.current(id)?.seed(cols, rows, data, reset)
+            self?.terminalScreens.live(id).forEach { $0.seed(cols, rows, data, reset) }
             self?.composerStores[id]?.screenCameBack()
             self?.agentDialogs.output(id)
         }
-        c.onSize = { [weak self] id, cols, rows in self?.terminalScreens.current(id)?.size(cols, rows) }
+        c.onSize = { [weak self] id, cols, rows in self?.terminalScreens.live(id).forEach { $0.size(cols, rows) } }
         c.onOutput = { [weak self] id, data in
-            self?.terminalScreens.current(id)?.output(data)
+            self?.terminalScreens.live(id).forEach { $0.output(data) }
             self?.agentDialogs.output(id)
         }
         c.onControl = { [weak self] id, owner in self?.setControlOwner(id, owner) }

@@ -67,7 +67,7 @@ struct AnswerVideoPlayer: View {
         case .loading:
             ZStack {
                 if let poster = video.media?.poster {
-                    ConversationMediaPictureView(project: project, path: poster)
+                    ConversationMediaPictureView(project: project, path: poster, version: video.media?.version)
                     Color.black.opacity(0.35)
                 }
                 ProgressView().controlSize(.large).tint(.white)

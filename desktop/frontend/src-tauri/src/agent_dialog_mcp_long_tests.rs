@@ -10,7 +10,8 @@ const SHOWN: usize = 30;
 const COUNTRIES: usize = 63;
 
 fn form(lines: &[String]) -> McpForm {
-    read(lines, &|i| lines[i].trim().starts_with("Must be")).expect("an MCP form")
+    let wrong = |i: usize| lines[i].trim().starts_with("Must be");
+    read(lines, &wrong, 80, &|_, _| None, false).expect("an MCP form")
 }
 
 fn screen(rows: &[&str]) -> Vec<String> {
@@ -188,4 +189,47 @@ fn reads_what_is_wrong_from_the_rows_drawn_red() {
     }
     let plain = read_screen(&rows("\x1b[38;2;153;153;153m"), 80, 20).and_then(|d| d.mcp_form);
     assert_eq!(plain.unwrap().fields[0].error, None);
+}
+
+/// Captured from Claude Code 2.1.358 at 131 columns: a name written in the terminal.
+fn release(name: &str, on_name: bool) -> McpForm {
+    let mark = |on: bool| if on { "❯" } else { " " };
+    let name = format!("  {} Release name*:   {name}", mark(on_name));
+    let email = format!("  {} Owner email*:    not set", mark(!on_name));
+    let lines = screen(&[
+        "  MCP server “releases” requests your input",
+        "  A few details before I tag the release.",
+        "",
+        &name,
+        &email,
+        "",
+        "    Accept    Decline",
+        "",
+        "  ↑/↓ to navigate · backspace to unset · esc to cancel",
+    ]);
+    read(&lines, &|_| false, 131, &|_, _| None, false).expect("an MCP form")
+}
+
+#[test]
+fn a_text_the_row_has_no_room_for_is_cut() {
+    let start = "The big spring release with the new checkout page and saved carts and gift cards and the faster search …";
+    assert!(release(start, false).fields[0].cut);
+    assert!(!release(start, true).fields[0].cut);
+    assert!(!release("Spring and…", false).fields[0].cut);
+}
+
+#[test]
+fn words_added_to_a_text_leave_what_the_row_does_not_show() {
+    let text = |text: &str| McpFormAction::Text { text: text.into() };
+    let shown = release("and the old discount codes", true);
+    assert_eq!(
+        writes(&shown, &text("and the old discount codes now")),
+        Some(vec![" now".into()])
+    );
+    let mut cut = shown;
+    cut.fields[0].cut = true;
+    assert_eq!(
+        writes(&cut, &text("Spring")),
+        Some(vec!["\x7f".repeat(1000), "Spring".into()])
+    );
 }

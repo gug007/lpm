@@ -50,7 +50,12 @@ struct AnswerView: View {
                         .foregroundStyle(.red)
                         .id(Self.problemId)
                 }
-                if item.buttons.isEmpty {
+                if phone.asksAnother(item) {
+                    Text(WatchQuestion.changed)
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                    Button("Back to list") { dismiss() }
+                } else if item.buttons.isEmpty {
                     Text("Answer it on your iPhone.")
                         .font(.footnote)
                         .foregroundStyle(.secondary)

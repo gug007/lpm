@@ -17,6 +17,8 @@ export interface PendingClose {
   projectName: string;
   toastId: string;
   finalized: boolean;
+  // What the toast's Undo does, for whoever brings the tab back another way.
+  undo: () => void;
 }
 
 // A whole pane held open behind one toast. Each of its tabs is registered as a
@@ -27,13 +29,27 @@ export interface PendingPaneClose {
   spot: PaneSpot | null;
   projectName: string;
   toastId: string;
+  undo: () => void;
 }
 
 const pending = new Map<string, PendingClose>();
 const pendingPanes = new Map<string, PendingPaneClose>();
+const listeners = new Set<() => void>();
+
+export function subscribePendingCloses(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+function notifyPendingCloses(): void {
+  for (const listener of listeners) listener();
+}
 
 export function registerPendingClose(entry: PendingClose): void {
   pending.set(entry.tab.id, entry);
+  notifyPendingCloses();
 }
 
 export function isPendingClose(id: string): boolean {
@@ -44,7 +60,9 @@ export function isPendingClose(id: string): boolean {
 // claims it — a second caller gets undefined and no-ops.
 export function takePendingClose(id: string): PendingClose | undefined {
   const entry = pending.get(id);
-  if (entry) pending.delete(id);
+  if (!entry) return undefined;
+  pending.delete(id);
+  notifyPendingCloses();
   return entry;
 }
 
@@ -62,6 +80,7 @@ export function registerPendingPaneClose(entry: PendingPaneClose): void {
       projectName: entry.projectName,
       toastId: entry.toastId,
       finalized: false,
+      undo: entry.undo,
     }),
   );
 }

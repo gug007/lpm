@@ -25,7 +25,7 @@ export function ClaudeTabAccountList({
 }: ClaudeTabAccountListProps) {
   const { projectName, tabs, selected } = project;
   const titles = useTerminalTitles((s) => s.byProject[projectName]);
-  const working = useProjectClaudeTabs((s) => s.byProject[projectName]?.working);
+  const claudeTabs = useProjectClaudeTabs((s) => s.byProject[projectName]);
   const order = Object.keys(titles ?? {});
   const names = tabs.map((t) => titles?.[t.id] || "Claude");
   // New Claude tabs share a name until their conversation gets a title, so
@@ -34,6 +34,11 @@ export function ClaudeTabAccountList({
     names.filter((n) => n === names[i]).length > 1 && order.includes(tabs[i].id)
       ? `${names[i]} · tab ${order.indexOf(tabs[i].id) + 1}`
       : names[i];
+
+  const doing = (id: string) => {
+    if (claudeTabs?.waiting.includes(id)) return "waiting for your answer";
+    return claudeTabs?.working.includes(id) ? "working" : "idle";
+  };
 
   return (
     <div>
@@ -62,7 +67,7 @@ export function ClaudeTabAccountList({
             <span className="shrink-0 text-xs text-[var(--text-secondary)]">
               {already
                 ? `Already on ${labelOf(account)}`
-                : `${t.from ? labelOf(t.from) : "Another account"} · ${working?.includes(t.id) ? "working" : "idle"}`}
+                : `${t.from ? labelOf(t.from) : "Another account"} · ${doing(t.id)}`}
             </span>
           </label>
         );

@@ -67,8 +67,8 @@ final class WatchLink: NSObject, WCSessionDelegate {
         switch request {
         case .list:
             return await listed()
-        case let .answer(item, action, text):
-            let error = await answer(item: item, action: action, text: text)
+        case let .answer(item, action, text, asked):
+            let error = await answer(item: item, action: action, text: text, asked: asked)
             var reply = await listed()
             reply.error = error
             return reply
@@ -120,13 +120,15 @@ final class WatchLink: NSObject, WCSessionDelegate {
     private static var millis: Int { Int(Date().timeIntervalSince1970 * 1000) }
 
     @MainActor
-    private func answer(item: String, action: String, text: String?) async -> String? {
-        if WatchItems.isAgent(item) { return await answer(agent: item, action: action, text: text) }
+    private func answer(item: String, action: String, text: String?, asked: WatchQuestion?) async -> String? {
+        if AgentAnswerAction(identifier: action) == .input, let text, AskWords.isTooLong(text) { return AskWords.tooLong }
+        if WatchItems.isAgent(item) { return await answer(agent: item, action: action, text: text, asked: asked) }
         let center = UNUserNotificationCenter.current()
         let demo = demoAlerts()
         let note = await center.deliveredNotifications().first { $0.request.identifier == item }
         guard let content = note?.request.content ?? demo.first(where: { $0.shown.id == item })?.shown.content
         else { return "It was answered or cleared already." }
+        guard !WatchItems.changed(asked, now: WatchItems.asked(content.userInfo)) else { return WatchQuestion.changed }
         let offered = await center.notificationCategories().union(demo.compactMap(\.category))
             .first { $0.identifier == content.categoryIdentifier }?
             .actions.contains { $0.identifier == action } ?? false
@@ -157,9 +159,12 @@ final class WatchLink: NSObject, WCSessionDelegate {
     /// The same for an agent that waits without a notification: what its row on the
     /// Agents widget was read from takes the answer.
     @MainActor
-    private func answer(agent item: String, action: String, text: String?) async -> String? {
+    private func answer(agent item: String, action: String, text: String?, asked: WatchQuestion?) async -> String? {
         guard let agent = await knownAgents().waiting.first(where: { WatchItems.id($0) == item }) else {
             return "It was answered or cleared already."
+        }
+        guard !WatchItems.changed(asked, now: agent.row.ask.map(WatchItems.asked) ?? WatchQuestion()) else {
+            return WatchQuestion.changed
         }
         guard let button = agent.row.ask?.watchButtons.first(where: { $0.id == action }) else {
             return "That button isn't on it any more."

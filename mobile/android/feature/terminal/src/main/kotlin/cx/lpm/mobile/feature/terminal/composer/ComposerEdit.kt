@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.UnansweredPrompt
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.model.ConversationAgentsTray
 import cx.lpm.mobile.core.model.TerminalInfo
 import kotlinx.coroutines.launch
 
@@ -34,8 +35,13 @@ internal fun MacSession.editPrompt(term: TerminalInfo, text: String, item: Strin
         composer.edit(ComposerEdit(item, at, draft, pictures))
         store<AskAnswerStore>().clear(term.id)
     }
-    if (!conversations.showsImages) return
-    composer.addPictures(images) { conversations.imageData(term.id, term.project, item, it) }
+    addPictures(term, item, images)
+}
+
+/** A prompt Claude went back to before goes to [term]'s composer, with its pictures. */
+internal fun MacSession.putBackPrompt(term: TerminalInfo, text: String, item: String, images: Int) {
+    store<ComposerSessions>().store(term.id, term.project, term.label).appendParagraph(text)
+    addPictures(term, item, images)
 }
 
 /** A prompt Claude handed back as it stopped goes to [term]'s composer, with its pictures. */
@@ -49,12 +55,17 @@ internal fun MacSession.takeBack(term: TerminalInfo, prompt: UnansweredPrompt) {
         scope.launch {
             val whole = conversations.readWholePrompt(term.id, term.project, entry)
             if (whole == null) store<UndoTurnStore>().promptUnread(term.id)
-            composer.appendParagraph(whole ?: prompt.text)
+            composer.appendParagraph(ConversationAgentsTray.typed(whole ?: prompt.text))
         }
     } else {
-        composer.appendParagraph(prompt.text)
+        composer.appendParagraph(ConversationAgentsTray.typed(prompt.text))
     }
-    val item = prompt.item ?: return
+    prompt.item?.let { addPictures(term, it, prompt.images) }
+}
+
+private fun MacSession.addPictures(term: TerminalInfo, item: String, images: Int) {
+    val conversations = store<ConversationStore>()
     if (!conversations.showsImages) return
-    composer.addPictures(prompt.images) { conversations.imageData(term.id, term.project, item, it) }
+    store<ComposerSessions>().store(term.id, term.project, term.label)
+        .addPictures(images) { conversations.imageData(term.id, term.project, item, it) }
 }

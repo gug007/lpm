@@ -5,6 +5,7 @@ import SwiftUI
 /// items are ticked off meanwhile. The desktop's ConversationPlanShort.
 struct ConversationPlanShort: View {
     let todos: [ConversationTodo]
+    @Environment(\.readerToggles) private var readerToggles
     @State private var whole = false
 
     var body: some View {
@@ -25,9 +26,11 @@ struct ConversationPlanShort: View {
         ForEach(Array((whole ? todos : plan.next).enumerated()), id: \.offset) { _, todo in
             ConversationTodoLine(todo: todo)
         }
-        Button(whole ? "Show Less" : plan.more(of: todos.count)) { whole.toggle() }
-            .font(.footnote.weight(.semibold))
-            .buttonStyle(.borderless)
-            .padding(.leading, 22)
+        Button(whole ? "Show Less" : plan.more(of: todos.count)) {
+            readerToggles.flip($whole)
+        }
+        .font(.footnote.weight(.semibold))
+        .buttonStyle(.borderless)
+        .padding(.leading, 22)
     }
 }

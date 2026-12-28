@@ -1,8 +1,10 @@
 //! The words a phone wrote into an MCP form's text fields. Claude Code shows a
-//! long one in part: the end of it while its field is highlighted, the start and
-//! "…" after. So the form a phone is sent keeps all of it, to read and to change.
+//! long one in part, or over rows that don't tell a break from a space: the end of
+//! it while its field is highlighted, the start and "…" after. So the form a phone
+//! is sent keeps all of it, to read and to change. One written in the terminal is
+//! known by its start alone, which stays here (`cut`) while its field shows the end.
 //! The twin of src/agentDialogMcpText.ts.
-use crate::agent_dialog::{plain_text, McpForm, McpFormField};
+use crate::agent_dialog::{packed, plain_text, McpForm, McpFormField};
 use std::collections::HashMap;
 use std::sync::{LazyLock, Mutex};
 
@@ -10,6 +12,19 @@ use std::sync::{LazyLock, Mutex};
 struct Written {
     form: String,
     texts: HashMap<String, String>,
+    starts: HashMap<String, String>,
+}
+
+/// What is kept for `form` in one terminal, anew for another form.
+fn kept_for<'a>(kept: &'a mut Written, form: &McpForm) -> &'a mut Written {
+    let key = form_key(form);
+    if kept.form != key {
+        *kept = Written {
+            form: key,
+            ..Written::default()
+        };
+    }
+    kept
 }
 
 static WRITTEN: LazyLock<Mutex<HashMap<String, Written>>> = LazyLock::new(Default::default);
@@ -23,41 +38,47 @@ pub(super) fn keep(terminal: &str, form: &McpForm, text: &str) {
     let Some(field) = form.fields.iter().find(|f| f.current) else {
         return;
     };
-    let key = form_key(form);
     let mut written = WRITTEN.lock().unwrap();
-    let kept = written.entry(terminal.to_string()).or_default();
-    if kept.form != key {
-        *kept = Written {
-            form: key,
-            ..Written::default()
-        };
-    }
+    let kept = kept_for(written.entry(terminal.to_string()).or_default(), form);
+    kept.starts.remove(&field.label);
     kept.texts.insert(field.label.clone(), plain_text(text));
 }
 
 fn shows(field: &McpFormField, text: &str) -> bool {
-    match field.value.strip_suffix('…') {
-        Some(start) => text.starts_with(start.trim_end()),
-        None => !field.value.is_empty() && field.current && text.ends_with(&field.value),
+    let (shown, whole) = (packed(&field.value), packed(text));
+    match shown.strip_suffix('…') {
+        Some(start) => whole.starts_with(start),
+        None if shown.is_empty() => false,
+        None if field.current => whole.ends_with(&shown),
+        None => whole == shown,
     }
 }
 
 /// Puts the whole of each text written into `form` where its rows show a part.
 pub(super) fn complete(terminal: &str, form: &mut McpForm) {
-    let written = WRITTEN.lock().unwrap();
-    let Some(kept) = written
+    let mut written = WRITTEN.lock().unwrap();
+    let known = written
         .get(terminal)
-        .filter(|kept| kept.form == form_key(form))
-    else {
+        .is_some_and(|kept| kept.form == form_key(form));
+    if !known && !form.fields.iter().any(|field| field.cut) {
         return;
-    };
+    }
+    let kept = kept_for(written.entry(terminal.to_string()).or_default(), form);
     for field in &mut form.fields {
-        if let Some(text) = kept
-            .texts
-            .get(&field.label)
-            .filter(|text| shows(field, text))
-        {
+        let text = kept.texts.get(&field.label);
+        if let Some(text) = text.filter(|text| shows(field, text)) {
             field.value = text.clone();
+            field.cut = false;
+            continue;
+        }
+        if field.cut {
+            kept.texts.remove(&field.label);
+            kept.starts.insert(field.label.clone(), field.value.clone());
+        } else if !field.current || field.value.is_empty() {
+            kept.starts.remove(&field.label);
+        } else if let Some(start) = kept.starts.get(&field.label) {
+            field.value = start.clone();
+            field.cut = true;
         }
     }
 }
@@ -101,6 +122,13 @@ mod tests {
         );
         assert_eq!(read("mcp-text-1", form("", true)), "");
         assert_eq!(
+            read(
+                "mcp-text-1",
+                form("We sell lamps and shades, madeby hand", false)
+            ),
+            text
+        );
+        assert_eq!(
             read("mcp-text-2", form("made by hand", true)),
             "made by hand"
         );
@@ -108,6 +136,35 @@ mod tests {
         assert_eq!(
             read("mcp-text-1", form("made by hand", true)),
             "made by hand"
+        );
+    }
+
+    fn cut(value: &str) -> McpForm {
+        let mut cut = form(value, false);
+        cut.fields[0].cut = true;
+        cut
+    }
+
+    fn field(terminal: &str, mut form: McpForm) -> (String, bool) {
+        complete(terminal, &mut form);
+        (form.fields[0].value.clone(), form.fields[0].cut)
+    }
+
+    #[test]
+    fn a_long_text_written_in_the_terminal_is_known_by_its_start() {
+        let start = ("We sell lamps …".to_string(), true);
+        assert_eq!(field("mcp-text-4", cut("We sell lamps …")), start);
+        assert_eq!(field("mcp-text-4", form("made by hand", true)), start);
+        keep("mcp-text-4", &form("made by hand", true), "Lamps");
+        assert_eq!(
+            field("mcp-text-4", form("Lamps", true)),
+            ("Lamps".into(), false)
+        );
+        assert_eq!(field("mcp-text-4", cut("We sell lamps …")), start);
+        assert_eq!(field("mcp-text-4", form("", true)), (String::new(), false));
+        assert_eq!(
+            field("mcp-text-4", form("made by hand", true)),
+            ("made by hand".into(), false)
         );
     }
 

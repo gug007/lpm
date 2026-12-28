@@ -51,6 +51,7 @@ export function askAnswerPlaceholder(agent: string | null | undefined, option: A
   const who = agent || "the agent";
   if (option.approves) return `Tell ${who} what to change…`;
   if (option.amends) return refuses(option) ? `Tell ${who} what to do instead…` : `Tell ${who} what to do next…`;
+  if (option.checked !== undefined && option.text) return "Send it empty to remove your choice…";
   return option.checked !== undefined ? "Add your own choice…" : "Type your own answer…";
 }
 

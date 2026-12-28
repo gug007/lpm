@@ -307,6 +307,7 @@ struct ConversationPendingPrompt: View {
         switch prompt.heldBy {
         case nil: "Didn't reach the agent"
         case .quit: "\(agent) isn't running in this tab"
+        case .asks: "\(agent) is waiting for an answer"
         case .closes, .stays: "\(agent) has something open in the terminal"
         }
     }

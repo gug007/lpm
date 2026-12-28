@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.string
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -313,5 +314,26 @@ class AutomationsStoreTest {
         testScheduler.runCurrent()
         assertTrue(h.store.state.value.pending.isEmpty())
         assertTrue(h.store.state.value.historyLoading.isEmpty())
+    }
+
+    @Test
+    fun `an answer given up on isn't sent once the link is back`() = runTest {
+        val (h, dropped) = ready()
+        dropped.fail()
+        testScheduler.runCurrent()
+        val yes = JsonObject(mapOf("go" to JsonPrimitive(true)))
+        assertNull(h.store.answerAwaiting("storefront", "nightly", "a1", yes, ms = 10_000))
+
+        while (h.transport.last.let { it === dropped || it.closed }) {
+            testScheduler.advanceTimeBy(250)
+            testScheduler.runCurrent()
+        }
+        val socket = h.transport.last
+        socket.open()
+        testScheduler.runCurrent()
+        socket.receive("""{"t":"ready","serverId":"srv-1","serverName":"Studio Mac"}""")
+        testScheduler.runCurrent()
+        assertTrue(h.session.state.value.isReady)
+        assertTrue(socket.sentOf("answerJobQuestion").isEmpty())
     }
 }

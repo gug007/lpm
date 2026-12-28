@@ -6,7 +6,9 @@
 // this", past the rule, last under the "Ask" tabs, or over the hint that
 // Shift+Tab approves a plan with it.
 // The twin of src/agentDialogInput.ts: keep the two in step.
-use super::{is_blank, re, refuses, AgentDialog, AgentDialogOption, ANY_RULE, SUBMIT_KEY};
+use super::{
+    is_blank, re, refuses, AgentDialog, AgentDialogOption, ANY_RULE, CANCEL_HINT, SUBMIT_KEY,
+};
 use regex::Regex;
 use std::sync::LazyLock;
 
@@ -22,7 +24,6 @@ static APPROVE_HINT: LazyLock<Regex> =
 // Beside a preview, "Chat about this" is drawn past a rule without a number.
 static CHAT_ROW: LazyLock<Regex> =
     LazyLock::new(|| re(r"(?i)^(\s*[❯›▶]\s*|\s*)chat about this\s*$"));
-static CANCEL_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\besc to cancel\b"));
 // A permission prompt's yes and no open a text box on Tab.
 pub(super) static AMEND_HINT: LazyLock<Regex> = LazyLock::new(|| re(r"(?i)\btab to amend\b"));
 // What the hint says while one of those boxes is open.
@@ -39,28 +40,34 @@ pub(super) static AMENDED: LazyLock<Regex> =
 const OWN_ANSWER: &str = "Type something.";
 const PLAN_CHANGE: &str = "Tell Claude what to change";
 const CHAT_LABEL: &str = "Chat about this";
-const UP: &str = "\x1b[A";
-const DOWN: &str = "\x1b[B";
+pub(super) const UP: &str = "\x1b[A";
+pub(super) const DOWN: &str = "\x1b[B";
 const CLEAR_LINE: &str = "\x15";
 /// Claude takes a longer run of keys for pasted text.
 const CLEARS_AT_ONCE: usize = 16;
 const MAX_CLEARS: usize = 96;
 pub(super) const SHIFT_TAB: &str = "\x1b[Z";
 const TAB: &str = "\t";
-/// Anything longer belongs in the terminal.
-const MAX_TEXT_CHARS: usize = 1000;
+// Pasted, a picture's path goes as the picture, and its words are gone from the box.
+static PICTURE: LazyLock<Regex> = LazyLock::new(|| {
+    re(r#"(?i)^['"]?(?:[~/]|[a-z]:[\\/]|\\\\)[^\r]*\.(?:png|jpe?g|gif|webp)['"]?$"#)
+});
+// What can't be seen in a text, and the screen may leave out of it.
+static UNSEEN: LazyLock<Regex> = LazyLock::new(|| re(r"[\s\p{Cf}\x{FE0F}]+"));
 
 /// `options`, read top down (`ruled`: which had a rule drawn above them), with
 /// their text boxes and "Chat about this" marked. A box holding text is named
 /// by what it is, and holds the text. `below` is the rows under the last. Where
 /// its hint offers Tab to amend, the first yes and the no are marked `amends`;
 /// where it doesn't, such a box may be open, and its words its row's label.
-/// Under the "Ask" tabs (`ask`) the last is a box.
+/// Under the "Ask" tabs (`ask`) the last is a box, unless more follow it that the
+/// screen has no room for (`goes_on`).
 pub(super) fn with_inputs<S: AsRef<str>>(
     options: Vec<AgentDialogOption>,
     ruled: &[bool],
     below: &[S],
     ask: bool,
+    goes_on: bool,
 ) -> Vec<AgentDialogOption> {
     let plan = below
         .iter()
@@ -82,14 +89,14 @@ pub(super) fn with_inputs<S: AsRef<str>>(
         .into_iter()
         .enumerate()
         .map(|(i, mut option)| {
-            if chats[i] && !(ask && i < last) {
+            if chats[i] && !(ask && (i < last || goes_on)) {
                 option.typed = true;
                 option.chat = true;
                 return option;
             }
             let own = match chats.get(i + 1) {
                 Some(chat) => *chat && ruled.get(i + 1) == Some(&true),
-                None => ask,
+                None => ask && !goes_on,
             };
             // Under the "Ask" tabs a box is drawn last: "Type something" above it is an answer.
             let placeholder = (PLACEHOLDER.is_match(&option.label) && (own || !ask))
@@ -210,12 +217,13 @@ pub(super) fn arrows_to(dialog: &AgentDialog, option: &AgentDialogOption) -> Opt
 
 /// Whether a number key wouldn't pick from where the highlight is: a text box,
 /// or a yes or no with one open, takes it as text, and a preview's "Chat about
-/// this" ignores it.
+/// this" and a pick-many question's Submit ignore it.
 fn off_numbers(dialog: &AgentDialog) -> bool {
-    dialog
-        .options
-        .iter()
-        .any(|o| o.selected && (o.input || o.unnumbered))
+    dialog.submit.as_ref().is_some_and(|submit| submit.selected)
+        || dialog
+            .options
+            .iter()
+            .any(|o| o.selected && (o.input || o.unnumbered))
 }
 
 /// What to type to pick `option` where a number can't: the arrow keys to it and
@@ -282,8 +290,9 @@ fn clears(held: &str) -> Vec<String> {
         .collect()
 }
 
-/// `text` as a box takes it: its lines in one paste, where a line break typed
-/// would send the first. Empty lines go, as the box's rows end at one for the
+/// `text` as a box takes it: in one paste, where a line break typed would send the
+/// first line, and words an agent was too busy to read would run into the keys
+/// before and after them. Empty lines go, as the box's rows end at one for the
 /// parser. A "\" right before Enter is a line break to Claude, so a space goes
 /// after it.
 fn typed_in(text: &str) -> String {
@@ -295,18 +304,33 @@ fn typed_in(text: &str) -> String {
         .map(|line| line.split_whitespace().collect::<Vec<_>>().join(" "))
         .filter(|line| !line.is_empty())
         .collect::<Vec<_>>()
-        .join("\r")
-        .chars()
-        .take(MAX_TEXT_CHARS)
-        .collect();
+        .join("\r");
     if kept.ends_with('\\') {
         kept.push(' ');
     }
-    if kept.contains('\r') {
-        format!("\x1b[200~{kept}\x1b[201~")
-    } else {
-        kept
+    if kept.is_empty() || PICTURE.is_match(&kept) {
+        return kept;
     }
+    format!("\x1b[200~{kept}\x1b[201~")
+}
+
+/// What `text` says whatever rows it's drawn over, without what can't be seen in it.
+pub fn packed(text: &str) -> String {
+    UNSEEN.replace_all(text, "").into_owned()
+}
+
+/// The box of `dialog` whose words Claude would send along with `option`, a listed
+/// answer picked in its place; None where a pick leaves them out or is meant to go
+/// with them.
+pub fn box_to_empty<'a>(
+    dialog: &'a AgentDialog,
+    option: &AgentDialogOption,
+) -> Option<&'a AgentDialogOption> {
+    if option.typed || option.checked.is_some() || dialog.submit.is_some() {
+        return None;
+    }
+    let holds = |o: &&AgentDialogOption| o.input && o.text.as_ref().is_some_and(|t| !t.is_empty());
+    dialog.options.iter().find(holds)
 }
 
 /// The Up that takes the highlight off a preview's "Chat about this", where n
@@ -319,13 +343,15 @@ pub fn off_chat_row(dialog: &AgentDialog) -> Option<&'static str> {
         .then_some(UP)
 }
 
-/// The Up that takes the highlight out of the box of an answer in your own
-/// words, which takes the arrows and Tab as its own, so a form can go to
-/// another of its questions.
-pub fn off_own_answer(dialog: &AgentDialog) -> Option<&'static str> {
-    dialog
-        .options
-        .iter()
-        .any(|o| o.selected && o.input)
-        .then_some(UP)
+/// The Ups that take the highlight out of the box of an answer in your own words,
+/// which takes the arrows and Tab as its own, or off Submit under it, so a form can
+/// go to another of its questions.
+pub fn off_own_answer(dialog: &AgentDialog) -> Option<String> {
+    if dialog.options.iter().any(|o| o.selected && o.input) {
+        return Some(UP.into());
+    }
+    dialog.submit.as_ref().filter(|submit| submit.selected)?;
+    let last = dialog.options.iter().rfind(|o| o.checked.is_some());
+    let rows = if last.is_some_and(|o| o.input) { 2 } else { 1 };
+    Some(UP.repeat(rows))
 }

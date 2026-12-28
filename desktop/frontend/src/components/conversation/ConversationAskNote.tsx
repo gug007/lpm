@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { fieldTooLong, NOTE_TOO_LONG } from "../../answerLength";
 import { isImeComposing } from "../../imeComposing";
+import { ConversationAskAlert } from "./ConversationAskAlert";
 
 const FIELD =
   "h-8 w-full min-w-0 rounded-[8px] bg-[color-mix(in_srgb,var(--text-primary)_5%,transparent)] px-2.5 text-[13px] text-[var(--text-primary)] outline-none shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-amber)_45%,transparent)] placeholder:text-[var(--text-muted)]";
@@ -32,26 +34,30 @@ export function ConversationAskNote({
       </button>
     );
   }
+  const long = fieldTooLong(text);
   return (
-    <input
-      autoFocus
-      aria-label="Note"
-      maxLength={1000}
-      value={text}
-      placeholder="A note to go with your answer"
-      onChange={(e) => setText(e.target.value)}
-      onKeyDown={(e) => {
-        if (isImeComposing(e)) return;
-        if (e.key === "Enter") {
-          e.preventDefault();
-          onSave(text);
-        } else if (e.key === "Escape") {
-          e.preventDefault();
-          e.stopPropagation();
-          onClose();
-        }
-      }}
-      className={FIELD}
-    />
+    <div className="flex flex-col gap-1.5">
+      <input
+        autoFocus
+        aria-label="Note"
+        aria-invalid={long || undefined}
+        value={text}
+        placeholder="A note to go with your answer"
+        onChange={(e) => setText(e.target.value)}
+        onKeyDown={(e) => {
+          if (isImeComposing(e)) return;
+          if (e.key === "Enter") {
+            e.preventDefault();
+            if (!long) onSave(text);
+          } else if (e.key === "Escape") {
+            e.preventDefault();
+            e.stopPropagation();
+            onClose();
+          }
+        }}
+        className={FIELD}
+      />
+      {long && <ConversationAskAlert text={NOTE_TOO_LONG} />}
+    </div>
   );
 }

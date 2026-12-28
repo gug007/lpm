@@ -3,6 +3,7 @@
 //! open view names a watch, so two panes showing one tab each get every change.
 use crate::agent_conversation_detail::PART_CHARS;
 use crate::agent_conversation_feed::{detail, image, page, Feed, DEFAULT_LIMIT};
+use crate::agent_conversation_kept::Kept;
 use crate::agent_conversation_pins::{self as pins, Pin};
 use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
@@ -46,7 +47,9 @@ fn feed_for(watch: &str, project: &str, agent: Option<String>) -> Arc<Mutex<Feed
 /// What changed in the conversation since this watch last asked: the newest
 /// entries the first time, `null` while nothing did. `forked_from` is the
 /// session a Claude fork tab branched from. With `agent`, the call that sent a
-/// subagent off, it's that subagent's own conversation.
+/// subagent off, it's that subagent's own conversation. `kept` is what the view
+/// holds from before the list this watch sent it, to be kept current too.
+#[allow(clippy::too_many_arguments)]
 #[tauri::command(async)]
 pub fn agent_conversation_poll(
     app: AppHandle,
@@ -56,6 +59,7 @@ pub fn agent_conversation_poll(
     session_id: String,
     forked_from: Option<String>,
     agent: Option<String>,
+    kept: Option<Kept>,
 ) -> Option<Value> {
     if let Some(from) = forked_from.filter(|_| provider == "claude") {
         crate::agent_conversation_fork::forked(&session_id, &from);
@@ -67,6 +71,9 @@ pub fn agent_conversation_poll(
     let mut feed = feed.lock().unwrap();
     feed.film(videos.unwrap_or_default());
     feed.read(session);
+    if let Some(kept) = kept {
+        feed.keep(&kept);
+    }
     let (frame, sent) = feed.frame()?;
     feed.sent(sent);
     Some(frame)
@@ -81,7 +88,7 @@ pub fn agent_conversation_close(watch: String, project_name: String) {
 
 /// The tab's Claude Code went back to before its prompt `item`: the conversation
 /// stops short of it until the agent's transcript does.
-#[tauri::command]
+#[tauri::command(async)]
 pub fn agent_conversation_rewound(
     project_name: String,
     provider: String,

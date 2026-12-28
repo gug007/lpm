@@ -46,7 +46,7 @@ export function ConversationStepDetail({ item, calm = false }: { item: ToolItem;
             part={i === change ? { ...part, label: undefined } : part}
             file={i === change ? file : undefined}
             path={item.path}
-            commentable={i === change}
+            edit={i === change ? item.id : undefined}
             tail={fromEnd(item, part)}
             rest={rest(i)}
           />

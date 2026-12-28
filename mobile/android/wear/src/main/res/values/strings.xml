@@ -21,6 +21,7 @@
     </plurals>
     <string name="wear_as_of">As of %1$s ago</string>
     <string name="wear_answer_on_phone">Answer it on your phone.</string>
+    <string name="wear_question_changed">The question changed. Check it again before answering.</string>
     <string name="wear_problem_updated">%1$s Updated %2$s.</string>
     <string name="wear_kind_permission">Permission</string>
     <string name="wear_kind_question">Question</string>

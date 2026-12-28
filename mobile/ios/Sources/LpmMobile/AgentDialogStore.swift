@@ -6,76 +6,65 @@ import Foundation
 @Observable @MainActor
 final class AgentDialogStore {
     @ObservationIgnored weak var model: AppModel?
-    private var client: LpmClient? { model?.client }
+    var client: LpmClient? { model?.client }
 
     /// What each terminal's waiting report shows, by terminal id.
     private(set) var reads: [String: AgentDialogRead] = [:]
     /// The option on its way to the Mac, by terminal id.
-    private(set) var picking: [String: String] = [:]
+    var picking: [String: String] = [:]
     /// The boxes ticked and still on their way to the Mac, by terminal id.
-    private(set) var ticks: [String: AgentAskTicks] = [:]
+    var ticks: [String: AgentAskTicks] = [:]
     /// Terminals whose form has an action on its way, until the Mac's screen is read again.
-    private(set) var acting: Set<String> = []
+    var acting: Set<String> = []
     /// Why the last pick didn't land, by terminal id.
-    private(set) var errors: [String: String] = [:]
+    var errors: [String: String] = [:]
     /// The answers being written in a message box (AskAnswer.swift).
     let answers = AskAnswerStore()
-    /// Picks and form actions sent, by request id: the terminal, the dialog they
-    /// were made on, and whether they leave it on screen, changed.
-    @ObservationIgnored private var sent: [String: Sent] = [:]
+    /// The answers being written in a card's own field.
+    let drafts = AskDrafts()
+    /// The answers in the user's own words the questions asked now already have.
+    @ObservationIgnored let own = OwnAnswers()
+    /// Picks and form actions sent, by request id.
+    @ObservationIgnored var sent: [String: AgentDialogSent] = [:]
     /// Terminals whose form action went through, waiting on the screen's next read.
-    @ObservationIgnored private var redrawing: Set<String> = []
-    /// The dialog a pick that reached the Mac answered, until the agent moves on.
-    @ObservationIgnored private var answered: [String: String] = [:]
+    @ObservationIgnored var redrawing: Set<String> = []
+    /// The question a pick that reached the Mac answered, until the agent moves on.
+    @ObservationIgnored var answered: [String: AskedDialog] = [:]
     /// An MCP form action waiting on the words written before it to show, by terminal id.
-    @ObservationIgnored private var queued: [String: McpFormAction] = [:]
+    @ObservationIgnored var queued: [String: McpFormAction] = [:]
+    /// The own choice written that goes in among the ticks, by terminal id.
+    @ObservationIgnored var words: [String: AskWords] = [:]
+    /// An answer waiting on its question of the form to be back on screen, by terminal id.
+    @ObservationIgnored var returning: [String: AskReturn] = [:]
     /// Terminals whose empty chat is on screen, read for what their agent asks
     /// before it starts: their project, by terminal id.
-    @ObservationIgnored private var starting: [String: String] = [:]
+    @ObservationIgnored private(set) var starting: [String: String] = [:]
     /// How many empty chats of each of those terminals are on screen.
     @ObservationIgnored private var startViews: [String: Int] = [:]
     /// Terminals that drew since their empty chat's question was last asked for.
     @ObservationIgnored private var startDrawn: Set<String> = []
-    @ObservationIgnored private let timers = GenerationTimeout<String>()
+    @ObservationIgnored let timers = GenerationTimeout<String>()
+    /// How long an answer may take to reach the Mac.
+    @ObservationIgnored var patience: TimeInterval = 10
     /// The terminals whose waiting card is on screen.
     @ObservationIgnored private let wait: AgentDialogWait
 
-    /// How long a pick that reached the Mac may leave its dialog on screen before
-    /// the card says it didn't get through (the desktop's NO_EFFECT_MS).
-    private static let noEffect: TimeInterval = 2.5
-    /// A ticked box, a form's next question or its preview shows on the Mac's
-    /// screen almost at once.
-    private static let redraw: TimeInterval = 0.3
-    /// Read once more, should the screen have drawn late.
-    private static let lateRedraw: TimeInterval = 1.2
     /// After a terminal draws, before its empty chat's question is read again: a
     /// dialog draws in a few writes.
     private static let startRead: TimeInterval = 0.4
 
-    private struct Sent {
-        let terminal: String
-        let dialog: String
-        let after: After
-        /// Once the Mac took it.
-        var done: (() -> Void)? = nil
-        /// Once the Mac refused it (`refused`) or couldn't be reached, with why.
-        var failed: ((_ error: String, _ refused: Bool) -> Void)? = nil
-    }
-
-    private enum After {
-        /// The dialog goes: the agent moves on.
-        case ends
-        /// A pick that leaves the dialog changed: a box ticked, a form's next question.
-        case changes
-        /// A form action, or an answer written in a box that doesn't end the
-        /// dialog, which may leave its id as it was.
-        case redraws
-    }
-
     init() {
         wait = AgentDialogWait(timers: timers)
         wait.ask = { [weak self] in self?.askWaiting($0, $1) }
-        wait.onScreen = { [weak self] in self?.model?.inForeground != false }
+        wait.onScreen = { [weak self] in self?.reachable != false }
+    }
+
+    /// The app is on screen and its link up. A question isn't read otherwise: what's asked
+    /// for while the link is down would only pile up for when it's back.
+    private var reachable: Bool {
+        guard let model else { return true }
+        guard case .ready = model.connection else { return false }
+        return model.inForeground
     }
 
     var available: Bool { client?.hostFeatures.contains(LpmClient.agentDialogFeature) == true }
@@ -119,7 +108,9 @@ final class AgentDialogStore {
     /// the terminal draws, or every few seconds where it isn't streamed here
     /// (`AgentDialogWait`).
     func follow(project: String, terminal: String, key: String) async {
-        guard available else { return }
+        // What the Mac can do is only known once its link is up.
+        await wait.shown()
+        guard !Task.isCancelled, available else { return }
         await wait.follow(project: project, terminal: terminal, key: key) {
             for delay: UInt64 in [1, 2, 4, 8, 15] {
                 await wait.shown()
@@ -132,7 +123,8 @@ final class AgentDialogStore {
         }
     }
 
-    /// The app came back on screen: the waiting cards read their screens at once.
+    /// The app came back on screen, or its link came back: the waiting cards read their
+    /// screens at once.
     func cameOnScreen() {
         wait.cameBack()
     }
@@ -188,216 +180,85 @@ final class AgentDialogStore {
 
     func apply(_ read: AgentDialogRead) {
         guard !read.terminalId.isEmpty else { return }
+        let terminal = read.terminalId
         var next: McpFormAction?
         var landed = false
-        if redrawing.remove(read.terminalId) != nil {
-            acting.remove(read.terminalId)
-            next = queued.removeValue(forKey: read.terminalId)
+        if redrawing.remove(terminal) != nil {
+            acting.remove(terminal)
+            next = queued.removeValue(forKey: terminal)
         }
         defer {
             if let next, read.dialog?.mcpForm != nil { send(next, on: read) }
-            if landed, let tick = ticks[read.terminalId]?.next(in: read.dialog) {
-                send(tick, of: read)
-            } else if landed {
-                ticks[read.terminalId] = nil
-            }
+            if landed { sendNextTick(of: read) }
+            goOn(read)
         }
         // No report stands for the question asked before the agent starts, so only its going says the agent moved on.
-        let reportEnded = read.key.isEmpty && starting[read.terminalId] == nil
-        if let shown = answered[read.terminalId], reportEnded || read.dialog?.id != shown {
-            answered[read.terminalId] = nil
+        let reportEnded = read.key.isEmpty && starting[terminal] == nil
+        if let shown = answered[terminal],
+           reportEnded || shown != AskedDialog(read) || ticks[terminal]?.wrote(in: read.dialog) == true {
+            answered[terminal] = nil
             landed = true
+            if shown.ts != read.ts { ticks[terminal] = nil }
+        }
+        if reportEnded {
+            drafts.clear(terminal)
+            own.forget(terminal)
         }
         answers.apply(read)
-        guard reads[read.terminalId] != read else { return }
-        if reads[read.terminalId]?.dialog?.id != read.dialog?.id {
-            errors[read.terminalId] = nil
-        }
-        reads[read.terminalId] = read
-    }
-
-    /// Boxes ticked one right after another, and then Submit, go in their order.
-    func pick(_ option: AgentDialogOption, of read: AgentDialogRead) {
-        let terminal = read.terminalId
-        if ticks[terminal] != nil {
-            if ticks[terminal]?.add(option) == true { Haptics.tap() }
-            return
-        }
-        guard let dialog = read.dialog, picking[terminal] == nil, !acting.contains(terminal), client != nil else { return }
-        Haptics.tap()
-        ticks[terminal] = AgentAskTicks(option, in: dialog)
-        send(option, of: read)
-    }
-
-    private func send(_ option: AgentDialogOption, of read: AgentDialogRead) {
-        guard let dialog = read.dialog, let client else { return }
-        let reqId = UUID().uuidString
-        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: dialog.ends(option) ? .ends : .changes)
-        picking[read.terminalId] = option.key
-        errors[read.terminalId] = nil
-        client.pickAgentDialog(read, option: option.key, reqId: reqId)
-        timers.arm(reqId, seconds: 10) { [weak self] in
-            guard let self, self.sent.removeValue(forKey: reqId) != nil else { return }
-            self.picking[read.terminalId] = nil
-            self.ticks[read.terminalId] = nil
-            self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
-        }
-    }
-
-    /// Answers with `text` in `option`'s text box, with a yes when `approve`. In a
-    /// pick-many question the text ticks the box, and in a form it answers the
-    /// question on screen; both leave the dialog to be read again. False when it
-    /// wasn't sent.
-    @discardableResult
-    func write(_ option: AgentDialogOption, text: String, approve: Bool, of read: AgentDialogRead,
-               then done: @escaping () -> Void,
-               failed: ((_ error: String, _ refused: Bool) -> Void)? = nil) -> Bool {
-        guard let dialog = read.dialog, inputAvailable, option.input, !option.amends || amendAvailable,
-              picking[read.terminalId] == nil,
-              !acting.contains(read.terminalId), let client,
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || option.checked != nil else {
-            return false
-        }
-        Haptics.tap()
-        let reqId = UUID().uuidString
-        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id,
-                           after: dialog.ends(option) ? .ends : .redraws, done: done, failed: failed)
-        picking[read.terminalId] = option.key
-        errors[read.terminalId] = nil
-        client.writeAgentDialog(read, option: option.key, text: text, approve: approve && option.approves,
-                                reqId: reqId)
-        timers.arm(reqId, seconds: 10) { [weak self] in
-            guard let self, let gone = self.sent.removeValue(forKey: reqId) else { return }
-            let why = "Couldn't reach your Mac. Try again."
-            self.picking[read.terminalId] = nil
-            self.errors[read.terminalId] = why
-            gone.failed?(why, false)
-        }
-        return true
-    }
-
-    /// Works a question form the way its keys do. Cancel ends it, as an answer does.
-    func act(_ action: AgentDialogFormAction, on read: AgentDialogRead) {
-        guard let dialog = read.dialog, formAvailable, picking[read.terminalId] == nil,
-              !acting.contains(read.terminalId), let client else { return }
-        if action == .cancel { Haptics.tap() }
-        let reqId = UUID().uuidString
-        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: action == .cancel ? .ends : .redraws)
-        acting.insert(read.terminalId)
-        errors[read.terminalId] = nil
-        client.actOnAgentDialog(read, form: action, reqId: reqId)
-        timers.arm(reqId, seconds: 10) { [weak self] in
-            guard let self, self.sent.removeValue(forKey: reqId) != nil else { return }
-            self.acting.remove(read.terminalId)
-            self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
-        }
-    }
-
-    /// Fills in an MCP server's form the way its keys do; Accept and Decline end it.
-    /// With `first` (words written in its text field and not sent yet), that goes
-    /// first, and `action` once the form shows it.
-    func act(_ action: McpFormAction, on read: AgentDialogRead, first: McpFormAction? = nil) {
-        guard read.dialog?.mcpForm != nil, mcpFormAvailable, picking[read.terminalId] == nil,
-              !acting.contains(read.terminalId) else { return }
-        queued[read.terminalId] = first == nil ? nil : action
-        send(first ?? action, on: read)
-    }
-
-    private func send(_ action: McpFormAction, on read: AgentDialogRead) {
-        guard let dialog = read.dialog, let form = dialog.mcpForm, let client else { return }
-        if action.ends { Haptics.tap() }
-        let reqId = UUID().uuidString
-        // The agent keeps up an accepted form it can't take, with a field missing or
-        // wrong, so it only counts as answered once it has gone from the screen.
-        sent[reqId] = Sent(terminal: read.terminalId, dialog: dialog.id, after: action == .decline ? .ends : .redraws)
-        acting.insert(read.terminalId)
-        errors[read.terminalId] = nil
-        client.actOnMcpForm(read, action, reqId: reqId)
-        // The Mac types the keys a fifth of a second apart before it answers.
-        timers.arm(reqId, seconds: 10 + 0.25 * Double(action.keys(on: form))) { [weak self] in
-            guard let self, self.sent.removeValue(forKey: reqId) != nil else { return }
-            self.acting.remove(read.terminalId)
-            self.queued[read.terminalId] = nil
-            self.errors[read.terminalId] = "Couldn't reach your Mac. Try again."
-        }
-    }
-
-    /// The Mac's word on a pick or a form action. False when `reqId` isn't one of
-    /// this store's.
-    func applyAnswer(reqId: String, error: String?) -> Bool {
-        guard let pick = sent.removeValue(forKey: reqId) else { return false }
-        timers.cancel(reqId)
-        picking[pick.terminal] = nil
-        if let error {
-            Haptics.warning()
-            acting.remove(pick.terminal)
-            queued[pick.terminal] = nil
-            ticks[pick.terminal] = nil
-            errors[pick.terminal] = error
-            refresh(pick.terminal)
-            pick.failed?(error, true)
-            return true
-        }
-        pick.done?()
-        if pick.after == .redraws {
-            acting.insert(pick.terminal)
-            redrawing.insert(pick.terminal)
-            timers.arm("\(reqId)/redraw", seconds: Self.redraw) { [weak self] in
-                self?.refresh(pick.terminal)
-            }
-            timers.arm("\(reqId)/late", seconds: Self.lateRedraw) { [weak self] in
-                self?.refresh(pick.terminal)
-            }
-            return true
-        }
-        acting.remove(pick.terminal)
-        answered[pick.terminal] = pick.dialog
-        if pick.after == .changes {
-            timers.arm("\(reqId)/redraw", seconds: Self.redraw) { [weak self] in
-                self?.refresh(pick.terminal)
-            }
-        }
-        timers.arm("\(reqId)/refresh", seconds: Self.noEffect) { [weak self] in
-            self?.refresh(pick.terminal)
-        }
-        timers.arm("\(reqId)/check", seconds: Self.noEffect + 1.5) { [weak self] in
-            guard let self, self.answered[pick.terminal] == pick.dialog,
-                  self.reads[pick.terminal]?.dialog?.id == pick.dialog else { return }
-            self.answered[pick.terminal] = nil
-            self.ticks[pick.terminal] = nil
-            self.errors[pick.terminal] = "The answer didn't reach the agent. Open the tab to check."
-        }
-        return true
+        guard let before = reads[terminal] else { return reads[terminal] = read }
+        guard before != read else { return }
+        if before.dialog?.id != read.dialog?.id || before.ts != read.ts { errors[terminal] = nil }
+        reads[terminal] = read
     }
 
     /// The agent was stopped: what it asked is gone.
     func forget(_ terminal: String) {
+        for (reqId, gone) in sent where gone.terminal == terminal && client?.holds(reqId) == true {
+            client?.withdraw(reqId)
+            timers.cancel(reqId)
+            sent[reqId] = nil
+            picking[terminal] = nil
+            acting.remove(terminal)
+        }
         reads[terminal] = nil
         queued[terminal] = nil
         ticks[terminal] = nil
+        words[terminal] = nil
+        returning[terminal] = nil
         answers.clear(terminal)
+        drafts.clear(terminal)
+        own.forget(terminal)
     }
 
     /// Whether a pick of this dialog went through and the agent hasn't moved on yet.
     func isAnswered(_ read: AgentDialogRead) -> Bool {
-        guard let id = read.dialog?.id else { return false }
-        return answered[read.terminalId] == id
+        guard let asked = AskedDialog(read) else { return false }
+        return answered[read.terminalId] == asked
     }
 
-    private func refresh(_ terminal: String) {
+    func refresh(_ terminal: String) {
         guard let read = reads[terminal] else { return }
         client?.requestAgentDialog(project: read.project, terminalId: terminal, start: starting[terminal] != nil)
     }
 
     func handleConnectionReset() {
-        timers.cancelAll()
-        picking = [:]
-        acting = []
-        sent = [:]
+        // An answer that hasn't left the phone goes once the link is back, or fails in its own time.
+        let lost = sent.filter { client?.holds($0.key) != true }
+        sent = sent.filter { lost[$0.key] == nil }
+        let going = Set(sent.values.map(\.terminal))
+        timers.cancelAll(except: Set(sent.keys))
+        for answer in lost.values {
+            errors[answer.terminal] = Self.unreached
+            answer.failed?(Self.unreached, false)
+        }
+        for terminal in returning.keys where !going.contains(terminal) { giveUp(terminal, Self.unreached) }
+        picking = picking.filter { going.contains($0.key) }
+        acting = acting.intersection(going)
         redrawing = []
         answered = [:]
-        queued = [:]
-        ticks = [:]
+        queued = queued.filter { going.contains($0.key) }
+        ticks = ticks.filter { going.contains($0.key) }
+        words = words.filter { going.contains($0.key) }
         startDrawn = []
         wait.reset()
     }

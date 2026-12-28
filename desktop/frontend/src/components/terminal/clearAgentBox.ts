@@ -1,4 +1,5 @@
 import type { Terminal } from "@xterm/xterm";
+import { LEAVE_VIEW } from "../../agentDialogCover";
 import { codexBox } from "../../conversation/codexScreen";
 import { inputBoxRow } from "../../conversation/rewindScreen";
 import { typedScreenRows } from "../../conversation/typedLines";
@@ -6,7 +7,6 @@ import { screenLines } from "./consoleActions";
 
 // Claude's detailed view (Ctrl+O) covers its message box, and drops what's typed.
 const DETAILED_VIEW = /\bctrl\+o to toggle\b/i;
-const LEAVE_VIEW = "\x0f";
 // Claude sets its draft aside, and brings it back once the next message is sent.
 const SET_ASIDE = "\x13";
 // Codex puts its draft in its history, where ↑ finds it. Pressed on an empty box

@@ -93,26 +93,41 @@ class ConversationAskDockTest {
         )
     )
 
-    private fun show(state: ConversationUiState, height: Dp = 600.dp) = compose.setContent {
-        LpmTheme(darkTheme = true) {
-            Column(
-                Modifier
-                    .width(390.dp)
-                    .height(height)
-            ) {
-                Spacer(Modifier.weight(1f))
-                ConversationAskDock(
-                    state,
-                    ConversationActions(
-                        onSend = {
-                            sent += it
-                            true
-                        }
-                    ),
-                    Modifier.testTag("dock")
-                )
+    private fun show(state: ConversationUiState, height: Dp = 600.dp, away: Boolean = false) =
+        compose.setContent {
+            LpmTheme(darkTheme = true) {
+                Column(
+                    Modifier
+                        .width(390.dp)
+                        .height(height)
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    ConversationAskDock(
+                        state,
+                        ConversationActions(
+                            onSend = {
+                                sent += it
+                                true
+                            }
+                        ),
+                        Modifier.testTag("dock"),
+                        away = away
+                    )
+                }
             }
         }
+
+    @Test
+    fun `what Claude asks shows over a helper's chat too`() {
+        show(state("Working on it.", waiting).copy(ask = asks(1)), away = true)
+        compose.onNodeWithText("Do you want to make this edit?").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Option 1: Yes").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a reply's question stays in its own chat`() {
+        show(state("Tests pass. Should I push it?"), away = true)
+        compose.onNodeWithTag("dock").assertDoesNotExist()
     }
 
     @Test

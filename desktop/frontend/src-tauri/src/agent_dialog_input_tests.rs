@@ -4,6 +4,10 @@ const COLS: usize = 80;
 const UP: &str = "\x1b[A";
 const DOWN: &str = "\x1b[B";
 
+fn pasted(text: &str) -> String {
+    format!("\x1b[200~{text}\x1b[201~")
+}
+
 fn rule() -> String {
     "─".repeat(80)
 }
@@ -247,12 +251,82 @@ fn an_answer_is_written_in_cleared_then_entered() {
     let there = parse(&city("Type something.", 3), COLS).unwrap();
     assert_eq!(
         input_writes(&there, &there.options[2], " Lisbon\n", false),
-        ["\x15", "Lisbon", "\r"]
+        ["\x15".into(), pasted("Lisbon"), "\r".to_string()]
     );
     assert_eq!(
         input_writes(&there, &there.options[2], "C:\\work\\", false),
-        ["\x15", "C:\\work\\ ", "\r"]
+        ["\x15".into(), pasted("C:\\work\\ "), "\r".to_string()]
     );
+}
+
+#[test]
+fn a_pictures_path_is_typed_as_pasted_it_goes_as_the_picture() {
+    let dialog = parse(&city("Type something.", 3), COLS).unwrap();
+    let typed = |text: &str| input_writes(&dialog, &dialog.options[2], text, false)[1].clone();
+    assert_eq!(typed("/tmp/drop one.png"), "/tmp/drop one.png");
+    assert_eq!(typed(" '/tmp/drop one.png' "), "'/tmp/drop one.png'");
+    assert_eq!(typed(r"C:\Users\sam\drop.PNG"), r"C:\Users\sam\drop.PNG");
+    assert_eq!(typed("like /tmp/drop.png"), pasted("like /tmp/drop.png"));
+}
+
+#[test]
+fn a_long_answer_is_never_cut() {
+    let dialog = parse(&city("Type something.", 3), COLS).unwrap();
+    let text = "é".repeat(1400);
+    let writes = input_writes(&dialog, &dialog.options[2], &text, false);
+    assert_eq!(writes[1], pasted(&text));
+}
+
+fn on_submit() -> AgentDialog {
+    let mut dialog = parse(&extras(), COLS).unwrap();
+    dialog.options.iter_mut().for_each(|o| o.selected = false);
+    dialog.submit.as_mut().unwrap().selected = true;
+    dialog
+}
+
+#[test]
+fn a_pick_from_submit_goes_there_with_the_arrows_as_a_number_does_nothing() {
+    let dialog = on_submit();
+    let keys: Vec<String> = dialog.options[..3]
+        .iter()
+        .map(|o| answer_keys(&dialog, o))
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            format!("{UP}{UP}{UP}\r"),
+            format!("{UP}{UP}\r"),
+            UP.to_string()
+        ]
+    );
+    assert_eq!(answer_keys(&dialog, dialog.submit.as_ref().unwrap()), "\r");
+}
+
+#[test]
+fn another_question_is_gone_to_from_submit_past_the_box_for_ones_own_words() {
+    let mut dialog = on_submit();
+    assert_eq!(off_own_answer(&dialog), Some(format!("{UP}{UP}")));
+    dialog.options.retain(|o| !o.input);
+    assert_eq!(off_own_answer(&dialog), Some(UP.into()));
+    dialog.submit.as_mut().unwrap().selected = false;
+    assert_eq!(off_own_answer(&dialog), None);
+}
+
+#[test]
+fn only_a_listed_answer_empties_the_box_its_words_would_go_along_from() {
+    let held = parse(&city("Lisb", 1), COLS).unwrap();
+    let emptied = |dialog: &AgentDialog, at: usize| {
+        box_to_empty(dialog, &dialog.options[at]).map(|o| o.key.clone())
+    };
+    assert_eq!(emptied(&held, 0).as_deref(), Some("3"));
+    assert_eq!(emptied(&held, 2), None);
+    assert_eq!(emptied(&held, 3), None);
+    let empty = parse(&city("Type something.", 1), COLS).unwrap();
+    assert_eq!(emptied(&empty, 0), None);
+    let many = parse(&extras(), COLS).unwrap();
+    assert_eq!(emptied(&many, 0), None);
+    let plan = parse(&plan("Say hi instead"), COLS).unwrap();
+    assert_eq!(emptied(&plan, 0).as_deref(), Some("3"));
 }
 
 #[test]
@@ -271,16 +345,16 @@ fn a_pick_many_box_waits_for_submit_and_a_plan_takes_shift_tab() {
     let many = parse(&extras(), COLS).unwrap();
     assert_eq!(
         input_writes(&many, &many.options[2], "Bow tie and card", false),
-        ["\x15\x15\x15", "Bow tie and card"]
+        ["\x15\x15\x15".into(), pasted("Bow tie and card")]
     );
     let plan = parse(&plan("Tell Claude what to change"), COLS).unwrap();
     assert_eq!(
         input_writes(&plan, &plan.options[2], "Say hi", true),
-        ["\x15", "Say hi", "\x1b[Z"]
+        ["\x15".into(), pasted("Say hi"), "\x1b[Z".to_string()]
     );
     assert_eq!(
         input_writes(&plan, &plan.options[2], "Say hi", false),
-        ["\x15", "Say hi", "\r"]
+        ["\x15".into(), pasted("Say hi"), "\r".to_string()]
     );
 }
 
@@ -305,7 +379,7 @@ fn a_permission_prompts_yes_and_no_take_words_with_tab() {
     );
     assert_eq!(
         input_writes(&dialog, &dialog.options[0], "then commit", false),
-        ["\t", "then commit", "\r"]
+        ["\t".into(), pasted("then commit"), "\r".to_string()]
     );
     assert!(input_writes(&dialog, &dialog.options[0], " ", false).is_empty());
 }

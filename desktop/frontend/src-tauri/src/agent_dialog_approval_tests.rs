@@ -68,7 +68,7 @@ fn a_workflow_is_asked_at_the_top_over_a_hint_of_two_rows() {
     );
     assert_eq!(
         input_writes(&dialog, &dialog.options[1], "be quick", false),
-        [DOWN, "\t", "be quick", "\r"]
+        [DOWN, "\t", "\x1b[200~be quick\x1b[201~", "\r"]
     );
 }
 

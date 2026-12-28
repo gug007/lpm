@@ -20,7 +20,8 @@ struct ConversationAskCard: View {
             ConversationAskMcpForm(read: read, form: form, header: AnyView(
                 ConversationAskHeader(agent: providerMeta(agent.provider).short, asking: true, place: dialog.place,
                                       since: agent.since, open: open)))
-                .id(dialog.id)
+                // Not the dialog's name, which a field's error changes: the next field would lose the keyboard.
+                .id("\(read.ts)\u{0}\(form.server)\u{0}\(form.message)")
         } else {
             card
         }

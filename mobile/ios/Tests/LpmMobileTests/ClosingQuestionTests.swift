@@ -35,6 +35,29 @@ final class ClosingQuestionTests: XCTestCase {
         }
     }
 
+    func testNamesTheSecondWayWithoutAskingItAgain() {
+        XCTAssertEqual(ClosingQuestion.of("Want me to fix it now, or should I leave it?")?.options, ["Fix it now", "Leave it"])
+        XCTAssertEqual(ClosingQuestion.of("Should I push now or do it later?")?.options, ["Push now", "Do it later"])
+        XCTAssertEqual(ClosingQuestion.of("Should I fix it, or is it fine as it is?")?.options, [])
+        XCTAssertEqual(ClosingQuestion.of("Want me to fix it, or what do you prefer?")?.options, [])
+    }
+
+    func testReadsAQuestionInBoldAndOneWithAnExampleInIt() {
+        XCTAssertEqual(ClosingQuestion.of("Done.\n\n**Want me to commit this?**"),
+                       ClosingQuestion(question: "Want me to commit this?", options: ["Yes", "No"]))
+        XCTAssertEqual(ClosingQuestion.of("Should I add a rate limit (e.g. 100 req/min) or caching?"),
+                       ClosingQuestion(question: "Should I add a rate limit (e.g. 100 req/min) or caching?",
+                                       options: ["Add a rate limit (e.g. 100 req/min)", "Caching"]))
+        XCTAssertEqual(ClosingQuestion.of("Should I keep it (the cache or the index)?")?.options, [])
+    }
+
+    func testAsksForWordsWhenItAsksTheReaderToSayOrSendSomething() {
+        for question in ["Can you tell me the port number?", "Could you please paste the log?", "Would you share the file?"] {
+            XCTAssertEqual(ClosingQuestion.of(question), ClosingQuestion(question: question, options: []))
+        }
+        XCTAssertEqual(ClosingQuestion.of("Can you run the build?")?.options, ["Yes", "No"])
+    }
+
     func testAsksForWordsWhenTheAnswerCantBePicked() {
         XCTAssertEqual(ClosingQuestion.of("Which port should the server use?"),
                        ClosingQuestion(question: "Which port should the server use?", options: []))

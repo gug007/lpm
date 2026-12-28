@@ -15,11 +15,18 @@ sealed interface WatchRequest {
     @SerialName("list")
     data object Items : WatchRequest
 
-    /** Press `action` on `item` of that list, with the words a text button takes. */
+    /**
+     * Press `action` on `item` of that list, with the words a text button takes, to the
+     * question the item [asked] on the watch: it may ask another one by now.
+     */
     @Serializable
     @SerialName("answer")
-    data class Answer(val item: String, val action: String, val text: String? = null) :
-        WatchRequest
+    data class Answer(
+        val item: String,
+        val action: String,
+        val text: String? = null,
+        val asked: WatchQuestion? = null
+    ) : WatchRequest
 
     /** Talk: what the Mac would do for `text`, or its answer to it. */
     @Serializable

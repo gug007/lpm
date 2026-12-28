@@ -22,6 +22,16 @@ struct AnswerVideoFigure: View {
                     actions(video, videos)
                 }
                 .frame(minHeight: 40)
+                if let unfinished = video.unfinished {
+                    HStack(spacing: 8) {
+                        Text("The new video didn’t finish · \(unfinished.why)")
+                            .font(.caption)
+                            .foregroundStyle(.red)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        dismiss { videos.remove(unfinished.id) }
+                    }
+                }
             }
             .padding(.top, 4)
         }
@@ -57,7 +67,7 @@ struct AnswerVideoFigure: View {
     @ViewBuilder private func actions(_ video: AnswerVideo, _ videos: ConversationVideos) -> some View {
         switch video.stage {
         case .making:
-            VideoPill("Stop") { videos.remove(video) }
+            VideoPill("Stop") { videos.remove(video.id) }
         case .ready:
             if video.quality == .low, let sharper = video.quality?.better.first {
                 VideoPill("Make It Sharper") { videos.remake(video, sharper) }
@@ -68,7 +78,7 @@ struct AnswerVideoFigure: View {
                     videos.start(video.item, video.depth, video.quality)
                 } onRemake: { videos.remake(video, $0) }
                 Divider()
-                Button(role: .destructive) { videos.remove(video) } label: { Label("Remove", systemImage: "trash") }
+                Button(role: .destructive) { videos.remove(video.id) } label: { Label("Remove", systemImage: "trash") }
             } label: {
                 icon("ellipsis")
             }
@@ -76,10 +86,14 @@ struct AnswerVideoFigure: View {
             .accessibilityLabel("Video Options")
         case .failed:
             VideoPill("Try Again") { videos.start(video.item, video.depth, video.quality) }
-            Button { videos.remove(video) } label: { icon("xmark") }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Dismiss")
+            dismiss { videos.remove(video.id) }
         }
+    }
+
+    private func dismiss(_ run: @escaping () -> Void) -> some View {
+        Button(action: run) { icon("xmark") }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Dismiss")
     }
 
     private func icon(_ name: String) -> some View {

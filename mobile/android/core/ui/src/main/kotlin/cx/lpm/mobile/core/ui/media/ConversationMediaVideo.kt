@@ -68,7 +68,7 @@ fun ConversationMediaVideo(
                 },
             contentAlignment = Alignment.Center
         ) {
-            media.poster?.let { poster ->
+            media.posterFile?.let { poster ->
                 ConversationMediaPictureView(poster, actions, Modifier.fillMaxSize(), small = true)
             }
             Box(
