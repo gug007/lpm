@@ -14,18 +14,24 @@ pub(super) fn bring_back(mp4: &Path) -> bool {
     mp4.is_file() || (put_back(mp4).is_some() && mp4.is_file())
 }
 
+/// The ones earlier takes left of `mp4`, each in its take's folder.
+pub(crate) fn shelved(mp4: &Path) -> Vec<PathBuf> {
+    let (Some(folder), Some(name)) = (mp4.parent(), mp4.file_name()) else {
+        return Vec::new();
+    };
+    let takes = files(&folder.join(TAKES)).into_iter();
+    let kept = takes.map(|take| take.join(name));
+    kept.filter(|mp4| mp4.is_file()).collect()
+}
+
 fn put_back(mp4: &Path) -> Option<()> {
     let folder = mp4.parent()?;
-    let name = mp4.file_name()?;
-    let takes = folder.join(TAKES);
-    let shelved = files(&takes)
-        .into_iter()
-        .filter(|take| take.join(name).is_file())
-        .max_by_key(|take| modified(&take.join(name)))?;
+    let last = shelved(mp4).into_iter().max_by_key(|mp4| modified(mp4))?;
+    let last = last.parent()?;
     let newer = read_json(&folder.join("timeline.json"))
-        .and_then(|timeline| Some(takes.join(timeline.get("take")?.as_str()?)))
-        .filter(|take| take.is_dir() && *take != shelved);
-    for file in files(&shelved) {
+        .and_then(|timeline| Some(folder.join(TAKES).join(timeline.get("take")?.as_str()?)))
+        .filter(|take| take.is_dir() && take != last);
+    for file in files(last) {
         let name = file.file_name()?;
         if ITS_OWN.iter().any(|own| name == *own) {
             continue;

@@ -13,8 +13,10 @@ mod takes;
 mod tell;
 
 pub(crate) use listed::listed;
-pub(crate) use progress::{quality, still, title, video};
+pub(crate) use progress::{still, title, video};
+pub(crate) use quality::Quality;
 pub use store::AnswerVideo;
+pub(crate) use takes::shelved;
 pub(crate) use tell::{from_peer, DONE_EVENT};
 
 use crate::agent_session_titles::validate_project_name;
@@ -22,7 +24,6 @@ use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
 use ask::Depth;
-use quality::Quality;
 use store::{Kept, Stage};
 
 /// The phone may send `answerVideo`, `answerVideoRemake` and `answerVideoRemove`,

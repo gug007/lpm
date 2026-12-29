@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { answerVideoTitle, askAboutMoment, type AnswerVideo } from "../../../conversation/answerVideo";
+import { resolveMedia } from "../../../conversation/replyMedia";
 import type { ReplyMedia } from "../../../conversation/types";
 import { videoPlace } from "../../../conversation/videoPlace";
 import { closeAnswerVideo, openAnswerVideo, useAnswerVideoStore } from "../../../store/answerVideo";
@@ -29,10 +30,7 @@ export function AnswerVideoReady({
 }) {
   const { video: actions, resolve, edit } = useConversationScope();
   const open = useAnswerVideoStore((s) => s.open === video.id);
-  const shown = useMemo(
-    () => ({ ...media, path: resolve(media.path), poster: media.poster && resolve(media.poster) }),
-    [media, resolve],
-  );
+  const shown = useMemo(() => resolveMedia(media, resolve), [media, resolve]);
   const { src, open: openWindow, viewer } = useMediaViewer([shown]);
   const playing = useRef<HTMLVideoElement | null>(null);
   const [seconds, setSeconds] = useState(() => Math.floor(videoPlace(shown.path)));

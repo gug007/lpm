@@ -64,13 +64,10 @@ pub fn agent_conversation_poll(
     if let Some(from) = forked_from.filter(|_| provider == "claude") {
         crate::agent_conversation_fork::forked(&session_id, &from);
     }
-    let session = session(provider, session_id);
-    let own = session.as_ref().filter(|_| agent.is_none());
-    let videos = own.map(|session| crate::videomaking::chat::of(&app, session));
     let feed = feed_for(&watch, &project_name, agent);
     let mut feed = feed.lock().unwrap();
-    feed.film(videos.unwrap_or_default());
-    feed.read(session);
+    feed.read(session(provider, session_id));
+    feed.film(|session| crate::videomaking::chat::of(&app, session));
     if let Some(kept) = kept {
         feed.keep(&kept);
     }

@@ -64,8 +64,7 @@ final class ConversationShownCache {
         let folds = mode == .focus ? opened : mode == .detailed ? shut : []
         if same, mode == self.mode, folds == self.folds { return shown }
         if !same {
-            make(items, working: working, firstNew: firstNew, forks: forks, unfolded: unfolded, videos: videos)
-            self.places = places
+            make(items, working: working, firstNew: firstNew, forks: forks, unfolded: unfolded, places: places)
         }
         self.mode = mode
         self.folds = folds
@@ -82,10 +81,10 @@ final class ConversationShownCache {
     }
 
     private func make(_ items: [ConversationItem], working: Bool, firstNew: String?, forks: [ConversationForkMark],
-                      unfolded: Set<String>, videos: [AgentVideo]) {
+                      unfolded: Set<String>, places: [AgentVideoPlace.Key]) {
         let turns = ConversationRow.rows(working ? ConversationAsk.withoutQuestion(items) : items, live: working,
                                          splitAt: firstNew, forks: forks, unfolded: unfolded)
-        let rows = videos.isEmpty ? turns : ConversationRow.with(videos, in: turns, items: items)
+        let rows = places.isEmpty ? turns : ConversationRow.with(places, in: turns, items: items)
         let files = ConversationFileLinks.files(items)
         // The same links while no new file comes in, so the answers needn't be drawn again.
         if self.items == nil || files != self.files { shown.links = ConversationFileLinks(files: files) }
@@ -102,6 +101,7 @@ final class ConversationShownCache {
         self.firstNew = firstNew
         self.forks = forks
         self.unfolded = unfolded
+        self.places = places
         self.files = files
     }
 }

@@ -1,6 +1,6 @@
 import { TriangleAlert } from "lucide-react";
 import type { AgentVideo } from "../../../conversation/agentVideos";
-import { failedLabel } from "../../../conversation/answerVideo";
+import { failedLabel } from "../../../videoProgress";
 import { VideoStill } from "./VideoStill";
 
 // A video that came to nothing: why, over the last there was to see of it.

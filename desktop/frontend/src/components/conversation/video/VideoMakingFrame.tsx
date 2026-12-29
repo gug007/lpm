@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
-import { videoClock } from "../../../conversation/agentVideos";
 import { useNow } from "../../../hooks/useNow";
-import { doingLabel, type VideoInProgress } from "../../../videoProgress";
+import { doingLabel, videoClock, type VideoInProgress } from "../../../videoProgress";
 import { VideoSteps } from "../../VideoSteps";
 import { VideoStepRing } from "./VideoStepRing";
 import { VideoStill } from "./VideoStill";

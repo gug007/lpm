@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { askAboutMoment, failedLabel, spentLabel, stepLabel, type AnswerVideo } from "./answerVideo";
+import { failedLabel, spentLabel, stepLabel } from "../videoProgress";
+import { askAboutMoment, type AnswerVideo } from "./answerVideo";
 
 const video = (extra: Partial<AnswerVideo> = {}): AnswerVideo => ({
   id: "v",

@@ -7,7 +7,7 @@ struct VideoRequestLabel: View {
     var body: some View {
         HStack(spacing: 5) {
             Image(systemName: "video").accessibilityHidden(true)
-            Text(quality.flatMap { $0 == .normal ? nil : "Video · \($0.name) quality" } ?? "Video")
+            Text(["Video", quality?.said].compactMap { $0 }.joined(separator: " · "))
         }
         .font(.caption.weight(.medium))
         .foregroundStyle(AgentPause.tint)

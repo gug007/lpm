@@ -1,5 +1,6 @@
 import { TriangleAlert } from "lucide-react";
-import { failedLabel, type AnswerVideo } from "../../../conversation/answerVideo";
+import type { AnswerVideo } from "../../../conversation/answerVideo";
+import { failedLabel } from "../../../videoProgress";
 import { useGallerySrc } from "../../gallery/useGallerySrc";
 import { PILL_BUTTON, useConversationScope } from "../conversationScope";
 import { AnswerVideoFrame } from "./AnswerVideoFrame";

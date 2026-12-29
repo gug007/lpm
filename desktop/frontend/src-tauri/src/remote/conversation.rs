@@ -92,10 +92,8 @@ pub(super) fn watch(
                 feed.set_mode(rows.and_then(|rows| agent_mode::shown(&hub, &id, &rows, last)));
                 looked = printed;
             }
-            let own = session.as_ref().filter(|_| !of_agent);
-            let videos = own.map(|session| crate::videomaking::chat::of(&app, session));
-            feed.film(videos.unwrap_or_default());
             feed.read(session);
+            feed.film(|session| crate::videomaking::chat::of(&app, session));
             for kept in said.try_iter() {
                 feed.keep(&kept);
             }

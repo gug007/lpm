@@ -1,6 +1,6 @@
 import type { MakingVideo } from "../makingVideos";
 import { videoWords } from "../sidebarVideo";
-import { ANSWER_VIDEO_STEPS } from "../conversation/answerVideo";
+import { ANSWER_VIDEO_STEPS } from "../videoProgress";
 import { VideoSteps } from "./VideoSteps";
 
 interface SidebarVideoCardItemProps {

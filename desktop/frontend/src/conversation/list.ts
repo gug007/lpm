@@ -50,12 +50,7 @@ export function applyFrame(list: ConversationList, frame: ConversationFrame): Co
     return { items: incoming, more: frame.more ?? false, loaded: true, ...aside };
   }
   if (incoming.length === 0) {
-    const same =
-      usage === list.usage &&
-      pins === list.pins &&
-      videos === list.videos &&
-      videosOff === list.videosOff &&
-      agentVideos === list.agentVideos;
+    const same = (Object.keys(aside) as (keyof typeof aside)[]).every((key) => aside[key] === list[key]);
     return same ? list : { ...list, ...aside };
   }
   const items = [...list.items];

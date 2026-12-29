@@ -6,7 +6,6 @@ export interface MakingVideo extends VideoInProgress {
   id: string;
   project: string;
   title: string;
-  stage: "making" | "ready" | "failed";
   /** In epoch ms. */
   endedAt?: number;
   /** A picture of it so far. */
@@ -14,7 +13,6 @@ export interface MakingVideo extends VideoInProgress {
   /** The finished file, once it's ready, and how long that is in seconds. */
   path?: string;
   duration?: number;
-  error?: string;
   /** The tab its agent, or the answer it explains, is in. */
   terminalId?: string;
   /** Whether it explains an answer, whose chat shows it. */

@@ -4,7 +4,7 @@ import SwiftUI
 /// to measure keeps the ring empty.
 struct VideoMakingRing: View {
     /// Light in both themes, as it's drawn over a picture.
-    static let tint = Color(light: "#A78BFA", dark: "#A78BFA")
+    static let tint = Color(hex: "#A78BFA")
 
     let video: any VideoInProgress
 

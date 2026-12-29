@@ -1,7 +1,6 @@
-import { ANSWER_VIDEO_STEPS } from "../../conversation/answerVideo";
 import type { ReplyMedia } from "../../conversation/types";
 import type { MakingVideo } from "../../makingVideos";
-import type { VideoNow } from "../../videoProgress";
+import { ANSWER_VIDEO_STEPS, type VideoNow } from "../../videoProgress";
 import { emitEvent } from "../ipc";
 
 // The sample chats' videos as the sidebar and the Gallery list them.
