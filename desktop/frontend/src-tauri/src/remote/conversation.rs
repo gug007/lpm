@@ -20,6 +20,7 @@ use crate::agent_conversation_pins as pins;
 use crate::agent_screen_held;
 use crate::ignoredhost::str_arg;
 use crate::remote_answers::AgentSession;
+use crate::rt::AppHandle;
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{SyncSender, TrySendError};
@@ -46,13 +47,14 @@ pub(super) fn key(terminal: &str, agent: &str) -> String {
 
 pub(super) fn watch(
     hub: &RemoteHub,
+    app: &AppHandle,
     out: SyncSender<String>,
     v: &Value,
     away: Arc<super::away::Away>,
 ) -> Arc<AtomicBool> {
     let stop = Arc::new(AtomicBool::new(false));
     let stopped = stop.clone();
-    let hub = hub.clone();
+    let (hub, app) = (hub.clone(), app.clone());
     let (id, project) = (
         str_arg(v, "id").to_string(),
         str_arg(v, "project").to_string(),
@@ -81,6 +83,7 @@ pub(super) fn watch(
                 looked = printed;
             }
             feed.read(session);
+            feed.film(|session| crate::videomaking::chat::of(&app, session));
             if let Some((frame, sent)) = feed.frame() {
                 match out.try_send(frame.to_string()) {
                     Ok(()) => feed.sent(sent),

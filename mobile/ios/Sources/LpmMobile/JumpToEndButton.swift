@@ -8,28 +8,37 @@ struct JumpToEndButton: View {
     var newest: String?
     /// What became of a prompt sent from up here, in place of the count.
     var sent: ConversationSentNote?
+    /// To a video that got ready meanwhile, which comes before the count.
+    var ready: (() -> Void)?
     let action: () -> Void
 
+    private var toVideo: (() -> Void)? { sent == nil ? ready : nil }
+
     var body: some View {
-        Button(action: action) {
+        Button(action: toVideo ?? action) {
             HStack(spacing: 5) {
-                Image(systemName: "arrow.down")
-                if let sent {
-                    HStack(spacing: 4) {
-                        Image(systemName: sent == .sent ? "checkmark" : "exclamationmark.circle")
-                            .foregroundStyle(sent == .sent ? Color.green : .red)
-                        Text(Self.words(sent)).foregroundStyle(sent == .sent ? Color.primary : .red)
-                    }
-                    .lineLimit(1)
-                } else if count > 0 {
-                    (Text("\(count) new").monospacedDigit()
-                        + Text(words.map { " · \($0)" } ?? "").fontWeight(.regular).foregroundStyle(.secondary))
+                if toVideo != nil {
+                    Image(systemName: "play.fill").imageScale(.small).foregroundStyle(AgentPause.tint)
+                    Text("Video ready")
+                } else {
+                    Image(systemName: "arrow.down")
+                    if let sent {
+                        HStack(spacing: 4) {
+                            Image(systemName: sent == .sent ? "checkmark" : "exclamationmark.circle")
+                                .foregroundStyle(sent == .sent ? Color.green : .red)
+                            Text(Self.words(sent)).foregroundStyle(sent == .sent ? Color.primary : .red)
+                        }
                         .lineLimit(1)
+                    } else if count > 0 {
+                        (Text("\(count) new").monospacedDigit()
+                            + Text(words.map { " · \($0)" } ?? "").fontWeight(.regular).foregroundStyle(.secondary))
+                            .lineLimit(1)
+                    }
                 }
             }
             .font(.footnote.weight(.semibold))
             .foregroundStyle(.primary)
-            .padding(.horizontal, count > 0 || sent != nil ? 13 : 0)
+            .padding(.horizontal, count > 0 || sent != nil || toVideo != nil ? 13 : 0)
             .frame(minWidth: 36, minHeight: 36)
             .background(.regularMaterial, in: Capsule())
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08)))
@@ -38,8 +47,8 @@ struct JumpToEndButton: View {
             .contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Scroll to Latest")
-        .accessibilityValue(spoken)
+        .accessibilityLabel(toVideo == nil ? "Scroll to Latest" : "Video ready")
+        .accessibilityValue(toVideo == nil ? spoken : "")
     }
 
     private var words: String? { newest.flatMap { $0.isEmpty ? nil : $0 } }

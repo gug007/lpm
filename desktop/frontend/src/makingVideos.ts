@@ -6,7 +6,6 @@ export interface MakingVideo extends VideoInProgress {
   id: string;
   project: string;
   title: string;
-  stage: "making" | "ready" | "failed";
   /** In epoch ms. */
   endedAt?: number;
   /** A picture of it so far. */
@@ -14,7 +13,6 @@ export interface MakingVideo extends VideoInProgress {
   /** The finished file, once it's ready, and how long that is in seconds. */
   path?: string;
   duration?: number;
-  error?: string;
   /** The tab its agent, or the answer it explains, is in. */
   terminalId?: string;
   /** Whether it explains an answer, whose chat shows it. */
@@ -22,7 +20,6 @@ export interface MakingVideo extends VideoInProgress {
 }
 
 const STAGES: readonly unknown[] = ["making", "ready", "failed"];
-const MOST_LINES = 3;
 
 const str = (v: unknown): string => (typeof v === "string" ? v : "");
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
@@ -60,15 +57,6 @@ export function parseMakingVideos(raw: unknown): MakingVideo[] {
 export function isUnopened(video: MakingVideo, opened: ReadonlySet<string>, gallerySeenAt: number): boolean {
   if (video.stage === "making" || opened.has(video.id)) return false;
   return video.stage === "failed" || (video.endedAt ?? 0) > gallerySeenAt * 1000;
-}
-
-/** What a project's row lists: the ones that ended first, since they wait on
- *  the person, then those being made, oldest first. */
-export function sidebarVideos(videos: MakingVideo[]): { shown: MakingVideo[]; rest: MakingVideo[] } {
-  const ended = videos.filter((v) => v.stage !== "making");
-  const making = videos.filter((v) => v.stage === "making");
-  const all = [...ended, ...making];
-  return { shown: all.slice(0, MOST_LINES), rest: all.slice(MOST_LINES) };
 }
 
 /** The videos that ended between `prev` and `next`. */

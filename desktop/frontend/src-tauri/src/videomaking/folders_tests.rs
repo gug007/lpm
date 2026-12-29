@@ -131,3 +131,62 @@ fn a_start_finds_the_ones_that_changed_lately() {
     videos.folders.scan(videos.root.path(), videos.at + MIN);
     assert_eq!(videos.after(0, Agent::Busy).len(), 1);
 }
+
+#[test]
+fn its_own_chat_has_it_from_the_newest_run_to_the_finished_file() {
+    let mut videos = Videos::new();
+    videos.says("a", json!({}));
+    videos.says("b", json!({ "tab": "t2" }));
+    videos.says("c", json!({ "tab": null }));
+    let frames = videos.root.path().join("a/frames");
+    std::fs::create_dir_all(&frames).unwrap();
+    std::fs::write(frames.join("01.jpg"), b"jpg").unwrap();
+    videos.at += 5 * MIN;
+    videos.says("a", json!({}));
+    videos.after(0, Agent::Busy);
+    let chat = |videos: &Videos| videos.folders.in_chat(|tab| tab == "t1");
+    let made = chat(&videos);
+    assert_eq!(made.len(), 1);
+    assert_eq!((made[0].stage, made[0].run_at), (Stage::Making, videos.at));
+    assert!(made[0].started_at < made[0].run_at, "begun with its folder");
+    assert!(made[0].still.as_ref().unwrap().ends_with("01.jpg"));
+    assert_eq!(made[0].media, None);
+
+    let mp4 = videos.root.path().join("a/a.mp4");
+    std::fs::write(&mp4, b"mp4").unwrap();
+    videos.says("a", json!({ "state": "done", "percent": 100 }));
+    videos.after(1, Agent::Busy);
+    let ready = &chat(&videos)[0];
+    let media = ready.media.as_ref().unwrap();
+    assert_eq!((ready.stage, &ready.now), (Stage::Ready, &None));
+    assert_eq!(media.path, mp4.to_string_lossy());
+    assert_eq!(media.poster, ready.still);
+
+    videos.at = chrono::Utc::now().timestamp_millis() + MIN;
+    videos.says("a", json!({ "label": "rendering the video" }));
+    let label = |videos: &Videos| chat(videos)[0].now.as_ref().unwrap().label.clone();
+    assert_eq!(label(&videos), "Rendering the video again");
+    let take = videos.root.path().join("a/_takes/001");
+    std::fs::create_dir_all(&take).unwrap();
+    std::fs::rename(&mp4, take.join("a.mp4")).unwrap();
+    videos.says("a", json!({ "label": "rendering the video" }));
+    assert_eq!(
+        label(&videos),
+        "Rendering the video again",
+        "the old one moved"
+    );
+    std::fs::rename(take.join("a.mp4"), &mp4).unwrap();
+    videos.at -= 10 * MIN;
+    videos.says("a", json!({ "label": "checking the video" }));
+    assert_eq!(
+        label(&videos),
+        "Checking the video",
+        "its own file is no earlier one"
+    );
+
+    videos.says("a", json!({ "state": "done", "percent": 100 }));
+    videos.after(1, Agent::Busy);
+    assert_eq!(chat(&videos).len(), 1);
+    std::fs::remove_file(&mp4).unwrap();
+    assert!(chat(&videos).is_empty(), "moved to the Trash");
+}

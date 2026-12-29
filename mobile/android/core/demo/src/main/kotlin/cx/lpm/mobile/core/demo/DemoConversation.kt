@@ -72,6 +72,7 @@ internal fun DemoServer.demoConversationPrompt(id: String, text: String) {
     val prompt = text.replace("\r", "\n").trim()
     if (prompt.isEmpty()) return
     demoConversationAdd(id, mapOf("kind" to "prompt", "text" to prompt))
+    demoFilm(id, prompt)
 }
 
 /**
@@ -171,6 +172,7 @@ internal fun DemoServer.conversationFrame(id: String, reset: Boolean, items: Lis
         frame["more"] = false
         frame["pins"] = world.conversationPins[id].orEmpty()
         frame["videos"] = world.answerVideos[id].orEmpty()
+        world.agentVideos[id]?.let { frame["agentVideos"] = it }
     }
     demoUsage(id)?.let { frame["usage"] = it }
     demoMode(id)?.let { frame["mode"] = it }

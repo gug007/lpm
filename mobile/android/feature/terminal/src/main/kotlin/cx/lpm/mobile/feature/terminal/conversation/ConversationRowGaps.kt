@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationRow
 import cx.lpm.mobile.core.model.ConversationStepLine
 import cx.lpm.mobile.core.model.ConversationViewRow
+import cx.lpm.mobile.core.model.isBetweenTurns
 
 /** What steps right under the words that called them keep above them. */
 private val HUG_GAP = 2.dp
@@ -19,8 +20,7 @@ private val NEXT_TURN_GAP = 32.dp
 /** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
 internal fun opensNextTurn(above: ConversationRow?, row: ConversationRow): Boolean =
     row is ConversationRow.Entry && row.item.kind is ConversationItem.Kind.Prompt &&
-        above != null && above !is ConversationRow.Day && above !is ConversationRow.Gap &&
-        above !is ConversationRow.Fork
+        above != null && !above.isBetweenTurns
 
 /**
  * The room above [row] in a list spaced [ROW_GAP] apart, [above] the row over it and

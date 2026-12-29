@@ -4,6 +4,7 @@ import { createStore, type StoreApi } from "zustand/vanilla";
 import type { AgentSessionRef } from "../../agentSession";
 import type { AgentSessionSummary, SessionRow } from "../../agentSessions";
 import type { ComposerValue } from "../../composerValue";
+import type { AgentVideo } from "../../conversation/agentVideos";
 import type { AnswerVideo, AnswerVideoDepth } from "../../conversation/answerVideo";
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
@@ -151,6 +152,8 @@ export interface ConversationState {
   videos?: ReadonlyMap<string, AnswerVideo>;
   /** Why no more can be made here. */
   videosOff?: string;
+  /** The videos the agent itself makes, by id. */
+  agentVideos?: ReadonlyMap<string, AgentVideo>;
   /** The message a pin just led to, tinted for a moment. */
   arrived?: { id: string; n: number };
 }

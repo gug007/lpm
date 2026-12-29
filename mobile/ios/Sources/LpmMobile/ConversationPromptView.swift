@@ -123,13 +123,18 @@ struct ConversationPromptBubble: View {
         return over >= 2 ? over : 0
     }
     private var unread: Bool { cut != nil && cut?.whole == nil }
+    private var written: String { cut?.whole ?? cut?.closed ?? text }
 
     var body: some View {
         let folded = hidden > 0 && !expanded
+        // One that asks for a video says so in a line of its own, not by the command that does.
+        let video = VideoRequest.read(written)
+        let words = video?.about ?? written
         VStack(alignment: .leading, spacing: 6) {
             if images > 0 { attached }
-            if !text.isEmpty {
-                ConversationPromptBody(text: cut?.whole ?? cut?.closed ?? text, links: links)
+            if let video { VideoRequestLabel(quality: video.quality) }
+            if !words.isEmpty {
+                ConversationPromptBody(text: words, links: links)
                     .equatable()
                     .fixedSize(horizontal: false, vertical: true)
                     .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isUnopened, newlyEnded, parseMakingVideos, sidebarVideos, type MakingVideo } from "./makingVideos";
+import { isUnopened, newlyEnded, parseMakingVideos, type MakingVideo } from "./makingVideos";
 
 const video = (id: string, stage: MakingVideo["stage"] = "making", extra: Partial<MakingVideo> = {}): MakingVideo => ({
   id,
@@ -24,12 +24,6 @@ describe("videos being made", () => {
     expect(others).toEqual([]);
     expect(read).toMatchObject({ id: "/m/a", step: 3, now: { label: "Rendering the video", percent: 62 }, answer: false });
     expect(parseMakingVideos(null)).toEqual([]);
-  });
-
-  it("list three to a project, the ended ones first", () => {
-    const { shown, rest } = sidebarVideos([video("a"), video("b"), video("c"), video("d", "failed"), video("e")]);
-    expect(ids(shown)).toEqual(["d", "a", "b"]);
-    expect(ids(rest)).toEqual(["c", "e"]);
   });
 
   it("stay after they end until opened, a finished one also until the Gallery is", () => {

@@ -15,6 +15,7 @@ import { ConversationStepsRow } from "./ConversationStepsRow";
 import { ConversationTeammates } from "./ConversationTeammates";
 import { ConversationTurnEnd } from "./ConversationTurnEnd";
 import { ConversationWork } from "./ConversationWork";
+import { AgentVideos } from "./video/AgentVideos";
 
 export const ConversationRowView = memo(function ConversationRowView({ row }: { row: ConversationRow }) {
   const compact = useCompactChat();
@@ -27,6 +28,8 @@ export const ConversationRowView = memo(function ConversationRowView({ row }: { 
       return <ConversationForkMark mark={row.mark} />;
     case "turnEnd":
       return <ConversationTurnEnd id={row.id} end={row.end} />;
+    case "videos":
+      return <AgentVideos ids={row.ids} since={row.since} />;
     case "steps":
       return <ConversationStepsRow id={row.id} steps={row.steps} over={row.over} joins={row.joins} />;
     case "agent":

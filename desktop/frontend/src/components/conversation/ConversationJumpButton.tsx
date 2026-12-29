@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowDown, Check } from "lucide-react";
+import { AlertCircle, ArrowDown, Check, Play } from "lucide-react";
 import { FLOATING_PILL, FLOATING_SURFACE } from "./conversationScope";
 import type { SentNote } from "./useSentPrompts";
 
@@ -11,18 +11,29 @@ const PLAIN = `${FLOATING_SURFACE} group hover:border-[color-mix(in_srgb,var(--t
 // Back to the newest entry, saying what's there: how many came in since the
 // reader scrolled up, and the newest. A prompt sent from up there without
 // scrolling lands out of sight, so for a moment it says that it went, or until
-// the reader sees to it, that it didn't.
+// the reader sees to it, that it didn't. A video that got ready meanwhile comes
+// first, and is where it leads.
 export function ConversationJumpButton({
   count,
   latest,
   note = null,
   onClick,
+  toReadyVideo = null,
 }: {
   count: number;
   latest?: string;
   note?: SentNote;
   onClick: () => void;
+  toReadyVideo?: (() => void) | null;
 }) {
+  if (toReadyVideo && !note) {
+    return (
+      <button type="button" onClick={toReadyVideo} className={`${PILL} ${PLAIN} ${PADDED}`}>
+        <Play size={11} fill="currentColor" aria-hidden="true" className="shrink-0 text-[var(--accent-violet-text)]" />
+        Video ready
+      </button>
+    );
+  }
   return (
     <button
       type="button"

@@ -55,6 +55,8 @@ struct AgentConversationView: View {
     @State private var reveal: ConversationReveal?
     /// The row at the top of the screen, for the prompt of the turn it's in.
     @State private var top = ConversationTopRow()
+    /// A video that got ready while the reader was further up.
+    @State private var readyVideo = AgentVideoReady()
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var ready: Bool { model.demoMode || model.link.isReady }
@@ -72,7 +74,7 @@ struct AgentConversationView: View {
         let forks = source.agent == nil
             ? model.terminals[source.project]?.first { $0.id == source.terminal }?.forks ?? [] : []
         let shown = cache.shown(list.items, live: live, settled: settled, firstNew: firstNew, forks: forks,
-                                unfolded: stay.turns, as: mode, opened: opened, shut: shut)
+                                unfolded: stay.turns, videos: list.agentVideos, as: mode, opened: opened, shut: shut)
         let newRow = shown.newRow
         let named = providerMeta(model.conversationProvider(source)).short
         let actions = ConversationRowActions(source: source, links: shown.links,
@@ -145,6 +147,7 @@ struct AgentConversationView: View {
         FollowingScrollView(follow: Follow(list: list, agent: agent, question: question),
                             returnToEnd: list.sending.contains { $0.onItsWay && !$0.stay },
                             entries: shown.entries, newest: shown.newest, sent: stay.note(list.sending),
+                            ready: readyVideo.row(in: shown.viewed).map { row in { readyVideo.seen(); reveal = .top(of: row) } },
                             start: newRow, reveal: reveal, above: room, drawnAs: mode.rawValue,
                             onSeesEnd: { seesEnd = $0 }, onNearStart: loadEarlierAhead) {
             LazyVStack(alignment: .leading, spacing: conversationRowGap) {
@@ -223,6 +226,8 @@ struct AgentConversationView: View {
                                         opened: Binding { opened } set: { opened = $0; shut.subtract($0) },
                                         reveal: $reveal))
         .modifier(ConversationVideosLayer(source: source, list: list, onCompose: onCompose))
+        .onChange(of: list.agentVideos, initial: true) { _, made in readyVideo.read(made, seesEnd: seesEnd) }
+        .onChange(of: seesEnd) { _, now in if now { readyVideo.seen() } }
         .overlay { placeholder(list, live: live) }
         // What was opened to read the turns before a new prompt shuts, so it doesn't
         // push the new turn down. A reader who stayed up there is still reading it.

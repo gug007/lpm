@@ -138,7 +138,7 @@ internal fun DemoServer.claudeRespond(
 ) {
     val term = demoTerminal(id) ?: return
     val project = term.project
-    val ack = said ?: claudeAcks[term.ackCount % claudeAcks.size]
+    val ack = said ?: videoReply(prompt) ?: claudeAcks[term.ackCount % claudeAcks.size]
     world.askForms = world.askForms - id
     demoConversationPrompt(id, prompt)
     updateTerminal(id) {

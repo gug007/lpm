@@ -1,7 +1,7 @@
-package cx.lpm.mobile.feature.terminal.composer
+package cx.lpm.mobile.core.model
 
-import cx.lpm.mobile.core.model.VideoQuality
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -62,5 +62,29 @@ class VideoRequestTest {
             "/explaincast Show checkout --quality high",
             VideoRequest.build("claude", "Show checkout --quality high", VideoQuality.LOW)
         )
+    }
+
+    @Test
+    fun `reads a request back into what it's about`() {
+        assertEquals(
+            VideoRequest.Read("Show checkout.\nThen the refund.", VideoQuality.HIGH),
+            VideoRequest.read(
+                VideoRequest.build("claude", "Show checkout.\nThen the refund.", VideoQuality.HIGH)
+            )
+        )
+        assertEquals(
+            VideoRequest.Read("Show checkout", null),
+            VideoRequest.read("\$explaincast Show checkout")
+        )
+        assertEquals(
+            VideoRequest.Read("Show it", VideoQuality.LOW),
+            VideoRequest.read("/explaincast --quality low Show it")
+        )
+        assertEquals(
+            VideoRequest.Read("Show it --quality best", null),
+            VideoRequest.read("/explaincast Show it --quality best")
+        )
+        assertNull(VideoRequest.read("/explaincasting is fun"))
+        assertNull(VideoRequest.read("What does /explaincast do?"))
     }
 }

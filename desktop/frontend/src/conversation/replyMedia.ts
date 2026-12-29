@@ -1,5 +1,12 @@
 import type { ReplyMedia } from "./types";
 
+/** `media` as this window reaches it. */
+export const resolveMedia = (media: ReplyMedia, resolve: (path: string) => string): ReplyMedia => ({
+  ...media,
+  path: resolve(media.path),
+  ...(media.poster ? { poster: resolve(media.poster) } : {}),
+});
+
 // What a reply shows of the files its pieces name, each once and read from
 // where this window reaches them: what lpm made shows large under its words, the
 // rest (a screenshot the agent took) small after it.
@@ -12,7 +19,7 @@ export function replyMedia(
   for (const m of media) {
     if (seen.has(m.path)) continue;
     seen.add(m.path);
-    all.push({ ...m, path: resolve(m.path), ...(m.poster ? { poster: resolve(m.poster) } : {}) });
+    all.push(resolveMedia(m, resolve));
   }
   return { made: all.filter((m) => m.made), named: all.filter((m) => !m.made) };
 }

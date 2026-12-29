@@ -27,6 +27,7 @@ mod agent_conversation_codex_fork;
 mod agent_conversation_codex_turns;
 mod agent_conversation_commands;
 mod agent_conversation_detail;
+mod agent_conversation_extras;
 mod agent_conversation_feed;
 mod agent_conversation_fork;
 mod agent_conversation_image;

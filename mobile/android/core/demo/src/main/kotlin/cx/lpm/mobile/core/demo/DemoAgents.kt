@@ -127,7 +127,7 @@ private fun DemoServer.demoAgentTab(
     val task = prompt.trim()
     var buffer = agentBanner(agent, project, model, effort)
     if (task.isNotEmpty()) {
-        val reply = if (mode == "plan") PLANS_IT else ON_IT
+        val reply = videoReply(prompt) ?: if (mode == "plan") PLANS_IT else ON_IT
         buffer += "$BOLD>$RESET ${task.replace("\n", "\r\n  ")}\r\n\r\n" +
             "$TEXT_DOT $reply\r\n\r\n"
         demoConversationPrompt(id, task)

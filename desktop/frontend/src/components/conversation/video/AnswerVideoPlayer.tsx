@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 import { answerVideoTitle, askAboutMoment, type AnswerVideo } from "../../../conversation/answerVideo";
+import { resolveMedia } from "../../../conversation/replyMedia";
 import type { ReplyMedia } from "../../../conversation/types";
 import { closeAnswerVideo } from "../../../store/answerVideo";
 import { clock } from "../../mediaPreview";
@@ -11,10 +12,7 @@ import { useMediaViewer } from "../media/useMediaViewer";
 // there in the composer, to finish the question.
 export function AnswerVideoPlayer({ video, media }: { video: AnswerVideo; media: ReplyMedia }) {
   const { resolve, edit } = useConversationScope();
-  const shown = useMemo(
-    () => ({ ...media, path: resolve(media.path), poster: media.poster && resolve(media.poster) }),
-    [media, resolve],
-  );
+  const shown = useMemo(() => resolveMedia(media, resolve), [media, resolve]);
   const { src, open, viewer } = useMediaViewer([shown]);
   const playing = useRef<HTMLVideoElement | null>(null);
   const [seconds, setSeconds] = useState(0);

@@ -51,12 +51,14 @@ export function sidebarAgentRows(
 }
 
 /** Which rows show while the seen ones are folded: every row that isn't seen,
- *  the `limit` most recently seen, and the one on screen. The rest fold into a
- *  "more seen" line, in the order they'd have shown. */
+ *  the `limit` most recently seen, the one on screen, and those of the tabs in
+ *  `keptTabs`, which have more to show than a finish. The rest fold into a "more
+ *  seen" line, in the order they'd have shown. */
 export function foldSeenRows(
   rows: SidebarAgentRow[],
   limit: number,
   onScreen: string | null,
+  keptTabs: readonly string[] = [],
 ): { shown: SidebarAgentRow[]; folded: SidebarAgentRow[] } {
   const seen = rows.filter((r) => r.seenAt !== undefined);
   if (seen.length <= limit) return { shown: rows, folded: [] };
@@ -67,6 +69,6 @@ export function foldSeenRows(
       .map((r) => r.key),
   );
   const stays = (r: SidebarAgentRow) =>
-    r.seenAt === undefined || kept.has(r.key) || (onScreen !== null && r.terminalId === onScreen);
+    r.seenAt === undefined || kept.has(r.key) || (r.terminalId !== null && (r.terminalId === onScreen || keptTabs.includes(r.terminalId)));
   return { shown: rows.filter(stays), folded: rows.filter((r) => !stays(r)) };
 }

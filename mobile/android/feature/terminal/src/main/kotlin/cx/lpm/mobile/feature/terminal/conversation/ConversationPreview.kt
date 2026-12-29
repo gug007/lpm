@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.terminal.conversation
 import cx.lpm.mobile.core.designsystem.component.markdownPlainText
 import cx.lpm.mobile.core.model.ConversationItem
 import cx.lpm.mobile.core.model.ConversationItem.Kind
+import cx.lpm.mobile.core.model.VideoRequest
 
 private const val PREVIEW_LENGTH = 40
 
@@ -12,7 +13,8 @@ private const val PREVIEW_LENGTH = 40
  */
 internal fun ConversationItem.preview(): String {
     val words = when (val kind = kind) {
-        is Kind.Prompt -> firstLine(kind.text)
+        is Kind.Prompt ->
+            firstLine(VideoRequest.read(kind.text)?.about?.ifEmpty { null } ?: kind.text)
 
         is Kind.Notice -> firstLine(kind.text)
 

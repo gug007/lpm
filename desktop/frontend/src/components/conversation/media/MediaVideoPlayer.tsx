@@ -13,18 +13,21 @@ const CONTROL =
 export function MediaVideoPlayer({
   media,
   poster,
+  from = 0,
   onOpen,
   onTime,
 }: {
   media: ReplyMedia;
   poster: string | null;
+  /** The second it starts at. */
+  from?: number;
   onOpen: (at: number) => void;
   /** Where it has got to, for what's shown beside it. */
   onTime?: (el: HTMLVideoElement) => void;
 }) {
   const preview = useMediaPreview(media.path, "video");
   const video = useRef<HTMLVideoElement>(null);
-  const [time, setTime] = useState(0);
+  const [time, setTime] = useState(from);
   const [length, setLength] = useState(media.duration ?? 0);
   const [playing, setPlaying] = useState(false);
   const chapters = media.chapters?.length ? media.chapters : [{ at: 0, title: "" }];
@@ -70,6 +73,7 @@ export function MediaVideoPlayer({
         }}
         onLoadedMetadata={(e) => {
           preview.onLoadedMetadata(e);
+          if (from > 0) e.currentTarget.currentTime = from;
           if (Number.isFinite(e.currentTarget.duration)) setLength(e.currentTarget.duration);
         }}
         onError={preview.onError}

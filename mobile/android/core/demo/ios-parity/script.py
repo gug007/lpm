@@ -218,6 +218,12 @@ at(49000, 'answerVideo', id='demo-storefront-claude', project='storefront', item
 at(53000, 'answerVideoRemove', id='demo-storefront-claude', video='demo-video-2', reqId='v-3')
 at(60200, 'answerVideoRemake', id='demo-storefront-claude', project='storefront', video='demo-video-1', quality='high', reqId='v-6')
 at(63500, 'conversationUnwatch', id='demo-storefront-claude')
+# a video asked for in the chat, which its agent makes, and the chat read again once it's ready
+at(64000, 'conversationWatch', id='demo-storefront-claude', project='storefront')
+at(64100, 'in', id='demo-storefront-claude', d='/explaincast Show the new checkout --quality low\r')
+at(78000, 'conversationUnwatch', id='demo-storefront-claude')
+at(78100, 'conversationWatch', id='demo-storefront-claude', project='storefront')
+at(78200, 'conversationUnwatch', id='demo-storefront-claude')
 SAMPLE = '/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/'
 at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'why-checkout-checks-your-coupon-twice.mp4', offset=0, length=64, reqId='v-4')
 at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'frames/04-again.jpg', offset=0, length=64, reqId='v-5')

@@ -3,8 +3,9 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CLOSE_DELAY_MS } from "../../hooks/useHoverPopup";
+import { PANE_HEADER } from "../../hooks/useWideHeader";
 import { useSettingsStore, type AgentTabView } from "../../store/settings";
-import { ConversationViewToggle, VIEWS_OPEN_DELAY_MS } from "./ConversationViewToggle";
+import { ConversationViewToggle, LABELS_MIN_PX, VIEWS_OPEN_DELAY_MS } from "./ConversationViewToggle";
 
 let host: HTMLDivElement;
 let root: Root;
@@ -13,12 +14,15 @@ const was = useSettingsStore.getState().update;
 const side = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
 const views = () => document.querySelector<HTMLElement>('[aria-label="Chat view"]');
 const wait = (ms: number) => act(async () => vi.advanceTimersByTime(ms));
-const move = (from: Element, to: Element) =>
+const slide = (from: Element, to: Element) =>
   act(async () => {
-    from.dispatchEvent(new MouseEvent("pointermove", { bubbles: true }));
     from.dispatchEvent(new MouseEvent("pointerout", { bubbles: true, relatedTarget: to }));
     to.dispatchEvent(new MouseEvent("pointerover", { bubbles: true, relatedTarget: from }));
   });
+const move = async (from: Element, to: Element) => {
+  await act(async () => from.dispatchEvent(new MouseEvent("pointermove", { bubbles: true })));
+  await slide(from, to);
+};
 const rest = async () => {
   await move(document.body, side("Chat"));
   await wait(VIEWS_OPEN_DELAY_MS);
@@ -103,6 +107,18 @@ describe("the chat's views, on the Chat button", () => {
     expect(views()).toBeNull();
   });
 
+  it("stay away when Chat slides under the pointer that clicked Terminal", async () => {
+    await mount("conversation");
+    await move(document.body, side("Terminal"));
+    await act(async () => side("Terminal").click());
+    await slide(side("Terminal"), side("Chat"));
+    await wait(VIEWS_OPEN_DELAY_MS * 2);
+    expect(views()).toBeNull();
+    await move(side("Chat"), document.body);
+    await rest();
+    expect(views()).not.toBeNull();
+  });
+
   it("open on ↓ with the one picked focused, and Escape goes back to the button", async () => {
     await mount("conversation");
     side("Chat").focus();
@@ -111,5 +127,27 @@ describe("the chat's views, on the Chat button", () => {
     await press(document.activeElement!, "Escape");
     expect(views()).toBeNull();
     expect(document.activeElement).toBe(side("Chat"));
+  });
+});
+
+describe("the words on the two sides", () => {
+  const words = () => [side("Terminal").textContent, side("Chat").textContent];
+
+  beforeEach(() => {
+    host.setAttribute(PANE_HEADER, "");
+  });
+
+  it("show only on the one not selected", async () => {
+    vi.spyOn(host, "clientWidth", "get").mockReturnValue(LABELS_MIN_PX);
+    await mount("conversation");
+    expect(words()).toEqual(["Terminal", ""]);
+    await act(async () => side("Terminal").click());
+    expect(words()).toEqual(["", "Chat"]);
+  });
+
+  it("show on neither in a narrow header", async () => {
+    vi.spyOn(host, "clientWidth", "get").mockReturnValue(LABELS_MIN_PX - 1);
+    await mount("conversation");
+    expect(words()).toEqual(["", ""]);
   });
 });

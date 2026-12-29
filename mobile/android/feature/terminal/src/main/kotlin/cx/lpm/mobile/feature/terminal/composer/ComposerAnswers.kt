@@ -6,6 +6,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.terminals.TerminalsState
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.VideoQuality
+import cx.lpm.mobile.core.model.VideoRequest
 import cx.lpm.mobile.feature.terminal.R
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine

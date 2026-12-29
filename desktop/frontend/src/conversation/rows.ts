@@ -79,6 +79,8 @@ export type ConversationRow = RowPlace & (
   /** Where this chat and a fork of it part. */
   | { kind: "fork"; id: string; mark: ForkMark }
   | { kind: "turnEnd"; id: string; end: TurnEnd }
+  /** The videos the agent makes for a prompt sent at `since`, by id (`withAgentVideos`). */
+  | { kind: "videos"; id: string; ids: string[]; since: number }
 );
 
 type PlanItem = ToolItem & { todos: Todo[] };

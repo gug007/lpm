@@ -30,10 +30,12 @@ internal fun ConversationVideosHost(
 ) {
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     var watching by rememberSaveable { mutableStateOf<String?>(null) }
-    val videos = remember { ConversationVideos() }
+    val agent = remember(state.agentVideos) { state.agentVideos.associateBy { it.id } }
+    val videos = remember { ConversationVideos().also { it.agent = agent } }
     val made = remember(state.videos) { state.videos?.associateBy { it.item } }
     SideEffect {
         videos.made = made
+        videos.agent = agent
         videos.off = state.videosOff
         videos.ask = { asking = it }
         videos.refuse = viewModel::refuse

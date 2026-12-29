@@ -266,8 +266,9 @@ private fun Rows(
             seen(last)
         }
     }
+    val readyVideo = rememberAgentVideoReady(state.agentVideos, seesEnd)
     val lift = readingLift(reading)
-    val toPrompt = { row: String ->
+    val toRow = { row: String ->
         val at = listIndexOf(state, row)
         if (at != null) scope.launch { follow.open(at) }
         Unit
@@ -282,7 +283,7 @@ private fun Rows(
                 pinning,
                 pins,
                 seesEnd,
-                toPrompt,
+                toRow,
                 ::listIndexOf
             )
         }
@@ -398,7 +399,13 @@ private fun Rows(
                 count = count,
                 newest = viewed.newest.takeIf { count > 0 },
                 sent = stay.note(state.sending),
-                onClick = { scope.launch { follow.toEnd() } }
+                onClick = { scope.launch { follow.toEnd() } },
+                ready = readyVideo.row(state.rows)?.let { row ->
+                    {
+                        readyVideo.seen()
+                        toRow(row)
+                    }
+                }
             )
         }
         if (!pinned) {
@@ -407,7 +414,7 @@ private fun Rows(
                 state.rows,
                 room,
                 seesEnd,
-                toPrompt,
+                toRow,
                 Modifier.align(Alignment.TopCenter)
             )
         }

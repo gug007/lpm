@@ -31,6 +31,8 @@ enum ConversationRow: Identifiable, Equatable {
     case stopped(ConversationItem, recap: ConversationStopRecap)
     /// Where this chat and a fork of it part.
     case fork(ConversationForkMark)
+    /// The videos the agent makes for a prompt.
+    case videos(AgentVideoPlace)
 
     var id: String {
         switch self {
@@ -44,6 +46,7 @@ enum ConversationRow: Identifiable, Equatable {
         case .gap(_, let first): return "gap:" + first
         case .turnEnd(let end): return "turnEnd:" + end.turn
         case .fork(let mark): return "fork:" + mark.id
+        case .videos(let place): return "videos:" + place.prompt
         }
     }
 
@@ -68,7 +71,7 @@ enum ConversationRow: Identifiable, Equatable {
         case .plan(let plan, _): return plan == id
         case .steps(let steps, _): return steps.contains { $0.calls.contains { $0.id == id } }
         case .work(let work): return work.rows.contains { $0.holds(id) }
-        case .day, .gap, .turnEnd, .fork: return false
+        case .day, .gap, .turnEnd, .fork, .videos: return false
         }
     }
 }
@@ -156,7 +159,10 @@ extension ConversationItem {
     var preview: String {
         let words: String
         switch kind {
-        case .prompt(let text, _), .notice(let text, _): words = Self.firstLine(text)
+        case .prompt(let text, _):
+            let about = VideoRequest.read(text)?.about ?? ""
+            words = Self.firstLine(about.isEmpty ? text : about)
+        case .notice(let text, _): words = Self.firstLine(text)
         case .text(let text): words = MarkdownText.plainText(Self.firstLine(text))
         case .tool(let tool): words = tool.subject.isEmpty ? tool.verb : "\(tool.verb) \(tool.subject)"
         case .teammate(let messages): words = messages.map { "\($0.name): \($0.gist)" }.joined(separator: " · ")

@@ -1,6 +1,7 @@
 import type { AgentKind, AgentStep, ReplyContext, ReplyIntent } from "../seed/types";
 import type { AgentAsk } from "./ask";
 import { warm } from "./brand";
+import { readVideoRequest } from "../../videoRequest";
 import { SIGN_IN_ASK, signInReply } from "./signin";
 
 export interface Reply {
@@ -141,6 +142,15 @@ export function buildReply(
 
   if (pending && AFFIRMATIVE.test(q)) return { steps: executeReply(pending, agent, ctx) };
   if (SIGN_IN_ASK.test(q)) return signInReply(agent);
+  if (readVideoRequest(query)?.about) {
+    return {
+      steps: [
+        { kind: "thinking" },
+        { kind: "tool", label: "Read", arg: ctx.focusFile, result: ctx.focusLines },
+        { kind: "text", text: "I'm making the video now. You can watch it here as soon as it's ready." },
+      ],
+    };
+  }
 
   if (/^(hi|hello|hey|yo)\b/.test(q)) {
     return {

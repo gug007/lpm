@@ -1,0 +1,48 @@
+# A chat asked for a video: the prompt says it is one instead of the command that asks,
+# and under the agent's words is the player it will be, which follows the video through its
+# steps, with Stop, and ends as the video itself.
+appId: cx.lpm.mobile
+name: 262-chat-video
+tags: [demo, terminal, conversation]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 60000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 15000
+- tapOn: "Add Apple Pay as a payment option.*"
+- eraseText: 80
+- inputText: "/explaincast Show the new checkout --quality high "
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: ".*Video · High quality.*"
+    timeout: 8000
+- extendedWaitUntil:
+    visible: "I'm making the video now.*"
+    timeout: 8000
+- tapOn: "Hide keyboard"
+- extendedWaitUntil:
+    visible: ".*so far.*|.*just started.*|.*under 1 min left.*"
+    timeout: 8000
+- assertVisible: "Stop"
+- takeScreenshot: 1-making
+- extendedWaitUntil:
+    visible: ".*Rendering the video.*"
+    timeout: 15000
+- takeScreenshot: 2-rendering
+- extendedWaitUntil:
+    visible: "Play Why checkout checks your coupon twice"
+    timeout: 15000
+- assertNotVisible: "Stop"
+- takeScreenshot: 3-ready

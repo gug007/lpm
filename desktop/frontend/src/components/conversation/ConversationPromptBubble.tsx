@@ -2,10 +2,12 @@ import { useContext, useEffect, useMemo, type CSSProperties, type MouseEvent, ty
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { closeCut } from "../../conversation/promptPieces";
 import { rememberedChips } from "../../store/composerChipMemory";
+import { readVideoRequest } from "../../videoRequest";
 import { BUBBLE, ConversationScopeContext, FAILED_RING, LINK_BUTTON, useFold } from "./conversationScope";
 import { ConversationPromptBody } from "./ConversationPromptBody";
 import { FOLD_LINES, usePromptFold } from "./usePromptFold";
 import type { WholePrompt } from "./useWholePrompt";
+import { VideoRequestLabel } from "./video/VideoRequestLabel";
 
 const FADE = "linear-gradient(to bottom, #000 calc(100% - 2.4em), transparent)";
 const FOLDED: CSSProperties = {
@@ -31,7 +33,8 @@ interface ConversationPromptBubbleProps {
 }
 
 // A prompt's bubble: its pictures, then its words, which fade out past a
-// screenful and say how much more there is.
+// screenful and say how much more there is. One that asks for a video says so
+// in a line of its own rather than by the command that does.
 export function ConversationPromptBubble({
   id,
   text,
@@ -55,6 +58,9 @@ export function ConversationPromptBubble({
   useEffect(() => {
     if (unread) void load?.(!open);
   }, [unread, open, load]);
+  const written = whole?.text ?? closed ?? text;
+  const video = useMemo(() => readVideoRequest(written), [written]);
+  const words = video ? video.about : written;
   return (
     <div
       onContextMenu={onContextMenu}
@@ -63,10 +69,11 @@ export function ConversationPromptBubble({
       }`}
     >
       {images}
-      {text && (
+      {video && <VideoRequestLabel quality={video.quality} />}
+      {words && (
         <div style={folded ? FOLDED : undefined}>
           <div ref={content} className="[&>:first-child]:mt-0 [&>:last-child]:mb-0">
-            <ConversationPromptBody text={whole?.text ?? closed ?? text} prompt={prompt} />
+            <ConversationPromptBody text={words} prompt={prompt} />
           </div>
         </div>
       )}

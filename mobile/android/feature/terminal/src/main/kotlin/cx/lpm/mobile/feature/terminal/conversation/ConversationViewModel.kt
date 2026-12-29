@@ -32,6 +32,9 @@ import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AgentSession
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentStatusReply
+import cx.lpm.mobile.core.model.AgentVideo
+import cx.lpm.mobile.core.model.AgentVideoPlace
+import cx.lpm.mobile.core.model.AnswerVideo
 import cx.lpm.mobile.core.model.ChatCommand
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationDrawnRows
@@ -59,6 +62,7 @@ import cx.lpm.mobile.core.model.lastReply
 import cx.lpm.mobile.core.model.livePlan
 import cx.lpm.mobile.core.model.oldestAt
 import cx.lpm.mobile.core.model.rows
+import cx.lpm.mobile.core.model.with
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.ask
 import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
@@ -195,7 +199,8 @@ class ConversationViewModel @AssistedInject constructor(
         val list: ConversationList,
         val visit: ConversationSeen.Visit?,
         val forks: List<ConversationForkMark>,
-        val unfolded: Set<String>
+        val unfolded: Set<String>,
+        val places: List<AgentVideoPlace.Key>
     ) {
         val firstNew by lazy { visit?.firstNew(list.items) }
         private val finished by lazy {
@@ -204,7 +209,7 @@ class ConversationViewModel @AssistedInject constructor(
                 splitAt = firstNew,
                 forks = forks,
                 unfolded = unfolded
-            )
+            ).with(places, list.items)
         }
         private val going by lazy {
             val items = ConversationAsk.withoutQuestion(list.items)
@@ -214,7 +219,7 @@ class ConversationViewModel @AssistedInject constructor(
                 splitAt = firstNew,
                 forks = forks,
                 unfolded = unfolded
-            )
+            ).with(places, list.items)
         }
         val links by lazy { ConversationFileLinks(list.items) }
         val plan by lazy { ConversationRow.livePlan(list.items) }
@@ -230,12 +235,17 @@ class ConversationViewModel @AssistedInject constructor(
         visits: Map<String, ConversationSeen.Visit>,
         forks: List<ConversationForkMark>,
         unfolded: Set<String>
-    ) = Shown(
-        list = conversations.lists[target.terminal] ?: ConversationList(),
-        visit = visits[target.terminal],
-        forks = forks,
-        unfolded = unfolded
-    )
+    ): Shown {
+        val list = conversations.lists[target.terminal] ?: ConversationList()
+        return Shown(
+            // How far a video is moves none of the rows, only where one goes does.
+            list = list.copy(videos = null, agentVideos = emptyList()),
+            visit = visits[target.terminal],
+            forks = forks,
+            unfolded = unfolded,
+            places = list.agentVideos.map { AgentVideoPlace.Key(it) }
+        )
+    }
 
     /** Keeps [turns] from folding; none once the reader is back at the end. */
     fun holdTurns(turns: Set<String>) {
@@ -316,15 +326,25 @@ class ConversationViewModel @AssistedInject constructor(
         todos?.runInTab(todo, tab.cli, tab.id)
     }
 
-    /** What rows asked the Mac for: opened calls and prompts' images. */
+    /** What rows asked the Mac for, opened calls and prompts' images, and the chat's videos. */
     private data class Fetched(
         val details: Map<String, ConversationDetail>,
         val held: Map<String, ConversationDetail.Parts>,
-        val images: Map<String, ConversationImage>
+        val images: Map<String, ConversationImage>,
+        val videos: List<AnswerVideo>?,
+        val agentVideos: List<AgentVideo>
     )
 
-    private fun fetched(conversations: ConversationState) =
-        Fetched(conversations.details, conversations.held, conversations.images)
+    private fun fetched(conversations: ConversationState): Fetched {
+        val list = conversations.lists[target.terminal]
+        return Fetched(
+            conversations.details,
+            conversations.held,
+            conversations.images,
+            list?.videos,
+            list?.agentVideos.orEmpty()
+        )
+    }
 
     /**
      * The projects with the agents' status, that status once it's held, the questions
@@ -405,8 +425,9 @@ class ConversationViewModel @AssistedInject constructor(
             ahead = promptAhead.read(list.items, list.loaded, agent),
             pins = list.pins,
             placed = PlacedPin.place(list.pins.orEmpty(), rows, list.more, list.items.oldestAt),
-            videos = list.videos,
+            videos = fetched.videos,
             videosOff = list.videosOff,
+            agentVideos = fetched.agentVideos,
             connected = !session.away
         ).let { if (it.start == null || it.readsStart) it else it.copy(start = null) }
     }

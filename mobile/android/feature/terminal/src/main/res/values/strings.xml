@@ -205,6 +205,10 @@
     <string name="conversation_video_making">Making a video</string>
     <string name="conversation_video_failed">The video didn’t finish</string>
     <string name="conversation_video_stop">Stop</string>
+    <string name="conversation_video_stopping">Stopping…</string>
+    <string name="conversation_video_ready">Video ready</string>
+    <string name="conversation_video_request">Video</string>
+    <string name="conversation_video_request_quality">Video · %1$s quality</string>
     <string name="conversation_video_watch">Watch</string>
     <string name="conversation_video_again">Make It Again</string>
     <string name="conversation_video_better">Make It in %1$s Quality</string>

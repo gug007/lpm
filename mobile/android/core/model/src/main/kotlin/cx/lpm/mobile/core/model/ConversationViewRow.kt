@@ -151,7 +151,7 @@ private val ConversationRow.entry: String?
         is ConversationRow.Work -> work.rows.firstNotNullOfOrNull { it.entry }
 
         is ConversationRow.Day, is ConversationRow.Gap, is ConversationRow.TurnEnd,
-        is ConversationRow.Fork -> null
+        is ConversationRow.Fork, is ConversationRow.Videos -> null
     }
 
 /**

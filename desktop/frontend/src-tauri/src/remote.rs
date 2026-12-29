@@ -5281,7 +5281,7 @@ fn handle_msg(
                 w.stop.store(true, Ordering::SeqCst);
             }
             if t == "conversationWatch" {
-                let stop = conversation::watch(hub, out.clone(), &v, away.clone());
+                let stop = conversation::watch(hub, app, out.clone(), &v, away.clone());
                 watches.insert(
                     key,
                     RemoteWatch {

@@ -15,6 +15,7 @@ const GUESS: Record<ConversationRow["kind"], number> = {
   gap: 34,
   fork: 46,
   turnEnd: 40,
+  videos: 400,
 };
 
 // One step of a run, drawn as a row of its own with its change open under it.

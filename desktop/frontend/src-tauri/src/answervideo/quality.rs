@@ -63,11 +63,15 @@ impl Quality {
         }
     }
 
+    /// The one the video in `folder` names, if it does.
+    pub(crate) fn named(folder: &Path) -> Option<Self> {
+        let video = read_json(&folder.join("video.json"))?;
+        Self::of(video.get("quality")?.as_str()?)
+    }
+
     /// The one the video in `folder` was made at.
     pub(super) fn made(folder: &Path) -> Self {
-        read_json(&folder.join("video.json"))
-            .and_then(|video| Self::of(video.get("quality")?.as_str()?))
-            .unwrap_or_default()
+        Self::named(folder).unwrap_or_default()
     }
 }
 

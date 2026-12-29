@@ -7,8 +7,8 @@ package cx.lpm.mobile.core.demo
 private const val FOLDER = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice"
 internal const val ANSWER_VIDEO_PATH = "$FOLDER/why-checkout-checks-your-coupon-twice.mp4"
 internal const val ANSWER_VIDEO_STILL_PATH = "$FOLDER/frames/04-again.jpg"
-private const val STEPS = 4
-private const val STEP_SECONDS = 3.0
+internal const val STEPS = 4
+internal const val STEP_SECONDS = 3.0
 
 internal fun DemoServer.registerAnswerVideoHandlers() {
     register("answerVideo") { o ->
@@ -90,7 +90,7 @@ private fun DemoServer.advanceAnswerVideo(id: String, video: String) {
 }
 
 /** What a video at [step] says it's doing; its script has nothing to measure. */
-private fun DemoServer.doing(step: Int): Dict? = when (step) {
+internal fun DemoServer.doing(step: Int): Dict? = when (step) {
     1 -> mapOf("label" to "Recording the voice", "percent" to 40)
 
     2 -> mapOf("label" to "Trying the steps", "percent" to 55)
@@ -108,7 +108,7 @@ private fun line(at: Number, text: String): Dict = mapOf("at" to at, "text" to t
 
 private fun chapter(at: Number, title: String): Dict = mapOf("at" to at, "title" to title)
 
-private val SAMPLE: Dict = mapOf(
+internal val SAMPLE: Dict = mapOf(
     "stage" to "ready",
     "title" to "Why checkout checks your coupon twice",
     "media" to mapOf(

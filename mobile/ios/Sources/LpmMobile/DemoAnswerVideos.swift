@@ -6,8 +6,8 @@ import Foundation
 extension DemoServer {
     static let answerVideoPath = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/why-checkout-checks-your-coupon-twice.mp4"
     static let answerVideoStillPath = "/Users/demo/Movies/explaincast/why-checkout-checks-your-coupon-twice/frames/04-again.jpg"
-    private static let answerVideoSteps = 4
-    private static let answerVideoStep = 3.0
+    static let answerVideoSteps = 4
+    static let answerVideoStep = 3.0
 
     func registerAnswerVideoHandlers() {
         register("answerVideo") { [weak self] o in
@@ -73,7 +73,7 @@ extension DemoServer {
     }
 
     /// What a video at `step` says it's doing; its script has nothing to measure.
-    private static func answerVideoNow(_ step: Int) -> [String: Any]? {
+    static func answerVideoNow(_ step: Int) -> [String: Any]? {
         switch step {
         case 1: return ["label": "Recording the voice", "percent": 40]
         case 2: return ["label": "Trying the steps", "percent": 55]
@@ -83,7 +83,7 @@ extension DemoServer {
         }
     }
 
-    private static let answerVideoSample: [String: Any] = [
+    static let answerVideoSample: [String: Any] = [
         "stage": "ready",
         "title": "Why checkout checks your coupon twice",
         "media": ["path": answerVideoPath, "kind": "video", "made": true, "duration": 48.2, "poster": answerVideoStillPath,

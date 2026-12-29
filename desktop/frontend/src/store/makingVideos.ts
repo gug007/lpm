@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { create } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import { VideosMaking } from "../../bridge/commands";
 import { readLocalJson, writeLocalJson } from "../localJson";
 import { isUnopened, parseMakingVideos, type MakingVideo } from "../makingVideos";
@@ -71,18 +72,29 @@ export const useMakingVideosStore = create<MakingVideosState>((set, get) => ({
 
 const NONE: MakingVideo[] = [];
 
-/** The videos a project's sidebar row speaks for. */
-export function useProjectVideos(project: string): MakingVideo[] {
-  const videos = useMakingVideosStore((s) => s.videos);
-  const opened = useMakingVideosStore((s) => s.opened);
+// The videos the sidebar still has something to say about, as `pick` tells them
+// apart: only the rows it picks any for are drawn again as a video moves on.
+function useSidebarVideos<T>(pick: (video: MakingVideo) => T | undefined): T[] {
   const seenAt = useGalleryStore((s) => s.seenAt);
-  return useMemo(() => {
-    const own = videos.filter(
-      (v) => v.project === project && (v.stage === "making" || isUnopened(v, opened, seenAt)),
-    );
-    return own.length > 0 ? own : NONE;
-  }, [videos, opened, seenAt, project]);
+  return useMakingVideosStore(
+    useShallow((s) =>
+      s.videos.flatMap((v) => {
+        const picked = v.stage === "making" || isUnopened(v, s.opened, seenAt) ? pick(v) : undefined;
+        return picked === undefined ? [] : [picked];
+      }),
+    ),
+  );
 }
+
+export const useProjectVideos = (project: string): MakingVideo[] =>
+  useSidebarVideos((v) => (v.project === project ? v : undefined));
+
+/** The videos made from a tab, or of an answer in it. */
+export const useTabVideos = (terminalId: string | null): MakingVideo[] =>
+  useSidebarVideos((v) => (v.terminalId === terminalId ? v : undefined));
+
+/** The tabs `useTabVideos` has something for. */
+export const useVideoTabs = (): string[] => useSidebarVideos((v) => v.terminalId);
 
 export const useMakingVideos = (): MakingVideo[] => {
   const videos = useMakingVideosStore((s) => s.videos);

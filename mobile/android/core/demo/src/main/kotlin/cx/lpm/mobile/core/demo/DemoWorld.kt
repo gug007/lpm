@@ -384,6 +384,9 @@ internal class DemoWorld(val clock: Clock) {
     val answerVideos = mutableMapOf<String, List<Dict>>()
     var answerVideosMade = 0
 
+    /** The videos each tab's agent was asked for. */
+    val agentVideos = mutableMapOf<String, List<Dict>>()
+
     /** The subagents' own conversations watched, as "terminal/call". */
     val agentConversationWatches = mutableSetOf<String>()
 

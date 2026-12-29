@@ -1,4 +1,4 @@
-import type { VideoNow } from "../videoProgress";
+import type { VideoInProgress } from "../videoProgress";
 import type { VideoQuality } from "../videoQuality";
 import type { ReplyMedia } from "./types";
 
@@ -14,22 +14,14 @@ export interface AnswerVideoLine {
   text: string;
 }
 
-export interface AnswerVideo {
+export interface AnswerVideo extends VideoInProgress {
   id: string;
   /** The answer's entry. */
   item: string;
   depth: AnswerVideoDepth;
   /** Absent from a computer that can't be asked for one. */
   quality?: VideoQuality;
-  stage: "making" | "ready" | "failed";
-  /** Which of ANSWER_VIDEO_STEPS it's on. */
-  step: number;
-  /** In epoch ms. */
-  startedAt: number;
-  /** Absent while its script is written, and from a computer that can't tell. */
-  now?: VideoNow;
   title?: string;
-  error?: string;
   media?: ReplyMedia;
   /** What it says. */
   lines?: AnswerVideoLine[];
@@ -46,20 +38,10 @@ export const DEFAULT_ANSWER_VIDEO_DEPTH: AnswerVideoDepth = "idea";
 export const isAnswerVideoDepth = (value: unknown): value is AnswerVideoDepth =>
   ANSWER_VIDEO_DEPTHS.some((depth) => depth.id === value);
 
-export const ANSWER_VIDEO_STEPS = [
-  "Writing the script",
-  "Recording the voice",
-  "Drawing the scenes",
-  "Putting it together",
-] as const;
-
-export const stepLabel = (video: Pick<AnswerVideo, "step">): string =>
-  ANSWER_VIDEO_STEPS[Math.min(video.step, ANSWER_VIDEO_STEPS.length - 1)];
-
 /** What a frame says of a chat's videos, with those that are as they `were` kept
  *  as they are: a video being made says something new every few seconds, and
  *  only its own answer needs drawing again. */
-export function keepUnchanged(were: AnswerVideo[] | undefined, videos: AnswerVideo[]): AnswerVideo[] {
+export function keepUnchanged<T extends { id: string }>(were: T[] | undefined, videos: T[]): T[] {
   return videos.map((video) => {
     const was = were?.find((v) => v.id === video.id);
     return was && JSON.stringify(was) === JSON.stringify(video) ? was : video;
@@ -67,16 +49,6 @@ export function keepUnchanged(were: AnswerVideo[] | undefined, videos: AnswerVid
 }
 
 export const answerVideoTitle = (video: AnswerVideo): string => video.title ?? "A video of this answer";
-
-/** How long it has been at it, in whole minutes. */
-export function spentLabel(startedAt: number, now: number): string {
-  const minutes = Math.floor((now - startedAt) / 60_000);
-  return minutes < 1 ? "just started" : `${minutes} min`;
-}
-
-export function failedLabel(video: AnswerVideo): string {
-  return video.error ?? `It stopped while ${stepLabel(video).replace(/^./, (c) => c.toLowerCase())}`;
-}
 
 /** The question a moment of the video starts in the composer. It carries the
  *  words said there, since the agent in the chat hasn't seen the video. */

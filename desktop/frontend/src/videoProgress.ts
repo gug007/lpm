@@ -1,5 +1,3 @@
-import { ANSWER_VIDEO_STEPS, spentLabel, stepLabel } from "./conversation/answerVideo";
-
 // How a video being made is going, from what explaincast says of its run
 // (src-tauri/src/videomaking). A computer whose explaincast doesn't say sends
 // the step alone.
@@ -12,12 +10,23 @@ export interface VideoNow {
   endsAt?: number;
 }
 
+export const ANSWER_VIDEO_STEPS = [
+  "Writing the script",
+  "Recording the voice",
+  "Drawing the scenes",
+  "Putting it together",
+] as const;
+
 export interface VideoInProgress {
+  stage: "making" | "ready" | "failed";
   /** Which of ANSWER_VIDEO_STEPS it's on. */
   step: number;
   /** In epoch ms. */
   startedAt: number;
+  /** Absent while its script is written, and from a computer that can't tell. */
   now?: VideoNow;
+  /** Why it failed, when it says. */
+  error?: string;
 }
 
 const MINUTE = 60_000;
@@ -31,6 +40,15 @@ export function parseVideoNow(raw: unknown): VideoNow | undefined {
   return { label: now.label, percent: optNum(now.percent), endsAt: optNum(now.endsAt) };
 }
 
+export const stepLabel = (video: VideoInProgress): string =>
+  ANSWER_VIDEO_STEPS[Math.min(video.step, ANSWER_VIDEO_STEPS.length - 1)];
+
+/** Which step one that failed got to: "stopped while drawing the scenes". */
+export const stoppedLabel = (video: VideoInProgress): string =>
+  `stopped while ${stepLabel(video).replace(/^./, (c) => c.toLowerCase())}`;
+
+export const failedLabel = (video: VideoInProgress): string => video.error ?? `It ${stoppedLabel(video)}`;
+
 /** How far the step it's on is, from 0 to 1. */
 export function stepShare({ now }: VideoInProgress): number {
   return now?.percent === undefined ? UNKNOWN_SHARE : Math.min(Math.max(now.percent / 100, 0), 1);
@@ -42,14 +60,29 @@ export const videoShare = (video: VideoInProgress): number =>
 
 export const doingLabel = (video: VideoInProgress): string => video.now?.label ?? stepLabel(video);
 
-const shownPercent = ({ now }: VideoInProgress): string | null =>
+/** How far its step is, while that says something. */
+export const shownPercent = ({ now }: VideoInProgress): string | null =>
   now?.percent !== undefined && now.percent < 100 ? `${Math.round(now.percent)}%` : null;
 
-function leftLabel(endsAt: number, now: number, brief: boolean): string {
+/** "about 5 min left", or "5 min left" for a narrow place. */
+export function leftLabel(endsAt: number, now: number, brief: boolean): string {
   const left = endsAt - now;
   if (left <= 0) return "almost done";
   if (left < MINUTE) return brief ? "under 1 min left" : "under a minute left";
   return `${brief ? "" : "about "}${Math.round(left / MINUTE)} min left`;
+}
+
+/** How long it has been at it, in whole minutes. */
+export function spentLabel(startedAt: number, now: number): string {
+  const minutes = Math.floor((now - startedAt) / MINUTE);
+  return minutes < 1 ? "just started" : `${minutes} min`;
+}
+
+/** How long until it's ready or, while nobody knows, how long since `since`. */
+export function videoClock(video: VideoInProgress, since: number, now: number): string {
+  if (video.now?.endsAt !== undefined) return leftLabel(video.now.endsAt, now, true);
+  const spent = spentLabel(since, now);
+  return now - since < MINUTE ? spent : `${spent} so far`;
 }
 
 /** What follows the step under the bars: "62% · about 2 min left", or how long

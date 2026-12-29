@@ -27,6 +27,9 @@ enum VideoQuality: String, CaseIterable, Identifiable {
     /// The ones a video of this quality could be made again in.
     var better: [VideoQuality] { Array(Self.allCases.drop { $0 != self }.dropFirst()) }
 
+    /// "Low quality"; nil for the normal one, which goes unsaid.
+    var said: String? { self == .normal ? nil : "\(name) quality" }
+
     /// "Video · Low"; the normal one goes unsaid.
     func label(_ text: String) -> String { self == .normal ? text : "\(text) · \(name)" }
 

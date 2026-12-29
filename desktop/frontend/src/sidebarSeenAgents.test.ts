@@ -102,6 +102,10 @@ describe("foldSeenRows", () => {
     expect(foldSeenRows(rows, 1, "t-s1").folded.map((r) => r.key)).toEqual(["s2"]);
   });
 
+  it("never folds an agent whose tab has more to show", () => {
+    expect(foldSeenRows(rows, 1, null, ["t-s1"]).folded.map((r) => r.key)).toEqual(["s2"]);
+  });
+
   it("folds nothing within the limit", () => {
     expect(foldSeenRows(rows, 3, null).folded).toEqual([]);
   });

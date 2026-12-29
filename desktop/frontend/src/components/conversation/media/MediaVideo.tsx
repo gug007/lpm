@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { basename } from "../../../path";
 import type { ReplyMedia } from "../../../conversation/types";
+import { wasPlayingAt } from "../../../conversation/videoHandover";
 import { formatDuration } from "../../mediaPreview";
 import { MediaVideoPlayer } from "./MediaVideoPlayer";
 import { MediaVideoPoster } from "./MediaVideoPoster";
@@ -16,14 +17,15 @@ export function MediaVideo({
   src: (path: string) => string | null;
   onOpen: (at: number) => void;
 }) {
-  const [started, setStarted] = useState(false);
+  const [from] = useState(() => wasPlayingAt(media.path));
+  const [started, setStarted] = useState(from !== null);
   const name = basename(media.path);
   const poster = media.poster ? src(media.poster) : null;
   return (
     <figure className="m-0 flex w-[640px] max-w-full flex-col gap-2">
       <div className="relative aspect-video overflow-hidden rounded-[14px] bg-black">
         {started ? (
-          <MediaVideoPlayer media={media} poster={poster} onOpen={onOpen} />
+          <MediaVideoPlayer media={media} poster={poster} from={from ?? 0} onOpen={onOpen} />
         ) : (
           <MediaVideoPoster
             name={name}

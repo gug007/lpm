@@ -11,6 +11,7 @@ import { SidebarSendLaterMark } from "./SidebarSendLaterMark";
 import { SidebarWindowMark } from "./SidebarWindowMark";
 import { projectNoteLine } from "./projectNoteLine";
 import { SidebarRowExtraLines } from "./SidebarRowExtraLines";
+import { SidebarRowVideos } from "./SidebarRowVideos";
 import { SidebarRowName } from "./SidebarRowName";
 import { SidebarRowSide } from "./SidebarRowSide";
 import { SidebarRowLinks } from "./SidebarRowLinks";
@@ -35,6 +36,7 @@ interface SidebarPinnedRowProps {
   // Whether it has agents to list under it, and whether they're listed.
   canExpand: boolean;
   expanded: boolean;
+  listed: SidebarAgentRow[];
   /** The tab being read aloud, when it's folded away under this row. */
   reading: string | null;
   selected: boolean;
@@ -54,6 +56,7 @@ export function SidebarPinnedRow({
   opensIn,
   canExpand,
   expanded,
+  listed,
   reading,
   selected,
   menuOpen,
@@ -108,15 +111,18 @@ export function SidebarPinnedRow({
       {opensIn !== "here" && <SidebarWindowMark opensIn={opensIn} />}
       <SidebarRowSide details={lines[0].left} place="firstLeft" {...detailProps} />
       <SidebarRowSide details={lines[0].right} place="firstRight" {...detailProps} />
-      {shortcut && (
-        <span
-          className={`${lines[0].right.length ? "" : "ml-auto"} shrink-0 pl-2 text-[11px] tabular-nums text-[var(--text-muted)] ${
-            menuOpen ? "invisible" : "group-hover:invisible"
-          }`}
-        >
-          {shortcut}
-        </span>
-      )}
+      <span className={`${lines[0].right.length ? "" : "ml-auto"} flex shrink-0 items-center gap-1 empty:hidden`}>
+        <SidebarRowVideos projectName={project.name} listed={listed} />
+        {shortcut && (
+          <span
+            className={`pl-2 text-[11px] tabular-nums text-[var(--text-muted)] ${
+              menuOpen ? "invisible" : "group-hover:invisible"
+            }`}
+          >
+            {shortcut}
+          </span>
+        )}
+      </span>
     </>
   );
 

@@ -65,6 +65,7 @@ import { useEarlierNearTop } from "./useEarlierNearTop";
 import { KeptFolds } from "./keptFolds";
 import { useChatFolds } from "./useChatFolds";
 import { ConversationKeptContext } from "./useKept";
+import { useAgentVideos, useVideoReady } from "./video/useAgentVideos";
 import { useAnswerVideos } from "./video/useAnswerVideos";
 import { usePromptQuotes } from "./usePromptQuotes";
 import { NO_TURNS, useSentPrompts } from "./useSentPrompts";
@@ -131,7 +132,7 @@ export function ConversationView({
   const forksKey = forkMarksKey(forks ?? []);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- the marks change only when their key does
   const forkMarks = useMemo(() => forks ?? [], [forksKey]);
-  const rows = useMemo(
+  const chatRows = useMemo(
     () =>
       conversationRows(working ? withoutQuestion(list.items) : list.items, working, {
         splitAt: firstNewId,
@@ -140,6 +141,8 @@ export function ConversationView({
       }),
     [list.items, working, firstNewId, forkMarks, unfolded],
   );
+  const agentVideos = useAgentVideos(chatRows, list.items, list.agentVideos);
+  const { rows } = agentVideos;
   const focus = useChatView() === "focus";
   const plan = useMemo(() => (working && !focus ? livePlan(list.items) : null), [working, focus, list.items]);
   const busy = status?.state === "working";
@@ -221,6 +224,7 @@ export function ConversationView({
   useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
   const liveTurn = working ? list.items.findLast(startsTurn)?.id : undefined;
   const sentNote = useSentPrompts(pending, scroll, liveTurn, setUnfolded);
+  const toReadyVideo = useVideoReady(agentVideos, scroll.atEnd, rowsPlace, scroll.jumpToEnd);
   const findable = active && focused && !agentOpen;
   const { find, focusKey, focusField } = useChatFind(scroller, rows, rowsPlace, leaveEnd, findable);
   const revealed = find.searching;
@@ -270,8 +274,8 @@ export function ConversationView({
     [list.items],
   );
   const state = useMemo<ConversationState>(
-    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived, videos: videos.byItem, videosOff: videos.off }),
-    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived, videos.byItem, videos.off],
+    () => ({ live: feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived, videos: videos.byItem, videosOff: videos.off, agentVideos: agentVideos.byId }),
+    [feed.live, revealed, newest, nextSteps, stopped, rewind, resend, preview, meter, compaction, listed, pinned, arrived, videos.byItem, videos.off, agentVideos.byId],
   );
   const lateAsk = useLateAsk(needsYou, busy);
   // Codex reports nothing as a turn dies, so its tab reads as working a few
@@ -386,6 +390,7 @@ export function ConversationView({
                   latest={newestShown && entryLabel(newestShown)}
                   note={sentNote}
                   onClick={scroll.jumpToEnd}
+                  toReadyVideo={toReadyVideo}
                 />
               )}
             </>

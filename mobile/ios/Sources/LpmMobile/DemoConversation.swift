@@ -64,6 +64,7 @@ extension DemoServer {
         let text = text.replacingOccurrences(of: "\r", with: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return }
         demoConversationAdd(id, ["kind": "prompt", "text": text])
+        demoFilm(id, text)
     }
 
     /// Goes back to before the prompt Claude's list would show, passing `skip`
@@ -175,6 +176,7 @@ extension DemoServer {
             frame["more"] = false
             frame["pins"] = world.conversationPins[id] ?? []
             frame["videos"] = world.answerVideos[id] ?? []
+            frame["agentVideos"] = world.agentVideos[id]
         }
         if let usage = demoUsage(id) { frame["usage"] = usage }
         if let mode = demoMode(id) { frame["mode"] = mode }

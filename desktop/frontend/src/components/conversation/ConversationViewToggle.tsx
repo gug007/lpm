@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
 import { MessageSquare, SquareTerminal } from "lucide-react";
 import { agentTabViewChordLabel, setAgentTabView, useAgentTabView } from "../../conversation/agentTabView";
 import { useHoverPopup } from "../../hooks/useHoverPopup";
@@ -19,18 +19,23 @@ export const VIEWS_OPEN_DELAY_MS = 300;
 export const LABELS_MIN_PX = 600;
 
 // Right of an agent tab's strip: its terminal or its
-// conversation, the one showing lit. Resting on Chat, or ↓ on it, brings up
+// conversation, the one showing lit and down to its icon. Resting on Chat, or ↓ on it, brings up
 // how much of the work it can show, each one click away from the terminal too.
 export function ConversationViewToggle() {
   const view = useAgentTabView();
   const groupRef = useRef<HTMLDivElement>(null);
   const chatRef = useRef<HTMLButtonElement>(null);
-  const { open, show, hide, trigger, panel } = useHoverPopup(chatRef, VIEWS_OPEN_DELAY_MS);
+  const { open, show, hide, disarm, trigger, panel } = useHoverPopup(chatRef, VIEWS_OPEN_DELAY_MS);
   const [byKey, setByKey] = useState(false);
   const labeled = useWideHeader(groupRef, LABELS_MIN_PX);
   useEffect(() => {
     if (!open) setByKey(false);
   }, [open]);
+  // Terminal loses its word and Chat gains one, which can slide Chat under the
+  // pointer that just clicked Terminal.
+  useLayoutEffect(() => {
+    if (view === "terminal") disarm();
+  }, [view, disarm]);
   const escape = () => {
     hide();
     if (byKey) chatRef.current?.focus();
@@ -57,6 +62,7 @@ export function ConversationViewToggle() {
       {SIDES.map(({ view: side, label, icon: Icon }) => {
         const on = view === side;
         const isChat = side === "conversation";
+        const worded = labeled && !on;
         return (
           <Tooltip
             key={side}
@@ -80,7 +86,7 @@ export function ConversationViewToggle() {
               }}
               {...(isChat ? chat : {})}
               className={`flex h-[22px] items-center justify-center rounded-[5px] transition-colors ${
-                labeled ? "gap-1.5 px-2 text-[11.5px] font-medium" : "w-[26px]"
+                worded ? "gap-1.5 px-2 text-[11.5px] font-medium" : "w-[26px]"
               } ${
                 on
                   ? "bg-[var(--terminal-header-active)] text-[var(--terminal-tab-active)] shadow-sm"
@@ -88,7 +94,7 @@ export function ConversationViewToggle() {
               }`}
             >
               <Icon size={13} strokeWidth={1.75} aria-hidden="true" />
-              {labeled && label}
+              {worded && label}
             </button>
           </Tooltip>
         );

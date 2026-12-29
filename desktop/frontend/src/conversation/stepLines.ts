@@ -48,13 +48,12 @@ export const hugsWords = (above: ConversationRow | undefined, row: ConversationR
 
 const isPrompt = (row: ConversationRow | undefined) => row?.kind === "item" && row.item.kind === "prompt";
 
+/** A line that stands between one turn and the next. */
+export const isBetweenTurns = ({ kind }: ConversationRow) => kind === "day" || kind === "gap" || kind === "fork";
+
 /** A prompt that starts a new turn, under the last one's end rather than a day or gap line. */
 export const opensNextTurn = (above: ConversationRow | undefined, row: ConversationRow) =>
-  isPrompt(row) &&
-  above !== undefined &&
-  above.kind !== "day" &&
-  above.kind !== "gap" &&
-  above.kind !== "fork";
+  isPrompt(row) && above !== undefined && !isBetweenTurns(above);
 
 /** The room above a row in the conversation's list: a prompt sits with its own
  *  work, well clear of the turn before. */
