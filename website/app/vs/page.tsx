@@ -9,10 +9,10 @@ import { QuickAnswer } from "@/components/vs/quick-answer";
 import { COMPARE_LABELS } from "@/lib/footer-links";
 import {
   AI_AGENTS_PATH,
+  BEST_AGENT_APPS_PATH,
   BEST_TERMINAL_MAC_PATH,
   DOCS_PATH,
   LINUX_HOST_PATH,
-  SSH_TERMINAL_MAC_PATH,
   VS_BASE_PATH,
   WORKTREE_AGENTS_PATH,
   vsPath,
@@ -228,10 +228,10 @@ export default function ComparisonsHubPage() {
               "Eight free terminals in one table, from Ghostty and iTerm2 to the one Apple ships.",
           },
           {
-            href: SSH_TERMINAL_MAC_PATH,
-            title: "SSH terminal for Mac",
+            href: BEST_AGENT_APPS_PATH,
+            title: "Best apps to run multiple agents",
             description:
-              "Reach a machine over SSH and keep it in the sidebar beside your local projects.",
+              "Ten apps for several Claude Code and Codex sessions at once, and who each one suits.",
           },
           {
             href: DOCS_PATH,

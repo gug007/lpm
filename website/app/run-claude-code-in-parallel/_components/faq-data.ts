@@ -1,4 +1,4 @@
-import { OTHER_RESUME_AGENT_NAMES, OTHER_STATUS_AGENT_NAMES, STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import { OTHER_RESUME_AGENT_NAMES, OTHER_STATUS_AGENT_NAMES, STATUS_AGENT_GAPS, STATUS_AGENT_NAMES } from "@/lib/app-facts";
 
 export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
@@ -24,7 +24,7 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "How do I know which agent needs me?",
     answer:
-      `${STATUS_AGENT_NAMES} tabs show Working, Needs you, Done or Problem, and so do the rows under each project in the sidebar, with how long each state has lasted. Click a row to open that tab. lpm also plays a sound, shows a system notification when it isn't in front, and can push to your phone through the lpm Link app.`,
+      `${STATUS_AGENT_NAMES} tabs show Working, Needs you, Done or Problem, and so do the rows under each project in the sidebar, with how long each state has lasted. ${STATUS_AGENT_GAPS} Click a row to open that tab. lpm also plays a sound, shows a system notification when it isn't in front, and can push to your phone through the lpm Link app.`,
   },
   {
     question: "Does running agents in parallel use more of my plan?",

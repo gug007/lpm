@@ -46,7 +46,7 @@ export function ReviewGuide() {
       <GuideList
         items={[
           "AI commit messages: your installed agent CLI (Claude Code, Codex, Gemini CLI or OpenCode) writes a conventional-commit message from the diff. Auto Commit does it in one click, and can push too.",
-          "In the commit dialog you tick files or whole folders. It commits whole files; there is no line-level staging.",
+          "In the commit dialog you tick files or whole folders. To commit part of a file, open it there and tick only the changes you want. New, deleted, renamed and very large files go in whole.",
           "Auto Create PR goes from uncommitted work to an open pull request in one step: a new AI-named branch if you are on the default one, a commit, a push, and a written title and description. On GitLab it opens a merge request.",
           "When your branch has a pull request, the footer shows PR #N, colored by its state (MR !N for a GitLab merge request). A merged or closed one opens on GitHub or GitLab; an open one opens its card, covered under Merge a pull request.",
           "Merge a branch from the branch switcher. When Git reports conflicts, Resolve with AI clears the markers and stages the files for your review; the commit stays yours.",

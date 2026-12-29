@@ -178,8 +178,8 @@ export default function LpmVsConductorPage() {
           The difference is everything around the agent. Both can run your
           setup script in each new checkout, and Conductor hands each workspace
           ten ports. lpm keeps the project&apos;s services in a config, starts
-          and stops them one by one, checks their ports first, and marks each
-          agent tab working, needs you, done or a problem. And lpm has no paid
+          and stops them one by one, checks their ports first, and marks
+          each Claude Code or Codex tab working, needs you, done or a problem. And lpm has no paid
           plan at all: the phone app and the automations come with the free
           download.
         </p>
@@ -220,7 +220,7 @@ lpm status --json`}
             "You want agent workspaces on a Mac, with a hosted place to run them.",
           points: [
             "Cloud workspaces matter to you, or teammates need to prompt in the same workspace.",
-            "Several copies of one app must listen at once with no config, which ten ports per workspace gives you.",
+            "Several copies of one app must listen at once. Every workspace gets ten ports, and your Run action passes one to the app.",
           ],
         }}
       />

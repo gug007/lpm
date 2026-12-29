@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FeatureMatrix, type MatrixRow } from "@/components/vs/feature-matrix";
-import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import { STATUS_AGENT_GAPS, STATUS_AGENT_NAMES } from "@/lib/app-facts";
 import { vsPath } from "@/lib/links";
 
 const ROWS: MatrixRow[] = [
@@ -37,7 +37,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Seeing what an agent is doing without switching to it",
-    lpm: `working, needs you, done or error on the terminal tab — ${STATUS_AGENT_NAMES}`,
+    lpm: `working, needs you, done or error on the terminal tab — ${STATUS_AGENT_NAMES}. ${STATUS_AGENT_GAPS}`,
     competitor:
       "working, waiting, done or error on the tab — Claude Code built in, Codex CLI through hooks you add, any program that reports its own status",
   },

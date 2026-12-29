@@ -26,8 +26,8 @@ lists that too.
 title: "cmux Alternative for Windows, Linux & Mac (Free)"
 // 48 chars — renders as "cmux Alternative for Windows, Linux & Mac (Free) — lpm" (54) via
 // app/layout.tsx's `template: "%s — lpm"`. No `title: { absolute: … }`.
-description: "cmux runs only on macOS; lpm also has Windows 11 and Linux builds. It adds the project around Claude Code and Codex: services, agent status, 1–50 copies."
-// 153 chars. Retitled 2026-11-03: "cmux alternative for windows/linux" was a fifth of the page's query impressions.
+description: "The cmux app is Mac only; lpm also has Windows 11 and Linux builds. It adds the project around Claude Code and Codex: services, agent status, 1–50 copies."
+// 154 chars. Retitled 2026-11-03: "cmux alternative for windows/linux" was a fifth of the page's query impressions.
 keywords: [
   "cmux alternative",
   "cmux alternative mac",
@@ -250,11 +250,11 @@ binding rule for an agent-query page; the retired copy said "AI Agents".
 | Config that lives in the repo                | `.lpm.yml` you commit — services and profiles travel with the branch             | user-level `cmux.json`, plus `.cmux/cmux.json` per repo                                  |
 | Drafts the config from your repo             | built in: package.json, Procfile, Gemfile, compose files and more, read when you add the repo; an AI redraft is optional | you write it |
 | Isolated checkout per agent                  | linked Git worktree or standalone copy                                           | not documented                                                                           |
-| Fan one prompt out to N agents               | 1–50 copies, the prompt queued on each                                           | no fan-out documented — one prompt per workspace                                         |
+| Fan one prompt out to N agents               | 1–50 copies, the prompt queued on each                                           | no fan-out documented; a workspace command can start several agents side by side          |
 | Reports agent status back to the app         | Claude Code and Codex, via hooks lpm installs                                    | agent hooks, `cmux notify`, notification panel                                           |
 | Agent CLIs it launches for you               | presets for Claude Code, Codex, Gemini CLI and OpenCode; any other CLI in a tab or as a one-click action | the same four, plus Aider, Cline, Goose, Amp and anything you type in a tab |
 | Review the diff before you keep it           | side-by-side diff pane | no diff view documented |
-| From changed files to an open pull request   | branch, commit, push and PR in one flow through the GitHub CLI, text drafted by your agent CLI; the PR link sits in the terminal footer | branch and linked PR status in the sidebar; opening a PR is not documented |
+| From changed files to an open pull request   | branch, commit, push and PR in one flow through the GitHub or GitLab CLI, text drafted by your agent CLI; the PR link sits in the terminal footer | branch and linked PR status in the sidebar; opening a PR is not documented |
 | Scriptable from outside the app              | the lpm CLI, with `--json` on nearly every verb                                  | cmux CLI + Unix socket                                                                   |
 | Drive a browser from a script                | browser tabs, not scriptable                                                     | snapshot, click, type, evaluate JS                                                       |
 | Terminal-emulator quality                    | a terminal built for services and agents                                         | libghostty rendering, vertical tabs, splits                                              |
@@ -640,3 +640,13 @@ its place, between `FanOut` and the matrix; its tour already gave Codex a worktr
 cmux.com links its iPhone app to the App Store (id6783338052) and still calls it a beta; it comes with
 Pro, $50 a month. The phone row and FAQ 2 say so in place of "on TestFlight". The README and
 cmux.com/docs/ios still say TestFlight. The other facts were re-read that day and hold.
+
+## 2026-12-26: cmux is no longer Mac only
+
+cmux TUI (https://cmux.com/tui, docs at https://cmux.com/docs/tui) is a separate terminal
+program with builds for macOS, Linux (x64, Arm64) and Windows (x64). The cmux app still needs a
+Mac: its README FAQ says "macOS only, for now". So write "the cmux app needs a Mac", never "there
+is no cmux for Windows or Linux". This replaces every earlier line in this file that says so,
+including paragraph 1 of the quick answer, the hero, both platform questions and WhenToPick.
+
+All six cmux sources and lpm's own rows were read again that day, and `CMUX_FACTS.checked` moved.

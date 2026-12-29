@@ -4,8 +4,8 @@ import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { ComparisonHero } from "@/components/vs/comparison-hero";
 import { Cta } from "@/components/vs/cta";
 import { Faq } from "@/components/vs/faq";
-import { docsPath } from "@/lib/docs-pages";
 import {
+  BEST_AGENT_APPS_PATH,
   CONDUCTOR_ALTERNATIVES_PATH,
   PARALLEL_PATH,
   VS_BASE_PATH,
@@ -120,10 +120,10 @@ export default function ConductorAlternativesPage() {
               "The two side by side, row by row, including the three places Conductor is ahead.",
           },
           {
-            href: docsPath("move-from-conductor"),
-            title: "Move from Conductor",
+            href: BEST_AGENT_APPS_PATH,
+            title: "Best apps to run multiple agents",
             description:
-              "Open your Conductor workspaces in lpm and bring the setup script, Run actions and ports across.",
+              "Not coming from Conductor? Ten apps by situation, and what Claude Code and Codex do without one.",
           },
           {
             href: PARALLEL_PATH,

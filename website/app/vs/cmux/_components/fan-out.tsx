@@ -14,7 +14,7 @@ const COPY_MODES: CopyMode[] = [
   },
   {
     name: "Standalone copy",
-    body: "The project as it sits on disk right now, with its own Git repository, so two agents can attempt the same branch.",
+    body: "The project with the work you haven't committed and its own Git repository, so two agents can attempt the same branch. Build output and caches stay behind, and by default lpm then pulls the newest commits.",
   },
 ];
 

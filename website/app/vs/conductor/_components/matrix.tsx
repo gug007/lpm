@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { FeatureMatrix, type MatrixRow } from "@/components/vs/feature-matrix";
-import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import { STATUS_AGENT_GAPS, STATUS_AGENT_NAMES } from "@/lib/app-facts";
 import { AUTOMATIONS_PATH, SHARE_TERMINAL_PATH } from "@/lib/links";
 import { CONDUCTOR_FACTS } from "@/lib/rival-facts";
 
@@ -21,7 +21,7 @@ const ROWS: MatrixRow[] = [
   {
     label: "One task sent to several agents in one step",
     lpm: "1–50 copies made together, the same prompt waiting in each",
-    competitor: "one workspace at a time in the app; its API can script several cloud ones",
+    competitor: "a chat called a Conductor can start workspaces and agents for you; the API can script cloud ones",
   },
   {
     label: "Ignored files such as .env in a new checkout",
@@ -45,8 +45,8 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "Live agent state at a glance",
-    lpm: `Working, Needs you, Done or Problem for ${STATUS_AGENT_NAMES}, on the tab and in the sidebar`,
-    competitor: "status indicators per workspace, and completion sounds",
+    lpm: `Working, Needs you, Done or Problem on the tab and in the sidebar, for ${STATUS_AGENT_NAMES}. ${STATUS_AGENT_GAPS}`,
+    competitor: "status indicators per workspace, a sidebar mark when one needs input, and completion sounds",
   },
   {
     label: "Comments on changed lines, handed to the agent",

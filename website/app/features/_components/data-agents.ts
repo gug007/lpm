@@ -1,5 +1,5 @@
 import { AtSign, BellRing, Bot, MessageSquareText, Radio, Slash } from "lucide-react";
-import { OTHER_STATUS_AGENT_NAMES, RESUME_AGENT_NAMES, STATUS_AGENT_NAMES } from "@/lib/app-facts";
+import { OTHER_STATUS_AGENT_NAMES, RESUME_AGENT_NAMES, STATUS_AGENT_GAPS, STATUS_AGENT_NAMES } from "@/lib/app-facts";
 import { docsPath } from "@/lib/docs-path";
 import {
   AI_AGENTS_PATH,
@@ -27,7 +27,7 @@ export const AGENTS_AREA: FeatureArea = {
     {
       icon: Radio,
       title: "Live agent status",
-      body: `Each ${STATUS_AGENT_NAMES} tab shows whether it's Working, Needs you, Done, or Problem. The sidebar lists every session under its project with a running timer; click one to open its tab.`,
+      body: `Each ${STATUS_AGENT_NAMES} tab shows whether it's Working, Needs you, Done, or Problem. ${STATUS_AGENT_GAPS} The sidebar lists every session under its project with a running timer; click one to open its tab.`,
       scope: "claude-codex",
       href: PROJECT_SIDEBAR_PATH,
       linkLabel: "Status in the sidebar",

@@ -44,7 +44,7 @@ const FAQS: FaqItem[] = [
   {
     question: "Is there a Wear OS app?",
     answer:
-      "No, the watch app is for Apple Watch. On Android, lpm Link's notifications carry the same answers as buttons on your phone.",
+      "Yes. lpm Link on Google Play has a watch app too. It lists every agent and automation waiting on you, and you allow, deny or answer by voice or with a tap. Keep your Android phone with lpm Link nearby, and set a screen lock on the watch, which it needs before it can answer.",
   },
   {
     question: "Does my code go through the cloud?",

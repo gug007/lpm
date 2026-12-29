@@ -36,6 +36,10 @@ export function listNames(names: readonly string[], conjunction = "and"): string
 
 export const STATUS_AGENT_NAMES = listNames(STATUS_AGENTS);
 
+// Their hooks have no such event, so copy that lists all four states says this.
+export const STATUS_AGENT_GAPS =
+  "Gemini CLI never shows Problem, and Cursor CLI never shows Needs you.";
+
 // The agents whose past conversations Resume session lists:
 // RESUMABLE_PROVIDERS in desktop/frontend/src/agentSession.ts.
 export const RESUME_AGENTS = ["Claude Code", "Codex", "Gemini CLI", "OpenCode", "Cursor CLI"] as const;
