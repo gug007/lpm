@@ -4,6 +4,7 @@
 //! and makes a frame of what changed: the newest entries at first, then only
 //! the entries that changed or are new.
 use crate::agent_conversation::{locate, Body, Item, Polled, Reader, ToolState, Transcript, What};
+use crate::agent_conversation_extras::Extras;
 use crate::agent_conversation_fork as fork;
 use crate::agent_conversation_kept::marked;
 use crate::agent_conversation_media::Found;
@@ -48,9 +49,7 @@ pub(crate) struct Sent {
     usage: Option<Usage>,
     held: Option<Held>,
     mode: Option<ShownMode>,
-    pins: Option<Vec<Pin>>,
-    videos: Option<Vec<AnswerVideo>>,
-    agent_videos: Vec<ChatVideo>,
+    extras: Extras,
 }
 
 /// One terminal's conversation, kept current for one reader.
@@ -239,9 +238,11 @@ impl Feed {
         self.held = held;
     }
 
-    /// The videos its agent makes, as `videomaking` has them.
-    pub(crate) fn film(&mut self, videos: Vec<ChatVideo>) {
-        self.agent_videos = videos;
+    /// Takes in the videos its agent makes, which `made` finds by the session it
+    /// read last; a subagent's conversation has none.
+    pub(crate) fn film(&mut self, made: impl FnOnce(&AgentSession) -> Vec<ChatVideo>) {
+        let session = self.session.as_ref().filter(|_| self.agent.is_none());
+        self.agent_videos = session.map(made).unwrap_or_default();
     }
 
     pub(crate) fn mode(&self) -> Option<ShownMode> {
@@ -280,19 +281,24 @@ impl Feed {
         off.is_none().then(|| crate::answervideo::of(session))
     }
 
+    fn extras(&mut self) -> Extras {
+        Extras {
+            pins: self.pins(),
+            videos: self.videos(),
+            agent_videos: self.agent_videos.clone(),
+        }
+    }
+
     /// The meter, what the screen says, the pins and the videos, when only they changed.
     fn aside_frame(&mut self, usage: Option<Usage>) -> Option<(Value, Sent)> {
-        let videos = self.videos();
+        let extras = self.extras();
         let sent = self.sent.as_ref()?;
         let usage = usage.or_else(|| sent.usage.clone());
-        let pins = self.pins();
         if sent.error.is_some()
             || (sent.usage == usage
                 && sent.held == self.held
                 && sent.mode == self.mode
-                && sent.pins == pins
-                && sent.videos == videos
-                && sent.agent_videos == self.agent_videos)
+                && sent.extras == extras)
         {
             return None;
         }
@@ -301,15 +307,7 @@ impl Feed {
             "ok": true, "reset": false, "items": [],
         });
         self.say_aside(&mut frame, &usage);
-        if sent.pins != pins {
-            frame["pins"] = json!(pins);
-        }
-        if sent.videos != videos {
-            frame["videos"] = json!(videos);
-        }
-        if sent.agent_videos != self.agent_videos {
-            frame["agentVideos"] = json!(self.agent_videos);
-        }
+        extras.say_changes(&sent.extras, &mut frame);
         let now = Sent {
             session: sent.session.clone(),
             older: sent.older.clone(),
@@ -318,9 +316,7 @@ impl Feed {
             usage,
             held: self.held.clone(),
             mode: self.mode,
-            pins,
-            videos,
-            agent_videos: self.agent_videos.clone(),
+            extras,
         };
         Some((frame, now))
     }
@@ -347,7 +343,7 @@ impl Feed {
         let Entries { older, items, .. } = self.entries();
         let sent_older = || self.sent.as_ref().map(|sent| sent.older.clone());
         let older = older.map(Arc::new).or_else(sent_older).unwrap_or_default();
-        let videos = self.videos();
+        let extras = self.extras();
         let mut now = Sent {
             session: self.session.clone(),
             older,
@@ -356,9 +352,7 @@ impl Feed {
             usage: usage.clone(),
             held: self.held.clone(),
             mode: self.mode,
-            pins: self.pins(),
-            videos,
-            agent_videos: self.agent_videos.clone(),
+            extras,
         };
         let mut frame = json!({ "t": "conversation", "id": self.id, "project": self.project });
         if let Some(agent) = &self.agent {
@@ -379,40 +373,23 @@ impl Feed {
         }
         frame["ok"] = json!(true);
         self.say_aside(&mut frame, &usage);
-        let repinned = self.sent.as_ref().is_none_or(|s| s.pins != now.pins);
-        let refilmed = self.sent.as_ref().is_none_or(|s| s.videos != now.videos);
-        let agent_filmed = self
-            .sent
-            .as_ref()
-            .is_none_or(|s| s.agent_videos != now.agent_videos);
-        match self.sent.as_ref().and_then(|sent| changes(sent, &now)) {
+        let sent = self.sent.as_ref();
+        match sent.and_then(|sent| Some((sent, changes(sent, &now)?))) {
             // Agents end a turn on records that show nothing.
-            Some(items)
+            Some((sent, items))
                 if items.is_empty()
-                    && !repinned
-                    && !refilmed
-                    && !agent_filmed
-                    && self.sent.as_ref().is_some_and(|s| {
-                        (usage.is_none() || s.usage == usage)
-                            && s.held == self.held
-                            && s.mode == self.mode
-                    }) =>
+                    && (usage.is_none() || sent.usage == usage)
+                    && sent.held == self.held
+                    && sent.mode == self.mode
+                    && sent.extras == now.extras =>
             {
                 self.settled();
                 return None;
             }
-            Some(items) => {
+            Some((sent, items)) => {
                 frame["reset"] = json!(false);
                 frame["items"] = marked(&items);
-                if repinned {
-                    frame["pins"] = json!(now.pins);
-                }
-                if refilmed {
-                    frame["videos"] = json!(now.videos);
-                }
-                if agent_filmed {
-                    frame["agentVideos"] = json!(now.agent_videos);
-                }
+                now.extras.say_changes(&sent.extras, &mut frame);
             }
             None => {
                 // A list sent again holds the newest entries, like the first one.
@@ -423,17 +400,17 @@ impl Feed {
                 frame["items"] = marked(&items);
                 frame["more"] = json!(more);
                 // Even none: a reader pins only where the host keeps pins.
-                if now.pins.is_some() {
-                    frame["pins"] = json!(now.pins);
+                if now.extras.pins.is_some() {
+                    frame["pins"] = json!(now.extras.pins);
                 }
                 // The same: a reader offers a video only where one can be made.
-                if now.videos.is_some() {
-                    frame["videos"] = json!(now.videos);
+                if now.extras.videos.is_some() {
+                    frame["videos"] = json!(now.extras.videos);
                 } else if let Some(reason) = self.videos_off.flatten() {
                     frame["videosOff"] = json!(reason);
                 }
-                if !now.agent_videos.is_empty() {
-                    frame["agentVideos"] = json!(now.agent_videos);
+                if !now.extras.agent_videos.is_empty() {
+                    frame["agentVideos"] = json!(now.extras.agent_videos);
                 }
                 now.older = Arc::default();
                 now.items = Arc::new(items);

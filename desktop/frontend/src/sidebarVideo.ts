@@ -1,9 +1,17 @@
 import { formatDuration } from "./components/mediaPreview";
-import { ANSWER_VIDEO_STEPS, spentLabel, stepLabel } from "./conversation/answerVideo";
 import type { MakingVideo } from "./makingVideos";
 import { clockLabel } from "./sendLater/time";
 import type { SidebarAgentRow } from "./sidebarAgents";
-import { doingLabel, leftLabel, progressTag, shownPercent, videoShare } from "./videoProgress";
+import { capitalized } from "./speech";
+import {
+  ANSWER_VIDEO_STEPS,
+  doingLabel,
+  progressTag,
+  shownPercent,
+  stoppedLabel,
+  videoClock,
+  videoShare,
+} from "./videoProgress";
 
 // How the sidebar says what a video is up to: a mark before a name, a few
 // letters at the row's end, and a card on hover.
@@ -50,37 +58,34 @@ export function videosTag(videos: MakingVideo[], now: number): string {
   return `${videos.filter((v) => v.stage === "ready").length} of ${videos.length} ready`;
 }
 
-export interface VideoWords {
+interface VideoWords {
   /** How long is left or, while nobody knows, what it's doing. */
   time: string;
   note?: string;
   doing?: string;
 }
 
-const capital = (text: string) => text.replace(/^./, (c) => c.toUpperCase());
-const lower = (text: string) => text.replace(/^./, (c) => c.toLowerCase());
-
 /** What a video's card says, the time first. */
 export function videoWords(video: MakingVideo, now: number): VideoWords {
   if (video.stage === "failed") {
-    return { time: "Didn’t finish", note: video.error, doing: `Stopped while ${lower(stepLabel(video))}` };
+    return { time: "Didn’t finish", note: video.error, doing: capitalized(stoppedLabel(video)) };
   }
   if (video.stage === "ready") {
     return { time: "Ready", note: ["Click to play", video.duration && formatDuration(video.duration)].filter(Boolean).join(" · ") };
   }
   const { endsAt } = video.now ?? {};
+  const clock = capitalized(videoClock(video, video.startedAt, now));
   const percent = shownPercent(video);
   const then = percent ? ` · ${percent}` : "";
   if (endsAt === undefined) {
-    const spent = spentLabel(video.startedAt, now);
     return {
       time: doingLabel(video),
-      note: /^\d/.test(spent) ? `${spent} so far` : capital(spent),
+      note: clock,
       doing: `Step ${Math.min(video.step + 1, ANSWER_VIDEO_STEPS.length)} of ${ANSWER_VIDEO_STEPS.length}${then}`,
     };
   }
   return {
-    time: capital(leftLabel(endsAt, now, true)),
+    time: clock,
     note: endsAt > now ? `Ready around ${clockLabel(endsAt)}` : undefined,
     doing: `${doingLabel(video)}${then}`,
   };

@@ -16,7 +16,7 @@ export function buildVideoRequest(cli: string | null, prompt: string, quality: V
   return `${cli === "claude" ? "/" : "$"}${VIDEO_SKILL} ${prompt.trim()}${asked}`;
 }
 
-export interface VideoRequest {
+interface VideoRequest {
   /** What the video is about, as it was typed. */
   about: string;
   /** Absent when the prompt named none. */

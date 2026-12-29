@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { videoClock, videoPlacesKey, withAgentVideos, type AgentVideo } from "./agentVideos";
+import { videoClock } from "../videoProgress";
+import { videoPlacesKey, withAgentVideos, type AgentVideo } from "./agentVideos";
 import { conversationRows, type ConversationRow } from "./rows";
 import type { ConversationItem } from "./types";
 
@@ -85,7 +86,7 @@ describe("withAgentVideos", () => {
   it("leaves out one asked for before anything the chat holds, and the rows as they are without any", () => {
     const rows = conversationRows(asked, false, { now: T0 });
     expect(withAgentVideos(rows, asked, [video(-5)])).toBe(rows);
-    expect(withAgentVideos(rows, asked, undefined)).toBe(rows);
+    expect(withAgentVideos(rows, asked, [])).toBe(rows);
   });
 });
 

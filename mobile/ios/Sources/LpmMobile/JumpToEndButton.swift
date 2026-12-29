@@ -17,21 +17,23 @@ struct JumpToEndButton: View {
     var body: some View {
         Button(action: toVideo ?? action) {
             HStack(spacing: 5) {
-                if toVideo == nil { Image(systemName: "arrow.down") }
                 if toVideo != nil {
                     Image(systemName: "play.fill").imageScale(.small).foregroundStyle(AgentPause.tint)
                     Text("Video ready")
-                } else if let sent {
-                    HStack(spacing: 4) {
-                        Image(systemName: sent == .sent ? "checkmark" : "exclamationmark.circle")
-                            .foregroundStyle(sent == .sent ? Color.green : .red)
-                        Text(Self.words(sent)).foregroundStyle(sent == .sent ? Color.primary : .red)
-                    }
-                    .lineLimit(1)
-                } else if count > 0 {
-                    (Text("\(count) new").monospacedDigit()
-                        + Text(words.map { " · \($0)" } ?? "").fontWeight(.regular).foregroundStyle(.secondary))
+                } else {
+                    Image(systemName: "arrow.down")
+                    if let sent {
+                        HStack(spacing: 4) {
+                            Image(systemName: sent == .sent ? "checkmark" : "exclamationmark.circle")
+                                .foregroundStyle(sent == .sent ? Color.green : .red)
+                            Text(Self.words(sent)).foregroundStyle(sent == .sent ? Color.primary : .red)
+                        }
                         .lineLimit(1)
+                    } else if count > 0 {
+                        (Text("\(count) new").monospacedDigit()
+                            + Text(words.map { " · \($0)" } ?? "").fontWeight(.regular).foregroundStyle(.secondary))
+                            .lineLimit(1)
+                    }
                 }
             }
             .font(.footnote.weight(.semibold))

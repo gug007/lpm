@@ -25,7 +25,8 @@ final class AgentVideoTests: XCTestCase {
     }
 
     private func placed(_ items: [ConversationItem], _ videos: [AgentVideo]) -> [String] {
-        ConversationRow.with(videos, in: ConversationRow.rows(items, live: false), items: items).map(\.id)
+        ConversationRow.with(videos.map(AgentVideoPlace.Key.init), in: ConversationRow.rows(items, live: false),
+                             items: items).map(\.id)
             .filter { !$0.hasPrefix("day:") }
     }
 

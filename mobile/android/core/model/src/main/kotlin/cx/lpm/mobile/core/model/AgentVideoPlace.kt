@@ -56,6 +56,7 @@ fun List<ConversationRow>.with(
     return rows
 }
 
-private val ConversationRow.isBetweenTurns: Boolean
+/** A line that stands between one turn and the next. */
+val ConversationRow.isBetweenTurns: Boolean
     get() = this is ConversationRow.Day || this is ConversationRow.Gap ||
         this is ConversationRow.Fork

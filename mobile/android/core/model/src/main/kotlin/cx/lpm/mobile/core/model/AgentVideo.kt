@@ -21,19 +21,16 @@ data class AgentVideo(
     override val error: String? = null,
     val media: ConversationMedia? = null
 ) : VideoInProgress {
-    private val qualityLabel: String?
-        get() = quality?.takeIf { it != VideoQuality.NORMAL }?.let { "${it.label} quality" }
-
     /**
      * What it's called under it. Of [several], often the same one at two qualities, each
      * says its own first.
      */
     fun caption(several: Boolean): String =
-        if (several) listOfNotNull(qualityLabel, title).joinToString(" · ") else title
+        if (several) listOfNotNull(quality?.said, title).joinToString(" · ") else title
 
     private fun named(several: Boolean): String {
         if (!several) return "the video"
-        return "the video “$title”" + qualityLabel?.let { " (${it.lowercase()})" }.orEmpty()
+        return "the video “$title”" + quality?.said?.let { " (${it.lowercase()})" }.orEmpty()
     }
 
     /** What the chat asks its agent for a video to be stopped, or made after all. */

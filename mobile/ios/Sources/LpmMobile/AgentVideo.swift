@@ -39,18 +39,14 @@ struct AgentVideo: Equatable, Identifiable, VideoInProgress {
         (value as? [[String: Any]])?.compactMap(AgentVideo.init)
     }
 
-    private var qualityLabel: String? {
-        quality.flatMap { $0 == .normal ? nil : "\($0.name) quality" }
-    }
-
     /// What it's called under it. Of `several`, often the same one at two qualities, each
     /// says its own first.
     func caption(several: Bool) -> String {
-        several ? [qualityLabel, title].compactMap { $0 }.joined(separator: " · ") : title
+        several ? [quality?.said, title].compactMap { $0 }.joined(separator: " · ") : title
     }
 
     private func named(several: Bool) -> String {
-        several ? "the video “\(title)”" + (qualityLabel.map { " (\($0.lowercased()))" } ?? "") : "the video"
+        several ? "the video “\(title)”" + (quality?.said.map { " (\($0.lowercased()))" } ?? "") : "the video"
     }
 
     /// What the chat asks its agent for a video to be stopped, or made after all.
@@ -91,7 +87,7 @@ extension ConversationRow {
     /// its newest run is for: the agent often goes on in turns of its own while one
     /// renders, and the video stays under all of them until a reply shows the finished
     /// file. One that came to nothing goes once the person has gone on.
-    static func with(_ videos: [AgentVideo], in rows: [ConversationRow],
+    static func with(_ videos: [AgentVideoPlace.Key], in rows: [ConversationRow],
                      items: [ConversationItem]) -> [ConversationRow] {
         var places: [(place: AgentVideoPlace, next: String?)] = []
         for video in videos {
@@ -100,7 +96,7 @@ extension ConversationRow {
             let to = items[(from + 1)...].firstIndex(where: \.isPrompt)
             if video.stage == .failed, to != nil { continue }
             let came = items[from..<(to ?? items.endIndex)]
-            if video.stage == .ready, let path = video.media?.path,
+            if video.stage == .ready, let path = video.path,
                came.contains(where: { $0.media.contains { $0.path == path } }) { continue }
             if let at = places.firstIndex(where: { $0.place.prompt == items[from].id }) {
                 places[at].place.ids.append(video.id)
@@ -118,7 +114,8 @@ extension ConversationRow {
         return out
     }
 
-    private var isBetweenTurns: Bool {
+    /// A line that stands between one turn and the next.
+    var isBetweenTurns: Bool {
         switch self {
         case .day, .gap, .fork: return true
         default: return false

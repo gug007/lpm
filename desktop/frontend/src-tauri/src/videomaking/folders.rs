@@ -5,7 +5,7 @@ use super::chat::ChatVideo;
 use super::progress_file::{Phase, Progress, FILE};
 use super::{MakingVideo, Stage, RECENT_MS};
 use crate::agent_conversation_media::Media;
-use crate::answervideo::{quality, still, title, video};
+use crate::answervideo::{shelved, still, title, video, Quality};
 use crate::recent_folders::{millis, modified_ms};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -22,8 +22,6 @@ const ONE_VIDEO_MS: i64 = 3 * 60 * 60 * 1000;
 /// and what has its pid now is another program.
 #[cfg(any(not(target_os = "macos"), test))]
 const DEAD_MS: i64 = 30 * 60 * 1000;
-/// Where a video's earlier recordings go, each in its own folder.
-const TAKES: &str = "_takes";
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) enum Agent {
@@ -48,7 +46,7 @@ pub(crate) fn is_any_running(root: &Path, now: i64) -> bool {
 struct Folder {
     progress: Progress,
     title: String,
-    quality: Option<String>,
+    quality: Option<Quality>,
     still: Option<String>,
     begun: i64,
     /// It was finished once, and is made again after a change.
@@ -99,7 +97,7 @@ impl Folders {
         let slug = path.file_name().unwrap_or_default().to_string_lossy();
         let folder = Folder {
             title: title(&path).unwrap_or_else(|| slug.into_owned()),
-            quality: quality(&path),
+            quality: Quality::named(&path),
             still: still(&path),
             begun: begun(&path, &progress),
             again: again(&path, &progress),
@@ -154,9 +152,9 @@ fn again(path: &Path, progress: &Progress) -> bool {
     };
     let mut name = slug.to_os_string();
     name.push(".mp4");
-    let before = |mp4: PathBuf| modified_ms(&mp4).is_some_and(|at| at < started);
-    let takes = std::fs::read_dir(path.join(TAKES)).into_iter().flatten();
-    before(path.join(&name)) || takes.flatten().any(|take| before(take.path().join(&name)))
+    let mp4 = path.join(name);
+    let before = |mp4: &PathBuf| modified_ms(mp4).is_some_and(|at| at < started);
+    before(&mp4) || shelved(&mp4).iter().any(before)
 }
 
 /// When the video was begun, which is before the run at hand.
@@ -208,33 +206,23 @@ fn settled(path: &Path, folder: &mut Folder, now: i64, agent: impl Fn(&Progress)
     folder.ended.is_some()
 }
 
-fn stage(folder: &Folder) -> (Stage, Option<&Media>) {
-    match &folder.ended {
-        None => (Stage::Making, None),
-        Some(Ended { made: None, .. }) => (Stage::Failed, None),
-        Some(Ended { made, .. }) => (Stage::Ready, made.as_ref()),
-    }
-}
-
 fn in_chat(path: &Path, folder: &Folder) -> ChatVideo {
-    let progress = &folder.progress;
-    let step = progress.step();
-    let (stage, made) = stage(folder);
-    let mut now = progress.now(step).filter(|_| stage == Stage::Making);
-    if let Some(now) = now.as_mut().filter(|_| folder.again) {
+    let mut video = shown(path, folder);
+    if let Some(now) = video.now.as_mut().filter(|_| folder.again) {
         now.label.push_str(" again");
     }
+    let made = folder.ended.as_ref().and_then(|ended| ended.made.as_ref());
     ChatVideo {
-        id: path.to_string_lossy().into_owned(),
-        title: folder.title.clone(),
-        stage,
-        step,
-        started_at: folder.begun,
-        run_at: progress.started().unwrap_or(folder.begun),
-        now,
-        quality: folder.quality.clone(),
+        id: video.id,
+        title: video.title,
+        stage: video.stage,
+        step: video.step,
+        started_at: video.started_at,
+        run_at: folder.progress.started().unwrap_or(video.started_at),
+        now: video.now,
+        quality: folder.quality,
         still: folder.still.clone(),
-        error: progress.why().filter(|_| stage == Stage::Failed),
+        error: video.error,
         media: made.cloned(),
     }
 }
@@ -242,7 +230,11 @@ fn in_chat(path: &Path, folder: &Folder) -> ChatVideo {
 fn shown(path: &Path, folder: &Folder) -> MakingVideo {
     let progress = &folder.progress;
     let step = progress.step();
-    let (stage, made) = stage(folder);
+    let (stage, made) = match &folder.ended {
+        None => (Stage::Making, None),
+        Some(Ended { made: None, .. }) => (Stage::Failed, None),
+        Some(Ended { made, .. }) => (Stage::Ready, made.as_ref()),
+    };
     let making = stage == Stage::Making;
     MakingVideo {
         id: path.to_string_lossy().into_owned(),

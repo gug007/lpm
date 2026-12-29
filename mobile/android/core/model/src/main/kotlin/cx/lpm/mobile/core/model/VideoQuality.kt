@@ -19,6 +19,9 @@ enum class VideoQuality(
     /** The ones a video of this quality could be made again in. */
     val better: List<VideoQuality> get() = entries.drop(ordinal + 1)
 
+    /** "Low quality"; null for the normal one, which goes unsaid. */
+    val said: String? get() = if (this == NORMAL) null else "$label quality"
+
     /** "Video · Low"; the normal one goes unsaid. */
     fun label(text: String): String = if (this == NORMAL) text else "$text · $label"
 

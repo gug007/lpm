@@ -10,7 +10,7 @@ struct AgentVideoFailed: View {
             VStack(spacing: 4) {
                 Image(systemName: "exclamationmark.triangle")
                     .font(.title3)
-                    .foregroundStyle(Color(light: "#FCA5A5", dark: "#FCA5A5"))
+                    .foregroundStyle(Color(hex: "#FCA5A5"))
                     .padding(.bottom, 4)
                     .accessibilityHidden(true)
                 Text("The video didn’t finish").font(.subheadline.weight(.semibold))

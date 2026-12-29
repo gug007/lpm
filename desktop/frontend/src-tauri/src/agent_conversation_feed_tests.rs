@@ -29,9 +29,7 @@ fn sent(id: &str, items: &[Item]) -> Sent {
         usage: None,
         held: None,
         mode: None,
-        pins: None,
-        videos: None,
-        agent_videos: Vec::new(),
+        extras: Extras::default(),
     }
 }
 
@@ -414,7 +412,7 @@ fn the_videos_its_agent_makes_go_out_as_they_move_on() {
     assert_eq!(frame.get("agentVideos"), None);
     feed.sent(now);
 
-    feed.film(vec![video(0)]);
+    feed.film(|_| vec![video(0)]);
     let (frame, now) = feed.frame().unwrap();
     assert_eq!(
         frame["agentVideos"],
@@ -426,13 +424,13 @@ fn the_videos_its_agent_makes_go_out_as_they_move_on() {
 
     // With something else to read too, they go out in the same frame.
     feed.dirty = true;
-    feed.film(vec![video(1)]);
+    feed.film(|_| vec![video(1)]);
     let (frame, now) = feed.frame().unwrap();
     assert_eq!(frame["agentVideos"][0]["step"], json!(1));
     feed.sent(now);
 
     // The last one gone is said too.
-    feed.film(Vec::new());
+    feed.film(|_| Vec::new());
     let (frame, now) = feed.frame().unwrap();
     assert_eq!(frame["agentVideos"], json!([]));
     feed.sent(now);

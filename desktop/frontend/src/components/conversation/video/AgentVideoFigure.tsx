@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { videoCaption } from "../../../conversation/agentVideos";
+import { resolveMedia } from "../../../conversation/replyMedia";
 import type { ReplyMedia } from "../../../conversation/types";
 import { keepPlaying } from "../../../conversation/videoHandover";
 import { useConversationScope, useConversationState } from "../conversationScope";
@@ -21,10 +22,7 @@ export function AgentVideoFigure({ id, since, several }: { id: string; since: nu
   // The run it was played of: another making it again hasn't been.
   const [playedRun, setPlayedRun] = useState<number>();
   const media = video?.media;
-  const shown = useMemo(
-    () => (media ? [{ ...media, path: resolve(media.path), poster: media.poster && resolve(media.poster) }] : NONE),
-    [media, resolve],
-  );
+  const shown = useMemo(() => (media ? [resolveMedia(media, resolve)] : NONE), [media, resolve]);
   const { src, open, viewer } = useMediaViewer(shown);
   if (!video) return null;
   const [made] = shown;

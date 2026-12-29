@@ -3,6 +3,7 @@
 use super::progress_file::Now;
 use super::{Stage, FOLDERS};
 use crate::agent_conversation_media::Media;
+use crate::answervideo::Quality;
 use crate::remote::RemoteHub;
 use crate::remote_answers::AgentSession;
 use crate::rt::AppHandle;
@@ -26,9 +27,9 @@ pub(crate) struct ChatVideo {
     pub(crate) run_at: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) now: Option<Now>,
-    /// "low", "normal" or "high", when it names one.
+    /// When it names one.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) quality: Option<String>,
+    pub(crate) quality: Option<Quality>,
     /// A picture of it so far.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) still: Option<String>,

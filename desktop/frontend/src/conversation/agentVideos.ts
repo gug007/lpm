@@ -1,7 +1,7 @@
-import { VIDEO_QUALITY_INFO, type VideoQuality } from "../videoQuality";
-import { leftLabel, type VideoInProgress } from "../videoProgress";
-import { spentLabel } from "./answerVideo";
+import { qualityLabel, type VideoQuality } from "../videoQuality";
+import type { VideoInProgress } from "../videoProgress";
 import type { ConversationRow } from "./rows";
+import { isBetweenTurns } from "./stepLines";
 import type { ConversationItem, ReplyMedia } from "./types";
 
 /** A video the chat's own agent makes, asked for in it, which the computer
@@ -9,30 +9,25 @@ import type { ConversationItem, ReplyMedia } from "./types";
 export interface AgentVideo extends VideoInProgress {
   id: string;
   title: string;
-  stage: "making" | "ready" | "failed";
   /** When its newest run began, in epoch ms: what it's for was asked before that. */
   runAt: number;
   /** Absent when it names none. */
   quality?: VideoQuality;
   /** A picture of it so far. */
   still?: string;
-  error?: string;
   media?: ReplyMedia;
 }
-
-const qualityLabel = ({ quality }: AgentVideo) =>
-  quality && quality !== "normal" ? `${VIDEO_QUALITY_INFO[quality].name} quality` : null;
 
 /** What a video is called under it. Of `several`, often the same one at two
  *  qualities, each says its own first. */
 export function videoCaption(video: AgentVideo, several: boolean): string {
-  const quality = several && qualityLabel(video);
+  const quality = several && qualityLabel(video.quality);
   return quality ? `${quality} · ${video.title}` : video.title;
 }
 
 function named(video: AgentVideo, several: boolean): string {
   if (!several) return "the video";
-  const quality = qualityLabel(video);
+  const quality = qualityLabel(video.quality);
   return `the video “${video.title}”${quality ? ` (${quality.toLowerCase()})` : ""}`;
 }
 
@@ -44,20 +39,11 @@ export const againAsk = (video: AgentVideo, several: boolean): string =>
     : "The video didn’t finish. Try making it again.";
 
 /** What says where the videos go, which changes far less than how far they are. */
-export const videoPlacesKey = (videos: AgentVideo[] = []): string =>
+export const videoPlacesKey = (videos: AgentVideo[]): string =>
   JSON.stringify(videos.map((v) => [v.id, v.stage, v.runAt, v.media?.path]));
-
-/** How long until it's ready or, while nobody knows, since it was asked for. */
-export function videoClock(video: VideoInProgress, since: number, now: number): string {
-  if (video.now?.endsAt !== undefined) return leftLabel(video.now.endsAt, now, true);
-  const spent = spentLabel(since, now);
-  return now - since < 60_000 ? spent : `${spent} so far`;
-}
 
 const names = (item: ConversationItem, path: string) =>
   item.kind === "text" && !!item.media?.some((media) => media.path === path);
-
-const BETWEEN_TURNS: ReadonlySet<ConversationRow["kind"]> = new Set(["day", "gap", "fork"]);
 
 /**
  * `rows` with the videos the agent makes, each at the end of what came of the
@@ -68,7 +54,7 @@ const BETWEEN_TURNS: ReadonlySet<ConversationRow["kind"]> = new Set(["day", "gap
 export function withAgentVideos(
   rows: ConversationRow[],
   items: ConversationItem[],
-  videos: AgentVideo[] = [],
+  videos: AgentVideo[],
 ): ConversationRow[] {
   const under = new Map<string, { ids: string[]; since: number; next?: string }>();
   for (const { id, stage, runAt, media } of videos) {
@@ -88,7 +74,7 @@ export function withAgentVideos(
   for (const [prompt, { next, ...videos }] of under) {
     let at = next === undefined ? -1 : out.findIndex((row) => row.id === next);
     if (at === -1) at = out.length;
-    while (at > 0 && BETWEEN_TURNS.has(out[at - 1].kind)) at--;
+    while (at > 0 && isBetweenTurns(out[at - 1])) at--;
     out.splice(at, 0, { kind: "videos", id: `videos:${prompt}`, ...videos });
   }
   return out;

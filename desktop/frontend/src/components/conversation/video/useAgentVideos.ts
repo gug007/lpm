@@ -6,7 +6,7 @@ import type { ConversationRowsPlace } from "../ConversationRows";
 
 const NONE: AgentVideo[] = [];
 
-export interface AgentVideoRows {
+interface AgentVideoRows {
   /** The chat's rows with its agent's videos among them. */
   rows: ConversationRow[];
   byId: ReadonlyMap<string, AgentVideo>;

@@ -65,10 +65,9 @@ export function useHoverPopup(
     document.addEventListener("pointermove", onMove);
   }, [waitOff, onMove]);
   useEffect(() => {
-    if (!waitOff) return;
-    document.addEventListener("pointermove", onMove);
+    disarm();
     return () => document.removeEventListener("pointermove", onMove);
-  }, [waitOff, onMove]);
+  }, [disarm, onMove]);
   const show = useCallback(() => {
     clear();
     armed.current = true;

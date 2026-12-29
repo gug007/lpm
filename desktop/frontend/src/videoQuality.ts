@@ -59,5 +59,9 @@ export const isVideoQuality = (value: unknown): value is VideoQuality => VIDEO_Q
 export const betterThan = (quality: VideoQuality): VideoQuality[] =>
   VIDEO_QUALITIES.slice(VIDEO_QUALITIES.indexOf(quality) + 1);
 
+/** "Low quality"; the normal one goes unsaid. */
+export const qualityLabel = (quality?: VideoQuality): string | null =>
+  quality && quality !== DEFAULT_VIDEO_QUALITY ? `${VIDEO_QUALITY_INFO[quality].name} quality` : null;
+
 /** What the setting holds for `quality`: nothing for the one it starts with. */
 export const savedVideoQuality = (quality: VideoQuality) => (quality === DEFAULT_VIDEO_QUALITY ? undefined : quality);

@@ -1,5 +1,4 @@
-import { ANSWER_VIDEO_STEPS } from "../conversation/answerVideo";
-import { stepShare, type VideoInProgress } from "../videoProgress";
+import { ANSWER_VIDEO_STEPS, stepShare, type VideoInProgress } from "../videoProgress";
 
 // The four steps of a video being made, the one it's on filled as far as it is.
 export function VideoSteps({

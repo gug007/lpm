@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { doingLabel, parseVideoNow, progressDetail, progressTag, videoShare } from "./videoProgress";
+import { doingLabel, parseVideoNow, progressDetail, progressTag, videoShare, type VideoInProgress } from "./videoProgress";
 
 const NOW = 1_800_000_000_000;
-const video = (step: number, now?: { label: string; percent?: number; endsAt?: number }) => ({
+const video = (step: number, now?: { label: string; percent?: number; endsAt?: number }): VideoInProgress => ({
+  stage: "making",
   step,
   startedAt: NOW - 3 * 60_000,
   now,
