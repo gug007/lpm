@@ -13,7 +13,7 @@ type QA = {
 
 const FAQS: QA[] = [
   {
-    question: "What is the best terminal for Mac in 2026?",
+    question: "What is the best terminal for Mac in 2027?",
     answer:
       "It depends on what you do in it. For speed with a native feel, Ghostty. For a setting for everything, iTerm2. For AI inside the shell, Warp. For one config across Mac, Linux and Windows, WezTerm. For keyboard-driven setups, Kitty, and for minimalism with tmux, Alacritty. If your day is dev servers plus Claude Code or Codex across several projects, lpm runs all of it in one window, free and open source.",
   },

@@ -141,7 +141,7 @@ export const ALTERNATIVES: Alternative[] = [
     href: "https://paradev.com/",
     bestFor: "Cloud workspaces for a team",
     why: "Formerly Superset. Gives every task its own worktree, branch and terminal, and runs Claude Code, Codex and many other agents on your computer or in its cloud.",
-    goodToKnow: `No Windows build. The phone app needs Pro, and cloud workspaces are ${PARADEV_FACTS.cloud}.`,
+    goodToKnow: `No Windows build. The phone app and cloud workspaces are ${PARADEV_FACTS.cloud}.`,
     runsOn: PARADEV_FACTS.platforms,
     price: PARADEV_FACTS.price,
     source: PARADEV_FACTS.license,

@@ -77,7 +77,7 @@ export const CONDUCTOR_FACTS = {
   ],
   agents: "Claude Code, Codex, Cursor, OpenCode, Muse Code and Antigravity",
   cloudPlans: "Pro, Teams and Enterprise",
-  latestRelease: "0.107.1 on December 21, 2026",
+  latestRelease: "0.107.2 in December 2026",
   platforms: "macOS",
   price: "$0 for the app; its site lists no prices for paid plans",
   devServers: "Run actions you write",
@@ -107,7 +107,7 @@ export const ORCA_FACTS = {
 
 // Formerly Superset.
 export const PARADEV_FACTS = {
-  checked: "2026-12-16",
+  checked: "2026-12-29",
   sources: [
     { href: "https://paradev.com/pricing", label: "Paradev's pricing page" },
     { href: "https://docs.paradev.com/mobile", label: "its mobile docs" },
@@ -121,7 +121,7 @@ export const PARADEV_FACTS = {
   price: "$0, or $20 a month for Pro",
   phoneApp: "iPhone, iPad and Android, with Pro",
   devServers: "a Run script you write",
-  cloud: "on the Team plan, $60 a month per person",
+  cloud: "on paid plans, from $20 a month per person",
   license: "MIT",
 } satisfies RivalFacts;
 
@@ -140,9 +140,12 @@ export const SOLO_FACTS = {
 } satisfies RivalFacts;
 
 export const NIMBALYST_FACTS = {
-  checked: "2026-12-16",
+  checked: "2026-12-29",
   sources: [
-    { href: "https://nimbalyst.com/pricing/", label: "Nimbalyst's pricing page" },
+    {
+      href: "https://nimbalyst.com/open-source/",
+      label: "Nimbalyst's open source page",
+    },
     { href: "https://nimbalyst.com/download/", label: "its download page" },
     {
       href: "https://nimbalyst.com/docs/mobile/mobile-app/",
@@ -158,7 +161,7 @@ export const NIMBALYST_FACTS = {
 // The open-source desktop app. Emdash 2.0, its cloud successor for teams, has a
 // waitlist and no prices yet.
 export const EMDASH_CLASSIC_FACTS = {
-  checked: "2026-12-16",
+  checked: "2026-12-29",
   sources: [
     { href: "https://emdash.com/classic", label: "the Emdash Classic page" },
     {

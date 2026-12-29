@@ -29,7 +29,7 @@ import FromConductor from "./_components/from-conductor";
 import Picks from "./_components/picks";
 import WhySwitch from "./_components/why-switch";
 
-const TITLE = "10 Conductor Alternatives for Coding Agents (2026)";
+const TITLE = "10 Conductor Alternatives for Coding Agents (2027)";
 const DESCRIPTION =
   "Conductor runs only on a Mac. Pane, T3 Code, Paseo, Orca, Paradev, lpm and four more compared on platforms, price, license, phone apps and dev servers.";
 
@@ -92,7 +92,7 @@ export default function ConductorAlternativesPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <ComparisonHero
-        eyebrow="Conductor alternatives · 2026"
+        eyebrow="Conductor alternatives · 2027"
         title="The best Conductor alternatives for running coding agents in parallel"
         description="Ten apps that, like Conductor, run Claude Code, Codex and other agents side by side. Most of them also run on Windows and Linux, all of them are open source, and several come with a free phone app."
         verdictLine="lpm is ours. We checked every fact about the other nine on their own sites and repositories."
