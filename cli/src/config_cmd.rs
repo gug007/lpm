@@ -702,6 +702,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
             "extends",
             "root",
             "label",
+            "about",
             "parent_name",
             "worktree",
             "worktree_branch",
@@ -743,6 +744,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
     validate_string_field(root, "name", "config.name", &mut report);
     validate_string_field(root, "root", "config.root", &mut report);
     validate_string_field(root, "label", "config.label", &mut report);
+    validate_string_field(root, "about", "config.about", &mut report);
     validate_string_field(root, "parent_name", "config.parent_name", &mut report);
     validate_string_field(root, "worktree_branch", "config.worktree_branch", &mut report);
     if let Some(value) = root.get(Value::String("worktree".into())) {

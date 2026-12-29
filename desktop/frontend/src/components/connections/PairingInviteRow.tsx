@@ -4,7 +4,8 @@ import { InviteChip } from "./InviteChip";
 import { MACHINE as M } from "../../machineWords";
 
 // An invite this machine made, waiting to be pasted on the other one. It stays
-// in the list until it's used or cancelled: closing the pane never cancels it.
+// in the list until it's used, cancelled or out of time: closing the pane never
+// cancels it.
 export function PairingInviteRow({
   pairing,
   cancelTurnsOff,
@@ -26,7 +27,7 @@ export function PairingInviteRow({
     >
       <p className="text-sm font-medium text-[var(--text-primary)]">Waiting for {M.anotherMachine} to join</p>
       <p className="mb-3 mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
-        Copy this invite and paste it on {M.otherMachine}. It works once and stays active until used.{" "}
+        Copy this invite and paste it on {M.otherMachine}. It works once, within 10 minutes.{" "}
         {cancelTurnsOff
           ? "Creating it turned on Allow control, and cancelling turns it off again."
           : "Allow control stays on if you cancel it."}

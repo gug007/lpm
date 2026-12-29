@@ -1,8 +1,12 @@
 // The invite this machine hands out so another can pair with it. Creating one
 // turns Allow control on when it was off, since the invite can't be used without
 // it. Cancelling that invite puts the listener back as it was, unless someone was
-// let in or asks to be since.
+// let in or asks to be since. An invite nobody used within its time limit is
+// cancelled by itself.
 use super::*;
+
+/// How long an invite can be used, as a phone's code (remote.rs).
+const TIME_LIMIT: Duration = Duration::from_secs(10 * 60);
 
 /// How the listener was set before the waiting invite turned control on. Saved
 /// with the invite, so it outlives a restart.
@@ -17,6 +21,62 @@ pub(crate) struct Withdrawn {
     /// False when there was no invite left to cancel: used or cancelled already.
     pub invite: bool,
     pub turned_off: bool,
+}
+
+/// A code with no time saved is from an older build and counts as new:
+/// [`expire_in_time`] starts its time when lpm does.
+fn time_left(host: &HostConfig) -> Duration {
+    match host.pairing_code_armed_at {
+        0 => TIME_LIMIT,
+        armed_at => {
+            let age = crate::status::now_millis().saturating_sub(armed_at).max(0);
+            TIME_LIMIT.saturating_sub(Duration::from_millis(age as u64))
+        }
+    }
+}
+
+pub(crate) fn expired(host: &HostConfig) -> bool {
+    !host.pairing_code.is_empty() && time_left(host).is_zero()
+}
+
+pub(crate) fn clear_code(host: &mut HostConfig) {
+    host.pairing_code.clear();
+    host.pairing_code_armed_at = 0;
+}
+
+/// Cancel the waiting invite once its time is up. The code is refused by the clock
+/// whatever this does; this takes it off the screen and turns Allow control off
+/// again when it was only on for it.
+pub(crate) fn expire_in_time(app: &AppHandle, hub: &PeerHub) {
+    let host = hub.host_config();
+    if host.pairing_code.is_empty() {
+        return;
+    }
+    if host.pairing_code_armed_at == 0 {
+        let _ = save_change(hub, |cfg| {
+            cfg.host.pairing_code_armed_at = crate::status::now_millis();
+        });
+    }
+    let (app, hub, code) = (app.clone(), hub.clone(), host.pairing_code);
+    std::thread::spawn(move || loop {
+        let host = hub.host_config();
+        if host.pairing_code != code {
+            return;
+        }
+        if expired(&host) {
+            let asking = !hub.inner.pair_requests.lock().unwrap().is_empty();
+            // Looked at again as it's changed: a new invite may just have been made.
+            let done = save_change(&hub, |cfg| {
+                expired(&cfg.host).then(|| withdraw(&mut cfg.host, asking))
+            });
+            if matches!(done, Ok((Some(Withdrawn { turned_off: true, .. }), _))) {
+                apply(&hub, &app);
+            }
+            let _ = app.emit("peer-state-changed", ());
+            return;
+        }
+        std::thread::sleep(time_left(&host));
+    });
 }
 
 /// Remember, before `arm_pairing_code` changes them, the settings a cancel goes
@@ -41,7 +101,7 @@ pub(crate) fn cancel_turns_off(host: &HostConfig, asking: bool) -> bool {
 pub(crate) fn withdraw(host: &mut HostConfig, asking: bool) -> Withdrawn {
     let turned_off = cancel_turns_off(host, asking);
     let invite = !host.pairing_code.is_empty();
-    host.pairing_code.clear();
+    clear_code(host);
     if let (true, Some(before)) = (turned_off, host.before_invite.take()) {
         host.enabled = false;
         host.lan = before.lan;
@@ -200,6 +260,45 @@ mod tests {
             let (done, host) = save_change(&hub, |cfg| withdraw(&mut cfg.host, false)).unwrap();
             assert!(done.invite && !done.turned_off && host.enabled);
         });
+    }
+
+    fn armed_ago(hub: &PeerHub, age: Duration) {
+        hub.inner.config.lock().unwrap().host.pairing_code_armed_at =
+            crate::status::now_millis() - age.as_millis() as i64;
+    }
+
+    #[test]
+    fn an_invite_works_until_its_time_is_up_and_not_after() {
+        with_saved_config("invite-time", |hub| {
+            invite_now(&hub);
+            armed_ago(&hub, TIME_LIMIT + Duration::from_secs(1));
+            assert!(expired(&hub.host_config()));
+            assert!(pairing_value(&hub.host_config()).is_null());
+            assert!(pair_device(&hub, "AAAA-BBBB", "Laptop", "macos", None).is_none());
+
+            armed_ago(&hub, TIME_LIMIT - Duration::from_secs(30));
+            assert!(!pairing_value(&hub.host_config()).is_null());
+            assert!(pair_device(&hub, "AAAA-BBBB", "Laptop", "macos", None).is_some());
+            assert_eq!(hub.host_config().pairing_code_armed_at, 0);
+        });
+    }
+
+    #[test]
+    fn a_restart_doesnt_start_an_invites_time_again() {
+        with_saved_config("invite-time-restart", |hub| {
+            invite_now(&hub);
+            let made = hub.host_config().pairing_code_armed_at;
+            assert!(made > 0);
+            assert_eq!(load_config().host.pairing_code_armed_at, made);
+        });
+    }
+
+    #[test]
+    fn an_invite_from_an_older_build_isnt_out_of_time_yet() {
+        let saved = r#"{ "enabled": true, "pairingCode": "AAAA-BBBB" }"#;
+        let host: HostConfig = serde_json::from_str(saved).unwrap();
+        assert!(!expired(&host));
+        assert!(!expired(&HostConfig::default()));
     }
 
     #[test]

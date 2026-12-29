@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { ClearJobState, StopJobRun } from "../../bridge/commands";
-import { clearJobStateGlobal, deleteJob, deleteJobGlobal } from "../jobsConfig";
+import { StopJobRun } from "../../bridge/commands";
+import { removeJob } from "../jobsConfig";
 import type { JobInfo } from "../jobsFormat";
 import { toast } from "../notifications/toast";
 import { peerAlias, type PeerClient } from "../peer/usePeerState";
@@ -25,13 +25,7 @@ export function useJobRemoval<T extends JobInfo>(
     }
     try {
       StopJobRun(project, job.id).catch(() => {});
-      if (job.source === "global") {
-        await deleteJobGlobal(job.id, job.host);
-        await clearJobStateGlobal(job.id, deleteCopies, job.host);
-      } else {
-        await deleteJob(project, job.id);
-        await ClearJobState(project, job.id, deleteCopies);
-      }
+      await removeJob(job, project, deleteCopies);
       toast.success("Automation removed");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : String(err));

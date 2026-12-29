@@ -60,3 +60,20 @@ fn removing_a_job_stops_its_run_and_nothing_else() {
         "an idle job's next run isn't stopped"
     );
 }
+
+#[test]
+#[ignore = "sets LPM_DIR for the whole process: run it alone"]
+fn a_shared_job_can_be_forgotten_before_its_config_goes() {
+    let dir = tempfile::tempdir().unwrap();
+    std::env::set_var(config::DIR_ENV, dir.path());
+    let projects = dir.path().join("projects");
+    std::fs::create_dir_all(&projects).unwrap();
+    let tidy = "jobs: {tidy: {run: {cmd: echo hi}, schedule: {every: 6h}}}\n";
+    std::fs::write(config::global_path(), tidy).unwrap();
+    std::fs::write(projects.join("web.yml"), "name: web\nroot: /tmp\n").unwrap();
+    std::fs::write(projects.join("own.yml"), format!("name: own\nroot: /tmp\n{tidy}")).unwrap();
+
+    assert!(!resolve_jobs("web").is_empty(), "the shared job still runs in web");
+    assert!(!keeps_its_own("web", "tidy"));
+    assert!(keeps_its_own("own", "tidy"));
+}

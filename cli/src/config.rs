@@ -10,6 +10,8 @@
 //! purpose (v1): the CLI stays self-contained rather than sharing a crate with
 //! src-tauri.
 
+#[path = "../../desktop/frontend/src-tauri/src/config/lenient.rs"]
+mod lenient;
 mod repo_reach;
 
 use serde::Deserialize;
@@ -320,8 +322,8 @@ pub struct ActionFull {
     pub label: String,
     #[serde(default)]
     pub emoji: String,
-    /// `_` fields are unused here but typed as in the app, so a file the app
-    /// can't parse drops its actions here too.
+    /// `_` fields are unused here but typed as in the app, so an action the
+    /// app can't parse drops out here too.
     #[serde(default, rename = "color")]
     _color: String,
     #[serde(default)]
@@ -357,9 +359,9 @@ pub struct ActionFull {
     pub mode: String,
     #[serde(default)]
     pub position: Option<f64>,
-    #[serde(default, rename = "inputs")]
+    #[serde(default, rename = "inputs", deserialize_with = "lenient::inputs")]
     _inputs: BTreeMap<String, ActionInputDef>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::actions")]
     actions: BTreeMap<String, ActionDef>, // children
     /// Set during layer building, not parsed: true when the entry came from a
     /// `terminals:` block (used to split the Terminals vs Actions sections).
@@ -399,8 +401,8 @@ impl ActionFull {
     }
 }
 
-/// The app's input shape. The CLI never reads inputs; the types only make a
-/// file the app can't parse drop its actions here too.
+/// The app's input shape. The CLI never reads inputs; the types only make an
+/// action the app can't parse drop out here too.
 #[allow(dead_code)]
 #[derive(Deserialize, Clone)]
 struct ActionInputDef {
@@ -458,18 +460,18 @@ struct ProjectYaml {
     profiles: BTreeMap<String, Vec<String>>,
 }
 
-/// Actions section parsed separately (mirrors the app: a malformed action block
-/// never regresses the rest of the project view).
+/// Actions section parsed separately, entry by entry as in the app: a malformed
+/// action drops only itself, and `config validate` says which.
 #[derive(Deserialize, Default)]
 struct ActionsYaml {
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::strings")]
     extends: Vec<String>,
     /// DEPRECATED: alias for `actions` entries with `type: terminal`. Still
     /// parsed for backward compatibility; new configs should declare terminals
     /// under `actions`.
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::actions")]
     terminals: BTreeMap<String, ActionDef>,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "lenient::actions")]
     actions: BTreeMap<String, ActionDef>,
 }
 
@@ -588,7 +590,7 @@ pub fn project_names(ctx: &Ctx) -> Vec<String> {
     names
 }
 
-fn name_field(ctx: &Ctx, stem: &str) -> String {
+pub(crate) fn name_field(ctx: &Ctx, stem: &str) -> String {
     read_yaml::<NameOnly>(&ctx.project_path(stem))
         .map(|n| n.name)
         .unwrap_or_default()
@@ -1781,7 +1783,7 @@ mod tests {
     }
 
     #[test]
-    fn action_fields_the_app_cannot_parse_drop_the_files_actions() {
+    fn an_action_the_app_cannot_parse_drops_only_itself() {
         for field in [
             "color: 5",
             "color: [red]",
@@ -1795,13 +1797,24 @@ mod tests {
             "inputs: {k: {position: \"1\"}}",
             "inputs: {k: {options: [1]}}",
             "inputs: {k: {options: [{label: a}]}}",
-            "actions: {child: {cmd: y, inputs: [z]}}",
         ] {
             let body = format!("{REMOTE}actions:\n  a:\n    cmd: x\n    {field}\n  b: echo b\n");
             let (_d, ctx) = ctx_with(&[("p", &body)], None);
             let rp = resolve_project(&ctx, "p").unwrap();
-            assert!(rp.actions.is_empty(), "{field}");
+            let names: Vec<&str> = rp.actions.iter().map(|a| a.name.as_str()).collect();
+            assert_eq!(names, ["b"], "{field}");
         }
+    }
+
+    #[test]
+    fn a_child_the_app_cannot_parse_leaves_its_action() {
+        let body = format!(
+            "{REMOTE}actions:\n  a:\n    cmd: x\n    actions: {{bad: {{cmd: y, inputs: [z]}}, good: echo g}}\n"
+        );
+        let (_d, ctx) = ctx_with(&[("p", &body)], None);
+        let rp = resolve_project(&ctx, "p").unwrap();
+        let children: Vec<&str> = rp.actions[0].children.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(children, ["good"]);
     }
 
     #[test]

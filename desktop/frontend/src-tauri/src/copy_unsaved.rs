@@ -11,6 +11,28 @@ use std::collections::HashSet;
 /// computer, whose folder stays. `keeps_branch` leaves a worktree's branch and the
 /// commits on it.
 pub(crate) fn refusal(name: &str, keeps_branch: bool) -> Option<String> {
+    let (root, lost) = look(name, keeps_branch)?;
+    said(&config::project_display_name(name), &root, lost)
+}
+
+/// `web-a1 has 1 untracked file`, for a removal that takes several copies at once.
+/// `None` as for [`refusal`].
+pub(crate) fn holds(name: &str) -> Option<String> {
+    let (root, lost) = look(name, false)?;
+    held(&config::project_display_name(name), &root, lost)
+}
+
+fn held(label: &str, root: &str, lost: Option<Vec<String>>) -> Option<String> {
+    let Some(lost) = lost else {
+        return Some(format!(
+            "Git couldn't read {root}, so lpm can't tell whether {label} holds unsaved work"
+        ));
+    };
+    Some(format!("{label} has {}", in_words(&lost)?))
+}
+
+/// The copy's folder and what would be lost with it.
+fn look(name: &str, keeps_branch: bool) -> Option<(String, Option<Vec<String>>)> {
     config::peek_parent(name)?;
     let root = crate::gitbring::local_root(name).ok()?;
     let lost = lost_with(
@@ -23,7 +45,7 @@ pub(crate) fn refusal(name: &str, keeps_branch: bool) -> Option<String> {
         },
         || crate::pull_request::branch_pull_request(root.clone()).is_some_and(|pr| pr.head_merged),
     );
-    said(&config::project_display_name(name), &root, lost)
+    Some((root, lost))
 }
 
 /// What only the folder at `root` has. `None` when Git can't tell. `merged` is asked
@@ -84,14 +106,18 @@ fn said(label: &str, root: &str, lost: Option<Vec<String>>) -> Option<String> {
             "{label} wasn't removed: Git couldn't read {root}, so lpm can't tell whether it holds unsaved work. Look in that folder first, or use --force to delete it anyway."
         ));
     };
-    let list = match lost.as_slice() {
-        [] => return None,
-        [one] => one.clone(),
-        [most @ .., last] => format!("{} and {last}", most.join(", ")),
-    };
+    let list = in_words(&lost)?;
     Some(format!(
         "{label} wasn't removed: it has {list}. Save that work first, or use --force to delete it for good."
     ))
+}
+
+fn in_words(lost: &[String]) -> Option<String> {
+    match lost {
+        [] => None,
+        [one] => Some(one.clone()),
+        [most @ .., last] => Some(format!("{} and {last}", most.join(", "))),
+    }
 }
 
 #[cfg(test)]

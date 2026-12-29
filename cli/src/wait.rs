@@ -6,12 +6,13 @@
 //! dependents on; without one, its port listening (or its session) decides.
 
 use crate::config::{self, Ctx};
-use crate::error::{resolve_or_infer, RunError};
+use crate::error::{resolve_run_target, RunError};
 use crate::ready::{self, ReadyCheck};
 use crate::service::{port_listening, service_status};
 use crate::sessions;
 use serde_json::json;
-use std::collections::HashSet;
+use crate::wait_exit::{self, ExitWatch, Exited};
+use std::collections::{HashMap, HashSet};
 use std::time::{Duration, Instant};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -23,9 +24,19 @@ struct WaitService {
     port: i64,
     cmd: String,
     ready: Option<ReadyCheck>,
+    /// lpm starts it again after a crash (`restart: on-crash`).
+    restarts: bool,
 }
 
 impl WaitService {
+    fn exited(&self, state: &SessionState) -> Option<Exited> {
+        Some(Exited {
+            service: self.name.clone(),
+            code: *state.codes.get(&self.name)?,
+            restarts: self.restarts,
+        })
+    }
+
     fn satisfied(&self, session: &str, state: &SessionState) -> bool {
         if state.ended.contains(&self.name) {
             return false;
@@ -47,6 +58,8 @@ struct SessionState {
     alive: bool,
     /// The services whose command has ended in it.
     ended: HashSet<String>,
+    /// The code each of those that ended by itself left.
+    codes: HashMap<String, i32>,
     /// The services it started, when its panes say.
     started: Option<HashSet<String>>,
 }
@@ -80,15 +93,19 @@ impl Target {
         }
     }
 
-    fn satisfied(&self) -> bool {
+    /// Whether it's ready, and which of its services ended instead.
+    fn look(&self) -> (bool, Vec<Exited>) {
         match self {
-            Target::Port(p) => port_listening(*p).unwrap_or(false),
+            Target::Port(p) => (port_listening(*p).unwrap_or(false), Vec::new()),
             Target::Service { session, service } => {
-                service.satisfied(session, &session_state(session))
+                let state = session_state(session);
+                let exited = service.exited(&state).into_iter().collect();
+                (service.satisfied(session, &state), exited)
             }
             Target::Ready { session, services } => {
                 let state = session_state(session);
-                state.alive && services.iter().all(|s| s.satisfied(session, &state))
+                let ready = state.alive && services.iter().all(|s| s.satisfied(session, &state));
+                (ready, services.iter().filter_map(|s| s.exited(&state)).collect())
             }
         }
     }
@@ -99,6 +116,7 @@ fn session_state(session: &str) -> SessionState {
     SessionState {
         alive: !panes.is_empty(),
         ended: sessions::ended_services(&panes),
+        codes: sessions::exit_codes(&panes),
         started: sessions::started_services(&panes),
     }
 }
@@ -159,10 +177,10 @@ pub fn run(
     }
 
     // A bare `--port` wait needs no project; other modes resolve one.
-    let (session, services): (String, Vec<WaitService>) = if port.is_some() {
-        (String::new(), Vec::new())
+    let (project, session, services) = if port.is_some() {
+        (String::new(), String::new(), Vec::new())
     } else {
-        let file_name = resolve_or_infer(ctx, project)?;
+        let file_name = resolve_run_target(ctx, project)?;
         let p = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
         let session = p.session.clone();
         let services = p
@@ -173,17 +191,20 @@ pub fn run(
                 port: s.port,
                 cmd: s.cmd.clone(),
                 ready: s.ready.as_ref().and_then(|r| r.resolve(s.port).ok()),
+                restarts: s.restart_on_crash,
             })
             .collect();
-        (session, services)
+        (file_name, session, services)
     };
 
     let target = select_target(port, service, &session, &services).map_err(RunError::NotFound)?;
     let deadline = Duration::from_secs(timeout as u64);
     let start = Instant::now();
+    let mut watch = ExitWatch::default();
 
     loop {
-        if target.satisfied() {
+        let (ready, exited) = target.look();
+        if ready {
             let ms = start.elapsed().as_millis() as u64;
             if as_json {
                 crate::util::print_json(&json!({ "ok": true, "elapsedMs": ms }));
@@ -192,17 +213,27 @@ pub fn run(
             }
             return Ok(());
         }
-        if start.elapsed() >= deadline {
+        let gave_up = watch.gave_up(&exited, Instant::now());
+        if gave_up || start.elapsed() >= deadline {
             let ms = start.elapsed().as_millis() as u64;
             let waiting_for = target.describe();
             if as_json {
-                crate::util::print_json(
-                    &json!({ "ok": false, "elapsedMs": ms, "waitingFor": waiting_for }),
-                );
+                crate::util::print_json(&json!({
+                    "ok": false,
+                    "elapsedMs": ms,
+                    "waitingFor": waiting_for,
+                    "reason": if gave_up { "exited" } else { "timeout" },
+                    "exited": wait_exit::to_json(&exited),
+                }));
             }
-            return Err(RunError::Internal(format!(
-                "timed out after {timeout}s waiting for {waiting_for}"
-            )));
+            let why = wait_exit::said(&exited, &project);
+            return Err(RunError::Internal(match (gave_up, why) {
+                (true, Some(why)) => format!("stopped waiting for {waiting_for}: {why}"),
+                (_, why) => format!(
+                    "timed out after {timeout}s waiting for {waiting_for}{}",
+                    why.map(|why| format!(": {why}")).unwrap_or_default()
+                ),
+            }));
         }
         std::thread::sleep(POLL_INTERVAL);
     }
@@ -222,6 +253,7 @@ mod tests {
                 probe,
                 timeout: Duration::from_secs(30),
             }),
+            restarts: false,
         }
     }
 
@@ -277,6 +309,7 @@ mod tests {
         let state = |ended: &[&str], started: Option<&[&str]>| SessionState {
             alive: true,
             ended: ended.iter().map(|s| s.to_string()).collect(),
+            codes: HashMap::new(),
             started: started.map(|names| names.iter().map(|s| s.to_string()).collect()),
         };
         assert!(worker.satisfied("sess", &state(&[], None)));
@@ -291,6 +324,7 @@ mod tests {
         let state = |started: &[&str]| SessionState {
             alive: true,
             ended: HashSet::new(),
+            codes: HashMap::new(),
             started: Some(started.iter().map(|s| s.to_string()).collect()),
         };
         assert!(!worker.satisfied("sess", &state(&["api"])));

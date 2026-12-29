@@ -5,7 +5,7 @@
 //
 //   job_body <source> <id> [project]                 → {ok, yaml}
 //   save_job <source> <id> [project] --yaml-hex=HEX  → {ok}
-//   delete_job <source> <id> [project] [--delete-copies | --keep-state] → {ok}
+//   delete_job <source> <id> [project] [--delete-copies [--force] | --keep-state] → {ok}
 //
 // `source` is project, repo or global; global needs no project. `--keep-state`
 // drops only the entry, for an automation moving to another layer: its runs
@@ -13,11 +13,12 @@
 //
 // And for a job's runs (`<project> <id>`, or `<id> --no-project`):
 //
-//   delete_job_history <project> <id> <at> [--thread] [--delete-copies] → {ok}
+//   delete_job_history <project> <id> <at> [--thread] [--delete-copies [--force]] → {ok}
 //   mark_job_seen <project> <id> [at]                → {ok}
 //   mark_all_jobs_seen                               → {ok}
 //   test_job_check <project> --check-hex=HEX         → {ok, work, output}
 
+use crate::jobs::copies::{Copies, OTHERWISE};
 use crate::rt::AppHandle;
 use crate::socketsrv::parse_options;
 use serde_json::json;
@@ -118,6 +119,18 @@ pub fn cmd_save_job(args: &[String], app: &AppHandle) -> String {
     finish(app, &t.project, result)
 }
 
+fn copies(options: &HashMap<String, String>) -> Copies {
+    match options.contains_key("force") {
+        true if options.contains_key("delete-copies") => Copies::GoAnyway,
+        _ => Copies::asked(options.contains_key("delete-copies")),
+    }
+}
+
+/// The command line has a way past the check that the app's own screens don't.
+fn or_force(error: String) -> String {
+    error.replace(OTHERWISE, "or use --force to delete it for good.")
+}
+
 pub fn cmd_delete_job(args: &[String], app: &AppHandle) -> String {
     let (t, options) = match target(args, "delete_job") {
         Ok(parsed) => parsed,
@@ -127,8 +140,8 @@ pub fn cmd_delete_job(args: &[String], app: &AppHandle) -> String {
     let result = if options.contains_key("keep-state") {
         crate::jobs::remove_job_value(&t.source, &t.project, &t.id)
     } else {
-        let delete_copies = options.contains_key("delete-copies");
-        crate::jobs::delete_job_body(app.clone(), t.source, t.project, t.id, delete_copies)
+        crate::jobs::delete_job_body(app.clone(), t.source, t.project, t.id, copies(&options))
+            .map_err(or_force)
     };
     finish(app, &project, result)
 }
@@ -144,21 +157,23 @@ fn runs_job<'a>(
 
 pub fn cmd_delete_job_history(args: &[String], app: &AppHandle) -> String {
     let (positional, options) = parse_options(args);
-    let usage = "delete_job_history <project> <job_id> <at> [--thread] [--delete-copies]";
+    let usage =
+        "delete_job_history <project> <job_id> <at> [--thread] [--delete-copies [--force]]";
     let result = runs_job(&positional, &options, usage).and_then(|job| {
         let at = job
             .rest
             .first()
             .and_then(|at| at.parse::<u64>().ok())
             .ok_or_else(|| format!("usage: {usage}"))?;
-        crate::jobs::delete_job_history(
-            app.clone(),
-            job.project.to_string(),
-            job.id.to_string(),
+        crate::jobs::delete_job_runs(
+            app,
+            job.project,
+            job.id,
             at,
             options.contains_key("thread"),
-            options.contains_key("delete-copies"),
+            copies(&options),
         )
+        .map_err(or_force)
         .map(|()| job.project)
     });
     match result {

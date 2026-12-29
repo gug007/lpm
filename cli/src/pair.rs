@@ -62,7 +62,7 @@ pub fn run(
     println!();
     println!("Paste that into lpm on the machine that will drive this one:");
     println!("click + above your projects, then Another computer.");
-    println!("It can only be used once.");
+    println!("It works once, within 10 minutes.");
     let flagged = bind.or(lan.then_some("0.0.0.0")).map(String::from);
     let listening = flagged.or_else(|| listening_on(ctx)).unwrap_or_default();
     println!();

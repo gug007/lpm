@@ -57,6 +57,12 @@ impl StatusEntry {
         self.value == "Running" && self.paused_at > 0 && !self.shells.is_empty()
     }
 
+    /// `waiting on: …`, naming the shells a paused turn waits on.
+    pub fn waiting_on(&self) -> Option<String> {
+        self.paused()
+            .then(|| format!("waiting on: {}", self.shells.join(" · ")))
+    }
+
     /// Adds when the turn paused and what it waits on to its JSON, if paused.
     pub fn add_pause(&self, status: &mut serde_json::Value) {
         if self.paused() {
@@ -137,8 +143,25 @@ pub fn request_within(socket_path: &Path, line: &str, timeout: Duration) -> Resu
     stream.flush().map_err(|e| e.to_string())?;
     let mut reader = BufReader::new(stream);
     let mut reply = String::new();
-    reader.read_line(&mut reply).map_err(|e| e.to_string())?;
-    Ok(reply.trim_end().to_string())
+    let unanswered = |why: String| {
+        format!("{why}, so it's unknown whether this was done — check with `lpm list` before trying again")
+    };
+    match reader.read_line(&mut reply) {
+        Ok(_) if reply.ends_with('\n') => Ok(reply.trim_end().to_string()),
+        Ok(_) => Err(unanswered("the lpm app closed the connection without answering".into())),
+        Err(e) if waited_out(&e) => Err(unanswered(format!(
+            "the lpm app didn't answer within {}s",
+            timeout.as_secs()
+        ))),
+        Err(e) => Err(e.to_string()),
+    }
+}
+
+fn waited_out(e: &std::io::Error) -> bool {
+    matches!(
+        e.kind(),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut
+    )
 }
 
 /// Read timeout for a streaming request. Generous: a duplicate that reinstalls
@@ -212,9 +235,9 @@ pub enum Reach {
 /// line within `wait`. Distinguishes "app not running" from "app running, no
 /// statuses" — a distinction `list_status`'s `None` cannot make on its own.
 pub fn reach(socket_path: &Path, wait: Duration) -> Reach {
-    let timed_out = |e: std::io::Error| match e.kind() {
-        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => Reach::Silent,
-        _ => Reach::Down,
+    let timed_out = |e: std::io::Error| match waited_out(&e) {
+        true => Reach::Silent,
+        false => Reach::Down,
     };
     let Ok(mut stream) = UnixStream::connect(socket_path) else {
         return Reach::Down;
@@ -381,6 +404,46 @@ mod tests {
         let reply = request(&path, "start_project 'x'").unwrap();
         assert_eq!(reply, "OK");
         assert_eq!(server.join().unwrap(), "start_project 'x'");
+    }
+
+    fn answer_with(reply: &'static [u8], timeout: Duration) -> Result<String, String> {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("t.sock");
+        let listener = UnixListener::bind(&path).unwrap();
+        let (asked, done) = std::sync::mpsc::channel::<()>();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut got = String::new();
+            BufReader::new(stream.try_clone().unwrap())
+                .read_line(&mut got)
+                .unwrap();
+            stream.write_all(reply).unwrap();
+            if reply == b"..." {
+                let _ = done.recv();
+            }
+        });
+        let answer = request_within(&path, "stop_project 'x'", timeout);
+        drop(asked);
+        server.join().unwrap();
+        answer
+    }
+
+    #[test]
+    fn an_app_that_quits_before_answering_is_not_a_yes() {
+        let long = Duration::from_secs(5);
+        for cut_off in [&b""[..], b"OK"] {
+            let error = answer_with(cut_off, long).unwrap_err();
+            assert!(error.contains("closed the connection"), "{error}");
+        }
+        assert_eq!(answer_with(b"\n", long).as_deref(), Ok(""));
+        assert_eq!(answer_with(b"OK\n", long).as_deref(), Ok("OK"));
+    }
+
+    #[test]
+    fn an_answer_that_never_comes_says_so_in_words() {
+        let error = answer_with(b"...", Duration::from_millis(50)).unwrap_err();
+        assert!(error.contains("didn't answer within"), "{error}");
+        assert!(!error.contains("os error"), "{error}");
     }
 
     #[test]
