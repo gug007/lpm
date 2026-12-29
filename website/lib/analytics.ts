@@ -95,6 +95,8 @@ export type DownloadSource =
   | `vs-${VsSlug | "hub"}-${"hero" | "cta"}`
   | "conductor-alts-hero"
   | "conductor-alts-cta"
+  | "agent-apps-hero"
+  | "agent-apps-cta"
   | "vs-compose-hero"
   | "vs-compose-cta"
   | "procfile-hero"

@@ -19,7 +19,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Does T3 Code start my dev servers?",
     answer:
-      "You can save the command as a project action, in the app or in a t3.json file, and run it from the thread. T3 Code also notices servers that are already listening. lpm reads the repo to find them, starts them together, and lets you restart one by itself.",
+      "You can save the command as a project action, in the app or in a t3.json file, and run it from the thread. T3 Code also lists the servers its terminals and agents have started. lpm reads the repo to find them, starts them together, and lets you restart one by itself.",
   },
   {
     question: "Can I use both on the same repo?",
@@ -29,7 +29,7 @@ export const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Which one is better from a phone?",
     answer:
-      "Both have free apps that show the chat and let you reply. T3 Code also works in a mobile browser. lpm Link also shows your dev servers and any terminal you have open, and you can type in it.",
+      "Both have free apps where you can read the chat, reply and use a terminal, and T3 Code has a web app too. lpm Link also lists each project's dev servers, and you can start, stop and restart them from the phone.",
   },
   {
     question: "What other apps are like T3 Code?",

@@ -90,7 +90,7 @@ export const HUB_FAQ: FaqItem[] = [
   {
     question: "Which of these run on Linux or Windows?",
     answer:
-      "tmux, Docker Compose, Foreman and PM2 all run on Linux, and Compose and PM2 run on Windows too; Overmind covers Linux, *BSD and macOS. iTerm2, cmux and Conductor are Mac apps; Conductor keeps a waitlist for Windows and Linux. lpm's desktop app runs on macOS, and in beta on Windows 11 (with Git for Windows installed) and on 64-bit x86 Linux as a .deb, .rpm or AppImage; there is no ARM build for either. It can also drive a headless Linux server as a host.",
+      "tmux, Docker Compose, Foreman and PM2 all run on Linux, and Compose and PM2 run on Windows too; Overmind covers Linux, *BSD and macOS. iTerm2, Conductor and the cmux app need a Mac. cmux also makes cmux TUI, a separate terminal program for Linux and Windows, and Conductor keeps a waitlist for both. lpm's desktop app runs on macOS, and in beta on Windows 11 (with Git for Windows installed) and on 64-bit x86 Linux as a .deb, .rpm or AppImage; there is no ARM build for either. It can also drive a headless Linux server as a host.",
   },
   {
     question: "Which of them will launch Claude Code or Codex for me?",
@@ -110,13 +110,13 @@ export const HUB_FAQ: FaqItem[] = [
         Claude Code and Codex a click away in every project from the first
         launch, offers Gemini CLI
         and OpenCode when they are installed, opens each agent in its own tab
-        alongside the running services, marks a {STATUS_AGENT_CHOICES} tab
-        working, needs-you or done as the agent goes, and can copy the whole
+        alongside the running services, shows live status on a{" "}
+        {STATUS_AGENT_CHOICES} tab, and can copy the whole
         project so two agents never edit the same files. The rest are process
         runners with no opinion about agents.
       </>
     ),
-    answerText: `cmux, Conductor and lpm, and as of September 2026 iTerm2 has a Claude Code integration too. cmux is built around agent sessions in the terminal, and Conductor gives each agent a workspace on a branch of its own. lpm puts Claude Code and Codex a click away in every project from the first launch, offers Gemini CLI and OpenCode when they are installed, opens each agent in its own tab alongside the running services, marks a ${STATUS_AGENT_CHOICES} tab working, needs-you or done as the agent goes, and can copy the whole project so two agents never edit the same files. The rest are process runners with no opinion about agents.`,
+    answerText: `cmux, Conductor and lpm, and as of September 2026 iTerm2 has a Claude Code integration too. cmux is built around agent sessions in the terminal, and Conductor gives each agent a workspace on a branch of its own. lpm puts Claude Code and Codex a click away in every project from the first launch, offers Gemini CLI and OpenCode when they are installed, opens each agent in its own tab alongside the running services, shows live status on a ${STATUS_AGENT_CHOICES} tab, and can copy the whole project so two agents never edit the same files. The rest are process runners with no opinion about agents.`,
   },
   {
     question: "Can I run more than one of these at once?",

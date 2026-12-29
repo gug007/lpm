@@ -8,7 +8,7 @@ const CARDS: { icon: LucideIcon; title: string; body: string }[] = [
   {
     icon: BellRing,
     title: "Know the second an agent needs you",
-    body: `When ${STATUS_AGENT_CHOICES} stops to ask a question, finishes a task, or hits an error, a notification lands on your phone, even with the app closed. Automations can alert you too when they start, finish, or fail. Turn each kind on or off.`,
+    body: `When ${STATUS_AGENT_CHOICES} stops to ask a question, finishes a task, or hits an error, a notification lands on your phone, even with the app closed. Two gaps: Cursor CLI doesn't tell lpm when it's waiting, and Gemini CLI doesn't report errors. Automations can alert you too when they start, finish, or fail. Turn each kind on or off.`,
   },
   {
     icon: Lock,

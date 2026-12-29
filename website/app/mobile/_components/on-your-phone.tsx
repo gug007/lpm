@@ -104,7 +104,7 @@ export default function OnYourPhone() {
         </div>
         <p className="mx-auto mt-10 max-w-3xl text-center text-sm leading-relaxed text-gray-500 dark:text-gray-400">
           Also on the phone: every {STATUS_AGENT_NAMES} agent across your
-          projects, marked Needs you, Working, Done or Problem;{" "}
+          projects, with the status each one reports;{" "}
           <Link href={AUTOMATIONS_PATH} className={LINK}>
             automations
           </Link>{" "}

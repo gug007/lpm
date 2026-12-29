@@ -48,7 +48,7 @@ const EQUIVALENTS: Equivalent[] = [
   {
     from: "your Ghostty font, size and colors",
     to: "one click on Ghostty's row in Settings → Terminal",
-    note: "lpm reads ~/.config/ghostty/config, the file cmux reads. Colors come from that file or the theme it names, looked up in ~/.config/ghostty/themes and Ghostty.app; a theme that lives only inside cmux.app is not read, so its colors stay behind.",
+    note: "lpm reads the same Ghostty config files as cmux: ~/.config/ghostty/config and the one in Application Support. Colors come from there or from the theme it names, looked up in ~/.config/ghostty/themes and Ghostty.app; a theme that lives only inside cmux.app is not read, so its colors stay behind.",
   },
 ];
 

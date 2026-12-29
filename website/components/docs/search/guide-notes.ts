@@ -1,6 +1,7 @@
 import {
   AI_AGENTS_PATH,
   AUTOMATIONS_PATH,
+  BEST_AGENT_APPS_PATH,
   BEST_TERMINAL_MAC_PATH,
   CHAT_VIEW_PATH,
   CLAUDE_ACCOUNTS_PATH,
@@ -65,6 +66,8 @@ export const GUIDE_NOTES: Record<string, string> = {
     "Let an agent sign in to Sentry, Linear or GitHub: you allow it, and lpm types the password and 2FA code.",
   [PARALLEL_PATH]:
     "Several Claude Code and Codex sessions at once, in tabs, project copies or Git worktrees.",
+  [BEST_AGENT_APPS_PATH]:
+    "Orca, T3 Code, Conductor, cmux, Herdr, Pane, Paseo, Warp, Claude Squad and lpm compared for running several agents at once.",
   [CONDUCTOR_ALTERNATIVES_PATH]:
     "Pane, T3 Code, Paseo, Orca, Paradev, lpm and four more apps like Conductor, with the ones for Windows and Linux.",
   [AUTOMATIONS_PATH]:

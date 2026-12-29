@@ -53,6 +53,7 @@ export const FEATURES_PATH = "/features";
 export const AUTOMATIONS_PATH = "/schedule-claude-code-tasks";
 export const PARALLEL_PATH = "/run-claude-code-in-parallel";
 export const CONDUCTOR_ALTERNATIVES_PATH = "/conductor-alternatives";
+export const BEST_AGENT_APPS_PATH = "/best-apps-to-run-multiple-coding-agents";
 export const SHARE_TERMINAL_PATH = "/share-terminal";
 export const PORT_IN_USE_PATH = "/port-already-in-use";
 export const APP_STORE_URL =

@@ -45,9 +45,9 @@ rebuild it with `npm run demo-app`. `npm run build` always rebuilds it.
 - `node scripts/import-shortcuts.mjs`: copy the desktop app's shortcuts from
   `desktop/frontend/src` into `lib/shortcuts-reference.json` for
   `/docs/shortcuts`. Rerun after changing `builtinShortcuts.ts` or `hotkeys.ts`
-- `node scripts/check-rival-facts.mjs`: check that the pages `lib/rival-facts.ts`
-  quotes still say what its facts rest on. The Rival facts workflow runs it every
-  Monday and opens an issue when one doesn't
+- `node scripts/check-fact-dates.mjs`: list the facts about other tools that were
+  last read from their source more than 30 days ago. `npm run build` runs it too,
+  and it only warns
 
 ## Where things are
 

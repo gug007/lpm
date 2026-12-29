@@ -10,9 +10,12 @@ type RivalFacts = {
 // the site repeats lives here with the day it was last read from its source.
 // Re-read the sources, then move `checked` forward, in the same change.
 export const CMUX_FACTS = {
-  checked: "2026-12-16",
+  checked: "2026-12-26",
   sources: [
-    { href: "https://cmux.com/docs", label: "cmux's documentation" },
+    {
+      href: "https://cmux.com/docs/getting-started",
+      label: "cmux's documentation",
+    },
     {
       href: "https://cmux.com/docs/configuration",
       label: "its configuration reference",
@@ -26,8 +29,9 @@ export const CMUX_FACTS = {
       href: "https://apps.apple.com/us/app/cmux/id6783338052",
       label: "its App Store page",
     },
+    { href: "https://cmux.com/tui", label: "its cmux TUI page" },
   ],
-  platforms: "macOS",
+  platforms: "macOS; a separate terminal version also on Linux and Windows",
   price: "$0, paid plans from $15 a month",
   devServers: "you script it in cmux.json",
   cloud: "on paid plans, from $15 a month",
@@ -35,12 +39,12 @@ export const CMUX_FACTS = {
   cheapestPlan: "$15 a month",
   paidPlansAdd: "cloud VMs",
   phoneApp:
-    "an iPhone app in beta, on the App Store, with the $50-a-month Pro plan",
+    "an iPhone and iPad app in beta, on the App Store, with the $50-a-month Pro plan",
   phonePlan: "$50 a month",
 } satisfies RivalFacts;
 
 export const CONDUCTOR_FACTS = {
-  checked: "2026-12-16",
+  checked: "2026-12-26",
   sources: [
     {
       href: "https://www.conductor.build/docs/installation",
@@ -73,7 +77,7 @@ export const CONDUCTOR_FACTS = {
   ],
   agents: "Claude Code, Codex, Cursor, OpenCode, Muse Code and Antigravity",
   cloudPlans: "Pro, Teams and Enterprise",
-  latestRelease: "0.106.0 on December 17, 2026",
+  latestRelease: "0.107.1 on December 21, 2026",
   platforms: "macOS",
   price: "$0 for the app; its site lists no prices for paid plans",
   devServers: "Run actions you write",
@@ -81,7 +85,7 @@ export const CONDUCTOR_FACTS = {
 } satisfies RivalFacts;
 
 export const ORCA_FACTS = {
-  checked: "2026-12-16",
+  checked: "2026-12-26",
   sources: [
     { href: "https://orca.dev/download", label: "Orca's download page" },
     {
@@ -96,7 +100,7 @@ export const ORCA_FACTS = {
   ],
   platforms: "macOS, Windows, Linux",
   price: "$0",
-  phoneApp: "free, iPhone, iPad and Android",
+  phoneApp: "free, in beta, iPhone, iPad and Android",
   devServers: "commands you list in orca.yaml",
   license: "MIT",
 } satisfies RivalFacts;
@@ -169,7 +173,7 @@ export const EMDASH_CLASSIC_FACTS = {
 } satisfies RivalFacts;
 
 export const PANE_FACTS = {
-  checked: "2026-12-18",
+  checked: "2026-12-26",
   sources: [
     { href: "https://runpane.com/", label: "Pane's homepage" },
     { href: "https://runpane.com/pricing", label: "its pricing page" },
@@ -190,7 +194,7 @@ export const PANE_FACTS = {
 } satisfies RivalFacts;
 
 export const T3_CODE_FACTS = {
-  checked: "2026-12-23",
+  checked: "2026-12-26",
   sources: [
     { href: "https://t3.codes/", label: "T3 Code's homepage" },
     {
@@ -214,10 +218,10 @@ export const T3_CODE_FACTS = {
       label: "its mobile notifications page",
     },
   ],
-  latestRelease: "0.1.17 on December 19, 2026",
+  latestRelease: "0.1.18 on December 26, 2026",
   platforms: "macOS, Windows, Linux",
   price: "$0",
-  phoneApp: "iPhone and Android",
+  phoneApp: "free, iPhone, iPad and Android",
   devServers: "actions you list in t3.json",
   license: "MIT",
 } satisfies RivalFacts;
@@ -251,6 +255,8 @@ export const WARP_FACTS = {
       label: "the Warp repository",
     },
   ],
+  platforms: "macOS, Windows, Linux",
+  price: "$0, plans with AI usage from $20 a month",
   cheapestPlan: "$20 a month",
   license: "AGPL-3.0, with its interface crates under MIT",
 } satisfies RivalFacts;
@@ -284,7 +290,7 @@ export const GHOSTTY_FACTS = {
 } satisfies RivalFacts;
 
 export const PASEO_FACTS = {
-  checked: "2026-12-18",
+  checked: "2026-12-26",
   sources: [
     { href: "https://paseo.sh/", label: "Paseo's homepage and FAQ" },
     { href: "https://paseo.sh/docs/worktrees", label: "its worktree docs" },
@@ -295,13 +301,30 @@ export const PASEO_FACTS = {
   ],
   platforms: "macOS, Windows, Linux",
   price: "$0",
-  phoneApp: "iPhone and Android",
+  phoneApp: "free, iPhone, iPad and Android",
   devServers: "services you list in paseo.json",
   license: "Apache-2.0",
 } satisfies RivalFacts;
 
+// The desktop app. Herdr TUI, the original terminal program, is separate.
+export const HERDR_FACTS = {
+  checked: "2026-12-26",
+  sources: [
+    { href: "https://herdr.dev/", label: "Herdr's homepage and FAQ" },
+    { href: "https://herdr.dev/mobile/", label: "its phone app page" },
+    {
+      href: "https://github.com/herdrdev/herdr-app",
+      label: "the Herdr repository",
+    },
+  ],
+  platforms: "macOS (Apple silicon), Windows, Linux",
+  price: "$0",
+  phoneApp: "free, iPhone, iPad and Android",
+  license: "Apache-2.0",
+} satisfies RivalFacts;
+
 export const CLAUDE_SQUAD_FACTS = {
-  checked: "2026-12-18",
+  checked: "2026-12-26",
   sources: [
     {
       href: "https://github.com/smtg-ai/claude-squad",

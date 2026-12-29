@@ -6,6 +6,7 @@ import {
   CHAT_VIEW_PATH,
   CONDUCTOR_ALTERNATIVES_PATH,
   COPY_TEXT_PATH,
+  BEST_AGENT_APPS_PATH,
   BEST_TERMINAL_MAC_PATH,
   CHANGELOG_PATH,
   CLAUDE_ACCOUNTS_PATH,
@@ -143,6 +144,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     guides: true,
     withComparisons: true,
     links: [
+      { href: BEST_AGENT_APPS_PATH, label: "Best apps to run agents" },
       { href: CONDUCTOR_ALTERNATIVES_PATH, label: "Conductor alternatives" },
       { href: WORKTREE_ALTERNATIVE_PATH, label: "Git worktree alternative" },
       { href: WORKTREE_AGENTS_PATH, label: "Worktrees for AI agents" },

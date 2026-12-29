@@ -3,10 +3,10 @@ import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
   AUTOMATIONS_PATH,
+  BEST_AGENT_APPS_PATH,
   CONDUCTOR_ALTERNATIVES_PATH,
   MOBILE_PATH,
   PARALLEL_PATH,
-  REVIEW_CHANGES_PATH,
   WORKTREE_AGENTS_PATH,
 } from "@/lib/links";
 import {
@@ -127,10 +127,10 @@ export default function RunClaudeCodeInParallelPage() {
               "What a terminal needs when agents run all day, and how lpm compares with the usual picks.",
           },
           {
-            href: REVIEW_CHANGES_PATH,
-            title: "Review agent changes before you commit",
+            href: BEST_AGENT_APPS_PATH,
+            title: "Best apps to run multiple agents",
             description:
-              "Everything an agent touched as one diff stack, with fixes and AI commits in place.",
+              "Ten apps compared on how they keep agents apart and show which one needs you.",
           },
           {
             href: AUTOMATIONS_PATH,

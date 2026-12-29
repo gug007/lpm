@@ -46,12 +46,12 @@ const ROWS: MatrixRow[] = [
   {
     label: "Fan one prompt out to N agents",
     lpm: "1–50 copies, the prompt queued on each",
-    competitor: "no fan-out documented — one prompt per workspace",
+    competitor: "no fan-out documented; a workspace command can start several agents side by side",
   },
   {
     label: "Reports agent status back to the app",
     lpm: `${STATUS_AGENT_NAMES}, via hooks lpm installs`,
-    competitor: "agent hooks, cmux notify, notification panel",
+    competitor: "agent hooks, cmux notify, a notification panel, and working, blocked or done in the sidebar for programs that report it",
   },
   {
     label: "Agent CLIs it launches for you",
@@ -66,7 +66,7 @@ const ROWS: MatrixRow[] = [
   },
   {
     label: "From changed files to an open pull request",
-    lpm: "branch, commit, push and PR in one flow through the GitHub CLI, text drafted by your agent CLI; the PR link sits in the terminal footer",
+    lpm: "branch, commit, push and PR in one flow through the GitHub or GitLab CLI, text drafted by your agent CLI; the PR link sits in the terminal footer",
     competitor: "branch and linked PR status in the sidebar; opening a PR is not documented",
   },
   {

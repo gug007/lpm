@@ -3,8 +3,8 @@ import { DemoSection } from "@/components/home/demo";
 import { RelatedPages } from "@/components/related-pages";
 import {
   AI_AGENTS_PATH,
+  BEST_AGENT_APPS_PATH,
   CLAUDE_ACCOUNTS_PATH,
-  CONNECT_AGENTS_PATH,
   COPY_TEXT_PATH,
   PARALLEL_PATH,
   SKILLS_PATH,
@@ -114,10 +114,10 @@ export default function BestTerminalForClaudeCodeAndCodexPage() {
               "Send one prompt to several copies of your project and keep the best answer.",
           },
           {
-            href: CONNECT_AGENTS_PATH,
-            title: "Let agents drive lpm",
+            href: BEST_AGENT_APPS_PATH,
+            title: "Best apps to run multiple agents",
             description:
-              "Give Claude Code and Codex a CLI to start services, read logs, and wait for a server before running tests.",
+              "Not only terminals: ten apps for keeping several Claude Code and Codex sessions in view.",
           },
           {
             href: COPY_TEXT_PATH,

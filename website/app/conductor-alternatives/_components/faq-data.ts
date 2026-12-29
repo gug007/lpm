@@ -16,7 +16,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     question: "Is there a Conductor alternative for Windows or Linux?",
-    answer: `Yes, several. Pane runs on ${PANE_FACTS.platforms}. T3 Code, Paseo, Orca, Emdash Classic and Nimbalyst run on macOS, Windows and Linux, and so does lpm, with Windows 11 and x64 Linux in beta. Paradev runs on ${PARADEV_FACTS.platforms}, and Claude Squad on macOS and Linux with tmux. Conductor and cmux are Mac only.`,
+    answer: `Yes, several. Pane runs on ${PANE_FACTS.platforms}. T3 Code, Paseo, Orca, Emdash Classic and Nimbalyst run on macOS, Windows and Linux, and so does lpm, with Windows 11 and x64 Linux in beta. Paradev runs on ${PARADEV_FACTS.platforms}, and Claude Squad on macOS and Linux with tmux. Conductor is Mac only, and so is the cmux app, though cmux also makes a terminal version for Linux and Windows.`,
   },
   {
     question: "Is Conductor shutting down?",
@@ -32,7 +32,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     question: "Which alternatives have a phone app?",
-    answer: `lpm (free, iPhone, iPad and Android), Pane (${PANE_FACTS.phoneApp}), Orca (${ORCA_FACTS.phoneApp}), T3 Code and Paseo (iPhone and Android), Nimbalyst (${NIMBALYST_FACTS.phoneApp}), Paradev (${PARADEV_FACTS.phoneApp}) and cmux (iPhone, in beta, with the ${CMUX_FACTS.phonePlan} plan). Emdash Classic and Claude Squad list none.`,
+    answer: `lpm (free, iPhone, iPad and Android), Pane (${PANE_FACTS.phoneApp}), Orca (${ORCA_FACTS.phoneApp}), T3 Code and Paseo (both free, iPhone, iPad and Android), Nimbalyst (${NIMBALYST_FACTS.phoneApp}), Paradev (${PARADEV_FACTS.phoneApp}) and cmux (iPhone, in beta, with the ${CMUX_FACTS.phonePlan} plan). Emdash Classic and Claude Squad list none.`,
   },
   {
     question: "Can I keep my Conductor setup script and ports?",

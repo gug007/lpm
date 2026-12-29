@@ -62,12 +62,12 @@ const ROWS: MatrixRow[] = [
   {
     label: "Work that starts by itself",
     lpm: "automations: a time, failed CI, a crashed server, an issue assigned to you",
-    competitor: "scheduled tasks, and workflows you write in TypeScript",
+    competitor: "scheduled tasks, and workflows you write in TypeScript, once you turn them on in Labs",
   },
   {
     label: "Away from the desk",
     lpm: "a free app for iPhone, iPad and Android, with alerts",
-    competitor: "free iPhone and Android apps; alerts need a T3 Connect sign-in",
+    competitor: "a free app for iPhone, iPad and Android; alerts need a T3 Connect sign-in",
   },
   {
     label: "Terms",

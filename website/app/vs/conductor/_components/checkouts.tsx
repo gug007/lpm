@@ -14,7 +14,7 @@ const CHECKOUTS: Checkout[] = [
   },
   {
     name: "Full copy",
-    body: "The folder exactly as it is on disk, edits you haven't committed included unless you strip them, with a Git repository of its own. Two full copies can sit on the same branch name, which two worktrees of one repo never can.",
+    body: "The folder with the edits you haven't committed, unless you strip them, and a Git repository of its own. Build output and caches stay behind, and by default lpm then pulls the newest commits. Two full copies can sit on the same branch name, which two worktrees of one repo never can.",
   },
 ];
 
@@ -58,7 +58,8 @@ export default function Checkouts() {
           Ports are where Conductor does more by default. It sets aside ten
           for every workspace and gives your scripts the first as{" "}
           <code className="font-mono text-xs">CONDUCTOR_PORT</code>, so three
-          copies of one app can listen at once untouched. lpm reads the port
+          copies of one app can listen at once if your Run action uses it. lpm
+          reads the port
           each service declares and, as a copy starts, asks, frees it or stops
           with an error, your pick per service. To run copies side by side,
           turn on Give each copy its own ports: copy 1 runs a service on 3100
