@@ -50,6 +50,7 @@ const QUIET: Duration = Duration::from_millis(150);
 const QUIET_CEILING: Duration = Duration::from_millis(1500);
 const ENTER_VERIFY: Duration = Duration::from_millis(500);
 
+#[derive(Default)]
 pub(super) struct Request {
     project: String,
     terminal: String,
@@ -197,18 +198,53 @@ pub(super) fn pick(
         text: text.unwrap_or_default().to_string(),
         option: option.to_string(),
         dialog: dialog.to_string(),
-        form: None,
-        mcp_form: None,
-        approve: false,
-        start: false,
+        ..Default::default()
     };
-    let entries = app.state::<Arc<StatusStore>>().list(project);
-    let press = |keys: &str| type_for_agent(app, terminal, keys);
-    let answered = make_way(hub, &entries, &request, press).and_then(|()| match text {
+    if_still_asked(hub, app, &request, || match text {
         Some(_) => type_answer(hub, app, &request),
         None => pick_listed(hub, app, &request),
-    });
-    match answered {
+    })
+}
+
+/// Goes to question `to` of the form `dialog`, the way a phone's `form` does,
+/// under the same terms as `pick`.
+pub(super) fn go_to_tab(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    project: &str,
+    terminal: &str,
+    (key, ts): (&str, i64),
+    dialog: &str,
+    to: usize,
+) -> Result<Option<String>, String> {
+    let action = crate::agent_dialog::FormAction::Tab { to };
+    let request = Request {
+        project: project.to_string(),
+        terminal: terminal.to_string(),
+        key: key.to_string(),
+        ts,
+        action: FORM.to_string(),
+        dialog: dialog.to_string(),
+        ..Default::default()
+    };
+    if_still_asked(hub, app, &request, || {
+        let writes = super::dialog::form_still_shown(hub, terminal, dialog, &action)?;
+        let press = |keys: &str| type_for_agent(app, terminal, keys);
+        write_apart(press, &writes, WRITE_GAP)
+    })
+}
+
+/// Runs `act` while the question `r` answers still waits, or says in words what
+/// moved on.
+fn if_still_asked(
+    hub: &RemoteHub,
+    app: &AppHandle,
+    r: &Request,
+    act: impl FnOnce() -> Result<(), String>,
+) -> Result<Option<String>, String> {
+    let entries = app.state::<Arc<StatusStore>>().list(&r.project);
+    let press = |keys: &str| type_for_agent(app, &r.terminal, keys);
+    match make_way(hub, &entries, r, press).and_then(|()| act()) {
         Err(e) if e == gone() => Err(e),
         answered => Ok(answered.err()),
     }

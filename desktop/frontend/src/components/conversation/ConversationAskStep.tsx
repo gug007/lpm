@@ -1,8 +1,16 @@
+import { useMemo, type ReactNode } from "react";
 import type { AgentDialog } from "../../agentDialog";
-import { askPurpose, askTitle, diffCounts } from "../../conversation/ask";
-import type { ToolItem } from "../../conversation/types";
+import { dialogCodeText, fileAsked } from "../../agentDialogCode";
+import { askTitle, diffCounts } from "../../conversation/ask";
+import { partText } from "../../conversation/cutPart";
+import type { ConversationPart as Part, ToolItem } from "../../conversation/types";
+import { useAskSummary } from "../../hooks/useAskSummary";
+import { diffOffersWrap, hasLongLine } from "../codeWrap";
+import { LineCounts } from "../LineCounts";
 import { ConversationAskCode } from "./ConversationAskCode";
+import { ConversationAskFile } from "./ConversationAskFile";
 import { ConversationAskScroll } from "./ConversationAskScroll";
+import { ConversationAskTitle } from "./ConversationAskTitle";
 import { ConversationPart } from "./ConversationPart";
 import { useStepParts } from "./useStepParts";
 
@@ -10,53 +18,75 @@ import { useStepParts } from "./useStepParts";
 // line by line folds.
 const FOLD_LINES = 400;
 
-// What the agent asks to be allowed, whole: the step it waits on, its command
-// or the diff of its edit in its file's colours, and without a step to read,
-// what the dialog shows. What Claude says about it under its last rule (a
-// warning, an MCP tool's description) shows under the step.
-export function ConversationAskStep({ agent, step, dialog }: { agent: string; step?: ToolItem; dialog: AgentDialog }) {
+const offersWrap = (part: Part) => (part.style === "diff" ? diffOffersWrap : hasLongLine)(partText(part));
+
+// What the agent asks to be allowed, whole: what it wants, what for or in which
+// folder, and the step it waits on, its command or the diff of its edit in its
+// file's colours, or without a step to read, what the dialog shows. What Claude
+// says about it under its last rule (a warning, an MCP tool's description) shows
+// under the step. `end` closes its first line.
+export function ConversationAskStep({
+  agent,
+  step,
+  dialog,
+  end,
+}: {
+  agent: string;
+  step?: ToolItem;
+  dialog: AgentDialog;
+  end?: ReactNode;
+}) {
   const { parts, rest } = useStepParts(step);
-  const title = askTitle(agent, step);
-  const shown = (parts ?? []).map((part, i) => ({ part, i })).filter(({ part }) => !(title && part.label === "File"));
-  const counts = parts ? diffCounts(parts) : null;
-  const purpose = askPurpose(step, dialog);
+  const read = useAskSummary(agent, dialog);
+  const wants = askTitle(agent, step);
+  const path = (wants ? step?.path : undefined) ?? read.path;
+  const shown = (parts ?? []).map((part, i) => ({ part, i })).filter(({ part }) => !(path && part.label === "File"));
+  // What the step says wins over the screen, which cuts a long one off.
+  const said = shown.length > 0 ? parts : null;
+  const counts = said ? diffCounts(said) : read.counts;
+  const wraps = useMemo(
+    () => (said ? said.some(offersWrap) : !!read.code && hasLongLine(dialogCodeText(read.code))),
+    [said, read],
+  );
+  const remarks = said ? dialog.remarks : read.remarks;
   return (
     <>
-      {(title || dialog.question) && (
-        <p className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold leading-snug text-[var(--text-primary)]">
-          <span className="min-w-0 whitespace-pre-wrap break-words" title={step?.path}>{title ?? dialog.question}</span>
-          {counts && (
-            <span className="text-xs font-medium tabular-nums leading-none">
-              <span className="text-[var(--accent-green-text)]">+{counts.added}</span>{" "}
-              <span className="text-[var(--accent-red-text)]">−{counts.removed}</span>
-            </span>
-          )}
+      <ConversationAskTitle end={end}>
+        <span className="min-w-0 whitespace-pre-wrap break-words" title={path}>
+          {(wants ?? read.title) || `${agent} is asking`}
+        </span>
+        {counts && <LineCounts {...counts} className="text-xs font-medium leading-none" />}
+      </ConversationAskTitle>
+      {read.purpose && (
+        <p className="-mt-2 select-text whitespace-pre-wrap break-words text-[13px] leading-snug text-[var(--text-secondary)]">
+          {read.purpose}
         </p>
       )}
-      {purpose && (
-        <p className="-mt-1.5 select-text break-words text-[13px] leading-snug text-[var(--text-secondary)]">{purpose}</p>
-      )}
-      {shown.length > 0 ? (
-        <>
-          <ConversationAskScroll text={shown.map(({ part }) => part.text).join("\n")}>
-            {shown.map(({ part, i }) => (
-              <ConversationPart key={i} part={part} path={step?.path} foldLines={FOLD_LINES} rest={rest(i)} />
-            ))}
-          </ConversationAskScroll>
-          {dialog.remarks && (
-            <div className="flex flex-col gap-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
-              {dialog.remarks.map((remark, i) => (
-                <p key={i} className="break-words">
-                  {remark}
-                </p>
-              ))}
-            </div>
-          )}
-        </>
+      {path && <ConversationAskFile path={path} opens={fileAsked(dialog.question) !== "create"} wraps={wraps} />}
+      {said ? (
+        <ConversationAskScroll text={shown.map(({ part }) => part.text).join("\n")}>
+          {shown.map(({ part, i }) => (
+            <ConversationPart
+              key={i}
+              part={part}
+              path={step?.path}
+              foldLines={FOLD_LINES}
+              rest={rest(i)}
+              titled={!!wants && shown.length === 1}
+            />
+          ))}
+        </ConversationAskScroll>
       ) : (
-        dialog.details.length > 0 && (
-          <ConversationAskCode lines={[...dialog.details, ...(dialog.more ?? [])]} question={dialog.question} />
-        )
+        <ConversationAskCode command={read.command} code={read.code} words={read.words} />
+      )}
+      {!!remarks?.length && (
+        <div className="flex flex-col gap-0.5 text-[13px] leading-snug text-[var(--text-secondary)]">
+          {remarks.map((remark, i) => (
+            <p key={i} className="break-words">
+              {remark}
+            </p>
+          ))}
+        </div>
       )}
     </>
   );

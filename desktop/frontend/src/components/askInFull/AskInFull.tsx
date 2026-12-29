@@ -28,6 +28,7 @@ export interface AskInFullProps {
   /** Answers on the paired computer the agent runs on; one here is answered on its screen. */
   onPick: (option: AgentDialogOption) => void;
   onWrite?: (option: AgentDialogOption, text: string) => void;
+  onTab?: (to: number) => void;
   onOpen: () => void;
   onClose: () => void;
 }
@@ -44,6 +45,7 @@ export function AskInFull({
   stuck,
   onPick,
   onWrite,
+  onTab,
   onOpen,
   onClose,
 }: AskInFullProps) {
@@ -104,6 +106,7 @@ export function AskInFull({
                 actions={actions}
                 onPick={onPick}
                 onWrite={onWrite}
+                onTab={onTab}
                 onClose={onClose}
               />
             ) : (

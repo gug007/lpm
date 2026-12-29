@@ -61,7 +61,7 @@ class AgentAskMcpFormTest {
                         ask = ask,
                         form = form,
                         onAct = { action, first -> acts += action to first },
-                        header = {}
+                        end = {}
                     )
                 }
             }

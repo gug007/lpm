@@ -46,7 +46,7 @@ enum ConversationAsk {
     /// asks about none, nor a helper's, which asks about its own calls.
     static func stepAsked(_ steps: [ConversationItem], _ dialog: AgentDialog) -> ConversationItem? {
         guard !dialog.notice, !dialog.details.contains(where: isFromHelper) else { return nil }
-        let aboutFile = dialog.question.range(of: aboutFilePattern, options: [.regularExpression, .caseInsensitive]) != nil
+        let aboutFile = AgentDialogCode.fileAsked(dialog.question) != nil
         let said = AskWords.packed(aboutFile ? dialog.question : ([dialog.question] + dialog.details + dialog.more).joined())
         let asking = steps.filter { $0.tool?.verb != questionVerb }
         var named: ConversationItem?
@@ -66,8 +66,6 @@ enum ConversationAsk {
     private static func isFromHelper(_ line: String) -> Bool {
         line.range(of: #" · from the .+ agent\b"#, options: .regularExpression) != nil
     }
-
-    private static let aboutFilePattern = "^Do you want to (make this edit to|create|overwrite) "
 
     /// How much of `name` is in `said`: 0 when it isn't there.
     private static func namedIn(_ said: String, _ name: String) -> Int {

@@ -164,7 +164,7 @@ final class ConversationAskTests: XCTestCase {
     func testVoiceOverReadsWhatAnAnswerMeans() {
         let red = AgentDialogOption(key: "1", label: "Red (Recommended)", description: "Bold and loud", typed: false,
                                     selected: true)
-        let row = AgentAskOption(option: red, meaning: "Bold and loud", hint: "") {}
+        let row = AgentAskOption(option: red, writesHere: true, hint: "") {}
         XCTAssertEqual(row.spoken(recommended: true), "Bold and loud, Recommended, Highlighted")
     }
 }

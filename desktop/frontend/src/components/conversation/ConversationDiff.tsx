@@ -14,19 +14,22 @@ import { useDiffComments } from "./useDiffComments";
 // `rows` instead of `text` when they're read already; with `path`, the code is
 // coloured as that file's language; `whole` folds nothing, for a file's lines.
 // With `edit`, the agent's edit it shows, the gutter of a numbered line starts a
-// comment for the agent.
+// comment for the agent. `compact`, for the sidebar, it's smaller and its long
+// lines always wrap.
 export function ConversationDiff({
   text = "",
   rows: read,
   path,
   whole = false,
   edit,
+  compact = false,
 }: {
   text?: string;
   rows?: DiffRow[];
   path?: string;
   whole?: boolean;
   edit?: string;
+  compact?: boolean;
 }) {
   const rows = useMemo(() => read ?? parseDiffRows(text), [read, text]);
   const entries = useMemo(
@@ -36,7 +39,7 @@ export function ConversationDiff({
   const words = useMemo(() => wordChanges(rows), [rows]);
   const tokens = useRowTokens(rows, path);
   const [opened, setOpened] = useState<ReadonlySet<number>>(() => new Set());
-  const wrap = useCodeWrap();
+  const wrap = useCodeWrap() || compact;
   const notes = useDiffComments(path, edit);
 
   const onClick = notes
@@ -55,6 +58,7 @@ export function ConversationDiff({
           tokens={tokens.get(index)}
           comment={ids && index}
           wrap={wrap}
+          compact={compact}
         />
         {ids && ids.length > 0 && notes && (
           <div className="sticky left-0 flex flex-col gap-1.5 whitespace-normal px-2.5 py-1.5">
@@ -68,7 +72,7 @@ export function ConversationDiff({
   };
 
   return (
-    <div data-code-rows="" onClick={onClick} className={`select-text py-1 font-mono text-[12px] leading-[1.6] ${wrap ? "" : "overflow-x-auto"}`}>
+    <div data-code-rows="" onClick={onClick} className={`select-text py-1 font-mono ${compact ? "text-[10.5px] leading-[17px]" : "text-[12px] leading-[1.6]"} ${wrap ? "" : "overflow-x-auto"}`}>
       {entries.map((entry) =>
         entry.kind === "row" ? (
           line(entry.row, entry.index, words.get(entry.index))

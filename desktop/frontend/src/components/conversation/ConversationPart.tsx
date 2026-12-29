@@ -27,7 +27,8 @@ function foldWords(hidden: number, all: number, tail: boolean, cut: boolean): st
 // `tail`, a command's output, to its last, where it says how it went. With
 // `path`, the file a diff or a file's contents are of, their code is coloured.
 // `edit`, the one already made that it shows, lets its lines take comments. A part
-// that's cut says how much is missing, and `rest` reads it.
+// that's cut says how much is missing, and `rest` reads it. `titled`, what it's
+// under already says what it is, so its label goes and Copy sits in its box.
 export function ConversationPart({
   id,
   part,
@@ -37,6 +38,7 @@ export function ConversationPart({
   tail = false,
   foldLines = FOLD_LINES,
   rest,
+  titled = false,
 }: {
   id?: string;
   part: Part;
@@ -47,6 +49,7 @@ export function ConversationPart({
   /** How many lines show before it folds. */
   foldLines?: number;
   rest?: PartRest;
+  titled?: boolean;
 }) {
   const [whole, setWhole] = useKept(id && `part:${id}`);
   const held = partText(part);
@@ -65,15 +68,19 @@ export function ConversationPart({
   const cut = (part.earlier || part.later) && (
     <ConversationPartCut part={part} boxed={boxed} load={rest && (() => rest.show().then(() => setWhole(true)))} />
   );
+  const bare = titled && boxed;
+  const copy = part.label && (
+    <ConversationPartCopy text={held} label={part.label} read={cut ? rest?.read : undefined} />
+  );
   return (
     <div className="flex min-w-0 flex-col gap-1">
-      {part.label && (
+      {part.label && !bare && (
         <div className="flex min-w-0 items-center justify-between gap-2">
           <span className="text-[11px] font-semibold text-[var(--text-muted)]">{part.label}</span>
           {boxed && (
             <span className="flex shrink-0 items-center gap-0.5">
               {wraps && !file && <CodeWrapButton />}
-              <ConversationPartCopy text={held} label={part.label} read={cut ? rest?.read : undefined} />
+              {copy}
             </span>
           )}
         </div>
@@ -88,7 +95,8 @@ export function ConversationPart({
         <div className={`overflow-hidden rounded-md ${CODE_FILL}`}>
           {file && <ConversationDiffHeader file={file} wraps={wraps} />}
           {part.earlier && cut}
-          <div className="relative">
+          <div className={bare && copy ? "relative pr-8" : "relative"}>
+            {bare && copy && <span className="absolute right-1 top-[9px] z-10">{copy}</span>}
             {part.style === "diff" ? (
               <ConversationDiff text={text} path={path} edit={edit} />
             ) : rows ? (

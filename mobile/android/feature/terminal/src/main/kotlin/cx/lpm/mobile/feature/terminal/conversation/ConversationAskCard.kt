@@ -11,11 +11,13 @@ import cx.lpm.mobile.core.data.conversation.ConversationDetail
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.ConversationAsk
 import cx.lpm.mobile.core.model.ConversationItem
+import cx.lpm.mobile.core.model.ConversationPart
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.refuses
 import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.AgentAskMcpForm
+import cx.lpm.mobile.core.ui.AskCardStep
 import cx.lpm.mobile.core.ui.diff.extension
 import cx.lpm.mobile.core.ui.providerMeta
 
@@ -36,19 +38,15 @@ internal fun ConversationAskCard(
 ) {
     val name = providerMeta(agent.provider).short
     val form = ask.read.dialog?.mcpForm
+    val end = @Composable {
+        ConversationAskEnd(ask.read.dialog?.place, agent.since, actions.onShowTerminal)
+    }
     if (form != null) {
         AgentAskMcpForm(
             ask = ask,
             form = form,
             onAct = actions.onMcpForm,
-            header = {
-                ConversationAskHeader(
-                    agent = name,
-                    asking = true,
-                    since = agent.since,
-                    onShowTerminal = actions.onShowTerminal
-                )
-            },
+            end = end,
             modifier = modifier
         )
         return
@@ -82,37 +80,34 @@ internal fun ConversationAskCard(
         onAnswerInComposer = actions.onAnswerInComposer?.let { inComposer ->
             { option -> inComposer(option).also { if (it) actions.onFocusComposer() } }
         },
-        onForm = if (ask.form) {
-            { action ->
-                actions.onForm(action)
-                if (action == AgentFormAction.Cancel) actions.onFocusComposer()
-            }
-        } else {
-            null
+        onForm = { action ->
+            actions.onForm(action)
+            if (action == AgentFormAction.Cancel) actions.onFocusComposer()
         },
-        header = {
-            ConversationAskHeader(
-                agent = name,
-                asking = true,
-                since = agent.since,
-                onShowTerminal = actions.onShowTerminal,
-                place = ask.read.dialog?.place
-            )
-        },
-        title = title,
-        purpose = ask.read.dialog?.let { ConversationAsk.purpose(tool, it) },
-        counts = ConversationAsk.counts(loaded),
-        step = if (asked == null || parts.isEmpty()) {
-            null
-        } else {
-            {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    parts.forEach { (index, part) ->
-                        ConversationPartView(part, ext, rest = actions.rest(asked, index))
+        end = end,
+        step = AskCardStep(
+            title = title,
+            path = tool?.path?.takeIf { title != null && it.isNotEmpty() },
+            content = if (asked == null || parts.isEmpty()) {
+                null
+            } else {
+                {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        parts.forEach { (index, part) ->
+                            ConversationPartView(
+                                part,
+                                ext,
+                                rest = actions.rest(asked, index),
+                                titled = title != null && parts.size == 1
+                            )
+                        }
                     }
                 }
-            }
-        },
-        stepFolded = parts.sumOf { foldedAway(it.value) }
+            },
+            counts = ConversationAsk.counts(loaded),
+            folded = parts.sumOf { foldedAway(it.value) },
+            wraps = remember(loaded) { loaded.any(ConversationPart::offersWrap) }
+        ),
+        file = { path, opens, wraps -> ConversationAskFile(path, opens, wraps, actions) }
     )
 }

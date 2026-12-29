@@ -24,6 +24,7 @@
   --accent-cyan: #06b6d4;
   --accent-blue: #3b82f6;
   --accent-amber: #f59e0b;
+  --accent-amber-fill: #f5b32e;
   --accent-orange: #f97316;
   --accent-teal: #14b8a6;
   --accent-purple: #a855f7;
@@ -102,6 +103,7 @@
   --accent-cyan: #22d3ee;
   --accent-blue: #60a5fa;
   --accent-amber: #fbbf24;
+  --accent-amber-fill: #edb92e;
   --accent-orange: #fb923c;
   --accent-teal: #2dd4bf;
   --accent-purple: #c084fc;

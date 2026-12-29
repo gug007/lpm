@@ -19,7 +19,7 @@ tags: [demo, terminal, conversation, files]
     timeout: 90000
 # The run ends in a question, which moves the picture up as it arrives.
 - extendedWaitUntil:
-    visible: "Claude is asking.*"
+    visible: "Update the cart badge to match.*"
     timeout: 90000
 - waitForAnimationToEnd:
     timeout: 3000

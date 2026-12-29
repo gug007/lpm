@@ -78,7 +78,6 @@ internal fun ConversationAskDock(
                 ) {
                     ConversationAskHeader(
                         agent = name,
-                        asking = false,
                         since = waiting.since,
                         onShowTerminal = actions.onShowTerminal
                     )

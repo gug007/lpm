@@ -1,47 +1,45 @@
 import SwiftUI
 
-/// Under an agent waiting on a choice: what it asks, read off its terminal, with
-/// the agent's own options to answer from the list — the desktop sidebar's card
-/// (SidebarAgentAsk.tsx), in its amber.
+/// Under an agent waiting on a choice: what it asks, read off its terminal, with the
+/// agent's own options to answer from there. One card in the conversation and, a little
+/// smaller, under the agent in the project list, as the desktop's ConversationAsk and
+/// SidebarAgentAskCard.
 ///
-/// In a conversation the card shows the step the agent waits on whole, as the
-/// desktop's ConversationAsk does: `title` says what it wants, `counts` what its
-/// edit adds and removes, and `step` draws its command or diff in place of the
-/// dialog's details, with what Claude says about it under the step (`remarks`). Its
-/// `header` says who asks and for how long, over a plain card whose answers read as
-/// the conversation words them (ConversationAsk.optionText). In a pick-many
-/// question each answer shows its box, and `submit` moves on. A form of several
-/// questions has a tab for each, the preview of the highlighted answer, a note,
-/// and buttons for the terminal's keys; the answer a question already has is ticked,
-/// and the one Enter would pick is ringed. From a Mac that writes answers
-/// (`agentDialogInput`), a text box is written in a field here rather than in the
-/// tab, or in a conversation in the message box below (`answerInComposer`), and
-/// "Chat about this" moves on to the reply. A permission prompt's yes and no can
-/// also be answered there with words for the agent (`agentDialogAmend`).
+/// Its first line says what the agent wants, and in a conversation ends with how long it
+/// has waited and the way to the terminal (`end`), after a form's tabs when it has them.
+/// Under it, what a command is for or the folder a file is in, then the command or the
+/// change itself, read off the screen (AskSummary), or in a conversation the step the
+/// agent waits on whole (`step`), with what Claude says about it under it (`remarks`).
+///
+/// In a pick-many question each answer shows its box, and `submit` moves on. A form of
+/// several questions has a tab for each and, in a conversation, the preview of the
+/// highlighted answer, a note, and buttons for the terminal's keys; the answer a question
+/// already has is ticked. From a Mac that writes answers (`agentDialogInput`), a text box
+/// is written in a field here rather than in the tab, or in a conversation in the message
+/// box below (`answerInComposer`), and "Chat about this" moves on to the reply. A
+/// permission prompt's yes and no can also be answered there with words for the agent, by
+/// the pen joined to them (`agentDialogAmend`).
 struct AgentAskCard: View {
     @Environment(AppModel.self) private var model
     @Environment(\.askRoom) private var room
     let read: AgentDialogRead
     let dialog: AgentDialog
-    /// The agent's short name, for what a plan's box asks.
+    /// The agent's short name, for what the card says it wants.
     let agent: String
     /// Opens the agent's tab: a typed option is answered there.
     let open: () -> Void
-    var header: AnyView? = nil
-    var title: String? = nil
-    /// What the agent says the command it wants to run is for, under the title.
-    var purpose: String? = nil
-    var counts: (added: Int, removed: Int)? = nil
-    var step: AnyView? = nil
-    /// Lines of the step its parts fold away.
-    var stepFolded = 0
+    /// Closes the first line, in a conversation.
+    var end: ConversationAskEnd?
+    var step: AskCardStep?
+    var onOpenPath: ((String) -> Void)?
     /// After an option is sent on its way.
-    var onPicked: ((AgentDialogOption) -> Void)? = nil
+    var onPicked: ((AgentDialogOption) -> Void)?
     /// After a form's Cancel is sent on its way.
-    var onCancel: (() -> Void)? = nil
+    var onCancel: (() -> Void)?
     /// Moves the writing of a text box's answer to the message box; false when no
     /// box is there to take it, and the card's own field opens instead.
-    var answerInComposer: ((AgentDialogOption) -> Bool)? = nil
+    var answerInComposer: ((AgentDialogOption) -> Bool)?
+    @State private var summaries = AskSummaryKept()
     @State private var noting = false
     @State private var saysCutOff = false
     /// The text box whose field was opened, and its question.
@@ -55,9 +53,10 @@ struct AgentAskCard: View {
     private var acting: Bool { store.acting.contains(read.terminalId) }
     /// The boxes on their way to the Mac: the rest of the question stays live meanwhile.
     private var ticks: AgentAskTicks? { store.ticks[read.terminalId] }
-    private var inConversation: Bool { header != nil }
-    /// The form's tabs, note and keys work here: in a conversation, on a Mac that reads them.
+    private var inConversation: Bool { end != nil }
+    /// The form's note and keys work here: in a conversation, on a Mac that reads them.
     private var formOn: Bool { inConversation && store.formAvailable }
+    private var tabs: [AgentDialogTab]? { store.formAvailable ? dialog.tabs : nil }
     /// Text boxes are written here and "Chat about this" picked: on a Mac that writes them.
     private var writesHere: Bool { store.inputAvailable }
     /// The text box whose answer the message box below is writing.
@@ -69,71 +68,73 @@ struct AgentAskCard: View {
 
     var body: some View {
         let inset: CGFloat = inConversation ? 12 : 10
+        let summary = summaries.of(agent, dialog)
+        let heading = step?.title ?? (summary.title.isEmpty ? "\(agent) is asking" : summary.title)
+        // What the step says wins over the screen, which cuts a long one off.
+        let shown = step?.content == nil ? nil : step
         AskCardLayout(spacing: inConversation ? 10 : 8, room: room.map { $0 - inset * 2 }) {
-            if let header { header }
-            if formOn, let tabs = dialog.tabs {
-                ConversationAskTabs(tabs: tabs) { act(.tab($0)) }
-                    .disabled(busy || acting)
-            }
-            if !inConversation, let step = dialog.step { AgentAskStep(step: step) }
-            if saysCutOff, let cutOff = dialog.cutOff { ConversationAskFolded(cutOff: cutOff) }
-            let heading = title ?? dialog.question
-            if !heading.isEmpty {
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Text(heading)
-                        .font(.subheadline.weight(.semibold))
-                        .fixedSize(horizontal: false, vertical: true)
-                    if let counts {
-                        DiffStat(added: counts.added, removed: counts.removed)
-                            .font(.caption)
-                            .monospacedDigit()
-                    }
+            if let tabs {
+                HStack(alignment: .top, spacing: 8) {
+                    ConversationAskTabs(tabs: tabs) { act(.tab($0)) }
+                        .disabled(busy || acting)
+                    end.padding(.top, 5)
                 }
+            } else if !inConversation, let step = dialog.step {
+                AgentAskStep(step: step)
             }
-            if let purpose {
-                Text(purpose)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .padding(.top, -6)
-            }
-            let about = dialog.about
-            if let step {
-                AskCardSubject(folded: stepFolded) { step }
-                if !dialog.remarks.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(Array(dialog.remarks.enumerated()), id: \.offset) { _, remark in
-                            Text(remark)
+            if saysCutOff, let cutOff = dialog.cutOff { ConversationAskFolded(cutOff: cutOff) }
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    HStack(alignment: .lastTextBaseline, spacing: 8) {
+                        Text(heading)
+                            .font(.subheadline.weight(.semibold))
+                            .fixedSize(horizontal: false, vertical: true)
+                        if let counts = shown == nil ? summary.counts : shown?.counts {
+                            DiffStat(added: counts.added, removed: counts.removed)
+                                .fixedSize()
                         }
                     }
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    Spacer(minLength: 0)
+                    if tabs == nil { end }
                 }
-            } else if !about.what.isEmpty {
-                AskCardSubject(spacing: 6) {
-                    if purpose == nil, !about.why.isEmpty {
-                        Text(about.why.joined(separator: "\n")).foregroundStyle(.secondary)
+                if let purpose = summary.purpose {
+                    Text(purpose)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if let path = step?.path ?? summary.path {
+                    ConversationAskFile(path: path, project: read.project, opens: !summary.isNew,
+                                        wraps: shown?.wraps ?? summary.code?.offersWrap ?? false,
+                                        onOpenPath: onOpenPath)
+                }
+            }
+            if let shown {
+                AskCardSubject(folded: shown.folded) { shown.content }
+            } else if !AgentAskAbout.isEmpty(summary) {
+                AskCardSubject { AgentAskAbout(summary: summary) }
+            }
+            let remarks = shown == nil ? summary.remarks : dialog.remarks
+            if !remarks.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(Array(remarks.enumerated()), id: \.offset) { _, remark in
+                        Text(remark)
                     }
-                    Text(about.what.joined(separator: "\n"))
                 }
-                .font(.footnote.monospaced())
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
             }
             let inBox = inBox
-            ForEach(dialog.options) { option in
-                optionButton(option, inBox: inBox)
-            }
             let amends = amends
-            if !amends.isEmpty {
-                ConversationAskAmends(boxes: amends, hint: hint(amends[0]), onPick: pick)
-                    .disabled(busy || acting)
+            ForEach(dialog.options.filter { !$0.chat }) { option in
+                answer(option, inBox: inBox, note: amends.first { $0.key == option.key })
             }
             if inBox != nil {
                 Text("Write it in the message box below.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
             }
-            let writing = opened?.question == dialog.question ? opened?.key : drafted?.key
             if writesHere, let box = (dialog.options + amends).first(where: { $0.input && $0.key == writing }) {
                 AgentAskInput(agent: agent, option: box, sending: picking == box.key, text: draft(box),
                               focuses: opened != nil) { text, approve in
@@ -155,13 +156,18 @@ struct AgentAskCard: View {
                     .id(noting)
                     .disabled(busy || acting)
             }
+            if let chat = dialog.options.first(where: \.chat) {
+                ConversationAskChat(option: chat, hint: hint(chat), sending: picking == chat.key) { pick(chat) }
+                    .disabled(busy || acting)
+                    .padding(.vertical, -4)
+            }
             if formOn, dialog.asksQuestion {
                 ConversationAskControls(dialog: dialog, onAct: act) { noting = true }
                     .disabled(busy || acting)
             }
             // A question asked before the agent starts has no wait to be reminded of.
             if !answered || ticks != nil, error == nil, !read.key.isEmpty {
-                AgentRemindLater(read: read, question: title ?? dialog.question)
+                AgentRemindLater(read: read, question: heading)
             }
             if let error {
                 Label(error, systemImage: "exclamationmark.circle")
@@ -176,11 +182,10 @@ struct AgentAskCard: View {
         }
         .padding(inset)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(inConversation ? Color.primary.opacity(0.04) : Color.orange.opacity(0.08),
-                    in: RoundedRectangle(cornerRadius: corner, style: .continuous))
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: corner, style: .continuous))
         .overlay {
             RoundedRectangle(cornerRadius: corner, style: .continuous)
-                .strokeBorder(Color.orange.opacity(inConversation ? 0.32 : 0.3))
+                .strokeBorder(Color.orange.opacity(0.32))
         }
         .accessibilityElement(children: .contain)
         .onChange(of: dialog.id) { _, _ in noting = false }
@@ -225,6 +230,9 @@ struct AgentAskCard: View {
         }
     }
 
+    /// The text box whose field is open: the one opened, or the one words wait in.
+    private var writing: String? { opened?.question == dialog.question ? opened?.key : drafted?.key }
+
     /// The text box a half-written answer waits in.
     private var drafted: AgentDialogOption? { store.drafts.drafted(in: dialog, of: read.terminalId) }
 
@@ -260,12 +268,6 @@ struct AgentAskCard: View {
         if store.answers.writing(dialog, in: read.terminalId) != nil { store.answers.clear(read.terminalId) }
     }
 
-    private func typedSymbol(_ option: AgentDialogOption) -> String {
-        if writesHere && option.input { return "pencil.line" }
-        if writesHere && option.chat { return "message" }
-        return inConversation ? "apple.terminal" : "keyboard"
-    }
-
     private func hint(_ option: AgentDialogOption) -> String {
         if writesHere && option.input {
             return composerTakes ? "Writes the answer in the message box" : "Opens a field to write an answer"
@@ -277,13 +279,29 @@ struct AgentAskCard: View {
         return option.toggles ? "Ticks or clears this answer" : "Sends this answer to the agent"
     }
 
-    private func optionButton(_ option: AgentDialogOption, inBox: String?) -> some View {
+    /// An answer, with the pen for its `note`, a permission prompt's words for the agent.
+    @ViewBuilder
+    private func answer(_ option: AgentDialogOption, inBox: String?, note: AgentDialogOption?) -> some View {
+        if let note {
+            HStack(spacing: -1) {
+                optionButton(option, inBox: inBox, joined: true)
+                ConversationAskPen(box: note, on: marking(option, inBox: inBox).fills(listed: dialog.listsOptions),
+                                   writing: (inBox ?? writing) == note.key, hint: hint(note)) { pick(note) }
+                    .disabled(busy || acting)
+                    .opacity(busy ? 0.5 : 1)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        } else {
+            optionButton(option, inBox: inBox)
+        }
+    }
+
+    private func optionButton(_ option: AgentDialogOption, inBox: String?, joined: Bool = false) -> some View {
         let submits = option.key == AgentDialogOption.submitKey
         let sending = !option.toggles && (picking == option.key || (submits && ticks?.submits == true))
         let follows = ticks?.open == true && (option.boxed || submits)
-        return AgentAskOption(option: marking(option, inBox: inBox), inConversation: inConversation,
-                              meaning: inConversation ? option.meaning(writesHere: writesHere) : option.description,
-                              hint: hint(option), typedSymbol: typedSymbol(option),
+        return AgentAskOption(option: marking(option, inBox: inBox), listed: !submits && dialog.listsOptions,
+                              joined: joined, writesHere: writesHere, hint: hint(option),
                               sending: sending, dimmed: busy && !sending && ticks?.open != true) { pick(option) }
             .disabled((busy || acting) && !follows)
     }

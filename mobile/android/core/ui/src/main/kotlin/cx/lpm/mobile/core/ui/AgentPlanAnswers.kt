@@ -40,7 +40,7 @@ fun AgentPlanAnswers(
             key(option.key) {
                 AgentAskOption(
                     option = option.copy(selected = false),
-                    inConversation = true,
+                    listed = true,
                     writes = ask.input,
                     sending = ask.picking == option.key,
                     busy = ask.busy,

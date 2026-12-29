@@ -158,6 +158,7 @@ fun ProjectsRoute(
                 },
                 pickDialog = viewModel::pickDialog,
                 writeDialog = viewModel::writeDialog,
+                formDialog = viewModel::formDialog,
                 renameTab = { dialog = ProjectsDialog.RenameTab(it) },
                 tabs = viewModel.tabActions
             ),

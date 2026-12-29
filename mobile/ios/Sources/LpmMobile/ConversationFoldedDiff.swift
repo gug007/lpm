@@ -1,33 +1,17 @@
 import SwiftUI
 
 /// A diff as lines with their numbers: unchanged lines away from any change folded
-/// until asked for, and the words that changed within a line marked. The lines keep
-/// to one line each and scroll sideways together, or go on under their own code once the
-/// reader picks Wrap (the desktop's ConversationDiff).
+/// until asked for, and the words that changed within a line marked (the desktop's
+/// ConversationDiff).
 struct ConversationFoldedDiff: View {
     let text: String
     @State private var parsed = ConversationFoldedRows()
     @State private var opened: Set<Int> = []
-    @AppStorage(CodeWrapButton.key) private var wraps = false
     @Environment(\.readerToggles) private var readerToggles
 
     var body: some View {
-        Group {
-            if wraps {
-                rows
-            } else {
-                ScrollView(.horizontal, showsIndicators: false) { rows }
-            }
-        }
-        .font(.system(.caption, design: .monospaced))
-    }
-
-    private var rows: some View {
         let (entries, words) = parsed.of(text)
-        return VStack(alignment: .leading, spacing: 0) {
-            // At least the visible width, so a row's tint reaches the edge when
-            // every line is shorter than it.
-            if !wraps { Color.clear.frame(height: 0).containerRelativeFrame(.horizontal) }
+        ConversationDiffFrame { wraps in
             ForEach(entries) { entry in
                 switch entry {
                 case .row(let line):
@@ -51,7 +35,6 @@ struct ConversationFoldedDiff: View {
                 }
             }
         }
-        .padding(.vertical, 4)
     }
 }
 

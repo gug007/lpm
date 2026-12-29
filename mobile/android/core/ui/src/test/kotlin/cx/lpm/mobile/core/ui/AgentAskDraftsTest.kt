@@ -74,8 +74,11 @@ class AgentAskDraftsTest {
 
     private var current by mutableStateOf(ask(color))
 
-    private fun ask(dialog: AgentDialog, ts: Long = 42) =
-        AgentAsk(AgentDialogRead("web", "t-1", "claude_code_t-1", ts, dialog), input = true)
+    private fun ask(dialog: AgentDialog, ts: Long = 42) = AgentAsk(
+        AgentDialogRead("web", "t-1", "claude_code_t-1", ts, dialog),
+        input = true,
+        form = true
+    )
 
     private fun show(ask: AgentAsk): StateRestorationTester {
         current = ask
@@ -94,7 +97,7 @@ class AgentAskDraftsTest {
                         agent = "Claude",
                         onWrite = { option, text, _ -> events += "write ${option.key} $text" },
                         onForm = { events += "form ${it.kind}" },
-                        header = {}
+                        end = {}
                     )
                 }
             }

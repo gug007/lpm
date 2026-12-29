@@ -6,7 +6,7 @@ import type { McpFormAction } from "../../agentDialogMcpForm";
 import { stillAnswers } from "../../agentDialogTicks";
 import type { ClosingQuestion } from "../../conversation/closingQuestion";
 import { amendBox } from "../../agentDialogInput";
-import { listsOptions, sameQuestion, stepAsked } from "../../conversation/ask";
+import { askAnswers, listsOptions, sameQuestion, stepAsked } from "../../conversation/ask";
 import { addDraftedChoice } from "../../conversation/draftedChoice";
 import { forgetOwnAnswers, handBackOwnAnswer } from "../../conversation/ownAnswer";
 import type { ToolItem } from "../../conversation/types";
@@ -17,7 +17,8 @@ import { toast } from "../../notifications/toast";
 import { answerInComposer, clearAskAnswer, useAskAnswer } from "../../store/askAnswer";
 import { sendBoxedAnswer } from "../../store/boxedAnswer";
 import { focusComposer } from "../../store/composerDrafts";
-import { ConversationAskAmends } from "./ConversationAskAmends";
+import { ConversationAskChat } from "./ConversationAskChat";
+import { ConversationAskEnd } from "./ConversationAskEnd";
 import { ConversationAskFolded } from "./ConversationAskFolded";
 import { ConversationAskHeader } from "./ConversationAskHeader";
 import { ConversationAskInput } from "./ConversationAskInput";
@@ -223,16 +224,6 @@ export function ConversationAsk({
 
   if (late && !shown) return null;
   if (sent) return <p className="text-xs text-[var(--text-muted)]">Sent</p>;
-  const header = (
-    <ConversationAskHeader
-      agent={agent}
-      asking={!!dialog}
-      place={dialog?.place}
-      since={since}
-      actions={apart?.actions}
-      onShowTerminal={onShowTerminal}
-    />
-  );
   if (!dialog && question) {
     return (
       <ConversationAskQuestion
@@ -250,12 +241,15 @@ export function ConversationAsk({
   if (!dialog) {
     return (
       <div className={SCROLLING_CARD}>
-        {header}
+        <ConversationAskHeader agent={agent} since={since} actions={apart?.actions} onShowTerminal={onShowTerminal} />
         <ConversationScreenTail terminalId={terminalId} />
       </div>
     );
   }
 
+  const end = (
+    <ConversationAskEnd place={dialog.place} since={since} actions={apart?.actions} onShowTerminal={onShowTerminal} />
+  );
   const refocus = () => card.current?.focus({ preventScroll: true });
 
   const write = (option: AgentDialogOption, text: string, approve: boolean) => {
@@ -299,9 +293,8 @@ export function ConversationAsk({
         aria-label={`${agent}'s question`}
         className={SCROLLING_CARD}
       >
-        {header}
         <ConversationAskFolded dialog={dialog} />
-        <ConversationAskMcpForm form={dialog.mcpForm} busy={accepting} onAct={actOnForm} />
+        <ConversationAskMcpForm form={dialog.mcpForm} busy={accepting} end={end} onAct={actOnForm} />
         {changed && (
           <p className="text-xs text-[var(--accent-red-text)]">The form changed on screen. Look again.</p>
         )}
@@ -319,6 +312,7 @@ export function ConversationAsk({
   const box = [...dialog.options, ...amends].find((option) => option.input && option.key === writing);
   const inBox = !apart && boxed && stillAnswers(dialog, boxed.dialog, boxed.option) ? boxed.option.key : null;
   const { submit } = dialog;
+  const { chat } = askAnswers(dialog);
   return (
     <section
       ref={card}
@@ -330,18 +324,22 @@ export function ConversationAsk({
       }}
       className={SCROLLING_CARD}
     >
-      {header}
       {dialog.tabs && (
-        <ConversationAskTabs tabs={dialog.tabs} onPick={(to) => act({ kind: "tab", to })} />
+        <div className="flex items-start gap-3">
+          <ConversationAskTabs tabs={dialog.tabs} onPick={(to) => act({ kind: "tab", to })} />
+          {end}
+        </div>
       )}
       <ConversationAskFolded dialog={dialog} />
-      <ConversationAskStep agent={agent} step={step} dialog={dialog} />
+      <ConversationAskStep agent={agent} step={step} dialog={dialog} end={!dialog.tabs && end} />
       <ConversationAskOptions
         dialog={dialog}
         inBox={inBox}
+        notes={amends}
+        writing={inBox ?? writing}
         onPick={(e, option) => counts(e, option) && pick(option, dialog)}
+        onNote={(option) => pick(option, dialog)}
       />
-      {amends.length > 0 && <ConversationAskAmends boxes={amends} onPick={(option) => pick(option, dialog)} />}
       {inBox && (
         <p className="text-xs text-[var(--text-muted)]">Write it in the message box below.</p>
       )}
@@ -380,8 +378,13 @@ export function ConversationAsk({
           onClose={closeNote}
         />
       )}
-      {(dialog.tabs || dialog.preview) && (
-        <ConversationAskKeys dialog={dialog} onAct={act} onNote={() => setNoting(true)} onClose={apart?.onClose} />
+      {(chat || dialog.tabs || dialog.preview) && (
+        <div className="-my-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          {chat && <ConversationAskChat option={chat} onPick={(e) => counts(e, chat) && pick(chat, dialog)} />}
+          {(dialog.tabs || dialog.preview) && (
+            <ConversationAskKeys dialog={dialog} onAct={act} onNote={() => setNoting(true)} onClose={apart?.onClose} />
+          )}
+        </div>
       )}
       {changed && (
         <p className="text-xs text-[var(--accent-red-text)]">The question changed on screen. Look again.</p>

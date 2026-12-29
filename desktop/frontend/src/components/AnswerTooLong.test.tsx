@@ -4,10 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { AgentDialog, AgentDialogOption } from "../agentDialog";
 import { askDraft, askDraftKey, keepAskDraft } from "../askDrafts";
-import { AgentAskOwnAnswer } from "./AgentAskOwnAnswer";
 import { ConversationAskInput } from "./conversation/ConversationAskInput";
 import { ConversationAskMcpForm } from "./conversation/ConversationAskMcpForm";
 import { ConversationAskNote } from "./conversation/ConversationAskNote";
+import { SidebarAskOwnAnswer } from "./SidebarAskOwnAnswer";
 
 const toast = vi.hoisted(() => ({ error: vi.fn() }));
 const write = vi.hoisted(() => vi.fn(async () => "sent"));
@@ -50,7 +50,7 @@ it("is said on every card that takes an answer, which sends nothing and keeps th
   answer(<ConversationAskInput agent="Claude" option={box} onSend={send} onClose={() => {}} />, LONG);
   expect(container.textContent).toContain(TOO_LONG);
   expect(field().value).toBe(LONG);
-  answer(<AgentAskOwnAnswer draftKey="card" option={box} disabled={false} onSend={send} />, LONG);
+  answer(<SidebarAskOwnAnswer draftKey="card" option={box} disabled={false} onSend={send} />, LONG);
   expect(container.textContent).toContain(TOO_LONG);
   expect(askDraft("card")).toBe(LONG);
   answer(<ConversationAskNote note="" editing onEdit={() => {}} onSave={send} onClose={() => {}} />, LONG_FIELD);

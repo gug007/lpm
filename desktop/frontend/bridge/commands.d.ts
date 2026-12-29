@@ -19,6 +19,7 @@ export function CodexLimitsAccount(project: string): Promise<string>;
 export function AgentSessionTitle(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string): Promise<string | null>;
 export function AgentAskRead(projectName: string, terminalId: string): Promise<import("../src/peerAgentAsk").PeerAsk>;
 export function AgentAskPick(projectName: string, terminalId: string, key: string, ts: number, dialog: string, option: string, text?: string): Promise<string | null>;
+export function AgentAskTab(projectName: string, terminalId: string, key: string, ts: number, dialog: string, to: number): Promise<string | null>;
 export function AgentLastAnswer(projectName: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string): Promise<string | null>;
 export function WriteHandoffMemory(project: string, provider: import("../src/agentSession").AgentSessionProvider, sessionId: string, toAgent: string, title: string | null, session: string | null, reason: string | null): Promise<{ name: string; path: string }>;
 export function AgentModels(projectName?: string): Promise<unknown>;

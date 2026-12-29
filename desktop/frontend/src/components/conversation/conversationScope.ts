@@ -226,5 +226,6 @@ export const ASK_DOT =
   "size-[7px] shrink-0 rounded-full bg-[var(--accent-amber)] shadow-[0_0_0_3px_color-mix(in_srgb,var(--accent-amber)_18%,transparent)]";
 /** A question the agent waits on: a plain surface, so the question and its
  *  answers read; the amber is left to the ring, the header and the answer ↵ would pick. */
-export const ASK_CARD =
-  "border border-[color-mix(in_srgb,var(--accent-amber)_32%,transparent)] bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)] shadow-[0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:border-[color-mix(in_srgb,var(--accent-amber)_70%,transparent)]";
+export const ASK_SURFACE =
+  "border border-[color-mix(in_srgb,var(--accent-amber)_32%,transparent)] bg-[color-mix(in_srgb,var(--text-primary)_4%,transparent)]";
+export const ASK_CARD = `${ASK_SURFACE} shadow-[0_8px_24px_rgba(0,0,0,0.14)] outline-none focus-visible:border-[color-mix(in_srgb,var(--accent-amber)_70%,transparent)]`;

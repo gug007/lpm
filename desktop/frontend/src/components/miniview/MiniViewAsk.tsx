@@ -50,11 +50,10 @@ export function MiniViewAsk({ terminalId, since, dialog, height, onOpen }: MiniV
         className="flex shrink-0 cursor-default flex-col gap-px"
       >
         <AgentAskOptions
-          terminalId={terminalId}
           dialog={dialog}
           disabled={waiting}
           onPick={(option) => void answer(option)}
-          explain="beside"
+          explain
           className={choiceClass}
         />
       </div>

@@ -42,7 +42,10 @@ final class AskChoiceTests: XCTestCase {
                 ["key": "4", "label": "Something else", "typed": true, "input": true],
             ]]]).dialog
         let options = try XCTUnwrap(dialog).options
-        XCTAssertEqual(options.map { $0.meaning(writesHere: true) }, ["", "Write what should change", "Type your own answer"])
+        XCTAssertEqual(options.map { $0.meaning(writesHere: true) }, ["", "", ""], "its pen says it")
+        var held = options[2]
+        held.text = "Teal"
+        XCTAssertEqual(held.meaning(writesHere: true), "“Teal”")
         XCTAssertEqual(options.map { $0.meaning(writesHere: false) }, ["", "Type it in the terminal", "Type it in the terminal"])
     }
 

@@ -309,7 +309,9 @@ data class RowInputs(
     /** What the live Mac read off its waiting agents' terminals; null when it can't. */
     val dialogs: AgentDialogState? = null,
     /** The live Mac writes answers in its dialogs' text boxes. */
-    val dialogInput: Boolean = false
+    val dialogInput: Boolean = false,
+    /** It moves through a question form's tabs. */
+    val dialogForm: Boolean = false
 )
 
 /**
@@ -397,7 +399,7 @@ private fun ProjectsState.projectEntry(
         keepsFinished = inputs.archivable && keepFinishedAgents,
         finishesPaused = inputs.finishesPaused,
         pinned = if (inputs.canPin) name in pins else null,
-        asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput) },
+        asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput, inputs.dialogForm) },
         tabs = tabs,
         problems = agents.rows.problems(tabs, inputs.problems)
     )
@@ -406,9 +408,12 @@ private fun ProjectsState.projectEntry(
 /** The questions the waiting agents among these rows ask, by status key. */
 private fun List<ProjectAgentRow>.asks(
     dialogs: AgentDialogState,
-    input: Boolean
+    input: Boolean,
+    form: Boolean
 ): Map<String, AgentAsk> = mapNotNull { row ->
-    row.waitingTerminal?.let { dialogs.ask(it, row.id) }?.let { row.id to it.copy(input = input) }
+    row.waitingTerminal
+        ?.let { dialogs.ask(it, row.id) }
+        ?.let { row.id to it.copy(input = input, form = form) }
 }.toMap()
 
 /** The terminal of an agent waiting on the user, which may show a question to answer. */

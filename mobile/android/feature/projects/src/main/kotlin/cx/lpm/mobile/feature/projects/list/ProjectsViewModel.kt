@@ -53,6 +53,7 @@ import cx.lpm.mobile.core.data.tips.firstOpen
 import cx.lpm.mobile.core.model.AboutLink
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
@@ -192,7 +193,8 @@ class ProjectsViewModel @Inject constructor(
             finishesPaused = projects.canFinishPausedAgents,
             canPin = projects.canPinProjects,
             dialogs = asks.takeIf { dialogs.available },
-            dialogInput = dialogs.inputAvailable
+            dialogInput = dialogs.inputAvailable,
+            dialogForm = dialogs.formAvailable
         )
         val rows = p.listRows(inputs)
         val waiting = link.waitingCount
@@ -307,6 +309,8 @@ class ProjectsViewModel @Inject constructor(
         text: String,
         approve: Boolean
     ) = dialogs.write(option, text, approve, read)
+
+    fun formDialog(read: AgentDialogRead, action: AgentFormAction) = dialogs.act(action, read)
 
     /** Keep the questions docked at the list's ends to one line, or show them whole. */
     fun foldAskDock(folded: Boolean) = prefs.setBool(PreferenceKeys.PROJECT_ASK_DOCK_FOLDED, folded)

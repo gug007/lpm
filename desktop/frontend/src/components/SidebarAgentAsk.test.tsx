@@ -8,6 +8,7 @@ const screen = vi.hoisted(() => ({
   dialog: null as AgentDialog | null,
   answer: vi.fn<(id: string, shown: AgentDialog, option: { key: string }) => Promise<"sent" | "changed">>(),
   write: vi.fn<(id: string, shown: AgentDialog, option: { key: string }, text: string) => Promise<"sent" | "changed">>(),
+  act: vi.fn<(id: string, shown: AgentDialog, action: { kind: string }) => Promise<"sent" | "changed">>(),
   toast: vi.fn(),
 }));
 
@@ -15,6 +16,7 @@ vi.mock("../agentDialogScreen", () => ({
   useAgentDialog: () => screen.dialog,
   answerAgentDialog: screen.answer,
   writeAgentDialog: screen.write,
+  actOnAgentDialog: screen.act,
 }));
 vi.mock("../notifications/toast", () => ({ toast: Object.assign(screen.toast, { error: vi.fn() }) }));
 
@@ -54,6 +56,7 @@ const buttonByText = (text: string) =>
   [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
 
 beforeEach(() => {
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.useFakeTimers();
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -64,6 +67,8 @@ beforeEach(() => {
   screen.answer.mockResolvedValue("sent");
   screen.write.mockReset();
   screen.write.mockResolvedValue("sent");
+  screen.act.mockReset();
+  screen.act.mockResolvedValue("sent");
   screen.toast.mockReset();
 });
 
@@ -74,9 +79,10 @@ afterEach(() => {
 });
 
 describe("SidebarAgentAsk", () => {
-  it("shows the question, what it is about and the agent's own choices", () => {
+  it("says what the agent wants as its chat does, what it is about and the agent's own choices", () => {
     render();
-    expect(container.textContent).toContain("Do you want to proceed?");
+    expect(container.textContent).toContain("Claude wants to run a command");
+    expect(container.textContent).not.toContain("Do you want to proceed?");
     expect(container.textContent).toContain("make train EPOCHS=3");
     expect(answers().map((b) => b.textContent)).toEqual([
       "1Yes",
@@ -136,12 +142,31 @@ describe("SidebarAgentAsk", () => {
     const long = "rm -rf public/api .next/cache && npm run build && git push -f origin main";
     screen.dialog = { ...BASH, details: ["Bash command", "Publishes the docs", long], more: ["echo done"] };
     render();
-    const about = container.querySelector(".whitespace-pre-wrap.font-mono")!;
-    expect([...about.children].map((part) => part.textContent)).toEqual([
-      "Publishes the docs",
-      `${long}\necho done`,
-    ]);
+    expect(container.textContent).toContain("Publishes the docs");
+    expect(container.querySelector("pre")!.textContent).toBe(`${long}\necho done`);
     expect(container.innerHTML).not.toContain("truncate");
+  });
+
+  it("shows what the agent says about a command under it, not as part of it", () => {
+    const remark = "This command reads a variable that can't be checked.";
+    screen.dialog = { ...BASH, more: [remark], remarks: [remark] };
+    render();
+    expect(container.querySelector("pre")!.textContent).toBe("make train EPOCHS=3");
+    expect(container.textContent).toContain(remark);
+  });
+
+  it("names the file an edit changes and shows its lines", async () => {
+    screen.dialog = {
+      ...BASH,
+      question: "Do you want to make this edit to deploy.yml?",
+      details: ["Edit file", "ci/deploy.yml", "4 - retries: 1", "4 + retries: 3"],
+    };
+    render();
+    expect(container.textContent).toContain("Claude wants to edit deploy.yml+1−1");
+    expect(container.textContent).toContain("ci/");
+    vi.useRealTimers();
+    await act(async () => void (await import("./conversation/ConversationDiff")));
+    await vi.waitFor(() => expect(container.querySelector("[data-code-rows]")?.children).toHaveLength(2));
   });
 
   it("answers with the picked option's number", async () => {
@@ -181,7 +206,7 @@ describe("SidebarAgentAsk", () => {
       ],
     };
     render();
-    await act(async () => buttonByText("Type something.")!.click());
+    await act(async () => buttonByText("Something else")!.click());
     expect(screen.answer.mock.calls[0][2].key).toBe("2");
     expect(onOpen).toHaveBeenCalledTimes(1);
   });
@@ -309,25 +334,35 @@ describe("one of several questions", () => {
     })),
   });
 
-  it("says which it is, how many there are and its short name", () => {
+  const tabs = () => [...container.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
+
+  it("has a tab for each, the one on screen picked", () => {
     screen.dialog = step(1);
     render();
-    expect(container.textContent).toContain("Question 2 of 3Channels");
+    expect(tabs().map((tab) => [tab.textContent, tab.getAttribute("aria-selected")])).toEqual([
+      ["Layout", "false"],
+      ["Channels", "true"],
+      ["Retention", "false"],
+      ["Submit", "false"],
+    ]);
   });
 
-  it("gives no number to the last step or to a question of its own", () => {
-    screen.dialog = step(3);
+  it("goes to another one, and still takes an answer meanwhile", async () => {
+    const shown = step(1);
+    screen.dialog = shown;
     render();
-    expect(container.textContent).toContain("Review your answers");
-    expect(container.textContent).not.toContain("Question ");
-    screen.dialog = {
-      ...BASH,
-      tabs: [
-        { label: "Retries", done: false, current: true },
-        { label: "Submit", done: true, current: false },
-      ],
-    };
+    await act(async () => tabs()[2].click());
+    expect(screen.act).toHaveBeenCalledWith("%7", shown, { kind: "tab", to: 2 });
+    expect(answers().every((button) => !button.disabled)).toBe(true);
+    await act(async () => void vi.advanceTimersByTime(2500));
+    expect(container.textContent).not.toContain("didn't reach");
+  });
+
+  it("says so when the form moved on before the tab was picked", async () => {
+    screen.act.mockResolvedValue("changed");
+    screen.dialog = step(1);
     render();
-    expect(container.textContent).not.toContain("Question ");
+    await act(async () => tabs()[0].click());
+    expect(screen.toast).toHaveBeenCalledWith("The question changed. Check it again before answering.");
   });
 });

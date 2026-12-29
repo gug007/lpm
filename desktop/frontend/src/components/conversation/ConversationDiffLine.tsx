@@ -41,12 +41,14 @@ export const ConversationDiffLine = memo(function ConversationDiffLine({
   tokens,
   comment,
   wrap,
+  compact = false,
 }: {
   row: DiffRow;
   span?: Span;
   tokens?: Token[];
   comment?: number;
   wrap: boolean;
+  compact?: boolean;
 }) {
   if (row.kind === "hunk") return <div className={`select-none px-2.5 ${HUNK_TONE}`}>{hunkLabel(row)}</div>;
   if (row.kind === "note") return <div className="select-none px-2.5 text-[var(--text-muted)]">{row.text}</div>;
@@ -56,7 +58,7 @@ export const ConversationDiffLine = memo(function ConversationDiffLine({
         data-comment={comment}
         data-line={row.newNo ?? row.oldNo}
         title={comment === undefined ? undefined : "Comment on this line"}
-        className={`w-10 shrink-0 select-none pr-2.5 text-right tabular-nums after:content-[attr(data-line)] ${GUTTER_TONE[row.type]} ${comment === undefined ? "" : COMMENTABLE}`}
+        className={`${compact ? "w-7 pr-1.5" : "w-10 pr-2.5"} shrink-0 select-none text-right tabular-nums after:content-[attr(data-line)] ${GUTTER_TONE[row.type]} ${comment === undefined ? "" : COMMENTABLE}`}
       />
       <span
         data-sign={SIGN[row.type]}

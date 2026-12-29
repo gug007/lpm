@@ -1,8 +1,9 @@
 import Foundation
 
 extension AgentDialog {
-    private static let shellTitle = /^(?:Bash|PowerShell) command$/
+    static let shellTitle = /^(?:Bash|PowerShell) command$/
     private static let reason = /^Reason:\s+/
+    private static let runsHere = /Environment:\s+local/
 
     /// What the question is about, whole: the command or the change itself, `what`,
     /// and what the agent says over it, `why`. Claude Code titles a command and
@@ -16,13 +17,14 @@ extension AgentDialog {
         return (lines[..<at].filter { $0.wholeMatch(of: Self.shellTitle) == nil }, Array(lines[at...]))
     }
 
-    /// What the agent says a command it wants to run is for; nil when it doesn't.
+    /// What the agent says a command it wants to run is for, under where it would run when
+    /// that isn't on the Mac itself; nil when it says neither.
     var commandPurpose: String? {
         let why = about.why
-        if let reason = why.firstIndex(where: { $0.prefixMatch(of: Self.reason) != nil }) {
-            return why[reason...].joined(separator: " ").replacing(Self.reason, with: "", maxReplacements: 1)
-        }
-        guard let first = details.first, first.wholeMatch(of: Self.shellTitle) != nil, !why.isEmpty else { return nil }
-        return why.joined(separator: " ")
+        let titled = details.first.map { $0.wholeMatch(of: Self.shellTitle) != nil } ?? false
+        let from = why.firstIndex { $0.prefixMatch(of: Self.reason) != nil } ?? (titled ? 0 : why.count)
+        let purpose = why[from...].joined(separator: " ").replacing(Self.reason, with: "", maxReplacements: 1)
+        let said = (why[..<from].filter { $0.wholeMatch(of: Self.runsHere) == nil } + [purpose]).filter { !$0.isEmpty }
+        return said.isEmpty ? nil : said.joined(separator: "\n")
     }
 }

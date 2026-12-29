@@ -111,8 +111,7 @@ struct ConversationToolRow: View, Equatable {
     /// "app/blog/", on an edit whose turn edited another file of its name.
     private var folder: String {
         guard tool.sharesName else { return "" }
-        let path = model.projectPath(of: tool.path, in: source.project) ?? tool.path
-        return String(path.dropLast((path as NSString).lastPathComponent.count))
+        return (model.projectPath(of: tool.path, in: source.project) ?? tool.path).folderPart
     }
 
     private var link: ConversationStepLink? {
