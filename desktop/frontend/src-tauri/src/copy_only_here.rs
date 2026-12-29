@@ -35,8 +35,8 @@ pub struct OnlyHere {
     #[serde(skip_serializing_if = "is_zero")]
     pub off_branch: u64,
     /// The files Git ignores, such as a `.env`, that its original doesn't have the same.
-    /// `None` when they weren't compared, which an older lpm never does: nobody can say
-    /// then that nothing is lost.
+    /// `None` when they weren't compared, which an older lpm never does, or not all of
+    /// them: nobody can say then that nothing is lost.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ignored: Option<Vec<String>>,
 }

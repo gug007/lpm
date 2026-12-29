@@ -1,6 +1,7 @@
 //! The files Git ignores in a copy, such as a `.env`, that its original doesn't have
 //! the same. No Git command warns about them, and they go with the folder. What
-//! tools write by themselves and ignored folders don't count.
+//! tools write by themselves doesn't count.
+use crate::config::{DUPLICATE_SKIP_DIRS, IGNORED_WATCH_DIRS};
 use crate::git::git_out;
 use std::path::Path;
 
@@ -8,14 +9,44 @@ use std::path::Path;
 const WRITTEN: &[&str] = &[".DS_Store", ".eslintcache", "next-env.d.ts"];
 const WRITTEN_ENDINGS: &[&str] = &[".log", ".pyc", ".tsbuildinfo"];
 
+/// Folders tools fill by themselves, beside the ones config.rs knows.
+const WRITTEN_FOLDERS: &[&str] = &[
+    ".git",
+    ".build",
+    ".bundle",
+    ".expo",
+    ".kotlin",
+    ".playwright-cli",
+    ".playwright-mcp",
+    ".ruff_cache",
+    ".terraform",
+    ".tox",
+    ".wrangler",
+    "DerivedData",
+    "Pods",
+    "coverage",
+    "playwright-report",
+    "test-results",
+    "tmp",
+    "xcuserdata",
+];
+/// Those of them whose name is an everyday word. In a folder that isn't written by a
+/// tool they can be anyone's, such as `data/out`.
+const EVERYDAY: &[&str] = &[
+    "build", "coverage", "dist", "out", "target", "tmp", "vendor",
+];
+
 /// Where a pattern ignores the files of a build one by one there can be thousands.
 const MOST: usize = 500;
+/// What one look goes through at most. Past that nobody can say that nothing is lost.
+const MOST_ENTRIES: usize = 10_000;
+const MOST_READ: u64 = 256 << 20;
 
 /// What Git says about the files in a folder.
 #[derive(Debug, Default, PartialEq)]
 pub(crate) struct Status {
     pub not_committed: usize,
-    /// The files it ignores, but no folders.
+    /// What it ignores. A folder ignored as a whole ends in a slash.
     pub ignored: Vec<String>,
 }
 
@@ -40,9 +71,7 @@ impl Status {
         let mut lines = said.split_terminator('\0');
         while let Some(line) = lines.next() {
             if let Some(ignored) = line.strip_prefix("!! ") {
-                if !ignored.ends_with('/') {
-                    status.ignored.push(ignored.into());
-                }
+                status.ignored.push(ignored.into());
                 continue;
             }
             status.not_committed += 1;
@@ -55,19 +84,29 @@ impl Status {
     }
 }
 
-/// Those of the `ignored` files of `folder` that `original` doesn't have the same.
-pub(crate) fn own<'a>(
-    ignored: &'a [String],
-    folder: &'a Path,
-    original: &'a Path,
-) -> impl Iterator<Item = &'a String> {
-    let is_own = |file: &&String| {
-        !is_written(file) && is_file_unlike(&folder.join(file), &original.join(file))
+/// The files among the `ignored` of `folder`, and in the folders among them, that
+/// `original` doesn't have the same. `None` when there was too much to go through and
+/// none was found.
+pub(crate) fn own(ignored: &[String], folder: &Path, original: &Path) -> Option<Vec<String>> {
+    let mut look = Look {
+        folder,
+        original,
+        found: Vec::new(),
+        entries: MOST_ENTRIES,
+        read: MOST_READ,
+        is_cut: false,
     };
-    ignored.iter().filter(is_own)
+    for one in ignored {
+        match one.strip_suffix('/') {
+            Some(dir) if is_written_folder(dir) => {}
+            Some(dir) => look.through(dir),
+            None => look.at(one),
+        }
+    }
+    (!look.is_cut || !look.found.is_empty()).then_some(look.found)
 }
 
-/// `ignored` when they've been listed already. `None` when Git can't tell.
+/// `ignored` when they've been listed already. `None` when Git can't tell, or `own`.
 pub(crate) fn of_copy(
     root: &str,
     original: &str,
@@ -78,7 +117,87 @@ pub(crate) fn of_copy(
         Some(ignored) => ignored,
         None => Status::read(root).ok()?.ignored,
     };
-    Some(own(&ignored, root, original).take(MOST).cloned().collect())
+    own(&ignored, root, original)
+}
+
+struct Look<'a> {
+    folder: &'a Path,
+    original: &'a Path,
+    found: Vec<String>,
+    /// How many more entries of folders, and bytes of files, it may go through.
+    entries: usize,
+    read: u64,
+    is_cut: bool,
+}
+
+impl Look<'_> {
+    /// A link holds no work of its own, so none is followed.
+    fn through(&mut self, dir: &str) {
+        let mut waiting = vec![dir.to_string()];
+        while let Some(dir) = waiting.pop() {
+            if self.found.len() >= MOST {
+                return;
+            }
+            let Ok(read) = std::fs::read_dir(self.folder.join(&dir)) else {
+                self.is_cut = true;
+                return;
+            };
+            let mut inside: Vec<_> = read.flatten().take(self.entries + 1).collect();
+            let Some(left) = self.entries.checked_sub(inside.len()) else {
+                (self.entries, self.is_cut) = (0, true);
+                return;
+            };
+            self.entries = left;
+            // Two looks at the same files are compared, so they go in one order.
+            inside.sort_by_key(|entry| entry.file_name());
+            for entry in inside {
+                let name = entry.file_name();
+                let name = name.to_string_lossy();
+                let path = format!("{dir}/{name}");
+                match entry.file_type() {
+                    Ok(kind) if kind.is_file() => self.at(&path),
+                    Ok(kind) if kind.is_dir() => {
+                        if EVERYDAY.contains(&&*name) || !is_written_folder(&name) {
+                            waiting.push(path);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn at(&mut self, file: &str) {
+        if self.found.len() >= MOST || is_written(file) {
+            return;
+        }
+        match self.is_unlike(&self.folder.join(file), &self.original.join(file)) {
+            Some(true) => self.found.push(file.into()),
+            Some(false) => {}
+            None => self.is_cut = true,
+        }
+    }
+
+    /// Whether `own` is a file with something else in it than `other`. A link to a
+    /// folder, such as a shared `node_modules`, or to nothing holds no work. `None`
+    /// when telling takes reading too much.
+    fn is_unlike(&mut self, own: &Path, other: &Path) -> Option<bool> {
+        let Some(mine) = own.metadata().ok().filter(|meta| meta.is_file()) else {
+            return Some(false);
+        };
+        let Ok(theirs) = other.metadata() else {
+            return Some(true);
+        };
+        if !theirs.is_file() || mine.len() != theirs.len() {
+            return Some(true);
+        }
+        // Cloning a file keeps its date, so one nobody wrote in isn't read.
+        if matches!((mine.modified(), theirs.modified()), (Ok(a), Ok(b)) if a == b) {
+            return Some(false);
+        }
+        self.read = self.read.checked_sub(mine.len())?;
+        Some(!crate::peercopy::same_contents(own, other))
+    }
 }
 
 fn is_written(file: &str) -> bool {
@@ -86,10 +205,11 @@ fn is_written(file: &str) -> bool {
     WRITTEN.contains(&name) || WRITTEN_ENDINGS.iter().any(|end| name.ends_with(end))
 }
 
-/// Whether `own` is a file with something else in it than `other`. A link to a folder,
-/// such as a shared `node_modules`, or to nothing holds no work.
-fn is_file_unlike(own: &Path, other: &Path) -> bool {
-    own.is_file() && !crate::peercopy::same_contents(own, other)
+/// Whether `dir` is such a folder, or is in one: `tmp/cache`.
+fn is_written_folder(dir: &str) -> bool {
+    let known = [WRITTEN_FOLDERS, IGNORED_WATCH_DIRS, DUPLICATE_SKIP_DIRS];
+    dir.split('/')
+        .any(|name| known.iter().any(|names| names.contains(&name)))
 }
 
 #[cfg(test)]

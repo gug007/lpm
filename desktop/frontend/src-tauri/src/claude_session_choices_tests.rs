@@ -204,3 +204,66 @@ fn a_reply_that_may_differ_ends_nothing() {
     ]);
     assert_eq!(auto.effort.as_deref(), Some("auto"));
 }
+
+#[test]
+fn a_reply_on_a_model_the_chosen_one_never_answers_with_ends_it() {
+    let model = |asked: &str, ran: &str| {
+        let lines = [
+            typed("/model", asked),
+            printed("Set model to `X`"),
+            reply(ran, ""),
+        ];
+        chosen(&lines).model
+    };
+    for (asked, ran) in [
+        ("haiku", "claude-opus-5-6"),
+        ("opusplan", "claude-fable-5-2"),
+        ("opus[1m]", "claude-sonnet-5-6"),
+        ("claude-opus-5-5", "claude-fable-5-2"),
+        ("claude-sonnet-5-6[1m]", "claude-opus-5-6"),
+    ] {
+        assert_eq!(model(asked, ran), None, "{asked} after {ran}");
+    }
+    for (asked, ran) in [
+        ("opus[1m]", "claude-opus-5-6"),
+        ("claude-opus-5-5", "claude-opus-5-5"),
+        ("claude-haiku-5-5", "claude-sonnet-5-6"),
+        ("opusplan", "claude-opus-5-6"),
+        ("default", "claude-opus-5-6"),
+    ] {
+        assert_eq!(
+            model(asked, ran).as_deref(),
+            Some(asked),
+            "{asked} after {ran}"
+        );
+    }
+}
+
+#[test]
+fn an_error_after_the_last_reply_hides_nothing_and_ends_nothing() {
+    let error = || json!({"type": "assistant", "isSidechain": false, "isApiErrorMessage": true, "message": {"model": "<synthetic>", "content": []}});
+    let set = || {
+        vec![
+            printed("Set model to `Sonnet 5.6`"),
+            printed("Set effort level to low (this session only): Quick"),
+        ]
+    };
+    let since = chosen(&[set(), vec![reply("claude-opus-5-6", "high"), error()]].concat());
+    assert_eq!((since.model, since.effort), (None, None));
+    let before = chosen(&[vec![reply("claude-opus-5-6", "high")], set(), vec![error()]].concat());
+    assert_eq!(
+        (before.model.as_deref(), before.effort.as_deref()),
+        (Some("sonnet"), Some("low"))
+    );
+}
+
+#[test]
+fn only_the_last_reply_counts() {
+    let lines = [
+        typed("/model", "opus"),
+        printed("Set model to `Opus 5.6`"),
+        reply("claude-sonnet-5-6", "high"),
+        reply("claude-opus-5-6", "high"),
+    ];
+    assert_eq!(chosen(&lines).model.as_deref(), Some("opus"));
+}

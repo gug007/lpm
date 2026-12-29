@@ -54,15 +54,23 @@ fn choices_in(transcript: &Path) -> io::Result<ClaudeSessionChoices> {
     // What the command before the line it printed was given: "" for one picked
     // from Claude's own menu.
     let mut asked = String::new();
-    // The last reply, and whether it came after the model and the level were set.
-    let mut reply = String::new();
-    let (mut since_model, mut since_effort) = (false, false);
+    // What the last reply since each was set ran on. A line Claude writes itself, such
+    // as an API error, names no model or level, and leaves the one before it standing.
+    let (mut ran_model, mut ran_effort) = (String::new(), String::new());
     for line in BufReader::new(file).split(b'\n') {
         let line = line?;
         let line = String::from_utf8_lossy(&line);
         if line.contains("\"type\":\"assistant\"") && !line.contains("\"isSidechain\":true") {
-            reply = line.into_owned();
-            (since_model, since_effort) = (true, true);
+            if choices.model.is_none() && choices.effort.is_none() {
+                continue;
+            }
+            let ran = session_record(&line).unwrap_or_default();
+            if !ran.model.is_empty() {
+                ran_model = ran.model;
+            }
+            if !ran.effort.is_empty() {
+                ran_effort = ran.effort;
+            }
             continue;
         }
         if !line.contains(COMMAND) && !line.contains(PRINTED) {
@@ -78,38 +86,41 @@ fn choices_in(transcript: &Path) -> io::Result<ClaudeSessionChoices> {
             note(&mut choices, printed, &std::mem::take(&mut asked));
             let set_model =
                 printed.starts_with("Set model to ") || printed.starts_with("Model set to ");
-            since_model &= !set_model;
-            since_effort &= choices.effort.is_none();
-            if !set_model {
+            if set_model {
+                ran_model.clear();
+            } else {
                 choices.model = before.0;
             }
-            choices.effort = choices.effort.or(before.1);
+            if choices.effort.is_some() {
+                ran_effort.clear();
+            } else {
+                choices.effort = before.1;
+            }
         }
     }
-    if let Some(ran) = session_record(&reply) {
-        if since_model
-            && choices
-                .model
-                .as_deref()
-                .is_some_and(|model| ran_on_another(model, &ran.model))
-        {
-            choices.model = None;
-        }
-        let level = choices.effort.as_deref().filter(|level| *level != "auto");
-        if since_effort && !ran.effort.is_empty() && level.is_some_and(|level| level != ran.effort)
-        {
-            choices.effort = None;
-        }
-    }
+    choices.model = choices
+        .model
+        .filter(|model| !ran_on_another(model, &ran_model));
+    choices.effort = choices
+        .effort
+        .filter(|level| level == "auto" || ran_effort.is_empty() || *level == ran_effort);
     Ok(choices)
 }
 
-/// Told only for the names that always answer as themselves: Haiku and opusplan
-/// plan on another model, and a gateway's own name says nothing of its family.
+/// Told only for the names that say which models answer. Haiku plans on Sonnet, and
+/// `opusplan` leaves the rest of the work to it; a gateway's own name says nothing.
 fn ran_on_another(chosen: &str, ran: &str) -> bool {
-    ["fable", "opus", "sonnet"].contains(&chosen)
-        && ran.starts_with("claude-")
-        && !ran.contains(chosen)
+    let chosen = chosen.strip_suffix("[1m]").unwrap_or(chosen);
+    let named = |family: &&str| {
+        chosen == *family || chosen.starts_with("claude-") && chosen.contains(*family)
+    };
+    let answers = match FAMILIES.into_iter().find(named) {
+        Some("haiku") => ["haiku", "sonnet"],
+        Some(family) => [family, family],
+        None if chosen == "opusplan" => ["opus", "sonnet"],
+        None => return false,
+    };
+    ran.starts_with("claude-") && !answers.iter().any(|family| ran.contains(family))
 }
 
 fn said_by_command(line: &str) -> Option<String> {

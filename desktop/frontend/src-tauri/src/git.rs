@@ -544,7 +544,7 @@ pub fn git_status_and_files(cwd: &str) -> (GitStatus, Vec<ChangedFile>) {
     (st, files)
 }
 
-/// The same scan, with the files Git ignores but no ignored folders.
+/// The same scan, with the files and folders Git ignores.
 pub(crate) fn git_status_files_and_ignored(
     cwd: &str,
 ) -> (GitStatus, Vec<ChangedFile>, Vec<String>) {
