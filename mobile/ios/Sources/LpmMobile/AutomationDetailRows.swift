@@ -44,6 +44,7 @@ struct AutomationStatusPill: View {
         if job.running { return "Running" }
         if !job.enabled { return "Off" }
         if onHold { return "On hold" }
+        if job.isPaused(in: project) { return "Paused" }
         if let next = AutomationNextRun(job, known: machines) { return "Next run \(next.relative())" }
         if job.scheduleMode == "event" || job.nextFireAt != nil { return automationScheduleText(job) }
         return "No run scheduled"
@@ -54,7 +55,7 @@ struct AutomationStatusPill: View {
         if job.ask != nil { return .orange }
         if job.isStopping { return .secondary }
         if job.running { return .blue }
-        if !job.enabled || onHold { return .orange }
+        if !job.enabled || onHold || job.isPaused(in: project) { return .orange }
         return job.nextFireAt == nil ? .secondary : .green
     }
 }
@@ -109,6 +110,7 @@ struct AutomationHistoryRow: View {
 
     private var meta: String {
         var parts = [automationClockText(entry.at)]
+        if !thread.root.startedBy.isEmpty { parts.append(thread.root.startedBy) }
         if !thread.root.ranOn.isEmpty { parts.append("on \(thread.root.ranOn)") }
         if let duration = entry.durationSecs, duration > 0 {
             parts.append(automationDurationText(duration))

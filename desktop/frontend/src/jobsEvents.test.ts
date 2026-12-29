@@ -10,7 +10,7 @@ import {
 } from "./jobsFormat";
 import { describeFirstRun } from "./jobsFirstRun";
 import { draftToSchedule } from "./jobsScheduleDraft";
-import { eventLimitOptions, splitNames, type JobEventKind } from "./jobsEvents";
+import { eventForge, eventLimitOptions, heardFromAnyProject, splitNames, type JobEventKind } from "./jobsEvents";
 import { textToPrompt } from "./composerValue";
 
 function eventDraft(values: Partial<JobDraft>): JobDraft {
@@ -22,6 +22,27 @@ function eventDraft(values: Partial<JobDraft>): JobDraft {
     ...values,
   };
 }
+
+describe("an event with no project", () => {
+  it("is heard from any of them, unless it's no project's to begin with", () => {
+    for (const eventOn of ["ciFailed", "serviceCrashed", "agentFinished", "prOpened", "issueAssigned"] as const) {
+      expect(heardFromAnyProject(eventDraft({ eventOn }))).toBe(true);
+      expect(heardFromAnyProject(eventDraft({ eventOn, targets: ["web"] }))).toBe(false);
+      expect(heardFromAnyProject(eventDraft({ eventOn, everyProject: true }))).toBe(false);
+    }
+    expect(heardFromAnyProject(eventDraft({ eventOn: "mailReceived" }))).toBe(false);
+    expect(heardFromAnyProject(eventDraft({ eventOn: "issueAssigned", eventTracker: "linear" }))).toBe(false);
+    expect(heardFromAnyProject(eventDraft({ eventOn: "agentFinished", eventFrom: "docs" }))).toBe(false);
+  });
+
+  it("asks the site its news comes from", () => {
+    expect(eventForge(eventDraft({ eventOn: "ciFailed" }))).toBe("repo");
+    expect(eventForge(eventDraft({ eventOn: "issueAssigned", eventTracker: "gitlab" }))).toBe("gitlab");
+    expect(eventForge(eventDraft({ eventOn: "issueAssigned", eventTracker: "linear" }))).toBeNull();
+    expect(eventForge(eventDraft({ eventOn: "serviceCrashed" }))).toBeNull();
+    expect(eventForge(defaultJobDraft())).toBeNull();
+  });
+});
 
 describe("event schedules", () => {
   it("write only the chosen event's filter, and atMost only when it isn't the default", () => {

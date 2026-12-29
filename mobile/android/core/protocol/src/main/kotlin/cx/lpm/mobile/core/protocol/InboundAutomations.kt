@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.list
 import cx.lpm.mobile.core.model.obj
 import cx.lpm.mobile.core.model.string
+import cx.lpm.mobile.core.model.strings
 
 internal val automationParsers = parsers {
     put("jobs") { o ->
@@ -14,7 +15,8 @@ internal val automationParsers = parsers {
             jobs = if (o.ok) o.list("jobs", AutomationJob::parse) else emptyList(),
             error = o.failure("Couldn't load automations."),
             machines = o.list("machines", AutomationMachine::parse),
-            defaultAgent = o.string("defaultAgent")?.ifEmpty { null }
+            defaultAgent = o.string("defaultAgent")?.ifEmpty { null },
+            missingAgents = o.strings("missingAgents").orEmpty()
         )
     }
     put("jobHistory") { o ->
@@ -33,7 +35,12 @@ internal val automationParsers = parsers {
             error = o.failure("Couldn't load live output.")
         )
     }
-    for (t in listOf("runJob", "stopJob", "takeOverJob", "setJobEnabled")) {
+    for (t in listOf("pauseJobs", "resumeJobs")) {
+        put(t) { o ->
+            Inbound.AutomationsPause(error = o.failure("Couldn't update the automations."))
+        }
+    }
+    for (t in listOf("runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled")) {
         put(t) { o ->
             Inbound.AutomationMutation(
                 project = o.str("project"),

@@ -87,7 +87,7 @@ final class AutomationRunRulesTests: XCTestCase {
 
     func testTheJobsReplyCarriesTheDefaultAgent() {
         func agent(_ json: String) -> String? {
-            guard case .jobs(_, _, let agent, _) = Wire.Inbound.parse(json) else { return "not a jobs reply" }
+            guard case .jobs(_, _, let agent, _, _) = Wire.Inbound.parse(json) else { return "not a jobs reply" }
             return agent
         }
         XCTAssertEqual(agent(#"{"t":"jobs","ok":true,"jobs":[],"defaultAgent":"codex"}"#), "codex")
@@ -98,5 +98,45 @@ final class AutomationRunRulesTests: XCTestCase {
         let projects = ["Docs site", "docs-api", "saas-app"].map { Project(["name": $0]) }
         XCTAssertEqual(AutomationRunRules.matching(projects, "DOCS si").map(\.name), ["Docs site"])
         XCTAssertEqual(AutomationRunRules.matching(projects, " ").count, 3)
+    }
+
+    func testAWeekWithNoDayPickedWaitsForOne() {
+        var draft = JobEditorDraft()
+        XCTAssertFalse(draft.missesDays)
+        draft.weekly = true
+        XCTAssertTrue(draft.missesDays)
+        draft.days = ["mon"]
+        XCTAssertFalse(draft.missesDays)
+        draft.days = []
+        draft.scheduleMode = "interval"
+        XCTAssertFalse(draft.missesDays)
+    }
+
+    func testEveryProjectSaysWhyItCant() {
+        XCTAssertNil(prompt().everyProjectProblem(on: "", tracker: ""))
+        XCTAssertEqual(runs("deploy").everyProjectProblem(on: "", tracker: ""), "An action belongs to one project")
+        var event = prompt()
+        event.keptSchedule = ["on": "mailReceived"]
+        XCTAssertEqual(event.everyProjectProblem(on: "mailReceived", tracker: ""),
+                       "An email starts one run, not one in each project")
+        XCTAssertNotNil(event.everyProjectProblem(on: "issueLabeled", tracker: "linear"))
+        XCTAssertNil(event.everyProjectProblem(on: "issueLabeled", tracker: ""))
+        XCTAssertNil(event.everyProjectProblem(on: "ciFailed", tracker: ""))
+        event.everyProject = true
+        XCTAssertNil(event.everyProjectProblem(on: "mailReceived", tracker: ""), "it already does")
+    }
+
+    func testAnAgentThatIsntInstalledIsNamedPickedOrAsTheDefault() {
+        XCTAssertEqual(prompt(agent: "codex").missingAgent(among: ["codex"], defaultAgent: "claude"), "codex")
+        XCTAssertEqual(prompt().missingAgent(among: ["codex"], defaultAgent: "codex"), "codex")
+        XCTAssertNil(prompt().missingAgent(among: ["codex"], defaultAgent: "claude"))
+        XCTAssertNil(runs("deploy").missingAgent(among: ["codex"], defaultAgent: "codex"))
+        XCTAssertEqual(automationMissingAgentNote("codex", on: "Studio"),
+                       "Codex isn't installed on Studio, so its runs can't start.")
+    }
+
+    func testADuplicateIsNamedApart() {
+        XCTAssertEqual(automationCopyName("Fix CI", taken: ["Fix CI"]), "Fix CI copy")
+        XCTAssertEqual(automationCopyName("Fix CI", taken: ["Fix CI copy", "Fix CI copy 2"]), "Fix CI copy 3")
     }
 }

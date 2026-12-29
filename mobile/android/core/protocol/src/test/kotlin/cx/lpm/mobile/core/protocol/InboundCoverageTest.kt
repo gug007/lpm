@@ -11,7 +11,8 @@ class InboundCoverageTest {
         "paired", "pairPending", "pairDenied", "ready", "bye", "error", "projects", "sidebar",
         "ttsSpeak", "stats", "limits", "terminals", "slash", "mentions", "history", "upload",
         "uploadBegin", "uploadChunk", "uploadDone", "status", "jobs", "jobHistory", "jobLiveOutput",
-        "runJob", "stopJob", "takeOverJob", "setJobEnabled", "sendJobFollowup", "answerJobQuestion",
+        "runJob", "stopJob", "takeOverJob", "continueJobRun", "pauseJobs", "resumeJobs",
+        "setJobEnabled", "sendJobFollowup", "answerJobQuestion",
         "dismissJobQuestion", "jobConfig", "saveJob",
         "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "size", "o",
         "exit",
@@ -91,7 +92,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(293, iosTypes.size)
+        assertEquals(296, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

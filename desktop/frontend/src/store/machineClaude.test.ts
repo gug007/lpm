@@ -98,18 +98,6 @@ describe("a connected machine's Claude accounts", () => {
     expect(useMachineClaudeStore.getState().machines[SLUG].pool?.pools[0].project).toBe(`peer-${SLUG}-web`);
   });
 
-  it("say on which machine an automatic switch happened", () => {
-    useMachineClaudeStore.setState({ machines: { [SLUG]: machine() }, aliases: { [SLUG]: "Studio" } });
-    hooks.events.get("claude-account-switched")?.(SLUG, {
-      key: "__main__",
-      project: null,
-      from: "default",
-      to: "work",
-      pick: { id: "work", kind: "first", skipped: [] },
-    });
-    expect(hooks.toast).toHaveBeenCalledWith("New Claude sessions on Studio now use Work", expect.anything());
-  });
-
   it("take a suggestion there, and put one off here", async () => {
     const suggesting = pool({
       pools: [

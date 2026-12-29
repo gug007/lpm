@@ -11,6 +11,7 @@ import { useTerminalTargets } from "../../store/terminalTargets";
 import type { AICLI } from "../../types";
 import { ChevronDownIcon } from "../icons";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
+import { LimitAwakeNote } from "./LimitAwakeNote";
 import { LimitModelButton } from "./LimitModelButton";
 import { LimitResetActions } from "./LimitResetActions";
 import { LIMIT_BUTTON as BUTTON, LIMIT_PRIMARY as PRIMARY } from "./limitButton";
@@ -27,6 +28,7 @@ interface LimitStopBarProps {
   onContinueIn?: (agent: AICLI) => void;
   // The tab shows its conversation, whose failed-request card offers the account.
   inConversation?: boolean;
+  visible: boolean;
 }
 
 const AGENTS = otherAgents("claude");
@@ -36,7 +38,7 @@ const AGENTS = otherAgents("claude");
 // account to offer, Claude can continue by itself once the limit resets, or
 // another agent can now; where only one model ran out, another model can. It
 // all happens only on a click.
-export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn, inConversation }: LimitStopBarProps) {
+export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn, inConversation, visible }: LimitStopBarProps) {
   const { stop, dismiss } = useLimitStop(projectName, terminalId);
   const now = useNow(!!stop, 60000);
   const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
@@ -47,6 +49,7 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
   if (!stop || !limitStopHolds(stop, now)) return null;
 
   const reset = limitStopReset(stop, now);
+  const detail = limitStopDetail(stop, now);
   const offer = stop.offer;
   const moves = !!offer && !!onContinue;
   if (inConversation && stop.kind === "limit" && moves) return null;
@@ -64,12 +67,27 @@ export function LimitStopBar({ projectName, terminalId, onContinue, onContinueIn
       tone={stop.kind === "model" ? "var(--accent-amber)" : "var(--accent-red)"}
       headline={limitStopHeadline(stop)}
       aside={reset && <span className="whitespace-nowrap">{reset}</span>}
-      detail={limitStopDetail(stop, now)}
+      detail={
+        continues ? (
+          <LimitAwakeNote projectName={projectName} id={continues.id} at={continues.at} now={now}>
+            {detail}
+          </LimitAwakeNote>
+        ) : (
+          detail
+        )
+      }
       onDismiss={dismiss}
     >
       {stop.kind === "model" && <LimitModelButton projectName={projectName} terminalId={terminalId} model={stop.model} />}
       {atReset && (
-        <LimitResetActions projectName={projectName} target={atReset} stop={stop} continues={continues} now={now} />
+        <LimitResetActions
+          projectName={projectName}
+          target={atReset}
+          stop={stop}
+          continues={continues}
+          now={now}
+          visible={visible}
+        />
       )}
       {offer && onContinue && (
         <>

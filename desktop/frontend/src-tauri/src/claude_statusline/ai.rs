@@ -9,9 +9,9 @@ Claude Code pipes a single JSON object to the script on stdin with these fields 
 - .workspace.current_dir     absolute path of the workspace root
 - .context_window.remaining_percentage   0-100 number
 - .rate_limits.five_hour.used_percentage  0-100 number
-- .rate_limits.five_hour.resets_at        ISO 8601 timestamp
+- .rate_limits.five_hour.resets_at        Unix time in seconds
 - .rate_limits.seven_day.used_percentage  0-100 number
-- .rate_limits.seven_day.resets_at        ISO 8601 timestamp
+- .rate_limits.seven_day.resets_at        Unix time in seconds
 - .cost.total_cost_usd        number, dollars spent this session
 
 Hard rules:

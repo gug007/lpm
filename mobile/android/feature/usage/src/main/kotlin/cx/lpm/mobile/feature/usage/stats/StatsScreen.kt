@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.data.usage.ALL_MACHINES
+import cx.lpm.mobile.core.data.usage.EarlierUsage
 import cx.lpm.mobile.core.data.usage.LOCAL_MACHINE
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.model.AgentStats
@@ -54,11 +55,9 @@ fun StatsRoute(
     )
 }
 
-private val Periods = listOf(1, 7, 30, 0)
-
 /**
  * Agent token usage, as the desktop Stats page shows it: a period picker over four
- * summary tiles, the daily activity chart, the provider, model and project breakdowns,
+ * summary tiles, the activity chart, the provider, model and project breakdowns,
  * recent sessions and a privacy note. With another computer paired, the bar's menu
  * picks whose usage: one computer's, or all of them added together.
  */
@@ -92,8 +91,8 @@ fun StatsScreen(
                 stringResource(R.string.stats_period_30),
                 stringResource(R.string.stats_period_all)
             ),
-            selectedIndex = Periods.indexOf(state.days),
-            onSelect = { onSelect(Periods[it]) }
+            selectedIndex = EarlierUsage.Periods.indexOf(state.days),
+            onSelect = { onSelect(EarlierUsage.Periods[it]) }
         )
         when (val body = state.body) {
             StatsBody.Loading -> StatsLoadingSkeleton()
@@ -153,8 +152,10 @@ private fun ColumnScope.LoadedCards(stats: AgentStats, state: StatsUiState) {
     val days = state.days
     val models = remember(stats) { usageModelRows(stats.models) }
     StatsSummaryTiles(stats, days, models.size)
-    val chart = chartDays(stats, days)
-    if (chart.isNotEmpty()) DailyActivityCard(chart)
+    val activity = remember(stats, days) { UsageActivity.of(stats, days) }
+    if (activity != null) {
+        SectionCard(stringResource(R.string.stats_token_activity)) { UsageActivityChart(activity) }
+    }
     ProviderBreakdownCard(stats.providers, stats.totals.totalTokens)
     if (models.isNotEmpty()) StatsModelsCard(models)
     // One paired computer's stats name its projects by its own ids.
@@ -165,12 +166,13 @@ private fun ColumnScope.LoadedCards(stats: AgentStats, state: StatsUiState) {
     } else {
         emptyMap()
     }
-    TopProjectsCard(stats.projects, days, labels)
-    RecentSessionsCard(
+    val projects = remember(stats) { usageProjectRows(stats.projects, stats.copies) }
+    StatsProjectsCard(projects, days, labels)
+    StatsSessionsCard(
         stats.recentSessions,
         days,
         state.now,
         labels,
-        machineNames = stats.machines.associate { it.id to it.name }
+        stats.machines.associate { it.id to it.name }
     )
 }

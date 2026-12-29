@@ -160,6 +160,12 @@ describe("agentTabCommand", () => {
   it("has nothing to open for an agent this build doesn't know", () => {
     expect(agentTabCommand([], { agent: "someday" })).toBeNull();
   });
+
+  it("starts on the account picked for it, where the agent has accounts", () => {
+    expect(agentTabCommand([], { agent: "claude", account: "work" })?.opts.account).toEqual({ tool: "claude", id: "work" });
+    expect(agentTabCommand([], { agent: "gemini", account: "work" })?.opts).not.toHaveProperty("account");
+    expect(agentTabCommand([], { agent: "claude" })?.opts).not.toHaveProperty("account");
+  });
 });
 
 describe("resumeRemoteSession", () => {

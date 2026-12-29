@@ -156,6 +156,7 @@ export function AutomationsGuide() {
             .
           </>,
           "Only one run of a job goes at a time. A run that comes due during it is skipped.",
+          "Pause all, at the top of Automations, keeps every one from starting by itself for an hour, until the morning or until you resume them. Runs already going finish, and Run now still works.",
           "Add a check, such as “are there new commits?”, and the job runs only when it passes. A verify command, such as your tests, marks each run passed or failed.",
           "Full access is the default. OpenCode jobs always run with full access.",
           "Each automation can use the Claude account you pick for it.",

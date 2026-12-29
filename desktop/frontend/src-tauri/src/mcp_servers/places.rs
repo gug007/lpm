@@ -23,11 +23,11 @@ pub struct Places {
 impl Places {
     /// What a message calls an account: its name in Settings, else its file.
     pub fn account_name(&self, id: &str) -> String {
-        if id == crate::claude_dirs::MAIN_LOGIN {
-            return "Main login".into();
-        }
         if let Some(name) = self.account_names.get(id).filter(|n| !n.trim().is_empty()) {
             return name.clone();
+        }
+        if id == crate::claude_dirs::MAIN_LOGIN {
+            return crate::claude_dirs::MAIN_LOGIN_NAME.into();
         }
         self.claude_accounts
             .iter()

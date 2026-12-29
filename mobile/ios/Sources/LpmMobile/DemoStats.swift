@@ -35,6 +35,9 @@ extension DemoServer {
         let cacheRead: Int
         let output: Int
         let reasoning: Int
+
+        var hour: Int { Calendar(identifier: .gregorian)
+            .component(.hour, from: Date(timeIntervalSince1970: Double(lastAt) / 1000)) }
     }
 
     private struct TokenAgg {
@@ -76,8 +79,8 @@ extension DemoServer {
     }
 
     private func statSessions(cal: Calendar, now: Date) -> [StatSession] {
-        let projectPool = ["storefront", "storefront", "api-gateway", "storefront",
-                           "mobile-app", "storefront", "blog", "design-system"]
+        let projectPool = ["storefront", "storefront", "api-gateway", "storefront-redesign",
+                           "mobile-app", "Removed projects/landing-page", "blog", "design-system"]
         let startOfToday = cal.startOfDay(for: now)
         let nowMs = Int(now.timeIntervalSince1970 * 1000)
         var out: [StatSession] = []
@@ -135,6 +138,13 @@ extension DemoServer {
         return agg.tokensDict
     }
 
+    /// Each agent's tokens under `date`, a day's or an hour's.
+    private func activityDict(_ date: String, _ sessions: [StatSession]) -> [String: Any] {
+        let claude = sessions.filter { $0.provider == "claude" }.reduce(0) { $0 + $1.input + $1.output }
+        let codex = sessions.filter { $0.provider == "codex" }.reduce(0) { $0 + $1.input + $1.output }
+        return ["date": date, "claudeTokens": claude, "codexTokens": codex, "totalTokens": claude + codex]
+    }
+
     private func breakdownDicts(_ sessions: [StatSession], key: (StatSession) -> String,
                                 label: (String) -> String) -> [[String: Any]] {
         var order: [String] = []
@@ -166,46 +176,44 @@ extension DemoServer {
             guard !daySessions.isEmpty,
                   let dayStart = cal.date(byAdding: .day, value: -d, to: cal.startOfDay(for: now))
             else { continue }
-            let claude = daySessions.filter { $0.provider == "claude" }
-                .reduce(0) { $0 + $1.input + $1.output }
-            let codex = daySessions.filter { $0.provider == "codex" }
-                .reduce(0) { $0 + $1.input + $1.output }
             let c = cal.dateComponents([.year, .month, .day], from: dayStart)
-            daily.append([
-                "date": String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0),
-                "claudeTokens": claude, "codexTokens": codex, "totalTokens": claude + codex,
-            ])
+            daily.append(activityDict(
+                String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0), daySessions))
         }
+        let today = daily.last?["date"] as? String ?? ""
+        let hours = Dictionary(grouping: included, by: \.hour).sorted { $0.key < $1.key }
+            .map { activityDict(today + String(format: "T%02d", $0.key), $0.value) }
 
         let recent = included.sorted { $0.lastAt > $1.lastAt }.prefix(12)
             .map { s -> [String: Any] in
                 ["provider": s.provider, "project": s.project, "model": s.model,
-                 "startedAt": s.startedAt, "lastAt": s.lastAt, "tokens": sessionTokensDict(s)]
+                 "startedAt": s.startedAt, "lastAt": s.lastAt, "tokens": sessionTokensDict(s),
+                 "models": [["provider": s.provider, "model": s.model, "tokens": sessionTokensDict(s)]]]
             }
 
         let providerLabels = ["claude": "Claude Code", "codex": "Codex"]
         let modelProviders = Dictionary(included.map { ($0.model, $0.provider) }) { first, _ in first }
-        return [
-            "t": "stats", "ok": true,
-            "stats": [
-                "generatedAt": nowMs,
-                // Echo the requested period — the phone drops a reply whose days
-                // don't match the current selection.
-                "days": days,
-                "sessions": included.count,
-                "totals": totals.tokensDict,
-                "providers": breakdownDicts(included, key: \.provider) { providerLabels[$0] ?? $0 },
-                "projects": breakdownDicts(included, key: \.project) { $0 },
-                "models": breakdownDicts(included, key: \.model) { $0 }.map { row in
-                    row.merging(["provider": modelProviders[row["key"] as? String ?? ""] ?? ""]) { $1 }
-                },
-                "daily": daily,
-                "recentSessions": recent,
-                "sources": [
-                    ["provider": "claude", "files": all.filter { $0.provider == "claude" }.count],
-                    ["provider": "codex", "files": all.filter { $0.provider == "codex" }.count],
-                ],
+        var stats: [String: Any] = [
+            "generatedAt": nowMs,
+            // Echo the requested period — the phone drops a reply whose days
+            // don't match the current selection.
+            "days": days,
+            "sessions": included.count,
+            "totals": totals.tokensDict,
+            "providers": breakdownDicts(included, key: \.provider) { providerLabels[$0] ?? $0 },
+            "projects": breakdownDicts(included, key: \.project) { $0 },
+            "models": breakdownDicts(included, key: \.model) { $0 }.map { row in
+                row.merging(["provider": modelProviders[row["key"] as? String ?? ""] ?? ""]) { $1 }
+            },
+            "daily": daily,
+            "copies": ["storefront-redesign": "storefront"],
+            "recentSessions": recent,
+            "sources": [
+                ["provider": "claude", "files": all.filter { $0.provider == "claude" }.count],
+                ["provider": "codex", "files": all.filter { $0.provider == "codex" }.count],
             ],
         ]
+        if days == 1 { stats["hours"] = hours }
+        return ["t": "stats", "ok": true, "stats": stats]
     }
 }

@@ -13,7 +13,8 @@ import { agentOptionsForRemote, type RemoteTabRequest } from "../remoteAgentTabs
 import { subscribeAgentModelCatalog } from "../agentModelCatalog";
 import { loadAgentModels } from "../agentModelCatalogLoad";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
-import { useAutomationOpen, type AutomationEditSpot } from "../store/automationOpen";
+import { showAutomation } from "../showAutomation";
+import type { AutomationEditSpot } from "../store/automationOpen";
 import { showSendToFailed, type SendToFailed } from "../sendToFailed";
 import { applyRemoteDraft, noteUnsentElsewhere } from "../store/composerDrafts";
 import { terminalTarget } from "../store/terminalTargets";
@@ -37,6 +38,7 @@ import { runTalkPlan } from "../talk/run";
 import { todoLeftTab } from "../todoTab";
 import { runTodoTabRequest, type TodoTabRequest } from "../todoTabSend";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
+import type { JobAsk } from "../jobAsk";
 import { announceJobResult } from "../jobResultToast";
 import { isPeerName, peerSlugOf, stripMarker } from "../peer/markers";
 import { peerAlias, usePeerState, type PeerClient } from "../peer/usePeerState";
@@ -55,8 +57,7 @@ function shownName(name: string): string {
 
 // The app-wide Automations page, on the job a toast is about.
 function openAutomationPage(id: string, project: string | null, edit?: AutomationEditSpot) {
-  useAutomationOpen.getState().open({ id, project, host: null, edit });
-  useAppStore.getState().setView("scheduled");
+  showAutomation({ id, project, host: null, edit });
 }
 
 // Events safe to handle in every window — they don't reach into
@@ -88,6 +89,8 @@ export function useAmbientAppEvents(
         manual?: boolean;
         notify?: boolean;
         checksFailed?: boolean;
+        askId?: string;
+        ask?: JobAsk;
       }) => {
         if (!payload?.result) return;
         // A quiet run that found nothing stays silent unless someone pressed
@@ -109,6 +112,8 @@ export function useAmbientAppEvents(
             detail: payload.detail,
             manual: payload.manual,
             checksFailed: payload.checksFailed,
+            askId: payload.askId,
+            ask: payload.ask,
           },
           openAutomation,
         );
@@ -186,7 +191,6 @@ export function useAppEvents(): void {
       triggerRemoteTerminalOp,
       markVisited,
       focusProjectTerminal,
-      openProjectDetailView,
     } = useAppStore.getState();
 
     const cancelDock = EventsOn("dock-project-selected", (name: string) => {
@@ -218,6 +222,7 @@ export function useAppEvents(): void {
             agent: req.agent,
             resume: req.resume,
             prompt: req.prompt,
+            account: req.account,
             typed: req.typed,
           });
       }
@@ -350,13 +355,7 @@ export function useAppEvents(): void {
         const inTab =
           project !== null &&
           useAppStore.getState().projects.some((p) => p.name === project && !p.isRemote);
-        useAutomationOpen.getState().open({
-          id: payload.id,
-          project,
-          host: inTab ? project : null,
-        });
-        if (inTab) openProjectDetailView(project, "automations");
-        else setView("scheduled");
+        showAutomation({ id: payload.id, project, host: inTab ? project : null });
       },
     );
     const cancelNewProject = EventsOn("open-new-project", () => {

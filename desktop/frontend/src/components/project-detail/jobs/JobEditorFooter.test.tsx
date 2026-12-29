@@ -32,12 +32,13 @@ const date = (day: string) =>
 let host: HTMLDivElement;
 let root: Root;
 
-const lines = (draft: JobDraft, computer: JobComputer) => {
+const lines = (draft: JobDraft, computer: JobComputer, onTurnOn?: () => void) => {
   act(() =>
     root.render(
       <JobEditorFooter
         draft={draft}
         computer={computer}
+        onTurnOn={onTurnOn}
         hint={null}
         saving={false}
         imagesPending={false}
@@ -67,6 +68,18 @@ it("says the first run on both clocks", () => {
   const daily = { ...defaultJobDraft(), time: "09:00" };
   expect(lines(daily, SERVER)).toEqual([`First run ${date("2026-12-25")} around 09:00 (13:00 here)`, "Then every day"]);
   expect(lines(daily, THIS_COMPUTER)[0]).toBe(`First run ${date("2026-12-26")} around 09:00`);
+});
+
+it("says one that is off is off, until it's turned on", () => {
+  const daily = { ...defaultJobDraft(), time: "09:00" };
+  const onTurnOn = vi.fn();
+  expect(lines(daily, THIS_COMPUTER, onTurnOn)).toEqual([
+    "This automation is off",
+    `Once on, it runs ${date("2026-12-26")} around 09:00Turn on`,
+  ]);
+  act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === "Turn on")!.click());
+  expect(onTurnOn).toHaveBeenCalled();
+  expect(host.textContent).not.toContain("Next run");
 });
 
 it("says what an email automation still waits for", () => {

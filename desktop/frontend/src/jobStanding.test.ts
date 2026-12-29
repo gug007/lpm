@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { JobAsk } from "./jobAsk";
-import { jobFailed, jobNext, jobOnHold, jobStanding } from "./jobStanding";
+import { failedStreak, jobFailed, jobNext, jobOnHold, jobStanding } from "./jobStanding";
 import type { JobInfo } from "./jobsFormat";
 
 const job = (over: Partial<JobInfo> = {}): JobInfo => ({
@@ -12,6 +12,40 @@ const job = (over: Partial<JobInfo> = {}): JobInfo => ({
   ...over,
 });
 const ask = (over: Partial<JobAsk> = {}): JobAsk => ({ id: "q", askedAt: 1, status: "open", questions: [], ...over });
+
+describe("failedStreak", () => {
+  const run = (at: number, result: string, verified?: boolean) => ({ at, result, verified });
+
+  it("counts back to the last run that worked, past the ones stopped by hand", () => {
+    const recentRuns = [
+      run(1, "completed"),
+      run(5, "error"),
+      run(2, "completed", false),
+      run(4, "canceled"),
+      run(3, "timed-out"),
+    ];
+    expect(failedStreak(job({ recentRuns }))).toEqual({ count: 3, workedAt: 1 });
+    expect(failedStreak(job({ recentRuns: [run(1, "error"), run(2, "nothing-to-do")] }))).toEqual({
+      count: 0,
+      workedAt: 2,
+    });
+  });
+
+  it("only says it never worked when every run is known", () => {
+    const recentRuns = [run(10, "error"), run(20, "error")];
+    expect(failedStreak(job({ recentRuns, runsSince: 5 }))).toEqual({ count: 2, workedAt: null });
+    expect(failedStreak(job({ recentRuns, runsSince: 10 }))).toEqual({ count: 2 });
+    expect(failedStreak(job({ recentRuns }))).toEqual({ count: 2 });
+    expect(failedStreak(job())).toEqual({ count: 0 });
+  });
+
+  it("takes a run that found nothing as one that worked", () => {
+    const recentRuns = [run(10, "error"), run(30, "error")];
+    expect(failedStreak(job({ recentRuns, quietAt: 20 }))).toEqual({ count: 1, workedAt: 20 });
+    expect(jobStanding(job({ lastResult: "error", lastRunAt: 30, quietAt: 20 }))).toBe("failed");
+    expect(jobStanding(job({ lastResult: "error", lastRunAt: 30, quietAt: 40 }))).toBeNull();
+  });
+});
 
 describe("jobStanding", () => {
   it("puts a setup that can't run first, then a question, then the last run", () => {

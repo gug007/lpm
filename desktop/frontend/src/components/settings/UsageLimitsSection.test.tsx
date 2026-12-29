@@ -81,6 +81,14 @@ describe("UsageLimitsSection", () => {
     expect(mocks.load).toHaveBeenCalledWith("aabbccdd");
   });
 
+  it("reminds of every used-up limit only once asked to, on any machine", async () => {
+    await render(peer(false));
+    const toggle = document.querySelector<HTMLButtonElement>('[aria-label="Tell me when a used-up limit resets"]')!;
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    await act(async () => toggle.click());
+    expect(update).toHaveBeenCalledWith({ remindLimitResets: true });
+  });
+
   it("keeps the sidebar meter off a machine nobody sits at, and the Usage window to this one", async () => {
     await render(peer(false));
     expect(row("accounts.readClaudeUsage")).not.toBeNull();

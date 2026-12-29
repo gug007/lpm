@@ -18,7 +18,7 @@ const STEPS = [
   { title: "Sign in", hint: "Opens a terminal that signs Claude in." },
   {
     title: "Put it to work",
-    hint: "Project menu → Claude account, or turn it on in Turn order below.",
+    hint: "Project menu → Claude account, or turn on Switch accounts automatically below.",
   },
 ] as const;
 

@@ -1,6 +1,8 @@
-import { askSummary, waitingAsks, WAITING_LABEL } from "../../../jobAsk";
+import { askDeadlineShort, askSummary, waitingAsks, WAITING_LABEL } from "../../../jobAsk";
+import { pastRunLabel } from "../../../jobNextRun";
+import { quietSinceLastRun } from "../../../jobQuiet";
 import { CHECKS_FAILED_LABEL } from "../../../jobRunOutcome";
-import { jobOnHold, jobStanding, lastRunTrouble } from "../../../jobStanding";
+import { failedStreak, jobOnHold, jobStanding, lastRunTrouble } from "../../../jobStanding";
 import {
   formatDuration,
   isBlockedResult,
@@ -10,6 +12,7 @@ import {
   type JobInfo,
 } from "../../../jobsFormat";
 import { middleTruncate } from "../../../middleTruncate";
+import { relativeAgo } from "../../../relativeTime";
 
 export type JobPreviewTone = "error" | "warning" | "running" | "unread" | "muted";
 
@@ -17,8 +20,14 @@ export interface JobPreview {
   prefix: string;
   text: string;
   tone: JobPreviewTone;
+  // How old the result in `text` is, once the row's own time is a later one.
+  age?: string;
+  // What a question does by itself, and when.
+  deadline?: string;
 }
 
+// A question that decides itself is cut short enough to leave that in sight.
+const TIMED_QUESTION_CHARS = 110;
 const FAILURE_NOTE_CHARS = 240;
 const CHECK_COMMAND_CHARS = 48;
 
@@ -39,12 +48,17 @@ export function jobRowChip(job: JobInfo): JobRowChip | null {
     case "cant-run":
       return { label: "Can't run", tone: "danger" };
     case "checks-failed":
-      return { label: CHECKS_FAILED_LABEL, tone: "danger" };
+      return { label: timesInARow(job) ?? CHECKS_FAILED_LABEL, tone: "danger" };
     case "failed":
-      return { label: "Failed", tone: "danger" };
+      return { label: timesInARow(job) ?? "Failed", tone: "danger" };
     default:
       return null;
   }
+}
+
+function timesInARow(job: JobInfo): string | null {
+  const { count } = failedStreak(job);
+  return count > 1 ? `Failed ${count} times in a row` : null;
 }
 
 export type JobRowAction = "answer" | "fix" | "retry";
@@ -89,10 +103,20 @@ function failedPreview(job: JobInfo): JobPreview {
   };
 }
 
+// One that keeps failing starts with when it last worked, in place of how the
+// newest failure went.
+function failingPreview(job: JobInfo, only: JobPreview): JobPreview {
+  const { count, workedAt } = failedStreak(job);
+  if (count < 2 || workedAt === undefined) return only;
+  const worked = workedAt === null ? "Has never worked" : `Last worked ${pastRunLabel(workedAt)}`;
+  const reason = lastRunTrouble(job) === "failed" ? jobOutputSnippet(job.lastNote, FAILURE_NOTE_CHARS) : "";
+  return { ...only, text: `${worked} · ${reason || only.text}` };
+}
+
 // The second line of a job row: what the job last said, unless something about
 // its state matters more right now. In a project's tab, `project` is the one
 // whose hold counts.
-export function jobRowPreview(job: JobInfo, runningText: string, project?: string): JobPreview {
+export function jobRowPreview(job: JobInfo, runningText: string, project?: string, now?: number): JobPreview {
   if (!job.valid) {
     return {
       prefix: "",
@@ -103,7 +127,11 @@ export function jobRowPreview(job: JobInfo, runningText: string, project?: strin
   const asks = waitingAsks(job);
   if (asks.length > 0) {
     const prefix = asks.length > 1 ? `${asks.length} questions waiting · ` : `${WAITING_LABEL} · `;
-    return { prefix, text: askSummary(asks[0]), tone: "warning" };
+    const deadline = askDeadlineShort(asks[0], now);
+    const question = askSummary(asks[0]);
+    return deadline
+      ? { prefix, text: jobOutputSnippet(question, TIMED_QUESTION_CHARS), tone: "warning", deadline }
+      : { prefix, text: question, tone: "warning" };
   }
   if (job.running) return { prefix: "", text: runningText, tone: "running" };
   const [hold, ...more] = job.holds?.filter((h) => !project || h.project === project) ?? [];
@@ -118,7 +146,7 @@ export function jobRowPreview(job: JobInfo, runningText: string, project?: strin
     return { prefix: "", text: jobResultLabel(job.lastResult), tone: "warning" };
   }
   const trouble = lastRunTrouble(job);
-  if (trouble) return trouble === "failed" ? failedPreview(job) : checksFailedPreview(job);
+  if (trouble) return failingPreview(job, trouble === "failed" ? failedPreview(job) : checksFailedPreview(job));
   if (!turnedAway && jobResultTone(job.lastResult) === "warning") {
     return { prefix: "", text: jobResultLabel(job.lastResult), tone: "warning" };
   }
@@ -129,5 +157,6 @@ export function jobRowPreview(job: JobInfo, runningText: string, project?: strin
     prefix: unread > 1 ? `${unread > 9 ? "9+" : unread} new · ` : "",
     text: snippet || description || jobResultLabel(job.lastResult) || "No runs yet",
     tone: unread > 0 ? "unread" : "muted",
+    ...(snippet && job.lastRunAt && quietSinceLastRun(job) ? { age: relativeAgo(job.lastRunAt) } : {}),
   };
 }

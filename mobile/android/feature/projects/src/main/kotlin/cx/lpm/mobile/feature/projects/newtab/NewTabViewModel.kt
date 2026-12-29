@@ -5,9 +5,15 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.claude.ClaudeOrgQuestion
+import cx.lpm.mobile.core.data.claude.canPickLaunchAccount
+import cx.lpm.mobile.core.data.claude.loadLaunchAccounts
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.AgentModeOption
@@ -15,7 +21,9 @@ import cx.lpm.mobile.core.model.AgentModelOption
 import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.LaunchpadOption
 import cx.lpm.mobile.core.model.LaunchpadTab
+import cx.lpm.mobile.core.model.NewTabAccounts
 import cx.lpm.mobile.core.model.NewTabPick
+import cx.lpm.mobile.core.model.SessionAccount
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.launchpadTabs
@@ -26,6 +34,7 @@ import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -51,6 +60,10 @@ data class NewTabUiState(
     val canResume: Boolean = false,
     /** The project's agents run on its SSH host, whose own versions the Mac can't ask. */
     val remote: Boolean = false,
+    /** The accounts the picked option's agent can start on; null where there's no choice. */
+    val accounts: NewTabAccounts? = null,
+    /** The account picked for this tab alone; null leaves it to the project. */
+    val account: SessionAccount? = null,
     val step: ActionRunStep? = null
 ) {
     val option: LaunchpadOption? = tabs?.flatMap { it.options }?.firstOrNull { it.id == picked }
@@ -75,13 +88,16 @@ private data class Offer(
     val options: List<AgentOption>?,
     val tabs: List<LaunchpadTab>?,
     val canResume: Boolean,
-    val remote: Boolean
+    val remote: Boolean,
+    /** By agent. */
+    val accounts: Map<String, NewTabAccounts>
 )
 
 private data class Picks(
     val picked: String,
     val pick: NewTabPick,
     val prompt: String,
+    val account: SessionAccount?,
     val step: ActionRunStep?
 )
 
@@ -98,23 +114,46 @@ class NewTabViewModel @AssistedInject constructor(
     @Assisted private val sessionKey: SessionKey,
     private val sessions: MacSessions,
     private val memory: NewTabPickMemory,
-    private val actionMemory: ActionMemory
+    private val actionMemory: ActionMemory,
+    private val clock: Clock
 ) : ViewModel() {
     private val picked = MutableStateFlow(memory.loadOption())
     private val pick = MutableStateFlow(memory.load())
     private val prompt = MutableStateFlow("")
+    private val account = MutableStateFlow<SessionAccount?>(null)
     private val step = MutableStateFlow<ActionRunStep?>(null)
-    private val picks = combine(picked, pick, prompt, step, ::Picks)
+    private val picks = combine(picked, pick, prompt, account, step, ::Picks)
     private val session: MacSession? get() = sessions[sessionKey]
 
     val uiState: StateFlow<NewTabUiState> = sessions.session(sessionKey)
         .flatMapLatest { s -> s?.let(::newTabState) ?: picks.map(::idle) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), idle(picks()))
 
-    private fun picks() = Picks(picked.value, pick.value, prompt.value, step.value)
+    private fun picks() = Picks(picked.value, pick.value, prompt.value, account.value, step.value)
 
-    private fun idle(p: Picks) =
-        NewTabUiState(picked = p.picked, pick = p.pick, prompt = p.prompt, step = p.step)
+    private fun idle(p: Picks) = NewTabUiState(
+        picked = p.picked,
+        pick = p.pick,
+        prompt = p.prompt,
+        account = p.account,
+        step = p.step
+    )
+
+    private fun accounts(s: MacSession): Flow<Map<String, NewTabAccounts>> = combine(
+        s.store<ProjectsStore>().state,
+        s.store<ClaudeAccountsStore>().state,
+        s.store<CodexAccountsStore>().state,
+        s.store<UsageStore>().state
+    ) { projects, claude, codex, usage ->
+        val live = projects.project(project)
+        if (live == null || !s.canPickLaunchAccount) return@combine emptyMap()
+        val parent = projects.parentProject(live)
+        val now = clock.millis().toDouble()
+        AccountAgents.mapNotNull { agent ->
+            NewTabAccounts.of(agent, live, parent, claude.accounts, codex, usage.snapshot, now)
+                ?.let { agent to it }
+        }.toMap()
+    }
 
     private fun newTabState(s: MacSession): Flow<NewTabUiState> {
         val agents = s.store<AgentLaunchStore>()
@@ -122,8 +161,9 @@ class NewTabViewModel @AssistedInject constructor(
         val offer = combine(
             agents.state,
             s.store<ProjectsStore>().state,
-            actionMemory.state
-        ) { launch, projects, remembered ->
+            actionMemory.state,
+            accounts(s)
+        ) { launch, projects, remembered, accounts ->
             val live = projects.project(project)
             val actions = if (agents.canPromptActions) live?.actions.orEmpty() else emptyList()
             Offer(
@@ -132,7 +172,8 @@ class NewTabViewModel @AssistedInject constructor(
                     launchpadTabs(actions, options) { remembered.lastUsed(project, it) }
                 },
                 canResume = live != null && agents.canResumeSessions(live),
-                remote = live?.isRemote == true
+                remote = live?.isRemote == true,
+                accounts = accounts
             )
         }.distinctUntilChanged()
         return combine(offer, picks) { o, p ->
@@ -142,7 +183,10 @@ class NewTabViewModel @AssistedInject constructor(
                 canResume = o.canResume,
                 remote = o.remote
             )
-            state.copy(pick = fitted(p.pick, state.bareAgent, o.options))
+            state.copy(
+                pick = fitted(p.pick, state.bareAgent, o.options),
+                accounts = state.option?.let { o.accounts[it.agent] }
+            )
         }
     }
 
@@ -159,6 +203,7 @@ class NewTabViewModel @AssistedInject constructor(
     /** The sheet came up: ask what the Mac can start now. */
     fun onAppear() {
         session?.store<AgentLaunchStore>()?.loadOptions()
+        session?.loadLaunchAccounts()
     }
 
     fun pickTerminal() {
@@ -181,6 +226,17 @@ class NewTabViewModel @AssistedInject constructor(
 
     fun chooseMode(value: String) {
         pick.value = uiState.value.pick.copy(mode = value)
+    }
+
+    /** Pick the account for this tab alone, asking first about one an organization may pay for. */
+    fun chooseAccount(id: String) {
+        val tool = uiState.value.accounts?.tool ?: return
+        val use = { account.value = SessionAccount(tool, id) }
+        val session = session
+        if (tool != "claude" || session == null) return use()
+        val live = session.store<ProjectsStore>().state.value.project(project)
+        session.store<ClaudeAccountsStore>()
+            .askingFirst(id, live, ClaudeOrgQuestion.Use.Session, use)
     }
 
     fun setPrompt(text: String) {
@@ -207,7 +263,8 @@ class NewTabViewModel @AssistedInject constructor(
                         model = state.pick.model,
                         effort = state.pick.effort,
                         prompt = task(),
-                        mode = if (state.modes.isEmpty()) "" else state.pick.mode
+                        mode = if (state.modes.isEmpty()) "" else state.pick.mode,
+                        account = state.accounts?.launch(state.account)?.id.orEmpty()
                     ),
                     onSpawn
                 )
@@ -270,6 +327,7 @@ class NewTabViewModel @AssistedInject constructor(
             values,
             confirmed = true,
             prompt = if (option.takesTask) task() else "",
+            account = uiState.value.run { accounts?.launch(account) },
             onSpawn = onSpawn
         )
     }
@@ -277,5 +335,9 @@ class NewTabViewModel @AssistedInject constructor(
     @AssistedFactory
     interface Factory {
         fun create(project: String, sessionKey: SessionKey): NewTabViewModel
+    }
+
+    private companion object {
+        val AccountAgents = listOf("claude", "codex")
     }
 }

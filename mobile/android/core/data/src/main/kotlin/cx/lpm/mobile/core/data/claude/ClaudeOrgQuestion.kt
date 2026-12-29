@@ -15,5 +15,7 @@ data class ClaudeOrgQuestion(
         data class Project(val name: String) : Use
 
         data object Conversation : Use
+
+        data object Session : Use
     }
 }

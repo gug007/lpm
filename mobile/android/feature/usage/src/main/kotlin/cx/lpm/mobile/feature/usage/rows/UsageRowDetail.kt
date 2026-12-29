@@ -46,9 +46,14 @@ internal fun UsageRowDetail(
     now: Double,
     macNow: Double,
     onSwitch: ((String) -> Unit)?,
+    claudeOff: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val footer = listOfNotNull(row.account?.let { inUse?.note(it) }, row.spentLine)
+    val footer = listOfNotNull(
+        stringResource(R.string.rows_signed_out_detail).takeIf { row.signedOut },
+        row.account?.let { inUse?.note(it) },
+        row.spentLine
+    )
     val fill = LpmTheme.colors.tertiarySystemGroupedBackground
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         val project = inUse?.project
@@ -63,12 +68,13 @@ internal fun UsageRowDetail(
                 macNow = macNow,
                 title = row.label,
                 subtitle = row.subtitle,
+                plan = row.plan,
                 footer = footer,
                 fill = fill,
                 fiveHourFirst = row.windowShort == "5h"
             )
         } else {
-            Waiting(row, footer)
+            Waiting(row, footer, noReading(row, claudeOff))
         }
     }
 }
@@ -140,11 +146,27 @@ private fun SwitchButton(
 }
 
 /**
+ * Why there are no limits to show: the Mac reads Claude's only once that is turned on
+ * there. A signed-out account's footer says it all.
+ */
+@Composable
+private fun noReading(row: UsageRow, claudeOff: Boolean): List<String> = when {
+    row.signedOut -> emptyList()
+
+    row.provider == "claude" && claudeOff -> listOf(
+        stringResource(R.string.rows_claude_off),
+        stringResource(R.string.rows_claude_off_hint)
+    )
+
+    else -> listOf(stringResource(R.string.rows_no_reading))
+}
+
+/**
  * A row with nothing but the day's spend, or an account that hasn't run yet, has no
  * windows to draw — the desktop's plain tooltip.
  */
 @Composable
-private fun Waiting(row: UsageRow, footer: List<String>) {
+private fun Waiting(row: UsageRow, footer: List<String>, noReading: List<String>) {
     val colors = LpmTheme.colors
     val caption = LpmTheme.typography.caption1
     Column(
@@ -166,11 +188,7 @@ private fun Waiting(row: UsageRow, footer: List<String>) {
                 color = colors.secondaryLabel
             )
         }
-        Text(
-            stringResource(R.string.rows_no_window),
-            style = caption,
-            color = colors.secondaryLabel
-        )
+        noReading.forEach { Text(it, style = caption, color = colors.secondaryLabel) }
     }
 }
 

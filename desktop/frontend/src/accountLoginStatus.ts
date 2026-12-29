@@ -1,4 +1,5 @@
 import { ACCOUNT_TOOLS, type AccountTool } from "./accountTools";
+import { projectNames } from "./projectNames";
 
 // An account's sign-in as the accounts list reads it.
 export interface AccountLoginStatus {
@@ -25,6 +26,25 @@ export function sameLoginLine({ email, sameAsName }: AccountLoginStatus, tool: A
 // "Signed in as ada@example.com now. Waiting for the browser…"
 export function waitingLine({ email }: AccountLoginStatus): string {
   return email ? `Signed in as ${email} now. Waiting for the browser…` : "Waiting for the browser…";
+}
+
+// "Work was ada@work.example.com and is now ada@example.com".
+export function changedLine(account: string, was: string, { email }: AccountLoginStatus): string {
+  return `${account} was ${was} and is now ${email}`;
+}
+
+// "shop, docs, api and 2 more projects will run on this login. Switch accounts on
+// claude.ai to go back to the old one."
+export function changedHint(projects: string[], tool: AccountTool): string {
+  const back = `Switch accounts on ${ACCOUNT_TOOLS[tool].site} to go back to the old one.`;
+  if (projects.length === 0) return back;
+  return `${projectNames(projects)} will run on this login. ${back}`;
+}
+
+// The login an account had, to tell when it comes back as someone else. One it
+// shared with another account was there to be replaced.
+export function loginToKeep(status: AccountLoginStatus): string {
+  return status.sameAsName ? "" : status.email;
 }
 
 // Signed in, as an account no other profile holds.

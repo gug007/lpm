@@ -139,13 +139,15 @@ internal fun DemoWorld.seedJobs(nowS: Long) {
                             "id" to "release-notes-v24",
                             "askedAt" to t0 - 3600,
                             "status" to "open",
+                            "expiresAt" to t0 + 86400,
                             "questions" to listOf(
                                 mapOf(
                                     "id" to "q1",
                                     "type" to "confirm",
                                     "text" to "Publish the v2.4 release notes to the blog?",
                                     "yes" to "Publish",
-                                    "no" to "Not yet"
+                                    "no" to "Not yet",
+                                    "default" to false
                                 )
                             )
                         )

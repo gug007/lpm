@@ -398,6 +398,9 @@ pub struct PoolState {
     pub max_members: usize,
     pub main: Vec<String>,
     pub allowed: Vec<String>,
+    /// The name given to the main login; empty while it has none. A paired Mac
+    /// that gets it can offer to change it.
+    pub main_label: String,
     pub accounts: Vec<AccountView>,
     pub pools: Vec<PoolView>,
 }
@@ -473,6 +476,7 @@ fn state_of(file: &PoolFile, pools: Vec<PoolView>) -> PoolState {
         max_members: MAX_MEMBERS,
         main: known(&file.main_list()),
         allowed: file.allowed.clone(),
+        main_label: file.main_label.clone(),
         accounts: ids
             .into_iter()
             .map(|id| AccountView {
@@ -557,6 +561,8 @@ pub struct PoolPatch {
     pub consent: Option<bool>,
     /// Accounts the user just confirmed are theirs alone.
     pub confirm: Option<Vec<String>>,
+    /// The main login's name; empty takes it away.
+    pub main_label: Option<String>,
 }
 
 fn apply_patch(f: &mut PoolFile, patch: PoolPatch, at: i64) -> Result<(), String> {
@@ -572,6 +578,9 @@ fn apply_patch(f: &mut PoolFile, patch: PoolPatch, at: i64) -> Result<(), String
                 f.confirmed.push(id);
             }
         }
+    }
+    if let Some(label) = patch.main_label {
+        f.main_label = crate::claude_dirs::kept_main_label(&label);
     }
     if let Some(mode) = patch.mode {
         f.mode = mode;
@@ -663,6 +672,22 @@ mod tests {
         );
         assert!(err.is_err());
         assert!(!f.enabled);
+    }
+
+    #[test]
+    fn the_main_login_can_be_named_and_unnamed() {
+        let mut f = PoolFile::default();
+        let name = |label: &str| PoolPatch {
+            main_label: Some(label.into()),
+            ..patch()
+        };
+        apply_patch(&mut f, name(" Personal "), 1).unwrap();
+        assert_eq!(f.main_label, "Personal");
+        assert_eq!(state_of(&f, vec![]).main_label, "Personal");
+        apply_patch(&mut f, patch(), 1).unwrap();
+        assert_eq!(f.main_label, "Personal");
+        apply_patch(&mut f, name("  "), 1).unwrap();
+        assert_eq!(f.main_label, "");
     }
 
     #[test]

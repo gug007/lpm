@@ -41,6 +41,7 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "load_claude_accounts",
   "save_claude_accounts",
   "remove_claude_account",
+  "claude_account_conversations",
   "claude_accounts_status",
   "claude_account_usage",
   "claude_pool_state",
@@ -299,6 +300,17 @@ function prefixPanes(slug: string, entries: StatusEntry[] | undefined): StatusEn
   return (entries ?? []).map((e) => (e.paneID ? { ...e, paneID: prefixName(slug, e.paneID) } : e));
 }
 
+// The project names `entry` holds under `keys`, marked as the host's.
+function markKeys(slug: string, keys: string[], entry: unknown): unknown {
+  if (!entry || typeof entry !== "object") return entry;
+  const marked = { ...(entry as Record<string, unknown>) };
+  for (const key of keys) {
+    const name = marked[key];
+    if (typeof name === "string") marked[key] = prefixName(slug, name);
+  }
+  return marked;
+}
+
 // A host's job row: stamped with the machine it lives on, its projects marked.
 // A standalone row keeps its empty targets; `host` is what routes it.
 function translateJob(slug: string, row: unknown): unknown {
@@ -313,12 +325,7 @@ function translateJob(slug: string, row: unknown): unknown {
     asks?: unknown;
     liveRuns?: unknown;
     holds?: unknown;
-  };
-  const markKeys = (keys: string[]) => (entry: unknown) => {
-    if (!entry || typeof entry !== "object") return entry;
-    const marked = { ...(entry as Record<string, unknown>) };
-    for (const key of keys) if (typeof marked[key] === "string") marked[key] = prefixName(slug, marked[key]);
-    return marked;
+    unreadIn?: unknown;
   };
   const onHost = (ask: unknown) => {
     const a = ask as { project?: unknown } | null;
@@ -333,9 +340,10 @@ function translateJob(slug: string, row: unknown): unknown {
     ...(job.ask ? { ask: onHost(job.ask) } : {}),
     ...(Array.isArray(job.asks) ? { asks: job.asks.map(onHost) } : {}),
     ...(Array.isArray(job.liveRuns)
-      ? { liveRuns: job.liveRuns.map(markKeys(["project", "runningIn", "takeOverIn"])) }
+      ? { liveRuns: job.liveRuns.map((entry) => markKeys(slug, ["project", "runningIn", "takeOverIn"], entry)) }
       : {}),
-    ...(Array.isArray(job.holds) ? { holds: job.holds.map(markKeys(["project", "copy"])) } : {}),
+    ...(Array.isArray(job.holds) ? { holds: job.holds.map((entry) => markKeys(slug, ["project", "copy"], entry)) } : {}),
+    ...(Array.isArray(job.unreadIn) ? { unreadIn: job.unreadIn.map((entry) => markKeys(slug, ["project"], entry)) } : {}),
     ...(typeof job.project === "string" ? { project: prefixName(slug, job.project) } : {}),
     ...(Array.isArray(job.targets) ? { targets: mark(job.targets) } : {}),
     ...(Array.isArray(job.archivedTargets) ? { archivedTargets: mark(job.archivedTargets) } : {}),
@@ -472,7 +480,7 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
     return result.map((row) => translateJob(slug, row));
   }
   // The tab carrying a run on opens here, in the host's project.
-  if (cmd === "take_over_job_run" && result && typeof result === "object") {
+  if ((cmd === "take_over_job_run" || cmd === "continue_job_run") && result && typeof result === "object") {
     const tab = result as { project: string; task: { claudeSession: { sourceProject: string } } };
     const session = tab.task.claudeSession;
     return {
@@ -483,13 +491,10 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
       },
     };
   }
-  // A run that worked in a copy names it, for "Open copy".
+  // A run names the copy it worked in, for "Open copy", and the project its
+  // conversation can go on in.
   if (cmd === "job_history" && Array.isArray(result)) {
-    return result.map((entry) =>
-      entry && typeof entry === "object" && typeof (entry as { copy?: unknown }).copy === "string"
-        ? { ...entry, copy: prefixName(slug, (entry as { copy: string }).copy) }
-        : entry,
-    );
+    return result.map((entry) => markKeys(slug, ["copy", "terminalIn"], entry));
   }
   // The host's live terminals in a project, named by its own pty ids — and,
   // when asked `withTabs`, the ids of its open tabs alongside.

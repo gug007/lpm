@@ -38,6 +38,7 @@ import kotlinx.serialization.json.JsonObject
 class AutomationDetailActions(
     val back: () -> Unit = {},
     val edit: () -> Unit = {},
+    val pickProject: (String) -> Unit = {},
     val setEnabled: (Boolean) -> Unit = {},
     val toggleSchedule: () -> Unit = {},
     val toggleSetup: () -> Unit = {},
@@ -105,7 +106,7 @@ fun AutomationDetailScreen(
                     .padding(top = HeaderlessTopPadding, bottom = 16.dp)
             ) {
                 if (job != null) {
-                    DetailHeader(state)
+                    DetailHeader(state, actions.pickProject)
                     state.hold?.let { AutomationHoldSection(it, actions) }
                     val askCard: @Composable (AutomationAsk) -> Unit = { ask ->
                         key(ask.id) {

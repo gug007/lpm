@@ -76,7 +76,7 @@ interface AccountsState {
   refreshStatuses: () => Promise<void>;
   add: (label: string) => Promise<ClaudeAccount>;
   rename: (id: string, label: string) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  remove: (id: string, keepConversations: boolean) => Promise<void>;
 }
 
 export const useAccountsStore = create<AccountsState>((set, get) => {
@@ -130,12 +130,12 @@ export const useAccountsStore = create<AccountsState>((set, get) => {
     rename: async (id, label) =>
       persist(get().accounts.map((a) => (a.id === id ? { ...a, label } : a))),
 
-    remove: async (id) => {
+    remove: async (id, keepConversations) => {
       // The command deletes the account's isolated credential dir server-side,
       // so it replaces the SaveClaudeAccounts write rather than layering on it.
       set({ accounts: get().accounts.filter((a) => a.id !== id) });
       try {
-        await RemoveClaudeAccount(id);
+        await RemoveClaudeAccount(id, keepConversations);
       } catch (err) {
         await get().hydrate();
         throw err;

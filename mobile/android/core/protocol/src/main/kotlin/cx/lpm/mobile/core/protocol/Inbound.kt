@@ -196,7 +196,8 @@ sealed interface Inbound {
         val jobs: List<AutomationJob>,
         val error: String?,
         val machines: List<AutomationMachine> = emptyList(),
-        val defaultAgent: String? = null
+        val defaultAgent: String? = null,
+        val missingAgents: List<String> = emptyList()
     ) : Inbound
 
     data class JobHistory(
@@ -215,6 +216,7 @@ sealed interface Inbound {
 
     data class AutomationMutation(val project: String, val jobId: String, val error: String?) :
         Inbound
+    data class AutomationsPause(val error: String?) : Inbound
     data class AutomationFollowup(val project: String, val jobId: String, val error: String?) :
         Inbound
     data class AutomationAnswer(val project: String, val jobId: String, val error: String?) :

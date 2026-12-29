@@ -40,7 +40,7 @@ internal fun StatsSummaryTiles(
     val cache = cacheShare(totals)
     val reasoning = reasoningShare(totals)
     val cost = estimateTotalCost(stats.models)
-    val projectCount = stats.projects.size
+    val projectCount = usageProjectCount(stats.projects, stats.copies)
     Column(modifier, verticalArrangement = Arrangement.spacedBy(TileSpacing)) {
         TileRow(
             first = {

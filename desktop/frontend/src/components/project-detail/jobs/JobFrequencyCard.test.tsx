@@ -103,6 +103,47 @@ describe("JobFrequencyCard", () => {
     expect(host.textContent).not.toContain("Next runs");
   });
 
+  it("keeps Weekly, and its days, when the only one is cleared", () => {
+    click("Weekly");
+    click("Mon");
+    expect(button("Weekly").getAttribute("aria-pressed") ?? button("Weekly").getAttribute("aria-selected")).toBe("true");
+    expect(button("Sun")).toBeTruthy();
+    expect(host.textContent).toContain("Pick at least one day.");
+    expect(host.textContent).not.toContain("Next runs");
+    click("Sun");
+    expect(latest.days).toEqual(["sun"]);
+    expect(host.textContent).not.toContain("Pick at least one day.");
+    click("Daily");
+    expect(latest).toMatchObject({ weekly: false, days: [] });
+    expect(host.textContent).toContain("Next runs");
+  });
+
+  it("keeps an interval's Certain days when the last is cleared", () => {
+    act(() =>
+      root.render(
+        <Harness key="gap" initial={{ ...defaultJobDraft(), scheduleMode: "interval", intervalDays: ["sat"] }} />,
+      ),
+    );
+    click("Sat");
+    expect(button("Certain days")).toBeTruthy();
+    expect(host.textContent).toContain("Pick at least one day.");
+  });
+
+  it("names the days it runs on, or draws from them", () => {
+    const row = (label: string) =>
+      [...host.querySelectorAll("span")].find((s) => s.textContent === label)?.parentElement?.textContent;
+    expect(row("Days")).toBe("DaysEvery day");
+    click("Weekly");
+    expect(row("Days")).toBeUndefined();
+    click("Thu");
+    expect(row("Days")).toBe("DaysEvery picked day");
+    click("Every picked day");
+    const options = [...document.body.querySelectorAll("button")].filter((b) => !host.contains(b));
+    expect(options.map((b) => b.textContent)).toEqual(["Every picked day", "1 random day a week"]);
+    act(() => options[1].click());
+    expect(latest).toMatchObject({ randomDays: true, pickDays: 1 });
+  });
+
   it("shows the rows without a recap, and a problem under them", () => {
     expect(host.textContent).toContain("Repeat");
     expect(host.textContent).not.toContain("Every day at 09:00");

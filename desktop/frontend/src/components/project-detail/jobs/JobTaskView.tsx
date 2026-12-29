@@ -25,6 +25,7 @@ import { otherRunReplyHint } from "./otherRun";
 import { JobCheckFailure, type JobCheckSend } from "./JobCheckFailure";
 import { CopyMessageButton } from "./CopyMessageButton";
 import { JobRunPageHeader } from "./JobRunPageHeader";
+import { JobRunActions } from "./JobRunActions";
 import { JobStopButton } from "./JobStopButton";
 import { useFollowBottom } from "./useFollowBottom";
 import { useReplyUnderWay } from "./useReplyUnderWay";
@@ -70,6 +71,8 @@ interface JobTaskViewProps {
   zoom: ContentZoom;
   onBack: () => void;
   onStop: () => void;
+  // Start the automation again in this project and open the new run.
+  onRunAgain: () => Promise<void>;
   // Open the run going now, when it isn't part of this conversation: its own
   // page, or the conversation of the run entry it's a reply in.
   onWatch: (rootAt?: number) => void;
@@ -89,6 +92,7 @@ export function JobTaskView({
   zoom,
   onBack,
   onStop,
+  onRunAgain,
   onWatch,
   onChanged,
   onOpenCopy,
@@ -253,13 +257,16 @@ export function JobTaskView({
 
   const root = thread?.root;
   const meta = root
-    ? [project, jobEntryLabel(root), relativeAgo(root.at)].filter(Boolean).join(" · ")
+    ? [project, jobEntryLabel(root), root.startedBy, relativeAgo(root.at)].filter(Boolean).join(" · ")
     : project;
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <JobRunPageHeader job={job} meta={meta} zoom={zoom} onBack={onBack}>
         {underWay && <JobStopButton onStop={onStop} disabled={job.run?.stopping} />}
+        {thread && !underWay && (
+          <JobRunActions project={project} job={job} threads={threads} thread={thread} onRunAgain={onRunAgain} />
+        )}
         <button
           type="button"
           onClick={() => {

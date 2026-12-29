@@ -2,6 +2,7 @@
 //! compare with the period before, without scanning the history files again:
 //! each day's usage per project and agent, and the previous period's totals.
 use crate::agent_usage::{DailyModelUsage, TokenUsage, UsageBreakdown, UsageEvent};
+use crate::agent_usage_timeline::ModelTokens;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -32,7 +33,7 @@ pub struct PreviousUsage {
 struct Cell {
     sessions: HashSet<String>,
     started: usize,
-    models: BTreeMap<(String, bool, bool), TokenUsage>,
+    models: ModelTokens,
 }
 
 /// Rows keyed by (date, project, provider) while the events are added up.
@@ -50,10 +51,7 @@ impl DailyProjects {
             ))
             .or_default();
         cell.sessions.insert(session_key.to_string());
-        cell.models
-            .entry((event.model.clone(), event.fast, event.long_context))
-            .or_default()
-            .add(event.tokens);
+        cell.models.add(event);
     }
 
     pub(crate) fn mark_started(&mut self, date: &str, project: &str, provider: &str) {
@@ -66,17 +64,7 @@ impl DailyProjects {
     pub(crate) fn into_days(self) -> HashMap<String, Vec<DailyProjectUsage>> {
         let mut days: HashMap<String, Vec<DailyProjectUsage>> = HashMap::new();
         for ((date, project, provider), cell) in self.0 {
-            let models = cell
-                .models
-                .into_iter()
-                .map(|((model, fast, long_context), tokens)| DailyModelUsage {
-                    provider: provider.clone(),
-                    model,
-                    tokens,
-                    fast,
-                    long_context,
-                })
-                .collect();
+            let models = cell.models.into_rows(&provider);
             days.entry(date).or_default().push(DailyProjectUsage {
                 project,
                 provider,
@@ -114,16 +102,23 @@ pub(crate) fn merge_day_projects(into: &mut Vec<DailyProjectUsage>, rows: Vec<Da
     }
 }
 
-/// The phone's Stats screen reads neither, so its replies stay the size they were.
+/// Leaves out what the phone's Stats screen doesn't read, to keep its replies
+/// small: the period before, each day's projects, and an hour's models too.
 pub(crate) fn strip_for_phone(stats: &mut Value) {
     if let Some(fields) = stats.as_object_mut() {
         fields.remove("previous");
     }
-    if let Some(days) = stats.get_mut("daily").and_then(Value::as_array_mut) {
-        for day in days {
-            if let Some(fields) = day.as_object_mut() {
-                fields.remove("projects");
-            }
+    drop_from_rows(stats, "daily", &["projects"]);
+    drop_from_rows(stats, "hours", &["projects", "models"]);
+}
+
+fn drop_from_rows(stats: &mut Value, list: &str, fields: &[&str]) {
+    let Some(rows) = stats.get_mut(list).and_then(Value::as_array_mut) else {
+        return;
+    };
+    for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+        for field in fields {
+            row.remove(*field);
         }
     }
 }

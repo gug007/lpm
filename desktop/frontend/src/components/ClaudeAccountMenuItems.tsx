@@ -1,8 +1,9 @@
-import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
+import { MAIN_LOGIN, SAME_AS_SETTINGS, accountLabel } from "../claudePoolText";
+import { mainAccountsText } from "../claudeProjectPool";
 import { useKnownClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";
 import { useMenuAccountUsage } from "../hooks/useMenuAccountUsage";
 import { peerSlugOf } from "../peer/markers";
-import { MAIN_POOL, poolForProjectKey } from "../store/claudePool";
+import { claudeNeedsSignIn } from "../store/accountSignIn";
 import type { ClaudeAccountChoice } from "../types";
 import { AccountMenuRow } from "./AccountMenuRow";
 import { CornerUpLeftIcon, RefreshIcon, SettingsIcon, UserIcon } from "./icons";
@@ -43,7 +44,8 @@ export function ClaudeAccountMenuItems({
   onClose,
 }: ClaudeAccountMenuItemsProps) {
   const machine = useKnownClaudeAccountsOf(projectName);
-  const { usageOf, reserve } = useMenuAccountUsage(peerSlugOf(projectName), "claude", machine?.pool?.switchAt);
+  const host = peerSlugOf(projectName);
+  const { usageOf, reserve } = useMenuAccountUsage(host, "claude", machine?.pool?.switchAt);
   if (!machine || machine.accounts.length === 0) return null;
   const { accounts, statuses, pool } = machine;
 
@@ -59,13 +61,7 @@ export function ClaudeAccountMenuItems({
   const parentText = (() => {
     if (!parent) return "";
     if (parent.kind === "pin") return label(parent.id || MAIN_LOGIN);
-    return parent.kind === "list" ? parent.ids.map(label).join(", ") : "Main accounts";
-  })();
-  const mainNow = (() => {
-    if (!pool?.active) return "Main login";
-    const current = poolForProjectKey(pool, MAIN_POOL)?.current;
-    const name = current ? label(current) : "Main login";
-    return pool.paused ? `Paused · ${name}` : name;
+    return parent.kind === "list" ? parent.ids.map(label).join(", ") : SAME_AS_SETTINGS;
   })();
   const list = own?.kind === "list" ? own.ids : [];
   const pinned = own?.kind === "pin" ? own.id : null;
@@ -87,10 +83,10 @@ export function ClaudeAccountMenuItems({
         </>
       )}
       <ContextMenuItem
-        label="Main accounts"
+        label={SAME_AS_SETTINGS}
+        description={mainAccountsText(pool, label)}
         selected={own?.kind === "main"}
         icon={<RefreshIcon />}
-        trailing={<span className="text-[10px]">{mainNow}</span>}
         onClick={then(() => onPick({ kind: "main" }))}
       />
       <ContextMenuSeparator />
@@ -99,8 +95,9 @@ export function ClaudeAccountMenuItems({
       </div>
       <AccountMenuRow
         tool="claude"
-        label="Main login only"
+        label={label(MAIN_LOGIN)}
         signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
+        signsIn={claudeNeedsSignIn(host, machine, MAIN_LOGIN)}
         usage={usageOf(MAIN_LOGIN)}
         reserve={reserve}
         current={pinned === ""}
@@ -113,6 +110,7 @@ export function ClaudeAccountMenuItems({
           key={a.id}
           label={a.label}
           signedIn={statuses[a.id]?.signedIn !== false}
+          signsIn={claudeNeedsSignIn(host, machine, a.id)}
           usage={usageOf(a.id)}
           reserve={reserve}
           current={pinned === a.id}

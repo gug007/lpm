@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { bucketDays, calendarDays, defaultGrain, grainChoices } from "./chartBuckets";
-import { axisLabels, peakIndex } from "./chartAxis";
+import {
+  bucketDays,
+  bucketHours,
+  calendarDays,
+  defaultGrain,
+  grainChoices,
+} from "./chartBuckets";
+import { axisLabels, peakIndex, peakLabel } from "./chartAxis";
 import { day } from "./statsFixtures";
 
 // 2026-10-24 is a Saturday.
@@ -64,6 +70,43 @@ describe("bucketDays", () => {
   });
 });
 
+describe("bucketHours", () => {
+  const now = new Date(2026, 9, 24, 15, 40);
+  const buckets = bucketHours(
+    [
+      day("2026-10-24T00", [{ project: "a", total: 5 }]),
+      day("2026-10-24T11", [{ project: "a", total: 40 }]),
+      day("2026-10-24T15", [{ project: "b", total: 20, provider: "codex" }]),
+    ],
+    now,
+  );
+
+  it("draws the whole day, adding up to its total", () => {
+    expect(buckets).toHaveLength(24);
+    expect(buckets.reduce((sum, bucket) => sum + bucket.totalTokens, 0)).toBe(65);
+    expect(buckets[11].claudeTokens).toBe(40);
+    expect(buckets[15].codexTokens).toBe(20);
+  });
+
+  it("stripes only the running hour and leaves the ones to come empty", () => {
+    expect(buckets.flatMap((bucket, hour) => (bucket.partial ? [hour] : []))).toEqual([15]);
+    expect(buckets.filter((bucket) => bucket.ahead)).toHaveLength(8);
+    expect(buckets[14].ahead).toBe(false);
+  });
+
+  it("labels every sixth hour and names the busiest one", () => {
+    expect(axisLabels(buckets, "hour").map((label) => label.index)).toEqual([0, 6, 12, 18]);
+    const peak = peakIndex(buckets.map((bucket) => bucket.totalTokens))!;
+    expect(peak).toBe(11);
+    expect(peakLabel(buckets[peak], "hour")).toMatch(/^11(:00|\sAM)$/);
+  });
+
+  it("counts another time zone's hour that hasn't come here yet", () => {
+    const later = bucketHours([day("2026-10-25T18", [{ project: "a", total: 7 }])], now);
+    expect(later[18]).toMatchObject({ totalTokens: 7, ahead: false });
+  });
+});
+
 describe("chart axis", () => {
   it("labels Mondays on a month of days and finds the peak", () => {
     const days = calendarDays(
@@ -77,6 +120,6 @@ describe("chart axis", () => {
     const buckets = bucketDays(days, "day", TODAY);
     const labelled = axisLabels(buckets, "day").map((label) => buckets[label.index].date);
     expect(labelled).toEqual(["2026-09-28", "2026-10-05", "2026-10-12", "2026-10-19"]);
-    expect(buckets[peakIndex(buckets) ?? -1].date).toBe("2026-10-14");
+    expect(buckets[peakIndex(buckets.map((b) => b.totalTokens)) ?? -1].date).toBe("2026-10-14");
   });
 });

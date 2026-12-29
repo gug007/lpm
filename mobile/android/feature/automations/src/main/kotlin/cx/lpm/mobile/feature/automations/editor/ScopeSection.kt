@@ -25,8 +25,9 @@ import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.automations.R
 
 /**
- * The projects an automation runs in, one tap each; none is standalone (iOS
- * `AutomationScopeSection`). A long list can be searched, as on the desktop.
+ * The projects an automation runs in, one tap each, or every one of them; none is
+ * standalone (iOS `AutomationScopeSection`). A long list can be searched, as on the
+ * desktop.
  */
 @Composable
 internal fun ScopeSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
@@ -36,6 +37,7 @@ internal fun ScopeSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
     val shown = if (searchable) matchingProjects(state.projects, query) else state.projects
     val footer = when {
         !state.scopeEditable -> null
+        state.draft.everyProject -> stringResource(R.string.editor_every_project_footer)
         targets.isEmpty() -> stringResource(R.string.editor_standalone_footer)
         targets.size == 1 -> stringResource(R.string.editor_target_footer)
         else -> stringResource(R.string.editor_targets_footer)
@@ -49,6 +51,12 @@ internal fun ScopeSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
             ValueRow(stringResource(R.string.editor_runs_in), state.scopeLabel)
             return@ListSection
         }
+        EveryProjectRow(
+            on = state.draft.everyProject,
+            problem = state.everyProjectProblem,
+            onChange = { on -> onEdit { it.withEveryProject(on) } }
+        )
+        if (state.draft.everyProject) return@ListSection
         if (searchable) FindProjectRow(query, onQueryChange = { query = it })
         shown.forEach { project ->
             CheckRow(project.label, checked = project.name in targets) {

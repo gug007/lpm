@@ -1,11 +1,13 @@
 use crate::agent_usage_claude::collect_claude_events;
 use crate::agent_usage_codex::collect_codex_events;
-use crate::agent_usage_detail::{DailyProjectUsage, DailyProjects, PreviousUsage};
+use crate::agent_usage_detail::{DailyProjectUsage, PreviousUsage};
+use crate::agent_usage_removed as removed;
+use crate::agent_usage_timeline::{ModelTokens, Timeline};
 use crate::config;
 use chrono::{DateTime, Duration, Local};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 pub(crate) const RECENT_SESSIONS: usize = 50;
@@ -96,6 +98,9 @@ pub struct AgentSessionUsage {
     pub(crate) started_at: i64,
     pub(crate) last_at: i64,
     pub(crate) tokens: TokenUsage,
+    /// What each of its models used, for the session's cost.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) models: Vec<DailyModelUsage>,
     /// Which computer ran it ("local" or a paired one's slug); set only when
     /// several computers' sessions are listed together.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -120,10 +125,17 @@ pub struct AgentUsageStats {
     pub(crate) projects: Vec<UsageBreakdown>,
     pub(crate) models: Vec<UsageBreakdown>,
     pub(crate) daily: Vec<DailyUsage>,
+    /// Today's usage by the hour, each `date` ending in `T09`. Only for today, and
+    /// an older lpm sends none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) hours: Option<Vec<DailyUsage>>,
     pub(crate) recent_sessions: Vec<AgentSessionUsage>,
     pub(crate) sources: Vec<UsageSource>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) previous: Option<PreviousUsage>,
+    /// The duplicates and worktrees among the projects, each with its original.
+    #[serde(skip_serializing_if = "BTreeMap::is_empty")]
+    pub(crate) copies: BTreeMap<String, String>,
 }
 
 #[derive(Clone)]
@@ -139,13 +151,20 @@ pub(crate) struct UsageEvent {
     pub(crate) long_context: bool,
 }
 
+#[derive(Default)]
 pub(crate) struct ProjectRoot {
     pub(crate) name: String,
     pub(crate) root: PathBuf,
+    /// The original of a duplicate or a worktree; empty for any other project.
+    pub(crate) parent: String,
 }
 
+#[derive(Default)]
 pub(crate) struct ProjectMatcher {
+    /// The deepest folder first.
     pub(crate) roots: Vec<ProjectRoot>,
+    /// Folders of projects no longer in lpm, and what their usage counts under.
+    pub(crate) removed: HashMap<PathBuf, String>,
 }
 
 impl ProjectMatcher {
@@ -158,7 +177,11 @@ impl ProjectMatcher {
                     return None;
                 }
                 let root = normalize_path(Path::new(&info.root));
-                Some(ProjectRoot { name, root })
+                Some(ProjectRoot {
+                    name,
+                    root,
+                    parent: info.parent_name,
+                })
             })
             .collect();
         roots.sort_by(|a, b| {
@@ -167,7 +190,18 @@ impl ProjectMatcher {
                 .count()
                 .cmp(&a.root.components().count())
         });
-        Self { roots }
+        Self {
+            roots,
+            removed: HashMap::new(),
+        }
+    }
+
+    /// `load`, plus the folders of the projects removed from lpm.
+    pub(crate) fn load_with_removed() -> Self {
+        Self {
+            removed: removed::folders(),
+            ..Self::load()
+        }
     }
 
     /// Changes whenever a project is added, removed, renamed or moved.
@@ -178,6 +212,9 @@ impl ProjectMatcher {
             project.name.hash(&mut hasher);
             project.root.hash(&mut hasher);
         }
+        let mut removed: Vec<_> = self.removed.iter().collect();
+        removed.sort_unstable();
+        removed.hash(&mut hasher);
         hasher.finish()
     }
 
@@ -186,10 +223,20 @@ impl ProjectMatcher {
             return None;
         }
         let cwd = normalize_path(Path::new(cwd));
-        self.roots
+        let project = self
+            .roots
             .iter()
-            .find(|project| cwd.starts_with(&project.root))
-            .map(|project| project.name.clone())
+            .find(|project| cwd.starts_with(&project.root));
+        if !self.removed.is_empty() {
+            let deeper = cwd
+                .ancestors()
+                .take_while(|folder| project.is_none_or(|project| *folder != project.root))
+                .find_map(|folder| self.removed.get(folder));
+            if deeper.is_some() {
+                return deeper.cloned();
+            }
+        }
+        project.map(|project| project.name.clone())
     }
 }
 
@@ -286,17 +333,10 @@ struct GroupAggregate {
 struct SessionAggregate {
     provider: String,
     project: String,
-    models: BTreeSet<String>,
+    models: ModelTokens,
     started_at: i64,
     last_at: i64,
     tokens: TokenUsage,
-}
-
-#[derive(Default)]
-struct DailyAggregate {
-    claude_tokens: u64,
-    codex_tokens: u64,
-    models: BTreeMap<(String, String, bool, bool), TokenUsage>,
 }
 
 fn period_cutoff(days: i64) -> Result<Option<i64>, String> {
@@ -321,12 +361,6 @@ fn previous_cutoff(days: i64) -> Result<Option<i64>, String> {
 fn day_start(days_ago: i64) -> Result<i64, String> {
     let start_date = Local::now().date_naive() - Duration::days(days_ago);
     Ok(crate::localday::midnight(start_date)?.timestamp_millis())
-}
-
-fn local_date(timestamp: i64) -> String {
-    DateTime::from_timestamp_millis(timestamp)
-        .map(|value| value.with_timezone(&Local).format("%Y-%m-%d").to_string())
-        .unwrap_or_default()
 }
 
 fn breakdowns(
@@ -366,16 +400,18 @@ fn aggregate(events: Vec<UsageEvent>, days: i64, sources: Vec<UsageSource>) -> A
     let mut project_groups: HashMap<String, GroupAggregate> = HashMap::new();
     let mut model_groups: HashMap<(String, bool, bool), GroupAggregate> = HashMap::new();
     let mut sessions: HashMap<String, SessionAggregate> = HashMap::new();
-    let mut daily: BTreeMap<String, DailyAggregate> = BTreeMap::new();
-    let mut day_projects = DailyProjects::default();
+    let mut daily = Timeline::days();
+    let mut hours = (days == 1).then(Timeline::hours);
     for event in events {
         totals.add(event.tokens);
         let session_key = format!(
             "{}\0{}\0{}",
             event.provider, event.project, event.session_id
         );
-        let date = local_date(event.timestamp);
-        day_projects.add(&date, &event, &session_key);
+        daily.add(&event, &session_key);
+        if let Some(hours) = hours.as_mut() {
+            hours.add(&event, &session_key);
+        }
         let provider = provider_groups
             .entry(event.provider.to_string())
             .or_default();
@@ -401,53 +437,42 @@ fn aggregate(events: Vec<UsageEvent>, days: i64, sources: Vec<UsageSource>) -> A
                 last_at: event.timestamp,
                 ..Default::default()
             });
-        session.models.insert(event.model.clone());
+        session.models.add(&event);
         session.started_at = session.started_at.min(event.timestamp);
         session.last_at = session.last_at.max(event.timestamp);
         session.tokens.add(event.tokens);
-        let day = daily.entry(date).or_default();
-        if event.provider == "claude" {
-            day.claude_tokens = day.claude_tokens.saturating_add(event.tokens.total_tokens);
-        } else {
-            day.codex_tokens = day.codex_tokens.saturating_add(event.tokens.total_tokens);
-        }
-        day.models
-            .entry((
-                event.provider.to_string(),
-                event.model,
-                event.fast,
-                event.long_context,
-            ))
-            .or_default()
-            .add(event.tokens);
     }
     let session_count = sessions.len();
     for session in sessions.values() {
-        day_projects.mark_started(
-            &local_date(session.started_at),
-            &session.project,
-            &session.provider,
-        );
+        for timeline in std::iter::once(&mut daily).chain(hours.as_mut()) {
+            timeline.mark_started(session.started_at, &session.project, &session.provider);
+        }
     }
-    let mut day_projects = day_projects.into_days();
-    let mut recent_sessions: Vec<AgentSessionUsage> = sessions
-        .into_values()
-        .map(|session| AgentSessionUsage {
-            provider: session.provider,
-            project: session.project,
-            model: if session.models.len() == 1 {
-                session.models.into_iter().next().unwrap_or_default()
-            } else {
-                "Multiple models".into()
-            },
-            started_at: session.started_at,
-            last_at: session.last_at,
-            tokens: session.tokens,
-            machine: None,
+    let mut newest: Vec<SessionAggregate> = sessions.into_values().collect();
+    newest.sort_by(|a, b| b.last_at.cmp(&a.last_at));
+    newest.truncate(RECENT_SESSIONS);
+    let recent_sessions = newest
+        .into_iter()
+        .map(|session| {
+            let models = session.models.into_rows(&session.provider);
+            let first = models.first().map(|row| row.model.clone());
+            let several = models.iter().any(|row| Some(&row.model) != first.as_ref());
+            AgentSessionUsage {
+                provider: session.provider,
+                project: session.project,
+                model: if several {
+                    "Multiple models".into()
+                } else {
+                    first.unwrap_or_default()
+                },
+                started_at: session.started_at,
+                last_at: session.last_at,
+                tokens: session.tokens,
+                models,
+                machine: None,
+            }
         })
         .collect();
-    recent_sessions.sort_by(|a, b| b.last_at.cmp(&a.last_at));
-    recent_sessions.truncate(RECENT_SESSIONS);
     let provider_labels = HashMap::from([
         ("claude".to_string(), "Claude Code".to_string()),
         ("codex".to_string(), "Codex".to_string()),
@@ -465,40 +490,36 @@ fn aggregate(events: Vec<UsageEvent>, days: i64, sources: Vec<UsageSource>) -> A
                 .map(|((model, _, _), aggregate)| (model, aggregate)),
             &HashMap::new(),
         ),
-        daily: daily
-            .into_iter()
-            .map(|(date, totals)| DailyUsage {
-                projects: day_projects.remove(&date).unwrap_or_default(),
-                date,
-                claude_tokens: totals.claude_tokens,
-                codex_tokens: totals.codex_tokens,
-                total_tokens: totals.claude_tokens.saturating_add(totals.codex_tokens),
-                models: totals
-                    .models
-                    .into_iter()
-                    .map(
-                        |((provider, model, fast, long_context), tokens)| DailyModelUsage {
-                            provider,
-                            model,
-                            tokens,
-                            fast,
-                            long_context,
-                        },
-                    )
-                    .collect(),
-            })
-            .collect(),
+        daily: daily.into_rows(),
+        hours: hours.map(Timeline::into_rows),
         recent_sessions,
         sources,
         previous: None,
+        copies: BTreeMap::new(),
     }
+}
+
+fn copies_in(stats: &AgentUsageStats, projects: &[ProjectRoot]) -> BTreeMap<String, String> {
+    let earlier = stats.previous.iter().flat_map(|p| &p.projects);
+    let used: HashSet<&str> = stats
+        .projects
+        .iter()
+        .chain(earlier)
+        .map(|row| row.key.as_str())
+        .collect();
+    projects
+        .iter()
+        .filter(|project| !project.parent.is_empty() && used.contains(project.name.as_str()))
+        .map(|project| (project.name.clone(), project.parent.clone()))
+        .collect()
 }
 
 fn load_agent_usage_stats(days: i64) -> Result<AgentUsageStats, String> {
     let cutoff = period_cutoff(days)?;
     let previous_from = previous_cutoff(days)?;
     let since = previous_from.or(cutoff);
-    let (events, sources) = collect_usage_events(&ProjectMatcher::load(), since);
+    let matcher = ProjectMatcher::load_with_removed();
+    let (events, sources) = collect_usage_events(&matcher, since);
     let (events, earlier): (Vec<_>, Vec<_>) = events
         .into_iter()
         .partition(|event| cutoff.is_none_or(|cutoff| event.timestamp >= cutoff));
@@ -512,6 +533,7 @@ fn load_agent_usage_stats(days: i64) -> Result<AgentUsageStats, String> {
     });
     let mut stats = aggregate(events, days, sources);
     stats.previous = previous;
+    stats.copies = copies_in(&stats, &matcher.roots);
     Ok(stats)
 }
 
@@ -542,8 +564,8 @@ pub fn agent_usage_stats(days: i64) -> Result<AgentUsageStats, String> {
 }
 
 #[cfg(test)]
-pub(crate) fn aggregate_for_test(events: Vec<UsageEvent>) -> AgentUsageStats {
-    aggregate(events, 0, Vec::new())
+pub(crate) fn aggregate_for_days(events: Vec<UsageEvent>, days: i64) -> AgentUsageStats {
+    aggregate(events, days, Vec::new())
 }
 
 #[cfg(test)]
@@ -552,7 +574,9 @@ pub(crate) fn test_matcher(root: &Path) -> ProjectMatcher {
         roots: vec![ProjectRoot {
             name: "lpm".into(),
             root: normalize_path(root),
+            ..Default::default()
         }],
+        ..Default::default()
     }
 }
 

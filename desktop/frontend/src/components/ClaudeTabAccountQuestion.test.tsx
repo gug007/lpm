@@ -179,4 +179,24 @@ describe("ClaudeTabAccountQuestion", () => {
     act(() => button("Move 1 tab").click());
     expect(mocks.answer).toHaveBeenCalledWith(["t5"]);
   });
+
+  it("asks only about moving after lpm switched itself, the idle tabs ticked", () => {
+    act(() =>
+      useTabAccountQuestion.setState({
+        question: {
+          projectNames: ["storefront"],
+          choice: null,
+          account: "side",
+          asked: [{ ...STOREFRONT, tabs: STOREFRONT.tabs.slice(0, 2) }],
+        },
+      }),
+    );
+    expect(document.body.textContent).toContain("New Claude sessions already start on Personal.");
+    expect(document.body.textContent).toContain("storefront");
+    expect(box("Fix checkout rounding").checked).toBe(false);
+    expect(box("Plan five features").checked).toBe(true);
+    expect(button("New sessions only")).toBeUndefined();
+    act(() => button("Move 1 tab").click());
+    expect(mocks.answer).toHaveBeenCalledWith(["t2"]);
+  });
 });

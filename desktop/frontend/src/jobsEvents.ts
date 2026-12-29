@@ -94,6 +94,25 @@ export function eventNote(on: JobEventKind, noMail: boolean): string {
 
 const isBranchEvent = (on: JobEventKind) => on === "ciFailed" || on === "prReviewed" || on === "prOpened";
 
+// Whether something happening in any project starts it: the way of an event
+// automation with no project of its own (event_happening.rs). An email or a
+// Linear issue is no project's to begin with.
+export function heardFromAnyProject(draft: JobDraft): boolean {
+  if (draft.scheduleKind !== "event" || draft.everyProject || draft.targets.length > 0) return false;
+  if (draft.eventOn === "mailReceived") return false;
+  if (draft.eventOn === "agentFinished") return splitNames(draft.eventFrom).length === 0;
+  return !(isIssueEvent(draft.eventOn) && draft.eventTracker === "linear");
+}
+
+// Where the event's news comes from: the repository's own site ("repo"), the
+// one an issue event names, or null for one that needs neither.
+export function eventForge(draft: JobDraft): "repo" | "github" | "gitlab" | null {
+  if (draft.scheduleKind !== "event") return null;
+  if (isBranchEvent(draft.eventOn)) return "repo";
+  if (!isIssueEvent(draft.eventOn) || draft.eventTracker === "linear") return null;
+  return draft.eventTracker || "repo";
+}
+
 function isEventKind(value: unknown): value is JobEventKind {
   return EVENT_OPTIONS.some((o) => o.value === value);
 }

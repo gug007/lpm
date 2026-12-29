@@ -144,3 +144,65 @@ describe("jobRowPreview", () => {
     expect(worn({ lastResult: "error", enabled: false })).toEqual([undefined, null]);
   });
 });
+
+describe("one that keeps failing", () => {
+  const failing = (runs: string[], over: Partial<JobInfo> = {}) =>
+    job({
+      lastResult: "error",
+      lastDurationSecs: 71,
+      lastNote: "pnpm could not sign in",
+      runsSince: 1,
+      recentRuns: runs.map((result, i) => ({ at: 1000 + i, result })),
+      ...over,
+    });
+
+  it("says how often, and when it last worked", () => {
+    const worked = failing(["completed", "error", "canceled", "error"]);
+    expect(jobRowChip(worked)?.label).toBe("Failed 2 times in a row");
+    expect(jobRowPreview(worked, "").text).toMatch(/^Last worked Jan 1 \d\d:\d\d · pnpm could not sign in$/);
+    expect(jobRowPreview(failing(["error", "error"]), "").text).toBe("Has never worked · pnpm could not sign in");
+  });
+
+  it("reads as today after a single failure", () => {
+    const once = failing(["completed", "error"]);
+    expect(jobRowChip(once)?.label).toBe("Failed");
+    expect(jobRowPreview(once, "").text).toBe("Problem during the run after 1m 11s · pnpm could not sign in");
+  });
+
+  it("keeps saying which check failed", () => {
+    const checks = failing([], {
+      lastResult: "completed",
+      lastVerified: false,
+      lastVerifyCommand: "pnpm test",
+      lastNote: "Updated zod",
+      recentRuns: [1, 2].map((at) => ({ at: 1000 + at, result: "completed", verified: false })),
+    });
+    expect(jobRowPreview(checks, "").text).toBe("Has never worked · pnpm test failed after the run · Updated zod");
+  });
+});
+
+describe("a question with a time limit", () => {
+  const ask = {
+    id: "a",
+    askedAt: 1,
+    status: "open",
+    expiresAt: 1000 + 40 * 60,
+    questions: [{ id: "q1", type: "confirm", text: "Delete 6 unused previews?", yes: "Delete", default: true }],
+  };
+
+  it("says what it goes with, and keeps that in sight of a long question", () => {
+    const row = jobRowPreview(job({ ask }), "", undefined, 1_000_000);
+    expect(row).toMatchObject({ text: "Delete 6 unused previews?", deadline: "Goes with Delete in 40m" });
+    const long = { ...ask, questions: [{ ...ask.questions[0], text: "Delete it? ".repeat(40) }] };
+    expect(jobRowPreview(job({ ask: long }), "", undefined, 1_000_000).text.length).toBeLessThan(115);
+  });
+});
+
+describe("a quiet automation", () => {
+  const at = Math.floor(Date.now() / 1000);
+  it("says how old the last result is once it has looked again", () => {
+    const quiet = job({ lastResult: "completed", lastMessage: "Errors doubled", lastRunAt: at - 3 * 86400, quietAt: at - 1200 });
+    expect(jobRowPreview(quiet, "")).toMatchObject({ text: "Errors doubled", age: "3d ago" });
+    expect(jobRowPreview({ ...quiet, quietAt: at - 4 * 86400 }, "").age).toBeUndefined();
+  });
+});

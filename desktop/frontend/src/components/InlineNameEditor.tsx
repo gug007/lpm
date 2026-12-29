@@ -8,6 +8,8 @@ interface InlineNameEditorProps {
   placeholder?: string;
   commitTitle: string;
   mono?: boolean;
+  // Saving nothing takes the name away.
+  clearable?: boolean;
   onCommit: (value: string) => void;
   onCancel: () => void;
 }
@@ -17,12 +19,13 @@ export function InlineNameEditor({
   placeholder,
   commitTitle,
   mono = false,
+  clearable = false,
   onCommit,
   onCancel,
 }: InlineNameEditorProps) {
   const [value, setValue] = useState(initial);
   const trimmed = value.trim();
-  const dirty = trimmed.length > 0 && trimmed !== initial;
+  const dirty = (clearable || trimmed.length > 0) && trimmed !== initial;
 
   const commit = () => {
     if (dirty) onCommit(trimmed);

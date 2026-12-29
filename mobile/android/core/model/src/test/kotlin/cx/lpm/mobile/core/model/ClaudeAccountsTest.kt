@@ -32,7 +32,7 @@ class ClaudeAccountsTest {
     @Test
     fun accountLabelsFollowTheMac() {
         val (main, work, old, side) = reply.accounts
-        assertEquals("Main login", main.label)
+        assertEquals("Mine", main.label)
         assertEquals("Mine", main.name)
         assertEquals("Work", work.label)
         assertEquals("Removed account", old.label)
@@ -54,9 +54,15 @@ class ClaudeAccountsTest {
     @Test
     fun derivedText() {
         assertTrue(reply.hasAdded)
-        assertEquals("Main login", reply.label(""))
+        assertEquals("Mine", reply.label(""))
         assertEquals("Removed account", reply.label("gone"))
-        assertEquals("Paused · side@x.com", reply.mainNow)
+        assertEquals("Switching is paused, so side@x.com", reply.settingsNow)
+        val moved = reply.copy(switching = reply.switching.copy(paused = null))
+        assertEquals("Mine, then side@x.com · now side@x.com", moved.settingsNow)
+        val first = moved.copy(
+            switching = moved.switching.copy(current = mapOf("" to "default"))
+        )
+        assertEquals("Mine, then side@x.com", first.settingsNow)
         for (canAllow in listOf(true, false)) {
             assertEquals("Sign in on your Mac first", reply.blocked(reply.accounts[2], canAllow))
             assertNull(reply.blocked(reply.accounts[1], canAllow))
@@ -70,7 +76,7 @@ class ClaudeAccountsTest {
             "Work, side@x.com",
             reply.describe(ClaudeOwnChoice(accounts = listOf("work", "side")))
         )
-        assertEquals("Main accounts", reply.describe(ClaudeOwnChoice()))
+        assertEquals("Same as Settings", reply.describe(ClaudeOwnChoice()))
     }
 
     @Test
@@ -98,10 +104,10 @@ class ClaudeAccountsTest {
     }
 
     @Test
-    fun mainNowWithoutActiveSwitching() {
+    fun settingsNowWithoutActiveSwitching() {
         val idle = ClaudeAccounts.parse(obj("""{"accounts": [{"id": "default"}]}"""))
         assertFalse(idle.hasAdded)
-        assertEquals("Main login", idle.mainNow)
+        assertEquals("Switching is off, so Main login", idle.settingsNow)
     }
 
     @Test

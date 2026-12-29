@@ -5,6 +5,7 @@ package cx.lpm.mobile.core.demo
  * toggling, and the authoring editor (config read, save/delete, follow-up).
  */
 internal fun DemoServer.registerJobsHandlers() {
+    registerJobsPauseHandlers()
     register("jobs") {
         refreshNextFires()
         push(world.jobsPayload())
@@ -14,7 +15,11 @@ internal fun DemoServer.registerJobsHandlers() {
         val jobId = o.string("jobId") ?: return@register
         val j = job(project, jobId)
         val seenAt = j?.seenAt ?: 0
-        val entries = (j?.history ?: emptyList()).map { jobRunDict(it, seenAt) }
+        val goesOn = j?.let(::demoContinuable).orEmpty()
+        val entries = (j?.history ?: emptyList()).map { run ->
+            val entry = jobRunDict(run, seenAt)
+            if (run.at in goesOn) entry + mapOf("terminalIn" to project) else entry
+        }
         push(
             mapOf(
                 "t" to "jobHistory",
@@ -88,7 +93,8 @@ internal fun DemoServer.registerJobsHandlers() {
                     at = done,
                     result = "canceled",
                     output = j.liveText,
-                    durationSecs = maxOf(1L, done - started).toInt()
+                    durationSecs = maxOf(1L, done - started).toInt(),
+                    startedBy = j.liveStartedBy
                 )
                 j.running = false
                 j.runningSince = null
@@ -302,6 +308,7 @@ private fun DemoServer.startRun(
     target.liveText = ""
     target.liveFollows = if (question == null) null else follows
     target.liveQuestion = if (answerTo.isEmpty()) question.orEmpty() else ""
+    target.liveStartedBy = if (question == null) "Run by hand" else ""
     target.runSeq += 1
     val seq = target.runSeq
     val script = runScript(target, question, answers)
@@ -335,11 +342,14 @@ private fun DemoServer.startRun(
             session = script.session,
             resumed = resumed,
             follows = if (question == null) null else follows,
-            answerTo = answerTo
+            answerTo = answerTo,
+            startedBy = j.liveStartedBy
         )
         mapOf("t" to "jobs-changed")
     }
 }
 
 internal fun DemoServer.job(project: String, jobId: String): DemoWorld.Job? =
-    world.jobs.firstOrNull { it.project == project && it.id == jobId }
+    world.jobs.firstOrNull {
+        it.id == jobId && (it.project == project || project in world.jobTargets(it))
+    }

@@ -65,6 +65,7 @@ pub(crate) fn settings_saved(s: &Value) {
     crate::updateidle::nudge();
     crate::disk::auto::nudge();
     crate::quiethours::recheck();
+    crate::limit_reminders::recheck(s);
 }
 
 #[tauri::command]
@@ -95,12 +96,6 @@ pub fn load_claude_accounts() -> Value {
 #[tauri::command]
 pub fn save_claude_accounts(a: Value) -> Result<(), String> {
     config::save_claude_accounts(&a)
-}
-
-#[tauri::command(async)]
-pub fn remove_claude_account(id: String) -> Result<(), String> {
-    crate::claude_pool::log_out(&id);
-    config::remove_claude_account(&id)
 }
 
 #[tauri::command(async)]

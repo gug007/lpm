@@ -425,6 +425,8 @@ internal class DemoWorld(val clock: Clock) {
         // Questions the run put to the user, in the Mac's JobAsk shape.
         val asks: List<Dict> = emptyList(),
         val answerTo: String = "",
+        // What started it, when it wasn't its schedule.
+        val startedBy: String = "",
         val failedCheck: FailedCheck? = null
     )
 
@@ -434,6 +436,8 @@ internal class DemoWorld(val clock: Clock) {
     data class Job(
         val id: String,
         var project: String,
+        // A global job's projects: null is every one, and none is standalone.
+        var targets: List<String>? = emptyList(),
         var label: String,
         var emoji: String = "",
         var enabled: Boolean = true,
@@ -460,6 +464,7 @@ internal class DemoWorld(val clock: Clock) {
         // The entry the run is a reply to, with its message unless that's an answer.
         var liveFollows: Long? = null,
         var liveQuestion: String = "",
+        var liveStartedBy: String = "",
         var agent: String = "",
         var model: String = "",
         var effort: String = "",
@@ -477,6 +482,11 @@ internal class DemoWorld(val clock: Clock) {
     )
 
     var jobs = mutableListOf<Job>()
+
+    /** Every automation paused, until then when it's known. */
+    data class JobsPause(val until: Long? = null)
+
+    var jobsPause: JobsPause? = null
 
     // Config
 

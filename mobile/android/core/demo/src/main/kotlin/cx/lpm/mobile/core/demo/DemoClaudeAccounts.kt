@@ -11,7 +11,8 @@ internal class ClaudeDemo {
         val label: String,
         val signedIn: Boolean,
         val email: String,
-        val plan: String
+        val plan: String,
+        val planLabel: String
     )
 
     val accounts = listOf(
@@ -20,30 +21,41 @@ internal class ClaudeDemo {
             label = "",
             signedIn = true,
             email = "you@example.com",
-            plan = "max"
+            plan = "max",
+            planLabel = "Max 20x"
         ),
         Account(
             id = "work",
             label = "Work",
             signedIn = true,
             email = "you@work.example",
-            plan = "max"
+            plan = "max",
+            planLabel = "Max 5x"
         ),
         Account(
             id = "personal",
             label = "Personal",
             signedIn = true,
             email = "me@example.com",
-            plan = "pro"
+            plan = "pro",
+            planLabel = "Pro"
         ),
         Account(
             id = "client",
             label = "Client",
             signedIn = true,
             email = "dev@client.example",
-            plan = "team"
+            plan = "team",
+            planLabel = "Team"
         ),
-        Account(id = "laptop", label = "Old laptop", signedIn = false, email = "", plan = "")
+        Account(
+            id = "laptop",
+            label = "Old laptop",
+            signedIn = false,
+            email = "",
+            plan = "",
+            planLabel = ""
+        )
     )
     val confirmed = mutableSetOf(CLAUDE_MAIN_LOGIN, "work")
     val allowed = mutableListOf<String>()
@@ -116,6 +128,7 @@ private fun DemoServer.claudeAccountsPayload(): Dict {
                 "signedIn" to a.signedIn,
                 "email" to a.email,
                 "plan" to a.plan,
+                "planLabel" to a.planLabel,
                 "confirmed" to (a.id in claude.confirmed)
             )
         },

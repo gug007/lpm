@@ -179,6 +179,7 @@ class DemoServerTest {
         "historyCreateFolder",
         "historyDeleteFolder", "jobs", "jobHistory", "markJobSeen", "markAllJobsSeen",
         "jobLiveOutput", "runJob", "stopJob", "takeOverJob", "setJobEnabled", "jobConfig",
+        "continueJobRun", "pauseJobs", "resumeJobs",
         "saveJob",
         "deleteJob",
         "sendJobFollowup", "answerJobQuestion", "dismissJobQuestion",

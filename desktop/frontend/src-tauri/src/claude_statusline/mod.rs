@@ -9,6 +9,7 @@ use std::path::{Path, PathBuf};
 
 mod ai;
 mod preview;
+mod resets;
 mod script;
 
 pub use ai::*;

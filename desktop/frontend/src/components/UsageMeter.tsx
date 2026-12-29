@@ -7,7 +7,9 @@ import {
   paceLabel,
   resetAbsolute,
   resetText,
+  runsOutIn,
 } from "./stats/limitsFormat";
+import { EvenPace } from "./EvenPace";
 import { PaceTick } from "./PaceTick";
 import { usePrefersReducedMotion } from "./stats/usePrefersReducedMotion";
 
@@ -57,10 +59,8 @@ export function UsageMeter({
           reminder?.set ? " · reminder set" : ""
         }`
       : "";
-  const runsOut =
-    hasData && pace?.verdict === "over" && pace.exhaustsInMs != null
-      ? `runs out in ~${durationShort(pace.exhaustsInMs)}, before reset`
-      : "";
+  const outIn = hasData ? runsOutIn(pace) : null;
+  const runsOut = outIn === null ? "" : `runs out in ~${durationShort(outIn)}, before reset`;
   const showTick = hasData && !!pace;
   const elapsed = pace ? Math.round(pace.elapsedPercent) : 0;
 
@@ -84,6 +84,7 @@ export function UsageMeter({
         <span className="text-[10px] font-medium uppercase tracking-[0.13em] text-[var(--text-muted)]">
           {label}
         </span>
+        {showTick && <EvenPace percent={elapsed} dim={stale} />}
         {reminder && hasData && (
           <button
             type="button"

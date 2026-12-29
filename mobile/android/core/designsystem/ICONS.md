@@ -161,8 +161,9 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `arrow.left.arrow.right.circle` | `swap_horizontal_circle` | 24 dp | usage row "Switch to …" | |
 | `person.crop.circle` / `checkmark` | `account_circle` / `check` | 22 dp | usage row long-press "Switch to …" | |
 | `envelope.open` | `drafts` | 22–24 dp | Mark read / Read (automation rows) | |
-| `pause.fill` | `pause` (fill) | 22–24 dp | Turn off (automation rows) | |
-| `power` | `power_settings_new` | 22–24 dp | Turn on (automation rows, run bar) | |
+| `pause.fill` | `pause` (fill) | 22–24 dp, 15 dp on the pause banner | an automation row's Turn off swipe, "Automations are paused" | |
+| `pause` (automations) | `pause` | 24 dp | the automations list's Pause all menu | "Pause all" |
+| `power` | `power_settings_new` | 22–24 dp | Turn on (automation rows, run bar), Turn off in a row's long press | |
 | `clock.badge.questionmark` | `history_toggle_off` | 56 dp | "Automation not found" | |
 | `nosign` | `block` | 30 dp | action color picker "No color" | |
 | `square.and.pencil` (Notes bar) | `edit_square` | 24 dp toolbar, 56 dp empty chat | "New Chat", "No notes here yet" | "New Chat" |

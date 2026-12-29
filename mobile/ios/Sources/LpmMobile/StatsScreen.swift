@@ -1,4 +1,3 @@
-import Charts
 import SwiftUI
 
 /// The Stats screen: local agent token-usage for the paired Mac, mirroring the
@@ -36,14 +35,14 @@ struct StatsScreen: View {
             }
         }
         .refreshable { await model.refreshStats() }
-        .task { model.loadStats(days: model.statsDays) }
+        .task { model.openStats() }
         .onDisappear { model.statsScreenDidClose() }
     }
 
     private var periodPicker: some View {
         Picker("Period", selection: Binding(
             get: { model.statsDays },
-            set: { model.loadStats(days: $0) }
+            set: { model.pickStats(days: $0) }
         )) {
             ForEach(periods, id: \.days) { period in
                 Text(period.label).tag(period.days)
@@ -76,9 +75,6 @@ private struct StatsBody: View {
     let days: Int
     let machine: String
 
-    private var chartDays: [UsageDaily] {
-        days == 0 ? Array(stats.daily.suffix(28)) : stats.daily
-    }
     private var totalFiles: Int {
         stats.sources.reduce(0) { $0 + $1.files }
     }
@@ -93,17 +89,16 @@ private struct StatsBody: View {
                     text: StatsEmptyText(days: stats.days, machine: machine, machines: stats.machines,
                                          earlier: model.earlierUsage.answer),
                     earlier: model.earlierUsage.answer
-                ) { model.loadStats(days: $0) }
+                ) { model.pickStats(days: $0) }
             } else {
                 let models = usageModelRows(stats.models)
                 StatsSummaryTiles(stats: stats, days: days, modelCount: models.count)
-                if !chartDays.isEmpty {
-                    DailyActivityCard(daily: chartDays)
-                }
+                if let chart = UsageActivityChart(stats, days: days) { StatsActivityCard(chart: chart) }
                 ProviderBreakdownCard(providers: stats.providers, total: stats.totals.totalTokens)
                 if !models.isEmpty { StatsModelsCard(rows: models) }
-                TopProjectsCard(projects: stats.projects, days: days, localNames: localNames)
-                RecentSessionsCard(
+                StatsProjectsCard(rows: UsageProjects.rows(stats.projects, copies: stats.copies),
+                                  days: days, localNames: localNames)
+                StatsSessionsCard(
                     sessions: stats.recentSessions,
                     days: days,
                     machineNames: Dictionary(stats.machines.map { ($0.id, $0.name) }) { first, _ in first },
@@ -133,7 +128,7 @@ private struct StatsSummaryTiles: View {
         let reasoning = reasoningShare(totals)
         let cost = estimateTotalCost(stats.models)
         let singleDay = days == 1
-        let projectCount = stats.projects.count
+        let projectCount = UsageProjects.count(stats.projects, copies: stats.copies)
 
         LazyVGrid(columns: columns, spacing: 12) {
             StatTile(
@@ -152,7 +147,7 @@ private struct StatsSummaryTiles: View {
                 caption: cache > 0 ? "\(formatPercent(cache)) read from cache" : "Nothing read from cache"
             ) {
                 if cache > 0 {
-                    ShareBar(fraction: cache, color: .secondary)
+                    StatsShareBar(fraction: cache, color: .secondary)
                 }
             }
 
@@ -215,7 +210,7 @@ extension StatTile where Accessory == EmptyView {
 
 // MARK: - Shared bar
 
-private struct ShareBar: View {
+struct StatsShareBar: View {
     var fraction: Double
     var color: Color
     var height: CGFloat = 5
@@ -233,74 +228,6 @@ private struct ShareBar: View {
     }
 }
 
-// MARK: - Daily activity chart
-
-private struct DailyPoint: Identifiable {
-    let id: String
-    let day: Date
-    let provider: String
-    let tokens: Int
-}
-
-private struct DailyActivityCard: View {
-    let daily: [UsageDaily]
-
-    private var points: [DailyPoint] {
-        daily.flatMap { day -> [DailyPoint] in
-            guard let date = parseUsageDate(day.date) else { return [] }
-            return [
-                DailyPoint(id: "\(day.date)-claude", day: date,
-                           provider: providerMeta("claude").short, tokens: day.claudeTokens),
-                DailyPoint(id: "\(day.date)-codex", day: date,
-                           provider: providerMeta("codex").short, tokens: day.codexTokens),
-            ]
-        }
-    }
-
-    private var strideDays: Int {
-        switch daily.count {
-        case ..<8: return 1
-        case ..<15: return 2
-        default: return 7
-        }
-    }
-
-    var body: some View {
-        StatsSectionCard(title: "Token activity") {
-            Chart(points) { point in
-                BarMark(
-                    x: .value("Day", point.day, unit: .day),
-                    y: .value("Tokens", point.tokens)
-                )
-                .foregroundStyle(by: .value("Provider", point.provider))
-            }
-            .chartForegroundStyleScale([
-                providerMeta("claude").short: providerMeta("claude").color,
-                providerMeta("codex").short: providerMeta("codex").color,
-            ])
-            .chartLegend(position: .top, alignment: .leading, spacing: 8)
-            .chartYAxis {
-                AxisMarks(position: .leading) { value in
-                    AxisGridLine()
-                    AxisValueLabel {
-                        if let raw = value.as(Double.self) {
-                            Text(formatTokenCount(Int(raw)))
-                        }
-                    }
-                }
-            }
-            .chartXAxis {
-                AxisMarks(values: .stride(by: .day, count: strideDays)) { _ in
-                    AxisGridLine()
-                    AxisValueLabel(format: .dateTime.month(.abbreviated).day(),
-                                   collisionResolution: .greedy(minimumSpacing: 4))
-                }
-            }
-            .frame(height: 200)
-        }
-    }
-}
-
 // MARK: - Provider breakdown
 
 private struct ProviderBreakdownCard: View {
@@ -314,7 +241,7 @@ private struct ProviderBreakdownCard: View {
     var body: some View {
         StatsSectionCard(title: "Providers") {
             if sorted.isEmpty {
-                EmptyRow(text: "No provider usage yet")
+                StatsEmptyRow(text: "No provider usage yet")
             } else {
                 VStack(spacing: 14) {
                     ForEach(sorted) { provider in
@@ -329,8 +256,8 @@ private struct ProviderBreakdownCard: View {
                                     .font(.subheadline.weight(.semibold))
                                     .monospacedDigit()
                             }
-                            ShareBar(fraction: share, color: meta.color)
-                            Text("\(provider.sessions) session\(provider.sessions == 1 ? "" : "s") · \(formatPercent(share))")
+                            StatsShareBar(fraction: share, color: meta.color)
+                            Text("\(sessionCount(provider.sessions)) · \(formatPercent(share))")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .monospacedDigit()
@@ -338,130 +265,6 @@ private struct ProviderBreakdownCard: View {
                     }
                 }
             }
-        }
-    }
-}
-
-// MARK: - Top projects
-
-private struct TopProjectsCard: View {
-    @Environment(AppModel.self) private var model
-    let projects: [UsageBreakdown]
-    let days: Int
-    let localNames: Bool
-
-    private static let cap = 8
-
-    private var sorted: [UsageBreakdown] {
-        projects.sorted { $0.tokens.totalTokens > $1.tokens.totalTokens }
-    }
-    private var maxTokens: Int {
-        max(1, projects.map(\.tokens.totalTokens).max() ?? 0)
-    }
-
-    var body: some View {
-        StatsSectionCard(title: "Top projects") {
-            if projects.isEmpty {
-                EmptyRow(text: "Nothing in \(usagePeriodLabel(days))")
-            } else {
-                VStack(spacing: 12) {
-                    ForEach(sorted.prefix(Self.cap)) { project in
-                        let share = Double(project.tokens.totalTokens) / Double(maxTokens)
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 8) {
-                                Text(localNames ? model.projectLabel(project.key) : project.label)
-                                    .font(.subheadline.weight(.medium))
-                                    .lineLimit(1)
-                                Spacer(minLength: 8)
-                                Text(formatTokenCount(project.tokens.totalTokens))
-                                    .font(.subheadline.weight(.semibold))
-                                    .monospacedDigit()
-                            }
-                            ShareBar(fraction: share, color: .secondary)
-                            Text("\(project.sessions) session\(project.sessions == 1 ? "" : "s")")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .monospacedDigit()
-                        }
-                    }
-                    if projects.count > Self.cap {
-                        Text("+\(projects.count - Self.cap) more")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                }
-            }
-        }
-    }
-}
-
-// MARK: - Recent sessions
-
-private struct RecentSessionsCard: View {
-    let sessions: [UsageSession]
-    let days: Int
-    let machineNames: [String: String]
-    let localNames: Bool
-
-    private static let cap = 10
-
-    var body: some View {
-        StatsSectionCard(title: "Recent sessions") {
-            if sessions.isEmpty {
-                EmptyRow(text: "Nothing in \(usagePeriodLabel(days))")
-            } else {
-                VStack(spacing: 0) {
-                    ForEach(Array(sessions.prefix(Self.cap).enumerated()), id: \.offset) { index, session in
-                        if index > 0 { Divider() }
-                        SessionRow(session: session, machineName: session.machine.flatMap { machineNames[$0] },
-                                   local: session.machine.map { $0 == "local" } ?? localNames)
-                            .padding(.vertical, 8)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private struct SessionRow: View {
-    @Environment(AppModel.self) private var model
-    let session: UsageSession
-    let machineName: String?
-    /// It ran on this computer, so its project is named as the projects list names it.
-    let local: Bool
-
-    private var project: String {
-        local ? model.projectLabel(session.project) : session.project
-    }
-
-    var body: some View {
-        let meta = providerMeta(session.provider)
-        HStack(spacing: 10) {
-            Circle().fill(meta.color).frame(width: 9, height: 9)
-            VStack(alignment: .leading, spacing: 3) {
-                Text(project)
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                HStack(spacing: 6) {
-                    Text(usageModelName(session.model))
-                        .lineLimit(1)
-                    if let machineName {
-                        Text("·")
-                        Text(machineName)
-                            .lineLimit(1)
-                    }
-                    Text("·")
-                    Text(relativeUsageTime(session.lastAt))
-                        .lineLimit(1)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 8)
-            Text(formatTokenCount(session.tokens.totalTokens))
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
         }
     }
 }
@@ -580,7 +383,7 @@ struct StatsSectionCard<Content: View>: View {
     }
 }
 
-private struct EmptyRow: View {
+struct StatsEmptyRow: View {
     let text: String
 
     var body: some View {

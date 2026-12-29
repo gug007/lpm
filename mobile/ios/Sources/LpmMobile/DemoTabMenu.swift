@@ -98,7 +98,7 @@ extension DemoServer {
             guard let index = self.world.terminals[project]?.firstIndex(where: { $0.id == id }),
                   let old = self.world.terminals[project]?[index], old.cli == "claude",
                   let name = self.world.claude.accounts.first(where: { $0.id == account && $0.signedIn })
-                      .map({ $0.id == claudeMainLogin ? "Main login" : $0.label })
+                      .map({ $0.label.isEmpty ? mainLoginName : $0.label })
             else { return }
             var moved = old
             moved.tabKey = old.tabKey ?? old.id

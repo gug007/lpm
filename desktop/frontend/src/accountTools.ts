@@ -26,3 +26,12 @@ export const ACCOUNT_TOOLS: Record<AccountTool, AccountToolWords> = {
     signIn: "Finish in your browser. If a code is shown below, type it there.",
   },
 };
+
+// An account picked for one session alone, by the id its limits are filed under.
+export interface SessionAccount {
+  tool: AccountTool;
+  id: string;
+}
+
+export const isAccountTool = (tool: string | null | undefined): tool is AccountTool =>
+  tool === "claude" || tool === "codex";

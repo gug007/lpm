@@ -9,6 +9,12 @@ import kotlinx.serialization.json.put
 /** The main login's account id, as the Mac names it in lists and usage readings. */
 const val CLAUDE_MAIN_LOGIN = "default"
 
+/** What the main login goes by until it is named on the Mac. */
+const val MAIN_LOGIN_NAME = "Main login"
+
+/** A project that sets no account of its own. */
+const val SAME_AS_SETTINGS = "Same as Settings"
+
 /**
  * One Claude login the Mac knows: the main login first, then each account added in
  * the Mac's Settings › Accounts & usage › Claude.
@@ -28,7 +34,9 @@ data class ClaudeAccountInfo(
      * The earlier account signed in as the same Claude account, after a `/login` inside
      * this one picked it; its usage shows on that account's card.
      */
-    override val sameAs: String? = null
+    override val sameAs: String? = null,
+    /** The plan as people know it ("Max 20x"); null when unknown. */
+    override val planLabel: String? = null
 ) : UsageAccount {
     /** Personal plans take turns without the Mac allowing them first. */
     val personal: Boolean get() = plan == "max" || plan == "pro"
@@ -41,7 +49,7 @@ data class ClaudeAccountInfo(
             return ClaudeAccountInfo(
                 id = id,
                 label = when {
-                    id == CLAUDE_MAIN_LOGIN -> "Main login"
+                    id == CLAUDE_MAIN_LOGIN -> named ?: MAIN_LOGIN_NAME
                     else -> named ?: email.ifEmpty { "Removed account" }
                 },
                 name = named,
@@ -49,7 +57,8 @@ data class ClaudeAccountInfo(
                 email = email,
                 plan = o.string("plan").orEmpty(),
                 confirmed = o.bool("confirmed") ?: false,
-                sameAs = o.string("sameAs")?.ifEmpty { null }
+                sameAs = o.string("sameAs")?.ifEmpty { null },
+                planLabel = o.string("planLabel")?.ifEmpty { null }
             )
         }
     }
@@ -109,7 +118,9 @@ data class ClaudeAccounts(
 
     /** An id's name; "" is the main login, as a pin writes it. */
     fun label(id: String): String {
-        if (id.isEmpty() || id == CLAUDE_MAIN_LOGIN) return "Main login"
+        if (id.isEmpty() || id == CLAUDE_MAIN_LOGIN) {
+            return account(CLAUDE_MAIN_LOGIN)?.label ?: MAIN_LOGIN_NAME
+        }
         return account(id)?.label ?: "Removed account"
     }
 
@@ -119,12 +130,25 @@ data class ClaudeAccounts(
      */
     fun isRemoved(id: String?): Boolean = !id.isNullOrEmpty() && account(id) == null
 
-    /** Which login the main accounts give new sessions right now. */
-    val mainNow: String
+    /**
+     * What "Same as Settings" means right now: the main accounts in their order, with the
+     * one new sessions are on once they moved past the first.
+     */
+    val settingsNow: String
         get() {
-            if (!switching.active) return "Main login"
-            val name = label(switching.current[""] ?: CLAUDE_MAIN_LOGIN)
-            return if (switching.paused == null) name else "Paused · $name"
+            if (!switching.active) return "Switching is off, so ${label(CLAUDE_MAIN_LOGIN)}"
+            val current = switching.current[""]
+            val members = switching.members[""].orEmpty()
+                .ifEmpty { listOf(current ?: CLAUDE_MAIN_LOGIN) }
+            if (switching.paused != null) {
+                return "Switching is paused, so ${label(current ?: members.first())}"
+            }
+            val order = members.joinToString(", then ") { label(it) }
+            return if (current == null || current == members.first()) {
+                order
+            } else {
+                "$order · now ${label(current)}"
+            }
         }
 
     /**
@@ -141,7 +165,7 @@ data class ClaudeAccounts(
     fun describe(own: ClaudeOwnChoice): String {
         own.account?.let { return label(it) }
         if (own.list.isNotEmpty()) return own.list.joinToString(", ") { label(it) }
-        return "Main accounts"
+        return SAME_AS_SETTINGS
     }
 
     companion object {

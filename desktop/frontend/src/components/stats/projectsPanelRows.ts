@@ -1,6 +1,7 @@
 import type { DailyUsage, PreviousUsage, UsageBreakdown } from "../../types";
 import { estimateDailyCost } from "./statsCost";
 import type { ChartBucket } from "./chartBuckets";
+import { type Copies, groupOf } from "./statsGroups";
 import { foldDays, modelsTotal } from "./usageFold";
 
 export interface ProjectPanelRow {
@@ -13,68 +14,118 @@ export interface ProjectPanelRow {
   /** Against the period before: a fraction, "new" when it had none, null when unknown. */
   change: number | "new" | null;
   spark: number[];
+  /** What was added to it: the project's copies, or the removed projects. */
+  copies: ProjectPanelRow[];
 }
 
 export type ProjectSortKey = "tokens" | "cost" | "change" | "name";
 
 const SPARK_POINTS = 30;
 
-function sparkFor(project: string, buckets: ChartBucket[]): number[] {
-  return buckets
-    .slice(-SPARK_POINTS)
-    .map((bucket) =>
-      (bucket.projects ?? [])
-        .filter((row) => row.project === project)
-        .reduce((sum, row) => sum + modelsTotal(row.models).totalTokens, 0),
-    );
+/** Tokens by project, and by the row each project is added to. */
+interface Sums {
+  own: Map<string, number>;
+  grouped: Map<string, number>;
 }
 
-function changeFor(
-  key: string,
-  tokens: number,
-  previous?: PreviousUsage,
-): ProjectPanelRow["change"] {
-  if (!previous) return null;
-  const before = previous.projects.find((row) => row.key === key)?.tokens.totalTokens ?? 0;
-  return before > 0 ? tokens / before - 1 : "new";
+function sumsOf(used: { project: string; tokens: number }[], copies?: Copies): Sums {
+  const sums: Sums = { own: new Map(), grouped: new Map() };
+  const count = (into: Map<string, number>, key: string, tokens: number) =>
+    into.set(key, (into.get(key) ?? 0) + tokens);
+  for (const { project, tokens } of used) {
+    count(sums.own, project, tokens);
+    count(sums.grouped, groupOf(project, copies), tokens);
+  }
+  return sums;
 }
+
+interface Tally {
+  project: string;
+  tokens: number;
+  sessions: number;
+  cost: number | null;
+}
+
+function tally(days: DailyUsage[], fallback: UsageBreakdown[]): Tally[] {
+  const tallies = new Map<string, Tally>();
+  for (const row of foldDays(days).projects ?? []) {
+    const entry = tallies.get(row.project) ?? {
+      project: row.project,
+      tokens: 0,
+      sessions: 0,
+      cost: 0,
+    };
+    entry.tokens += modelsTotal(row.models).totalTokens;
+    entry.sessions += row.sessions;
+    entry.cost = (entry.cost ?? 0) + estimateDailyCost(row.models);
+    tallies.set(row.project, entry);
+  }
+  const found =
+    tallies.size > 0
+      ? [...tallies.values()]
+      : fallback.map((row) => ({
+          project: row.key,
+          tokens: row.tokens.totalTokens,
+          sessions: row.sessions,
+          cost: null,
+        }));
+  return found.filter((entry) => entry.tokens > 0);
+}
+
+const add = (a: number | null, b: number | null) => (a === null || b === null ? null : a + b);
 
 /** `days` are the scoped range's; projects come from their per-project rows, or
- *  from `fallback` when an older computer sent none (then without cost). */
+ *  from `fallback` when an older computer sent none (then without cost). A copy
+ *  is added to its original's row, and every removed project to one. */
 export function projectPanelRows(
   days: DailyUsage[],
   fallback: UsageBreakdown[],
   buckets: ChartBucket[],
   previous?: PreviousUsage,
+  copies?: Copies,
 ): ProjectPanelRow[] {
-  const folded = foldDays(days);
-  const rows = new Map<string, { tokens: number; sessions: number; cost: number | null }>();
-  for (const row of folded.projects ?? []) {
-    const entry = rows.get(row.project) ?? { tokens: 0, sessions: 0, cost: 0 };
-    entry.tokens += modelsTotal(row.models).totalTokens;
-    entry.sessions += row.sessions;
-    entry.cost = (entry.cost ?? 0) + estimateDailyCost(row.models);
-    rows.set(row.project, entry);
-  }
-  if (rows.size === 0) {
-    for (const project of fallback) {
-      rows.set(project.key, {
-        tokens: project.tokens.totalTokens,
-        sessions: project.sessions,
-        cost: null,
-      });
-    }
-  }
-  const total = [...rows.values()].reduce((sum, row) => sum + row.tokens, 0);
-  return [...rows.entries()]
-    .filter(([, row]) => row.tokens > 0)
-    .map(([key, row]) => ({
+  const tallies = tally(days, fallback);
+  const total = tallies.reduce((sum, entry) => sum + entry.tokens, 0);
+  const points = buckets.slice(-SPARK_POINTS).map((bucket) =>
+    sumsOf(
+      (bucket.projects ?? []).map((row) => ({
+        project: row.project,
+        tokens: modelsTotal(row.models).totalTokens,
+      })),
+      copies,
+    ),
+  );
+  const earlier =
+    previous &&
+    sumsOf(
+      previous.projects.map((row) => ({ project: row.key, tokens: row.tokens.totalTokens })),
+      copies,
+    );
+  const rowOf = (key: string, members: Tally[], by: keyof Sums): ProjectPanelRow => {
+    const tokens = members.reduce((sum, entry) => sum + entry.tokens, 0);
+    const before = earlier?.[by].get(key) ?? 0;
+    return {
       key,
-      ...row,
-      share: row.tokens / Math.max(1, total),
-      change: changeFor(key, row.tokens, previous),
-      spark: sparkFor(key, buckets),
-    }));
+      tokens,
+      sessions: members.reduce((sum, entry) => sum + entry.sessions, 0),
+      cost: members.reduce<number | null>((sum, entry) => add(sum, entry.cost), 0),
+      share: tokens / Math.max(1, total),
+      change: !earlier ? null : before > 0 ? tokens / before - 1 : "new",
+      spark: points.map((point) => point[by].get(key) ?? 0),
+      copies: [],
+    };
+  };
+  const groups = new Map<string, Tally[]>();
+  for (const entry of tallies) {
+    const key = groupOf(entry.project, copies);
+    groups.set(key, [...(groups.get(key) ?? []), entry]);
+  }
+  return [...groups].map(([key, members]) => ({
+    ...rowOf(key, members, "grouped"),
+    copies: members
+      .filter((entry) => entry.project !== key)
+      .map((entry) => rowOf(entry.project, [entry], "own")),
+  }));
 }
 
 function changeValue(change: ProjectPanelRow["change"]): number {

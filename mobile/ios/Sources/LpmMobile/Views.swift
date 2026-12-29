@@ -236,6 +236,7 @@ struct ProjectsView: View {
     // The terminal a tapped task row opens. A task row is not a disclosure row —
     // it pushes without the chevron a NavigationLink would draw.
     @State private var openTerminal: TerminalTarget?
+    @State private var openAutomation: AutomationAtWork?
     @State private var visiting: MachineVisit?
     @State private var screenWidth: CGFloat = 0
     @State private var usageRest = UsageRest()
@@ -345,6 +346,7 @@ struct ProjectsView: View {
         let name = row.project.name
         let agents = listedAgents(row.project)
         let fold = foldSeenAgents(agents, shown: model.seenAgentsShown, expanded: seenExpanded.contains(name))
+        let automations = model.automationsAtWork[name] ?? []
         let indent: CGFloat = indented ? 20 : 0
         rowLink(name) {
             ProjectRow(project: row.project,
@@ -357,15 +359,16 @@ struct ProjectsView: View {
                            newFolderForProject: $newFolderForProject)
         // A project holding a deck runs into it with no rule between them: the two
         // rows are one cell, and the deck's own separator closes it.
-        .listRowSeparator(agents.isEmpty ? .automatic : .hidden, edges: .bottom)
+        .listRowSeparator(agents.isEmpty && automations.isEmpty ? .automatic : .hidden, edges: .bottom)
         .tracksListRow(ListEdgeRow.projectID(name))
 
-        if !agents.isEmpty {
+        if !agents.isEmpty || !automations.isEmpty {
             ProjectTerminalDeck(project: name, rows: fold.rows, folded: fold.folded,
                                 expanded: seenExpanded.contains(name),
                                 toggleFold: { seenExpanded.formSymmetricDifference([name]) },
                                 archivable: model.canArchiveAgents,
                                 finishesPaused: model.canFinishPausedAgents, renaming: $renamingTab,
+                                automations: automations, openAutomation: openAutomationPage,
                                 indent: indent) { agent in
                 if let terminal = agent.terminalId { openTab(name, terminal) }
             }
@@ -392,6 +395,14 @@ struct ProjectsView: View {
             opener.route(.terminal(project: project, id: terminal))
         } else {
             openTerminal = TerminalTarget(project: project, terminalId: terminal)
+        }
+    }
+
+    private func openAutomationPage(_ line: AutomationAtWork) {
+        if let opener {
+            opener.route(.automation(project: line.project, id: line.jobId))
+        } else {
+            openAutomation = line
         }
     }
 
@@ -553,6 +564,7 @@ struct ProjectsView: View {
             model.loadAgentTabTitles()
         }
         .modifier(ProjectsStackDestinations(enabled: selection == nil, openTerminal: $openTerminal,
+                                            openAutomation: $openAutomation,
                                             visiting: $visiting))
         .onChange(of: visiting) { _, now in if now == nil { model.leaveVisit() } }
         .onChange(of: model.visitSession == nil) { _, ended in if ended { visiting = nil } }
@@ -562,6 +574,7 @@ struct ProjectsView: View {
         .onDisappear { model.machineFeeds.listAppeared(false) }
         .onChange(of: model.notificationOpens) { _, _ in
             openTerminal = nil
+            openAutomation = nil
             visiting = nil
             model.leaveVisit()
         }

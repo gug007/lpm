@@ -41,7 +41,7 @@ interface ClaudeTurnOrderProps {
 }
 
 /** Settings › Accounts & usage › Turn order: which accounts new sessions take
- *  turns across, first to last. Shown, but out of reach, while switching is off. */
+ *  turns across, first to last. */
 export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton }: ClaudeTurnOrderProps) {
   const { accounts, dismissed, askConsent } = source;
   const [pendingMain, setPendingMain] = useState<string[] | null>(null);
@@ -129,15 +129,11 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
     <>
       <SettingsRow
         label="Turn order"
-        description={
-          pool.enabled
-            ? "Drag to choose which account goes next. Turn one off to leave it out"
-            : "Turn on Switch accounts automatically to use this"
-        }
+        description="Drag to choose which account goes next. Turn one off to leave it out"
       >
         {null}
       </SettingsRow>
-      <div inert={!pool.enabled} aria-disabled={!pool.enabled} className={pool.enabled ? undefined : "opacity-50"}>
+      <div>
         <SortableList ids={main} onReorder={setMain}>
           {main.map((id, i) => (
             <ClaudeSortableAccountRow
@@ -148,7 +144,7 @@ export function ClaudeTurnOrder({ pool, source, busy, run, account, signInButton
               chips={chipsFor(id, pool, dismissed)}
               actions={memberActions(id)}
               onMove={(delta) => move(i, delta)}
-              disabled={!pool.enabled || main.length < 2}
+              disabled={main.length < 2}
             />
           ))}
         </SortableList>

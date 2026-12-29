@@ -14,7 +14,8 @@ import { ConfirmDialog } from "./ui/ConfirmDialog";
 /** Asked when one account is picked for projects whose Claude tabs, or those of
  *  the copies that follow them, run on another: every such tab, each project's
  *  selected one ticked, to move along with the pick, or none to keep the
- *  account for new sessions only. */
+ *  account for new sessions only. After lpm switched accounts itself, it asks
+ *  only about the tabs left behind, with the idle ones ticked. */
 export function ClaudeTabAccountQuestion() {
   const question = useTabAccountQuestion((s) => s.question);
   const projects = useAppStore((s) => s.projects);
@@ -28,18 +29,23 @@ export function ClaudeTabAccountQuestion() {
   );
 
   useEffect(() => {
-    const selected = question?.asked.flatMap((p) =>
-      p.tabs.filter((t) => t.id === p.selected && t.from !== question.account),
-    );
-    setTicked(selected?.map((t) => t.id) ?? []);
+    const { byProject } = useProjectClaudeTabs.getState();
+    const first = question?.asked.flatMap((p) => {
+      const { working = [], waiting = [] } = byProject[p.projectName] ?? {};
+      const busy = [...working, ...waiting];
+      return p.tabs.filter((t) =>
+        question.choice ? t.id === p.selected && t.from !== question.account : !busy.includes(t.id),
+      );
+    });
+    setTicked(first?.map((t) => t.id) ?? []);
   }, [question]);
 
   if (!question) return null;
 
-  const { projectNames, asked, account } = question;
+  const { projectNames, asked, account, choice } = question;
   const label = (id: string) => accountLabel(id, machine?.pool ?? null, machine?.accounts);
   const to = label(account);
-  const several = projectNames.length + followersOf(projectNames, projects).length > 1;
+  const several = choice === null || projectNames.length + followersOf(projectNames, projects).length > 1;
   const toggle = (id: string) =>
     setTicked((was) => (was.includes(id) ? was.filter((t) => t !== id) : [...was, id]));
   const movable = asked.flatMap((p) => p.tabs.filter((t) => t.from !== account).map((t) => t.id));
@@ -55,8 +61,10 @@ export function ClaudeTabAccountQuestion() {
       body={
         <>
           <p>
-            New Claude sessions in {projectsAndFollowersText(projectNames, projects)} will start on {to}. Tick the tabs
-            that should move too.
+            {choice
+              ? `New Claude sessions in ${projectsAndFollowersText(projectNames, projects)} will start on ${to}.`
+              : `New Claude sessions already start on ${to}.`}{" "}
+            Tick the tabs that should move too.
           </p>
           {bulk && (
             <div className="mt-2 flex justify-end">
@@ -92,7 +100,7 @@ export function ClaudeTabAccountQuestion() {
           )}
         </>
       }
-      secondaryLabel="New sessions only"
+      secondaryLabel={choice ? "New sessions only" : undefined}
       onSecondary={() => void answerTabAccountQuestion([])}
       confirmLabel={count === 0 ? "Move tabs" : count === 1 ? "Move 1 tab" : `Move ${count} tabs`}
       confirmDisabled={count === 0}

@@ -76,6 +76,12 @@ export function computePace(
   return { expired, elapsedPercent, ratio, verdict, exhaustsInMs };
 }
 
+/** How long a window burning faster than it refills has left, or null when it
+ *  lasts until its reset. */
+export function runsOutIn(pace: Pace | null): number | null {
+  return pace && !pace.expired && pace.verdict === "over" ? pace.exhaustsInMs : null;
+}
+
 export function paceLabel(pace: Pace | null): string {
   switch (pace?.verdict) {
     case "over":

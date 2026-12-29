@@ -104,17 +104,17 @@ class StatsViewModel @AssistedInject constructor(
         )
     }
 
-    /** The screen came up: load the period it was left on. */
+    /** The screen came up: load the period and computer it was left on. */
     fun open() {
-        store?.let { it.load(it.state.value.days) }
+        store?.open()
     }
 
     fun select(days: Int) {
-        store?.load(days)
+        store?.pick(days)
     }
 
     fun pickMachine(machine: String) {
-        store?.let { it.load(it.state.value.days, machine) }
+        store?.pick(machine)
     }
 
     fun retry() {

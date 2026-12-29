@@ -360,7 +360,7 @@ pub(crate) fn reply(
 
 /// The project holding the conversation at `at`, or the newest conversation
 /// across `projects` when no `at` is given.
-fn conversation(
+pub(crate) fn conversation(
     ctx: &Ctx,
     job_id: &str,
     projects: &[String],

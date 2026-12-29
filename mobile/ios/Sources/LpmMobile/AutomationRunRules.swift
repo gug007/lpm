@@ -96,3 +96,41 @@ extension JobEditorDraft {
         return nil
     }
 }
+
+let automationPickADay = "Pick at least one day."
+
+/// Under a prompt whose agent isn't where it runs, as the desktop says it.
+func automationMissingAgentNote(_ agent: String, on computer: String?) -> String {
+    "\(AutomationRunRules.agentLabel(agent)) isn't installed on \(computer ?? "your computer"), so its runs can't start."
+}
+
+/// "Fix CI copy", then "Fix CI copy 2" when there is one already.
+func automationCopyName(_ name: String, taken: [String]) -> String {
+    let copy = "\(name) copy"
+    guard taken.contains(copy) else { return copy }
+    var n = 2
+    while taken.contains("\(copy) \(n)") { n += 1 }
+    return "\(copy) \(n)"
+}
+
+extension JobEditorDraft {
+    /// "On certain days" with none ticked yet.
+    var missesDays: Bool { keptSchedule == nil && scheduleMode == "time" && weekly && days.isEmpty }
+
+    /// The agent its prompt would run with, when that one isn't installed there.
+    func missingAgent(among missing: [String], defaultAgent: String?) -> String? {
+        guard runMode == "prompt", let runs = agent.isEmpty ? defaultAgent : agent else { return nil }
+        return missing.contains(runs) ? runs : nil
+    }
+
+    /// Why it can't run in every project; nil when it can, or already does. `on` and
+    /// `tracker` are the event's, for a schedule kept from the Mac.
+    func everyProjectProblem(on: String, tracker: String) -> String? {
+        if everyProject { return nil }
+        if runMode == "action" { return "An action belongs to one project" }
+        guard keptSchedule?["on"] != nil else { return nil }
+        if on == "mailReceived" { return "An email starts one run, not one in each project" }
+        if on.hasPrefix("issue"), tracker == "linear" { return "A Linear issue starts one run, not one in each project" }
+        return nil
+    }
+}

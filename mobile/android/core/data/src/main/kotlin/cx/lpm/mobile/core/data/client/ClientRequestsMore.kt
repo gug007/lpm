@@ -25,6 +25,13 @@ fun LpmClient.stopJob(project: String, jobId: String) = send(Wire.stopJob(projec
 
 fun LpmClient.takeOverJob(project: String, jobId: String) = send(Wire.takeOverJob(project, jobId))
 
+fun LpmClient.continueJobRun(project: String, jobId: String, at: Long) =
+    send(Wire.continueJobRun(project, jobId, at))
+
+fun LpmClient.pauseJobs(until: Long?) = send(Wire.pauseJobs(until))
+
+fun LpmClient.resumeJobs() = send(Wire.resumeJobs())
+
 fun LpmClient.setJobEnabled(project: String, jobId: String, enabled: Boolean) =
     send(Wire.setJobEnabled(project, jobId, enabled))
 

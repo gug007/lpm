@@ -221,6 +221,42 @@ class StatsStoreTest {
         assertEquals(true, socket.sentOf("stats").last().bool("fresh"))
     }
 
+    @Test
+    fun `the screen opens on the period and computer it was left on`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady().also { link = it }
+        val store = h.session.store<StatsStore>()
+        store.open()
+        assertEquals(30, store.state.value.days)
+        assertEquals(ALL_MACHINES, store.state.value.machine)
+
+        store.pick(days = 7)
+        store.pick(machine = "aaaaaaaa")
+        store.reset()
+        store.open()
+        assertEquals(7, store.state.value.days)
+        assertEquals("aaaaaaaa", socket.sentOf("stats").last().string("machine"))
+        assertEquals("aaaaaaaa", h.session.preferences.statsChoice().machines.values.single())
+    }
+
+    @Test
+    fun `a remembered computer that can't be read gives way to all of them`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady().also { link = it }
+        val store = h.session.store<StatsStore>()
+        store.pick(machine = "aaaaaaaa")
+        socket.receive("""{"t":"stats","ok":false,"error":"Offline"}""")
+        settle()
+        assertEquals("Offline", store.state.value.error)
+
+        store.open()
+        socket.receive("""{"t":"stats","ok":false,"error":"Offline"}""")
+        settle()
+        assertEquals(ALL_MACHINES, store.state.value.machine)
+        assertTrue(store.state.value.loading)
+        assertEquals("aaaaaaaa", h.session.preferences.statsChoice().machines.values.single())
+    }
+
     private companion object {
         const val HEARTBEAT_STEP_MS = 5_000L
     }

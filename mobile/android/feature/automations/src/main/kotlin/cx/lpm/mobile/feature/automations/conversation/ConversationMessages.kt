@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -23,12 +22,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.ClipEntry
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.BlockReading
@@ -114,16 +116,42 @@ private fun MessageMeta(message: MessageUi) {
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        MessageFacts(message, style, color, Modifier.weight(1f))
+        Text(message.clock, style = style, color = color)
+    }
+}
+
+/** How the run went and what started it, which gives way first where it's narrow. */
+@Composable
+private fun MessageFacts(
+    message: MessageUi,
+    style: TextStyle,
+    color: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         StatusDot(color = message.tone.color(), size = 7.dp)
         Text(message.label, style = style, color = color)
+        message.startedBy?.let {
+            Text(
+                text = it,
+                style = style,
+                color = color,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+        }
         message.ranOn?.let { Text(it, style = style, color = color) }
         message.duration?.let { Text(it, style = style, color = color) }
         message.cost?.let { Text(it, style = style, color = color) }
         if (message.condensed) {
             Text(stringResource(R.string.chat_condensed), style = style, color = color)
         }
-        Spacer(Modifier.weight(1f))
-        Text(message.clock, style = style, color = color)
     }
 }
 

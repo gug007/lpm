@@ -4,16 +4,38 @@ import type { ClaudePool, PoolSkip } from "./store/claudePool";
 import type { ClaudeAccount } from "./types";
 
 export const MAIN_LOGIN = "default";
+// What the main login goes by until the user names it.
+export const MAIN_LOGIN_NAME = "Main login";
+// A project that sets no account of its own.
+export const SAME_AS_SETTINGS = "Same as Settings";
 
 export function accountLabel(
   id: string,
   pool?: ClaudePool | null,
   accounts: ClaudeAccount[] = useAccountsStore.getState().accounts,
 ): string {
-  if (id === MAIN_LOGIN) return "Main login";
+  if (id === MAIN_LOGIN) return pool?.mainLabel || MAIN_LOGIN_NAME;
   const account = accounts.find((a) => a.id === id);
   if (account) return account.label;
   return pool?.accounts.find((a) => a.id === id)?.email || "Removed account";
+}
+
+/** An account by name within a sentence, where the unnamed main login is
+ *  "your main login". */
+export function yourAccount(name: string): string {
+  return name === MAIN_LOGIN_NAME ? "your main login" : name;
+}
+
+/** An account on a card of its own. The main login goes by its name, or while it
+ *  has none by the tool's, unless other accounts are listed beside it. */
+export function cardTitle(
+  tool: string,
+  id: string,
+  mainLabel: string | undefined,
+  accounts: ClaudeAccount[],
+): string {
+  if (id === MAIN_LOGIN) return mainLabel || (accounts.length > 0 ? MAIN_LOGIN_NAME : tool);
+  return accounts.find((a) => a.id === id)?.label || id;
 }
 
 export function windowName(window: "fiveHour" | "weekly" | null): string {

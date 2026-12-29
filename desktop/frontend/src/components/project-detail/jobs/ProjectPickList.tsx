@@ -16,11 +16,14 @@ export function ProjectPickList({
   options,
   picked,
   onPick,
+  detailOf,
 }: {
   header: string;
   options: ProjectOption[];
   picked: string[];
   onPick: (project: string) => void;
+  // What a project says at the right of its row.
+  detailOf?: (project: string) => string | undefined;
 }) {
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
@@ -78,6 +81,7 @@ export function ProjectPickList({
             label={o.label}
             active={picked.includes(o.value)}
             onClick={() => onPick(o.value)}
+            detail={detailOf?.(o.value)}
             query={searchable ? query : undefined}
           />
         ))}

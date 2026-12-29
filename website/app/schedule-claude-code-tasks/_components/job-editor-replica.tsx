@@ -16,7 +16,7 @@ const DETAILS = [
 
 const FREQUENCY = [
   { label: "Repeat", value: "Every day" },
-  { label: "Use", value: "All of them" },
+  { label: "Days", value: "Every day" },
   { label: "Time", value: "A set time" },
   { label: "At", value: "02:00" },
 ];

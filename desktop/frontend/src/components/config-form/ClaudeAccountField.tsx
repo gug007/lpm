@@ -1,3 +1,5 @@
+import { MAIN_LOGIN, SAME_AS_SETTINGS, accountLabel } from "../../claudePoolText";
+import { mainAccountsText } from "../../claudeProjectPool";
 import { useClaudeAccountsOf } from "../../hooks/useClaudeAccountsOf";
 import type { ConfigForm } from "../../visualConfigYaml";
 import { accountOptions, INHERIT_OPTION } from "./accountOptions";
@@ -36,6 +38,8 @@ export function ClaudeAccountField({
   // Null while a paired machine's are loading, or from one too old to share them.
   const machine = useClaudeAccountsOf(projectName);
   const accounts = machine?.accounts ?? [];
+  const pool = machine?.pool ?? null;
+  const nameOf = (id: string) => accountLabel(id, pool, accounts);
   const unlisted = Boolean(form.claudeAccount) && !accounts.some((a) => a.id === form.claudeAccount);
 
   return (
@@ -47,10 +51,9 @@ export function ClaudeAccountField({
           invalid={unlisted && machine !== null}
           options={[
             ...(form.parentName ? [{ value: INHERIT_OPTION, label: "Inherit from parent" }] : []),
-            // With no account added yet the main pool is the main login alone.
-            { value: MAIN_OPTION, label: accounts.length === 0 ? "Main account" : "Main accounts" },
+            { value: MAIN_OPTION, label: `${SAME_AS_SETTINGS} — ${mainAccountsText(pool, nameOf)}` },
             ...(form.claudeAccounts?.length ? [{ value: LIST_OPTION, label: "Own list (set in the project menu)" }] : []),
-            { value: "", label: "Main login only" },
+            { value: "", label: nameOf(MAIN_LOGIN) },
             ...accountOptions(machine),
             ...(unlisted && form.claudeAccount
               ? [

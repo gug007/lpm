@@ -66,18 +66,28 @@ class AutomationClock(
      * the day named the way you'd say it out loud. Beyond a week, the date.
      */
     fun clock(seconds: Long): String {
+        val day = day(seconds, weekday = "EEE").replaceFirstChar { it.titlecase(locale) }
+        return "$day at ${time(seconds)}"
+    }
+
+    /** "10:00 AM". */
+    fun time(seconds: Long): String =
+        DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
+            .format(Instant.ofEpochSecond(seconds).atZone(zone))
+
+    /** "today", "tomorrow", "yesterday", then the weekday, then the date. */
+    fun dayWord(seconds: Long): String = day(seconds, weekday = "EEEE")
+
+    private fun day(seconds: Long, weekday: String): String {
         val date = Instant.ofEpochSecond(seconds).atZone(zone)
-        val time = DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(locale)
-            .format(date)
         val days = ChronoUnit.DAYS.between(now.atZone(zone).toLocalDate(), date.toLocalDate())
-        val day = when {
-            days == 0L -> "Today"
-            days == 1L -> "Tomorrow"
-            days == -1L -> "Yesterday"
-            abs(days) < DAYS_IN_WEEK -> DateTimeFormatter.ofPattern("EEE", locale).format(date)
+        return when {
+            days == 0L -> "today"
+            days == 1L -> "tomorrow"
+            days == -1L -> "yesterday"
+            abs(days) < DAYS_IN_WEEK -> DateTimeFormatter.ofPattern(weekday, locale).format(date)
             else -> DateTimeFormatter.ofPattern("MMM d", locale).format(date)
         }
-        return "$day at $time"
     }
 
     private fun phrase(value: Long, unit: String, future: Boolean): String {

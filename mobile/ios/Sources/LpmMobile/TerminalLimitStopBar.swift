@@ -53,10 +53,14 @@ struct TerminalLimitStopBar: View {
             }
             if let continues = stop.continues {
                 LimitContinuesRow(at: continues.at, now: now) { model.cancelContinue(continues) }
+                LimitAwakeNote(continues: continues, now: now)
             }
             let at = stop.continuesAt(moves: offer != nil)
             if let at {
                 LimitBarButton(title: "Continue \(LimitStop.whenWords(at, now: now))") { model.continueAtReset(term) }
+                if let alike = stop.alike {
+                    LimitBarButton(title: "All \(alike) agents", plain: true) { model.continueAtReset(term, all: true) }
+                }
             }
             if offer == nil {
                 agentChoices(model.continueTargets(term), beside: at != nil || stop.continues != nil)

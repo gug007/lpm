@@ -312,6 +312,7 @@ func automationStatusText(_ job: AutomationJob, machines: [AutomationMachine] = 
     if job.running { return "Running" }
     if !job.enabled { return "Off · \(automationScheduleText(job))" }
     if automationLastRunFailed(job) { return automationFailureText(job) }
+    if job.isPaused() { return "\(automationScheduleText(job)) · Paused" }
     if let next = AutomationNextRun(job, known: machines) { return "\(automationScheduleText(job)) · \(next.inList())" }
     return automationScheduleText(job)
 }
@@ -415,20 +416,8 @@ func automationNextRunText(_ seconds: Int, now: Date = Date()) -> String {
 /// being an anchor, so it gives the date instead.
 func automationClockText(_ seconds: Int) -> String {
     let date = Date(timeIntervalSince1970: TimeInterval(seconds))
-    let time = date.formatted(date: .omitted, time: .shortened)
-    let cal = Calendar.current
-    let day: String
-    if cal.isDateInToday(date) { day = "Today" }
-    else if cal.isDateInTomorrow(date) { day = "Tomorrow" }
-    else if cal.isDateInYesterday(date) { day = "Yesterday" }
-    else {
-        let days = cal.dateComponents([.day], from: cal.startOfDay(for: Date()),
-                                      to: cal.startOfDay(for: date)).day ?? 0
-        day = abs(days) < 7
-            ? date.formatted(.dateTime.weekday(.abbreviated))
-            : date.formatted(.dateTime.month(.abbreviated).day())
-    }
-    return "\(day) at \(time)"
+    let day = automationDayWord(date, weekday: .abbreviated)
+    return "\(day.prefix(1).uppercased())\(day.dropFirst()) at \(date.formatted(date: .omitted, time: .shortened))"
 }
 
 func automationDurationText(_ seconds: Int) -> String {

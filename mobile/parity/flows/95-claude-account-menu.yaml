@@ -11,7 +11,7 @@ tags: [demo, projects, claude]
 - extendedWaitUntil:
     visible: "Claude Account"
     timeout: 5000
-# Which login new Claude sessions use: the main accounts, one account always, or a
+# Which login new Claude sessions use: the same as Settings, one account always, or a
 # list to take turns on, each account with its usage. iOS reads a row as one
 # "Title, subtitle" element, Android as two, hence the "(Title, )?subtitle" patterns.
 # Under load iOS can drop a tap on a menu that's still settling; tap again if so.
@@ -26,7 +26,8 @@ tags: [demo, projects, claude]
 - assertVisible:
     text: "selected"
     above: "Always use one account"
-- assertVisible: "Main accounts"
+- assertVisible: "(?s)Same as Settings.*"
+- assertVisible: "(Same as Settings, )?Main login, then Work"
 - assertVisible: "Main login.*"
 - assertVisible: "(Work, )?5h .*"
 # One out of room says until when, over a warning in the limit's color.

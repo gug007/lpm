@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo } from "react";
 import { toast } from "../../notifications/toast";
-import { StartClaudeLogin } from "../../../bridge/commands";
+import { ClaudeAccountConversations, StartClaudeLogin } from "../../../bridge/commands";
 import {
+  hostAccountConversations,
   removeHostAccount,
   resumeHostPool,
   saveHostAccounts,
@@ -24,7 +25,11 @@ export interface ClaudeAccountsSource extends MachineClaudeAccounts {
   refresh: () => Promise<void>;
   add: (label: string) => Promise<ClaudeAccount>;
   rename: (id: string, label: string) => Promise<void>;
-  remove: (id: string) => Promise<void>;
+  // Keeping its conversations moves them to the main login.
+  remove: (id: string, keepConversations: boolean) => Promise<void>;
+  // How many conversations are on an account; null from a machine too old to
+  // move them.
+  conversations: (id: string) => Promise<number | null>;
   updatePool: (patch: PoolPatch) => Promise<void>;
   resumePool: () => Promise<void>;
   askConsent: (request: ConsentRequest) => void;
@@ -65,6 +70,7 @@ function useLocalSource(): ClaudeAccountsSource {
       add,
       rename,
       remove,
+      conversations: (id: string) => ClaudeAccountConversations(id).catch(() => null),
       updatePool,
       resumePool,
       askConsent,
@@ -120,10 +126,11 @@ function useHostSource(slug: string | null): ClaudeAccountsSource | null {
         await saveHostAccounts(slug, found.accounts.map((a) => (a.id === id ? { ...a, label } : a)));
         await refresh();
       },
-      remove: async (id) => {
-        await removeHostAccount(slug, id);
+      remove: async (id, keepConversations) => {
+        await removeHostAccount(slug, id, keepConversations);
         await refresh();
       },
+      conversations: (id) => hostAccountConversations(slug, id),
       updatePool: (patch) => changePool(() => updateHostPool(slug, patch)),
       resumePool: () => changePool(() => resumeHostPool(slug)),
       askConsent: (request) => {

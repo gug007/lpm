@@ -488,6 +488,9 @@ extension DemoServer {
             if var agent = self.demoActionAgentTerminal(action, prompt: o["prompt"] as? String ?? "",
                                                         label: label, id: id, project: project) {
                 agent.action = actionName
+                if o["agent"] as? String == "claude", let account = o["account"] as? String {
+                    agent.claudeAccount = account
+                }
                 self.world.terminals[project, default: []].append(agent)
                 self.push(["t": "runAction", "ok": true])
                 return

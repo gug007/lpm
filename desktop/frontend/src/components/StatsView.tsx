@@ -10,6 +10,9 @@ import { RecentSessionsPanel } from "./stats/RecentSessionsPanel";
 import { StatsSkeleton } from "./stats/StatsSkeleton";
 import { ComputerMenu } from "./stats/ComputerMenu";
 import { StatsScopeChip } from "./stats/StatsScopeChip";
+import { DEFAULT_DAYS } from "./stats/statsChoice";
+import { countProjects } from "./stats/statsGroups";
+import { useStatsChoice } from "./stats/useStatsChoice";
 import { useStatsScope } from "./stats/useStatsScope";
 import { StatsPeriodPicker } from "./stats/StatsPeriodPicker";
 import { StatsScroll } from "./stats/StatsScroll";
@@ -29,8 +32,12 @@ import { useAppStore } from "../store/app";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
 
 export function StatsView() {
-  const [days, setDays] = useState(30);
-  const [machine, setMachine] = useState(ALL_MACHINES);
+  const [choice, pick] = useStatsChoice();
+  const days = choice.days ?? DEFAULT_DAYS;
+  // The computer picked last may be offline by now, which shows all of them.
+  const [source, setSource] = useState<"remembered" | "unreachable" | "picked">("remembered");
+  const machine = (source !== "unreachable" && choice.machine) || ALL_MACHINES;
+  const fallsBack = source === "remembered" && machine !== ALL_MACHINES && machine !== LOCAL_MACHINE;
   const [stats, setStats] = useState<AgentUsageStats | null>(null);
   const [machines, setMachines] = useState<UsageMachine[]>([]);
   const [loading, setLoading] = useState(true);
@@ -50,12 +57,13 @@ export function StatsView() {
         setStats(usage.stats);
         setMachines(usage.machines);
       } catch (cause) {
-        if (mine === latest.current) setError(cause instanceof Error ? cause.message : String(cause));
+        if (mine === latest.current && fallsBack) setSource("unreachable");
+        else if (mine === latest.current) setError(cause instanceof Error ? cause.message : String(cause));
       } finally {
         if (mine === latest.current) setLoading(false);
       }
     },
-    [days, machine],
+    [days, machine, fallsBack],
   );
 
   useEffect(() => {
@@ -73,7 +81,7 @@ export function StatsView() {
   };
   const showPeriod = (next: number) => {
     startOver();
-    setDays(next);
+    pick({ days: next });
   };
   const totalFiles = stats?.sources.reduce((sum, source) => sum + source.files, 0) ?? 0;
   const names = useMemo(() => machineNames(machines), [machines]);
@@ -127,7 +135,8 @@ export function StatsView() {
                 selected={machine}
                 onSelect={(id) => {
                   startOver();
-                  setMachine(id);
+                  setSource("picked");
+                  pick({ machine: id });
                 }}
               />
             )}
@@ -170,7 +179,10 @@ export function StatsView() {
               sessions={scoped.sessions}
               daily={view.tileDays}
               models={scoped.models}
-              projectCount={scoped.projects.length}
+              projectCount={countProjects(
+                scoped.projects.map((row) => row.key),
+                stats.copies,
+              )}
               modelCount={models.length}
               days={view.tileDayCount}
               singleDayCaption={view.singleDayCaption}
@@ -191,6 +203,7 @@ export function StatsView() {
                 <div className="grid gap-4 @min-[800px]/stats:grid-cols-[minmax(0,1.55fr)_minmax(332px,0.9fr)]">
                   <TokenActivityChart
                     daily={view.chartDaily}
+                    hours={view.chartHours}
                     pinned={scope.range}
                     onPin={view.pin}
                   />
@@ -207,6 +220,7 @@ export function StatsView() {
                     periodDays={view.periodDays}
                     fallback={stats.projects}
                     previous={scope.range ? undefined : stats.previous}
+                    copies={stats.copies}
                     changeLabel={view.changeLabel}
                     emptyLabel={view.emptyLabel}
                     focused={scope.project}

@@ -382,6 +382,9 @@ class LpmClient internal constructor(
         // `resumeSession`; `runAction` with a `prompt`; `listDir` for Files;
         // `locatePath` for a path typed into Go to File.
         const val AGENT_LAUNCH_FEATURE = "agentLaunch"
+
+        // `newTerminal` and `runAction` starting an agent on one of the Mac's accounts.
+        const val LAUNCH_ACCOUNT_FEATURE = "launchAccount"
         const val AGENT_SESSIONS_FEATURE = "agentSessions"
 
         // `chatSearch`: words found inside the project's past conversations.
@@ -462,6 +465,9 @@ class LpmClient internal constructor(
 
         // `finishPaused`: a paused agent marked finished.
         const val FINISH_PAUSED_FEATURE = "finishPaused"
+
+        // The Mac pauses every automation at once: `pauseJobs` and `resumeJobs`.
+        const val PAUSE_JOBS_FEATURE = "pauseJobs"
 
         // `limitReminders`, `setLimitReminder` and `clearLimitReminder`.
         const val LIMIT_REMINDERS_FEATURE = "limitReminders"

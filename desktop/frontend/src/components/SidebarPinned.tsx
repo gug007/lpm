@@ -8,6 +8,7 @@ import { chordLabel } from "../keys";
 import { PROJECT_JUMP_SHORTCUTS } from "../projectJumpShortcuts";
 import { projectDisplayName } from "./ProjectNameDisplay";
 import { SidebarAgentRows, type SidebarAgentRowsProps } from "./SidebarAgentRows";
+import { SidebarJobRows } from "./SidebarJobRows";
 import { SidebarPinnedRow } from "./SidebarPinnedRow";
 import { SortableItem, SortableList } from "./ui/SortableList";
 
@@ -64,7 +65,7 @@ export function SidebarPinned({
           {projects.map((project, i) => {
             const parent = project.parentName ? byName.get(project.parentName) : undefined;
             const agents = agentsByProject.get(project.name) ?? [];
-            const { canExpand, listed, showsAll } = foldAgentRows(agents, collapsed.has(project.name), keepPinned);
+            const { canExpand, expanded, listed, showsAll } = foldAgentRows(agents, collapsed.has(project.name), keepPinned);
             const isSelected = selected === project.name;
             return (
               <SortableItem key={project.name} id={project.name}>
@@ -95,6 +96,9 @@ export function SidebarPinned({
                     onOpenAgent={onOpenAgent}
                     onAgentAction={onAgentAction}
                   />
+                )}
+                {(!canExpand || expanded) && (
+                  <SidebarJobRows projectName={project.name} label={projectDisplayName(project, parent)} />
                 )}
               </SortableItem>
             );

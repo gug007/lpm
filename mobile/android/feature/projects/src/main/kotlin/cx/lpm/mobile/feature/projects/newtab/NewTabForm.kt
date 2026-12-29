@@ -41,13 +41,14 @@ class NewTabActions(
     val chooseModel: (String) -> Unit = {},
     val chooseEffort: (String) -> Unit = {},
     val chooseMode: (String) -> Unit = {},
+    val chooseAccount: (String) -> Unit = {},
     val setPrompt: (String) -> Unit = {},
     val resume: () -> Unit = {}
 )
 
 /**
  * The New Tab sheet's form: what the tab starts with, a bare agent's model, effort and
- * mode, the task for the agent, and the way to a past conversation instead.
+ * mode, the account an agent starts on, the task for the agent, and the way to a past conversation instead.
  */
 @Composable
 fun NewTabForm(
@@ -80,9 +81,16 @@ fun NewTabForm(
                 .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
         ) {
             StartSection(state, actions)
-            state.bareAgent?.takeIf {
+            val modelled = state.bareAgent?.takeIf {
                 it.models.isNotEmpty() || state.modes.isNotEmpty()
-            }?.let { ModelSection(state, it, actions) }
+            }
+            if (modelled != null) {
+                ModelSection(state, modelled, actions)
+            } else if (state.accounts != null) {
+                ListSection(footer = stringResource(R.string.new_tab_model_footer)) {
+                    NewTabAccountRow(state.accounts, state.account, actions.chooseAccount)
+                }
+            }
             state.option?.takeIf { it.takesTask }?.let { option ->
                 ListSection(header = stringResource(R.string.new_tab_first_prompt)) {
                     TextFieldRow(
@@ -196,5 +204,6 @@ private fun ModelSection(state: NewTabUiState, agent: AgentOption, actions: NewT
                 optionLabel = { it.label }
             )
         }
+        state.accounts?.let { NewTabAccountRow(it, state.account, actions.chooseAccount) }
     }
 }

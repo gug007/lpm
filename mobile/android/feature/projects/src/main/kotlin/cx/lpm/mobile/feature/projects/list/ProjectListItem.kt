@@ -97,7 +97,7 @@ fun ProjectListItem(
                 pinned = entry.pinned
             )
         }
-        if (entry.agents.isNotEmpty() && !entry.pinLink) {
+        if ((entry.agents.isNotEmpty() || entry.automations.isNotEmpty()) && !entry.pinLink) {
             val agentActions = remember(
                 entry.archivable,
                 entry.keepsFinished,
@@ -155,6 +155,9 @@ fun ProjectListItem(
                 actions = agentActions,
                 asking = asking,
                 problems = problems,
+                automations = entry.automations,
+                onOpenAutomation = actions.openAutomation,
+                onStopAutomation = actions.stopAutomation,
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(

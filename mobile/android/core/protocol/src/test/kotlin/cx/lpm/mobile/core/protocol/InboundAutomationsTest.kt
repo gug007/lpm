@@ -76,7 +76,7 @@ class InboundAutomationsTest {
 
     @Test
     fun runStopAndEnableAreMutations() {
-        for (t in listOf("runJob", "stopJob", "takeOverJob", "setJobEnabled")) {
+        for (t in listOf("runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled")) {
             assertEquals(
                 Inbound.AutomationMutation("a", "j", null),
                 Inbound.parse("""{ "t": "$t", "project": "a", "jobId": "j", "ok": true }""")
@@ -86,6 +86,31 @@ class InboundAutomationsTest {
                 Inbound.parse("""{ "t": "$t", "project": "a", "jobId": "j" }""")
             )
         }
+    }
+
+    @Test
+    fun pausingThemAllReportsBack() {
+        for (t in listOf("pauseJobs", "resumeJobs")) {
+            assertEquals(
+                Inbound.AutomationsPause(null),
+                Inbound.parse("""{ "t": "$t", "ok": true }""")
+            )
+            assertEquals(
+                Inbound.AutomationsPause("no"),
+                Inbound.parse("""{ "t": "$t", "ok": false, "error": "no" }""")
+            )
+            assertEquals(
+                Inbound.AutomationsPause("Couldn't update the automations."),
+                Inbound.parse("""{ "t": "$t", "ok": false }""")
+            )
+        }
+    }
+
+    @Test
+    fun jobsSayWhichAgentsAreMissing() {
+        val f = decode<Inbound.Jobs>("""{ "t": "jobs", "ok": true, "missingAgents": ["codex"] }""")
+        assertEquals(listOf("codex"), f.missingAgents)
+        assertTrue(decode<Inbound.Jobs>("""{ "t": "jobs", "ok": true }""").missingAgents.isEmpty())
     }
 
     @Test

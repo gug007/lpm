@@ -95,6 +95,7 @@
     <string name="agent_archive">Archive</string>
     <string name="agent_mark_finished">Mark as finished</string>
     <string name="agent_stop">Stop</string>
+    <string name="automation_line">%1$s, automation, %2$s</string>
     <string name="agent_problem_unsaid">The turn stopped on an error</string>
     <string name="agent_try_again">Try Again</string>
     <string name="agent_limit_continue_when">Continue %1$s</string>
@@ -650,6 +651,9 @@
     <string name="new_tab_effort">Effort</string>
     <string name="new_tab_mode_section">Mode</string>
     <string name="new_tab_mode">Mode</string>
+    <string name="new_tab_account">Account</string>
+    <string name="new_tab_account_start_on">Start this session on</string>
+    <string name="new_tab_account_selected">selected</string>
     <string name="new_tab_model_footer">Applies to this tab only.</string>
     <string name="new_tab_first_prompt">First prompt</string>
     <string name="new_tab_prompt_placeholder">Task for %1$s (optional)</string>

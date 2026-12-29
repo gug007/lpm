@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Gauge, PauseCircle } from "lucide-react";
-import { agentLabel, limitAgents, otherClaudeModel, type AIRetry } from "../aiLimit";
+import { agentLabel, limitAgents, type AIRetry } from "../aiLimit";
+import { otherClaudeModel } from "../limitModels";
 import { limitStopDetail, limitStopHeadline, limitStopReset, type LimitStop } from "../claudeLimitStop";
 import { projectPinned } from "../claudeProjectPool";
 import { useClaudeAccountsOf } from "../hooks/useClaudeAccountsOf";

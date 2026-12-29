@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   answersOnClick,
   askDeadlineNote,
+  askDeadlineShort,
   askParts,
   askStatusLabel,
   askWaitingIn,
@@ -90,6 +91,11 @@ describe("jobAsk", () => {
     const skippable = ask({ questions: [notes], expiresAt: 1000 + 3600 });
     expect(askDeadlineNote(skippable, now)).toBe("If nobody answers in 1h, it goes on without an answer");
     expect(askDeadlineNote(ask(), now)).toBe("");
+    expect(askDeadlineShort(ask({ expiresAt: 1000 + 3 * 3600 }), now)).toBe("Closes in 3h");
+    expect(askDeadlineShort(covered, now)).toBe("Goes with No in 20m");
+    expect(askDeadlineShort(several, now)).toBe("Goes on with the defaults in 2m");
+    expect(askDeadlineShort(skippable, now)).toBe("Goes on without an answer in 1h");
+    expect(askDeadlineShort(ask(), now)).toBe("");
   });
 
   it("finds the question waiting in a project", () => {

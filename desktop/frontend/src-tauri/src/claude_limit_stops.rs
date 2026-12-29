@@ -4,17 +4,20 @@
 //! moves anything. Phones and paired Macs get the same stop with each terminal
 //! they list.
 use crate::agent_limits::now_secs;
-use crate::claude_dirs::MAIN_LOGIN;
+use crate::claude_dirs::{MAIN_LOGIN, MAIN_LOGIN_NAME};
 use crate::claude_limit_hits::Stop;
 use crate::claude_pool_pick::{live, Member, Pick, PickKind, Skip, Win};
 use crate::rt::AppHandle;
 use serde::Serialize;
-use std::collections::HashMap;
-use std::sync::{Mutex, OnceLock};
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Mutex, MutexGuard, OnceLock};
 use tauri::{Emitter, Manager};
 
 static APP: OnceLock<AppHandle> = OnceLock::new();
 static STOPS: Mutex<Vec<TabStop>> = Mutex::new(Vec::new());
+/// The projects waiting to be listed again.
+static DUE: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+static LISTING: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug)]
 struct TabStop {
@@ -23,6 +26,18 @@ struct TabStop {
     session: String,
     account: String,
     stop: Stop,
+}
+
+impl TabStop {
+    /// Whether one limit stopped both: the same window of the same account.
+    fn same_limit(&self, other: &TabStop) -> bool {
+        match (&self.stop, &other.stop) {
+            (Stop::Limit { window: a, .. }, Stop::Limit { window: b, .. }) => {
+                a == b && self.account == other.account
+            }
+            _ => false,
+        }
+    }
 }
 
 pub fn init(app: &AppHandle) {
@@ -35,36 +50,67 @@ pub(crate) fn app() -> Option<&'static AppHandle> {
 
 /// Phones, paired Macs and the tab itself list terminals again on this. Off the
 /// caller's thread: the listing runs in the event's listeners, and the callers
-/// answer an agent's hook or move a tab.
-fn changed(project: &str) {
-    if let Some(app) = APP.get().cloned() {
-        let project = project.to_string();
-        std::thread::spawn(move || {
-            let _ = app.emit(crate::remote::TERMINALS_CHANGED_EVENT, project);
-        });
+/// answer an agent's hook or move a tab. One limit stops many tabs at once, so
+/// what comes in during a listing waits for the next one together.
+fn changed(projects: BTreeSet<String>) {
+    let Some(app) = APP.get().cloned() else {
+        return;
+    };
+    let mut due = lock(&DUE);
+    let asked = !due.is_empty();
+    due.extend(projects);
+    if asked || due.is_empty() {
+        return;
     }
+    std::thread::spawn(move || {
+        let _one = lock(&LISTING);
+        let projects = std::mem::take(&mut *lock(&DUE));
+        for project in projects {
+            let _ = app.emit(crate::remote::TERMINALS_CHANGED_EVENT, project);
+        }
+    });
 }
 
-fn stops() -> std::sync::MutexGuard<'static, Vec<TabStop>> {
-    STOPS.lock().unwrap_or_else(|e| e.into_inner())
+fn lock<T>(shared: &'static Mutex<T>) -> MutexGuard<'static, T> {
+    shared.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// The projects that list a stop alike `stop`, its own included: each says how
+/// many tabs the limit stopped.
+fn sharing(stop: &TabStop, stops: &[TabStop]) -> BTreeSet<String> {
+    let alike = stops.iter().filter(|s| s.same_limit(stop));
+    std::iter::once(stop)
+        .chain(alike)
+        .map(|s| s.project.clone())
+        .collect()
+}
+
+fn changed_by(stop: &TabStop) {
+    let projects = sharing(stop, &stops());
+    changed(projects);
+}
+
+fn stops() -> MutexGuard<'static, Vec<TabStop>> {
+    lock(&STOPS)
 }
 
 pub(crate) fn add(project: &str, terminal: &str, session: &str, account: &str, stop: Stop) {
     if terminal.is_empty() {
         return;
     }
+    let added = TabStop {
+        project: project.to_string(),
+        terminal: terminal.to_string(),
+        session: session.to_string(),
+        account: account.to_string(),
+        stop,
+    };
     {
         let mut stops = stops();
         stops.retain(|s| s.terminal != terminal && s.session != session);
-        stops.push(TabStop {
-            project: project.to_string(),
-            terminal: terminal.to_string(),
-            session: session.to_string(),
-            account: account.to_string(),
-            stop,
-        });
+        stops.push(added.clone());
     }
-    changed(project);
+    changed_by(&added);
 }
 
 fn remove(matches: impl Fn(&TabStop) -> bool) -> Option<TabStop> {
@@ -79,22 +125,25 @@ pub fn on_running(key: &str) {
         return;
     };
     if let Some(gone) = remove(|s| s.session == sid) {
-        changed(&gone.project);
+        changed_by(&gone);
     }
 }
 
 /// What a stop in `project` lists beside itself changed.
 pub(crate) fn relist(project: &str) {
-    if stops().iter().any(|s| s.project == project) {
-        changed(project);
-    }
+    let projects = {
+        let stops = stops();
+        let here = stops.iter().filter(|s| s.project == project);
+        here.flat_map(|s| sharing(s, &stops)).collect()
+    };
+    changed(projects);
 }
 
 /// Retire the stop `terminal` showed: its tab moved to another account, or the
 /// user put the bar away.
 pub(crate) fn take(terminal: &str) {
     if let Some(gone) = remove(|s| s.terminal == terminal) {
-        changed(&gone.project);
+        changed_by(&gone);
     }
 }
 
@@ -155,17 +204,34 @@ pub struct StopView {
 /// hasn't been lifted. A stop that no longer holds is forgotten.
 pub fn view(terminal: &str) -> Option<StopView> {
     let stop = stops().iter().find(|s| s.terminal == terminal).cloned()?;
-    let shown = APP
-        .get()
-        .is_some_and(|app| {
-            crate::pty::session_exists(&app.state::<crate::pty::PtyState>(), terminal)
-        })
-        .then(|| view_of(&stop))
-        .flatten();
+    let shown = is_open(terminal).then(|| view_of(&stop)).flatten();
     if shown.is_none() {
         remove(|s| s.terminal == terminal);
     }
     shown
+}
+
+fn is_open(terminal: &str) -> bool {
+    APP.get().is_some_and(|app| {
+        crate::pty::session_exists(&app.state::<crate::pty::PtyState>(), terminal)
+    })
+}
+
+/// The other tabs the limit that stopped `terminal` stopped too, in any project,
+/// while its reset is known and each still holds: its project and its terminal.
+pub(crate) fn alike(terminal: &str) -> Vec<(String, String)> {
+    let now = now_secs();
+    let mut found: Vec<TabStop> = {
+        let stops = stops();
+        let Some(own) = stops.iter().find(|s| s.terminal == terminal) else {
+            return Vec::new();
+        };
+        let others = stops.iter().filter(|s| s.terminal != terminal);
+        let alike = others.filter(|s| s.same_limit(own) && s.stop.resets_after(now));
+        alike.cloned().collect()
+    };
+    found.retain(|s| is_open(&s.terminal));
+    found.into_iter().map(|s| (s.project, s.terminal)).collect()
 }
 
 fn view_of(stop: &TabStop) -> Option<StopView> {
@@ -174,7 +240,7 @@ fn view_of(stop: &TabStop) -> Option<StopView> {
         return None;
     }
     let now = now_secs();
-    let names = crate::remote_claude::labels();
+    let names = crate::remote_claude::labels_with(&file.main_label);
     let label = |id: &str| label(id, &names);
     let base = |kind| StopView {
         kind,
@@ -217,13 +283,11 @@ fn passed(until: i64, now: i64) -> bool {
 
 /// The name lpm shows for an account, as the desktop's account menus do.
 pub(crate) fn label(id: &str, names: &HashMap<String, String>) -> String {
+    let named = names.get(id).filter(|l| !l.is_empty()).cloned();
     if id == MAIN_LOGIN {
-        return "Main login".into();
+        return named.unwrap_or_else(|| MAIN_LOGIN_NAME.into());
     }
-    names
-        .get(id)
-        .filter(|l| !l.is_empty())
-        .cloned()
+    named
         .or_else(|| {
             let email = crate::claude_pool_members::ident_of(id).email;
             (!email.is_empty()).then_some(email)
@@ -366,173 +430,5 @@ pub fn dismiss_claude_limit_stop(terminal_id: String) {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::claude_pool_pick::{Skipped, Window};
-
-    const NOW: i64 = 1_800_000_000;
-
-    fn limit_view(offer: Option<Offer>, first_free: Option<FirstFree>) -> StopView {
-        StopView {
-            kind: Kind::Limit,
-            account: "default".into(),
-            account_label: "Main login".into(),
-            window: Some(Win::Weekly),
-            model: None,
-            resets_at: NOW + 2 * 86_400 + 14 * 3600,
-            offer,
-            first_free,
-            agent: None,
-        }
-    }
-
-    fn member(id: &str, five_hour: f64, weekly: f64) -> Member {
-        Member {
-            id: id.into(),
-            signed_in: true,
-            five_hour: Some(Window {
-                used: five_hour,
-                resets_at: NOW + 3600,
-            }),
-            weekly: Some(Window {
-                used: weekly,
-                resets_at: NOW + 86_400,
-            }),
-            ..Default::default()
-        }
-    }
-
-    fn pick(id: &str, kind: PickKind, skipped: Vec<Skipped>) -> Pick {
-        Pick {
-            id: id.into(),
-            kind,
-            skipped,
-        }
-    }
-
-    #[test]
-    fn spans_read_like_the_usage_meters() {
-        assert_eq!(span(NOW + 12 * 60, NOW).as_deref(), Some("12m"));
-        assert_eq!(span(NOW + 80 * 60, NOW).as_deref(), Some("1h 20m"));
-        assert_eq!(span(NOW + 2 * 3600, NOW).as_deref(), Some("2h"));
-        assert_eq!(span(NOW + 62 * 3600, NOW).as_deref(), Some("2d 14h"));
-        assert_eq!(span(NOW - 5, NOW), None);
-        assert_eq!(span(0, NOW), None);
-    }
-
-    #[test]
-    fn an_account_with_room_is_offered_with_its_usage() {
-        let (offer, first) = offer_from(
-            Some((
-                pick("acct-2", PickKind::First, vec![]),
-                member("acct-2", 18.4, 41.0),
-            )),
-            NOW,
-            |_| "Claude 2".into(),
-        );
-        let offer = offer.expect("an offer");
-        assert_eq!(offer.account, "acct-2");
-        assert_eq!(offer.five_hour, Some(18.0));
-        assert_eq!(offer.weekly, Some(41.0));
-        assert!(!offer.near && first.is_none());
-    }
-
-    #[test]
-    fn with_every_account_stopped_the_first_to_reset_is_named() {
-        let skipped = vec![Skipped {
-            id: "acct-2".into(),
-            skip: Skip::Hit {
-                window: Some(Win::FiveHour),
-                resets_at: NOW + 80 * 60,
-            },
-        }];
-        let (offer, first) = offer_from(
-            Some((
-                pick("acct-2", PickKind::SoonestReset, skipped),
-                member("acct-2", 100.0, 50.0),
-            )),
-            NOW,
-            |_| "Claude 2".into(),
-        );
-        assert!(offer.is_none());
-        let first = first.expect("the first to reset");
-        assert_eq!(
-            (first.label.as_str(), first.resets_at),
-            ("Claude 2", NOW + 80 * 60)
-        );
-    }
-
-    #[test]
-    fn a_signed_out_fallback_offers_nothing() {
-        let (offer, first) = offer_from(
-            Some((
-                pick("acct-3", PickKind::Fallback, vec![]),
-                member("acct-3", 0.0, 0.0),
-            )),
-            NOW,
-            |_| "Claude 3".into(),
-        );
-        assert!(offer.is_none() && first.is_none());
-    }
-
-    #[test]
-    fn notifications_say_what_the_tab_offers() {
-        let offer = Offer {
-            account: "acct-2".into(),
-            label: "Claude 2".into(),
-            five_hour: Some(18.0),
-            weekly: Some(41.0),
-            near: false,
-        };
-        assert_eq!(
-            sentence(&limit_view(Some(offer), None), NOW, "Tap"),
-            "Main login hit its weekly limit. Tap to continue on Claude 2."
-        );
-        let first = FirstFree {
-            account: "acct-2".into(),
-            label: "Claude 2".into(),
-            resets_at: NOW + 80 * 60,
-        };
-        assert_eq!(
-            sentence(&limit_view(None, Some(first)), NOW, "Tap"),
-            "Main login hit its weekly limit. Every account is at a limit; Claude 2 resets first, in 1h 20m."
-        );
-        assert_eq!(
-            sentence(&limit_view(None, None), NOW, "Tap"),
-            "Main login hit its weekly limit. It resets in 2d 14h."
-        );
-    }
-
-    #[test]
-    fn holds_and_model_limits_point_elsewhere() {
-        let hold = StopView {
-            kind: Kind::Hold,
-            window: None,
-            resets_at: 0,
-            ..limit_view(None, None)
-        };
-        assert_eq!(
-            sentence(&hold, NOW, "Tap"),
-            "Main login was put on hold. Account switching is paused."
-        );
-        let model = StopView {
-            kind: Kind::Model,
-            model: Some("Opus".into()),
-            window: None,
-            ..limit_view(None, None)
-        };
-        assert_eq!(
-            sentence(&model, NOW, "Tap"),
-            "Main login hit its weekly Opus limit. Tap to switch models."
-        );
-    }
-
-    #[test]
-    fn a_five_hour_limit_says_so() {
-        let v = StopView {
-            window: Some(Win::FiveHour),
-            ..limit_view(None, None)
-        };
-        assert_eq!(headline(&v), "Main login hit its 5-hour limit");
-    }
-}
+#[path = "claude_limit_stops_tests.rs"]
+mod tests;

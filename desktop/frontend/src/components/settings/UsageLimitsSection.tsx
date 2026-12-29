@@ -19,6 +19,7 @@ import { useClaudeReadings } from "./useClaudeReadings";
 
 const ROW_IDS: SettingsRowId[] = [
   "accounts.readClaudeUsage",
+  "accounts.remindLimitResets",
   "accounts.sidebarUsage",
   "accounts.sidebarUsageTools",
   "accounts.sidebarUsageWindow",
@@ -57,6 +58,15 @@ export function UsageLimitsSection() {
             enabled={settings.claudeLimitsEnabled ?? false}
             disabled={savingReadings}
             onChange={(v) => void toggleReadings(v)}
+          />
+        </SettingsRow>
+      )}
+      {shows("accounts.remindLimitResets") && (
+        <SettingsRow {...rowProps("accounts.remindLimitResets")}>
+          <Toggle
+            aria-label="Tell me when a used-up limit resets"
+            enabled={settings.remindLimitResets ?? false}
+            onChange={(v) => void update({ remindLimitResets: v })}
           />
         </SettingsRow>
       )}

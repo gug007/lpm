@@ -27,6 +27,11 @@
     <string name="terminal_limit_switch_to">Switch to %1$s</string>
     <string name="terminal_limit_switching">Switching model…</string>
     <string name="terminal_limit_continue_when">Continue %1$s</string>
+    <plurals name="terminal_limit_all_agents">
+        <item quantity="one">All %1$d agent</item>
+        <item quantity="other">All %1$d agents</item>
+    </plurals>
+    <string name="terminal_limit_keep_awake">Keep awake until then</string>
     <string name="terminal_limit_dismiss">Dismiss</string>
 
     <string name="terminal_last_answer">Last answer</string>

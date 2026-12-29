@@ -1,14 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
+import { errorText } from "../errorText";
 import { toast } from "../notifications/toast";
-import { EventsOn } from "../../bridge/runtime";
-import {
-  ListAllJobs,
-  MarkAllJobsSeen,
-  MarkJobSeen,
-} from "../../bridge/commands";
+import { MarkAllJobsSeen, MarkJobSeen } from "../../bridge/commands";
 import { useAppStore } from "../store/app";
 import { useContentZoom } from "../hooks/useContentZoom";
-import { useJobCommands } from "../hooks/useJobCommands";
+import { useAllJobs } from "../hooks/useAllJobs";
+import { startJobRun, useJobCommands } from "../hooks/useJobCommands";
 import { useAutomationOpenRequest } from "../hooks/useAutomationOpenRequest";
 import { useJobScopeLabel } from "../hooks/useJobScopeLabel";
 import { useJobRemoval } from "../hooks/useJobRemoval";
@@ -17,22 +14,25 @@ import { AutomationsPlaceholder } from "./AutomationsPlaceholder";
 import { GLOBAL_COLUMN, GLOBAL_SCROLL } from "./GlobalPageHeader";
 import { AutomationsHeader, type AutomationsViewMode } from "./AutomationsHeader";
 import { useJobListFilter } from "./project-detail/jobs/useJobListFilter";
-import { usePeerState } from "../peer/usePeerState";
+import { pauseJobsOn, pausedComputers, resumeJobsOn } from "../jobsPause";
+import { peerAlias, usePeerState } from "../peer/usePeerState";
 import type { JobInfo } from "../jobsFormat";
-import { jobIn } from "../jobLiveRuns";
+import { jobName } from "../scheduleBoard";
+import { duplicateDraft } from "../jobDuplicate";
 import {
+  hasOnOffSwitch,
   isUnread,
   rowProject,
   sortJobsForList,
   targetsOfRow,
+  unreadIn,
 } from "../jobsList";
 import type { ScheduledJob } from "../hooks/useJobs";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
-import { JobListSections } from "./project-detail/jobs/JobListSections";
+import { JobListSections, type JobListActions } from "./project-detail/jobs/JobListSections";
 import { JobOfflineGroups } from "./project-detail/jobs/JobOfflineGroups";
-import { JobMessages } from "./project-detail/jobs/JobMessages";
-import { JobTaskView } from "./project-detail/jobs/JobTaskView";
-import { JobLiveRunView } from "./project-detail/jobs/JobLiveRunView";
+import { JobPauseBanner } from "./project-detail/jobs/JobPauseBanner";
+import { JobPage, type OpenRun } from "./project-detail/jobs/JobPage";
 import { JobDialogs, type JobEditing } from "./project-detail/jobs/JobDialogs";
 import { ScheduleWeekView } from "./project-detail/jobs/schedule/ScheduleWeekView";
 
@@ -59,16 +59,11 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   const projects = useAppStore((s) => s.projects);
   const selectProject = useAppStore((s) => s.selectProject);
   const { state: peerState } = usePeerState();
-  const [rows, setRows] = useState<ScheduledJob[] | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const { rows, error, refreshKey, refetch } = useAllJobs(visible, peerState);
   const [editing, setEditing] = useState<JobEditing>(null);
-  const [open, setOpen] = useState<{ project: string; id: string } | null>(null);
-  // The run page open inside the job page: a run entry's `at`, or the run
-  // still going.
-  const [openRun, setOpenRun] = useState<number | "live" | null>(null);
+  const [open, setOpen] = useState<{ project: string; id: string; run: OpenRun } | null>(null);
   // A multi-project job awaiting the "which projects?" pick before a manual run.
   const [runPick, setRunPick] = useState<ScheduledJob | null>(null);
-  const [refreshKey, setRefreshKey] = useState(0);
   const [view, setView] = useState<AutomationsViewMode>(storedView);
   const selectView = (next: AutomationsViewMode) => {
     setView(next);
@@ -77,54 +72,14 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   // The job editor has its own text surfaces, so it takes ⌘+/⌘− back while open.
   const zoom = useContentZoom(visible && focused && editing === null, ZOOM_KEY);
 
-  const refetch = useCallback(async () => {
-    try {
-      const result = (await ListAllJobs()) as ScheduledJob[];
-      setRows(Array.isArray(result) ? result : []);
-      setError(null);
-      setRefreshKey((n) => n + 1);
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : String(err),
-      );
-      setRows((prev) => prev ?? []);
-    }
-  }, []);
-
   const { runNow, toggleEnabled } = useJobCommands(refetch);
   const { stop: stopRun, mark: markStops } = useJobStops();
-
-  // A computer coming or going changes which copy of an automation shows, so a
-  // gone one's row doesn't linger in place of this one's.
-  const connectedPeers = peerState.peers
-    .filter((p) => p.connected)
-    .map((p) => p.slug)
-    .join(" ");
-  useEffect(() => {
-    if (!visible) return;
-    void refetch();
-    const cancel = EventsOn("job-status", () => void refetch());
-    // Read here, on a phone, from the CLI or on another computer: the dots clear
-    // with the sidebar's.
-    const cancelSeen = EventsOn("job-seen", () => void refetch());
-    return () => {
-      if (typeof cancel === "function") cancel();
-      if (typeof cancelSeen === "function") cancelSeen();
-    };
-  }, [visible, refetch, connectedPeers]);
 
   // In a project's tab a shared job opens on this project's own runs.
   const rowProjectOf = useCallback(
     (job: ScheduledJob) => project ?? rowProject(job),
     [project],
   );
-
-  useAutomationOpenRequest(project ?? null, visible, rows, refetch, (job, target, at) => {
-    const from = target ?? rowProject(job);
-    setOpenRun(null);
-    setOpen({ project: from, id: job.id });
-    if (at) setEditing({ mode: "edit", project: from, job, at });
-  });
 
   // Row buttons act on every folder the job runs in, so a shared job's Stop /
   // pause reach all of its projects at once.
@@ -138,13 +93,36 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
       targetsOfRow(job).forEach((p) => runNow(p, job.id));
     }
   };
+  useAutomationOpenRequest(
+    project ?? null,
+    visible,
+    rows,
+    refetch,
+    (job, { project: target, show, edit }) => {
+      const from = target ?? rowProject(job);
+      setOpen({ project: from, id: job.id, run: show ?? null });
+      if (edit) setEditing({ mode: "edit", project: from, job, at: edit });
+    },
+    runNowJob,
+  );
   const toggleEnabledJob = (job: JobInfo, enabled: boolean) =>
     targetsOfRow(job).forEach((p) => toggleEnabled(p, job.id, enabled));
 
-  // Opening a run reads that run and everything before it, in every folder the
-  // job runs in — the row folds them into one unread count.
-  const markSeenJob = (job: ScheduledJob, at?: number) =>
-    Promise.all(targetsOfRow(job).map((p) => MarkJobSeen(p, job.id, at).catch(() => {})));
+  // The new run opens once the rows know of it, unless the person left the page.
+  const runAgain = async (from: NonNullable<typeof open>) => {
+    if (!(await startJobRun(from.project, from.id))) return;
+    await refetch();
+    setOpen((now) => (now === from ? { ...from, run: "live" } : now));
+  };
+
+  // Reads what the job left up to `at`, or all of it: in one of its projects, or
+  // in each. An older lpm folds them into one count, which only all can clear.
+  const markSeenJob = (job: ScheduledJob, only?: string, at?: number) =>
+    Promise.all(
+      (only !== undefined && job.unreadIn ? [only] : targetsOfRow(job)).map((p) =>
+        MarkJobSeen(p, job.id, at).catch(() => {}),
+      ),
+    );
 
   // One flat feed — the project each job runs in rides on the row itself.
   // In a project's tab, a shared job's question from another of its projects
@@ -156,12 +134,17 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
         .map((row) => {
           const asks = row.asks?.filter((ask) => ask.project === project);
           const ask = row.ask && row.ask.project !== project ? asks?.[0] : row.ask;
-          return { ...row, ask, asks };
+          return { ...row, ask, asks, unread: unreadIn(row, project) };
         })
     : marked;
   // A computer that isn't answering lists what it said last; those rows wait
   // in their own group and nothing acts on them until it's back.
   const live = shown.filter((row) => !row.offline);
+  const hosts = [...new Set(live.map((row) => row.host))];
+  const hostName = (slug: string) => peerAlias(peerState.peers, slug);
+  const pauses = pausedComputers(live);
+  const sameEnd = pauses.all && new Set(pauses.paused.map((pause) => pause.until)).size === 1;
+  const pausable = pauses.all ? [] : live.filter((row) => row.valid && row.enabled && hasOnOffSwitch(row));
   const removal = useJobRemoval(peerState.peers, shown, rowProjectOf, refetch);
   const sorted = sortJobsForList(live);
   const unreadRows = sorted.filter(isUnread);
@@ -182,9 +165,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   const markAllSeen = async () => {
     try {
       if (project) {
-        await Promise.all(
-          unreadRows.flatMap((job) => targetsOfRow(job).map((p) => MarkJobSeen(p, job.id))),
-        );
+        await Promise.all(unreadRows.map((job) => markSeenJob(job, project)));
       } else {
         await MarkAllJobsSeen();
       }
@@ -205,13 +186,26 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
 
   // A job waiting on a question opens where it's waiting.
   const openJobPage = (job: ScheduledJob) =>
-    setOpen({ project: project ?? job.ask?.project ?? rowProject(job), id: job.id });
+    setOpen({ project: project ?? job.ask?.project ?? rowProject(job), id: job.id, run: null });
   const editJob = (job: ScheduledJob) =>
     setEditing({ mode: "edit", project: rowProjectOf(job), job });
   const removeJobRow = (job: ScheduledJob) =>
     removal.setRemoving({ project: rowProjectOf(job), job });
   const newJob = () => setEditing({ mode: "new", project });
-
+  const duplicateJob = (job: ScheduledJob) =>
+    duplicateDraft(rowProjectOf(job), job, (rows ?? []).map(jobName))
+      .then((draft) => setEditing({ mode: "new", project, copy: { draft, host: job.host } }))
+      .catch((err) => toast.error(`Couldn't duplicate this automation: ${errorText(err)}`));
+  const listActions: JobListActions = {
+    runNow: runNowJob,
+    stop: (job) => stopRun(job),
+    toggleEnabled: toggleEnabledJob,
+    open: openJobPage,
+    edit: editJob,
+    duplicate: (job) => void duplicateJob(job),
+    markSeen: (job) => void markSeenJob(job, project),
+    remove: removeJobRow,
+  };
 
   // A shared job opens on any of its projects' runs, not only its first.
   const openJob = open
@@ -222,10 +216,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
       )
     : undefined;
   useEffect(() => {
-    if (open && rows !== null && !openJob) {
-      setOpen(null);
-      setOpenRun(null);
-    }
+    if (open && rows !== null && !openJob) setOpen(null);
   }, [open, rows, openJob]);
 
   // The list and a job's own page raise the same dialogs.
@@ -257,60 +248,31 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
   const scoped = project !== undefined;
 
   if (open && openJob) {
-    const here = jobIn(openJob, open.project);
-    const stopHere = () => stopRun(openJob, open.project);
     return (
-      // A project's tab already holds these to its own column.
-      <div className={scoped ? "contents" : `${GLOBAL_COLUMN} flex min-h-0 flex-1 flex-col`}>
-        {openRun === "live" ? (
-          <JobLiveRunView
-            project={open.project}
-            job={here}
-            zoom={zoom}
-            onBack={() => setOpenRun(null)}
-            onStop={stopHere}
-            onLanded={setOpenRun}
-          />
-        ) : openRun !== null ? (
-          <JobTaskView
-            project={open.project}
-            key={openRun}
-            job={here}
-            rootAt={openRun}
-            refreshKey={refreshKey}
-            zoom={zoom}
-            onBack={() => setOpenRun(null)}
-            onStop={stopHere}
-            onWatch={(rootAt) => setOpenRun(rootAt ?? "live")}
-            onChanged={() => void refetch()}
-            onOpenCopy={(name) => selectProject(name)}
-            onSeenUpTo={visible ? (at) => void markSeenJob(openJob, at) : undefined}
-          />
-        ) : (
-          <>
-            <JobMessages
-              project={open.project}
-              job={openJob}
-              refreshKey={refreshKey}
-              zoom={zoom}
-              onBack={() => setOpen(null)}
-              onEdit={() =>
-                setEditing({ mode: "edit", project: open.project, job: openJob })
-              }
-              onRunNow={() => runNowJob(openJob)}
-              onStop={(only) => stopRun(openJob, only)}
-              onRemove={() => removal.setRemoving({ project: open.project, job: openJob })}
-              onChanged={() => void refetch()}
-              onToggleEnabled={(enabled) => toggleEnabledJob(openJob, enabled)}
-              onOpenCopy={(name) => selectProject(name)}
-              onOpenTask={setOpenRun}
-              onOpenLive={() => setOpenRun("live")}
-              onSeenUpTo={(at) => void markSeenJob(openJob, at)}
-            />
-            {dialogs}
-          </>
-        )}
-      </div>
+      <>
+        <JobPage
+          project={open.project}
+          job={openJob}
+          run={open.run}
+          scoped={scoped}
+          visible={visible}
+          refreshKey={refreshKey}
+          zoom={zoom}
+          onRun={(run) => setOpen({ ...open, run })}
+          onBack={() => setOpen(null)}
+          onEdit={() => setEditing({ mode: "edit", project: open.project, job: openJob })}
+          onRunNow={() => runNowJob(openJob)}
+          onRunAgain={() => runAgain(open)}
+          onStop={(only) => stopRun(openJob, only)}
+          onRemove={() => removal.setRemoving({ project: open.project, job: openJob })}
+          onToggleEnabled={(enabled) => toggleEnabledJob(openJob, enabled)}
+          onChanged={() => void refetch()}
+          onOpenCopy={selectProject}
+          onSeenUpTo={(at) => void markSeenJob(openJob, open.project, at)}
+          onPickProject={scoped ? undefined : (name) => setOpen({ ...open, project: name })}
+        />
+        {dialogs}
+      </>
     );
   }
 
@@ -327,6 +289,8 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
         onFilterChange={filter.pick}
         zoom={zoom}
         onMarkAllSeen={() => void markAllSeen()}
+        pausable={scoped ? [] : pausable}
+        onPauseAll={(until) => void pauseJobsOn(hosts, until, hostName)}
         onNewJob={newJob}
       />
 
@@ -350,6 +314,14 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
                   Couldn't refresh scheduled jobs: {error}
                 </p>
               )}
+              {(sameEnd ? pauses.paused.slice(0, 1) : pauses.paused).map((pause) => (
+                <JobPauseBanner
+                  key={pause.host ?? ""}
+                  pause={pause}
+                  on={sameEnd ? undefined : pause.host ? hostName(pause.host) : "this computer"}
+                  onResume={() => void resumeJobsOn(sameEnd ? hosts : [pause.host], hostName)}
+                />
+              ))}
               {view === "week" ? (
                 <div className="min-w-0" style={{ zoom: zoom.zoom }}>
                   <ScheduleWeekView
@@ -369,12 +341,7 @@ export function ScheduledView({ project, visible = true, focused = true }: Sched
                   zoom={zoom.zoom}
                   scopeLabelFor={scopeLabelFor}
                   rowKeyOf={rowKeyOf}
-                  onRunNow={runNowJob}
-                  onStop={(job) => stopRun(job)}
-                  onToggleEnabled={toggleEnabledJob}
-                  onOpen={openJobPage}
-                  onEdit={editJob}
-                  onRemove={removeJobRow}
+                  actions={listActions}
                 />
               )}
               <JobOfflineGroups

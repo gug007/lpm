@@ -166,7 +166,7 @@ fn move_found(
     Ok(true)
 }
 
-fn create_parent(path: &Path) -> Result<(), String> {
+pub(crate) fn create_parent(path: &Path) -> Result<(), String> {
     match path.parent() {
         Some(parent) => std::fs::create_dir_all(parent).map_err(|e| e.to_string()),
         None => Ok(()),
@@ -175,7 +175,7 @@ fn create_parent(path: &Path) -> Result<(), String> {
 
 /// Rename, replacing a copy `to` may hold already (a fork leaves one behind),
 /// or copy then delete across volumes.
-fn move_file(from: &Path, to: &Path) -> Result<(), String> {
+pub(crate) fn move_file(from: &Path, to: &Path) -> Result<(), String> {
     match std::fs::rename(from, to) {
         Ok(()) => Ok(()),
         Err(e) if crate::projects_crud::crosses_volumes(&e) => {

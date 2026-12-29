@@ -150,6 +150,7 @@ private fun UsageCards(
                     macNow,
                     card.title,
                     subtitle = card.subtitle,
+                    plan = card.plan,
                     reminder = reminderFor(card.key, card.title),
                     reader = if (provider == "claude") readerFor(card.account) else null
                 )

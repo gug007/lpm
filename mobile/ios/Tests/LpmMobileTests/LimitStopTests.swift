@@ -42,8 +42,15 @@ final class LimitStopTests: XCTestCase {
         XCTAssertNil(weekly(["continues": ["at": Int(at)]]).continues)
     }
 
+    func testTheTabsOneLimitStoppedAreCountedPastOne() {
+        XCTAssertEqual(weekly(["alike": 3]).alike, 3)
+        XCTAssertNil(weekly(["alike": 1]).alike)
+        XCTAssertNil(weekly().alike)
+        XCTAssertTrue(Wire.continueAtReset(project: "web", id: "lpm-3", all: true).contains(#""all":true"#))
+    }
+
     func testWithoutItsWaysOnAStopIsTheOneAnOlderMacLists() {
-        let more: [String: Any] = ["continueAt": Int(now), "continues": ["id": "sl-1", "at": Int(now)]]
+        let more: [String: Any] = ["continueAt": Int(now), "alike": 3, "continues": ["id": "sl-1", "at": Int(now)]]
         XCTAssertNotEqual(weekly(more), weekly())
         XCTAssertEqual(weekly(more).plain, weekly())
         XCTAssertEqual(opus(["switchTo": ["model": "sonnet", "label": "Sonnet"]]).plain, opus())

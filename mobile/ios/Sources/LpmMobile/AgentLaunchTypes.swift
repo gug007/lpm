@@ -53,6 +53,14 @@ struct AgentLaunch: Equatable {
     var effort = ""
     var mode = ""
     var prompt = ""
+    /// The account picked for this session alone; empty leaves it to the project.
+    var account = ""
+}
+
+/// An account of `tool` ("claude" or "codex") picked for one session alone.
+struct SessionAccount: Equatable {
+    let tool: String
+    let id: String
 }
 
 /// The New Tab sheet's last pick, remembered app-wide. The prompt isn't kept.

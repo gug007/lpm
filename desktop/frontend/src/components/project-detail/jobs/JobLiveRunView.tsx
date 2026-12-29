@@ -69,6 +69,7 @@ export function JobLiveRunView({ project, job, zoom, onBack, onStop, onLanded }:
 
   const meta = [
     startedAt ? `Run started ${clockLabel(startedAt * 1000)}` : "",
+    job.run?.startedBy,
     !job.running ? "Finished" : stopping ? "Stopping…" : formatRunningFor(job.runningSince, now),
   ]
     .filter(Boolean)

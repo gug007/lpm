@@ -209,10 +209,12 @@ export function useTabCreation({
       const pinned = (launch: string) =>
         withAgentFolders(pinLaunchCommand(pinLaunchMode(launch, opts?.launchMode), opts?.launchModel), folders);
       cmd = pinned(cmd);
+      const claudeAccount = opts?.account?.tool === "claude" ? opts.account.id : undefined;
+      const codexAccount = opts?.account?.tool === "codex" ? opts.account.id : undefined;
       // When reuse is requested, find an existing live terminal tagged with
       // the same actionName. A dead session (process exited) falls through
       // so the user gets a fresh PTY instead of typing into a dead tab.
-      if (opts?.reuse && opts?.actionName && treeRef.current) {
+      if (opts?.reuse && !opts.account && opts.actionName && treeRef.current) {
         for (const pane of collectPanes(treeRef.current)) {
           const idx = pane.tabs.findIndex(
             (t) =>
@@ -255,7 +257,14 @@ export function useTabCreation({
         const tab = { label, emoji: opts.emoji, color: opts.color, actionName: opts.actionName };
         let started: Awaited<ReturnType<typeof StartTerminalForConfig>>;
         try {
-          started = await StartTerminalForConfig(projectName, opts.configName, opts.fixedAccount, tab);
+          started = await StartTerminalForConfig(
+            projectName,
+            opts.configName,
+            opts.fixedAccount,
+            tab,
+            claudeAccount,
+            codexAccount,
+          );
         } catch (err) {
           terminalStartFailed(err, label);
           return undefined;
@@ -299,8 +308,21 @@ export function useTabCreation({
                 sessionId,
                 opts.fixedAccount,
                 tab,
+                undefined,
+                undefined,
+                undefined,
+                claudeAccount,
+                codexAccount,
               )
-            : await StartTerminal(projectName, sessionId, opts?.fixedAccount, tab, undefined, opts?.shell);
+            : await StartTerminal(
+                projectName,
+                sessionId,
+                opts?.fixedAccount,
+                tab,
+                claudeAccount,
+                opts?.shell,
+                codexAccount,
+              );
       } catch (err) {
         terminalStartFailed(err, label);
         return undefined;

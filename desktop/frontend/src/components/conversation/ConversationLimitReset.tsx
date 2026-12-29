@@ -33,7 +33,7 @@ export function ConversationLimitReset({ terminalId, resetsAt }: { terminalId: s
     <button
       type="button"
       title={`Tells the agent to ${CARRY_ON} once its limit resets`}
-      onClick={() => continueAtReset(projectName, target, Math.max(at, Date.now() + 1000))}
+      onClick={() => continueAtReset(projectName, target, at)}
       className={PILL_BUTTON}
     >
       Continue {whenWords(at, now)}

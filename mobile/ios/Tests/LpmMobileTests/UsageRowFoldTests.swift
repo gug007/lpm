@@ -73,9 +73,9 @@ final class UsageRowFoldTests: XCTestCase {
         let rows = usageRows(LimitsSnapshot(["limits": limits]), today: nil, accounts: [],
                              codexAccounts: accounts.accounts, now: now, macNow: now)
         XCTAssertEqual(rows.map(\.id), ["codex:team", "codex:side", "codex"])
-        XCTAssertEqual(rows.map(\.label), ["Team", "Side", "Codex"])
+        XCTAssertEqual(rows.map(\.label), ["Team", "Side", "Main login"])
         XCTAssertEqual(foldUsageRows(rows, current: "default", codexCurrent: "team").shown.map(\.id), ["codex:team"])
-        XCTAssertEqual(codexCards(LimitsSnapshot(["limits": limits]), accounts: accounts).map(\.title), ["Codex", "Team"])
+        XCTAssertEqual(codexCards(LimitsSnapshot(["limits": limits]), accounts: accounts).map(\.title), ["Main login", "Team"])
     }
 
     func testAProjectsCodexAccountFollowsItsParent() {

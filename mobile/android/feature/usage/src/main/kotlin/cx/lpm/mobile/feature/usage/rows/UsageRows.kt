@@ -7,10 +7,12 @@ import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.CodexAccountInfo
 import cx.lpm.mobile.core.model.LimitWindow
 import cx.lpm.mobile.core.model.LimitsSnapshot
+import cx.lpm.mobile.core.model.MAIN_LOGIN_NAME
 import cx.lpm.mobile.core.model.ProviderLimits
 import cx.lpm.mobile.core.model.USAGE_NEAR_LIMIT
 import cx.lpm.mobile.core.model.UsageAccount
 import cx.lpm.mobile.core.model.UsageBreakdown
+import cx.lpm.mobile.core.model.durationShort
 import cx.lpm.mobile.core.model.limitsKey
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.usage.stats.formatTokenCount
@@ -39,7 +41,10 @@ data class UsageRow(
     val fraction: Double,
     /** How far through its window the clock is (0…1), where the pace tick sits. */
     val pace: Double?,
-    /** When the window resets, today's spend without a window, or a dash. */
+    /**
+     * When the window resets, or runs out before it does; today's spend without a window,
+     * or a dash.
+     */
     val detail: String,
     val percentText: String,
     /** The window in [percentText] is nearly used up. */
@@ -63,7 +68,13 @@ data class UsageRow(
     val tokens: Long,
     val sessions: Int,
     val data: ProviderLimits?,
-    val stale: Boolean
+    val stale: Boolean,
+    /** [detail] is when it runs out, ahead of its reset. */
+    val runsOut: Boolean = false,
+    /** Nobody is signed in to the account on the Mac, so nothing it says is news. */
+    val signedOut: Boolean = false,
+    /** The account's plan, for the expanded card. */
+    val plan: String? = null
 ) {
     /** The Claude account this row is about, as its limits key; null for a tool row. */
     val account: String? get() = if (id.startsWith(
@@ -107,7 +118,9 @@ private data class UsageIdentity(
     val id: String,
     val name: String,
     val subtitle: String? = null,
-    val data: ProviderLimits? = null
+    val data: ProviderLimits? = null,
+    val plan: String? = null,
+    val signedOut: Boolean = false
 )
 
 private data class Candidate(
@@ -154,7 +167,8 @@ fun usageRows(
                     data?.weekly,
                     data?.fiveHour,
                     now,
-                    data?.noFiveHour == true
+                    data?.noFiveHour == true,
+                    warns = true
                 )
                 val candidate = Candidate(
                     provider = provider,
@@ -181,7 +195,7 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
     val reading = c.reading
     val windowed = reading.hasWindow
     val detail = when {
-        windowed -> reading.reset
+        windowed -> reading.outIn?.let { "~${durationShort(it)}" } ?: reading.reset
         c.tokens > 0 -> "${formatTokenCount(c.tokens)} today"
         else -> "—"
     }
@@ -196,7 +210,7 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
         pace = reading.pace,
         detail = detail,
         percentText = reading.percentText,
-        nearLimit = (reading.used ?: 0.0) >= USAGE_NEAR_LIMIT,
+        nearLimit = !c.identity.signedOut && (reading.used ?: 0.0) >= USAGE_NEAR_LIMIT,
         reached = reading.reached,
         windowLabel = if (windowed) reading.main.label else "",
         windowShort = if (windowed) reading.main.short else "",
@@ -207,7 +221,10 @@ private fun row(c: Candidate, peak: Long, macNow: Double): UsageRow {
         tokens = c.tokens,
         sessions = c.sessions,
         data = data,
-        stale = !reading.reached && data != null && macNow - data.updatedAt > STALE_MS
+        stale = !reading.reached && data != null && macNow - data.updatedAt > STALE_MS,
+        runsOut = reading.outIn != null,
+        signedOut = c.identity.signedOut,
+        plan = c.identity.plan
     )
 }
 
@@ -237,12 +254,15 @@ private fun identitiesFor(
     if (reported.isEmpty()) return listOf(UsageIdentity(id = provider, name = tool))
     val ids = registered.map { it.id } + listOfNotNull(CLAUDE_MAIN_LOGIN.takeIf { it in reported })
     return ids.map { id ->
-        val account = registered.firstOrNull { it.id == id }
+        val account = accounts.firstOrNull { it.id == id }
+        val main = id == CLAUDE_MAIN_LOGIN
         UsageIdentity(
             id = limitsKey(provider, id),
-            name = if (id == CLAUDE_MAIN_LOGIN) tool else account?.name ?: id,
-            subtitle = account?.email?.ifEmpty { null },
-            data = reported[id]
+            name = account?.name ?: if (main) MAIN_LOGIN_NAME else id,
+            subtitle = account?.email?.ifEmpty { null }.takeUnless { main },
+            data = reported[id],
+            plan = account?.planLabel,
+            signedOut = account?.signedIn == false
         )
     }
 }

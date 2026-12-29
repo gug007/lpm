@@ -3,14 +3,12 @@ import { SupportFix, SupportGithubAccount, SupportGithubStatus, SupportPull } fr
 import type { AgentState } from "../agentStatus";
 import { feedbackTitle } from "../components/feedbackDraft";
 import { useEventListener } from "../hooks/useEventListener";
-import type { PullsProblem } from "../pulls";
+import type { CliProblem } from "../pulls";
 import { useSupportChat, type SupportPull as Pull } from "./supportChatStore";
-
-type GithubProblem = Extract<PullsProblem, "noCli" | "signedOut">;
 
 /** A fix the chat made that can't become a pull request from this computer yet. */
 export interface StuckFix {
-  github: GithubProblem;
+  github: CliProblem;
   title: string;
   patch: string;
 }
@@ -20,7 +18,7 @@ export interface GithubReady {
   login: string | null;
 }
 
-const githubProblem = (): Promise<GithubProblem | null> => SupportGithubStatus().catch(() => null);
+const githubProblem = (): Promise<CliProblem | null> => SupportGithubStatus().catch(() => null);
 
 async function findPull(id: string) {
   const pull: Pull | null = await SupportPull(id).catch(() => null);

@@ -1,6 +1,6 @@
 ---
 name: lpm-cli
-version: 1.26.10
+version: 1.27.0
 description: "Operate lpm projects with the `lpm` CLI: start or stop projects or services, see logs and agent status, run actions, manage automations, to-dos and lpm `/name` skills, duplicate projects, create Git worktrees, make images or speech, free disk space, and use websites in the agent browser (`LPM_BROWSER`), which keeps sign-ins. Use for lpm runtime state, automations, to-dos, skills, images, audio, websites. Before asking the user to sign in to a site, with any browser tool (Claude in Chrome included), run `lpm signin`. `LPM_PROJECT_NAME` alone is not a trigger. For YAML config, use `lpm-config`."
 ---
 
@@ -77,8 +77,10 @@ Automations are tasks the app runs on a schedule, or when CI fails, a service cr
 - `lpm automations run <id> [-p proj | --global]` — start a run now, fire-and-forget. It can edit code, make copies, and cost money; run one only when the user asks.
 - `lpm automations stop <id> [-p proj | --global]` — stop the current run; exits `2` when none is running.
 - `lpm automations take-over <id> [-p proj | --global]` — stop a running Claude automation and carry its conversation on in a terminal tab, in the folder it was working in. Only when the user asks. It refuses inside an automation run.
+- `lpm automations continue <id> [-p proj | --global] [--at TIMESTAMP]` — carry a finished Claude run's conversation (the newest by default) on in a terminal tab, in the folder it worked in; the run stays in the history. Only when the user asks. It refuses inside an automation run. To answer it without a terminal, use `reply`.
 - `lpm automations disable <id>` / `enable <id>` `[-p proj | --global]` (aliases `pause` / `resume`) — pause or resume the schedule. Resuming never fires the runs missed while paused.
-- `lpm automations history <id> [-p proj | --global] [-n N] [--json]` — past runs with their outputs, newest first; each run's `at` timestamp identifies it.
+- `lpm automations pause-all [--for TIME]` / `resume-all` `[--json]` — pause every automation at once, for a while (`90m`, `4h`, `2d`) or until `resume-all`; each keeps its own on/off switch, and runs that come due meanwhile are skipped. `run` still works. Only when the user asks.
+- `lpm automations history <id> [-p proj | --global] [-n N] [--json]` — past runs with their outputs, newest first; each run's `at` timestamp identifies it. `startedBy` in `--json` says what set a run off when it wasn't the clock, such as `CI failed on main` or `Run by hand`.
 - `lpm automations remove-run <id> --at TIMESTAMP [-p proj | --global] [--message] [--delete-copies]` — delete one run's conversation from the history (`--message`: only that one message); `--delete-copies` also removes the copy it worked in. Only when the user asks.
 - `lpm automations mark-read <id> [-p proj | --global] [--at TIMESTAMP]` / `mark-read --all` — mark runs read, as opening them in the app does.
 - `lpm automations test-check <id> [-p proj | --global] [--check CMD]` — run the check now and report whether a scheduled run would go ahead; it runs nothing else.

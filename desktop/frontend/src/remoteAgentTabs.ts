@@ -1,3 +1,4 @@
+import { isAccountTool, type SessionAccount } from "./accountTools";
 import { forEachAction } from "./actionTree";
 import { launchMode } from "./agentLaunchMode";
 import { isResumableProvider } from "./agentSession";
@@ -17,6 +18,9 @@ export interface RemoteAgentLaunch {
   effort?: string;
   mode?: string;
   prompt?: string;
+  // The account picked for this session alone, by the id its limits are filed
+  // under; unset, the project's.
+  account?: string;
   // The tab's name, when it isn't the agent's own (a to-do's title).
   label?: string;
   // The to-do this agent runs, told the tab it opened in.
@@ -33,8 +37,10 @@ export interface RemoteResume {
 export interface RemoteTabRequest {
   agent?: RemoteAgentLaunch;
   resume?: RemoteResume;
-  // The first prompt for the agent a phone's action run opens.
+  // The first prompt for the agent a phone's action run opens, and the account
+  // picked for that run alone.
   prompt?: string;
+  account?: SessionAccount;
   // A command typed into a new plain terminal and left there to run by hand.
   typed?: string;
   // Asked for at this Mac: put the project and its new tab on screen.
@@ -78,7 +84,8 @@ export function agentTabCommand(
   const cli = AI_CLI_OPTIONS.find((o) => o.value === launch.agent);
   if (!cli) return null;
   const launchModel = { model: launch.model ?? "", effort: launch.effort ?? "" };
-  const pinned = { launchModel, launchMode: launchMode(launch.mode) };
+  const account = launch.account && isAccountTool(cli.value) ? { tool: cli.value, id: launch.account } : undefined;
+  const pinned = { launchModel, launchMode: launchMode(launch.mode), ...(account && { account }) };
   const prompt = launch.prompt?.trim() || undefined;
   const action = agentLaunchAction(actions, cli.value, prompt !== undefined);
   if (action) {

@@ -10,6 +10,17 @@ use crate::config::{self, ClaudeEnv};
 use std::path::{Path, PathBuf};
 
 pub const MAIN_LOGIN: &str = "default";
+/// What lpm calls the main login until its owner names it.
+pub const MAIN_LOGIN_NAME: &str = "Main login";
+
+/// The name to keep for the main login: none for the one it goes by anyway.
+pub(crate) fn kept_main_label(label: &str) -> String {
+    let label = label.trim();
+    if label == MAIN_LOGIN_NAME {
+        return String::new();
+    }
+    label.to_string()
+}
 
 /// How a terminal reaches one config dir.
 #[derive(Clone, Debug, PartialEq)]
@@ -96,7 +107,7 @@ pub fn find_filed(project_root: &str, session_id: &str) -> Option<(AccountDir, P
     filed_in(&account_dirs(), project_root, session_id)
 }
 
-fn filed_in(
+pub(crate) fn filed_in(
     dirs: &[AccountDir],
     project_root: &str,
     session_id: &str,
@@ -162,6 +173,13 @@ pub fn transcript_for(info: &config::SpawnInfo, session_id: &str) -> PathBuf {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_name_the_main_login_goes_by_anyway_is_not_kept() {
+        assert_eq!(kept_main_label(" Personal "), "Personal");
+        assert_eq!(kept_main_label("Main login "), "");
+        assert_eq!(kept_main_label("  "), "");
+    }
 
     fn dir(id: &str, path: PathBuf, kind: DirKind) -> AccountDir {
         AccountDir {

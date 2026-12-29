@@ -36,6 +36,8 @@ fun AutomationConversationScreen(
     modifier: Modifier = Modifier,
     onStop: () -> Unit = {},
     onWatch: (Long) -> Unit = {},
+    onRunAgain: () -> Unit = {},
+    onContinue: () -> Unit = {},
     speechBar: @Composable () -> Unit = {},
     reading: @Composable (MessageUi) -> BlockReading? = { null },
     onUserScroll: () -> Unit = {},
@@ -104,6 +106,7 @@ fun AutomationConversationScreen(
                 } else if (state.liveRunGoes || olderMacsRun) {
                     LiveRunBody(state)
                 }
+                state.runActions?.let { AutomationRunActions(it, onRunAgain, onContinue) }
                 state.runAsks.forEach { ask -> key(ask.id) { askCard(ask) } }
             }
         }

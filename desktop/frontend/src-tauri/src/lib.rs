@@ -99,6 +99,8 @@ mod agent_usage_codex;
 mod agent_usage_detail;
 mod agent_usage_machines;
 mod agent_usage_merge;
+mod agent_usage_removed;
+mod agent_usage_timeline;
 mod agentany;
 mod agentbatch;
 mod agentapprove;
@@ -149,6 +151,7 @@ mod ci_fix_loop_rules;
 mod ci_prompt;
 mod ci_watch;
 mod claude_account_pin;
+mod claude_account_removal;
 mod claude_choice;
 mod claude_dirs;
 mod claude_fork_at;
@@ -254,6 +257,7 @@ mod file_search_ssh;
 mod files;
 mod firstlaunch;
 mod fonts;
+mod forge_signin;
 mod fsatomic;
 mod fslink;
 mod fsname;
@@ -852,6 +856,7 @@ use ci_durations::usual_check_times;
 use ci_fix_loop::armed::arm_ci_fix_loop;
 use ci_fix_loop::{cancel_ci_fix_loop, ci_fix_loop_state, start_ci_fix_loop};
 use claude_account_pin::*;
+use claude_account_removal::*;
 use claude_limit_stops::{claude_limit_stop, dismiss_claude_limit_stop};
 use claude_pool::{
     accept_claude_pool_pick, claude_pool_state, resume_claude_pool, set_claude_pool,
@@ -909,6 +914,7 @@ use fonts::*;
 use answervideo::{answer_video_remake, answer_video_remove, answer_video_start};
 use gallery::{gallery_media, gallery_trash, note_video_request};
 use videomaking::videos_making;
+use forge_signin::forge_problem;
 use generate::approval::{generate_answer, generate_requests};
 use generate::commands::{
     clear_generate_key, generate_allowed_projects, generate_forget_projects, generate_key_status,
@@ -958,6 +964,7 @@ use interface_size::set_interface_size;
 use issue_branch::branch_issue;
 use issues::{issue_labels, open_issues, read_issue};
 use jobs::ask::*;
+use jobs::pause::{pause_jobs, resume_jobs};
 use jobs::*;
 use keepawake_cmds::{keep_awake_set, keep_awake_set_prefs, keep_awake_state};
 use keepawake_lid::keep_awake_lid;

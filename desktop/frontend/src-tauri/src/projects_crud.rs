@@ -1691,6 +1691,7 @@ fn remove_one(
     let info = load_root_and_parent(name).ok();
     let is_duplicate = info.as_ref().and_then(|i| i.parent.as_ref()).is_some();
     let root = info.as_ref().map(|i| i.root.clone()).unwrap_or_default();
+    let counted = crate::agent_usage_removed::RemovedProject::of(name, &root);
     if info.as_ref().is_some_and(|i| i.worktree) && !is_duplicate {
         return Err("Git worktree project is missing its parent project.".into());
     }
@@ -1772,6 +1773,9 @@ fn remove_one(
     crate::agentbrowser::forget(name);
     crate::logins::forget(name);
     std::fs::remove_file(config::project_path(name)).map_err(|e| e.to_string())?;
+    if let Some(counted) = counted {
+        counted.remember();
+    }
     // Before a listing without it can reach a window, which then has nothing open.
     let parent = info.as_ref().and_then(|i| i.parent.as_deref());
     let _ = app.emit(REMOVED_EVENT, removed_payload(name, parent, together));

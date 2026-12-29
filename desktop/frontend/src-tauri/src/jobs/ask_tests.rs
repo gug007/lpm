@@ -30,6 +30,7 @@ fn run_with(asks: Vec<Ask>) -> ActiveRun {
         token: Some("t".into()),
         asks,
         answer_to: None,
+        started_by: None,
         model: String::new(),
         effort: String::new(),
     }

@@ -1,45 +1,37 @@
-import { accountLimit, blockedUntil, type AccountLimit } from "./accountLimit";
+import { accountLimit, type AccountLimit } from "./accountLimit";
 import type { AccountTool } from "./accountTools";
 import { providerMeta } from "./agentStatus";
+import { MAIN_LOGIN, MAIN_LOGIN_NAME } from "./claudePoolText";
 import { formatTokenCount } from "./agentUsageFormat";
-import {
-  FIVE_HOUR_MS,
-  STALE_MS,
-  USAGE_FILL,
-  WEEKLY_MS,
-  computePace,
-  fmtPct,
-  resetDurationShort,
-} from "./components/stats/limitsFormat";
+import { STALE_MS, fmtPct } from "./components/stats/limitsFormat";
 import type { AgentLimitsMap, LimitWindow, ProviderLimits } from "./hooks/useAgentLimits";
 import type { AgentUsageStats } from "./types";
-
-export type UsageWindowChoice = "fiveHour" | "weekly" | "higher";
+import {
+  laneFor,
+  liveWindows,
+  pickWindow,
+  windowView,
+  type PickOptions,
+  type UsageWindowChoice,
+  type WindowView,
+} from "./usageWindows";
 
 export const USAGE_TOOLS = ["claude", "codex"];
 // The weekly window is the one that actually runs out on people — the 5-hour
 // window refills on its own before most sessions end.
 export const DEFAULT_USAGE_WINDOW: UsageWindowChoice = "weekly";
 
-/** The ambient ~/.claude login: what a project reports under when it is not
- *  pinned to one of the accounts in ~/.lpm/accounts.json. */
-const DEFAULT_ACCOUNT = "default";
-
 /** An account as the user named it, so a per-account row reads as "Work"
  *  rather than as the id its config dir is named after. */
 export interface UsageAccount {
   id: string;
+  /** Empty for the main login until it is named. */
   label: string;
   email?: string;
+  signedOut?: boolean;
 }
 
-/** One window as a lane of a row's track. */
-export interface UsageLane {
-  fraction: number;
-  fill: string;
-}
-
-export interface UsageRow {
+export interface UsageRow extends WindowView {
   /** The account the row is about, once its tool has reported one. */
   account?: string;
   /** One of several rows of its tool, each about one account. */
@@ -53,28 +45,7 @@ export interface UsageRow {
   subtitle?: string;
   /** Dot colour — the tool's own, so a row is identifiable before it is read. */
   color: string;
-  /** Bar colour: the calm limit tint when a window is known, the tool's own
-   *  colour when the row is only reporting what it spent. */
-  fill: string;
-  fraction: number;
-  /** How far through its window the clock is (0–1), where the bar draws its
-   *  pace tick; null with no window. */
-  pace: number | null;
-  /** Trailing line: when the window resets, the day's spend when no window has
-   *  been reported for that tool yet, or a dash for an account that is idle. */
-  detail: string;
-  /** How much of the window is gone, empty for a row with no window. */
-  percentText: string;
-  /** All of the window is gone: nothing goes through until it resets. */
-  reached: boolean;
   windowLabel: string;
-  /** "5h" beside the reset when the numbers are about the 5-hour window;
-   *  empty for the weekly one, which needs no label. */
-  windowShort: string;
-  /** The other window, drawn as the thin lane under the row's own; null for a
-   *  row that only reports the day's spend, or whose plan has no 5-hour window,
-   *  and draws a single bar. */
-  lane: UsageLane | null;
   /** The other window's name and use, read out in place of its lane. */
   laneText: string;
   percent: number | null;
@@ -86,6 +57,8 @@ export interface UsageRow {
   data?: ProviderLimits;
   updatedAt: number;
   stale: boolean;
+  /** Its account has no login, so its last reading is no news. */
+  signedOut: boolean;
 }
 
 /** One thing a row can be about: a tool, or one account of it. */
@@ -94,6 +67,7 @@ interface Identity {
   account?: string;
   name: string;
   subtitle?: string;
+  signedOut?: boolean;
   data?: ProviderLimits;
 }
 
@@ -104,7 +78,7 @@ function entriesFor(map: AgentLimitsMap, provider: string): ProviderLimits[] {
 /** Where an account's reading is filed. Codex's main login goes by the tool
  *  alone. */
 export function limitsKey(provider: string, account: string): string {
-  return provider === "codex" && account === DEFAULT_ACCOUNT ? provider : `${provider}:${account}`;
+  return provider === "codex" && account === MAIN_LOGIN ? provider : `${provider}:${account}`;
 }
 
 /** A tool reports one snapshot per account (see `limitsKey`), so anything landing
@@ -112,7 +86,7 @@ export function limitsKey(provider: string, account: string): string {
 function byAccount(entries: ProviderLimits[]): Map<string, ProviderLimits> {
   const out = new Map<string, ProviderLimits>();
   for (const entry of entries) {
-    const id = entry.accountId || DEFAULT_ACCOUNT;
+    const id = entry.accountId || MAIN_LOGIN;
     const prev = out.get(id);
     if (!prev || entry.updatedAt > prev.updatedAt) out.set(id, entry);
   }
@@ -125,13 +99,13 @@ function byAccount(entries: ProviderLimits[]): Map<string, ProviderLimits> {
  *  whichever reported last. */
 function identitiesFor(map: AgentLimitsMap, provider: string, accounts: UsageAccount[]): Identity[] {
   const tool = providerMeta(provider).short;
-  const registered = new Map(accounts.map((account) => [account.id, account]));
+  const named = new Map(accounts.map((account) => [account.id, account]));
   // An account that is no longer registered can never report again (its pinned
   // projects fall back to the main login), so its last reading would linger as
   // a row named by a raw id until the window resets.
   const reported = new Map(
     [...byAccount(entriesFor(map, provider))].filter(
-      ([id]) => id === DEFAULT_ACCOUNT || registered.has(id),
+      ([id]) => id === MAIN_LOGIN || named.has(id),
     ),
   );
   // With nothing reported there are no windows to split between accounts, so the
@@ -140,111 +114,25 @@ function identitiesFor(map: AgentLimitsMap, provider: string, accounts: UsageAcc
 
   // Registered accounts in the order the user added them, then the main login.
   const ids = [
-    ...accounts.map((account) => account.id),
-    ...(reported.has(DEFAULT_ACCOUNT) ? [DEFAULT_ACCOUNT] : []),
+    ...accounts.map((account) => account.id).filter((id) => id !== MAIN_LOGIN),
+    ...(reported.has(MAIN_LOGIN) ? [MAIN_LOGIN] : []),
   ];
 
   return ids.map((id) => {
-    const account = registered.get(id);
+    const account = named.get(id);
     return {
       id: limitsKey(provider, id),
       account: id,
-      name: id === DEFAULT_ACCOUNT ? tool : account?.label || id,
+      name: account?.label || (id === MAIN_LOGIN ? MAIN_LOGIN_NAME : id),
       subtitle: account?.email,
+      signedOut: account?.signedOut,
       data: reported.get(id),
     };
   });
 }
 
-/** Past its reset a reading describes a window that no longer exists; the full
- *  card renders those as absent, and a sidebar row must not read as live. */
-function live(win: LimitWindow | undefined, now: number): LimitWindow | undefined {
-  if (!win) return undefined;
-  return win.resetsAt > 0 && win.resetsAt * 1000 <= now ? undefined : win;
-}
-
-function liveWindows(data: ProviderLimits | undefined, now: number) {
-  return { fiveHour: data?.noFiveHour ? undefined : live(data?.fiveHour, now), weekly: live(data?.weekly, now) };
-}
-
-/** Where the bar draws its pace tick (0–1), or null without a window clock. */
-function paceTick(win: LimitWindow | undefined, windowMs: number, now: number): number | null {
-  const pace = computePace(win, windowMs, now);
-  return pace ? pace.elapsedPercent / 100 : null;
-}
-
-interface PickedWindow {
-  win?: LimitWindow;
-  windowLabel: string;
-  windowShort: string;
-  windowMs: number;
-}
-
-/** The window the row's numbers are about, and the other one for its lower lane;
- *  no other one for a plan without a 5-hour window. A used-up window goes
- *  before the chosen one, the one that lasts longer when both are, unless
- *  `asChosen`. */
-function pickWindow(
-  data: ProviderLimits | undefined,
-  choice: UsageWindowChoice,
-  now: number,
-  asChosen = false,
-): PickedWindow & { other: PickedWindow | null } {
-  const five: PickedWindow = {
-    win: live(data?.fiveHour, now),
-    windowLabel: "5-hour",
-    windowShort: "5h",
-    windowMs: FIVE_HOUR_MS,
-  };
-  const week: PickedWindow = {
-    win: live(data?.weekly, now),
-    windowLabel: "weekly",
-    windowShort: "",
-    windowMs: WEEKLY_MS,
-  };
-  const lead = (main: PickedWindow, other: PickedWindow | null) => ({ ...main, other });
-  if (data?.noFiveHour) return lead(week, null);
-  const wait = { five: blockedUntil(five.win), week: blockedUntil(week.win) };
-  if (!asChosen && (wait.five || wait.week)) {
-    return wait.five > wait.week ? lead(five, week) : lead(week, five);
-  }
-  if (choice === "weekly") return week.win ? lead(week, five) : lead(five, week);
-  if (choice === "higher" && five.win && week.win) {
-    return week.win.usedPercent > five.win.usedPercent ? lead(week, five) : lead(five, week);
-  }
-  return five.win ? lead(five, week) : lead(week, five);
-}
-
-function laneFor(win: LimitWindow | undefined): UsageLane {
-  return win ? { fraction: usedFraction(win), fill: USAGE_FILL } : { fraction: 0, fill: "" };
-}
-
-/** A window in numbers and bars, the same in a sidebar row and an account menu. */
-type WindowView = Pick<
-  UsageRow,
-  "fraction" | "fill" | "pace" | "lane" | "percentText" | "reached" | "detail" | "windowShort"
->;
-
-function windowView(win: LimitWindow, row: PickedWindow & { other: PickedWindow | null }, now: number): WindowView {
-  return {
-    ...laneFor(win),
-    pace: paceTick(win, row.windowMs, now),
-    lane: row.other && laneFor(row.other.win),
-    percentText: fmtPct(win.usedPercent),
-    reached: blockedUntil(win) > 0,
-    // Just the duration — "resets in" costs half the row and the hover card
-    // spells it out anyway.
-    detail: resetDurationShort(win.resetsAt, now),
-    windowShort: row.windowShort,
-  };
-}
-
 function isStale(data: ProviderLimits, now: number): boolean {
   return now - data.updatedAt > STALE_MS;
-}
-
-function usedFraction(win: LimitWindow): number {
-  return Math.max(0, Math.min(100, win.usedPercent)) / 100;
 }
 
 function spend(stats: AgentUsageStats | null | undefined, provider: string) {
@@ -290,7 +178,10 @@ export function usageRows(
         label: split ? identity.name : providerMeta(provider).short,
         subtitle: split ? identity.subtitle : undefined,
         data: identity.data,
-        ...pickWindow(identity.data, choice, now),
+        // A tool that has reported nothing may well run without a login of its
+        // own, on an API key, so only an account's row speaks of one.
+        signedOut: !!identity.signedOut,
+        ...pickWindow(identity.data, choice, now, { warns: true }),
         ...spent,
       }));
     })
@@ -315,6 +206,7 @@ export function usageRows(
           lane: row.other && row.tokens === 0 ? laneFor(other) : null,
           percentText: "",
           reached: false,
+          runsOut: false,
           // The day's spend keeps its unit, which is the word that makes it a
           // token count rather than a countdown.
           detail: row.tokens > 0 ? `${formatTokenCount(row.tokens)} today` : "—",
@@ -340,17 +232,19 @@ export function usageRows(
       updatedAt: row.data?.updatedAt ?? 0,
       // An account at its limit has nothing newer to report until the reset.
       stale: !!row.data && !view.reached && isStale(row.data, now),
+      signedOut: row.signedOut,
     };
   });
 }
 
-/** How much of its live 5-hour and weekly windows one Claude account (`default`
- *  is the main login) has used, in that order; empty until it has reported. */
-export function accountMeters(limits: AgentLimitsMap, accountId: string, now: number) {
-  const data = byAccount(entriesFor(limits, "claude")).get(accountId);
+/** How much of its live 5-hour and weekly windows one account (`default` is the
+ *  main login) has used, in that order; empty until it has reported. */
+export function accountMeters(limits: AgentLimitsMap, accountId: string, now: number, tool: AccountTool = "claude") {
+  const data = byAccount(entriesFor(limits, tool)).get(accountId);
+  const { fiveHour, weekly } = liveWindows(data, now);
   const windows: [string, LimitWindow | undefined][] = [
-    ["5h", live(data?.fiveHour, now)],
-    ["7d", live(data?.weekly, now)],
+    ["5h", fiveHour],
+    ["7d", weekly],
   ];
   return windows.flatMap(([label, win]) =>
     win ? [{ label, percent: win.usedPercent, percentText: fmtPct(win.usedPercent) }] : [],
@@ -367,10 +261,7 @@ export interface AccountUsage extends WindowView {
   stale: boolean;
 }
 
-export interface AccountUsageOptions {
-  /** Keeps to the chosen window when another is used up, for a row that says
-   *  so in words (`limit`). */
-  asChosen?: boolean;
+export interface AccountUsageOptions extends Pick<PickOptions, "asChosen"> {
   /** The share of a limit that counts as close to it. */
   nearAt?: number;
 }
@@ -386,7 +277,7 @@ export function accountUsage(
   { asChosen, nearAt }: AccountUsageOptions = {},
 ): AccountUsage | null {
   const data = byAccount(entriesFor(limits, provider)).get(accountId);
-  const main = pickWindow(data, choice, now, asChosen);
+  const main = pickWindow(data, choice, now, { asChosen });
   if (!data || !main.win) return null;
   const used = [main, main.other].flatMap((w) =>
     w?.win ? [`${w.windowLabel} ${fmtPct(w.win.usedPercent)} used`] : [],

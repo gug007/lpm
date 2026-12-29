@@ -7,11 +7,12 @@
 //! hooks of the main folder linked into it. Its login and its conversations
 //! stay its own: Codex ties a conversation to the account that started it, so
 //! one is always carried on where it began.
+use crate::claude_dirs::kept_main_label;
 use crate::codex_login::{self, Login};
 use crate::config;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -56,9 +57,13 @@ pub struct CodexAccount {
 }
 
 #[derive(Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
 struct Registry {
     #[serde(default)]
     accounts: Vec<CodexAccount>,
+    /// What the user calls the main login; empty until they name it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    main_label: String,
 }
 
 /// One folder Codex runs from.
@@ -86,15 +91,37 @@ pub fn registered() -> Vec<CodexAccount> {
     registered_at(&registry_path())
 }
 
-fn registered_at(path: &Path) -> Vec<CodexAccount> {
-    let read: Registry = std::fs::read(path)
+fn registry_at(path: &Path) -> Registry {
+    std::fs::read(path)
         .ok()
         .and_then(|bytes| serde_json::from_slice(&bytes).ok())
-        .unwrap_or_default();
-    read.accounts
-        .into_iter()
-        .filter(|a| valid_id(&a.id))
-        .collect()
+        .unwrap_or_default()
+}
+
+/// The name given to the main login; empty while it has none.
+pub fn main_label() -> String {
+    registry_at(&registry_path()).main_label
+}
+
+/// The names given to the Codex accounts, by id; the main login is among them
+/// once it has one.
+pub(crate) fn labels() -> HashMap<String, String> {
+    let registry = registry_at(&registry_path());
+    let main =
+        (!registry.main_label.is_empty()).then(|| (MAIN_LOGIN.to_string(), registry.main_label));
+    let added = registry.accounts.into_iter().map(|a| (a.id, a.label));
+    added.chain(main).collect()
+}
+
+fn registered_at(path: &Path) -> Vec<CodexAccount> {
+    known_at(path).accounts
+}
+
+/// The registry without the accounts whose id can't be one.
+fn known_at(path: &Path) -> Registry {
+    let mut registry = registry_at(path);
+    registry.accounts.retain(|a| valid_id(&a.id));
+    registry
 }
 
 pub fn is_registered(id: &str) -> bool {
@@ -240,9 +267,13 @@ fn names_in(dir: &Path) -> impl Iterator<Item = String> {
         .filter_map(|entry| entry.file_name().into_string().ok())
 }
 
-fn save(accounts: &[CodexAccount]) -> Result<(), String> {
-    let data =
-        serde_json::to_vec_pretty(&json!({ "accounts": accounts })).map_err(|e| e.to_string())?;
+/// The main login keeps its name unless `main_label` gives another.
+fn save(accounts: Vec<CodexAccount>, main_label: Option<String>) -> Result<(), String> {
+    let registry = Registry {
+        accounts,
+        main_label: main_label.map_or_else(self::main_label, |label| kept_main_label(&label)),
+    };
+    let data = serde_json::to_vec_pretty(&registry).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(config::lpm_dir()).map_err(|e| e.to_string())?;
     crate::fsatomic::write(
         &registry_path(),
@@ -260,7 +291,7 @@ pub fn import(path: &Path) -> Result<(), String> {
     if incoming.is_empty() {
         return Ok(());
     }
-    save_codex_accounts(merged(registered(), incoming))
+    save_codex_accounts(merged(registered(), incoming), None)
 }
 
 fn merged(mut ours: Vec<CodexAccount>, incoming: Vec<CodexAccount>) -> Vec<CodexAccount> {
@@ -293,12 +324,16 @@ fn checked(accounts: Vec<CodexAccount>) -> Result<Vec<CodexAccount>, String> {
     Ok(out)
 }
 
-/// Replaces the list, making the folder of each account on it.
+/// Replaces the list, making the folder of each account on it. `main_label`
+/// names the main login, "" taking its name away.
 #[tauri::command(async)]
-pub fn save_codex_accounts(accounts: Vec<CodexAccount>) -> Result<(), String> {
+pub fn save_codex_accounts(
+    accounts: Vec<CodexAccount>,
+    main_label: Option<String>,
+) -> Result<(), String> {
     let accounts = checked(accounts)?;
     let added = accounts.iter().any(|a| !is_registered(&a.id));
-    save(&accounts)?;
+    save(accounts.clone(), main_label)?;
     if added {
         // The settings are shared by linking to them, so they have to be there:
         // Codex may never have run on this computer.
@@ -332,7 +367,7 @@ pub fn remove_codex_account(id: String) -> Result<(), String> {
         config::remove_dir_all_retry(&dir)?;
     }
     let left: Vec<CodexAccount> = registered().into_iter().filter(|a| a.id != id).collect();
-    save(&left)?;
+    save(left, None)?;
     crate::agent_limits_codex::watch_all();
     Ok(())
 }
@@ -344,19 +379,24 @@ pub fn remove_codex_account(id: String) -> Result<(), String> {
 /// terminal follows whatever account lpm picks.
 #[tauri::command(async)]
 pub fn codex_accounts() -> Value {
+    let registry = known_at(&registry_path());
     json!({
-        "accounts": registered(),
-        "statuses": logins(),
-        "usage": crate::codex_choice::projects_by_account(),
+        "statuses": logins_of(&registry),
+        "usage": crate::codex_choice::projects_by_account(&registry.accounts),
+        "accounts": registry.accounts,
+        "mainLabel": registry.main_label,
         "profileHome": crate::agentdirs::profile_codex_home().is_some(),
     })
 }
 
-/// Every login on this computer, the main one first and without a name:
-/// `[{ id, label?, signedIn, email, plan, sameAs? }]`.
+/// Every login on this computer, the main one first, which has a `label` only
+/// once it was named: `[{ id, label?, signedIn, email, plan, sameAs? }]`.
 pub fn logins() -> Vec<Value> {
-    let accounts = registered();
-    let homes = homes_of(accounts.clone());
+    logins_of(&known_at(&registry_path()))
+}
+
+fn logins_of(registry: &Registry) -> Vec<Value> {
+    let homes = homes_of(registry.accounts.clone());
     // One in the keychain takes a run of Codex to read, so none waits for another.
     let logins: Vec<Login> = std::thread::scope(|scope| {
         let reads: Vec<_> = homes
@@ -369,12 +409,17 @@ pub fn logins() -> Vec<Value> {
             .collect()
     });
     statuses(
-        &accounts,
+        &registry.accounts,
+        &registry.main_label,
         homes.into_iter().map(|home| home.id).zip(logins).collect(),
     )
 }
 
-fn statuses(accounts: &[CodexAccount], logins: BTreeMap<String, Login>) -> Vec<Value> {
+fn statuses(
+    accounts: &[CodexAccount],
+    main_label: &str,
+    logins: BTreeMap<String, Login>,
+) -> Vec<Value> {
     let order: Vec<String> = std::iter::once(MAIN_LOGIN.to_string())
         .chain(accounts.iter().map(|a| a.id.clone()))
         .collect();
@@ -392,6 +437,8 @@ fn statuses(accounts: &[CodexAccount], logins: BTreeMap<String, Login>) -> Vec<V
             });
             if let Some(account) = accounts.iter().find(|a| a.id == *id) {
                 v["label"] = json!(account.label);
+            } else if id == MAIN_LOGIN && !main_label.is_empty() {
+                v["label"] = json!(main_label);
             }
             if let Some(earlier) = same.get(id) {
                 v["sameAs"] = json!(earlier);

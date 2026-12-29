@@ -93,6 +93,25 @@ fn a_plain_shell_carries_no_agent() {
 }
 
 #[test]
+fn a_launch_names_the_account_it_starts_on() {
+    let asked = launch_request(&json!({ "agent": "claude", "account": "work" })).unwrap();
+    assert_eq!(asked["account"], "work");
+    let left = launch_request(&json!({ "agent": "claude", "account": " " })).unwrap();
+    assert!(left.get("account").is_none());
+
+    let run = json!({ "action": "review", "agent": "codex", "account": "studio" });
+    assert_eq!(
+        action_account(&run),
+        Some(json!({ "tool": "codex", "id": "studio" }))
+    );
+    assert_eq!(action_account(&json!({ "agent": "codex" })), None);
+    assert_eq!(
+        action_account(&json!({ "agent": "gemini", "account": "x" })),
+        None
+    );
+}
+
+#[test]
 fn a_plain_shell_may_have_a_command_waiting_at_its_prompt() {
     let typed = json!({ "project": "p", "typed": "npm test\nnpm run lint" });
     assert_eq!(

@@ -6,7 +6,7 @@ import { AccountLoginStatusStrip } from "./AccountLoginStatusStrip";
 import { BTN_PRIMARY, BTN_SECONDARY } from "./ui/buttons";
 import { StopTerminal } from "../../bridge/commands";
 import { ACCOUNT_TOOLS, type AccountTool } from "../accountTools";
-import { signedInAlone, type AccountLoginStatus } from "../accountLoginStatus";
+import { loginToKeep, signedInAlone, type AccountLoginStatus } from "../accountLoginStatus";
 import { useAccountLoginLink } from "../hooks/useAccountLoginLink";
 
 const POLL_MS = 2000;
@@ -19,10 +19,13 @@ interface AccountLoginModalProps {
   startLogin: (id: string) => Promise<string>;
   // The account's sign-in as the accounts list last read it.
   status: AccountLoginStatus;
+  // The projects set to the account, by name.
+  projects?: string[];
   // Reads the accounts again: while waiting, once signed in, and once the
   // terminal is gone.
   refresh: () => Promise<void>;
-  onClose: () => void;
+  // Told whether the account was signed in as it closed.
+  onClose: (signedIn: boolean) => void;
 }
 
 // Hosts a live login terminal signing Claude or Codex in under the account's
@@ -32,11 +35,13 @@ interface AccountLoginModalProps {
 // completed login. A login another account also holds is not done: the modal
 // keeps waiting for a different account. Nor is the login the account already
 // had when signing in again: that takes a new one, or the CLI finishing well.
+// Coming back as someone else is done too, but says so before it's kept.
 export function AccountLoginModal({
   tool,
   account,
   startLogin,
   status,
+  projects = [],
   refresh,
   onClose,
 }: AccountLoginModalProps) {
@@ -46,9 +51,11 @@ export function AccountLoginModal({
   const refreshRef = useRef(refresh);
   refreshRef.current = refresh;
   const [exitCode, setExitCode] = useState<number | null>(null);
-  const [before] = useState(() => (signedInAlone(status) ? status.email : null));
+  const [was] = useState(() => loginToKeep(status));
+  const [before, setBefore] = useState(() => (signedInAlone(status) ? status.email : null));
   const replaced = before === null || exitCode === 0 || (before !== "" && status.email !== before);
   const done = signedInAlone(status) && replaced;
+  const changedFrom = done && was && status.email && status.email !== was ? was : null;
   // A sign-in that gave up changes nothing more until it's started again.
   const failed = exitCode !== null && exitCode !== 0;
   const link = useAccountLoginLink(exitCode === null ? terminalId : null);
@@ -67,7 +74,7 @@ export function AccountLoginModal({
       .catch((err) => {
         if (!cancelled) {
           toast.error(`Failed to start sign-in: ${err}`);
-          onClose();
+          onClose(false);
         }
       });
     return () => {
@@ -101,6 +108,7 @@ export function AccountLoginModal({
   };
 
   const retry = () => {
+    setBefore(signedInAlone(status) ? status.email : null);
     setTerminalId(null);
     setExitCode(null);
     setAttempt((n) => n + 1);
@@ -109,7 +117,7 @@ export function AccountLoginModal({
   return (
     <Modal
       open
-      onClose={onClose}
+      onClose={() => onClose(done)}
       closeOnBackdrop={done}
       closeOnEscape={done}
       zIndexClassName="z-[60]"
@@ -124,14 +132,17 @@ export function AccountLoginModal({
             {ACCOUNT_TOOLS[tool].signIn}
           </p>
         </div>
-        <button onClick={onClose} className={done ? BTN_PRIMARY : BTN_SECONDARY}>
-          {done ? "Done" : "Cancel"}
+        <button onClick={() => onClose(done)} className={done ? BTN_PRIMARY : BTN_SECONDARY}>
+          {changedFrom ? "Use this one" : done ? "Done" : "Cancel"}
         </button>
       </div>
       <AccountLoginStatusStrip
         tool={tool}
+        account={account.label}
+        projects={projects}
         status={status}
         done={done}
+        changedFrom={changedFrom}
         ended={exitCode !== null}
         link={link}
         onRetry={retry}

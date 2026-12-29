@@ -4,6 +4,7 @@ import Foundation
 /// and toggling, and the authoring editor (config read + save/delete + followup).
 extension DemoServer {
     func registerJobsHandlers() {
+        registerJobsPauseHandlers()
         register("jobs") { [weak self] _ in
             guard let self else { return }
             self.refreshNextFires()
@@ -13,7 +14,12 @@ extension DemoServer {
             guard let self, let project = o["project"] as? String, let jobId = o["jobId"] as? String else { return }
             let j = self.job(project, jobId)
             let seenAt = j?.seenAt ?? 0
-            let entries = (j?.history ?? []).map { self.world.jobRunDict($0, seenAt: seenAt) }
+            let goesOn = j.map(self.demoContinuable) ?? []
+            let entries = (j?.history ?? []).map { run -> [String: Any] in
+                var entry = self.world.jobRunDict(run, seenAt: seenAt)
+                if goesOn.contains(run.at) { entry["terminalIn"] = project }
+                return entry
+            }
             self.push(["t": "jobHistory", "project": project, "jobId": jobId, "ok": true, "entries": entries])
         }
         // Reading a run moves the watermark to it, never backwards, so opening an
@@ -65,8 +71,9 @@ extension DemoServer {
                     j.runSeq += 1
                     let done = Int(Date().timeIntervalSince1970)
                     let started = j.liveStartedAt ?? done
-                    let run = DemoWorld.JobRun(at: done, result: "canceled", output: j.liveText,
+                    var run = DemoWorld.JobRun(at: done, result: "canceled", output: j.liveText,
                                                durationSecs: max(1, done - started))
+                    run.startedBy = j.liveStartedBy
                     j.running = false
                     j.runningSince = nil
                     j.liveStartedAt = nil
@@ -231,6 +238,7 @@ extension DemoServer {
         world.jobs[i].liveText = ""
         world.jobs[i].liveFollows = question == nil ? nil : follows
         world.jobs[i].liveQuestion = answerTo.isEmpty ? question ?? "" : ""
+        world.jobs[i].liveStartedBy = question == nil ? "Run by hand" : ""
         world.jobs[i].runSeq += 1
         let seq = world.jobs[i].runSeq
         let script = runScript(for: world.jobs[i], question: question, answers: answers)
@@ -263,6 +271,7 @@ extension DemoServer {
             run.resumed = resumed
             run.follows = question == nil ? nil : follows
             run.answerTo = answerTo
+            run.startedBy = j.liveStartedBy
             j.history.append(run)
             self.world.jobs[i] = j
             return ["t": "jobs-changed"]
@@ -396,13 +405,17 @@ extension DemoServer {
     // MARK: schedule
 
     private func refreshNextFires() {
+        if let until = world.jobsPause?.until, until <= Int(Date().timeIntervalSince1970) { world.jobsPause = nil }
         for i in world.jobs.indices {
             world.jobs[i].nextFireAt = world.jobs[i].enabled ? nextFire(world.jobs[i]) : nil
         }
     }
 
+    /// The first run by the schedule, once a pause is over; none while nobody knows
+    /// when that is.
     private func nextFire(_ j: DemoWorld.Job) -> Int? {
-        let now = Date()
+        if world.jobsPause != nil, world.jobsPause?.until == nil { return nil }
+        let now = max(Date(), Date(timeIntervalSince1970: TimeInterval(world.jobsPause?.until ?? 0)))
         switch j.scheduleMode {
         case "manual":
             return nil
@@ -464,6 +477,7 @@ extension DemoServer {
         j.label = body["label"] as? String ?? ""
         j.emoji = body["emoji"] as? String ?? ""
         j.duplicate = (body["duplicate"] as? Bool) == true
+        j.targets = (body["projects"] as? [Any])?.map { String(describing: $0) }
 
         let schedule = body["schedule"] as? [String: Any] ?? [:]
         if (schedule["manual"] as? Bool) == true {
@@ -485,12 +499,15 @@ extension DemoServer {
         let run = body["run"] as? [String: Any] ?? [:]
         if let a = run["action"] as? String, !a.isEmpty {
             j.runKind = "action"
+            j.summary = a
             j.agent = ""; j.model = ""; j.effort = ""
         } else if let c = run["cmd"] as? String, !c.isEmpty {
             j.runKind = "cmd"
+            j.summary = c
             j.agent = ""; j.model = ""; j.effort = ""
         } else {
             j.runKind = "prompt"
+            j.summary = run["prompt"] as? String ?? ""
             j.agent = (run["agent"] as? String ?? "").lowercased()
             j.model = run["model"] as? String ?? ""
             j.effort = (run["effort"] as? String ?? "").lowercased()
@@ -570,10 +587,14 @@ extension DemoServer {
     // MARK: helpers
 
     private func jobIndex(_ project: String, _ jobId: String) -> Int? {
-        world.jobs.firstIndex { $0.project == project && $0.id == jobId }
+        world.jobs.firstIndex { $0.id == jobId && self.runsIn($0, project) }
     }
 
     private func job(_ project: String, _ jobId: String) -> DemoWorld.Job? {
-        world.jobs.first { $0.project == project && $0.id == jobId }
+        world.jobs.first { $0.id == jobId && self.runsIn($0, project) }
+    }
+
+    private func runsIn(_ j: DemoWorld.Job, _ project: String) -> Bool {
+        j.project == project || world.jobTargets(j).contains(project)
     }
 }

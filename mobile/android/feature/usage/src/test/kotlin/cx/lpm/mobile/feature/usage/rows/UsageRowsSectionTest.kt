@@ -64,7 +64,16 @@ class UsageRowsSectionTest {
     )
     private val accounts = listOf(
         ClaudeAccountInfo("default", "Main login", null, true, "you@example.com", "max", true),
-        ClaudeAccountInfo("work", "Work", "Work", true, "you@work.example", "max", true)
+        ClaudeAccountInfo(
+            "work",
+            "Work",
+            "Work",
+            true,
+            "you@work.example",
+            "max",
+            true,
+            planLabel = "Max 5x"
+        )
     )
     private val storefront = Project.parse(
         Json.parseToJsonElement("""{"name": "storefront"}""").jsonObject
@@ -126,20 +135,56 @@ class UsageRowsSectionTest {
     }
 
     @Test
+    fun aWindowAboutToRunOutIsReadOutWithIt() {
+        show(state(ClaudeInUse("default", emptyList(), null, pinned = false)))
+        compose.onNodeWithContentDescription("Main login, in use").assert(
+            SemanticsMatcher.expectValue(
+                SemanticsProperties.StateDescription,
+                "62% of the 5-hour window used, runs out in ~1h 14m, before its reset; " +
+                    "weekly 27% used"
+            )
+        )
+    }
+
+    @Test
+    fun aRowWithoutLimitsSaysWhy() {
+        val personal = usageRows(
+            snapshot,
+            null,
+            accounts + accounts[1].copy(id = "personal", label = "Personal", name = "Personal"),
+            now,
+            now
+        ).first { it.account == "personal" }
+        val rows = listOf(
+            UsageRowItem(personal, null),
+            UsageRowItem(personal.copy(id = "claude:out", label = "Old", signedOut = true), null)
+        )
+        show(state(null).copy(rows = rows, claudeOff = true))
+        compose.onNodeWithContentDescription("Personal").performClick()
+        compose.onNodeWithText("Claude's 5-hour and weekly limits are off.").assertExists()
+        compose.onNodeWithContentDescription("Old").assert(
+            SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Signed out")
+        ).performClick()
+        compose.onNodeWithText(
+            "Signed out. Sign in on your Mac, in Settings › Accounts & usage."
+        ).assertExists()
+    }
+
+    @Test
     fun tappingARowShowsBothWindowsAndTappingAgainHidesThem() {
         show(state(ClaudeInUse("default", listOf("work"), null, pinned = false)))
         compose.onNodeWithText("USAGE").assertExists()
         compose.onNodeWithContentDescription("Work, pool").assertExists()
-        compose.onNodeWithContentDescription("Claude, in use").assertExists()
+        compose.onNodeWithContentDescription("Main login, in use").assertExists()
 
         compose.onNodeWithContentDescription("Work, pool").performClick()
-        compose.onNodeWithText("OPUS 4.6").assertExists()
+        compose.onNodeWithText("MAX 5X").assertExists()
         compose.onNodeWithText("you@work.example").assertExists()
         compose.onNodeWithText("The main accounts can switch to this account").assertExists()
 
         compose.onNodeWithContentDescription("Work, pool").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("OPUS 4.6").assertDoesNotExist()
+        compose.onNodeWithText("MAX 5X").assertDoesNotExist()
     }
 
     @Test
@@ -162,7 +207,7 @@ class UsageRowsSectionTest {
         val all = state(ClaudeInUse("default", listOf("work"), null, pinned = false))
         val (shown, folded) = all.rows.partition { it.mark == UsageAccountMark.Current }
         show(all.copy(rows = shown, folded = folded + folded.map { other(it) }))
-        compose.onNodeWithContentDescription("Claude, in use").assertExists()
+        compose.onNodeWithContentDescription("Main login, in use").assertExists()
         compose.onNodeWithContentDescription("Work, pool").assertDoesNotExist()
 
         compose.onNodeWithText("2 more accounts").performClick()
@@ -198,8 +243,8 @@ class UsageRowsSectionTest {
         compose.onNodeWithText("Switch to Work").performClick()
         compose.onNodeWithContentDescription("Work, pool").performClick()
 
-        compose.onNodeWithContentDescription("Claude, in use").performClick()
-        compose.onNodeWithText("Always use Claude").performClick()
+        compose.onNodeWithContentDescription("Main login, in use").performClick()
+        compose.onNodeWithText("Always use Main login").performClick()
         assertEquals(listOf("switch work", "switch default"), events)
     }
 

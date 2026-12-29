@@ -126,6 +126,7 @@ struct UsageScreen: View {
                 macNow: macNow,
                 title: card.title,
                 subtitle: card.subtitle,
+                plan: card.plan,
                 reminder: { window, win in
                     model.usage.reminder(limit: card.key, window: window, win: win, name: card.title, now: now)
                 },

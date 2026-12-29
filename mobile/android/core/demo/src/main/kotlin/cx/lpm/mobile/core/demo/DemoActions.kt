@@ -28,6 +28,9 @@ internal fun DemoServer.registerActionHandlers() {
             demoActionAgentTerminal(action, o.string("prompt").orEmpty(), label, id, project)
         if (agent != null) {
             agent.action = actionName
+            if (o.string("agent") == "claude") {
+                o.string("account")?.let { agent.claudeAccount = it }
+            }
             world.terminals.getOrPut(project) { mutableListOf() }.add(agent)
             push(mapOf("t" to "runAction", "ok" to true))
             return@register

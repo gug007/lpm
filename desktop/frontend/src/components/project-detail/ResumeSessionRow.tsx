@@ -39,7 +39,7 @@ function detailOf(row: SessionRow): string {
 function accountOf(row: SessionRow, codexAccounts?: CodexAccount[]): string | undefined {
   if (!row.account || row.account === MAIN_LOGIN) return undefined;
   if (row.provider !== "codex") return accountLabel(row.account);
-  return codexAccounts && codexAccountLabel(row.account, codexAccounts);
+  return codexAccounts && codexAccountLabel(row.account, { accounts: codexAccounts });
 }
 
 // One conversation. The whole row is the button; the age gives up its slot to

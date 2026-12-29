@@ -9,9 +9,13 @@ protocol UsageAccount {
     var email: String { get }
     /// The earlier account it shares a login with, whose card shows its usage.
     var sameAs: String? { get }
+    /// Its plan, where the readings don't say it: Claude's name only a model.
+    var planLabel: String? { get }
 }
 
 extension UsageAccount {
+    var planLabel: String? { nil }
+
     /// What a menu row says under the account's name; `label` names another account.
     func detail(usage: String?, label: (String) -> String) -> String? {
         guard signedIn else { return "Not signed in" }
@@ -63,7 +67,9 @@ struct CodexAccounts {
 
     /// An id's name; "" is the main login, as a project's YAML writes it.
     func label(_ id: String) -> String {
-        if id.isEmpty || id == codexMainLogin { return "Main login" }
+        if id.isEmpty || id == codexMainLogin {
+            return accounts.first { $0.id == codexMainLogin }?.name ?? mainLoginName
+        }
         return accounts.first { $0.id == id }?.name ?? "Removed account"
     }
 

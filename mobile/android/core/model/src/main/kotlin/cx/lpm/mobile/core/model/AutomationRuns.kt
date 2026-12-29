@@ -16,7 +16,11 @@ data class AutomationLiveRun(
      * carries on from an answer, which its question already shows.
      */
     val follows: Long?,
-    val question: String
+    val question: String,
+    /** The project it works in, when that isn't [project]: a copy made for the run. */
+    val runningIn: String = "",
+    /** "CI failed on main", when it wasn't its schedule. */
+    val startedBy: String = ""
 ) {
     companion object {
         fun parse(o: JsonObject): AutomationLiveRun = AutomationLiveRun(
@@ -27,7 +31,9 @@ data class AutomationLiveRun(
             runningInName = o.string("runningInName").orEmpty(),
             takeOverIn = o.string("takeOverIn").orEmpty(),
             follows = o.long("follows"),
-            question = o.string("question").orEmpty()
+            question = o.string("question").orEmpty(),
+            runningIn = o.string("runningIn").orEmpty(),
+            startedBy = o.string("startedBy").orEmpty()
         )
     }
 }

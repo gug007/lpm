@@ -1,12 +1,6 @@
-import { LoaderCircle, RefreshCw } from "lucide-react";
 import type { ProviderLimits } from "../hooks/useAgentLimits";
 import { lastReadText } from "./stats/limitsFormat";
-
-export interface UsageReader {
-  busy: boolean;
-  error?: string;
-  onRead: () => void;
-}
+import { UsageReadButton, type UsageReader } from "./UsageReadButton";
 
 interface UsageOldReadingProps {
   data: ProviderLimits;
@@ -28,15 +22,7 @@ export function UsageOldReading({ data, now, reader }: UsageOldReadingProps) {
       {then.length > 0 && <p className="text-xs text-[var(--text-muted)]">{then.join(" · ")} then.</p>}
       {reader && (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-          <button
-            type="button"
-            onClick={reader.onRead}
-            disabled={reader.busy}
-            className="flex h-7 items-center gap-1.5 rounded-md bg-[var(--text-primary)] px-2.5 text-xs font-medium text-[var(--bg-primary)] transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)] disabled:opacity-60"
-          >
-            {reader.busy ? <LoaderCircle size={12} className="animate-spin" /> : <RefreshCw size={12} />}
-            {reader.busy ? "Reading…" : "Read it now"}
-          </button>
+          <UsageReadButton reader={reader} large />
           <span className="text-[11px] text-[var(--text-muted)]">
             Claude reports usage only when it replies; this asks it for one short reply.
           </span>

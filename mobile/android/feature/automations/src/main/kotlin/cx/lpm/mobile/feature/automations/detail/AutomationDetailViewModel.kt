@@ -18,6 +18,7 @@ import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -46,6 +47,9 @@ class AutomationDetailViewModel @AssistedInject constructor(
     private val session: MacSession? get() = sessions[key.session]
     private val store: AutomationsStore? get() = session?.store()
 
+    /** The project whose runs the page shows: another of a shared automation's, once picked. */
+    private val project = MutableStateFlow(key.project)
+
     // The groups stay folded by default so the runs start near the top; the reader's
     // choice sticks across automations.
     private val folds = prefs.data.map {
@@ -64,22 +68,29 @@ class AutomationDetailViewModel @AssistedInject constructor(
     init {
         // A run that just finished has landed in the history: fetch it.
         store?.state
-            ?.map {
-                automationMatching(it.jobs, key.project, key.jobId)?.runHere(key.project)?.running
+            ?.combine(project) { state, project ->
+                val job = automationMatching(state.jobs, project, key.jobId)
+                RunIn(project, job?.runHere(project)?.running)
             }
             ?.distinctUntilChanged()
-            ?.runningFold(null as Boolean? to null as Boolean?) { (_, last), now -> last to now }
-            ?.onEach { (was, now) -> if (was == true && now == false) loadHistory() }
+            ?.runningFold(null as RunIn? to RunIn(key.project, null)) { seen, now ->
+                seen.second to now
+            }
+            ?.onEach { (was, now) ->
+                val ended = was?.running == true && now.running == false
+                if (ended && was.project == now.project) loadHistory()
+            }
             ?.launchIn(viewModelScope)
     }
 
     private fun detailState(s: MacSession) = combine(
         s.store<AutomationsStore>().state,
         s.store<ProjectsStore>().state,
-        folds
-    ) { a, projects, (scheduleOpen, setupOpen) ->
+        folds,
+        project
+    ) { a, projects, (scheduleOpen, setupOpen), shown ->
         a.detailState(
-            key.project,
+            shown,
             key.jobId,
             AutomationClock(clock.instant(), clock.zone),
             scheduleOpen,
@@ -92,12 +103,19 @@ class AutomationDetailViewModel @AssistedInject constructor(
     fun load() {
         val s = store ?: return
         s.load()
-        s.loadHistory(key.project, key.jobId)
-        s.loadLiveOutput(key.project, key.jobId)
+        s.loadHistory(project.value, key.jobId)
+        s.loadLiveOutput(project.value, key.jobId)
+    }
+
+    /** Another of a shared automation's projects, each with its own runs. */
+    fun pickProject(name: String) {
+        if (project.value == name) return
+        project.value = name
+        load()
     }
 
     fun loadLiveOutput() {
-        store?.loadLiveOutput(key.project, key.jobId)
+        store?.loadLiveOutput(project.value, key.jobId)
     }
 
     suspend fun refresh() {
@@ -123,7 +141,7 @@ class AutomationDetailViewModel @AssistedInject constructor(
 
     /** Stops only the run in this page's project, where it runs in others too. */
     fun stopHere() {
-        uiState.value.job?.let { store?.stop(it, key.project) }
+        uiState.value.job?.let { store?.stop(it, project.value) }
     }
 
     fun takeOver() {
@@ -157,8 +175,11 @@ class AutomationDetailViewModel @AssistedInject constructor(
     }
 
     private fun loadHistory() {
-        store?.loadHistory(key.project, key.jobId)
+        store?.loadHistory(project.value, key.jobId)
     }
+
+    /** Whether a run goes in [project]; null while the automation isn't known. */
+    private data class RunIn(val project: String, val running: Boolean?)
 
     @AssistedFactory
     interface Factory {

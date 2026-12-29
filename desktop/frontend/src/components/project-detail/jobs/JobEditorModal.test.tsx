@@ -3,10 +3,14 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const agents = vi.hoisted(() => ({ found: null as Record<string, boolean> | null }));
 vi.mock("../../../../bridge/commands", () =>
   new Proxy({}, {
     has: () => true,
-    get: (_t, prop) => (prop === "then" ? undefined : vi.fn(() => Promise.resolve(null))),
+    get: (_t, prop) =>
+      prop === "then"
+        ? undefined
+        : vi.fn(() => Promise.resolve(prop === "CheckAICLIs" ? agents.found : null)),
   }));
 vi.mock("../../../../bridge/runtime", () =>
   new Proxy({}, {
@@ -54,14 +58,14 @@ const save = () => button(/Save changes|Create automation/);
 const page = () => document.body.textContent ?? "";
 const footer = () => document.body.querySelector("footer")!.textContent;
 
-const show = (editing: boolean) =>
+const show = (editing: boolean, source: "project" | "global" = "project") =>
   act(async () =>
     root.render(
       <JobEditorModal
         open
         projects={PROJECTS.map((p) => p.name)}
         actionsFor={(name) => PROJECTS.find((p) => p.name === name)?.actions ?? []}
-        editing={editing ? { project: "web", job: { id: "j", valid: false, enabled: true, source: "project" } } : null}
+        editing={editing ? { project: "web", job: { id: "j", valid: false, enabled: true, source } } : null}
         onClose={() => {}}
         onSaved={() => {}}
       />,
@@ -71,6 +75,7 @@ const show = (editing: boolean) =>
 beforeEach(() => {
   useAppStore.setState({ projects: PROJECTS });
   disk.save.mockClear();
+  agents.found = null;
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
@@ -107,6 +112,58 @@ describe("JobEditorModal", () => {
     await click("deploy");
     expect(page()).not.toContain("any more");
     expect(save().disabled).toBe(false);
+  });
+
+  it("marks the agents this computer doesn't have, and says so of the one picked", async () => {
+    agents.found = { claude: true, codex: true, gemini: false, opencode: true };
+    disk.body = { label: "Triage", schedule: { at: "09:00" }, run: { prompt: "Look." } };
+    await show(true);
+    expect(page()).not.toContain("installed");
+    await click("Default · Claude Code");
+    expect(page().match(/Not installed/g)).toHaveLength(1);
+    const inGemini = [...document.body.querySelectorAll("div")]
+      .find((d) => d.firstElementChild?.textContent === "GeminiNot installed")!
+      .querySelector("button")!;
+    expect(inGemini.className).toContain("opacity-45");
+    await act(async () => inGemini.click());
+    expect(page()).toMatch(/Gemini isn't installed on this (Mac|computer), so its runs can't start\./);
+    expect(save().disabled).toBe(false);
+  });
+
+  it("changes an automation set to every project to picked ones", async () => {
+    disk.body = { label: "Triage", schedule: { at: "09:00" }, run: { prompt: "Look." } };
+    await show(true, "global");
+    await act(async () => document.body.querySelector<HTMLElement>("[aria-label='Runs in Every project']")!.click());
+    await click("web");
+    await act(async () => save().click());
+    expect(disk.save).toHaveBeenCalledWith(
+      expect.objectContaining({ targets: ["web"], everyProject: false }),
+      expect.objectContaining({ source: "global" }),
+      expect.anything(),
+      undefined,
+    );
+  });
+
+  it("says an event is heard from any project until one is picked", async () => {
+    await show(false);
+    await act(() => vi.waitFor(() => expect(document.activeElement?.tagName).toBe("INPUT")));
+    const anywhere = "It starts for any of your projects, and runs in your home folder.";
+    await click("Event");
+    expect(page()).toContain(anywhere);
+    await click("CI fails");
+    await click("An agent finishes");
+    expect(document.body.querySelector("[aria-label='In']")!.textContent).toBe("Any project");
+    await click("Pick a project");
+    await click("web");
+    expect(page()).not.toContain(anywhere);
+    expect(document.body.querySelector("[aria-label='In']")!.textContent).toBe("This project");
+    // Unpicked in the menu, closed, and asked for again.
+    const options = [...document.body.querySelectorAll("button")].filter((b) => b.textContent === "web");
+    await act(async () => options[options.length - 1].click());
+    await act(async () => document.body.querySelector<HTMLElement>("[aria-label='Runs in Standalone']")!.click());
+    expect(page()).not.toContain("With none picked it runs standalone");
+    await click("Pick a project");
+    expect(page()).toContain("With none picked it runs standalone");
   });
 
   it("asks for the action's project first, and doesn't keep the action for another project", async () => {

@@ -6,11 +6,15 @@
 use crate::agent_limits::now_secs;
 use crate::config;
 use crate::rt::AppHandle;
-use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
+use serde::{de::DeserializeOwned, Deserialize, Serialize};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 use tauri::Emitter;
+
+mod always;
+
+pub(crate) use always::{note, recheck, SETTING as ALWAYS_SETTING};
 
 pub const CHANGED_EVENT: &str = "limit-reminders-changed";
 
@@ -44,16 +48,24 @@ fn store_path() -> PathBuf {
 }
 
 fn load() -> Vec<LimitReminder> {
-    std::fs::read(store_path())
+    load_from(&store_path())
+}
+
+fn save(items: &[LimitReminder]) -> Result<(), String> {
+    save_to(&store_path(), items)
+}
+
+fn load_from<T: DeserializeOwned>(path: &Path) -> Vec<T> {
+    std::fs::read(path)
         .ok()
         .and_then(|b| serde_json::from_slice(&b).ok())
         .unwrap_or_default()
 }
 
-fn save(items: &[LimitReminder]) -> Result<(), String> {
+fn save_to<T: Serialize>(path: &Path, items: &[T]) -> Result<(), String> {
     let data = serde_json::to_vec_pretty(items).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(config::lpm_dir()).map_err(|e| e.to_string())?;
-    crate::fsatomic::write(&store_path(), &data, crate::fsatomic::Mode::Preserve(0o600))
+    crate::fsatomic::write(path, &data, crate::fsatomic::Mode::Preserve(0o600))
         .map_err(|e| e.to_string())
 }
 
@@ -203,6 +215,7 @@ fn take_fire_lock() -> Option<crate::daemonize::Lock> {
 
 /// Fires reminders as they come due, for as long as the app runs.
 pub fn start(app: AppHandle) {
+    always::start(&app);
     std::thread::Builder::new()
         .name("limit-reminders".into())
         .spawn(move || {

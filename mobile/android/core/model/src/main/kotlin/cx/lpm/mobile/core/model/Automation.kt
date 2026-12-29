@@ -113,7 +113,18 @@ data class AutomationJob(
     /** Every run going now, one per project. Null when none is, and from an older Mac. */
     val liveRuns: List<AutomationLiveRun>? = null,
     /** The copies that hold its next runs up. Null from an older Mac. */
-    val holds: List<AutomationCopyHold>? = null
+    val holds: List<AutomationCopyHold>? = null,
+    /**
+     * How many of the last runs failed in a row, once there are several. Older Macs don't
+     * count.
+     */
+    val failedStreak: AutomationStreak? = null,
+    /** When a run last found nothing on an automation that keeps such runs to itself. */
+    val quietAt: Long? = null,
+    /** Every automation is paused; this one starts again with the rest. */
+    val paused: AutomationsPause? = null,
+    /** Where the [unread] runs landed, by project. Null when the Mac only adds them up. */
+    val unreadIn: Map<String, Int>? = null
 ) {
     val key: String get() = runProject + "\n" + id
     val displayName: String get() = label.ifEmpty { id }
@@ -217,7 +228,13 @@ data class AutomationJob(
                 anyMachine = o.bool("anyMachine") ?: false,
                 archivedTargets = o.strings("archivedTargets").orEmpty(),
                 liveRuns = o.objects("liveRuns")?.map(AutomationLiveRun::parse),
-                holds = o.objects("holds")?.map(AutomationCopyHold::parse)
+                holds = o.objects("holds")?.map(AutomationCopyHold::parse),
+                failedStreak = AutomationStreak.parse(o.obj("failedStreak")),
+                quietAt = o.long("quietAt"),
+                paused = AutomationsPause.parse(o.obj("paused")),
+                unreadIn = o.objects("unreadIn")
+                    ?.groupingBy { it.string("project").orEmpty() }
+                    ?.fold(0) { sum, row -> sum + (row.int("count") ?: 0) }
             )
         }
     }
@@ -279,7 +296,11 @@ data class AutomationHistoryEntry(
     /** The computer that made this run when it wasn't this Mac. */
     val ranOn: String = "",
     /** The automation's onAnswer command, run for the keyed question in [asks]. */
-    val onAnswer: Boolean = false
+    val onAnswer: Boolean = false,
+    /** "CI failed on main", when it wasn't its schedule. Empty from older Macs. */
+    val startedBy: String = "",
+    /** The project whose terminal can go on with the conversation, or empty. */
+    val terminalIn: String = ""
 ) {
     val id: Long get() = at
 
@@ -311,7 +332,9 @@ data class AutomationHistoryEntry(
             asks = (o["asks"] as? JsonArray).orEmpty().mapNotNull(AutomationAsk::parse),
             answerTo = o.string("answerTo").orEmpty(),
             ranOn = o.string("ranOn").orEmpty(),
-            onAnswer = o.bool("onAnswer") ?: false
+            onAnswer = o.bool("onAnswer") ?: false,
+            startedBy = o.string("startedBy").orEmpty(),
+            terminalIn = o.string("terminalIn").orEmpty()
         )
     }
 }

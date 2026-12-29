@@ -10,9 +10,16 @@ enum AutomationStanding {
 /// The results a run ends in when it failed; their dot is red.
 let automationFailedResults: Set<String> = ["error", "timed-out", "context-full"]
 
-/// How the last run went wrong. An older Mac doesn't say how the checks went, so
+/// Whether it has looked, and found nothing, since the last run it recorded.
+func automationQuietSinceLastRun(_ job: AutomationJob) -> Bool {
+    job.quietAt.map { $0 > job.lastRunAt ?? 0 } ?? false
+}
+
+/// How the last run went wrong; one that has since found nothing to do works again.
+/// An older Mac doesn't say how the checks went, so
 /// there a finished run counts as a good one.
 func automationLastRunTrouble(_ job: AutomationJob) -> AutomationStanding? {
+    if automationQuietSinceLastRun(job) { return nil }
     if job.lastResult == "completed", job.lastVerified == false { return .checksFailed }
     return automationFailedResults.contains(job.lastResult) ? .failed : nil
 }

@@ -6,6 +6,9 @@ import cx.lpm.mobile.core.data.agents.AgentDialogState
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.agents.AgentProblemStore
 import cx.lpm.mobile.core.data.agents.AskWords
+import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.automations.atWork
+import cx.lpm.mobile.core.data.automations.stop
 import cx.lpm.mobile.core.data.link.LinkState
 import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.data.link.LinkView
@@ -55,6 +58,7 @@ import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AppTip
+import cx.lpm.mobile.core.model.AutomationAtWork
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectAgentRow
@@ -92,6 +96,7 @@ class ProjectsViewModel @Inject constructor(
     private val dialogs: AgentDialogStore = session.store()
     private val icons: LinkIconStore = session.store()
     private val merged: MergedCopiesStore = session.store()
+    private val automations: AutomationsStore = session.store()
     private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
@@ -123,9 +128,14 @@ class ProjectsViewModel @Inject constructor(
         expanded,
         feeds.shownIds,
         tips.closed,
-        combine(askDockFolded, session.store<WaitingHeadsUp>().onScreen, ::Pair)
-    ) { t, open, shown, closed, (folded, onScreen) ->
-        ListExtras(t, open, shown, closed, folded, onScreen)
+        combine(
+            askDockFolded,
+            session.store<WaitingHeadsUp>().onScreen,
+            automations.atWork(projects.state),
+            ::Triple
+        )
+    ) { t, open, shown, closed, (folded, onScreen, atWork) ->
+        ListExtras(t, open, shown, closed, folded, onScreen, atWork)
     }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
@@ -161,7 +171,8 @@ class ProjectsViewModel @Inject constructor(
         val shownMachines: Set<String>,
         val closedTips: Set<String>,
         val askDockFolded: Boolean,
-        val terminalOnScreen: String?
+        val terminalOnScreen: String?,
+        val automations: Map<String, List<AutomationAtWork>>
     )
 
     private fun buildState(
@@ -194,7 +205,8 @@ class ProjectsViewModel @Inject constructor(
             canPin = projects.canPinProjects,
             dialogs = asks.takeIf { dialogs.available },
             dialogInput = dialogs.inputAvailable,
-            dialogForm = dialogs.formAvailable
+            dialogForm = dialogs.formAvailable,
+            automations = extras.automations
         )
         val rows = p.listRows(inputs)
         val waiting = link.waitingCount
@@ -295,6 +307,8 @@ class ProjectsViewModel @Inject constructor(
         projects.finishPausedAgent(row, project.name)
 
     val tabActions = AgentTabActions.of(session)
+
+    fun stopAutomation(line: AutomationAtWork) = automations.stop(line)
 
     /** Ask for a waiting agent's dialog while its row is on screen. */
     suspend fun followDialog(project: String, terminal: String, key: String) =

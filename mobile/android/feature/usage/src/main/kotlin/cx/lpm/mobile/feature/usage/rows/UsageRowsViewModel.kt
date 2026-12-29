@@ -58,7 +58,9 @@ data class UsageRowsUiState(
      * The list above has loaded, so the rows' spot won't move again; until then they
      * stay hidden rather than show mid-list and slide down.
      */
-    val shown: Boolean = false
+    val shown: Boolean = false,
+    /** The Mac doesn't read Claude's limits. */
+    val claudeOff: Boolean = false
 )
 
 private data class ToolAccounts(val claude: ClaudeAccounts?, val codex: CodexAccounts?)
@@ -117,7 +119,8 @@ class UsageRowsViewModel @AssistedInject constructor(
             switches = project != null && accounts?.hasAdded == true,
             now = now.toDouble(),
             macNow = macNow,
-            shown = key.project?.let { it in terminals.terminals } ?: projects.projectsLoaded
+            shown = key.project?.let { it in terminals.terminals } ?: projects.projectsLoaded,
+            claudeOff = usage.snapshot?.claudeEnabled == false
         )
     }
 

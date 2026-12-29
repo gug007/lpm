@@ -47,14 +47,23 @@ class UsageScreenTest {
     fun aCardShowsWhoReportedWhenAndBothWindows() {
         show(
             UsageBody.Loaded(
-                claude = listOf(UsageCard("claude:default", claude, "Claude", "you@example.com")),
+                claude = listOf(
+                    UsageCard(
+                        "claude:default",
+                        claude,
+                        "Claude",
+                        "you@example.com",
+                        plan = "Max 20x"
+                    )
+                ),
                 claudeEnabled = true,
                 codex = emptyList(),
                 refreshError = null,
                 dimmed = false
             )
         )
-        compose.onNodeWithText("SONNET 4.6").assertExists()
+        compose.onNodeWithText("MAX 20X").assertExists()
+        compose.onNodeWithText("SONNET 4.6").assertDoesNotExist()
         compose.onNodeWithText("updated 4m ago").assertExists()
         compose.onNodeWithContentDescription("Weekly window usage").assertExists()
         compose.onNodeWithContentDescription("5-hour window usage").assertExists()
@@ -62,6 +71,38 @@ class UsageScreenTest {
             "Codex usage appears here automatically the first time you run Codex in a project."
         ).assertExists()
         compose.onNodeWithText("Live plan usage for your AI coding tools").assertExists()
+    }
+
+    @Test
+    fun aReadingGettingOldCanBeReadAgain() {
+        val body = UsageBody.Loaded(
+            claude = listOf(
+                UsageCard(
+                    "claude:default",
+                    claude.copy(updatedAt = (now - 20 * 60_000).toLong()),
+                    "Claude",
+                    null
+                )
+            ),
+            claudeEnabled = true,
+            codex = emptyList(),
+            refreshError = null,
+            dimmed = false
+        )
+        compose.setContent {
+            LpmTheme {
+                UsageScreen(
+                    state = UsageUiState(body, now = now, macNow = now, readSupported = true),
+                    onBack = {},
+                    onRefresh = {},
+                    onRetry = {},
+                    onReadUsage = { events += "read $it" }
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("5-hour window usage").assertExists()
+        compose.onNodeWithText("Read it now").performClick()
+        assertEquals(listOf("read default"), events)
     }
 
     @Test

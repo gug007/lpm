@@ -175,6 +175,7 @@ fn two_logins_of_one_account_say_so() {
             account("out", "Out"),
             account("gone", "Gone"),
         ],
+        "Personal",
         BTreeMap::from([
             (MAIN_LOGIN.into(), login(Some("u:1"))),
             ("work".into(), login(Some("u:2"))),
@@ -186,10 +187,30 @@ fn two_logins_of_one_account_say_so() {
     let names: Vec<_> = rows.iter().map(|r| r["label"].as_str()).collect();
     assert_eq!(
         names,
-        vec![None, Some("Work"), Some("Again"), Some("Out"), Some("Gone")]
+        vec![
+            Some("Personal"),
+            Some("Work"),
+            Some("Again"),
+            Some("Out"),
+            Some("Gone")
+        ]
     );
     let same: Vec<_> = rows.iter().map(|r| r["sameAs"].as_str()).collect();
     assert_eq!(same, vec![None, None, Some("default"), None, None]);
     assert_eq!(rows[1]["signedIn"], true);
     assert_eq!(rows[3]["signedIn"], false);
+}
+
+#[test]
+fn a_list_from_before_the_main_login_had_a_name_still_reads() {
+    let old: Registry =
+        serde_json::from_str(r#"{"accounts":[{"id":"work","label":"Work"}]}"#).unwrap();
+    assert_eq!(old.main_label, "");
+    let named = Registry {
+        main_label: "Personal".into(),
+        ..old
+    };
+    let saved = serde_json::to_value(&named).unwrap();
+    assert_eq!(saved["mainLabel"], "Personal");
+    assert_eq!(saved["accounts"][0]["id"], "work");
 }

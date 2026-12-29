@@ -41,7 +41,8 @@ struct ClaudeAccountMenu: View {
             }
         }
         Button { pick(.main) } label: {
-            row("Main accounts", accounts.mainNow, on: own.usesMainAccounts(isCopy: isCopy))
+            ClaudeChoiceLabel(title: sameAsSettings, subtitle: accounts.settingsNow,
+                              on: own.usesMainAccounts(isCopy: isCopy), explains: true)
         }
         Section("Always use one account") {
             ForEach(accounts.accounts) { a in
@@ -116,7 +117,7 @@ struct ClaudeAccountMenu: View {
 
     private func summary(_ accounts: ClaudeAccounts) -> String {
         if isCopy && own.followsParent { return "Same as parent" }
-        if own.usesMainAccounts(isCopy: isCopy) { return "Main accounts · \(accounts.mainNow)" }
+        if own.usesMainAccounts(isCopy: isCopy) { return sameAsSettings }
         return accounts.describe(own)
     }
 

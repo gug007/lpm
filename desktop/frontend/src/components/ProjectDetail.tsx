@@ -351,6 +351,7 @@ export function ProjectDetail({
             skipPrompts: confirmed ?? false,
             background,
             prompt: tab?.prompt,
+            account: tab?.account,
           });
           const unused = unusedPrompt({ prompt: tab?.prompt }, found);
           if (unused) toast(unused);

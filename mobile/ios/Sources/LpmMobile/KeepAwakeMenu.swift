@@ -6,7 +6,7 @@ struct KeepAwakeMenu: View {
     @Environment(AppModel.self) private var model
 
     private var store: KeepAwakeStore { model.keepAwake }
-    private var macName: String { model.activeRecord?.displayName ?? model.link.macNoun }
+    private var macName: String { model.macName }
 
     var body: some View {
         if let state = store.state, state.supported {

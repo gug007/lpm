@@ -590,6 +590,10 @@
 {"at": 52600, "frame": {"t": "duplicateDefaults"}}
 {"at": 53000, "frame": {"t": "answerVideoRemove", "id": "demo-storefront-claude", "video": "demo-video-2", "reqId": "v-3"}}
 {"at": 53000, "frame": {"t": "gitAutoState", "project": "storefront"}}
+{"at": 53000, "frame": {"t": "saveJob", "id": "shared", "source": "global", "job": {"label": "Shared", "projects": ["storefront", "blog"], "schedule": {"at": "09:00"}, "run": {"prompt": "Check", "agent": "claude"}}}}
+{"at": 53000, "frame": {"t": "saveJob", "id": "alone", "source": "global", "job": {"label": "Alone", "projects": [], "schedule": {"manual": true}, "run": {"cmd": "ls"}}}}
+{"at": 53100, "frame": {"t": "runJob", "project": "storefront", "jobId": "shared"}}
+{"at": 53200, "frame": {"t": "jobs"}}
 {"at": 55000, "frame": {"t": "projects"}}
 {"at": 55000, "frame": {"t": "sidebar"}}
 {"at": 55000, "frame": {"t": "terminals", "project": "storefront-2"}}
@@ -686,15 +690,25 @@
 {"at": 62500, "frame": {"t": "notesDeleteChat", "project": "storefront", "chatId": "chat-65"}}
 {"at": 62500, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-56", "pinned": true}}
 {"at": 62500, "frame": {"t": "notesPinChat", "project": "storefront", "chatId": "chat-x", "pinned": true}}
+{"at": 63000, "frame": {"t": "jobs"}}
+{"at": 63000, "frame": {"t": "jobHistory", "project": "blog", "jobId": "shared"}}
+{"at": 63000, "frame": {"t": "jobHistory", "project": "", "jobId": "alone"}}
 {"at": 63300, "frame": {"t": "answerVideoRemake", "id": "demo-storefront-claude", "project": "storefront", "video": "demo-video-3", "quality": "low", "reqId": "v-7"}}
+{"at": 63300, "frame": {"t": "pauseJobs"}}
 {"at": 63350, "frame": {"t": "answerVideoRemove", "id": "demo-storefront-claude", "video": "demo-video-4", "reqId": "v-8"}}
 {"at": 63400, "frame": {"t": "answerVideo", "id": "demo-storefront-claude", "project": "storefront", "item": "demo-storefront-claude/done", "depth": "idea", "reqId": "v-9"}}
+{"at": 63400, "frame": {"t": "jobs"}}
 {"at": 63450, "frame": {"t": "answerVideoRemove", "id": "demo-storefront-claude", "video": "demo-video-5", "reqId": "v-10"}}
 {"at": 63500, "frame": {"t": "conversationUnwatch", "id": "demo-storefront-claude"}}
 {"at": 63500, "frame": {"t": "notesChats", "project": "storefront"}}
 {"at": 63500, "frame": {"t": "notesSearch", "project": "storefront", "query": "EDITED"}}
 {"at": 63500, "frame": {"t": "notesMessages", "project": "storefront", "chatId": "chat-1", "limit": 3}}
 {"at": 63500, "frame": {"t": "notesDeleteChat", "project": "storefront", "chatId": "chat-1"}}
+{"at": 63500, "frame": {"t": "resumeJobs"}}
+{"at": 63600, "frame": {"t": "jobs"}}
+{"at": 63700, "frame": {"t": "pauseJobs", "until": 1792092600}}
+{"at": 63800, "frame": {"t": "jobs"}}
+{"at": 63900, "frame": {"t": "pauseJobs", "until": 1792089070}}
 {"at": 64000, "frame": {"t": "conversationWatch", "id": "demo-storefront-claude", "project": "storefront"}}
 {"at": 64000, "frame": {"t": "historySaveDraft", "project": "storefront", "message": "Draft one"}}
 {"at": 64000, "frame": {"t": "historySaveDraft", "project": "storefront", "message": {"text": "Draft two"}}}
@@ -722,6 +736,7 @@
 {"at": 64000, "frame": {"t": "historySaveDraft", "project": "blog", "message": "Saved again", "draft": "hm-3"}}
 {"at": 64000, "frame": {"t": "historyAdd", "project": "blog", "text": "Sent at last", "draft": "hm-3"}}
 {"at": 64000, "frame": {"t": "historyFolders"}}
+{"at": 64000, "frame": {"t": "jobs"}}
 {"at": 64100, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "/explaincast Show the new checkout --quality low\r"}}
 {"at": 64100, "frame": {"t": "historyQuery", "favoritesOnly": true}}
 {"at": 64100, "frame": {"t": "historyQuery", "folder": "folder-1"}}
@@ -824,6 +839,7 @@
 {"at": 71400, "frame": {"t": "serviceBody", "project": "feature-x", "key": "web"}}
 {"at": 71500, "frame": {"t": "projects"}}
 {"at": 71600, "frame": {"t": "duplicate", "name": "feature-x", "count": 1, "labels": ["ports copy"]}}
+{"at": 72000, "frame": {"t": "jobs"}}
 {"at": 72500, "frame": {"t": "setCodexAccount", "project": "storefront-2", "account": null}}
 {"at": 73000, "frame": {"t": "projects"}}
 {"at": 73000, "frame": {"t": "limits"}}
@@ -1003,9 +1019,11 @@
 {"at": 77000, "frame": {"t": "locatePath", "project": "storefront"}}
 {"at": 77100, "frame": {"t": "newTerminal", "project": "storefront", "agent": "claude", "model": "opus", "effort": "high", "prompt": "Fix the tax rounding\nThen run the tests"}}
 {"at": 77100, "frame": {"t": "newTerminal", "project": "storefront", "agent": "codex", "model": "", "effort": "", "prompt": ""}}
+{"at": 77100, "frame": {"t": "newTerminal", "project": "storefront", "agent": "claude", "account": "work"}}
 {"at": 77100, "frame": {"t": "newTerminal", "project": "storefront", "agent": "nope"}}
 {"at": 77100, "frame": {"t": "runAction", "project": "storefront", "action": "fix-tests", "prompt": "Fix the failing checks"}}
 {"at": 77100, "frame": {"t": "runAction", "project": "storefront", "action": "fix-tests", "prompt": ""}}
+{"at": 77100, "frame": {"t": "runAction", "project": "storefront", "action": "fix-tests", "agent": "claude", "account": "personal"}}
 {"at": 77200, "frame": {"t": "resumeSession", "project": "storefront", "provider": "codex", "sessionId": "019a6c2e-zustand", "title": "Migrate cart store to Zustand"}}
 {"at": 77300, "frame": {"t": "agentSessions", "project": "storefront", "search": "zustand", "limit": 40}}
 {"at": 77300, "frame": {"t": "chatSearch", "project": "storefront", "query": "coupon"}}
@@ -1292,4 +1310,6 @@
 {"at": 125000, "frame": {"t": "takeBack", "project": "api-gateway", "terminalId": "demo-api-gateway-claude", "queued": ["second"], "at": 0, "reqId": "k2"}}
 {"at": 125000, "frame": {"t": "takeBack", "project": "api-gateway", "terminalId": "nope", "queued": ["x"], "at": 3, "reqId": "k3"}}
 {"at": 125500, "frame": {"t": "copySetupOutput", "project": "storefront-4"}}
+{"at": 125600, "frame": {"t": "continueJobRun", "project": "blog", "jobId": "shared", "at": 0}}
+{"at": 125700, "frame": {"t": "terminals", "project": "blog"}}
 {"at": 128000}

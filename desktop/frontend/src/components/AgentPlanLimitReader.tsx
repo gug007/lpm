@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { statusProvider } from "../agentStatus";
-import { accountLabel, MAIN_LOGIN } from "../claudePoolText";
+import { MAIN_LOGIN_NAME } from "../claudePoolText";
 import { useLimitReset } from "../hooks/useLimitReset";
 import { limitAgentFor } from "../sendLater/limitReset";
 import { useAgentProblems } from "../store/agentProblems";
+import { claudeAccountName } from "../store/claudeAccountName";
 import { useTerminalClaudeAccount } from "../store/terminalClaudeAccounts";
 import type { ProjectInfo } from "../types";
 
@@ -23,7 +24,8 @@ export function AgentPlanLimitReader({ project, statusKey, terminalId, said }: A
   const account = useTerminalClaudeAccount(terminalId);
   // A limit with room left isn't the one that stopped it.
   const known = reset && reset.usedPercent >= 100 ? reset : null;
-  const who = agent === "claude" && account && account !== MAIN_LOGIN ? accountLabel(account) : known?.agent;
+  const name = agent === "claude" && account ? claudeAccountName(project.name, account) : MAIN_LOGIN_NAME;
+  const who = name === MAIN_LOGIN_NAME ? known?.agent : name;
   const headline = known ? `${who} hit its ${known.window} limit` : said;
   const resetsAt = known?.resetsAt ?? 0;
 

@@ -40,12 +40,14 @@ mod job;
 #[allow(dead_code)]
 mod jobcronline;
 mod job_answer;
+mod job_continue;
 mod job_default_agent;
 mod job_edit;
 mod job_event_fields;
 mod job_manage;
 mod job_move;
 mod job_open;
+mod job_pause;
 mod job_runtime;
 mod job_fields;
 mod launch_pick;

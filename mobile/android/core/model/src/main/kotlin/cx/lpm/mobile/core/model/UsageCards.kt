@@ -13,19 +13,25 @@ data class UsageCard(
     val account: String = CLAUDE_MAIN_LOGIN,
     /** The earlier account this one shares a login with, which speaks for it. */
     val sameAsTitle: String? = null,
-    val email: String? = null
+    val email: String? = null,
+    /** The account's plan, where its reading doesn't say it. */
+    val plan: String? = null
 ) {
     val id: String get() = key
 }
 
 /**
- * An account's card title: its name on the Mac, or its id; the tool's own name for the
- * main login.
+ * An account's card title: its name on the Mac, or its id. The main login goes by the
+ * tool's name while it has none and no other account is listed.
  */
-private fun usageTitle(id: String, tool: String, accounts: List<UsageAccount>): String = when {
-    id != CLAUDE_MAIN_LOGIN -> accounts.firstOrNull { it.id == id }?.name ?: id
-    tool == "codex" -> "Codex"
-    else -> "Claude"
+private fun usageTitle(id: String, tool: String, accounts: List<UsageAccount>): String {
+    accounts.firstOrNull { it.id == id }?.name?.let { return it }
+    return when {
+        id != CLAUDE_MAIN_LOGIN -> id
+        accounts.any { it.id != CLAUDE_MAIN_LOGIN } -> MAIN_LOGIN_NAME
+        tool == "codex" -> "Codex"
+        else -> "Claude"
+    }
 }
 
 /**
@@ -80,7 +86,8 @@ private fun usageCards(
                 subtitle = withAlso(email ?: if (named) id else null),
                 account = id,
                 sameAsTitle = sameAsTitle,
-                email = email
+                email = email,
+                plan = account?.planLabel
             )
         }
         .sortedWith { lhs, rhs ->
@@ -100,7 +107,7 @@ fun codexUsageLine(snapshot: LimitsSnapshot?, account: String, now: Double): Str
  * menu's meters in words. Windows that have already turned over are left out. Null
  * when there is no current reading. `now` is unix millis.
  */
-private fun usageLine(data: ProviderLimits?, now: Double): String? {
+internal fun usageLine(data: ProviderLimits?, now: Double): String? {
     data ?: return null
     val parts = listOf("5h" to data.fiveHour, "7d" to data.weekly).mapNotNull { (label, win) ->
         if (win == null || !win.usedPercent.isFinite()) return@mapNotNull null

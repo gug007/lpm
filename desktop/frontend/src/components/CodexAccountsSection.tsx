@@ -1,18 +1,20 @@
 import { useState } from "react";
-import { MAIN_LOGIN } from "../claudePoolText";
+import { MAIN_LOGIN, MAIN_LOGIN_NAME } from "../claudePoolText";
 import { toast } from "../notifications/toast";
 import { useAccountUsage } from "../hooks/useAccountUsage";
-import { startCodexLogin, type MachineCodexAccounts } from "../peer/hostCodex";
+import type { MachineCodexAccounts } from "../peer/hostCodex";
 import { rowProps } from "../settings-registry";
-import { sameLoginOf, sharedLogins } from "../store/accounts";
+import { sharedLogins } from "../store/accounts";
 import { codexAccountLabel, useCodexAccountsStore } from "../store/codexAccounts";
 import type { CodexAccount } from "../types";
 import { AccountDetail } from "./AccountDetail";
 import { AccountListRow } from "./AccountListRow";
-import { AccountLoginModal } from "./AccountLoginModal";
 import { AccountRowMenu } from "./AccountRowMenu";
 import { AddAccountModal } from "./AddAccountModal";
+import { CodexAccountProjects } from "./CodexAccountProjects";
+import { CodexAccountSignIn } from "./CodexAccountSignIn";
 import { PlusIcon } from "./icons";
+import { mainLoginRow } from "./mainLoginRow";
 import { SameLoginNotice } from "./SameLoginNotice";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
@@ -30,7 +32,7 @@ interface CodexAccountsSectionProps {
  *  Settings shows, adding, renaming or removing them. */
 export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProps) {
   const { accounts, statuses, usage } = machine;
-  const { load, add, rename, remove } = useCodexAccountsStore();
+  const { add, rename, remove } = useCodexAccountsStore();
   const usageOf = useAccountUsage(host, "codex");
   const [adding, setAdding] = useState(false);
   const [renaming, setRenaming] = useState<string | null>(null);
@@ -39,13 +41,14 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
   const [signingIn, setSigningIn] = useState<CodexAccount | null>(null);
 
   const logins = [MAIN_LOGIN, ...accounts.map((a) => a.id)];
-  const nameOf = (id: string) => codexAccountLabel(id, accounts);
+  const nameOf = (id: string) => codexAccountLabel(id, machine);
   const signedIn = (id: string) => statuses[id]?.signedIn ?? false;
 
   const row = (id: string) => {
     const again = signedIn(id);
     const account = accounts.find((a) => a.id === id);
     const target = { id, label: nameOf(id) };
+    const { canRename, chips, naming } = mainLoginRow(id, machine.mainLabel);
     const sameAs = statuses[id]?.sameAs;
     return (
       <AccountListRow
@@ -57,15 +60,16 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
           <AccountDetail
             signedIn={again}
             email={statuses[id]?.email}
-            projects={usage[id]}
+            projects={account && <CodexAccountProjects id={id} host={host} machine={machine} />}
             sameAsName={sameAs && nameOf(sameAs)}
           />
         }
         usage={again ? usageOf(id) : null}
-        chips={[]}
+        chips={chips}
         rename={
-          account && renaming === id
+          renaming === id
             ? {
+                ...naming,
                 onCommit: (label) => {
                   setRenaming(null);
                   rename(host, id, label).catch((err) => toast.error(`Failed to rename account: ${err}`));
@@ -85,13 +89,13 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
           </button>
         }
         menu={
-          account && (
+          canRename ? (
             <AccountRowMenu
-              account={account}
+              account={target}
               onRename={() => setRenaming(id)}
-              onRemove={() => setRemoving(account)}
+              onRemove={account && (() => setRemoving(account))}
             />
-          )
+          ) : undefined
         }
       />
     );
@@ -170,7 +174,7 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
       {adding && (
         <AddAccountModal
           tool="codex"
-          takenNames={logins.map(nameOf)}
+          takenNames={[MAIN_LOGIN_NAME, ...logins.map(nameOf)]}
           onClose={() => setAdding(false)}
           onAdd={async (label) => {
             try {
@@ -185,25 +189,8 @@ export function CodexAccountsSection({ host, machine }: CodexAccountsSectionProp
       )}
 
       {signingIn && (
-        <AccountLoginModal
-          tool="codex"
-          account={signingIn}
-          startLogin={(id) => startCodexLogin(host, id)}
-          status={codexLoginStatus(signingIn.id, machine)}
-          refresh={() => load(host)}
-          onClose={() => setSigningIn(null)}
-        />
+        <CodexAccountSignIn host={host} machine={machine} account={signingIn} onClose={() => setSigningIn(null)} />
       )}
     </>
   );
-}
-
-function codexLoginStatus(id: string, { accounts, statuses }: MachineCodexAccounts) {
-  const same = sameLoginOf(id, statuses);
-  return {
-    signedIn: statuses[id]?.signedIn ?? false,
-    email: statuses[id]?.email ?? "",
-    planLabel: statuses[id]?.plan ?? "",
-    sameAsName: same && codexAccountLabel(same, accounts),
-  };
 }

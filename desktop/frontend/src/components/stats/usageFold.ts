@@ -84,9 +84,9 @@ export function foldDays(days: DailyUsage[]): DailyUsage {
   return folded;
 }
 
-/** The day as if only `project` had run. */
-export function onlyProject(day: DailyUsage, project: string): DailyUsage {
-  const rows = (day.projects ?? []).filter((row) => row.project === project);
+/** The day as if only the projects `counts` picks had run. */
+export function onlyProjects(day: DailyUsage, counts: (project: string) => boolean): DailyUsage {
+  const rows = (day.projects ?? []).filter((row) => counts(row.project));
   const models = rows.flatMap((row) => row.models);
   const claudeTokens = rows
     .filter((row) => row.provider === "claude")

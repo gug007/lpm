@@ -11,6 +11,9 @@ interface UsageAccount {
 
     /** The earlier account it shares a login with, whose card shows its usage. */
     val sameAs: String?
+
+    /** Its plan, where the readings don't say it: Claude's name only a model. */
+    val planLabel: String? get() = null
 }
 
 /** What a menu row says under the account's name; [label] names another account. */

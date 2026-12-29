@@ -18,9 +18,9 @@ enum class RunMode { Prompt, Cmd, Action }
 enum class DuplicateMode { None, Copy, Worktree }
 
 /**
- * The editor's form (the desktop's JobDraft). The copy options, `sendTo`, memory, the
- * Claude account and an action's prompt have no control here, so they're carried
- * through a save untouched rather than dropped from the job.
+ * The editor's form (the desktop's JobDraft). The copy options, `sendTo`, `onAnswer`,
+ * memory, the Claude account and an action's prompt have no control here, so they're
+ * carried through a save untouched rather than dropped from the job.
  */
 data class JobEditorDraft(
     val label: String = "",
@@ -28,6 +28,11 @@ data class JobEditorDraft(
     val scheduleMode: ScheduleMode = ScheduleMode.Time,
     val time: String = "09:00",
     val days: List<String> = emptyList(),
+    /**
+     * "On certain days" was picked: with no day ticked that is a choice still to make, not
+     * every day.
+     */
+    val weekly: Boolean = false,
     // Randomized timing, each behind its own flag so turning one off and back on
     // keeps what was set: `randomWindow` draws the time from `time`..`untilTime` and
     // spreads `timesPerDay` runs across it, `randomDays` uses only `pickDays` of the
@@ -64,12 +69,14 @@ data class JobEditorDraft(
     val claudeAccount: String? = null,
     /** Where results go (set on the Mac); null is lpm alone. */
     val sendTo: JsonElement? = null,
-    /** "Runs in"; empty is standalone. */
+    /** What an answered question runs (set on the Mac). */
+    val onAnswer: JsonElement? = null,
+    /** "Runs in"; empty is standalone, unless it's [everyProject]. */
     val targets: List<String> = emptyList(),
+    /** Runs in every project, ones added later too. */
+    val everyProject: Boolean = false,
     /** "Runs on": hostIds, best first, "any" last; empty is every Mac that has it. */
     val machines: List<String> = emptyList(),
-    /** The body had a `projects` list, so a global job's scope can be edited. */
-    val hasProjectsKey: Boolean = false,
     /**
      * A schedule set on the Mac that this editor has no controls for (several times a
      * day, dates of the month, a one-off date, an interval held to some hours, cron,
@@ -84,11 +91,11 @@ data class JobEditorDraft(
         get() = when (scheduleMode) {
             ScheduleMode.Manual -> RepeatChoice.Manual
             ScheduleMode.Interval -> RepeatChoice.Interval
-            ScheduleMode.Time -> if (days.isEmpty()) RepeatChoice.Daily else RepeatChoice.Days
+            ScheduleMode.Time -> if (weekly) RepeatChoice.Days else RepeatChoice.Daily
         }
 
     /** The days a random pick draws from: the ones selected, or all seven. */
-    val dayPool: Int get() = if (days.isEmpty()) WEEKDAYS.size else days.size
+    val dayPool: Int get() = if (weekly) days.size else WEEKDAYS.size
 
     /** 0 is every day the job has, which is what no pick at all means. */
     val pickDaysChoice: Int get() = if (randomDays) minOf(pickDays, dayPool) else 0
@@ -98,12 +105,10 @@ data class JobEditorDraft(
 
         RepeatChoice.Interval -> copy(scheduleMode = ScheduleMode.Interval)
 
-        RepeatChoice.Daily -> copy(scheduleMode = ScheduleMode.Time, days = emptyList())
+        RepeatChoice.Daily ->
+            copy(scheduleMode = ScheduleMode.Time, weekly = false, days = emptyList())
 
-        RepeatChoice.Days -> copy(
-            scheduleMode = ScheduleMode.Time,
-            days = days.ifEmpty { listOf("mon") }
-        )
+        RepeatChoice.Days -> copy(scheduleMode = ScheduleMode.Time, weekly = true)
     }
 
     fun withPickDays(n: Int): JobEditorDraft =
@@ -123,6 +128,13 @@ data class JobEditorDraft(
 
     fun toggleTarget(name: String): JobEditorDraft =
         copy(targets = if (name in targets) targets - name else targets + name)
+
+    fun withEveryProject(on: Boolean): JobEditorDraft =
+        copy(everyProject = on, targets = if (on) emptyList() else targets)
+
+    /** Only in the project its action belongs to. */
+    fun withOnlyTarget(name: String): JobEditorDraft =
+        copy(targets = listOf(name), everyProject = false)
 
     /** Only Claude and Codex take a reasoning effort (the default agent is Claude). */
     val effortAvailable: Boolean get() = agent.isEmpty() || agent == "claude" || agent == "codex"
@@ -166,6 +178,7 @@ data class JobEditorDraft(
     fun validationError(facts: JobRunFacts = JobRunFacts()): String? {
         if (label.trimmingWhitespace().isEmpty()) return "Give this automation a name."
         if (facts.needsProject) return "Choose the project the action belongs to."
+        if (missesDays) return PICK_A_DAY
         if (keptSchedule == null) scheduleError()?.let { return it }
         return runProblem(facts)
     }
@@ -182,7 +195,7 @@ data class JobEditorDraft(
                         return "That's more runs than the window has room for."
                     }
                 }
-                if (randomDays && pickDays < 1) return "Pick at least one day."
+                if (randomDays && pickDays < 1) return PICK_A_DAY
             }
 
             ScheduleMode.Interval -> {

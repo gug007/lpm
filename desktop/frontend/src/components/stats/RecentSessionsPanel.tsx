@@ -59,9 +59,11 @@ export function RecentSessionsPanel({
           <div className={`flex items-center gap-2.5 border-b border-[var(--border)] px-4 pb-1.5 pt-1 ${CAPS_LABEL}`}>
             <span className="min-w-0 flex-1">Session</span>
             <span className="w-[88px] shrink-0">Model</span>
-            <span className="w-11 shrink-0 text-right">Length</span>
             <span className="w-10 shrink-0 text-right">Ago</span>
             <span className="w-14 shrink-0 text-right">Tokens</span>
+            <span className="w-[52px] shrink-0 text-right" title="Estimated at API list prices">
+              Cost
+            </span>
             <span className="w-[13px] shrink-0" />
           </div>
           <div

@@ -96,7 +96,8 @@ fun UsageRowsSection(
                     now = state.now,
                     macNow = state.macNow,
                     onToggle = { expanded = if (id in expanded) expanded - id else expanded + id },
-                    onSwitch = onSwitch
+                    onSwitch = onSwitch,
+                    claudeOff = state.claudeOff
                 )
             }
         }

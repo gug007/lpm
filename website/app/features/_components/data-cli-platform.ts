@@ -70,7 +70,7 @@ export const CLI_AREA: FeatureArea = {
     },
     {
       title: "lpm automations",
-      body: "List, run, stop, pause, and reply to automations from a terminal or a script.",
+      body: "List, run, stop, pause (one or all), and reply to automations from a terminal or a script.",
       mono: true,
     },
     {

@@ -11,14 +11,11 @@ const DAY_LABEL: Record<Weekday, string> = {
 };
 
 interface WeekdayPickerProps {
-  // Empty means every day.
   value: Weekday[];
   onChange: (days: Weekday[]) => void;
 }
 
 export function WeekdayPicker({ value, onChange }: WeekdayPickerProps) {
-  const everyDay = value.length === 0;
-
   const toggle = (day: Weekday) => {
     const next = value.includes(day)
       ? value.filter((d) => d !== day)
@@ -29,7 +26,7 @@ export function WeekdayPicker({ value, onChange }: WeekdayPickerProps) {
   return (
     <div className="flex flex-wrap gap-1.5">
       {WEEKDAYS.map((day) => {
-        const on = !everyDay && value.includes(day);
+        const on = value.includes(day);
         return (
           <button
             key={day}

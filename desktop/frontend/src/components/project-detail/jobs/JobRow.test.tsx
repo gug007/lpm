@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { JobListActions } from "./JobListSections";
 import { JobRow } from "./JobRow";
 import type { JobInfo } from "../../../jobsFormat";
 import type { JobAsk } from "../../../jobAsk";
@@ -13,6 +14,18 @@ let root: Root;
 const onRunNow = vi.fn();
 const onToggleEnabled = vi.fn();
 const onEdit = vi.fn();
+const onDuplicate = vi.fn();
+const onMenu = vi.fn();
+const actions: JobListActions = {
+  runNow: onRunNow,
+  stop: () => {},
+  toggleEnabled: onToggleEnabled,
+  open: () => {},
+  edit: onEdit,
+  duplicate: onDuplicate,
+  markSeen: () => {},
+  remove: () => {},
+};
 
 const question = (fields: Partial<JobAsk> = {}): JobAsk => ({
   id: "q1",
@@ -27,12 +40,8 @@ const show = (fields: Partial<JobInfo>) =>
     root.render(
       <JobRow
         job={{ id: "triage", label: "Support triage", valid: true, enabled: true, ...fields }}
-        onRunNow={onRunNow}
-        onStop={() => {}}
-        onToggleEnabled={onToggleEnabled}
-        onOpen={() => {}}
-        onEdit={onEdit}
-        onRemove={() => {}}
+        actions={actions}
+        onMenu={onMenu}
       />,
     );
   });
@@ -55,6 +64,48 @@ afterEach(() => {
 });
 
 describe("JobRow", () => {
+  it("offers a copy of one that can run", async () => {
+    await show({});
+    await act(async () => host.querySelector<HTMLButtonElement>("[aria-label='Duplicate automation']")!.click());
+    expect(onDuplicate).toHaveBeenCalled();
+    await show({ valid: false });
+    expect(host.querySelector("[aria-label='Duplicate automation']")).toBeNull();
+  });
+
+  it("asks for its menu on a right-click, and on Shift+F10", async () => {
+    await show({});
+    const name = host.querySelector("button")!;
+    const click = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 40, clientY: 50 });
+    await act(async () => void name.dispatchEvent(click));
+    expect(onMenu).toHaveBeenLastCalledWith(40, 50);
+    expect(click.defaultPrevented).toBe(true);
+    const key = (init: KeyboardEventInit) =>
+      act(async () => void name.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true, ...init })));
+    await key({ key: "F10" });
+    expect(onMenu).toHaveBeenCalledTimes(1);
+    await key({ key: "F10", shiftKey: true });
+    await key({ key: "ContextMenu" });
+    expect(onMenu).toHaveBeenCalledTimes(3);
+  });
+
+  it("counts down to when a question decides itself", async () => {
+    vi.useFakeTimers({ now: 1_000_000_000 });
+    const questions = [{ id: "a", type: "confirm", text: "Delete 6 unused previews?", yes: "Delete", default: true }];
+    await show({ asks: [question({ questions, expiresAt: 1_000_000 + 40 * 60 })] });
+    expect(host.textContent).toContain("Delete 6 unused previews? · Goes with Delete in 40m");
+    await act(async () => vi.advanceTimersByTime(5 * 60_000));
+    expect(host.textContent).toContain("Goes with Delete in 35m");
+    vi.useRealTimers();
+  });
+
+  it("says when a quiet automation last looked", async () => {
+    const now = Math.floor(Date.now() / 1000);
+    await show({ lastRunAt: now - 3 * 86400, quietAt: now - 1200, lastResult: "completed", lastMessage: "Errors doubled" });
+    expect(host.textContent).toContain("checked 20m ago, nothing new");
+    expect(host.textContent).toContain("3d ago · Errors doubled");
+    expect(host.textContent).not.toContain("ran 3d ago");
+  });
+
   it("doesn't offer Run now while a question holds the automation", async () => {
     await show({ asks: [question()] });
     expect(runNow()?.disabled).toBe(true);
@@ -67,7 +118,7 @@ describe("JobRow", () => {
     await show({ asks: [question({ key: "chat-482" })] });
     expect(runNow()?.disabled).toBe(false);
     act(() => runNow()!.click());
-    expect(onRunNow).toHaveBeenCalledWith("triage");
+    expect(onRunNow).toHaveBeenCalledWith(expect.objectContaining({ id: "triage" }));
   });
 
   it("says it's on hold instead of when it runs next, until the question is answered", async () => {
@@ -91,7 +142,7 @@ describe("JobRow", () => {
     await show({ lastResult: "completed", lastVerified: false, lastVerifyCommand: "pnpm test" });
     expect(host.textContent).toContain("Checks failed");
     act(() => button("Retry")!.click());
-    expect(onRunNow).toHaveBeenCalledWith("triage");
+    expect(onRunNow).toHaveBeenCalledWith(expect.objectContaining({ id: "triage" }));
   });
 
   it("holds Run now and Retry back while the last run's copy is there", async () => {
@@ -117,7 +168,7 @@ describe("JobRow", () => {
   it("keeps the switch on a Manual automation that is off, to turn it back on", async () => {
     await show({ schedule: { mode: "manual" }, enabled: false });
     act(() => onOff()!.click());
-    expect(onToggleEnabled).toHaveBeenCalledWith("triage", true);
+    expect(onToggleEnabled).toHaveBeenCalledWith(expect.objectContaining({ id: "triage" }), true);
   });
 
   it("keeps the switch on a scheduled automation", async () => {

@@ -8,6 +8,8 @@ import cx.lpm.mobile.core.data.client.continueWithModel
 import cx.lpm.mobile.core.data.client.dismissLimitStop
 import cx.lpm.mobile.core.data.client.queuedRemove
 import cx.lpm.mobile.core.data.client.switchTerminalAccount
+import cx.lpm.mobile.core.data.mac.KeepAwakeStore
+import cx.lpm.mobile.core.data.mac.release
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.LimitStop
@@ -86,13 +88,21 @@ fun TerminalsStore.continueWithModel(term: TerminalInfo) {
     client?.continueWithModel(term.project, term.id)
 }
 
-/** Have the Mac tell Claude to continue once its limit resets. */
-fun TerminalsStore.continueAtReset(term: TerminalInfo) {
-    client?.continueAtReset(term.project, term.id)
+/**
+ * Have the Mac tell Claude to continue once its limit resets, here or in [all] the tabs
+ * that limit stopped.
+ */
+fun TerminalsStore.continueAtReset(term: TerminalInfo, all: Boolean = false) {
+    client?.continueAtReset(term.project, term.id, all)
 }
 
 fun TerminalsStore.cancelContinue(continues: LimitStop.Continues) {
     client?.queuedRemove(continues.id)
+    val others = state.value.terminals.values.flatten()
+        .mapNotNull { it.limitStop?.continues }
+        .filter { it.id != continues.id }
+    session.store<KeepAwakeStore>()
+        .release(continues.id, others.map { it.at }, session.env.clock.instant())
 }
 
 /** Put the bar away here at once; the Mac drops the stop and lists the tab again. */

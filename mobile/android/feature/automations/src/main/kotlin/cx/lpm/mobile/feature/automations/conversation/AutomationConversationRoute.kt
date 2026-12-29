@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.automations.conversation
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -21,6 +22,7 @@ import cx.lpm.mobile.feature.automations.ReadAloudRequest
 import cx.lpm.mobile.feature.automations.format.automationOtherRunHint
 import cx.lpm.mobile.feature.automations.ui.AutomationAskCard
 import cx.lpm.mobile.feature.automations.ui.LiveOutputPolling
+import cx.lpm.mobile.feature.automations.ui.UpdateFailedAlert
 
 /** A run's conversation wired to its ViewModel, the composer and the reader. */
 @Composable
@@ -38,6 +40,12 @@ fun AutomationConversationRoute(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     LaunchedEffect(key) { viewModel.load() }
     LiveOutputPolling(running = state.running, poll = viewModel::loadLiveOutput)
+    val navigate by rememberUpdatedState(onNavigate)
+    LaunchedEffect(state.startedAgain) {
+        if (!state.startedAgain) return@LaunchedEffect
+        viewModel.openedStarted()
+        navigate(AutomationRunKey(key.project, key.jobId, AUTOMATION_LIVE_RUN, key.session))
+    }
     val title = state.job?.displayName ?: stringResource(R.string.detail_title)
     val placeholder = state.otherRun?.let(::automationOtherRunHint) ?: stringResource(
         when {
@@ -59,6 +67,14 @@ fun AutomationConversationRoute(
             viewModel.stop()
         },
         onWatch = { onNavigate(AutomationRunKey(key.project, key.jobId, it, key.session)) },
+        onRunAgain = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            viewModel.runAgain()
+        },
+        onContinue = {
+            haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+            viewModel.continueInTerminal()
+        },
         speechBar = slots.speechBar,
         askCard = { ask ->
             AutomationAskCard(
@@ -107,4 +123,5 @@ fun AutomationConversationRoute(
             onDismissRequest = viewModel::dismissFollowupError
         )
     }
+    state.error?.let { UpdateFailedAlert(it, viewModel::dismissError) }
 }

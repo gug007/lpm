@@ -1,9 +1,15 @@
-import { useCallback, useMemo, useState } from "react";
+import { Fragment, useCallback, useMemo, useState } from "react";
 import type { DailyUsage, PreviousUsage, UsageBreakdown } from "../../types";
 import { useAppStore } from "../../store/app";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { bucketDays, defaultGrain } from "./chartBuckets";
-import { type ProjectSortKey, projectPanelRows, sortProjectRows } from "./projectsPanelRows";
+import {
+  type ProjectPanelRow,
+  type ProjectSortKey,
+  projectPanelRows,
+  sortProjectRows,
+} from "./projectsPanelRows";
+import { type Copies, REMOVED_PROJECTS } from "./statsGroups";
 import { ProjectRow } from "./ProjectRow";
 import { ProjectsColumns } from "./ProjectsColumns";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
@@ -18,6 +24,7 @@ interface ProjectsPanelProps {
   /** The period's project rows, for an older computer that sends no per-day ones. */
   fallback: UsageBreakdown[];
   previous?: PreviousUsage;
+  copies?: Copies;
   /** "vs Aug 26 – Sep 24", when there's a period before to compare with. */
   changeLabel?: string;
   emptyLabel: string;
@@ -32,6 +39,7 @@ export function ProjectsPanel({
   periodDays,
   fallback,
   previous,
+  copies,
   changeLabel,
   emptyLabel,
   focused,
@@ -44,10 +52,10 @@ export function ProjectsPanel({
   const [sortKey, setSortKey] = useState<ProjectSortKey>("tokens");
   const [descending, setDescending] = useState(true);
   const [expanded, setExpanded] = useState(false);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
 
   // The stats key is the project's config name (see agent_usage.rs); resolve it
-  // to the label-aware display name, falling back to the raw key when no project
-  // matches (a history folder whose project was since removed).
+  // to the label-aware display name.
   const nameOf = useCallback(
     (key: string) => (localNames ? displayNameForProjectName(key, allProjects) : key),
     [allProjects, localNames],
@@ -58,14 +66,16 @@ export function ProjectsPanel({
     [periodDays],
   );
   const rows = useMemo(
-    () => projectPanelRows(days, fallback, buckets, previous),
-    [days, fallback, buckets, previous],
+    () => projectPanelRows(days, fallback, buckets, previous, copies),
+    [days, fallback, buckets, previous, copies],
   );
   const showCost = rows.some((row) => row.cost !== null);
   const showChange = previous !== undefined;
   const activeSort =
     (sortKey === "cost" && !showCost) || (sortKey === "change" && !showChange) ? "tokens" : sortKey;
-  const sorted = sortProjectRows(rows, activeSort, descending, nameOf);
+  const removed = rows.find((row) => row.key === REMOVED_PROJECTS);
+  const sort = (list: ProjectPanelRow[]) => sortProjectRows(list, activeSort, descending, nameOf);
+  const sorted = sort(rows.filter((row) => row !== removed));
   const shown = expanded ? sorted : sorted.slice(0, COLLAPSED_COUNT);
 
   const onSort = (key: ProjectSortKey) => {
@@ -76,6 +86,26 @@ export function ProjectsPanel({
       setDescending(key !== "name");
     }
   };
+
+  const toggleCopies = (key: string) =>
+    setUnfolded((current) => {
+      const next = new Set(current);
+      if (!next.delete(key)) next.add(key);
+      return next;
+    });
+
+  const rowProps = (row: ProjectPanelRow) => ({
+    row,
+    name: nameOf(row.key),
+    focused: row.key === focused,
+    canOpen: allProjects.some((project) => project.name === row.key),
+    showSpark: buckets.length > 1,
+    showCost,
+    showChange,
+    reducedMotion,
+    onFocus: () => onFocus(row.key === focused ? null : row.key),
+    onOpen: () => selectProject(row.key),
+  });
 
   return (
     <div className="overflow-hidden rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]">
@@ -101,28 +131,30 @@ export function ProjectsPanel({
           />
           <div className="divide-y divide-[var(--border)]">
             {shown.map((row) => (
-              <ProjectRow
-                key={row.key}
-                row={row}
-                name={nameOf(row.key)}
-                focused={row.key === focused}
-                canOpen={allProjects.some((project) => project.name === row.key)}
-                showSpark={buckets.length > 1}
-                showCost={showCost}
-                showChange={showChange}
-                reducedMotion={reducedMotion}
-                onFocus={() => onFocus(row.key === focused ? null : row.key)}
-                onOpen={() => selectProject(row.key)}
-              />
+              <Fragment key={row.key}>
+                <ProjectRow
+                  {...rowProps(row)}
+                  kind="project"
+                  unfolded={unfolded.has(row.key)}
+                  onUnfold={() => toggleCopies(row.key)}
+                />
+                {unfolded.has(row.key) &&
+                  sort(row.copies).map((copy) => (
+                    <ProjectRow key={copy.key} {...rowProps(copy)} kind="copy" />
+                  ))}
+              </Fragment>
             ))}
+            {removed && (
+              <ProjectRow {...rowProps(removed)} kind="removed" />
+            )}
           </div>
-          {rows.length > COLLAPSED_COUNT && (
+          {sorted.length > COLLAPSED_COUNT && (
             <button
               type="button"
               onClick={() => setExpanded((value) => !value)}
               className="w-full border-t border-[var(--border)] px-4 py-2 text-[12px] font-medium text-[var(--text-secondary)] transition-colors duration-[120ms] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-inset focus-visible:ring-[var(--accent-blue)]"
             >
-              {expanded ? "Show less" : `Show all (${rows.length})`}
+              {expanded ? "Show less" : `Show all (${sorted.length})`}
             </button>
           )}
         </>

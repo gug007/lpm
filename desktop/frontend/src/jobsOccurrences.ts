@@ -15,7 +15,9 @@ export type OccurrenceState =
   | "running"
   | "due"
   | "past"
-  | "paused";
+  | "paused"
+  // Its switch is off.
+  | "off";
 
 export interface JobOccurrence {
   job: JobInfo & { project?: string };
@@ -238,7 +240,9 @@ function slotState(
   job: JobInfo,
   now: number,
 ): OccurrenceState {
-  if (!job.enabled) return "paused";
+  if (!job.enabled) return "off";
+  const { paused } = job;
+  if (paused && slot.at >= now && slot.at < (paused.until ?? Infinity)) return "paused";
   // An open window whose run comes later than it closes has nothing more to run.
   if (slot.untilAt !== undefined && slot.at <= now && job.nextFireAt != null) {
     return job.nextFireAt <= slot.untilAt ? "due" : "past";

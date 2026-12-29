@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.automations.detail
 
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -56,6 +57,7 @@ class AutomationDetailScreenTest {
                 onRefresh = {},
                 actions = AutomationDetailActions(
                     edit = { events += "edit" },
+                    pickProject = { events += "project $it" },
                     setEnabled = { events += "enabled $it" },
                     toggleSchedule = { events += "schedule" },
                     toggleSetup = { events += "setup" },
@@ -81,6 +83,28 @@ class AutomationDetailScreenTest {
         compose.onNodeWithContentDescription("Edit automation").performClick()
         compose.onNodeWithText("Run now").performClick()
         assertEquals(listOf("schedule", "setup", "edit", "run bar"), events)
+    }
+
+    @Test
+    fun aSharedAutomationSwitchesProjectsAndSaysWhichHoldSomethingNew() {
+        val projects = listOf(
+            ProjectChoiceUi("storefront", "storefront", unread = 0),
+            ProjectChoiceUi("blog", "Blog", unread = 2)
+        )
+        show(state.copy(project = "storefront", projects = projects))
+        compose.onNodeWithContentDescription("storefront").assertIsSelected().performClick()
+        compose.onNodeWithContentDescription("Blog, 2 new").performClick()
+        assertEquals(listOf("project blog"), events)
+    }
+
+    @Test
+    fun aCheckThatFoundNothingSinceShowsOverTheLastRun() {
+        val check =
+            TimeRowUi("Today at 9:00 AM", "Nothing new · 3 hours ago", AutomationTone.Secondary)
+        show(state.copy(scheduleOpen = true, lastCheck = check))
+        compose.onNodeWithText("Last check").assertExists()
+        compose.onNodeWithText("Nothing new · 3 hours ago").assertExists()
+        compose.onNodeWithText("Last run").assertExists()
     }
 
     @Test

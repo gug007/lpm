@@ -88,37 +88,3 @@ private const val COMMAND_MAX = 48
 private const val HEAD_SHARE = 0.45
 private const val SECONDS_IN_MINUTE = 60
 private const val MINUTES_IN_HOUR = 60
-
-const val AUTOMATION_CHECKS_FAILED_LABEL = "Checks failed"
-
-/**
- * What a list row needs from you, as the desktop list marks it: a question waiting
- * ("Needs you"), a failed last run, or a job that can't run. A tinted word goes ahead
- * of the line, which stays in the body color; an automation that's off has none.
- */
-data class AutomationRowChip(val label: String, val tone: AutomationTone, val text: String)
-
-fun automationRowChip(job: AutomationJob): AutomationRowChip? {
-    if (job.valid && !job.enabled) return null
-    return when (automationStanding(job)) {
-        AutomationStanding.CantRun ->
-            AutomationRowChip("Can't run", AutomationTone.Red, automationInvalidText(job))
-
-        AutomationStanding.NeedsYou -> AutomationRowChip(
-            label = if (job.asks.size > 1) "${job.asks.size} questions" else "Needs you",
-            tone = AutomationTone.Orange,
-            text = job.asks.first().summary
-        )
-
-        AutomationStanding.ChecksFailed -> AutomationRowChip(
-            AUTOMATION_CHECKS_FAILED_LABEL,
-            AutomationTone.Red,
-            automationChecksFailedText(job)
-        )
-
-        AutomationStanding.Failed ->
-            AutomationRowChip("Failed", AutomationTone.Red, automationFailureText(job))
-
-        null -> null
-    }
-}

@@ -26,6 +26,21 @@ sealed interface WireAutomations {
         putJob(project, jobId)
     }
 
+    fun continueJobRun(project: String, jobId: String, at: Long): String = frame("continueJobRun") {
+        putJob(project, jobId)
+        put("at", at)
+    }
+
+    /**
+     * Only for a Mac whose `features` has "pauseJobs"; without [until] the pause lasts
+     * until `resumeJobs`.
+     */
+    fun pauseJobs(until: Long?): String = frame("pauseJobs") {
+        if (until != null) put("until", until)
+    }
+
+    fun resumeJobs(): String = frame("resumeJobs")
+
     fun setJobEnabled(project: String, jobId: String, enabled: Boolean): String =
         frame("setJobEnabled") {
             putJob(project, jobId)

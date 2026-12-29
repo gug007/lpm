@@ -69,7 +69,7 @@ async function render() {
 }
 
 function weeklyPercent(): string | null {
-  const match = container.textContent?.match(/Weekly\s*(\d+)\s*%/i);
+  const match = container.textContent?.match(/Weekly\s*(?:Even pace: \d+%)?\s*(\d+)\s*%/i);
   return match ? match[1] : null;
 }
 

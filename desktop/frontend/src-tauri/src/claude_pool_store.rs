@@ -89,6 +89,9 @@ pub struct PoolFile {
     /// the user turns it back on.
     #[serde(default)]
     pub held: Option<String>,
+    /// What the user calls the main login; empty until they name it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub main_label: String,
 }
 
 impl PoolFile {

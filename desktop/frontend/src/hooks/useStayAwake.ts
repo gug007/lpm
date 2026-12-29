@@ -1,9 +1,8 @@
-import { useEffect, useState } from "react";
-import { KeepAwakeLid } from "../../bridge/commands";
+import { useState } from "react";
 import { keepAwakePowerNote } from "../keepAwake";
-import { readLid, type Lid } from "../keepAwakeLid";
 import { MACHINE } from "../machineWords";
 import { awakeNeed, heldWords, needWords, stayAwakeUntil, type AwakeNeed } from "../sendLater/stayAwake";
+import { useKeepAwakeLid } from "./useKeepAwakeLid";
 import { useKeepAwakeSession } from "./useKeepAwakeSession";
 
 interface Options {
@@ -29,21 +28,9 @@ export interface StayAwake {
 export function useStayAwake({ at, repeats, peer, now }: Options): StayAwake {
   const { state, endsAt } = useKeepAwakeSession(null);
   const [keep, setKeep] = useState(false);
-  const [lid, setLid] = useState<{ lid: Lid; onPower: boolean } | null>(null);
+  const lid = useKeepAwakeLid(keep);
   const awake = state && { state, endsAt };
   const need = awakeNeed(awake, at, repeats, now);
-
-  useEffect(() => {
-    if (!keep) return;
-    let live = true;
-    KeepAwakeLid().then(
-      (raw: { onPower?: boolean } | null) => live && setLid({ lid: readLid(raw), onPower: raw?.onPower !== false }),
-      () => live && setLid({ lid: "unknown", onPower: true }),
-    );
-    return () => {
-      live = false;
-    };
-  }, [keep]);
 
   const words = () => {
     if (state && need === "stopped") return keepAwakePowerNote(state, MACHINE.thisMachine) ?? "";

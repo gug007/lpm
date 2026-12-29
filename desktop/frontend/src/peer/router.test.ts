@@ -403,9 +403,12 @@ describe("a host's automations", () => {
 
   it("marks the copy a run worked in, so it opens here", () => {
     expect(
-      translateResult("job_history", SLUG, [{ at: 1, result: "completed", copy: "web-2" }, { at: 2, result: "quiet" }]),
+      translateResult("job_history", SLUG, [
+        { at: 1, result: "completed", copy: "web-2", terminalIn: "web-2" },
+        { at: 2, result: "quiet" },
+      ]),
     ).toEqual([
-      { at: 1, result: "completed", copy: prefixName(SLUG, "web-2") },
+      { at: 1, result: "completed", copy: prefixName(SLUG, "web-2"), terminalIn: prefixName(SLUG, "web-2") },
       { at: 2, result: "quiet" },
     ]);
   });
@@ -423,21 +426,25 @@ describe("a host's automations", () => {
         id: "lint",
         liveRuns: [{ project: "web", since: 5, runningIn: "web-2", takeOverIn: "web" }],
         holds: [{ project: "api", copy: "api-2", copyName: "UAI-2" }],
+        unreadIn: [{ project: "api", count: 2 }],
       },
     ]) as Record<string, unknown>[];
     expect(shared.liveRuns).toEqual([
       { project: prefixName(SLUG, "web"), since: 5, runningIn: prefixName(SLUG, "web-2"), takeOverIn: prefixName(SLUG, "web") },
     ]);
+    expect(shared.unreadIn).toEqual([{ project: prefixName(SLUG, "api"), count: 2 }]);
     expect(shared.holds).toEqual([
       { project: prefixName(SLUG, "api"), copy: prefixName(SLUG, "api-2"), copyName: "UAI-2" },
     ]);
 
     const session = { sourceProject: "web-2", sessionId: "a" };
     const task = { kind: "fork", command: "claude --resume a", label: "Lint", claudeSession: session };
-    expect(translateResult("take_over_job_run", SLUG, { project: "web-2", task })).toEqual({
-      project: prefixName(SLUG, "web-2"),
-      task: { ...task, claudeSession: { ...session, sourceProject: prefixName(SLUG, "web-2") } },
-    });
+    for (const cmd of ["take_over_job_run", "continue_job_run"]) {
+      expect(translateResult(cmd, SLUG, { project: "web-2", task })).toEqual({
+        project: prefixName(SLUG, "web-2"),
+        task: { ...task, claudeSession: { ...session, sourceProject: prefixName(SLUG, "web-2") } },
+      });
+    }
   });
 
   it("forwards and marks a host's automation events", () => {

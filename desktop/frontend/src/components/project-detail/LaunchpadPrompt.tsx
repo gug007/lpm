@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import type { Launchpad, LaunchpadProject } from "../../hooks/useLaunchpad";
 import { InputComposer } from "../InputComposer";
+import { LaunchpadClaudeAccount } from "./LaunchpadClaudeAccount";
+import { LaunchpadCodexAccount } from "./LaunchpadCodexAccount";
 import { LaunchpadComposer } from "./LaunchpadComposer";
 import { LaunchpadDestinationTabs } from "./LaunchpadDestinationTabs";
 import { LaunchpadModelMenu } from "./LaunchpadModelMenu";
@@ -52,6 +54,12 @@ export function LaunchpadPrompt({
   const header = <LaunchpadDestinationTabs tabs={tabs} value={option?.id ?? "terminal"} onChange={select} />;
   const controls = option && (
     <>
+      {option.agent === "claude" && (
+        <LaunchpadClaudeAccount projectName={project.name} picked={launchpad.account} onPick={launchpad.pickAccount} />
+      )}
+      {option.agent === "codex" && (
+        <LaunchpadCodexAccount projectName={project.name} picked={launchpad.account} onPick={launchpad.pickAccount} />
+      )}
       {takesFolders(option.agent) && <LaunchpadFoldersMenu projectName={project.name} />}
       {pick && <LaunchpadModelMenu pick={pick} onChange={launchpad.changePick} projectName={project.name} />}
     </>

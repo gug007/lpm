@@ -56,9 +56,11 @@ extension DemoServer {
     func demoAgentTerminal(_ o: [String: Any], id: String, project: String) -> DemoWorld.Terminal? {
         guard let agent = (o["agent"] as? String).flatMap({ $0.isEmpty ? nil : $0 }),
               let option = Self.demoAgentOptions.first(where: { $0["id"] as? String == agent }) else { return nil }
-        return demoAgentTab(agent, label: option["label"] as? String ?? agent, id: id, project: project,
-                            model: o["model"] as? String ?? "", effort: o["effort"] as? String ?? "",
-                            mode: o["mode"] as? String ?? "", prompt: o["prompt"] as? String ?? "")
+        var term = demoAgentTab(agent, label: option["label"] as? String ?? agent, id: id, project: project,
+                                model: o["model"] as? String ?? "", effort: o["effort"] as? String ?? "",
+                                mode: o["mode"] as? String ?? "", prompt: o["prompt"] as? String ?? "")
+        if agent == "claude", let account = o["account"] as? String { term.claudeAccount = account }
+        return term
     }
 
     /// The tab a `runAction` with a `prompt` opens for an action that starts an

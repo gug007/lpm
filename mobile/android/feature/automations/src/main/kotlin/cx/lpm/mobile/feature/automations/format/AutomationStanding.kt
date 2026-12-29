@@ -12,11 +12,16 @@ enum class AutomationStanding { CantRun, NeedsYou, ChecksFailed, Failed }
 /** The results a run ends in when it failed; their dot is red. */
 val automationFailedResults: Set<String> = setOf("error", "timed-out", "context-full")
 
+/** Whether it has looked, and found nothing, since the last run it recorded. */
+fun automationQuietSinceLastRun(job: AutomationJob): Boolean =
+    job.quietAt?.let { it > (job.lastRunAt ?: 0) } == true
+
 /**
- * How the last run went wrong. An older Mac doesn't say how the checks went, so there a
+ * How the last run went wrong; one that has since found nothing to do works again. An older Mac doesn't say how the checks went, so there a
  * finished run counts as a good one.
  */
 fun automationLastRunTrouble(job: AutomationJob): AutomationStanding? = when {
+    automationQuietSinceLastRun(job) -> null
     job.lastResult == "completed" && job.lastVerified == false -> AutomationStanding.ChecksFailed
     job.lastResult in automationFailedResults -> AutomationStanding.Failed
     else -> null

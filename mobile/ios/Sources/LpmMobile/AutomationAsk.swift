@@ -180,22 +180,37 @@ func automationAskDisplay(_ q: AutomationAskQuestion, _ answer: Any?) -> String 
     }
 }
 
+private let questionCloses = "closes"
+
+/// What becomes of a question nobody answers.
+private func automationAskEnding(_ ask: AutomationAsk) -> String {
+    if ask.questions.count == 1, let only = ask.questions.first, let d = only.defaultAnswer {
+        return "goes with \(automationAskDisplay(only, d))"
+    }
+    guard ask.questions.allSatisfy({ $0.defaultAnswer != nil || $0.optional }) else { return questionCloses }
+    return ask.questions.contains { $0.defaultAnswer != nil }
+        ? "goes on with the defaults" : "goes on without an answer"
+}
+
+private func automationTimeLeft(_ expiresAt: Int, now: Date) -> String {
+    let left = max(0, expiresAt - Int(now.timeIntervalSince1970))
+    let mins = max(1, Int((Double(left) / 60).rounded(.up)))
+    return mins < 60 ? "\(mins)m"
+        : mins < 1440 ? "\(Int((Double(mins) / 60).rounded()))h"
+        : "\(Int((Double(mins) / 1440).rounded()))d"
+}
+
 /// "If nobody answers in 3h, it goes with No" for a question with a deadline.
 func automationAskDeadlineNote(_ ask: AutomationAsk, now: Date = Date()) -> String {
     guard let expiresAt = ask.expiresAt else { return "" }
-    let left = max(0, expiresAt - Int(now.timeIntervalSince1970))
-    let mins = max(1, Int((Double(left) / 60).rounded(.up)))
-    let span = mins < 60 ? "\(mins)m"
-        : mins < 1440 ? "\(Int((Double(mins) / 60).rounded()))h"
-        : "\(Int((Double(mins) / 1440).rounded()))d"
-    let lead = "If nobody answers in \(span)"
-    if ask.questions.count == 1, let only = ask.questions.first, let d = only.defaultAnswer {
-        return "\(lead), it goes with \(automationAskDisplay(only, d))"
-    }
-    guard ask.questions.allSatisfy({ $0.defaultAnswer != nil || $0.optional }) else {
-        return "\(lead), the question closes"
-    }
-    return ask.questions.contains { $0.defaultAnswer != nil }
-        ? "\(lead), it goes on with the defaults"
-        : "\(lead), it goes on without an answer"
+    let ending = automationAskEnding(ask)
+    let what = ending == questionCloses ? "the question" : "it"
+    return "If nobody answers in \(automationTimeLeft(expiresAt, now: now)), \(what) \(ending)"
+}
+
+/// The same in a row's few words: "Goes with No in 3h", "Closes in 3h".
+func automationAskDeadlineShort(_ ask: AutomationAsk, now: Date = Date()) -> String {
+    guard let expiresAt = ask.expiresAt else { return "" }
+    let ending = automationAskEnding(ask)
+    return "\(ending.prefix(1).uppercased())\(ending.dropFirst()) in \(automationTimeLeft(expiresAt, now: now))"
 }

@@ -5,7 +5,9 @@ import { isPeerName } from "./peer/markers";
 import type { ChecksSummary } from "./prChecks";
 import { nestPulls, type NestedPull, type PullStack } from "./pullStacks";
 
-export type PullsProblem = "notOnGitHub" | "gitLab" | "noCli" | "signedOut";
+// What keeps a site's CLI from asking it anything on a computer.
+export type CliProblem = "noCli" | "signedOut";
+export type PullsProblem = "notOnGitHub" | "gitLab" | CliProblem;
 
 export interface ProjectPull {
   number: number;

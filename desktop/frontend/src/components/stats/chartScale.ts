@@ -1,7 +1,10 @@
 import type { DailyUsage } from "../../types";
 import { formatTokenCount } from "../../agentUsageFormat";
+import { estimateDailyCost, formatUsd } from "./statsCost";
 
-export type ChartMode = "volume" | "share";
+export const CHART_MODES = ["volume", "cost", "share"] as const;
+
+export type ChartMode = (typeof CHART_MODES)[number];
 
 export interface ProviderFilter {
   claude: boolean;
@@ -27,28 +30,46 @@ export function niceTicks(niceMaxValue: number, mode: ChartMode): ChartTick[] {
   return fracs.map((frac) => {
     const value = niceMaxValue * frac;
     const label =
-      mode === "share" ? `${Math.round(frac * 100)}%` : frac === 0 ? "0" : formatTokenCount(value);
+      mode === "share"
+        ? `${Math.round(frac * 100)}%`
+        : frac === 0
+          ? "0"
+          : formatAmount(value, mode);
     return { value, label, frac };
   });
 }
 
-export interface StackFractions {
+/** One bar's height by agent: dollars when the chart shows cost, else tokens. */
+export interface BarAmounts {
   claude: number;
   codex: number;
 }
 
+export function barAmounts(day: DailyUsage, mode: ChartMode): BarAmounts {
+  if (mode !== "cost") return { claude: day.claudeTokens, codex: day.codexTokens };
+  return {
+    claude: estimateDailyCost(day.models, "claude"),
+    codex: estimateDailyCost(day.models, "codex"),
+  };
+}
+
+export function formatAmount(value: number, mode: ChartMode): string {
+  return mode === "cost" ? formatUsd(value) : formatTokenCount(value);
+}
+
+/** The top of the axis for the tallest bar. */
+export function axisMax(tallest: number, mode: ChartMode): number {
+  return mode === "cost" && tallest > 0 ? niceMax(Math.max(0.02, tallest)) : niceMax(tallest);
+}
+
 export function stackSegments(
-  day: DailyUsage,
+  { claude, codex }: BarAmounts,
   mode: ChartMode,
-  niceMaxValue: number,
-): StackFractions {
-  if (mode === "share") {
-    const total = day.claudeTokens + day.codexTokens;
-    if (total <= 0) return { claude: 0, codex: 0 };
-    return { claude: day.claudeTokens / total, codex: day.codexTokens / total };
-  }
-  const denom = Math.max(1, niceMaxValue);
-  return { claude: day.claudeTokens / denom, codex: day.codexTokens / denom };
+  max: number,
+): BarAmounts {
+  const whole = mode === "share" ? claude + codex : max;
+  if (whole <= 0) return { claude: 0, codex: 0 };
+  return { claude: claude / whole, codex: codex / whole };
 }
 
 export function nearestIndex(

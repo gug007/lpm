@@ -1163,6 +1163,7 @@ function PaneViewImpl(props: PaneViewProps) {
           terminalId={composerTab.id}
           onContinue={switchAccount ? (account, label) => switchAccount(composerTab.id, account, label) : undefined}
           inConversation={showsConversation}
+          visible={visible}
           onContinueIn={
             onContinueInAgent && handoffSourceOf(composerTab)
               ? (agent) => onContinueInAgent(composerTab.id, agent)

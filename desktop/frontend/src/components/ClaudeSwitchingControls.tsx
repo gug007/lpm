@@ -16,8 +16,6 @@ const UNAVAILABLE: Record<string, string> = {
     "Your shell profile sets a Claude config folder, which would override the account lpm picks. Remove it from your shell profile and reopen lpm.",
 };
 
-const SWITCHING_OFF = "Turn on Switch accounts automatically to use this";
-
 interface ClaudeSwitchingControlsProps {
   pool: ClaudePool;
   source: ClaudeAccountsSource;
@@ -27,12 +25,13 @@ interface ClaudeSwitchingControlsProps {
 
 function statusLine(pool: ClaudePool): string {
   if (pool.unavailable) return UNAVAILABLE[pool.unavailable];
-  if (!pool.enabled) return "Off. Projects without their own account use your main login.";
+  if (!pool.enabled)
+    return "Off. Projects without their own account use your main login. Turn it on to choose the order.";
   return `New sessions start on the first account in turn order that is under ${pool.switchAt}% of its 5-hour and weekly limits. Sessions already running stay on their account.`;
 }
 
 /** Settings › Accounts & usage › Claude: the switch that lets accounts take
- *  turns, why it's held back, and what happens near a limit. */
+ *  turns, why it's held back, and, once on, what happens near a limit. */
 export function ClaudeSwitchingControls({ pool, source, busy, run }: ClaudeSwitchingControlsProps) {
   const { updatePool, resumePool, askConsent } = source;
   const setReadings = useClaudeReadings();
@@ -108,27 +107,27 @@ export function ClaudeSwitchingControls({ pool, source, busy, run }: ClaudeSwitc
         </div>
       )}
 
-      <SettingsRow label="Before switching" description={pool.enabled ? "Ask me first, or switch on its own" : SWITCHING_OFF}>
-        <SegmentedControl
-          ariaLabel="Before switching"
-          value={pool.mode}
-          options={[
-            {
-              value: "ask",
-              label: "Ask me first",
-              tooltip: "lpm asks in the sidebar before new sessions move to the next account.",
-              disabled: !pool.enabled,
-            },
-            {
-              value: "auto",
-              label: "Switch on its own",
-              tooltip: "New sessions move to the next account and lpm tells you.",
-              disabled: !pool.enabled,
-            },
-          ]}
-          onChange={(mode) => void run(() => updatePool({ mode }))}
-        />
-      </SettingsRow>
+      {pool.enabled && (
+        <SettingsRow label="Before switching" description="Ask me first, or switch on its own">
+          <SegmentedControl
+            ariaLabel="Before switching"
+            value={pool.mode}
+            options={[
+              {
+                value: "ask",
+                label: "Ask me first",
+                tooltip: "lpm asks in the sidebar before new sessions move to the next account.",
+              },
+              {
+                value: "auto",
+                label: "Switch on its own",
+                tooltip: "New sessions move to the next account and lpm tells you.",
+              },
+            ]}
+            onChange={(mode) => void run(() => updatePool({ mode }))}
+          />
+        </SettingsRow>
+      )}
     </>
   );
 }

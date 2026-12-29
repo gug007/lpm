@@ -1,4 +1,5 @@
-import { agentLabel, aiLimitStop, autoRetry, limitAgents, otherClaudeModel, type AIRetry } from "./aiLimit";
+import { agentLabel, aiLimitStop, autoRetry, limitAgents, type AIRetry } from "./aiLimit";
+import { otherClaudeModel } from "./limitModels";
 import { limitStopDetail, limitStopHeadline, type LimitStop } from "./claudeLimitStop";
 import { toast } from "./notifications/toast";
 import type { ToastAction, ToastId } from "./notifications/types";

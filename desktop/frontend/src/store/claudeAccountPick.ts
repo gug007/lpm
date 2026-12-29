@@ -3,7 +3,10 @@ import { TerminalClaudeAccount } from "../../bridge/commands";
 import { MAIN_LOGIN } from "../claudePoolText";
 import { followersOf } from "../claudeProjectPool";
 import type { ClaudeAccountChoice } from "../types";
+import { peerSlugOf } from "../peer/markers";
+import { claudeNeedsSignIn, signInToAccount } from "./accountSignIn";
 import { useAppStore } from "./app";
+import { claudeAccountName, claudeMachine } from "./claudeAccountName";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
 import { okToUseAccount } from "./orgAccountQuestion";
 import { requestClaudeTabMoves } from "./claudeTabMoves";
@@ -27,7 +30,8 @@ export interface TabAccountQuestion {
   // copies that follow them to ask about.
   projectNames: string[];
   asked: ProjectTabsOnAccount[];
-  choice: ClaudeAccountChoice;
+  // Null when lpm moved the new sessions itself: only the tabs are left to move.
+  choice: ClaudeAccountChoice | null;
   account: string;
 }
 
@@ -45,15 +49,23 @@ async function tabsOnAccounts(projectName: string): Promise<ProjectTabsOnAccount
   return { projectName, tabs, selected };
 }
 
+/** Signs the account in when it is signed out; false when that was called off. */
+export async function claudeSignedInFirst(projectName: string, account: string): Promise<boolean> {
+  const host = peerSlugOf(projectName);
+  if (!claudeNeedsSignIn(host, claudeMachine(host), account)) return true;
+  return signInToAccount("claude", host, { id: account, label: claudeAccountName(projectName, account) });
+}
+
 /** Picks the account new Claude sessions use in the projects, all on one
  *  machine, and in the copies that follow them. Picking one account while some
  *  of their Claude tabs run on another first asks which of those move too, and
- *  picking one an organization may pay for asks about that before anything
- *  else. */
+ *  picking one an organization may pay for asks about that before it. One that
+ *  is signed out is signed in before anything changes. */
 export async function pickClaudeAccount(projectNames: string[], choice: ClaudeAccountChoice): Promise<void> {
   if (projectNames.length === 0) return;
   if (choice.kind === "pin") {
     const account = choice.id || MAIN_LOGIN;
+    if (!(await claudeSignedInFirst(projectNames[0], account))) return;
     if (!(await okToUseAccount(projectNames, account, "project"))) return;
     const reached = [...projectNames, ...followersOf(projectNames, useAppStore.getState().projects)];
     const open = await Promise.all(reached.map(tabsOnAccounts));
@@ -66,12 +78,27 @@ export async function pickClaudeAccount(projectNames: string[], choice: ClaudeAc
   await setClaudeAccountChoice(projectNames, choice);
 }
 
+/** The projects' open Claude tabs that run on `account`. */
+export async function tabsLeftOn(projectNames: string[], account: string): Promise<ProjectTabsOnAccount[]> {
+  const open = await Promise.all(projectNames.map(tabsOnAccounts));
+  return open
+    .map((p) => ({ ...p, tabs: p.tabs.filter((t) => t.from === account) }))
+    .filter((p) => p.tabs.length > 0);
+}
+
+/** Asks which open tabs move to the account lpm switched new sessions to. */
+export function askToMoveTabs(asked: ProjectTabsOnAccount[], account: string): void {
+  useTabAccountQuestion.setState({
+    question: { projectNames: asked.map((p) => p.projectName), asked, choice: null, account },
+  });
+}
+
 export async function answerTabAccountQuestion(moveIds: string[]): Promise<void> {
   const { question } = useTabAccountQuestion.getState();
   if (!question) return;
   useTabAccountQuestion.setState({ question: null });
   const { projectNames, asked, choice, account } = question;
-  const set = await setClaudeAccountChoice(projectNames, choice);
+  const set = choice ? await setClaudeAccountChoice(projectNames, choice) : projectNames;
   const changed = [...set, ...followersOf(set, useAppStore.getState().projects)];
   for (const { projectName, tabs } of asked) {
     const ids = tabs.filter((t) => moveIds.includes(t.id)).map((t) => t.id);

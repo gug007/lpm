@@ -1,6 +1,5 @@
 package cx.lpm.mobile.feature.usage.stats
 
-import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.model.UsageDaily
 import cx.lpm.mobile.core.model.UsageTokens
 import java.math.BigDecimal
@@ -8,6 +7,7 @@ import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.DateTimeException
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 // Pure formatting and derivation for the Stats screen, ported from the desktop
@@ -66,6 +66,13 @@ fun shortUsageDate(date: String): String = parseUsageDate(date)?.format(monthDay
 /** A day as the chart's axis labels it ("Oct 2"). */
 internal fun LocalDate.monthDayLabel(): String = format(monthDay)
 
+private val hour12 = DateTimeFormatter.ofPattern("h a")
+private val hour24 = DateTimeFormatter.ofPattern("HH")
+
+/** An hour as the chart's axis labels it ("6 AM", or "06" on a 24-hour clock). */
+internal fun hourLabel(hour: Int, clock24: Boolean): String =
+    LocalTime.of(hour, 0).format(if (clock24) hour24 else hour12)
+
 /** Share of input tokens served from cache (0…1). */
 fun cacheShare(t: UsageTokens): Double =
     t.cacheReadInputTokens.toDouble() / maxOf(1L, t.inputTokens)
@@ -82,9 +89,3 @@ fun mostActiveDay(daily: List<UsageDaily>): UsageDaily? {
     }
     return peak
 }
-
-/** The days the activity chart draws: all of them, or the last four weeks of all time. */
-fun chartDays(stats: AgentStats, days: Int): List<UsageDaily> =
-    if (days == 0) stats.daily.takeLast(ALL_TIME_CHART_DAYS) else stats.daily
-
-private const val ALL_TIME_CHART_DAYS = 28

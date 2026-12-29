@@ -132,10 +132,16 @@ fn problem_before_asking(cwd: &str) -> Option<PullsProblem> {
     (local && !crate::git::check_ghcli()).then_some(PullsProblem::NoCli)
 }
 
-fn signed_out(error: &str) -> bool {
-    ["gh auth login", "Bad credentials", "HTTP 401"]
-        .iter()
-        .any(|sign| error.contains(sign))
+/// Whether gh or glab failed because nobody is signed in to it.
+pub(crate) fn signed_out(error: &str) -> bool {
+    [
+        "auth login",
+        "Bad credentials",
+        "HTTP 401",
+        "401 Unauthorized",
+    ]
+    .iter()
+    .any(|sign| error.contains(sign))
 }
 
 fn read(cwd: &str) -> Result<ProjectPulls, String> {

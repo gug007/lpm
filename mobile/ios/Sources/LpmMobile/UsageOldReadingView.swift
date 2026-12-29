@@ -28,21 +28,8 @@ struct UsageOldReadingView: View {
                     .foregroundStyle(.secondary)
             }
             if let reader {
-                Button(action: reader.read) {
-                    HStack(spacing: 6) {
-                        if reader.busy {
-                            ProgressView().controlSize(.mini)
-                        } else {
-                            Image(systemName: "arrow.clockwise")
-                        }
-                        Text(reader.busy ? "Reading…" : "Read it now")
-                    }
-                }
-                .buttonStyle(.borderedProminent)
-                .buttonBorderShape(.capsule)
-                .controlSize(.small)
-                .disabled(reader.busy)
-                .padding(.top, 4)
+                UsageReadButton(reader: reader, large: true)
+                    .padding(.top, 4)
                 Text("Claude reports usage only when it replies; this asks it for one short reply.")
                     .font(.caption)
                     .foregroundStyle(.secondary)

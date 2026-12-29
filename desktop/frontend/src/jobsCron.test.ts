@@ -63,6 +63,7 @@ describe("form and cron", () => {
     // Either restricted day field is enough, so a full one is every day.
     expect(form(cronFormPatch("0 9 1-31 * 1"))).toBe("Every day at 09:00");
     expect(cronFormPatch("0 18 * * 5")).toMatchObject({ randomWindow: false, randomDays: false });
+    expect(cronFormPatch("@daily")).toMatchObject({ weekly: false, days: [] });
   });
 
   it("leaves the form alone for what it can't say", () => {

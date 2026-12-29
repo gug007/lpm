@@ -38,6 +38,8 @@ interface Run {
   durationSecs: number;
   costUsd?: number;
   unread?: boolean;
+  // What started it, when that wasn't its schedule.
+  startedBy?: string;
   // How the job's own check of the work went.
   check?: { passed: boolean; command: string; exitCode: number; said: string };
   // A question the run left waiting on the user.
@@ -50,7 +52,7 @@ function openAsk(run: Run) {
   return run.ask && { ...run.ask, askedAt: runAt(run), status: "open" };
 }
 
-function entry(run: Run) {
+function entry(run: Run, job: JobSpec, project: string) {
   const ask = openAsk(run);
   return {
     at: runAt(run),
@@ -68,6 +70,8 @@ function entry(run: Run) {
         }
       : {}),
     ...(ask ? { asks: [ask] } : {}),
+    ...(run.startedBy ? { startedBy: run.startedBy } : {}),
+    ...(job.agent === "claude" && run.result === "completed" ? { terminalIn: project } : {}),
   };
 }
 
@@ -81,14 +85,18 @@ interface JobSpec {
   enabled: boolean;
   next: Date | null;
   runs: Run[];
+  // A shared job's runs in its other projects; `runs` are its first one's.
+  elsewhere?: Record<string, Run[]>;
   // A project's own job, or a shared one in ~/.lpm/global.yml.
   scope: { project: string } | { targets: string[] };
 }
 
+const homeOf = (job: JobSpec) => ("project" in job.scope ? job.scope.project : job.scope.targets[0]);
+
 function row(job: JobSpec) {
   const last = job.runs[job.runs.length - 1];
   const waiting = last && openAsk(last);
-  const where = "project" in job.scope ? job.scope.project : job.scope.targets[0];
+  const where = homeOf(job);
   const scope =
     "project" in job.scope
       ? { source: "project", project: job.scope.project, targets: [job.scope.project] }
@@ -97,6 +105,9 @@ function row(job: JobSpec) {
           runningCount: 0,
           targetCount: job.scope.targets.length,
           targets: job.scope.targets,
+          unreadIn: [[where, job.runs] as const, ...Object.entries(job.elsewhere ?? {})]
+            .map(([project, runs]) => ({ project, count: runs.filter((r) => r.unread).length }))
+            .filter((entry) => entry.count > 0),
         };
   return {
     id: job.id,
@@ -124,7 +135,7 @@ function row(job: JobSpec) {
     nextFireAt: job.enabled && job.next ? secs(job.next) : null,
     running: false,
     runningSince: null,
-    unread: job.runs.filter((r) => r.unread).length,
+    unread: [job.runs, ...Object.values(job.elsewhere ?? {})].flat().filter((r) => r.unread).length,
     lastMessage: last?.output ?? null,
     agent: job.agent,
     model: "",
@@ -139,7 +150,7 @@ const [triageLast, triageBefore] = fires(WEEKDAYS, 9 * 60, -1, 2);
 const [bumpLast, bumpBefore] = fires(EVERY_DAY, 2 * 60, -1, 2);
 const [notesLast] = fires(["fri"], 17 * 60, -1, 1);
 const flakyRun = fireOn(-2, 21 * 60 + 12);
-const ciFixRun = new Date(Date.now() - 3 * 3600 * 1000);
+const hoursAgo = (hours: number) => new Date(Date.now() - hours * 3600 * 1000);
 
 const JOBS: JobSpec[] = [
   {
@@ -228,6 +239,37 @@ const JOBS: JobSpec[] = [
         check: { passed: true, command: "pnpm test", exitCode: 0, said: "Tests  87 passed (87)" },
       },
     ],
+    elsewhere: {
+      "docs-site": [
+        {
+          at: bumpBefore,
+          result: "completed",
+          output: "Everything was up to date.",
+          durationSecs: 64,
+          costUsd: 0.09,
+          check: { passed: true, command: "pnpm build", exitCode: 0, said: "Compiled successfully" },
+        },
+        {
+          at: bumpLast,
+          result: "completed",
+          output: "Moved next to 16.1 and two plugins with it. The site builds, and no page changed.",
+          durationSecs: 231,
+          costUsd: 0.31,
+          unread: true,
+          check: { passed: true, command: "pnpm build", exitCode: 0, said: "Compiled successfully" },
+        },
+      ],
+      "mobile-app": [
+        {
+          at: bumpLast,
+          result: "completed",
+          output: "Updated 3 packages. expo stays on 55 until its camera plugin supports 56.",
+          durationSecs: 187,
+          costUsd: 0.27,
+          check: { passed: true, command: "pnpm test", exitCode: 0, said: "Tests  41 passed (41)" },
+        },
+      ],
+    },
   },
   {
     id: "flaky-hunt",
@@ -245,6 +287,7 @@ const JOBS: JobSpec[] = [
         result: "error",
         output: "Run aborted — postgres service was not up when the suite started.",
         durationSecs: 14,
+        startedBy: "Run by hand",
       },
     ],
   },
@@ -260,11 +303,28 @@ const JOBS: JobSpec[] = [
     scope: { project: "saas-app" },
     runs: [
       {
-        at: ciFixRun,
+        at: hoursAgo(43),
+        result: "completed",
+        output: "The runner lost its network. Started the job again; CI passes.",
+        durationSecs: 66,
+        costUsd: 0.05,
+        startedBy: "Run by hand",
+      },
+      {
+        at: hoursAgo(20),
+        result: "completed",
+        output: "A type was missing after the merge. Added it and pushed; CI passes.",
+        durationSecs: 187,
+        costUsd: 0.16,
+        startedBy: "CI failed on fix/login-redirect",
+      },
+      {
+        at: hoursAgo(3),
         result: "completed",
         output: "The billing test still expected the old plan names. Updated it and pushed; CI passes again.",
         durationSecs: 214,
         costUsd: 0.18,
+        startedBy: "CI failed on feat/billing-flow",
       },
     ],
   },
@@ -292,7 +352,14 @@ const JOBS: JobSpec[] = [
 
 export const SAMPLE_JOBS = JOBS.map(row);
 
-/** Each job's runs, oldest first, by job id. */
+/** Each job's runs, oldest first, by job id, and a shared one's in its other
+ *  projects by `id/project`. */
 export const SAMPLE_JOB_HISTORY: Record<string, unknown[]> = Object.fromEntries(
-  JOBS.map((job) => [job.id, job.runs.map(entry)]),
+  JOBS.flatMap((job) => [
+    [job.id, job.runs.map((run) => entry(run, job, homeOf(job)))],
+    ...Object.entries(job.elsewhere ?? {}).map(([project, runs]) => [
+      `${job.id}/${project}`,
+      runs.map((run) => entry(run, job, project)),
+    ]),
+  ]),
 );

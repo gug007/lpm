@@ -77,6 +77,12 @@ export function noLabel(q: JobAskQuestion): string {
   return q.no || "No";
 }
 
+/** The question, when it's the only one and takes a yes or a no. */
+export function yesNoQuestion(ask: JobAsk): JobAskQuestion | undefined {
+  const [question, ...more] = ask.questions;
+  return more.length === 0 && question?.type === "confirm" ? question : undefined;
+}
+
 // One question settled by a single click: its yes or no, or the one option it
 // takes.
 export function answersOnClick(ask: JobAsk): boolean {
@@ -151,22 +157,35 @@ export function askSummary(ask: JobAsk): string {
   return ask.questions.length > 1 ? `${first} (+${ask.questions.length - 1} more)` : first;
 }
 
+const CLOSES = "closes";
+
+// What a question does when its time is up: "goes with No".
+function outOfTime(ask: JobAsk): string {
+  const [only] = ask.questions;
+  if (ask.questions.length === 1 && only.default !== undefined) {
+    return `goes with ${displayAnswer(only, only.default)}`;
+  }
+  if (!ask.questions.every((q) => q.default !== undefined || q.optional)) return CLOSES;
+  return ask.questions.some((q) => q.default !== undefined) ? "goes on with the defaults" : "goes on without an answer";
+}
+
+function timeLeft(expiresAt: number, nowMs: number): string {
+  const left = Math.max(0, expiresAt - Math.floor(nowMs / 1000));
+  const mins = Math.max(1, Math.ceil(left / 60));
+  return mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.round(mins / 60)}h` : `${Math.round(mins / 1440)}d`;
+}
+
 // "If nobody answers in 3h, it goes with No" for a question with a deadline.
 export function askDeadlineNote(ask: JobAsk, nowMs: number = Date.now()): string {
   if (ask.expiresAt === undefined) return "";
-  const left = Math.max(0, ask.expiresAt - Math.floor(nowMs / 1000));
-  const mins = Math.max(1, Math.ceil(left / 60));
-  const span = mins < 60 ? `${mins}m` : mins < 1440 ? `${Math.round(mins / 60)}h` : `${Math.round(mins / 1440)}d`;
-  const lead = `If nobody answers in ${span}`;
-  const [only] = ask.questions;
-  if (ask.questions.length === 1 && only.default !== undefined) {
-    return `${lead}, it goes with ${displayAnswer(only, only.default)}`;
-  }
-  const covered = ask.questions.every((q) => q.default !== undefined || q.optional);
-  if (!covered) return `${lead}, the question closes`;
-  return ask.questions.some((q) => q.default !== undefined)
-    ? `${lead}, it goes on with the defaults`
-    : `${lead}, it goes on without an answer`;
+  const ending = outOfTime(ask);
+  return `If nobody answers in ${timeLeft(ask.expiresAt, nowMs)}, ${ending === CLOSES ? "the question" : "it"} ${ending}`;
+}
+
+// The same in a row's few words: "Goes with No in 3h", "Closes in 3h".
+export function askDeadlineShort(ask: JobAsk, nowMs: number = Date.now()): string {
+  if (ask.expiresAt === undefined) return "";
+  return `${outOfTime(ask).replace(/^./, (c) => c.toUpperCase())} in ${timeLeft(ask.expiresAt, nowMs)}`;
 }
 
 // The open question a job is waiting on in `project`. A job across several

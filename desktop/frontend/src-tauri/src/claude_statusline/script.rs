@@ -1,6 +1,7 @@
 // Status line scripts (presets and the user's Custom line) are generated from a
 // spec by `build_custom_statusline`, composing these shared sh building blocks —
 // the exact idioms the presets always used (jqr, tint, meter, append, DIM/RESET).
+use super::resets::{reset_suffix, STATUSLINE_LEFT_FN};
 use serde::{Deserialize, Serialize};
 
 pub(super) const STATUSLINE_HEADER: &str = r##"#!/bin/sh
@@ -213,6 +214,9 @@ pub struct CustomSpec {
     /// Decorate the git branch with a dirty marker and ahead/behind counts.
     #[serde(default)]
     pub git_status: bool,
+    /// End each limit with the time until it resets.
+    #[serde(default)]
+    pub reset_times: bool,
 }
 
 pub(super) fn default_meter_width() -> u32 {
@@ -302,6 +306,7 @@ pub(super) fn default_custom_spec() -> CustomSpec {
         meter_width: 7,
         icons: true,
         git_status: false,
+        reset_times: false,
     }
 }
 
@@ -358,6 +363,7 @@ pub(super) fn preset_spec(id: &str) -> Option<CustomSpec> {
         meter_width: 7,
         icons,
         git_status: false,
+        reset_times: false,
     })
 }
 
@@ -404,6 +410,7 @@ pub(super) fn meter_append(
     style: &str,
     color: &str,
     icon: &str,
+    after: &str,
 ) -> String {
     // The icon and label take the segment color (or dim); the bar/number keep their tint.
     let lopen = open_seq(color, true);
@@ -415,9 +422,9 @@ pub(super) fn meter_append(
     let prefix = format!("{icon}{label}");
     let compute = format!("{var}=$(jqr '{jq} // empty | round')\n");
     let body = if style == "percent" {
-        format!("[ -n \"${var}\" ] && append \"${{RESET}}{lopen}{prefix}${{RESET}}$(tint \"${var}\")${{{var}}}%${{RESET}}\"\n")
+        format!("[ -n \"${var}\" ] && append \"${{RESET}}{lopen}{prefix}${{RESET}}$(tint \"${var}\")${{{var}}}%${{RESET}}{after}\"\n")
     } else {
-        format!("[ -n \"${var}\" ] && append \"${{RESET}}{lopen}{prefix}${{RESET}}$(meter \"${var}\")\"\n")
+        format!("[ -n \"${var}\" ] && append \"${{RESET}}{lopen}{prefix}${{RESET}}$(meter \"${var}\"){after}\"\n")
     };
     format!("{compute}{body}")
 }
@@ -444,16 +451,12 @@ if [ -n "$branch" ]; then
 fi
 "##;
 
-pub(super) fn segment_snippet(
-    segment: &Segment,
-    style: &str,
-    icons: bool,
-    git_status: bool,
-) -> String {
+fn segment_snippet(segment: &Segment, spec: &CustomSpec) -> String {
+    let style = spec.meter_style.as_str();
     let color = segment.color.as_str();
     let id = segment.id.as_str();
     // Emoji prefix, only when icons are on and this segment has one.
-    let ic = if icons && !segment_icon(segment).is_empty() {
+    let ic = if spec.icons && !segment_icon(segment).is_empty() {
         format!("{} ", segment_icon(segment))
     } else {
         String::new()
@@ -487,7 +490,7 @@ pub(super) fn segment_snippet(
             let o = open_seq(color, true);
             let c = close_seq(&o);
             let label = segment_label_prefix(segment, "");
-            if git_status {
+            if spec.git_status {
                 BRANCH_GIT_STATUS
                     .replace("__IC__", &ic)
                     .replace("__LABEL__", &label)
@@ -535,6 +538,7 @@ pub(super) fn segment_snippet(
             style,
             color,
             &ic,
+            &reset_suffix("five_hour", spec.reset_times),
         ),
         "seven" => meter_append(
             "seven",
@@ -543,6 +547,7 @@ pub(super) fn segment_snippet(
             style,
             color,
             &ic,
+            &reset_suffix("seven_day", spec.reset_times),
         ),
         _ => String::new(),
     }
@@ -651,9 +656,12 @@ pub(super) fn build_custom_statusline(spec: &CustomSpec) -> Result<String, Strin
             _ => STATUSLINE_METER_FN,
         });
     }
+    if has_rate && spec.reset_times {
+        out.push_str(STATUSLINE_LEFT_FN);
+    }
     out.push_str(STATUSLINE_APPEND_FN);
     for s in &spec.segments {
-        out.push_str(&segment_snippet(s, style, spec.icons, spec.git_status));
+        out.push_str(&segment_snippet(s, spec));
     }
     out.push_str("printf '%b' \"$out\"\n");
     Ok(out)

@@ -17,7 +17,8 @@ import {
 } from "../gitOptions";
 import { normalizeHotkeys, type HotkeysConfig } from "../hotkeys";
 import { normalizeQuickTerminal, type QuickTerminalSetting } from "../quickTerminalKeys";
-import { USAGE_TOOLS, type UsageWindowChoice } from "../sidebarUsage";
+import { USAGE_TOOLS } from "../sidebarUsage";
+import type { UsageWindowChoice } from "../usageWindows";
 import { normalizeSidebarNav, type NavItemId } from "../sidebarNav";
 import { normalizeRowLayout, type SidebarRowLayout } from "../sidebarRowLayout";
 import { normalizeCardLayout, type BoardCardLayout } from "../boardCardLayout";
@@ -28,6 +29,7 @@ import type { PeerRowOrder } from "../components/peerRowOrder";
 import { normalizeRecapTheme, type RecapTheme } from "../components/recap/recapCardTheme";
 import { normalizeRecapRows, type RecapRow } from "../components/recap/weeklyRecapModel";
 import type { SideBySideLayout } from "../sideBySide";
+import { normalizeStatsChoice, type StatsChoice } from "../components/stats/statsChoice";
 import { normalizeSavedLayouts, type SavedLayoutsConfig } from "../savedLayouts";
 import { normalizeAutoPullMode, type AutoPullMode } from "../autoPull";
 import { isArchiveAfter } from "../archiveAfter";
@@ -164,6 +166,9 @@ export interface Settings {
   autoGenerateCommitMessage?: boolean;
   autoGeneratePRDescription?: boolean;
   claudeLimitsEnabled?: boolean;
+  remindLimitResets?: boolean;
+  // The period, computer and chart Stats opens on. Unset is the last 30 days.
+  statsChoice?: StatsChoice;
   usageInSidebar?: boolean;
   // Picking a Claude account an organization may pay for asks first. Unset asks.
   askOrgAccount?: boolean;
@@ -375,6 +380,8 @@ function normalize(s: main.Settings): Settings {
     autoGenerateCommitMessage: s.autoGenerateCommitMessage,
     autoGeneratePRDescription: s.autoGeneratePRDescription,
     claudeLimitsEnabled: s.claudeLimitsEnabled,
+    remindLimitResets: s.remindLimitResets,
+    statsChoice: normalizeStatsChoice(s.statsChoice),
     usageInSidebar: s.usageInSidebar ?? defaults.usageInSidebar,
     askOrgAccount: s.askOrgAccount === false ? false : undefined,
     usageSidebarTools: Array.isArray(s.usageSidebarTools)

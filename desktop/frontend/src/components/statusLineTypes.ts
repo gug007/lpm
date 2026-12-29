@@ -45,4 +45,9 @@ export interface CustomSpec {
   meterWidth: number;
   icons: boolean;
   gitStatus: boolean;
+  resetTimes: boolean;
+}
+
+export function isLimit(segment: Segment): boolean {
+  return segment.id === "five" || segment.id === "seven";
 }

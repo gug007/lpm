@@ -16,6 +16,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
 import cx.lpm.mobile.core.navigation.AddProjectKey
+import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.navigation.MessagesKey
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.navigation.SettingsKey
@@ -160,7 +161,12 @@ fun ProjectsRoute(
                 writeDialog = viewModel::writeDialog,
                 formDialog = viewModel::formDialog,
                 renameTab = { dialog = ProjectsDialog.RenameTab(it) },
-                tabs = viewModel.tabActions
+                tabs = viewModel.tabActions,
+                openAutomation = { onNavigate(AutomationKey(it.project, it.jobId)) },
+                stopAutomation = {
+                    tap()
+                    viewModel.stopAutomation(it)
+                }
             ),
             folderActions = FolderActions(
                 toggle = viewModel::toggleFolder,

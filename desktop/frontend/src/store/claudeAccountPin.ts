@@ -1,27 +1,28 @@
 import { toast } from "../notifications/toast";
 import { SetClaudeAccountChoice } from "../../bridge/commands";
-import { accountLabel } from "../claudePoolText";
+import { yourAccount } from "../claudePoolText";
+import { accountChoiceText, mainAccountsText } from "../claudeProjectPool";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { listPhrase } from "../cronDescribe";
 import { peerSlugOf } from "../peer/markers";
 import { projectsText } from "../projectsText";
-import type { ClaudeAccount, ClaudeAccountChoice } from "../types";
+import type { ClaudeAccountChoice } from "../types";
 import { useAccountsStore } from "./accounts";
 import { useAppStore } from "./app";
+import { claudeAccountName, claudePoolOf } from "./claudeAccountName";
 import { useClaudePoolStore } from "./claudePool";
 import { useMachineClaudeStore } from "./machineClaude";
 
-// `accounts` are the project's machine's, when that isn't this Mac.
-function choiceText(choice: ClaudeAccountChoice, accounts?: ClaudeAccount[]): string {
+function choiceText(choice: ClaudeAccountChoice, nameOf: (id: string) => string): string {
   switch (choice.kind) {
     case "parent":
       return "its parent's choice";
     case "main":
-      return "your main accounts";
+      return "the same as Settings";
     case "pin":
-      return choice.id === "" ? "your main login" : accountLabel(choice.id, null, accounts);
+      return yourAccount(accountChoiceText(choice, nameOf));
     case "list":
-      return choice.ids.map((id) => accountLabel(id, null, accounts)).join(", then ");
+      return accountChoiceText(choice, nameOf);
   }
 }
 
@@ -42,15 +43,19 @@ export async function setClaudeAccountChoice(names: string[], choice: ClaudeAcco
   }
   if (changed.length === 0) return changed;
   const machine = peerSlugOf(changed[0]);
-  let accounts: ClaudeAccount[] | undefined;
   if (machine) {
-    const found = await useMachineClaudeStore.getState().load(machine).catch(() => null);
-    accounts = found?.accounts;
+    await useMachineClaudeStore.getState().load(machine).catch(() => null);
   } else {
     void useAccountsStore.getState().refreshStatuses();
     void useClaudePoolStore.getState().hydrate();
   }
-  toast.success(`New Claude sessions in ${projectsText(changed, projects)} use ${choiceText(choice, accounts)}`);
+  const nameOf = (id: string) => claudeAccountName(changed[0], id);
+  const text = `New Claude sessions in ${projectsText(changed, projects)} use ${choiceText(choice, nameOf)}`;
+  if (choice.kind === "main") {
+    toast.success(text, { description: `${mainAccountsText(claudePoolOf(changed[0]), nameOf)}.` });
+  } else {
+    toast.success(text);
+  }
   return changed;
 }
 

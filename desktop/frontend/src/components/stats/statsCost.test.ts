@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { DailyModelUsage, TokenUsage, UsageBreakdown } from "../../types";
-import { estimateDailyCost, estimateModelCost, estimateTotalCost, formatUsd } from "./statsCost";
+import type {
+  AgentSessionUsage,
+  DailyModelUsage,
+  TokenUsage,
+  UsageBreakdown,
+} from "../../types";
+import {
+  estimateDailyCost,
+  estimateModelCost,
+  estimateTotalCost,
+  formatPrice,
+  formatUsd,
+  sessionCost,
+} from "./statsCost";
 
 function tokens(partial: Partial<TokenUsage>): TokenUsage {
   return {
@@ -305,6 +317,52 @@ describe("estimateDailyCost", () => {
 
   it("treats a missing breakdown as free", () => {
     expect(estimateDailyCost([])).toBe(0);
+  });
+});
+
+describe("sessionCost", () => {
+  const million = tokens({ inputTokens: 1_000_000, totalTokens: 1_000_000 });
+  const session = (over: Partial<AgentSessionUsage>): AgentSessionUsage => ({
+    provider: "claude",
+    project: "web",
+    model: "claude-opus-4-8",
+    startedAt: 0,
+    lastAt: 60_000,
+    tokens: million,
+    ...over,
+  });
+
+  it("prices each model a session used on its own", () => {
+    const models = [
+      { provider: "claude", model: "claude-opus-4-8", tokens: million },
+      { provider: "claude", model: "claude-opus-4-8", tokens: million, fast: true },
+      { provider: "claude", model: "claude-haiku-4-5", tokens: million },
+    ];
+    expect(sessionCost(session({ model: "Multiple models", models })).usd).toBeCloseTo(5 + 10 + 1);
+  });
+
+  it("prices a one-model session of an older computer by that model", () => {
+    expect(sessionCost(session({})).usd).toBeCloseTo(5);
+  });
+
+  it("has no price, and says why, for a model lpm can't price", () => {
+    const { usd, note } = sessionCost(session({ provider: "codex", model: "gpt-9-nova" }));
+    expect(usd).toBeNull();
+    expect(note).toContain("counts it at GPT-5.6 Sol prices");
+  });
+
+  it("has no price when an older computer didn't say which models it used", () => {
+    const { usd, note } = sessionCost(session({ model: "Multiple models" }));
+    expect(usd).toBeNull();
+    expect(note).toContain("needs a newer lpm");
+  });
+});
+
+describe("formatPrice", () => {
+  it("doesn't call a tiny price free", () => {
+    expect(formatPrice(0.001)).toBe("<$0.01");
+    expect(formatPrice(0)).toBe("$0");
+    expect(formatPrice(2.361)).toBe("$2.36");
   });
 });
 

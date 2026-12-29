@@ -1,5 +1,18 @@
+import { useState } from "react";
 import type { ScheduledJob } from "../../../hooks/useJobs";
 import { JobRow } from "./JobRow";
+import { JobRowMenu } from "./JobRowMenu";
+
+export interface JobListActions {
+  runNow: (job: ScheduledJob) => void;
+  stop: (job: ScheduledJob) => void;
+  toggleEnabled: (job: ScheduledJob, enabled: boolean) => void;
+  open: (job: ScheduledJob) => void;
+  edit: (job: ScheduledJob) => void;
+  duplicate: (job: ScheduledJob) => void;
+  markSeen: (job: ScheduledJob) => void;
+  remove: (job: ScheduledJob) => void;
+}
 
 interface JobListSectionsProps {
   // In the order they show (sortJobsForList).
@@ -10,12 +23,7 @@ interface JobListSectionsProps {
   zoom: number;
   scopeLabelFor: (job: ScheduledJob) => string;
   rowKeyOf: (job: ScheduledJob) => string;
-  onRunNow: (job: ScheduledJob) => void;
-  onStop: (job: ScheduledJob) => void;
-  onToggleEnabled: (job: ScheduledJob, enabled: boolean) => void;
-  onOpen: (job: ScheduledJob) => void;
-  onEdit: (job: ScheduledJob) => void;
-  onRemove: (job: ScheduledJob) => void;
+  actions: JobListActions;
 }
 
 // The flat Automations feed, read like a messenger's chat list. Each unread row
@@ -27,13 +35,10 @@ export function JobListSections({
   zoom,
   scopeLabelFor,
   rowKeyOf,
-  onRunNow,
-  onStop,
-  onToggleEnabled,
-  onOpen,
-  onEdit,
-  onRemove,
+  actions,
 }: JobListSectionsProps) {
+  const [menu, setMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+  const menuJob = menu && rows.find((job) => rowKeyOf(job) === menu.key);
   return (
     <div className="@container flex flex-col" style={{ zoom }}>
       {rows.map((job, i) => (
@@ -43,14 +48,21 @@ export function JobListSections({
           scopeLabel={scopeLabelFor(job)}
           project={project}
           divider={i > 0}
-          onRunNow={() => onRunNow(job)}
-          onStop={() => onStop(job)}
-          onToggleEnabled={(_id, enabled) => onToggleEnabled(job, enabled)}
-          onOpen={(j) => onOpen(j as ScheduledJob)}
-          onEdit={(j) => onEdit(j as ScheduledJob)}
-          onRemove={(j) => onRemove(j as ScheduledJob)}
+          actions={actions}
+          onMenu={(x, y) => setMenu({ key: rowKeyOf(job), x, y })}
         />
       ))}
+      {menu && menuJob && (
+        <JobRowMenu
+          key={`${menu.key} ${menu.x} ${menu.y}`}
+          x={menu.x}
+          y={menu.y}
+          job={menuJob}
+          project={project}
+          actions={actions}
+          onClose={() => setMenu(null)}
+        />
+      )}
     </div>
   );
 }

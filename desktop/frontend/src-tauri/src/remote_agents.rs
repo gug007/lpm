@@ -19,6 +19,8 @@ pub const LAUNCH_FEATURE: &str = "agentLaunch";
 pub const SESSIONS_FEATURE: &str = "agentSessions";
 /// The phone may send `runAction` with a `prompt` for the agent the action opens.
 pub const ACTION_PROMPT_FEATURE: &str = "actionPrompt";
+/// `newTerminal` with an agent, and `runAction`, take the `account` it starts on.
+pub const ACCOUNT_FEATURE: &str = "launchAccount";
 /// The phone may send `newTerminal` with a command `typed` at the new prompt.
 pub const TYPED_FEATURE: &str = "terminalTyped";
 
@@ -27,10 +29,10 @@ const DEFAULT_LIMIT: u64 = 40;
 const MAIN_LOGIN: &str = "default";
 const UNTITLED: &str = "Untitled session";
 
-/// The names of the Claude and Codex accounts a past conversation can be on, by
-/// id, which no two share.
+/// The names of the added Claude and Codex accounts a past conversation can be
+/// on, by id, which no two share.
 pub fn account_labels() -> HashMap<String, String> {
-    let mut labels = crate::remote_claude::labels();
+    let mut labels = crate::remote_claude::added_labels();
     labels.extend(
         crate::codex_accounts::registered()
             .into_iter()
@@ -116,13 +118,26 @@ pub fn launch_request(v: &Value) -> Option<Value> {
     if agent.is_empty() {
         return None;
     }
-    Some(json!({
+    let mut launch = json!({
         "agent": agent,
         "model": text(v, "model"),
         "effort": text(v, "effort"),
         "mode": text(v, "mode"),
         "prompt": v.get("prompt").and_then(Value::as_str).unwrap_or_default(),
-    }))
+    });
+    let account = text(v, "account");
+    if !account.is_empty() {
+        launch["account"] = json!(account);
+    }
+    Some(launch)
+}
+
+/// The account a `runAction` starts its agent on, for that run alone: `agent`
+/// says whose it is. None leaves it to the project.
+pub fn action_account(v: &Value) -> Option<Value> {
+    let (tool, id) = (text(v, "agent"), text(v, "account"));
+    let known = tool == "claude" || tool == "codex";
+    (known && !id.is_empty()).then(|| json!({ "tool": tool, "id": id }))
 }
 
 /// What a `newTerminal` asks the main window for: a tab starting an agent, or a

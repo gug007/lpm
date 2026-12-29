@@ -30,6 +30,7 @@ import cx.lpm.mobile.core.data.git.PrReviewStore
 import cx.lpm.mobile.core.data.linkicons.LinkIconStore
 import cx.lpm.mobile.core.data.mac.AgentTabSnapshots
 import cx.lpm.mobile.core.data.mac.CredentialStore
+import cx.lpm.mobile.core.data.mac.KeepAwakeStore
 import cx.lpm.mobile.core.data.mac.LastAnswers
 import cx.lpm.mobile.core.data.mac.MacRecord
 import cx.lpm.mobile.core.data.mac.MacStore
@@ -142,6 +143,7 @@ class SessionHarness(test: TestScope) {
         storeFactories = setOf(
             SessionStore.Factory(::ProjectsStore),
             SessionStore.Factory(::TerminalsStore),
+            SessionStore.Factory(::KeepAwakeStore),
             SessionStore.Factory(::AgentTabsStore),
             SessionStore.Factory(::AgentRepliesStore),
             SessionStore.Factory(::AutomationsStore),

@@ -114,14 +114,21 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.Status ->
             onStatus?.invoke(frame.project, frame.entries, frame.seen, frame.scheduled)
 
-        is Inbound.Jobs ->
-            onJobs?.invoke(frame.jobs, frame.machines, frame.defaultAgent, frame.error)
+        is Inbound.Jobs -> onJobs?.invoke(
+            frame.jobs,
+            frame.machines,
+            frame.defaultAgent,
+            frame.missingAgents,
+            frame.error
+        )
 
         is Inbound.JobHistory ->
             onJobHistory?.invoke(frame.project, frame.jobId, frame.entries, frame.error)
 
         is Inbound.JobLiveOutput ->
             onJobLiveOutput?.invoke(frame.project, frame.jobId, frame.live, frame.error)
+
+        is Inbound.AutomationsPause -> onAutomationsPause?.invoke(frame.error)
 
         is Inbound.AutomationMutation ->
             onAutomationMutation?.invoke(frame.project, frame.jobId, frame.error)

@@ -2,9 +2,9 @@ package cx.lpm.mobile.feature.mac.keepawake
 
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import cx.lpm.mobile.core.data.mac.KeepAwakeState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.MacKeepAwake
-import cx.lpm.mobile.feature.mac.data.KeepAwakeState
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith

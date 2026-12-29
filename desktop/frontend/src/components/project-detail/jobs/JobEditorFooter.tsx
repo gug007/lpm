@@ -2,9 +2,12 @@ import { useMemo } from "react";
 import type { JobDraft, JobInfo } from "../../../jobsFormat";
 import { draftToSchedule } from "../../../jobsScheduleDraft";
 import { describeFirstRun } from "../../../jobsFirstRun";
+import { JobOffNote } from "./JobOffNote";
 import { mailMissing } from "../../../jobsMail";
 import { enterHint } from "../../../shortcutHints";
+import { forgeWords } from "../../../gitForge";
 import { useJobMailAccounts } from "./useJobMailAccounts";
+import type { ForgeTrouble } from "./useEventForge";
 import type { JobComputer } from "./useJobComputer";
 
 interface JobEditorFooterProps {
@@ -13,6 +16,10 @@ interface JobEditorFooterProps {
   saved?: JobInfo;
   // The computer that runs it: its clock, and the accounts that can start it.
   computer: JobComputer;
+  // What keeps GitHub or GitLab from telling it to start.
+  forge?: ForgeTrouble | null;
+  // For one that is off, the way to have saving turn it on.
+  onTurnOn?: () => void;
   // What still blocks saving, once the user has started editing.
   hint: string | null;
   saving: boolean;
@@ -26,6 +33,8 @@ export function JobEditorFooter({
   draft,
   saved,
   computer,
+  forge,
+  onTurnOn,
   hint,
   saving,
   imagesPending,
@@ -45,7 +54,8 @@ export function JobEditorFooter({
       ),
     [draft, saved, computer.clock],
   );
-  const missing = mailMissing(draft, useJobMailAccounts(computer));
+  const mail = mailMissing(draft, useJobMailAccounts(computer));
+  const waitsFor = mail ? `Once ${mail} is connected` : forge ? forgeWait(forge) : null;
   const busy = imagesPending || saving;
 
   return (
@@ -53,16 +63,16 @@ export function JobEditorFooter({
       <div className="min-w-0">
         {hint ? (
           <p className="truncate text-[12px] text-[var(--text-muted)]">{hint}</p>
+        ) : onTurnOn ? (
+          <JobOffNote run={run} onTurnOn={onTurnOn} />
         ) : (
           run && (
             <>
               <p className="truncate text-[13px] font-medium text-[var(--text-primary)]">
                 {run.first}
               </p>
-              {missing && (
-                <p className="truncate text-[12px] text-[var(--accent-amber-text)]">
-                  Once {missing} is connected
-                </p>
+              {waitsFor && (
+                <p className="truncate text-[12px] text-[var(--accent-amber-text)]">{waitsFor}</p>
               )}
               {run.then && (
                 <p className="truncate text-[12px] text-[var(--text-muted)]">{run.then}</p>
@@ -106,4 +116,9 @@ export function JobEditorFooter({
       </div>
     </footer>
   );
+}
+
+function forgeWait({ host, problem }: ForgeTrouble): string {
+  const { site, cliName } = forgeWords(host.kind);
+  return problem === "noCli" ? `Once the ${cliName} is installed` : `Once ${site} is signed in`;
 }

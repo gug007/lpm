@@ -11,8 +11,7 @@ tags: [demo, usage]
     timeout: 60000
 # The list's last row: the rest of the way, so the bottom bar isn't over it.
 - scroll
-- assertVisible: "Claude, in use"
-- assertVisible: "Codex, in use"
+- assertVisible: "Main login, in use"
 - assertVisible: "Personal"
 - assertNotVisible: "Work, pool"
 - takeScreenshot: 0-folded
@@ -26,7 +25,7 @@ tags: [demo, usage]
     centerElement: true
 - tapOn: "Work, pool"
 - extendedWaitUntil:
-    visible: ".*OPUS 4.6.*"
+    visible: ".*MAX 5X.*"
     timeout: 5000
 - assertVisible: "Weekly window usage"
 - assertVisible: "5-hour window usage"

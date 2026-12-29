@@ -156,6 +156,7 @@ fn cspec(ids: &[&str], sep: &str, style: &str) -> CustomSpec {
         meter_width: 7,
         icons: false,
         git_status: false,
+        reset_times: false,
     }
 }
 

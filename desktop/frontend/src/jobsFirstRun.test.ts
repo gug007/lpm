@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeFirstRun } from "./jobsFirstRun";
+import { describeFirstRun, describeOnceOn, slotDay } from "./jobsFirstRun";
 import type { JobInfo, JobSchedule } from "./jobsFormat";
 import type { Weekday } from "./weekdays";
 
@@ -17,6 +17,30 @@ const dayOf = (month: number, date: number) =>
     month: "short",
     day: "numeric",
   });
+
+describe("describeOnceOn", () => {
+  const onceOn = (schedule: JobSchedule) => describeOnceOn(describeFirstRun(schedule, "Next run", now)!);
+
+  it("says when one that is off would run", () => {
+    expect(onceOn(weekdays)).toBe(`Once on, it runs ${dayOf(9, 12)} around 09:00`);
+    expect(onceOn({ ...weekdays, pickDays: 2 })).toBe(
+      `Once on, it runs ${dayOf(9, 12)} around 09:00 at the earliest`,
+    );
+    expect(onceOn({ mode: "manual" })).toBe("Once on, it runs only when you start it");
+    expect(onceOn({ mode: "event", on: "ciFailed" } as JobSchedule)).toBe("Once on, it runs when CI fails");
+  });
+});
+
+describe("a day the way people say it", () => {
+  const first = (schedule: JobSchedule) =>
+    describeFirstRun(schedule, "First run", now, undefined, undefined, slotDay)?.first;
+
+  it("is today, tomorrow, or its date", () => {
+    expect(first({ mode: "calendar", atMinutes: 9 * 60, days: [] })).toBe("First run today around 09:00");
+    expect(first(weekdays)).toBe("First run tomorrow around 09:00");
+    expect(first({ ...weekdays, days: ["wed"] })).toBe(`First run ${dayOf(9, 14)} around 09:00`);
+  });
+});
 
 describe("describeFirstRun", () => {
   it("names the first slot and then how it repeats", () => {

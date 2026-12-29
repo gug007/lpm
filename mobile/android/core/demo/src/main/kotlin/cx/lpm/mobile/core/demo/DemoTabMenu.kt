@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.demo
 
+import cx.lpm.mobile.core.model.MAIN_LOGIN_NAME
+
 /**
  * Right of the tab it came from, past the forks of it already there and after the pinned
  * tabs, where the desktop opens one.
@@ -126,7 +128,7 @@ internal fun DemoServer.registerTabMenuHandlers() {
         val index = list.indexOfFirst { it.id == id }
         val old = list.getOrNull(index)?.takeIf { it.cli == "claude" } ?: return@register
         val name = world.claude.accounts.firstOrNull { it.id == account && it.signedIn }
-            ?.let { if (it.id == CLAUDE_MAIN_LOGIN) "Main login" else it.label }
+            ?.let { it.label.ifEmpty { MAIN_LOGIN_NAME } }
             ?: return@register
         val moved = old.copy(
             tabKey = old.tabKey ?: old.id,

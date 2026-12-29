@@ -1,4 +1,4 @@
-import { MAIN_LOGIN } from "./claudePoolText";
+import { MAIN_LOGIN, SAME_AS_SETTINGS } from "./claudePoolText";
 import { findParentProject } from "./components/ProjectNameDisplay";
 import { MAIN_POOL, poolForProject, poolForProjectKey, type ClaudePool, type PoolView } from "./store/claudePool";
 import type { ClaudeAccountChoice, ProjectInfo } from "./types";
@@ -83,4 +83,23 @@ export function projectAccount(
   const choice = effectiveChoice(project, projects);
   if (choice.kind === "pin") return registered.includes(choice.id) ? choice.id : MAIN_LOGIN;
   return viewOf(project, choice, pool)?.current ?? null;
+}
+
+/** A choice by the names of its accounts. */
+export function accountChoiceText(choice: ClaudeAccountChoice, nameOf: (id: string) => string): string {
+  if (choice.kind === "pin") return nameOf(choice.id || MAIN_LOGIN);
+  return choice.kind === "list" ? choice.ids.map(nameOf).join(", then ") : SAME_AS_SETTINGS;
+}
+
+/** What "Same as Settings" means right now: the main accounts in their order,
+ *  with the one new sessions are on once they moved past the first. */
+export function mainAccountsText(pool: ClaudePool | null, nameOf: (id: string) => string): string {
+  if (!pool) return nameOf(MAIN_LOGIN);
+  if (!pool.active) return `Switching is off, so ${nameOf(MAIN_LOGIN)}`;
+  const view = poolForProjectKey(pool, MAIN_POOL);
+  const members = view?.members.length ? view.members : [MAIN_LOGIN];
+  const now = nameOf(view?.current ?? members[0]);
+  if (pool.paused) return `Switching is paused, so ${now}`;
+  const order = members.map(nameOf).join(", then ");
+  return view?.current && view.current !== members[0] ? `${order} · now ${now}` : order;
 }

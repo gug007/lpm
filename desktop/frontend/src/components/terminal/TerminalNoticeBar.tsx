@@ -19,7 +19,7 @@ export function TerminalNoticeBar({ testId, tone, headline, aside, detail, onDis
     <div
       role="status"
       data-testid={testId}
-      className="terminal-surface relative flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t px-3 py-1.5 text-[12px]"
+      className="terminal-surface terminal-accents relative flex shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t px-3 py-1.5 text-[12px]"
       style={{
         borderTopColor: `color-mix(in srgb, ${tone} 40%, var(--border))`,
         background: `color-mix(in srgb, ${tone} 6%, var(--terminal-bg))`,

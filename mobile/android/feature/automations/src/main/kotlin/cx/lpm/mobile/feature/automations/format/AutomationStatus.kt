@@ -32,6 +32,7 @@ fun automationStatusText(
     if (job.running) return "Running"
     if (!job.enabled) return "Off · ${automationScheduleText(job)}"
     if (automationLastRunTrouble(job) != null) return automationFailureText(job)
+    if (job.isPaused(now)) return "${automationScheduleText(job)} · Paused"
     val next = AutomationNextRun.of(job, machines, now) ?: return automationScheduleText(job)
     return "${automationScheduleText(job)} · ${next.inList()}"
 }
@@ -148,6 +149,8 @@ fun automationPillText(
 
     job.copyHold(project) != null -> "On hold"
 
+    job.isPaused(now, project) -> "Paused"
+
     else -> AutomationNextRun.of(job, machines, now)?.let { "Next run ${it.relative()}" }
         ?: if (job.scheduleMode == "event" || job.nextFireAt != null) {
             automationScheduleText(job)
@@ -156,16 +159,20 @@ fun automationPillText(
         }
 }
 
-fun automationPillTone(job: AutomationJob, project: String = job.runProject): AutomationTone =
-    when {
-        !job.valid -> AutomationTone.Red
-        job.ask != null -> AutomationTone.Orange
-        job.isStopping -> AutomationTone.Secondary
-        job.running -> AutomationTone.Blue
-        !job.enabled || job.copyHold(project) != null -> AutomationTone.Orange
-        job.nextFireAt == null -> AutomationTone.Secondary
-        else -> AutomationTone.Green
-    }
+fun automationPillTone(
+    job: AutomationJob,
+    now: AutomationClock,
+    project: String = job.runProject
+): AutomationTone = when {
+    !job.valid -> AutomationTone.Red
+    job.ask != null -> AutomationTone.Orange
+    job.isStopping -> AutomationTone.Secondary
+    job.running -> AutomationTone.Blue
+    !job.enabled || job.copyHold(project) != null -> AutomationTone.Orange
+    job.isPaused(now, project) -> AutomationTone.Orange
+    job.nextFireAt == null -> AutomationTone.Secondary
+    else -> AutomationTone.Green
+}
 
 /**
  * A run's tone once a question it asked still waits for an answer, and a finished

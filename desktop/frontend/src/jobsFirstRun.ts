@@ -34,6 +34,14 @@ export function slotDate(at: number, now: Date, zone?: HostZone): string {
   });
 }
 
+// The same day the way people say it: "today", "tomorrow", else its date.
+export function slotDay(at: number, now: Date, zone?: HostZone): string {
+  const date = slotDate(at, now, zone);
+  const from = now.getTime() / 1000;
+  if (date === slotDate(from, now, zone)) return "today";
+  return date === slotDate(from + 86400, now, zone) ? "tomorrow" : date;
+}
+
 // Whether a schedule reads the clock at all: a plain gap between runs is the
 // same length everywhere.
 function readsClock(schedule: JobSchedule): boolean {
@@ -98,6 +106,7 @@ export function describeFirstRun(
   now: Date = new Date(),
   saved?: JobInfo,
   otherZone?: HostZone,
+  dayOf = slotDate,
 ): FirstRun | null {
   if (!schedule) return null;
   if (schedule.mode === "manual") return { first: "Runs only when you start it" };
@@ -120,11 +129,13 @@ export function describeFirstRun(
   // A cron line runs on its minute; the other schedules spread their starts.
   const time = window || `${schedule.mode === "cron" ? "at" : "around"} ${clockIn(slot.at, zone)}`;
   const here = open ? hereTime(slot.untilAt!, undefined, zone) : hereTime(slot.at, slot.untilAt, zone);
-  const when = `${slotDate(slot.at, now, zone)} ${time}${here ? ` (${here} here)` : ""}`;
+  const day = dayOf(slot.at, now, zone);
+  const when = `${day} ${time}${here ? ` (${here} here)` : ""}`;
 
   if (schedule.mode === "calendar" && isOnce(schedule) && schedule.onDates?.length === 1) {
     const times = schedule.times ?? 1;
-    return { first: `Runs ${times > 1 ? `${times} times` : "once"} on ${when}` };
+    const on = day === "today" || day === "tomorrow" ? "" : "on ";
+    return { first: `Runs ${times > 1 ? `${times} times` : "once"} ${on}${when}` };
   }
 
   const cadence =
@@ -135,4 +146,11 @@ export function describeFirstRun(
     first: `${open || isRandom(schedule) ? "Earliest run" : lead} ${when}`,
     then: `Then ${cadence}`,
   };
+}
+
+// The same line for an automation that is off: "Once on, it runs Fri, Oct 16
+// around 17:00".
+export function describeOnceOn({ first }: FirstRun): string {
+  const runs = first.replace(/^(Next run|First run|Earliest run|Runs) /, "");
+  return `Once on, it runs ${runs}${first.startsWith("Earliest run") ? " at the earliest" : ""}`;
 }

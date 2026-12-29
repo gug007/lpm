@@ -15,6 +15,7 @@ const baseSpec: CustomSpec = {
   meterWidth: 7,
   icons: true,
   gitStatus: false,
+  resetTimes: false,
 };
 
 let container: HTMLDivElement;

@@ -71,7 +71,6 @@ function Harness({
       host={null}
       draft={draft}
       patch={(values) => setDraft((d) => ({ ...d, ...values }))}
-      onScope={(targets) => setDraft((d) => ({ ...d, targets }))}
       options={options}
       lockedScope={lockedScope}
       canDuplicate={draft.targets.length > 0 || draft.everyProject}
@@ -152,11 +151,40 @@ describe("JobScopeRow", () => {
     expect(host.textContent).toContain("Each run works in a new copy");
   });
 
-  it("shows a locked scope without offering to change it", () => {
-    render({ ...defaultJobDraft(), everyProject: true }, "Every project");
+  it("runs in every project, or goes back to picked ones", () => {
+    render({ ...defaultJobDraft(), targets: ["web"] });
     open("Runs in");
-    expect(() => menuButton("Web")).toThrow();
-    expect(document.body.textContent).toContain("Every project");
+    expect(menuRow("Every project").textContent).toBe("Every projectAlso the ones you add later");
+    act(() => menuRow("Every project").click());
+    expect(latest).toMatchObject({ targets: [], everyProject: true });
+    expect(trigger("Runs in")!.textContent).toBe("Every project");
+    expect(menuButton("Web").getAttribute("aria-pressed")).toBe("false");
+    expect(document.body.textContent).not.toContain("With none picked");
+    expect(document.body.textContent).toContain("Works on");
+    pick("API");
+    expect(latest).toMatchObject({ targets: ["api"], everyProject: false });
+    act(() => menuRow("Every project").click());
+    act(() => menuRow("Every project").click());
+    expect(trigger("Runs in")!.textContent).toBe("Standalone");
+  });
+
+  it("says why an email's automation can't run in every project, and lets one that did stop", () => {
+    const mail = { ...defaultJobDraft(), scheduleKind: "event" as const, eventOn: "mailReceived" as const };
+    render(mail);
+    open("Runs in");
+    expect(menuRow("Every project").disabled).toBe(true);
+    expect(menuRow("Every project").textContent).toContain("An email starts one run, not one in each project");
+    render({ ...mail, everyProject: true });
+    open("Runs in");
+    act(() => menuRow("Every project").click());
+    expect(latest.everyProject).toBe(false);
+  });
+
+  it("shows a locked scope without offering to change it", () => {
+    render({ ...defaultJobDraft(), targets: ["web"] }, "Web");
+    open("Runs in");
+    expect(() => menuButton("API")).toThrow();
+    expect(menuRow("Every project")).toBeUndefined();
     expect(document.body.textContent).toContain("Works on");
   });
 

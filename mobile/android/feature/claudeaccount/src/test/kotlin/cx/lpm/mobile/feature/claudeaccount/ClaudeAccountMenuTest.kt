@@ -100,9 +100,8 @@ class ClaudeAccountMenuTest {
     fun theChoicesReadLikeIos() {
         show()
         compose.onNodeWithText("Claude Account").performClick()
-        compose.onNode(checked("Main accounts")).assertExists()
-        // A checked choice shows its title alone, as on iOS: not "Main login" under it.
-        compose.onNode(hasText("Main accounts") and hasText("Main login")).assertDoesNotExist()
+        compose.onNode(checked("Same as Settings")).assertExists()
+        compose.onNodeWithText("Main login, then Work").assertExists()
         listOf(
             "Always use one account", "5h 71% · 7d 28%", "Work", "5h 34% · 7d 11%", "Personal",
             "Client", "Old laptop", "Not signed in", "Take turns on up to 3, in order"
@@ -125,7 +124,7 @@ class ClaudeAccountMenuTest {
     fun aPinnedAccountRemovedOnTheMacIsStillTheOneChecked() {
         show(project = project("""{"name": "storefront", "claudeAccount": "gone"}"""))
         compose.onNodeWithText("Claude Account").performClick()
-        compose.onNode(checked("Main accounts")).assertDoesNotExist()
+        compose.onNode(checked("Same as Settings")).assertDoesNotExist()
         compose.onNode(checked("Removed account")).performScrollTo().performClick()
         assertEquals(emptyList<ClaudeAccountChoice>(), picks)
     }
@@ -138,7 +137,7 @@ class ClaudeAccountMenuTest {
         )
         compose.onNodeWithText("Claude Account").performClick()
         compose.onNode(checked("Same as parent")).assertExists()
-        compose.onNodeWithText("Main accounts").performClick()
+        compose.onNodeWithText("Same as Settings").performClick()
         assertEquals(listOf<ClaudeAccountChoice>(ClaudeAccountChoice.Main), picks)
     }
 

@@ -10,16 +10,30 @@ pub(super) fn next_run(
     st: &JobState,
     now: u64,
     on: bool,
+    pause: Option<pause::Pause>,
 ) -> Option<i64> {
-    let from = st.counts_from(&anchor::name_of(&job.schedule), now);
+    let seed = job_seed(project, &job.id);
+    let mut from = st.counts_from(&anchor::name_of(&job.schedule), now);
+    if let Some(pause) = pause {
+        from = pause.counts_from(&job.schedule, from, now, seed);
+        if pause.holds(now) {
+            return pause.first_after(&job.schedule, from, seed);
+        }
+    }
     // It stays due until its last copy goes, which can be days.
     let on = on && held_up::leftover_copy(st).is_none();
-    next_run_at(&job.schedule, from, now, job_seed(project, &job.id), on)
+    next_run_at(&job.schedule, from, now, seed, on)
 }
 
 /// `last_run` is where the schedule counts from. A job that isn't `on` is owed
 /// nothing, so what comes next is the first run its schedule has ahead.
-fn next_run_at(schedule: &Schedule, last_run: u64, now: u64, seed: u64, on: bool) -> Option<i64> {
+pub(super) fn next_run_at(
+    schedule: &Schedule,
+    last_run: u64,
+    now: u64,
+    seed: u64,
+    on: bool,
+) -> Option<i64> {
     let owed = match schedule {
         Schedule::Calendar(spec) => most_recent_fire_point(spec, now as i64, seed),
         Schedule::Cron(spec) => spec.last_at_or_before(now as i64),

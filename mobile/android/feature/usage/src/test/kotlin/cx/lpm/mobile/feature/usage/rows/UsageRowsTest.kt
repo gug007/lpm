@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.ProviderLimits
 import cx.lpm.mobile.core.model.UsageBreakdown
 import cx.lpm.mobile.core.model.UsageTokens
+import cx.lpm.mobile.feature.usage.usage.UsageReading
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -82,7 +83,7 @@ class UsageRowsTest {
     fun `one row per account, the added ones first, then the main login and Codex`() {
         val rows = usageRows(demo, null, accounts, now, now)
         assertEquals(
-            listOf("Work", "Personal", "Client", "Old laptop", "Claude", "Codex"),
+            listOf("Work", "Personal", "Client", "Old laptop", "Main login", "Codex"),
             rows.map { it.label }
         )
         assertEquals("claude:work", rows[0].id)
@@ -170,8 +171,8 @@ class UsageRowsTest {
     }
 
     @Test
-    fun `close to the 5-hour limit leaves the weekly row`() {
-        val row = mainRow(claude("default", window(30.0, 10 * hour), window(99.0, hour)))
+    fun `a 5-hour limit that lasts until its reset leaves the weekly row`() {
+        val row = mainRow(claude("default", window(30.0, 10 * hour), window(95.0, hour / 12)))
         assertEquals("weekly", row.windowLabel)
         assertFalse(row.reached)
     }
@@ -235,5 +236,44 @@ class UsageRowsTest {
         )
         assertTrue(usageRows(old, null, emptyList(), now, now).single().stale)
         assertFalse(usageRows(old, null, emptyList(), now, now - 2 * 60_000).single().stale)
+    }
+
+    @Test
+    fun `a window about to run out takes the row and says when`() {
+        val row = mainRow(claude("default", window(30.0, 80 * hour), window(80.0, 2.5 * hour)))
+        assertTrue(row.runsOut)
+        assertEquals(
+            listOf("5h", "~38m", "80%"),
+            listOf(row.windowShort, row.detail, row.percentText)
+        )
+        // A fast start is no warning yet, and a limit that is used up comes before one.
+        val early = mainRow(claude("default", window(30.0, 80 * hour), window(60.0, 4 * hour)))
+        assertFalse(early.runsOut)
+        assertEquals("weekly", early.windowLabel)
+        val spent = mainRow(claude("default", window(100.0, 80 * hour), window(80.0, 2.5 * hour)))
+        assertFalse(spent.runsOut)
+        assertEquals("weekly", spent.windowLabel)
+    }
+
+    @Test
+    fun `the widget keeps to the weekly window`() {
+        val weekly = window(30.0, 80 * hour)
+        val fiveHour = window(80.0, 2.5 * hour)
+        assertEquals("weekly", UsageReading(weekly, fiveHour, now).main.label)
+        assertEquals("5-hour", UsageReading(weekly, fiveHour, now, warns = true).main.label)
+    }
+
+    @Test
+    fun `a signed-out account isn't near its limit, and a row has its account's plan`() {
+        val out = LimitsSnapshot(
+            mapOf("claude:work" to claude("work", window(97.0, 80 * hour), null)),
+            claudeEnabled = true,
+            nowMs = null
+        )
+        val work = account("work", "Work").copy(signedIn = false, planLabel = "Max 20x")
+        val row = usageRows(out, null, listOf(work), now, now).single()
+        assertTrue(row.signedOut)
+        assertFalse(row.nearLimit)
+        assertEquals("Max 20x", row.plan)
     }
 }

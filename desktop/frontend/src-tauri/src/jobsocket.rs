@@ -16,6 +16,9 @@
 //   delete_job_history <project> <id> <at> [--thread] [--delete-copies] → {ok}
 //   mark_job_seen <project> <id> [at]                → {ok}
 //   mark_all_jobs_seen                               → {ok}
+//   continue_job <project> <id> <at>                → {ok}
+//   pause_jobs [until]                               → {ok}
+//   resume_jobs                                      → {ok}
 //   test_job_check <project> --check-hex=HEX         → {ok, work, output}
 
 use crate::rt::AppHandle;
@@ -183,6 +186,28 @@ pub fn cmd_mark_job_seen(args: &[String], app: &AppHandle) -> String {
 
 pub fn cmd_mark_all_jobs_seen(app: &AppHandle) -> String {
     crate::socketsrv::job_result(crate::jobs::mark_all_jobs_seen(app.clone()))
+}
+
+pub fn cmd_continue_job(args: &[String], app: &AppHandle) -> String {
+    let (positional, options) = parse_options(args);
+    let job = job_ref(&positional, &options);
+    let at = job.as_ref().and_then(|job| job.rest.first()?.parse::<u64>().ok());
+    let (Some(job), Some(at)) = (job, at) else {
+        return failure("usage: continue_job <project> <job_id> <at>");
+    };
+    crate::socketsrv::job_result(crate::jobs::continue_run::open_in_app(app, job.project, job.id, at))
+}
+
+pub fn cmd_pause_jobs(args: &[String], app: &AppHandle) -> String {
+    let until = match args.first().map(|at| at.parse::<u64>()) {
+        Some(Err(_)) => return failure("usage: pause_jobs [until]"),
+        until => until.and_then(Result::ok),
+    };
+    crate::socketsrv::job_result(crate::jobs::pause::pause_jobs(app.clone(), until))
+}
+
+pub fn cmd_resume_jobs(app: &AppHandle) -> String {
+    crate::socketsrv::job_result(crate::jobs::pause::resume_jobs(app.clone()))
 }
 
 pub fn cmd_test_job_check(args: &[String]) -> String {

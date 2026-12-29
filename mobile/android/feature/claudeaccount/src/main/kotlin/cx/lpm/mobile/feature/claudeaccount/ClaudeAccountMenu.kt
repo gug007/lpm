@@ -21,6 +21,7 @@ import cx.lpm.mobile.core.model.ClaudeAccountChoice
 import cx.lpm.mobile.core.model.ClaudeAccountInfo
 import cx.lpm.mobile.core.model.ClaudeAccounts
 import cx.lpm.mobile.core.model.Project
+import cx.lpm.mobile.core.model.SAME_AS_SETTINGS
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.detail
 import cx.lpm.mobile.core.model.needsAllowing
@@ -99,9 +100,10 @@ private fun ColumnScope.Choices(
         )
     }
     Choice(
-        title = stringResource(R.string.claudeaccount_main_accounts),
-        subtitle = accounts.mainNow,
+        title = SAME_AS_SETTINGS,
+        subtitle = accounts.settingsNow,
         on = own.usesMainAccounts(isCopy),
+        explains = true,
         onClick = { onPick(ClaudeAccountChoice.Main) }
     )
     ContextMenuDivider()
@@ -220,7 +222,7 @@ private fun allowDetail(account: ClaudeAccountInfo): String =
 
 /**
  * A choice with its checkmark when it's the one in effect. iOS draws a checked
- * choice's title alone, without the line under it.
+ * choice's title alone, without the line under it, unless that line [explains] the choice.
  */
 @Composable
 internal fun ColumnScope.Choice(
@@ -228,11 +230,12 @@ internal fun ColumnScope.Choice(
     subtitle: String?,
     on: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean = true
+    enabled: Boolean = true,
+    explains: Boolean = false
 ) {
     ContextMenuItem(
         title = title,
-        subtitle = subtitle.takeUnless { on },
+        subtitle = subtitle.takeIf { !on || explains },
         onClick = onClick,
         icon = if (on) painterResource(DesignR.drawable.ic_check) else null,
         iconDescription = if (on) stringResource(R.string.claudeaccount_selected) else null,

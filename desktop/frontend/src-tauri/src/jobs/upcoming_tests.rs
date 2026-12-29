@@ -81,7 +81,7 @@ fn a_job_its_last_copy_holds_up_is_next_at_its_next_time() {
         "history": [{ "at": yesterday, "result": FOUND_WORK, "copy": "web-tidy" }],
     }))
     .unwrap();
-    let next = || next_run(&job, "web", &st, now, true).unwrap();
+    let next = || next_run(&job, "web", &st, now, true, None).unwrap();
 
     let projects = dir.path().join("projects");
     std::fs::create_dir_all(&projects).unwrap();

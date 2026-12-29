@@ -2,6 +2,7 @@ import { type RefObject } from "react";
 import { type AdoptedTabOpts, type AppTabSeed, type CloseReach, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
 import { type PersistedHistoryEntry } from "../../terminals";
 import { type TerminalMemoryRef } from "../../terminalMemory";
+import type { SessionAccount } from "../../accountTools";
 import type { LaunchMode } from "../../agentLaunchMode";
 import type { ModelPick } from "../../agentModelSwitch";
 import type { SavedLayoutNode } from "../../savedLayouts";
@@ -36,6 +37,9 @@ export interface TerminalStartOpts {
   launchMode?: LaunchMode;
   // A scheduled job's terminal: stays on the project's fixed Claude account.
   fixedAccount?: boolean;
+  // The account picked for this session alone, whatever the project uses. It
+  // always gets a new tab: one already open runs on an account of its own.
+  account?: SessionAccount;
   // Opened for someone else (a phone): added behind the tab in view, which stays.
   background?: boolean;
   // The pane the tab opens in; the focused one when unset or gone.

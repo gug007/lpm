@@ -74,7 +74,7 @@ internal fun DemoServer.demoAgentTerminal(
 ): DemoWorld.Terminal? {
     val agent = o.string("agent")?.takeIf { it.isNotEmpty() } ?: return null
     val option = demoAgentOptions.firstOrNull { it["id"] == agent } ?: return null
-    return demoAgentTab(
+    val term = demoAgentTab(
         agent,
         label = option["label"] as? String ?: agent,
         id = id,
@@ -84,6 +84,8 @@ internal fun DemoServer.demoAgentTerminal(
         mode = o.string("mode").orEmpty(),
         prompt = o.string("prompt").orEmpty()
     )
+    if (agent == "claude") o.string("account")?.let { term.claudeAccount = it }
+    return term
 }
 
 /**

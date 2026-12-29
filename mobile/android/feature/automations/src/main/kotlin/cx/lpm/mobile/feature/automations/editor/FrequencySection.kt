@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.automations.editor
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
@@ -62,7 +64,7 @@ fun FrequencySection(
         modifier = modifier,
         header = stringResource(R.string.editor_frequency),
         headerStyle = ListHeaderStyle.Title,
-        footer = withNote(draft.scheduleSummary(), state.clockNote)
+        footerContent = { ScheduleFooter(draft, state.clockNote) }
     ) {
         val repeats = mapOf(
             RepeatChoice.Daily to stringResource(R.string.editor_repeat_daily),
@@ -85,21 +87,38 @@ fun FrequencySection(
     }
 }
 
+/** What the schedule will do, or the day it still needs, over whose clock its times are. */
+@Composable
+private fun ScheduleFooter(draft: JobEditorDraft, note: String?) {
+    val colors = LpmTheme.colors
+    val style = LpmTheme.typography.footnote.copy(lineHeight = 16.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(
+            text = if (draft.missesDays) PICK_A_DAY else draft.scheduleSummary(),
+            style = style,
+            color = if (draft.missesDays) colors.orange else colors.secondaryLabel
+        )
+        if (note != null) Text(note, style = style, color = colors.secondaryLabel)
+    }
+}
+
 private fun withNote(footer: String, note: String?): String =
     listOfNotNull(footer, note).joinToString("\n")
 
 @Composable
 private fun TimeRows(draft: JobEditorDraft, onEdit: DraftEdit) {
-    if (draft.days.isNotEmpty() || draft.repeat == RepeatChoice.Days) {
+    if (draft.weekly) {
         WeekdayRow(draft.days, onToggle = { day -> onEdit { it.toggleDay(day) } })
     }
     if (draft.dayPool > 1) {
-        val all = stringResource(R.string.editor_use_all)
+        val all = stringResource(
+            if (draft.weekly) R.string.editor_days_every_picked else R.string.editor_repeat_daily
+        )
         val labels = (1 until draft.dayPool).associateWith {
-            pluralStringResource(R.plurals.editor_use_random, it, it)
+            pluralStringResource(R.plurals.editor_days_random, it, it)
         }
         PickerRow(
-            title = stringResource(R.string.editor_use),
+            title = stringResource(R.string.editor_days),
             options = (0 until draft.dayPool).toList(),
             selected = draft.pickDaysChoice,
             onSelect = { n -> onEdit { it.withPickDays(n) } },
@@ -171,46 +190,6 @@ private fun IntervalRows(draft: JobEditorDraft, onEdit: DraftEdit) {
         )
     }
 }
-
-/** The seven day letters; a picked day fills with the tint. */
-@Composable
-private fun WeekdayRow(days: List<String>, onToggle: (String) -> Unit) {
-    val colors = LpmTheme.colors
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = ListDefaults.RowPadding, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-    ) {
-        WEEKDAYS.forEach { day ->
-            val on = day in days
-            Box(
-                Modifier
-                    .size(34.dp)
-                    .background(if (on) colors.tint else colors.secondarySystemFill, CircleShape)
-                    .semantics { selected = on }
-                    .clickableNoIndication(onClick = { onToggle(day) }),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = DAY_LETTER.getValue(day),
-                    style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
-                    color = if (on) Color.White else colors.label
-                )
-            }
-        }
-    }
-}
-
-private val DAY_LETTER = mapOf(
-    "mon" to "M",
-    "tue" to "T",
-    "wed" to "W",
-    "thu" to "T",
-    "fri" to "F",
-    "sat" to "S",
-    "sun" to "S"
-)
 
 private const val DEFAULT_AT = 9 * 60
 private const val DEFAULT_UNTIL = 17 * 60

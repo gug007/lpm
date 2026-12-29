@@ -29,6 +29,9 @@ vi.mock("../../conversation/useAgentHeld", () => ({
   useAgentHeld: (_: string, watching: boolean) => (watching ? world.held : null),
 }));
 vi.mock("../../store/claudeAccountPin", () => ({ openClaudeAccountSettings: settings.open }));
+vi.mock("./LimitAwakeNote", () => ({
+  LimitAwakeNote: ({ children }: { children: unknown }) => children,
+}));
 vi.mock("./TabClaudeAccountList", () => ({
   TabClaudeAccountList: ({ onPick }: { onPick: (account: string, label: string) => void }) => (
     <button type="button" onClick={() => onPick("acct-3", "Claude 3")}>
@@ -69,6 +72,7 @@ async function render(withContinue = true, withAgents = false) {
   await act(async () => {
     root.render(
       <LimitStopBar
+        visible
         projectName="api"
         terminalId="pty-1"
         onContinue={withContinue ? onContinue : undefined}
@@ -174,6 +178,18 @@ describe("LimitStopBar", () => {
     act(() => button("Other agent")!.click());
     act(() => button("Continue in Codex")!.click());
     expect(onContinueIn).toHaveBeenCalledWith("codex");
+  });
+
+  it("goes on with the strongest model left, or another one picked", async () => {
+    bridge.ClaudeLimitStop.mockResolvedValue({ ...opusOut(), model: "Fable" });
+    await render();
+    act(() => button("Other model")!.click());
+    expect(button("Switch to Fable")).toBeUndefined();
+    act(() => button("Switch to Haiku")!.click());
+    expect(world.switchModel).toHaveBeenCalledWith("api", "pty-1", { value: "haiku", label: "Haiku" });
+    expect(button("Switch to Sonnet")).toBeUndefined();
+    act(() => button("Switch to Opus")!.click());
+    expect(world.switchModel).toHaveBeenLastCalledWith("api", "pty-1", { value: "opus", label: "Opus" });
   });
 
   it("locks the model button while a switch is under way in the tab", async () => {

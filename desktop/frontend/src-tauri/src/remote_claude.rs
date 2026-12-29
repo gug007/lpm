@@ -40,7 +40,23 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
     });
 }
 
+/// The names given to this computer's Claude accounts, by id; the main login is
+/// among them once it has one.
 pub(crate) fn labels() -> HashMap<String, String> {
+    labels_with(&crate::claude_pool_store::load().main_label)
+}
+
+/// The same for a caller that already read the main login's name.
+pub(crate) fn labels_with(main: &str) -> HashMap<String, String> {
+    let mut labels = added_labels();
+    if !main.is_empty() {
+        labels.insert(crate::claude_dirs::MAIN_LOGIN.to_string(), main.to_string());
+    }
+    labels
+}
+
+/// The same without the main login's.
+pub(crate) fn added_labels() -> HashMap<String, String> {
     config::load_claude_accounts()
         .get("accounts")
         .and_then(Value::as_array)

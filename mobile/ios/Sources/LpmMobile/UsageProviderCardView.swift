@@ -12,6 +12,9 @@ struct UsageProviderCardView: View {
     let macNow: Double
     let title: String
     var subtitle: String? = nil
+    /// A Claude account's plan, left out while it isn't known: its reading names only
+    /// the model that replied last. Codex's reading has the plan itself.
+    var plan: String? = nil
     /// Lines under the meters — the usage rows add which sessions use the
     /// account and the day's spend, which the windows themselves don't carry.
     var footer: [String] = []
@@ -25,6 +28,11 @@ struct UsageProviderCardView: View {
 
     private var stale: Bool { macNow - Double(data.updatedAt) > staleMs }
     private var old: Bool { macNow - Double(data.updatedAt) > oldMs }
+    private var tag: String? {
+        (data.provider == "claude" ? plan : data.label).flatMap { $0.isEmpty ? nil : $0 }
+    }
+    /// The way to a fresh reading while the one shown is getting old.
+    private var rereader: UsageReader? { stale && !old ? reader : nil }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -45,6 +53,13 @@ struct UsageProviderCardView: View {
                         weeklyMeter
                         fiveHourMeter
                     }
+                }
+                if let error = rereader?.error {
+                    Text(error)
+                        .font(.caption)
+                        .foregroundStyle(.red)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.top, 12)
                 }
             }
 
@@ -81,21 +96,19 @@ struct UsageProviderCardView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 3) {
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 8) {
+                HStack(spacing: 0) {
                     identity
                     Spacer(minLength: 8)
                     updated
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     identity
-                    updated
+                    updated.padding(.leading, 16)
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     name
-                    if let label = data.label, !label.isEmpty {
-                        planCapsule(label).padding(.leading, 16)
-                    }
-                    updated
+                    if let tag { planCapsule(tag).padding(.leading, 16) }
+                    updated.padding(.leading, 16)
                 }
             }
 
@@ -108,15 +121,13 @@ struct UsageProviderCardView: View {
                     .padding(.leading, 16)
             }
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: rereader == nil ? .combine : .contain)
     }
 
     private var identity: some View {
         HStack(spacing: 8) {
             name
-            if let label = data.label, !label.isEmpty {
-                planCapsule(label)
-            }
+            if let tag { planCapsule(tag) }
         }
     }
 
@@ -144,11 +155,14 @@ struct UsageProviderCardView: View {
     }
 
     private var updated: some View {
-        Text(updatedText(data.updatedAt, now: macNow))
-            .font(.caption2)
-            .foregroundStyle(.secondary)
-            .monospacedDigit()
-            .fixedSize(horizontal: false, vertical: true)
-            .opacity(stale ? 0.6 : 1)
+        HStack(spacing: 8) {
+            Text(updatedText(data.updatedAt, now: macNow))
+                .font(.caption2)
+                .foregroundStyle(.secondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: false, vertical: true)
+                .opacity(stale ? 0.6 : 1)
+            if let rereader { UsageReadButton(reader: rereader) }
+        }
     }
 }

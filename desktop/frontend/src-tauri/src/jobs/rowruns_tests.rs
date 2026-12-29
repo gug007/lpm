@@ -141,3 +141,24 @@ fn a_history_entry_keeps_its_folder_to_itself_and_counts_only_repeats() {
     quiet.count = Some(3);
     assert_eq!(history_json(&quiet, 0)["count"], json!(3));
 }
+
+#[test]
+fn a_quiet_check_is_said_on_the_row_and_kept_across_a_restart() {
+    let st: JobState = serde_json::from_value(json!({ "quietAt": 4_000 })).unwrap();
+    assert_eq!(json!(st)["quietAt"], json!(4_000));
+    let mut row = json!({});
+    set_quiet(&mut row, st.quiet_at);
+    assert_eq!(row, json!({ "quietAt": 4_000 }));
+    let mut row = json!({});
+    set_quiet(&mut row, None);
+    assert_eq!(row, json!({}));
+}
+
+#[test]
+fn a_shared_job_names_the_projects_with_something_new() {
+    let mut row = json!({});
+    set_unread_in(&mut row, vec![("web".into(), 2), ("api".into(), 0)]);
+    assert_eq!(row["unreadIn"], json!([{ "project": "web", "count": 2 }]));
+    set_unread_in(&mut row, vec![("web".into(), 0)]);
+    assert_eq!(row["unreadIn"], json!([]));
+}

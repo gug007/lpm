@@ -992,13 +992,14 @@ fn spawn(
 /// `session_id` is set when the terminal continues an existing Claude or Codex
 /// conversation, which then starts on the account that holds it.
 /// `fixed_account` is set for a scheduled job's terminal: it never switches.
-/// `account` is the Claude account the user moved this tab to, which wins over
-/// both.
+/// `account` is the Claude account the user moved this tab to or picked for this
+/// session, which wins over both; `codex_account` the Codex one picked for it.
 fn resolve_spawn(
     project_name: &str,
     session_id: Option<&str>,
     fixed_account: Option<bool>,
     account: Option<&str>,
+    codex_account: Option<&str>,
 ) -> Result<SpawnTarget, String> {
     let info = config::spawn_info(project_name)?;
     // Resolve the env decision here at spawn time — this is where the accounts
@@ -1013,7 +1014,10 @@ fn resolve_spawn(
     // Finding one of Codex's can take a walk through its folders, so not for a
     // conversation Claude has.
     let codex_session = session_id.filter(|_| account.is_none() && !spawn.resumes);
-    let codex = crate::codex_choice::spawn_for(project_name, codex_session);
+    let codex = match codex_account {
+        Some(id) => crate::codex_choice::chosen_spawn(project_name, id)?,
+        None => crate::codex_choice::spawn_for(project_name, codex_session),
+    };
     let ssh = if info.is_remote { Some(info.ssh) } else { None };
     Ok(SpawnTarget {
         root: info.root,
@@ -1051,6 +1055,7 @@ pub fn start_terminal(
     session_id: Option<String>,
     fixed_account: Option<bool>,
     account: Option<String>,
+    codex_account: Option<String>,
     shell: Option<String>,
 ) -> Result<String, String> {
     let mut target = resolve_spawn(
@@ -1058,6 +1063,7 @@ pub fn start_terminal(
         session_id.as_deref(),
         fixed_account,
         account.as_deref(),
+        codex_account.as_deref(),
     )?;
     if target.ssh.is_none() {
         target.shell = crate::shells::for_terminal(&project_name, shell.as_deref());
@@ -1077,8 +1083,16 @@ pub fn start_terminal_with_cwd_env(
     keep: Option<bool>,
     quick: Option<bool>,
     shell: Option<String>,
+    account: Option<String>,
+    codex_account: Option<String>,
 ) -> Result<String, String> {
-    let mut target = resolve_spawn(&project_name, session_id.as_deref(), fixed_account, None)?;
+    let mut target = resolve_spawn(
+        &project_name,
+        session_id.as_deref(),
+        fixed_account,
+        account.as_deref(),
+        codex_account.as_deref(),
+    )?;
     if target.ssh.is_none() {
         target.shell = crate::shells::for_terminal(&project_name, shell.as_deref());
     }
@@ -1107,6 +1121,7 @@ pub fn start_terminal_for_restore(
         session_id.as_deref(),
         None,
         account.as_deref(),
+        None,
     )?;
     let (cwd, env, _) = resolve_terminal_spawn(&project_name, &terminal_name)?;
     let env = crate::envsecret::readable(env);
@@ -1121,8 +1136,16 @@ pub fn start_terminal_for_config(
     terminal_name: String,
     session_id: Option<String>,
     fixed_account: Option<bool>,
+    account: Option<String>,
+    codex_account: Option<String>,
 ) -> Result<TerminalLaunch, String> {
-    let target = resolve_spawn(&project_name, session_id.as_deref(), fixed_account, None)?;
+    let target = resolve_spawn(
+        &project_name,
+        session_id.as_deref(),
+        fixed_account,
+        account.as_deref(),
+        codex_account.as_deref(),
+    )?;
     // On the plain-shell fallback `cmd` is empty, so startCmd is empty and the
     // frontend injects nothing.
     let (cwd, env, cmd) = resolve_terminal_spawn(&project_name, &terminal_name)?;

@@ -64,6 +64,9 @@ struct AutomationLiveRunBody: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
+            if let started = automationRunStartText(here) {
+                Text(started).font(.caption).foregroundStyle(.secondary)
+            }
             if here.run != nil { AutomationRunLine(here: here, note: note) }
             if runKind == "cmd", let printed = automationCommandLog(live) {
                 AutomationCommandBox(text: printed)

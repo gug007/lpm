@@ -1,5 +1,5 @@
 import type { ActionInfo, ProjectInfo } from "../../../types";
-import type { JobInfo } from "../../../jobsFormat";
+import type { JobDraft, JobInfo } from "../../../jobsFormat";
 import type { ScheduledJob } from "../../../hooks/useJobs";
 import type { AutomationEditSpot } from "../../../store/automationOpen";
 import { JobEditorModal } from "./JobEditorModal";
@@ -7,7 +7,9 @@ import { RemoveJobDialog } from "./RemoveJobDialog";
 import { RunProjectsDialog } from "./RunProjectsDialog";
 
 export type JobEditing =
-  | { mode: "new"; project?: string }
+  // `copy` is what a duplicate starts filled in with, and the paired computer
+  // its original is on.
+  | { mode: "new"; project?: string; copy?: { draft: JobDraft; host?: string } }
   | { mode: "edit"; project: string; job: JobInfo; at?: AutomationEditSpot }
   | null;
 
@@ -47,6 +49,7 @@ export function JobDialogs({
   onCancelRunPick,
   onRunPicked,
 }: JobDialogsProps) {
+  const fresh = editing?.mode === "new" ? editing : null;
   return (
     <>
       <JobEditorModal
@@ -59,9 +62,11 @@ export function JobDialogs({
             ? { project: editing.project, job: editing.job }
             : null
         }
-        startAt={editing?.mode === "edit" ? editing.at : undefined}
+        startAt={editing?.mode === "edit" ? editing.at : fresh?.copy ? "runsIn" : undefined}
         running={editingRunning}
-        newProject={editing?.mode === "new" ? editing.project : undefined}
+        newProject={fresh?.project}
+        newHost={fresh?.copy?.host}
+        newDraft={fresh?.copy?.draft}
         onClose={onCloseEditor}
         onSaved={onSaved}
       />

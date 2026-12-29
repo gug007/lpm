@@ -6,6 +6,10 @@ name: 155-limit-stop
 tags: [demo, terminal, claude]
 ---
 - runFlow: subflows/enter-demo.yaml
+- scrollUntilVisible:
+    element: "design-system"
+    direction: DOWN
+    centerElement: true
 - tapOn: "design-system"
 # The home list names the tab too, as a seen agent: wait for the project's own tabs.
 - extendedWaitUntil:

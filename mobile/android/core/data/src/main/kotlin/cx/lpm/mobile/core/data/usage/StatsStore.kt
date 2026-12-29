@@ -51,6 +51,13 @@ class StatsStore(private val session: MacSession) : SessionStore {
     // Re-issues the query after a reconnect while the Stats screen is open.
     private var active = false
 
+    // The computer shown came from the last visit rather than a pick just now.
+    private var machineRemembered = false
+
+    // Whose computers a pick is one of. Demo Mode has nothing to remember.
+    private val mac: String?
+        get() = session.state.value.let { if (it.demoMode) null else it.activeMacId }
+
     // The scan replies asynchronously and can arrive out of order (the Mac scans
     // history files off the socket), so a superseded timeout must not clear a newer load.
     private val timeout = GenerationTimeout<String>(session.scope)
@@ -64,6 +71,7 @@ class StatsStore(private val session: MacSession) : SessionStore {
     override fun reset() {
         timeout.cancelAll()
         active = false
+        machineRemembered = false
         mutable.value = StatsState()
     }
 
@@ -77,6 +85,37 @@ class StatsStore(private val session: MacSession) : SessionStore {
         } else {
             mutable.update { it.copy(loading = false) }
         }
+    }
+
+    /** The Stats screen came up: it opens where it was left. */
+    fun open() {
+        val mac = mac ?: return load(state.value.days)
+        val choice = session.preferences.statsChoice()
+        machineRemembered = true
+        load(choice.days, choice.machine(mac))
+    }
+
+    fun pick(days: Int) {
+        load(days)
+        if (mac == null) return
+        session.preferences.run { saveStatsChoice(statsChoice().copy(days = days)) }
+    }
+
+    fun pick(machine: String) {
+        machineRemembered = false
+        load(state.value.days, machine)
+        val mac = mac ?: return
+        session.preferences.run { saveStatsChoice(statsChoice().picking(machine, mac)) }
+    }
+
+    /**
+     * A remembered computer that can't be read gives way to all of them together, and
+     * stays the choice for when it's back.
+     */
+    private fun showAllInstead(): Boolean {
+        if (!machineRemembered || state.value.machine == ALL_MACHINES) return false
+        load(state.value.days, ALL_MACHINES)
+        return true
     }
 
     /**
@@ -167,6 +206,7 @@ class StatsStore(private val session: MacSession) : SessionStore {
         } else if (state.value.loading) {
             // A failure echoes no period; only a screen waiting on one claims it.
             timeout.cancel(STATS)
+            if (showAllInstead()) return
             mutable.update { it.copy(loading = false, error = error ?: "Couldn't load stats.") }
         } else {
             mutable.update { it.copy(earlier = it.earlier.stopped()) }

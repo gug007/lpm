@@ -19,6 +19,7 @@ import {
   writeDaysValue,
   type DaysValue,
 } from "./jobsScheduleRules";
+import { missesDays } from "./jobsRepeat";
 import { WEEKDAYS, type Weekday } from "./weekdays";
 
 const UNIT_SECS: Record<IntervalUnit, number> = {
@@ -108,6 +109,7 @@ export function draftToSchedule(draft: JobDraft): JobSchedule | null {
     return parsed.ok ? { mode: "cron", cron: parsed.spec.source } : null;
   }
   if (draft.scheduleMode === "manual") return { mode: "manual" };
+  if (missesDays(draft)) return null;
   if (draft.scheduleMode === "interval") {
     const schedule: Extract<JobSchedule, { mode: "interval" }> = {
       mode: "interval",
@@ -322,7 +324,7 @@ function validateTimeOfDay(draft: JobDraft, now: Date, zone?: HostZone): string 
       }
     }
   }
-  if (draft.dayRule === "week" && draft.randomDays && draft.pickDays < 1) {
+  if (missesDays(draft) || (draft.dayRule === "week" && draft.randomDays && draft.pickDays < 1)) {
     return "Pick at least one day.";
   }
   if (draft.dayRule === "dates" && draft.monthDates.length === 0 && !draft.lastDay) {
@@ -367,5 +369,5 @@ export function validateDraftSchedule(
     if (from === null || until === null) return "Pick valid times for the window.";
     if (until <= from) return "The window has to end after it starts.";
   }
-  return null;
+  return missesDays(draft) ? "Pick at least one day." : null;
 }

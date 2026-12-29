@@ -42,7 +42,8 @@ describe("UsageMeter pace tick", () => {
     const tick = renderMeter(23, 160);
     expect(tick).not.toBeNull();
     expect(parseFloat(tick!.style.left)).toBeCloseTo((8 / 168) * 100);
-    expect(container.textContent).not.toContain("pace");
+    expect(container.textContent).toContain("Even pace: 5%");
+    expect(container.textContent).not.toMatch(/on pace|too fast|will last/);
   });
 
   it("marks elapsed time once the window is judged", () => {
@@ -88,5 +89,16 @@ describe("UsageMeter reset reminder", () => {
   it("shows no bell without a reminder to offer", () => {
     renderMeter(100, 2);
     expect(container.querySelector('button[aria-label^="Remind me"]')).toBeNull();
+  });
+
+  it("names the mark by where it stands, and says nothing without one", () => {
+    const tick = renderMeter(72, 72);
+    const at = Math.round(parseFloat(tick!.style.left));
+    expect(at).toBe(57);
+    expect(container.textContent).toContain(`Even pace: ${at}%`);
+    renderMeter(72, 36);
+    expect(container.textContent).toContain("Even pace: 79%");
+    renderMeter(72, -1);
+    expect(container.textContent).not.toContain("Even pace");
   });
 });

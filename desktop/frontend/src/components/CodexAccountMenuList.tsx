@@ -1,6 +1,7 @@
 import { MAIN_LOGIN } from "../claudePoolText";
 import { useMenuAccountUsage } from "../hooks/useMenuAccountUsage";
 import type { MachineCodexAccounts } from "../peer/hostCodex";
+import { codexNeedsSignIn } from "../store/accountSignIn";
 import { codexAccountLabel } from "../store/codexAccounts";
 import { AccountMenuRow } from "./AccountMenuRow";
 
@@ -32,13 +33,14 @@ export function CodexAccountMenuList({ host, machine, picked, onPick, onClose }:
           <AccountMenuRow
             key={id}
             tool="codex"
-            label={codexAccountLabel(id, accounts)}
+            label={codexAccountLabel(id, machine)}
             signedIn={statuses[id]?.signedIn !== false}
+            signsIn={codexNeedsSignIn(machine, id)}
             usage={usageOf(id)}
             reserve={reserve}
             current={picked === account}
             currentTag="in use"
-            sameAsName={sameAs && codexAccountLabel(sameAs, accounts)}
+            sameAsName={sameAs && codexAccountLabel(sameAs, machine)}
             onClick={() => onPick(account)}
           />
         );
@@ -46,7 +48,7 @@ export function CodexAccountMenuList({ host, machine, picked, onPick, onClose }:
       {pickedRemoved && (
         <AccountMenuRow
           tool="codex"
-          label={codexAccountLabel(picked, accounts)}
+          label={codexAccountLabel(picked, machine)}
           signedIn={statuses[MAIN_LOGIN]?.signedIn !== false}
           usage={usageOf(MAIN_LOGIN)}
           reserve={reserve}

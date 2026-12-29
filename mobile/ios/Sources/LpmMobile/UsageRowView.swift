@@ -24,9 +24,10 @@ struct UsageRowView: View {
                     header
                     if let lane = row.lane {
                         UsageLanesView(upper: UsageLane(fraction: row.fraction, fill: row.fill), pace: row.pace,
-                                       lower: lane, dim: row.stale)
+                                       lower: lane, dim: row.stale || row.signedOut)
                     } else {
-                        UsagePaceBar(fraction: row.fraction, fill: row.fill, pace: row.pace, dim: row.stale)
+                        UsagePaceBar(fraction: row.fraction, fill: row.fill, pace: row.pace,
+                                     dim: row.stale || row.signedOut)
                     }
                 }
                 .padding(.vertical, 6)
@@ -64,7 +65,7 @@ struct UsageRowView: View {
 
     /// One line while the whole name fits; then the numbers move under it, so they
     /// never cut an account's name. A limit that is used up reads "5h back in 1h 12m",
-    /// or "5h 1h 12m" where that keeps it to one line.
+    /// and one about to be "5h out in ~42m", or "5h ~42m" where that keeps it to one line.
     private var header: some View {
         ViewThatFits(in: .horizontal) {
             line(detail: spelledDetail)
@@ -81,8 +82,11 @@ struct UsageRowView: View {
         }
     }
 
+    private let signedOutText = "Signed out"
+
     private var spelledDetail: String {
-        row.reached && !row.detail.isEmpty ? "back in \(row.detail)" : row.detail
+        guard !row.detail.isEmpty else { return "" }
+        return row.reached ? "back in \(row.detail)" : row.runsOut ? "out in \(row.detail)" : row.detail
     }
 
     private func line(detail: String) -> some View {
@@ -99,9 +103,9 @@ struct UsageRowView: View {
     private var identity: some View {
         HStack(spacing: 8) {
             Circle()
-                .fill(row.color)
+                .fill(row.signedOut ? Color.secondary : row.color)
                 .frame(width: 8, height: 8)
-                .opacity(row.stale ? 0.5 : 1)
+                .opacity(row.stale && !row.signedOut ? 0.5 : 1)
             Text(row.label)
                 .font(.subheadline.weight(.medium))
             if let mark {
@@ -113,15 +117,28 @@ struct UsageRowView: View {
 
     @ViewBuilder
     private func numbers(detail: String) -> some View {
+        if row.signedOut {
+            Text(signedOutText)
+                .font(.footnote.weight(.medium))
+                .foregroundStyle(usageWarnTint)
+        } else {
+            windowNumbers(detail: detail)
+        }
+    }
+
+    @ViewBuilder
+    private func windowNumbers(detail: String) -> some View {
+        let tint = row.runsOut ? usageWarnTint : Color.secondary
+        let weight: Font.Weight = row.runsOut ? .medium : .regular
         if !row.windowShort.isEmpty {
             Text(row.windowShort)
-                .font(.footnote)
-                .foregroundStyle(.secondary)
+                .font(.footnote.weight(weight))
+                .foregroundStyle(tint)
         }
         Text(detail)
-            .font(.footnote)
+            .font(.footnote.weight(weight))
             .monospacedDigit()
-            .foregroundStyle(.secondary)
+            .foregroundStyle(tint)
             .lineLimit(1)
         if !row.percentText.isEmpty {
             Text(row.percentText)
@@ -160,9 +177,12 @@ struct UsageRowView: View {
     }
 
     private var accessibilityValue: String {
+        if row.signedOut { return signedOutText }
         guard !row.percentText.isEmpty else { return row.detail }
         let used = "\(row.percentText) of the \(row.windowLabel) window used"
-        let main = row.detail.isEmpty ? used : "\(used), resets in \(row.detail)"
+        let main = row.detail.isEmpty ? used
+            : row.runsOut ? "\(used), runs out in \(row.detail), before its reset"
+            : "\(used), resets in \(row.detail)"
         return row.laneText.isEmpty ? main : "\(main); \(row.laneText)"
     }
 }

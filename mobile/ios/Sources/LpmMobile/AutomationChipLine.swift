@@ -13,6 +13,19 @@ struct AutomationChipLine: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            line
+            if !chip.deadline(Date()).isEmpty {
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    Text(chip.deadline(context.date))
+                        .font(.caption)
+                        .foregroundStyle(.orange)
+                }
+            }
+        }
+    }
+
+    private var line: some View {
         Text("\(room)\(Text(chip.text))")
             .font(.caption)
             .foregroundStyle(.secondary)

@@ -12,6 +12,7 @@ enum FileEditScreen {
 }
 
 let claudeMainLogin = "default"
+let mainLoginName = "Main login"
 
 struct ClaudeOwnChoice: Equatable {
     var account: String?

@@ -28,6 +28,17 @@ final class AppModel {
     var automationMachines: [AutomationMachine] = []
     /// The agent an automation that names none runs with there; nil from an older Mac.
     var automationDefaultAgent: String?
+    /// The automations running or waiting on you, by the project they work in.
+    var automationsAtWork: [String: [AutomationAtWork]] = [:]
+    /// The agents an automation could name that this Mac doesn't have.
+    var automationMissingAgents: [String] = []
+    /// The automation just made here, offered to run now.
+    var automationCreated: AutomationCreated?
+    /// The automation being made, until the Mac has saved it.
+    var automationCreating: AutomationCreated?
+    /// One is being removed from the list, whose failure isn't an open editor's.
+    var automationRemoving = false
+    var automationsPausing = false
     var automationsLoaded = false
     var automationHistory: [String: [AutomationHistoryEntry]] = [:]
     /// How many times each history was read, so a page can tell one read since a run ended.
@@ -116,6 +127,8 @@ final class AppModel {
     var statsDays = 30
     var statsMachine = "all"
     var statsMachines: [UsageMachine] = []
+    // `statsMachine` came from the last visit rather than a pick just now.
+    @ObservationIgnored var statsMachineRemembered = false
     private(set) var earlierUsage = EarlierUsage()
     @ObservationIgnored private var statsActive = false
     // The stats scan replies asynchronously and can arrive out of order (the Mac
@@ -1513,6 +1526,12 @@ final class AppModel {
         automations = []
         automationMachines = []
         automationDefaultAgent = nil
+        automationMissingAgents = []
+        automationsAtWork = [:]
+        automationCreated = nil
+        automationCreating = nil
+        automationRemoving = false
+        automationsPausing = false
         automationsLoaded = false
         automationHistory = [:]
         automationHistoryLoading = []
@@ -2261,8 +2280,8 @@ final class AppModel {
     /// Run, stop and pause reach every folder the job runs in: a shared job is one
     /// row on screen but keeps its state — and its runs — per project. A run doesn't
     /// start where the last one's copy still waits, and a stop can be for one project.
-    func runAutomation(_ job: AutomationJob) {
-        forEachAutomationTarget(job, in: job.openTargets) { $0.runJob(project: $1, jobId: job.id) }
+    func runAutomation(_ job: AutomationJob, in project: String? = nil) {
+        forEachAutomationTarget(job, in: project.map { [$0] } ?? job.openTargets) { $0.runJob(project: $1, jobId: job.id) }
     }
 
     func stopAutomation(_ job: AutomationJob, in project: String? = nil) {
@@ -2276,6 +2295,12 @@ final class AppModel {
         client?.takeOverJob(project: project, jobId: job.id)
     }
 
+    /// Resumes a finished run's conversation in a new terminal tab on the Mac.
+    func continueAutomation(_ job: AutomationJob, in project: String, at: Int) {
+        automationPending.insert(automationKey(project, job.id))
+        client?.continueJobRun(project: project, jobId: job.id, at: at)
+    }
+
     func setAutomationEnabled(_ job: AutomationJob, enabled: Bool) {
         forEachAutomationTarget(job) {
             $0.setJobEnabled(project: $1, jobId: job.id, enabled: enabled)
@@ -2286,14 +2311,14 @@ final class AppModel {
     /// counts.
     var automationsUnread: Int { automations.filter { $0.unread > 0 }.count }
 
-    /// Reading a run reads everything under it, in every folder the automation
-    /// runs in, since the row folds them into one unread count. `upTo` is the run
-    /// that was opened; nil reads the whole automation. Deliberately outside the
+    /// Reading a run reads everything under it in the project it ran in. `upTo` is
+    /// the run that was opened; nil reads the whole automation, in every folder it
+    /// runs in, since the row folds them into one unread count. Deliberately outside the
     /// pending set: reading is not an action worth a spinner, and the Mac echoes
     /// `jobs-changed` when the watermark moves.
-    func markAutomationSeen(_ job: AutomationJob, upTo at: Int? = nil) {
+    func markAutomationSeen(_ job: AutomationJob, upTo at: Int? = nil, in project: String? = nil) {
         guard let client, job.unread > 0 else { return }
-        for target in job.runTargets {
+        for target in project.map({ [$0] }) ?? job.runTargets {
             client.markJobSeen(project: target, jobId: job.id, at: at)
         }
     }
@@ -2368,7 +2393,7 @@ final class AppModel {
         jobMutationTimeout.arm("job", seconds: 20) { [weak self] in
             guard let self, self.jobMutationInFlight else { return }
             self.jobMutationInFlight = false
-            self.jobMutationError = "The Mac didn't respond. Try again."
+            self.failJobMutation("The Mac didn't respond. Try again.")
         }
     }
 
@@ -2552,12 +2577,13 @@ final class AppModel {
 
     func runAction(_ project: String, action: String,
                    inputValues: [String: String] = [:], confirmed: Bool = false, prompt: String = "",
+                   account: SessionAccount? = nil,
                    onSpawn: ((TerminalInfo) -> Void)? = nil) {
         let label = projects.first { $0.name == project }?.actions.flatMap(\.runnableLeaves)
             .first { $0.name == action }?.label ?? action
         spawnTerminal(project, verb: "Run “\(label)”", onSpawn: onSpawn) { c in
             c.runAction(project: project, action: action, inputValues: inputValues,
-                        confirmed: confirmed, prompt: prompt)
+                        confirmed: confirmed, prompt: prompt, account: account)
         }
     }
 
@@ -2847,6 +2873,9 @@ final class AppModel {
         copyWork.handleConnectionReset()
         for store in composerStores.values { store.failInFlightUploads() }
         automationPending = []
+        automationsPausing = false
+        automationCreating = nil
+        automationRemoving = false
         automationHistoryLoading = []
         keepingAnswers = [:]
         // A stats scan in flight can't survive the reconnect; re-issue it if the
@@ -3397,6 +3426,7 @@ final class AppModel {
             } else if self.statsLoading {
                 // A failure echoes no period; only a screen waiting on one claims it.
                 self.statsTimeout.cancel("stats")
+                if self.showAllStatsInstead() { return }
                 self.statsLoading = false
                 self.statsError = error ?? "Couldn't load stats."
             } else {
@@ -3448,7 +3478,7 @@ final class AppModel {
     }
 
     private func wireAutomations(_ c: LpmClient) {
-        c.onJobs = { [weak self] jobs, machines, defaultAgent, error in
+        c.onJobs = { [weak self] jobs, machines, defaultAgent, missingAgents, error in
             guard let self else { return }
             self.automationsLoaded = true
             if let error { self.automationError = error }
@@ -3456,6 +3486,9 @@ final class AppModel {
                 self.automations = jobs
                 self.automationMachines = machines
                 self.automationDefaultAgent = defaultAgent
+                self.automationMissingAgents = missingAgents
+                let atWork = LpmMobile.automationsAtWork(jobs, listed: Set(self.projects.map(\.name)))
+                if self.automationsAtWork != atWork { self.automationsAtWork = atWork }
             }
         }
         c.onJobHistory = { [weak self] project, jobId, entries, error in
@@ -3472,6 +3505,12 @@ final class AppModel {
             // Every poll answers; only a change redraws the run.
             if self.automationLiveOutput[key] != live { self.automationLiveOutput[key] = live }
             if let error { self.automationError = error }
+        }
+        c.onAutomationsPause = { [weak self] error in
+            guard let self else { return }
+            self.automationsPausing = false
+            if let error { self.automationError = error }
+            c.requestJobs()
         }
         c.onAutomationMutation = { [weak self] project, jobId, error in
             guard let self else { return }
@@ -3506,12 +3545,14 @@ final class AppModel {
             if let error { self.jobConfigError = error }
             else { self.jobConfigBody = job }
         }
-        c.onJobSaved = { [weak self] _, error in
+        c.onJobSaved = { [weak self] id, error in
             guard let self else { return }
             self.jobMutationTimeout.cancel("job")
             self.jobMutationInFlight = false
-            if let error { self.jobMutationError = error }
+            if let error { self.failJobMutation(error) }
             else {
+                if self.automationCreating?.id == id { self.automationCreated = self.automationCreating }
+                self.automationCreating = nil
                 self.jobMutationDoneToken += 1
                 c.requestJobs()
             }
@@ -3520,8 +3561,9 @@ final class AppModel {
             guard let self else { return }
             self.jobMutationTimeout.cancel("job")
             self.jobMutationInFlight = false
-            if let error { self.jobMutationError = error }
+            if let error { self.failJobMutation(error) }
             else {
+                self.automationRemoving = false
                 self.jobMutationDoneToken += 1
                 c.requestJobs()
             }

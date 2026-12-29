@@ -26,7 +26,9 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.EmptyState
+import cx.lpm.mobile.core.designsystem.component.GlassButtonGroup
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
+import cx.lpm.mobile.core.designsystem.component.GlassGroupButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
@@ -51,14 +53,21 @@ class AutomationsActions(
     val selectFilter: (AutomationListFilter) -> Unit = {},
     val toggleEnabled: (AutomationJob) -> Unit = {},
     val run: (AutomationJob) -> Unit = {},
-    val stop: (AutomationJob) -> Unit = {}
+    val stop: (AutomationJob) -> Unit = {},
+    val duplicate: (AutomationJob) -> Unit = {},
+    val remove: (AutomationJob) -> Unit = {},
+    /** Until unix seconds, or until somebody resumes them. */
+    val pauseAll: (Long?) -> Unit = {},
+    val resumeAll: () -> Unit = {},
+    val runCreated: () -> Unit = {},
+    val dismissCreated: () -> Unit = {}
 )
 
 /**
  * The automations feed (iOS `AutomationsView`): the ones waiting on you, what's unread
  * under "New", the rest under "Earlier", "Mark all read" while anything is unread, "+"
- * for a new job, and on top of the list the desktop's All / Needs you / Failed filter
- * while there's anything to filter.
+ * for a new job with Pause all beside it, and on top of the list the pause they are under
+ * and the desktop's All / Needs you / Failed filter while there's anything to filter.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -93,12 +102,16 @@ fun AutomationsScreen(
                 }
             },
             trailing = {
-                GlassIconButton(
-                    icon = painterResource(R.drawable.ic_add),
-                    contentDescription = stringResource(AutomationsR.string.automations_add),
-                    onClick = actions.create,
-                    iconSize = 30.dp
-                )
+                val add = painterResource(R.drawable.ic_add)
+                val addLabel = stringResource(AutomationsR.string.automations_add)
+                if (state.pausable) {
+                    GlassButtonGroup {
+                        AutomationPauseMenu(enabled = !state.pausing, onPause = actions.pauseAll)
+                        GlassGroupButton(add, addLabel, actions.create, iconSize = 30.dp)
+                    }
+                } else {
+                    GlassIconButton(add, addLabel, actions.create, iconSize = 30.dp)
+                }
             }
         )
         PullToRefreshBox(
@@ -115,6 +128,11 @@ fun AutomationsScreen(
                     bottom = 24.dp + LocalTabBarRoom.current
                 )
             ) {
+                state.pausedUntil?.let { until ->
+                    item(key = "paused") {
+                        AutomationPauseBanner(until, busy = state.pausing, actions.resumeAll)
+                    }
+                }
                 if (state.filters.isNotEmpty()) {
                     item(key = "filter") {
                         AutomationListFilterBar(state, actions.selectFilter)
@@ -144,6 +162,14 @@ fun AutomationsScreen(
                 )
             }
             AutomationsOverlay(state, actions.create)
+            AutomationCreatedNotice(
+                created = state.created,
+                onRun = actions.runCreated,
+                onDismiss = actions.dismissCreated,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = LocalTabBarRoom.current)
+            )
         }
     }
 }

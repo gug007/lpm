@@ -6,7 +6,7 @@ import {
   KEEP_AWAKE_CHANGED,
   leftAt,
   type CountdownSpan,
-  readKeepAwake,
+  keepAwakeNow,
   type KeepAwakeChoice,
   type KeepAwakeMode,
   type KeepAwakePrefs,
@@ -68,10 +68,10 @@ export function useKeepAwakeSession(
   const [error, setError] = useState<string | null>(null);
 
   const take = useCallback((raw: unknown) => {
-    const next = readKeepAwake(raw);
+    const next = keepAwakeNow(raw);
     if (!next) return;
-    setState(next);
-    setEndsAt(next.endsIn === null ? null : Date.now() + next.endsIn);
+    setState(next.state);
+    setEndsAt(next.endsAt);
   }, []);
 
   useEffect(() => {

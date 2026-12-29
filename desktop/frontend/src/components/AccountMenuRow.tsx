@@ -12,6 +12,8 @@ interface AccountMenuRowProps {
   label: string;
   signedIn: boolean;
   usage: AccountUsage | null;
+  // Signed out, and picking it signs it in first.
+  signsIn?: boolean;
   // The one picked: the whole row is filled, so it's seen without reading.
   current: boolean;
   // What being picked means here, on the row's tag.
@@ -33,6 +35,7 @@ export function AccountMenuRow({
   label,
   signedIn,
   usage,
+  signsIn = false,
   current,
   currentTag,
   sameAsName,
@@ -71,7 +74,9 @@ export function AccountMenuRow({
           </span>
         )}
         <span className="ml-auto flex shrink-0 items-center">
-          {!signedIn ? (
+          {signsIn ? (
+            <span className="font-medium text-[var(--text-primary)]">Sign in…</span>
+          ) : !signedIn ? (
             <span className="text-[10px] text-[var(--text-muted)]">Not signed in</span>
           ) : usage ? (
             <AccountUsageNumbers usage={usage} />
@@ -80,6 +85,11 @@ export function AccountMenuRow({
           )}
         </span>
       </span>
+      {signsIn && (
+        <span className="pl-[22px] text-[10px] font-normal leading-[15px] text-[var(--text-muted)]">
+          Signed out. Sign in, then use it here
+        </span>
+      )}
       {signedIn && sameAsName && (
         <span className="pl-[22px] text-[10px] font-normal text-[var(--accent-amber-text)]">
           Same login as {sameAsName}

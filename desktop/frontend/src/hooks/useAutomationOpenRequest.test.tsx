@@ -16,6 +16,7 @@ let container: HTMLDivElement;
 let root: Root;
 const refetch = vi.fn(async () => {});
 const onOpen = vi.fn();
+const onRun = vi.fn();
 
 interface HarnessProps {
   host: string | null;
@@ -24,7 +25,7 @@ interface HarnessProps {
 }
 
 function Harness({ host, visible, rows }: HarnessProps) {
-  useAutomationOpenRequest(host, visible, rows, refetch, onOpen);
+  useAutomationOpenRequest(host, visible, rows, refetch, onOpen, onRun);
   return null;
 }
 
@@ -40,6 +41,7 @@ beforeEach(() => {
   useAutomationOpen.getState().clear();
   refetch.mockClear();
   onOpen.mockClear();
+  onRun.mockClear();
   toastError.mockClear();
   container = document.createElement("div");
   document.body.appendChild(container);
@@ -57,14 +59,22 @@ describe("useAutomationOpenRequest", () => {
     render(null, "api");
     expect(onOpen).not.toHaveBeenCalled();
     render([local, shared], "api");
-    expect(onOpen).toHaveBeenCalledWith(shared, "api", undefined);
+    expect(onOpen).toHaveBeenCalledWith(shared, expect.objectContaining({ project: "api" }));
     expect(useAutomationOpen.getState().request).toBeNull();
   });
 
   it("opens a global automation without a project on the app-wide page", () => {
     render([local, shared], null);
     request("audit", null);
-    expect(onOpen).toHaveBeenCalledWith(shared, null, undefined);
+    expect(onOpen).toHaveBeenCalledWith(shared, expect.objectContaining({ project: null }));
+  });
+
+  it("runs the automation in place of opening it when that's asked", () => {
+    render([local, shared], null);
+    act(() => useAutomationOpen.getState().open({ id: "audit", project: null, host: null, run: true }));
+    expect(onRun).toHaveBeenCalledWith(shared);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(useAutomationOpen.getState().request).toBeNull();
   });
 
   it("leaves a request to the view it names", () => {
@@ -81,7 +91,7 @@ describe("useAutomationOpenRequest", () => {
     request("nightly", "web");
     expect(onOpen).not.toHaveBeenCalled();
     render([local], "web", true);
-    expect(onOpen).toHaveBeenCalledWith(local, "web", undefined);
+    expect(onOpen).toHaveBeenCalledWith(local, expect.objectContaining({ project: "web" }));
   });
 
   it("refetches once for one the list doesn't have yet", () => {
@@ -92,7 +102,7 @@ describe("useAutomationOpenRequest", () => {
     render(rows);
     expect(toastError).not.toHaveBeenCalled();
     render([local, shared]);
-    expect(onOpen).toHaveBeenCalledWith(shared, "web", undefined);
+    expect(onOpen).toHaveBeenCalledWith(shared, expect.objectContaining({ project: "web" }));
     expect(refetch).toHaveBeenCalledTimes(1);
   });
 

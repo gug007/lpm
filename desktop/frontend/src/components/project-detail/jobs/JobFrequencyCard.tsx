@@ -10,6 +10,7 @@ import { HostClockLine } from "./HostClockLine";
 import { THIS_COMPUTER, type JobComputer } from "./useJobComputer";
 import { CronScheduleEditor } from "./cron/CronScheduleEditor";
 import { EventScheduleRows } from "./EventScheduleRows";
+import type { ForgeTrouble } from "./useEventForge";
 import type { CronAIContext } from "./cron/CronDescribeBox";
 import { Card, GroupLabel, Row, TIME_INPUT_CLASS } from "./JobFormRows";
 import type { JobDraft, JobInfo, ScheduleKind } from "../../../jobsFormat";
@@ -23,9 +24,9 @@ const KIND_OPTIONS: { value: ScheduleKind; label: string }[] = [
 ];
 
 // "1 random day a week", "2 random days a week" … up to one short of the pool,
-// since picking all of them is what "all of them" already means.
-function pickOptions(pool: number): { value: string; label: string }[] {
-  const options = [{ value: "0", label: "All of them" }];
+// since picking all of them is what `every` already means.
+function pickOptions(pool: number, every: string): { value: string; label: string }[] {
+  const options = [{ value: "0", label: every }];
   for (let n = 1; n < pool; n++) {
     options.push({
       value: String(n),
@@ -52,8 +53,15 @@ export function JobFrequencyCard({
   problem: string | null;
   ai: CronAIContext;
   // The one project the job runs in, the paired computer it lives on, and
-  // whether its runs can work in a copy, for the event's pickers.
-  event: { project?: string; host?: string; canDuplicate: boolean };
+  // whether its runs can work in a copy, for the event's pickers, what keeps
+  // GitHub or GitLab from telling of it, and the way to pick a project.
+  event: {
+    project?: string;
+    host?: string;
+    canDuplicate: boolean;
+    forge?: ForgeTrouble | null;
+    onPickProject?: () => void;
+  };
   // The computer that runs the job, by whose clock its times are.
   computer?: JobComputer;
   /** The job being edited, as saved. */
@@ -66,7 +74,7 @@ export function JobFrequencyCard({
   const atTime = draft.scheduleMode === "time";
   const byWeek = repeat === "daily" || repeat === "weekly";
   // The days a random pick draws from: the ones selected, or all seven.
-  const dayPool = draft.days.length === 0 ? 7 : draft.days.length;
+  const dayPool = repeat === "daily" ? 7 : draft.days.length;
   const picked = draft.randomDays ? Math.min(draft.pickDays, dayPool) : 0;
 
   // Each switch carries the schedule across when the other side can say it.
@@ -141,7 +149,7 @@ export function JobFrequencyCard({
           <Row label="On" alignTop>
             <WeekdayPicker
               value={draft.days}
-              onChange={(days) => patch({ days })}
+              onChange={(days) => patch({ weekly: true, days })}
             />
           </Row>
         )}
@@ -158,7 +166,7 @@ export function JobFrequencyCard({
           </Row>
         )}
         {byWeek && dayPool > 1 && (
-          <Row label="Use">
+          <Row label="Days">
             <RowSelect
               value={String(picked)}
               onChange={(v) => {
@@ -169,7 +177,7 @@ export function JobFrequencyCard({
                     : { randomDays: true, pickDays: n },
                 );
               }}
-              options={pickOptions(dayPool)}
+              options={pickOptions(dayPool, repeat === "daily" ? "Every day" : "Every picked day")}
             />
           </Row>
         )}

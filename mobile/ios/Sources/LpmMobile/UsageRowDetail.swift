@@ -4,6 +4,7 @@ import SwiftUI
 /// a project's screen a button that switches the project to the row's account —
 /// the desktop's "Switch to …" on a right-click.
 struct UsageRowDetail: View {
+    @Environment(AppModel.self) private var model
     let row: UsageRow
     let inUse: ClaudeInUse?
     let switchTarget: String?
@@ -12,7 +13,8 @@ struct UsageRowDetail: View {
     let onSwitch: ((String) -> Void)?
 
     private var footer: [String] {
-        [row.account.flatMap { inUse?.note(for: $0) }, row.spentLine].compactMap { $0 }
+        [row.signedOut ? "Signed out. Sign in on your Mac, in Settings › Accounts & usage." : nil,
+         row.account.flatMap { inUse?.note(for: $0) }, row.spentLine].compactMap { $0 }
     }
 
     var body: some View {
@@ -22,7 +24,7 @@ struct UsageRowDetail: View {
             }
             if let data = row.data {
                 UsageProviderCardView(data: data, now: now, macNow: macNow,
-                                      title: row.label, subtitle: row.subtitle,
+                                      title: row.label, subtitle: row.subtitle, plan: row.plan,
                                       footer: footer, fill: Color(.tertiarySystemGroupedBackground),
                                       fiveHourFirst: row.windowShort == "5h")
             } else {
@@ -60,6 +62,17 @@ struct UsageRowDetail: View {
         .disabled(pinned)
     }
 
+    /// Why there are no limits to show: the Mac reads Claude's only once that is
+    /// turned on there. A signed-out account's footer says it all.
+    private var noReading: [String] {
+        if row.signedOut { return [] }
+        if row.provider == "claude", model.usage.snapshot?.claudeEnabled == false {
+            return ["Claude's 5-hour and weekly limits are off.",
+                    "Turn on Read Claude usage in lpm on your Mac, in Settings › Accounts & usage."]
+        }
+        return ["Limits show after its next reply."]
+    }
+
     /// A row with nothing but the day's spend, or an account that hasn't run
     /// yet, has no windows to draw — the desktop's plain tooltip.
     private var waiting: some View {
@@ -77,9 +90,12 @@ struct UsageRowDetail: View {
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
             }
-            Text("No usage window reported yet.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            ForEach(noReading, id: \.self) { line in
+                Text(line)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(16)

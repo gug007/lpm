@@ -19,6 +19,9 @@ import { RunKindPicker } from "./RunKindPicker";
 import { JobActionField } from "./JobActionField";
 import { JobCommandInput } from "./JobCommandInput";
 import { useJobDefaultAgent } from "./useJobDefaultAgent";
+import { useMissingAgents } from "./useMissingAgents";
+import { useEventForge } from "./useEventForge";
+import { MissingAgentNote } from "./MissingAgentNote";
 import { JobScopeRow } from "./JobScopeRow";
 import { SendToConnectModal } from "./SendToConnectModal";
 import { RemoveCopiesCheckbox } from "./RemoveCopiesCheckbox";
@@ -34,16 +37,16 @@ import {
   clearJobStateGlobal,
   deleteJob,
   deleteJobGlobal,
-  readJobPayloadFrom,
 } from "../../../jobsConfig";
 import { useJobHost } from "./useJobHost";
 import { useJobComputer } from "./useJobComputer";
 import { listedMachines } from "../../../jobsMachines";
 import { saveJobDraft, scopeProject } from "../../../jobsSave";
+import { afterJobSaved, isOff } from "../../../jobSaved";
+import { readJobDraft } from "../../../jobDuplicate";
 import {
   defaultJobDraft,
   jobScopePhrase,
-  payloadToDraft,
   validateJobDraft,
   type JobDraft,
   type JobInfo,
@@ -73,7 +76,7 @@ interface JobEditorModalProps {
   // null = create a new job; otherwise edit that project's job (its body is
   // read from the layer that defines it on open).
   editing: { project: string; job: JobInfo } | null;
-  // Which of the edited job's settings to open it at.
+  // Which of the job's settings to open it at.
   startAt?: AutomationEditSpot;
   // The job being edited has a run alive, so its copies have to stay.
   running?: boolean;
@@ -131,6 +134,10 @@ export function JobEditorModal({
   // is remounted whenever the draft is replaced wholesale — on open, and again
   // when an edited job's body arrives from disk.
   const [composerSession, setComposerSession] = useState(0);
+  // Whether saving turns on one that is off.
+  const [turnOn, setTurnOn] = useState(false);
+  // How many times the event's rows asked for the Runs in menu.
+  const [pickProject, setPickProject] = useState(0);
   const nameRef = useRef<HTMLInputElement>(null);
   const promptRef = useRef<ComposerValue>(draft.prompt);
   // The Claude account the saved automation runs on, if it has its own.
@@ -152,13 +159,17 @@ export function JobEditorModal({
   const storeProjects = useAppStore((s) => s.projects);
   const actionProject = storeProjects.find((p) => p.name === runProject);
   const actions = actionProject && actionsReadable(actionProject) ? actionsFor(actionProject.name) : null;
+  // Projects picked together are on one site, or the first one's is asked.
+  const forge = useEventForge(open, draft, computer, storeProjects.find((p) => p.name === draft.targets[0]));
   // A terminal action that starts an agent CLI can be handed a prompt to work on.
   const selectedAction = findActionByPath(actions ?? [], draft.action);
   const actionAgent =
     selectedAction?.type === "terminal" ? detectAICLI(selectedAction.cmd) : null;
   const actionLaunchesAgent = actionAgent !== null;
   const defaultAgent = useJobDefaultAgent(open, machine, draft.machines);
-  const runsClaude = (draft.agent || defaultAgent || "claude") === "claude";
+  const missingAgents = useMissingAgents(open, computer);
+  const runsWith = draft.agent || defaultAgent;
+  const runsClaude = (runsWith || "claude") === "claude";
   // AI-edit runs in the project the job runs in; a standalone or multi-project
   // job has no single root, so it gets a plain prompt field.
   // "Refine with AI" and prompt history both only need *a* project context — the
@@ -190,28 +201,21 @@ export function JobEditorModal({
     setSaved(null);
     setSaving(false);
     setTouched(false);
+    setPickProject(0);
+    setTurnOn(false);
     setComposerSession((n) => n + 1);
     if (!editing) {
-      setDraft({ ...defaultJobDraft(), ...newDraft, ...(newProject ? { targets: [newProject] } : {}) });
+      setDraft({ ...defaultJobDraft(), ...(newProject ? { targets: [newProject] } : {}), ...newDraft });
       setLoading(false);
-      setTimeout(() => nameRef.current?.focus(), 50);
+      if (startAt !== "runsIn") setTimeout(() => nameRef.current?.focus(), 50);
       return;
     }
     setLoading(true);
     let cancelled = false;
-    readJobPayloadFrom(editing.project, editing.job.source ?? "project", editing.job.id)
-      .then((payload) => {
+    readJobDraft(editing.project, editing.job)
+      .then((next) => {
         if (cancelled) return;
-        const next = payload ? payloadToDraft(payload) : defaultJobDraft();
         savedAccountRef.current = next.claudeAccount;
-        // Only the shared layer carries a `projects` field: its absence there
-        // means every project, while a project- or repo-layer job runs in the
-        // one project whose config declares it.
-        if (editing.job.source === "global") {
-          next.everyProject = !Array.isArray(payload?.projects);
-        } else {
-          next.targets = [editing.project];
-        }
         setDraft(next);
         setSaved(next);
         setComposerSession((n) => n + 1);
@@ -251,15 +255,13 @@ export function JobEditorModal({
     const host = first?.slug && first.connected ? first.slug : undefined;
     if (host !== machine.host) {
       machine.setHost(host);
-      setScope([]);
+      set("targets", []);
     }
   };
 
   const set = <K extends keyof JobDraft>(key: K, value: JobDraft[K]) => {
     patch({ [key]: value } as Partial<JobDraft>);
   };
-
-  const setScope = (next: string[]) => set("targets", next);
 
   // Mirrors the prompt for setPrompt to compare against. Written during render so
   // it is already current when the freshly mounted composer reports its seed.
@@ -314,7 +316,7 @@ export function JobEditorModal({
     }
     setSaving(true);
     try {
-      await saveJobDraft(
+      const id = await saveJobDraft(
         draft.runMode === "action" && !actionLaunchesAgent
           ? { ...draft, prompt: EMPTY_COMPOSER }
           : draft,
@@ -322,7 +324,16 @@ export function JobEditorModal({
         knownIds?.(null) ?? [],
         machine.host,
       );
-      toast.success(isEditing ? "Automation updated" : "Automation created");
+      await afterJobSaved({
+        id,
+        draft,
+        before: editing?.job,
+        turnOn,
+        everywhere: projects.filter(machine.onHost),
+        host: machine.host,
+        tab: newProject,
+        zone: computer.clock?.zone,
+      });
       onSaved();
       onClose();
     } catch (err) {
@@ -378,17 +389,11 @@ export function JobEditorModal({
     onClose,
   });
 
-  // Two scopes the picker can't rewrite: a repo job is declared by the project's
-  // own checked-in config, which travels with that folder (moving it would mean
-  // editing the repo, as its missing Delete already reflects), and an
-  // every-project job's scope has no equivalent in a list of projects.
-  const lockedScope = !isEditing
-    ? undefined
-    : source === "repo"
-      ? displayNameForProjectName(editing.project, storeProjects)
-      : draft.everyProject
-        ? "Every project"
-        : undefined;
+  // A scope the picker can't rewrite: a repo job is declared by the project's own
+  // checked-in config, which travels with that folder (moving it would mean
+  // editing the repo, as its missing Delete already reflects).
+  const lockedScope =
+    editing && source === "repo" ? displayNameForProjectName(editing.project, storeProjects) : undefined;
 
   // What removal takes the job from, read off the saved job rather than the
   // draft — the scope on screen may not be the one being deleted.
@@ -489,7 +494,7 @@ export function JobEditorModal({
                     placeholder="Check for dependency updates. If there are none, stop. Otherwise duplicate this project with the lpm CLI, upgrade them in the copy, and run the tests."
                     history={composerHistory}
                     aiCwd={aiCwd}
-                    memory={memoryFor(draft.agent || defaultAgent)}
+                    memory={memoryFor(runsWith)}
                     footer={
                       <>
                         <span className="min-w-0 flex-1" />
@@ -498,11 +503,15 @@ export function JobEditorModal({
                           model={draft.model}
                           effort={draft.effort}
                           defaultAgent={defaultAgent}
+                          missing={missingAgents}
                           onChange={patch}
                         />
                       </>
                     }
                   />
+                )}
+                {draft.runMode === "prompt" && runsWith && missingAgents.includes(runsWith) && (
+                  <MissingAgentNote agent={runsWith} computer={computer} />
                 )}
                 {draft.runMode === "cmd" && (
                   <JobCommandInput value={draft.cmd} onChange={(cmd) => set("cmd", cmd)} />
@@ -534,10 +543,11 @@ export function JobEditorModal({
                 )}
                 <JobScopeRow
                   sendToOpen={startAt === "sendTo" && !loading}
+                  runsInOpen={pickProject}
+                  runsInFocused={startAt === "runsIn"}
                   host={machine.host ?? null}
                   draft={draft}
                   patch={patch}
-                  onScope={setScope}
                   options={projectOptions}
                   machines={
                     machine.choices.length > 1 ||
@@ -573,7 +583,13 @@ export function JobEditorModal({
                 patch={patch}
                 problem={scheduleProblem}
                 ai={{ project: contextProject, cwd: aiCwd ?? "" }}
-                event={{ project: runProject, host: machine.host, canDuplicate }}
+                event={{
+                  project: runProject,
+                  host: machine.host,
+                  canDuplicate,
+                  forge,
+                  onPickProject: () => setPickProject((n) => n + 1),
+                }}
                 computer={computer}
                 saved={editing?.job}
               />
@@ -584,6 +600,15 @@ export function JobEditorModal({
             draft={draft}
             saved={editing?.job}
             computer={computer}
+            forge={forge}
+            onTurnOn={
+              editing && isOff(editing.job) && !turnOn
+                ? () => {
+                    setTurnOn(true);
+                    set("enabled", true);
+                  }
+                : undefined
+            }
             hint={(touched || isEditing) && !loading ? validationError : null}
             saving={saving}
             imagesPending={imagesPending}

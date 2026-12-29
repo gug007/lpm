@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   claudeLimitsAccount: vi.fn(),
   terminalClaudeAccount: vi.fn(),
   peerInvoke: vi.fn(),
+  peerSettings: vi.fn(),
   app: { selected: null as string | null, projects: [] as unknown[] },
 }));
 
@@ -21,6 +22,8 @@ vi.mock("../../bridge/commands", () => ({
   ClaudeLimitsAccount: mocks.claudeLimitsAccount,
   TerminalClaudeAccount: mocks.terminalClaudeAccount,
   PeerInvoke: mocks.peerInvoke,
+  PeerSettingsGet: mocks.peerSettings,
+  CodexAccounts: vi.fn(() => new Promise(() => {})),
   AcceptClaudePoolPick: vi.fn(),
   ClaudePoolState: vi.fn(),
   ResumeClaudePool: vi.fn(),
@@ -35,7 +38,9 @@ vi.mock("../../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
 }));
 
+import { useAccountSignIn } from "../store/accountSignIn";
 import { useAccountsStore } from "../store/accounts";
+import { useCodexAccountsStore } from "../store/codexAccounts";
 import { useClaudePoolStore, type ClaudePool } from "../store/claudePool";
 import { useMachineClaudeStore } from "../store/machineClaude";
 import { useProjectClaudeTabs } from "../store/projectClaudeTabs";
@@ -125,6 +130,8 @@ beforeEach(() => {
   useAccountsStore.setState({ accounts: [], statuses: {}, usage: {} });
   useClaudePoolStore.setState({ pool: null });
   useMachineClaudeStore.setState({ machines: {}, aliases: {} });
+  useCodexAccountsStore.setState({ machines: {} });
+  useAccountSignIn.setState({ asked: null });
   useProjectClaudeTabs.setState({ byProject: {} });
   useTerminalClaudeAccounts.setState({ accounts: {} });
   useTerminalTitles.setState({ byProject: {}, focusedByProject: {}, onScreenByProject: {} });
@@ -179,6 +186,103 @@ describe("SidebarUsage", () => {
     await render();
     const [weeklyAfter, fiveHourAfter] = await labels();
     expect(fiveHourAfter).toBeLessThan(weeklyAfter);
+  });
+
+  describe("with no limits read yet", () => {
+    const hoverText = async (name: string) => {
+      const row = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith(name))!;
+      await act(async () => {
+        row.parentElement!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+        row.parentElement!.dispatchEvent(new MouseEvent("pointerover", { bubbles: true }));
+        vi.advanceTimersByTime(300);
+      });
+      await act(async () => {});
+      return document.body.querySelector('[role="tooltip"]')?.textContent ?? "";
+    };
+
+    beforeEach(() => {
+      mocks.agentLimits.mockResolvedValue({});
+      mocks.agentUsageMachines.mockResolvedValue(today(5));
+    });
+
+    it("says Claude's are off, and that a click turns them on", async () => {
+      useSettingsStore.setState({ claudeLimitsEnabled: false });
+      const onOpen = vi.fn();
+      await render(onOpen);
+      expect(await hoverText("Claude")).toContain("Claude's 5-hour and weekly limits are off.Click to turn them on");
+      act(() => container.querySelector("button")!.click());
+      expect(onOpen).toHaveBeenCalledOnce();
+    });
+
+    it("says when they show once they are read", async () => {
+      useSettingsStore.setState({ claudeLimitsEnabled: true });
+      await render();
+      expect(await hoverText("Claude")).toContain("Limits show after its next reply.");
+    });
+
+    it("goes by the setting of the computer the project is on", async () => {
+      useSettingsStore.setState({ claudeLimitsEnabled: true });
+      mocks.app.selected = "peer-abcdef12-api";
+      mocks.peerInvoke.mockImplementation(async (_: string, cmd: string) => (cmd === "agent_limits" ? {} : null));
+      mocks.agentUsageMachines.mockResolvedValue({
+        ...today(5),
+        machine: "abcdef12",
+        machines: [{ slug: "abcdef12", alias: "Mini", online: true, supported: true }],
+      });
+      mocks.peerSettings.mockResolvedValue({ claudeLimitsEnabled: false });
+      await render();
+      expect(await hoverText("Claude")).toContain("limits are off.");
+      expect(mocks.peerSettings).toHaveBeenCalledWith("abcdef12");
+    });
+  });
+
+  describe("an account that is signed out", () => {
+    const out = { signedIn: false, email: "" };
+    const row = (name: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith(name))!;
+
+    it("says so in place of its numbers, and signs in from there", async () => {
+      mocks.agentLimits.mockResolvedValue(weekly({ work: 38, default: 65 }));
+      useAccountsStore.setState({
+        accounts: [{ id: "work", label: "Work" }],
+        statuses: { default: { signedIn: true, email: "a@b.c" }, work: out },
+      });
+      await render();
+      expect(row("Work").textContent).toContain("Signed out");
+      expect(row("Work").textContent).not.toContain("38%");
+      expect(row("Main login").textContent).toContain("65%");
+      act(() => container.querySelector<HTMLElement>('[aria-label="Sign in to Work"]')!.click());
+      expect(useAccountSignIn.getState().asked).toMatchObject({ tool: "claude", host: null, account: { id: "work" } });
+      await act(async () =>
+        useAccountsStore.setState({ statuses: { work: { signedIn: true, email: "w@b.c" } } }),
+      );
+      expect(row("Work").textContent).toContain("38%");
+    });
+
+    it("does the same for Codex, whose rows have a menu once there are two", async () => {
+      const machine = { usage: {}, profileHome: false };
+      const yes = { signedIn: true, email: "", plan: "" };
+      mocks.app.selected = "api";
+      mocks.app.projects = [{ name: "api" }];
+      await act(async () => useCodexAccountsStore.setState({ machines: { "": { ...machine, accounts: [], statuses: { default: yes } } } }));
+      await render();
+      const menu = async (name: string) => {
+        await act(async () => void row(name).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true })));
+        return document.body.textContent ?? "";
+      };
+      expect(await menu("Codex")).not.toContain("Codex accounts…");
+      await act(async () =>
+        useCodexAccountsStore.setState({
+          machines: {
+            "": { ...machine, accounts: [{ id: "studio", label: "Studio" }], statuses: { default: yes, studio: { ...out, plan: "" } } },
+          },
+        }),
+      );
+      expect(row("Studio").textContent).toContain("Signed out");
+      const text = await menu("Studio");
+      expect(text).toContain("Switch to Studio");
+      expect(text).toContain("New sessions in api");
+      expect(text).toContain("Codex accounts…");
+    });
   });
 
   it("draws the use past the pace tick in red", async () => {

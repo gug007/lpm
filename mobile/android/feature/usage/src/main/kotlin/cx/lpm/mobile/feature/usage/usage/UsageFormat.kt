@@ -76,6 +76,13 @@ fun computePace(win: LimitWindow?, windowMs: Double, now: Double): Pace? {
     return Pace(expired, elapsedPercent, ratio, verdict, exhaustsInMs)
 }
 
+/**
+ * How long a window burning faster than it refills has left; null when it lasts until its
+ * reset.
+ */
+fun runsOutIn(pace: Pace?): Double? =
+    pace?.takeIf { !it.expired && it.verdict == PaceVerdict.Over }?.exhaustsInMs
+
 /** The verdict in words; empty when there is nothing worth judging yet. */
 fun paceLabel(pace: Pace?): String = when (pace?.verdict) {
     PaceVerdict.Over -> "too fast"

@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.ActionBgOutput
 import cx.lpm.mobile.core.model.BackgroundRunInfo
 import cx.lpm.mobile.core.model.BackgroundRunSummary
+import cx.lpm.mobile.core.model.SessionAccount
 import cx.lpm.mobile.core.model.TerminalInfo
 import java.util.UUID
 import kotlinx.coroutines.delay
@@ -79,7 +80,7 @@ class ActionsStore(private val session: MacSession) : SessionStore {
      * Run a terminal or command action on the Mac, waiting for the link if it's down.
      * [onSpawn] is told about the terminal it opens. [confirmed] says the phone already
      * asked for its inputs and confirmation, so the Mac doesn't ask again. [prompt] is
-     * the first prompt for the agent the action opens.
+     * the first prompt for the agent the action opens, and [account] what it starts on.
      */
     fun runAction(
         project: String,
@@ -87,6 +88,7 @@ class ActionsStore(private val session: MacSession) : SessionStore {
         inputValues: Map<String, String> = emptyMap(),
         confirmed: Boolean = false,
         prompt: String = "",
+        account: SessionAccount? = null,
         onSpawn: ((TerminalInfo) -> Unit)? = null
     ) {
         val label = session.store<ProjectsStore>().state.value.project(project)?.actions
@@ -94,7 +96,7 @@ class ActionsStore(private val session: MacSession) : SessionStore {
             ?.firstOrNull { it.name == action }
             ?.label ?: action
         session.store<TerminalsStore>().spawnTerminal(project, "Run “$label”", onSpawn) { c ->
-            c.runAction(project, action, inputValues, confirmed, prompt)
+            c.runAction(project, action, inputValues, confirmed, prompt, account)
         }
     }
 

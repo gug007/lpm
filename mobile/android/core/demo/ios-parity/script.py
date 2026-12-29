@@ -649,6 +649,16 @@ at(45000, 'jobHistory', project='', jobId='window'); at(45000, 'jobHistory', pro
 at(45000, 'jobConfig', project='', jobId='window'); at(45000, 'jobConfig', project='blog', jobId='daily2')
 at(45100, 'sendJobFollowup', project='storefront', jobId='nightly-tests', at=0, message='why?')
 at(52000, 'jobHistory', project='storefront', jobId='nightly-tests')
+# one automation in two projects runs in both
+at(53000, 'saveJob', id='shared', source='global', job={'label': 'Shared', 'projects': ['storefront', 'blog'], 'schedule': {'at': '09:00'}, 'run': {'prompt': 'Check', 'agent': 'claude'}})
+at(53000, 'saveJob', id='alone', source='global', job={'label': 'Alone', 'projects': [], 'schedule': {'manual': True}, 'run': {'cmd': 'ls'}})
+at(53100, 'runJob', project='storefront', jobId='shared'); at(53200, 'jobs')
+at(63000, 'jobs'); at(63000, 'jobHistory', project='blog', jobId='shared'); at(63000, 'jobHistory', project='', jobId='alone')
+# every automation paused until somebody resumes them, then for a while that runs out
+at(63300, 'pauseJobs'); at(63400, 'jobs')
+at(63500, 'resumeJobs'); at(63600, 'jobs')
+at(63700, 'pauseJobs', until=1792089000 + 3600); at(63800, 'jobs')
+at(63900, 'pauseJobs', until=1792089000 + 70); at(64000, 'jobs'); at(72000, 'jobs')
 at(73000, 'limits')
 
 at(66000, 'uploadBegin', id='demo-storefront-1', name='clip.mov', size=5, reqId='u1')
@@ -925,9 +935,11 @@ for p in ['/Users/demo/dev/storefront/package.json', '~/dev/storefront/component
 at(77000, 'locatePath', project='nope', path='/x'); at(77000, 'locatePath', project='storefront')
 at(77100, 'newTerminal', project='storefront', agent='claude', model='opus', effort='high', prompt='Fix the tax rounding\nThen run the tests')
 at(77100, 'newTerminal', project='storefront', agent='codex', model='', effort='', prompt='')
+at(77100, 'newTerminal', project='storefront', agent='claude', account='work')
 at(77100, 'newTerminal', project='storefront', agent='nope')
 at(77100, 'runAction', project='storefront', action='fix-tests', prompt='Fix the failing checks')
 at(77100, 'runAction', project='storefront', action='fix-tests', prompt='')
+at(77100, 'runAction', project='storefront', action='fix-tests', agent='claude', account='personal')
 at(77200, 'resumeSession', project='storefront', provider='codex', sessionId='019a6c2e-zustand',
    title='Migrate cart store to Zustand')
 at(77300, 'agentSessions', project='storefront', search='zustand', limit=40)
@@ -1314,6 +1326,8 @@ at(122000, 'copyMerge', project='storefront-4'); at(122000, 'copyMergeInto', pro
 at(123000, 'copyMerge', project='storefront-4')
 at(123000, 'git', project='storefront-4'); at(123000, 'git', project='storefront')
 at(125500, 'copySetupOutput', project='storefront-4')
+# a run of the assistant's goes on in a terminal of the project it ran in
+at(125600, 'continueJobRun', project='blog', jobId='shared', at=0); at(125700, 'terminals', project='blog')
 steps.append({'at': 128000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

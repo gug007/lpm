@@ -11,13 +11,17 @@ import {
   updatedText,
 } from "./stats/limitsFormat";
 import { UsageMeter } from "./UsageMeter";
-import { UsageOldReading, type UsageReader } from "./UsageOldReading";
+import { UsageOldReading } from "./UsageOldReading";
+import { UsageReadButton, type UsageReader } from "./UsageReadButton";
 
 interface UsageProviderCardProps {
   data: ProviderLimits;
   now: number;
   title: string;
   subtitle?: string;
+  /** A Claude account's plan, left out while it isn't known: its reading names
+   *  only the model that replied last. Codex's reading has the plan itself. */
+  plan?: string;
   /** Extra line under the meters — the sidebar's popover adds the day's spend,
    *  which the windows themselves do not carry. */
   footer?: ReactNode;
@@ -38,6 +42,7 @@ export function UsageProviderCard({
   now,
   title,
   subtitle,
+  plan,
   footer,
   stacked = false,
   fiveHourFirst = false,
@@ -48,6 +53,8 @@ export function UsageProviderCard({
   const meta = providerMeta(data.provider);
   const stale = now - data.updatedAt > STALE_MS;
   const old = now - data.updatedAt > OLD_MS;
+  const rereader = stale && !old ? reader : undefined;
+  const tag = data.provider === "claude" ? plan : data.label;
   const weekly = {
     label: "Weekly",
     id: "weekly" as ReminderWindow,
@@ -90,9 +97,9 @@ export function UsageProviderCard({
           </span>
         )}
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {data.label && (
+          {tag && (
             <span className="rounded border border-[var(--border)] px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-[var(--text-secondary)]">
-              {data.label}
+              {tag}
             </span>
           )}
           <span
@@ -101,6 +108,7 @@ export function UsageProviderCard({
           >
             {updatedText(data.updatedAt, now)}
           </span>
+          {rereader && <UsageReadButton reader={rereader} />}
         </div>
       </header>
 
@@ -123,6 +131,10 @@ export function UsageProviderCard({
             />
           ))}
         </div>
+      )}
+
+      {rereader?.error && (
+        <p className="mt-3 text-xs text-[var(--accent-red-text)]">{rereader.error}</p>
       )}
 
       {footer && (

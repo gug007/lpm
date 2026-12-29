@@ -1,14 +1,16 @@
 import type { AgentUsageStats, DailyUsage, UsageBreakdown } from "../../types";
 import { providerMeta } from "./statsDerive";
-import { addTokens, emptyTokens, foldDays, modelsTotal, onlyProject } from "./usageFold";
+import { addTokens, emptyTokens, foldDays, modelsTotal, onlyProjects } from "./usageFold";
 import { addDays, dayStartMs } from "./statsDates";
+import { type Copies, countsToward } from "./statsGroups";
 
 export interface DayRange {
   from: string;
   to: string;
 }
 
-/** What the Stats page is narrowed to: a span of days, a project, both or neither. */
+/** What the Stats page is narrowed to: a span of days, a project with its copies
+ *  (or one copy, or the removed projects), both or neither. */
 export interface StatsScope {
   range: DayRange | null;
   project: string | null;
@@ -35,8 +37,13 @@ export function nextRange(
   return current?.from === picked.from && current.to === picked.to ? null : picked;
 }
 
-export function projectDaily(daily: DailyUsage[], project: string | null): DailyUsage[] {
-  return project ? daily.map((day) => onlyProject(day, project)) : daily;
+export function projectDaily(
+  daily: DailyUsage[],
+  project: string | null,
+  copies?: Copies,
+): DailyUsage[] {
+  if (!project) return daily;
+  return daily.map((day) => onlyProjects(day, (name) => countsToward(project, name, copies)));
 }
 
 function byTokens(a: UsageBreakdown, b: UsageBreakdown): number {
@@ -84,13 +91,13 @@ export function scopeStats(stats: AgentUsageStats, scope: StatsScope): AgentUsag
   const { range, project } = scope;
   if (!range && !project) return stats;
   const days = range ? stats.daily.filter((day) => inRange(day.date, range)) : stats.daily;
-  const picked = projectDaily(days, project);
+  const picked = projectDaily(days, project, stats.copies);
   const folded = foldDays(picked);
   const from = range ? dayStartMs(range.from) : -Infinity;
   const until = range ? dayStartMs(addDays(range.to, 1)) : Infinity;
   const recentSessions = stats.recentSessions.filter(
     (session) =>
-      (!project || session.project === project) &&
+      (!project || countsToward(project, session.project, stats.copies)) &&
       session.lastAt >= from &&
       session.startedAt < until,
   );

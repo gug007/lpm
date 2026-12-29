@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.data.automations
 
 import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.answerJobQuestion
+import cx.lpm.mobile.core.data.client.continueJobRun
 import cx.lpm.mobile.core.data.client.deleteJob
 import cx.lpm.mobile.core.data.client.dismissJobQuestion
 import cx.lpm.mobile.core.data.client.markAllJobsSeen
@@ -39,16 +40,16 @@ import kotlinx.serialization.json.JsonObject
  * again whenever the Mac says it changed.
  */
 class AutomationsStore(private val session: MacSession) : SessionStore {
-    private val mutable = MutableStateFlow(AutomationsState())
+    internal val mutable = MutableStateFlow(AutomationsState())
     val state: StateFlow<AutomationsState> = mutable.asStateFlow()
 
     private val timeout = GenerationTimeout<String>(session.scope)
     private val answerWaiters = mutableMapOf<String, CompletableDeferred<String?>>()
-    private val client: LpmClient? get() = session.client
+    internal val client: LpmClient? get() = session.client
 
     override fun wire(client: LpmClient) {
         val c = client
-        c.onJobs = { jobs, machines, defaultAgent, error ->
+        c.onJobs = { jobs, machines, defaultAgent, missingAgents, error ->
             mutable.update {
                 if (error != null) {
                     it.copy(loaded = true, error = error)
@@ -57,6 +58,8 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
                         jobs = jobs,
                         machines = machines,
                         defaultAgent = defaultAgent,
+                        missingAgents = missingAgents,
+                        canPause = LpmClient.PAUSE_JOBS_FEATURE in c.hostFeatures,
                         loaded = true
                     )
                 }
@@ -84,6 +87,10 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
                 val output = live?.let { l -> it.liveOutput + (key to l) } ?: (it.liveOutput - key)
                 it.copy(liveOutput = output, error = error ?: it.error)
             }
+        }
+        c.onAutomationsPause = { error ->
+            mutable.update { it.copy(pausing = false, error = error ?: it.error) }
+            c.requestJobs()
         }
         c.onAutomationMutation = { project, jobId, error ->
             val key = automationKey(project, jobId)
@@ -119,8 +126,12 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
                 }
             }
         }
-        c.onJobSaved = { _, error -> finishMutation(error, c) }
-        c.onJobDeleted = { _, error -> finishMutation(error, c) }
+        c.onJobSaved = { id, error ->
+            finishMutation(error, c) { it.withSaved(id) }
+        }
+        c.onJobDeleted = { _, error ->
+            finishMutation(error, c) { it.copy(removing = false) }
+        }
         c.onJobsChanged = {
             c.requestJobs()
             for (key in state.value.history.keys) {
@@ -138,7 +149,9 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
     }
 
     override fun onConnectionReset() {
-        mutable.update { it.copy(pending = emptySet(), historyLoading = emptySet()) }
+        mutable.update {
+            it.copy(pending = emptySet(), historyLoading = emptySet(), pausing = false)
+        }
     }
 
     fun load() {
@@ -168,10 +181,13 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
 
     /**
      * Run, stop and pause reach every folder the job runs in: a shared job is one row
-     * on screen but keeps its state — and its runs — per project.
+     * on screen but keeps its state — and its runs — per project. A run doesn't start
+     * where the last one's copy still waits, and can be for one [project].
      */
-    fun run(job: AutomationJob) =
-        forEachTarget(job, job.openTargets) { c, target -> c.runJob(target, job.id) }
+    fun run(job: AutomationJob, project: String? = null) =
+        forEachTarget(job, project?.let(::listOf) ?: job.openTargets) { c, target ->
+            c.runJob(target, job.id)
+        }
 
     /** Stops the run in [project], or in every folder it runs in. */
     fun stop(job: AutomationJob, project: String? = null) =
@@ -186,19 +202,25 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
         c.takeOverJob(project, job.id)
     }
 
+    /** Resumes a finished run's conversation in a new terminal tab on the Mac. */
+    fun continueRun(job: AutomationJob, project: String, at: Long) =
+        forEachTarget(job, listOf(project)) { c, target -> c.continueJobRun(target, job.id, at) }
+
     fun setEnabled(job: AutomationJob, enabled: Boolean) =
         forEachTarget(job) { c, target -> c.setJobEnabled(target, job.id, enabled) }
 
     /**
-     * Reading a run reads everything under it, in every folder the automation runs
-     * in, since the row folds them into one unread count. [upTo] is the run that was
-     * opened; null reads the whole automation. Not pending: the Mac echoes
+     * Reading a run reads everything under it in the [project] it ran in. [upTo] is the
+     * run that was opened; null reads the whole automation, in every folder it runs in,
+     * since the row folds them into one unread count. Not pending: the Mac echoes
      * `jobs-changed` once the watermark moves.
      */
-    fun markSeen(job: AutomationJob, upTo: Long? = null) {
+    fun markSeen(job: AutomationJob, upTo: Long? = null, project: String? = null) {
         val c = client ?: return
         if (job.unread <= 0) return
-        for (target in job.runTargets) c.markJobSeen(target, job.id, upTo)
+        for (target in project?.let(::listOf) ?: job.runTargets) {
+            c.markJobSeen(target, job.id, upTo)
+        }
     }
 
     fun markAllSeen() {
@@ -316,18 +338,22 @@ class AutomationsStore(private val session: MacSession) : SessionStore {
         mutable.update { it.copy(mutationInFlight = true, mutationError = null) }
         timeout.arm(MUTATION, MUTATION_TIMEOUT_MS) {
             if (!state.value.mutationInFlight) return@arm
-            mutable.update { it.copy(mutationInFlight = false, mutationError = NO_REPLY) }
+            mutable.update { it.copy(mutationInFlight = false).withFailedMutation(NO_REPLY) }
         }
     }
 
-    private fun finishMutation(error: String?, c: LpmClient) {
+    private fun finishMutation(
+        error: String?,
+        c: LpmClient,
+        done: (AutomationsState) -> AutomationsState
+    ) {
         timeout.cancel(MUTATION)
         if (error != null) {
-            mutable.update { it.copy(mutationInFlight = false, mutationError = error) }
+            mutable.update { it.copy(mutationInFlight = false).withFailedMutation(error) }
             return
         }
         mutable.update {
-            it.copy(mutationInFlight = false, mutationDoneToken = it.mutationDoneToken + 1)
+            done(it).copy(mutationInFlight = false, mutationDoneToken = it.mutationDoneToken + 1)
         }
         c.requestJobs()
     }

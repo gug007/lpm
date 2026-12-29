@@ -7,6 +7,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
@@ -69,12 +71,51 @@ class EditorFormTest {
     }
 
     @Test
+    fun everyProjectTakesThePlaceOfThePicks() {
+        show()
+        compose.onNodeWithText("Also the ones you add later").assertExists()
+        compose.onNode(hasText("storefront") and hasClickAction()).performClick()
+        compose.onNodeWithText("Every project").performClick()
+        compose.onNodeWithText("Runs in every project.").assertExists()
+        compose.onNodeWithText("storefront").assertDoesNotExist()
+        assertEquals(emptyList<String>(), state.draft.targets)
+        assertTrue(state.draft.everyProject)
+    }
+
+    @Test
+    fun everyProjectSaysWhyItCant() {
+        state = state.copy(everyProjectProblem = "An action belongs to one project")
+        show()
+        compose.onNodeWithText("An action belongs to one project").assertExists()
+        compose.onNodeWithText("Every project").assertIsNotEnabled()
+    }
+
+    @Test
+    fun anAgentThatIsntInstalledSaysSo() {
+        val note = "Codex isn't installed on Studio, so its runs can't start."
+        state = state.copy(
+            draft = JobEditorDraft(agent = "codex"),
+            missingAgents = listOf("codex"),
+            missingAgentNote = note
+        )
+        show()
+        compose.onNodeWithText("Codex · Not installed").performScrollTo().assertExists()
+        compose.onNodeWithText(note).assertExists()
+    }
+
+    @Test
     fun certainDaysShowTheWeekAndTheSummaryFollows() {
         show()
-        compose.onNodeWithText("Every day").performScrollTo().performClick()
+        compose.onNodeWithText("Repeat").performScrollTo().performClick()
         compose.onNodeWithText("On certain days").performClick()
-        assertEquals(listOf("mon"), state.draft.days)
-        compose.onAllNodesWithText("T")[0].performScrollTo().performClick()
+        assertEquals(emptyList<String>(), state.draft.days)
+        compose.onNodeWithText("Pick at least one day.").assertExists()
+        compose.onNodeWithText("Days").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Monday").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Tuesday").performClick()
+        compose.onNodeWithContentDescription("Tuesday").assertIsSelected()
+        compose.onNodeWithText("Pick at least one day.").assertDoesNotExist()
+        compose.onNodeWithText("Every picked day").assertExists()
         assertEquals(listOf("mon", "tue"), state.draft.days)
         compose.onNodeWithText(
             "Mon, Tue at 09:00. It starts within a few minutes of that time, so automations " +

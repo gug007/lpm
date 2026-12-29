@@ -52,11 +52,12 @@ data class EarlierUsage(
     fun stopped(): EarlierUsage = copy(asked = null)
 
     private fun ask(after: Int): EarlierUsage {
-        val next = PERIODS.dropWhile { it != after }.drop(1).firstOrNull()
+        val next = Periods.dropWhile { it != after }.drop(1).firstOrNull()
         return copy(asked = next, answer = if (next == null) Answer.Never else answer)
     }
 
-    private companion object {
-        val PERIODS = listOf(1, 7, 30, 0)
+    companion object {
+        /** What the Stats screen offers, the shortest first; 0 = all time. */
+        val Periods = listOf(1, 7, 30, 0)
     }
 }

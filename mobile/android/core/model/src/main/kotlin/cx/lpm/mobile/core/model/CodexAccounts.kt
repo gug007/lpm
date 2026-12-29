@@ -34,7 +34,9 @@ data class CodexAccounts(val accounts: List<CodexAccountInfo>) {
 
     /** An id's name; "" is the main login, as a project's YAML writes it. */
     fun label(id: String): String {
-        if (id.isEmpty() || id == CODEX_MAIN_LOGIN) return "Main login"
+        if (id.isEmpty() || id == CODEX_MAIN_LOGIN) {
+            return accounts.firstOrNull { it.id == CODEX_MAIN_LOGIN }?.name ?: MAIN_LOGIN_NAME
+        }
         return accounts.firstOrNull { it.id == id }?.name ?: "Removed account"
     }
 

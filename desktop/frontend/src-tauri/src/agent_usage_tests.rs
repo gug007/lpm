@@ -67,12 +67,15 @@ fn longest_project_root_wins() {
             ProjectRoot {
                 name: "copy".into(),
                 root: PathBuf::from("/tmp/work/copy"),
+                ..Default::default()
             },
             ProjectRoot {
                 name: "parent".into(),
                 root: PathBuf::from("/tmp/work"),
+                ..Default::default()
             },
         ],
+        ..Default::default()
     };
     assert_eq!(
         matcher.project_for("/tmp/work/copy/src").as_deref(),

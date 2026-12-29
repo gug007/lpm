@@ -86,8 +86,8 @@ final class AccountLimitTests: XCTestCase {
         XCTAssertEqual(usage(weekly: window(100, in: 72), fiveHour: window(100, in: nil)).windowLabel, "5-hour")
     }
 
-    func testCloseToTheFiveHourLimitLeavesTheWeeklyRow() {
-        let row = usage(weekly: window(30, in: 600), fiveHour: window(99, in: 72))
+    func testAFiveHourLimitThatLastsUntilItsResetLeavesTheWeeklyRow() {
+        let row = usage(weekly: window(30, in: 600), fiveHour: window(95, in: 5))
         XCTAssertEqual(row.windowLabel, "weekly")
         XCTAssertFalse(row.reached)
     }

@@ -16,6 +16,7 @@ const validSpec: CustomSpec = {
   meterWidth: 7,
   icons: true,
   gitStatus: false,
+  resetTimes: false,
 };
 
 describe("status line validation", () => {

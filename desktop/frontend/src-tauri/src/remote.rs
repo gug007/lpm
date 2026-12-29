@@ -89,6 +89,7 @@ mod history_input;
 mod icon_count;
 mod issue_start;
 mod issues;
+mod job_pause;
 mod last_turn;
 mod limit_ways;
 mod listener;
@@ -255,6 +256,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_agents::LAUNCH_FEATURE,
     crate::remote_agents::SESSIONS_FEATURE,
     crate::remote_agents::ACTION_PROMPT_FEATURE,
+    crate::remote_agents::ACCOUNT_FEATURE,
     crate::remote_agents::TYPED_FEATURE,
     crate::remote_chat_search::FEATURE,
     crate::remote_files::FEATURE,
@@ -283,6 +285,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::weekly_recap::PHONE_MONTH_FEATURE,
     crate::remote_seen::FEATURE,
     paused::FEATURE,
+    job_pause::FEATURE,
     crate::remote_pins::FEATURE,
     crate::remote_history::FEATURE,
     crate::remote_history::SEARCH_FEATURE,
@@ -3059,7 +3062,8 @@ fn handle_msg(
                 ws,
                 json!({ "t": "jobs", "ok": true, "jobs": phone_jobs::for_phone(jobs, &v),
                 "machines": crate::jobs::machines::known_machines(),
-                "defaultAgent": crate::jobs::default_ai_cli() }),
+                "defaultAgent": crate::jobs::default_ai_cli(),
+                "missingAgents": phone_jobs::missing_agents() }),
             )?,
             Err(e) => send(ws, json!({ "t": "jobs", "ok": false, "error": e }))?,
         },
@@ -3143,6 +3147,23 @@ fn handle_msg(
                 let _ = out.try_send(reply.to_string());
             });
         }
+        // Reading the conversation's file and opening the tab are the Mac's window's.
+        "continueJobRun" => {
+            let project = str_field("project").unwrap_or_default();
+            let job_id = str_field("jobId").unwrap_or_default();
+            let at = v.get("at").and_then(Value::as_u64).unwrap_or_default();
+            let out = out.clone();
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let r = crate::jobs::continue_run::open_in_app(&app, &project, &job_id, at);
+                let mut reply = result_reply("continueJobRun", r);
+                reply["project"] = json!(project);
+                reply["jobId"] = json!(job_id);
+                let _ = out.try_send(reply.to_string());
+            });
+        }
+        "pauseJobs" => send(ws, job_pause::pause(app, &v))?,
+        "resumeJobs" => send(ws, job_pause::resume(app))?,
         "setJobEnabled" => {
             let project = str_field("project").unwrap_or_default();
             let job_id = str_field("jobId").unwrap_or_default();
@@ -3738,6 +3759,9 @@ fn handle_msg(
                         "inputValues": input_values, "confirmed": confirmed });
                     if let Some(prompt) = str_field("prompt").filter(|p| !p.trim().is_empty()) {
                         req["prompt"] = json!(prompt);
+                    }
+                    if let Some(account) = crate::remote_agents::action_account(&v) {
+                        req["account"] = account;
                     }
                     queue_run_action(hub, app, req);
                 }

@@ -1,5 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { claudeModelChoice } from "../../aiLimit";
+import { claudeModelChoice } from "../../limitModels";
 import type { TerminalViewHandle } from "../../components/TerminalView";
 import { continueWithModel } from "../../limitModelSwitch";
 import { useAppStore } from "../../store/app";
