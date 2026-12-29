@@ -304,10 +304,9 @@ fn it_goes_with_a_yes_only_once_tab_opened_its_box() {
 
 #[test]
 fn it_never_approves_the_next_command_that_says_its_words() {
-    for next in [command("git push origin main", None), {
-        let said = vec!["⏺ Bash(ls)".to_string(), "  ⎿  Yes, push".into()];
-        [said, command("git status", None)].concat()
-    }] {
+    let said = vec!["⏺ Bash(ls)".to_string(), "  ⎿  Yes, push".into()];
+    let under = [said, command("git status", None)].concat();
+    for next in [command("git push origin main", None), under] {
         let agent = Agent::new(
             command("npm test", None),
             Box::new(move |keys, held| {

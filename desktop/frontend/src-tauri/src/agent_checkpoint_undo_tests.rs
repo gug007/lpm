@@ -346,7 +346,6 @@ fn a_write_that_fails_in_a_folder_of_the_repo_brings_that_folder_back() {
 #[cfg(unix)]
 #[test]
 fn putting_every_file_back_changes_none_when_one_cant_be_written() {
-    use std::os::unix::fs::PermissionsExt;
     let (_d, root, repo) = setup();
     write(&root, "locked/c.txt", "c\n");
     let changes = [
@@ -355,7 +354,7 @@ fn putting_every_file_back_changes_none_when_one_cant_be_written() {
     ];
     let id = turn_writing(&root, &repo, 60_000, &changes);
     let locked = Path::new(&root).join("locked");
-    let mode = |bits| std::fs::set_permissions(&locked, PermissionsExt::from_mode(bits)).unwrap();
+    let mode = |bits| crate::fsperm::set_mode(&locked, bits).unwrap();
     mode(0o555);
     let as_root = std::fs::write(locked.join("probe"), "").is_ok();
     let tried = [

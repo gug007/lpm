@@ -80,25 +80,25 @@ impl AskedIn<'_> {
         let became = || self.holds(asked, key, text);
         let shown = until(SHOWS, || {
             let now = (self.read)();
-            (became() == Holds::Shown).then_some(now)
+            let became = agent_dialog::holds(now.as_ref(), &(self.rows)(), asked, key, text);
+            (became == Holds::Shown).then_some(now)
         });
         if shown.is_none() && became() == Holds::Gone {
             return Err(CHANGED.into());
         }
-        let filled = shown.flatten();
         let sent_at = now_millis();
         (self.press)(&sends)?;
+        let Some(filled) = shown.flatten() else {
+            until(GOES, || (became() != Holds::Shown).then_some(()));
+            return Ok(());
+        };
         // A second key would answer what comes after, which can ask the same thing and
         // say the words too, as in a command: only the very question they were typed in
         // gets one, on a terminal that drew since and so has read the first.
         let went = until(GOES, || {
-            let went = match &filled {
-                Some(filled) => (self.read)().as_ref() != Some(filled),
-                None => became() != Holds::Shown,
-            };
-            went.then_some(())
+            ((self.read)().as_ref() != Some(&filled)).then_some(())
         });
-        if went.is_none() && filled.is_some() && (self.drew_at)() > sent_at {
+        if went.is_none() && (self.drew_at)() > sent_at {
             (self.press)(&sends)?;
         }
         Ok(())

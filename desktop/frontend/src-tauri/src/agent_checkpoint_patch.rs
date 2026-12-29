@@ -64,7 +64,8 @@ fn entry(change: &[u8], path: &[u8]) -> Option<Vec<u8>> {
     Some([mode, b" ", sha, b"\t", path, b"\0"].concat())
 }
 
-fn between(cwd: &str, from: &str, to: &str) -> Result<Vec<u8>, String> {
+/// What turns all of `from` into `to`, as a patch `git apply` takes.
+pub(crate) fn between(cwd: &str, from: &str, to: &str) -> Result<Vec<u8>, String> {
     let mut args = vec!["diff-tree", "-p", "--binary", "--full-index"];
     args.extend(DIFF);
     args.extend([from, to]);

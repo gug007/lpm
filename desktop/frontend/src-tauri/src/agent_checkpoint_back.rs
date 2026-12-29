@@ -4,7 +4,7 @@
 //! again since, and so won't come off, shows before any file is written.
 use crate::agent_checkpoint_git::{self as cgit, Repo};
 use crate::agent_checkpoint_held::with_held;
-use crate::agent_checkpoint_patch::{apply, apply_in, patch, with_files};
+use crate::agent_checkpoint_patch::{apply, apply_in, between, patch, with_files};
 use crate::agent_checkpoint_restore::end_of;
 use crate::agent_checkpoint_store::{self as store, Record};
 use crate::agent_checkpoint_whose::among;
@@ -17,6 +17,9 @@ const NOT_WRITTEN: &str =
 const LEFT_CHANGED: &str =
     "Some files couldn't be written, and the ones already changed couldn't be put back. \
      All of them are saved as they were in Git commit";
+const CHANGED_MEANWHILE: &str =
+    "Some files changed while they were being put back, so none were. Those stay as they are now, \
+     and how they were before is saved in Git commit";
 
 /// Changes between two saved copies: `files` of them go back to `start`.
 pub(crate) struct Stretch {
@@ -131,8 +134,7 @@ impl Reach {
 
 /// Writes what `after` has otherwise than `now`, the files as they are.
 pub(crate) fn put(dir: &str, repo: &Repo, now: &str, after: &str) -> Result<(), String> {
-    let files = cgit::changed_files(dir, now, after)?;
-    let patch = patch(dir, now, after, &files)?;
+    let patch = between(dir, now, after)?;
     apply(dir, repo, &patch).map_err(|e| {
         eprintln!("lpm: could not put files back in {dir}: {e}");
         stopped(dir, repo, now, after, NOT_WRITTEN.to_string())
@@ -140,25 +142,38 @@ pub(crate) fn put(dir: &str, repo: &Repo, now: &str, after: &str) -> Result<(), 
 }
 
 /// Takes back what a write from the saved copy `before` to `after` did until it failed,
-/// and answers what to say: `why`, or where the files are when that fails too.
+/// and answers what to say: `why`, or where the files are saved when that fails too or
+/// some hold something else by now.
 pub(crate) fn stopped(dir: &str, repo: &Repo, before: &str, after: &str, why: String) -> String {
     match take_back_part(dir, repo, before, after) {
-        Ok(()) => why,
+        Ok(true) => why,
+        Ok(false) => format!("{CHANGED_MEANWHILE} {before:.10}."),
         Err(e) => {
             eprintln!("lpm: could not undo a write that failed in {dir}: {e}");
-            format!("{LEFT_CHANGED} {}.", before.get(..10).unwrap_or(before))
+            format!("{LEFT_CHANGED} {before:.10}.")
         }
     }
 }
 
-fn take_back_part(dir: &str, repo: &Repo, before: &str, after: &str) -> Result<(), String> {
+/// Whether every file is as `before` has it again. One that is there as neither copy has
+/// it was edited since, which can be why git refused to write, and stays.
+fn take_back_part(dir: &str, repo: &Repo, before: &str, after: &str) -> Result<bool, String> {
     // Git takes a folder away with the last file in it, and `dir` can be one.
     let cwd = if local(dir) { repo.top.as_str() } else { dir };
-    let files = cgit::changed_files(cwd, before, after)?;
+    let mut files = cgit::changed_files(cwd, before, after)?;
     let (scratch, now) = cgit::working_tree(cwd, repo)?;
     let now = with_held(&scratch, repo, now, &files)?;
-    match with_files(cwd, &now, before, &files)? {
-        Some(whole) => cgit::rewind(&scratch, &now, &whole),
-        None => Ok(()),
+    let mut edited = cgit::held_otherwise(cwd, before, &now)?;
+    let unwritten = cgit::held_otherwise(cwd, after, &now)?;
+    edited.retain(|file| unwritten.contains(file));
+    let written = files.len();
+    files.retain(|file| !edited.contains(file));
+    if let Some(whole) = with_files(cwd, &now, before, &files)? {
+        cgit::rewind(&scratch, &now, &whole)?;
     }
+    Ok(files.len() == written)
 }
+
+#[cfg(test)]
+#[path = "agent_checkpoint_back_tests.rs"]
+mod tests;

@@ -46,12 +46,17 @@ function stillAsks(now: AgentDialog, asked: AgentDialog, key: string): boolean {
   return stillAnswers(besides(now), besides(asked));
 }
 
-/** Whether `now` asks the question `asked` did, whose first rows Claude folds away while
- *  the words in its box take them. */
+/** What `dialog` asks about: every command's prompt asks the same question. */
+const about = ({ details, more = [] }: AgentDialog): string => packed([...details, ...more].join(""));
+
+/** Whether `part` can be what shows of `whole` with its first rows gone. */
+const isEndOf = (part: AgentDialog, whole: AgentDialog): boolean =>
+  whole.question.endsWith(part.question) && about(whole).endsWith(about(part));
+
+/** Whether `now` asks the question `asked` did, about the same thing. The words in its box
+ *  push its first rows off the screen, or have Claude fold them away. */
 const sameQuestion = (now: AgentDialog, asked: AgentDialog): boolean =>
-  now.question === asked.question ||
-  (!!now.folded && asked.question.endsWith(now.question)) ||
-  (!!asked.folded && now.question.endsWith(asked.question));
+  ((!!now.folded || now.question === asked.question) && isEndOf(now, asked)) || (!!asked.folded && isEndOf(asked, now));
 
 /** `asked` with what was folded away of it as `now`, the same question, shows it. */
 const unfolded = (asked: AgentDialog, now: AgentDialog): AgentDialog =>
@@ -62,8 +67,13 @@ const unfolded = (asked: AgentDialog, now: AgentDialog): AgentDialog =>
 /** What became of `text`, typed into `key`'s box. One that is shut, or empty in a question
  *  that reads otherwise, is the next one's: its question can be the same, and its rows say
  *  the words. */
-function boxAt(at: AskedIn, asked: AgentDialog, key: string, text: string): "holds" | "waits" | "gone" {
-  const now = at.read();
+function boxAt(
+  at: AskedIn,
+  asked: AgentDialog,
+  key: string,
+  text: string,
+  now = at.read(),
+): "holds" | "waits" | "gone" {
   const words = packed(text);
   const box = now?.options.find((option) => option.key === key);
   if (box?.amends) return "gone";
@@ -111,18 +121,22 @@ export async function writeAnswer(
   const became = () => boxAt(at, asked, option.key, text);
   const shown = await until(() => {
     const now = at.read();
-    return became() === "holds" && { now };
+    return boxAt(at, asked, option.key, text, now) === "holds" && { now };
   }, SHOWS_MS);
   if (!shown && became() === "gone") return "changed";
-  const filled = shown?.now ? JSON.stringify(shown.now) : null;
   onSend();
   const sentAt = Date.now();
   await at.type(sends);
+  if (!shown?.now) {
+    await until(() => became() !== "holds", GOES_MS);
+    return "sent";
+  }
   // A second key would answer what comes after, which can ask the same thing and say the
   // words too, as in a command: only the very question they were typed in gets one, on a
   // terminal that drew since and so has read the first.
-  const went = () => (filled ? JSON.stringify(at.read()) !== filled : became() !== "holds");
-  if (!(await until(went, GOES_MS)) && filled && at.drewAt() > sentAt) await at.type(sends);
+  const filled = JSON.stringify(shown.now);
+  const went = await until(() => JSON.stringify(at.read()) !== filled, GOES_MS);
+  if (!went && at.drewAt() > sentAt) await at.type(sends);
   return "sent";
 }
 

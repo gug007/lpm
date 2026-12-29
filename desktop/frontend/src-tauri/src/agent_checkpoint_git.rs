@@ -150,8 +150,20 @@ pub(crate) fn listed(out: &[u8]) -> impl Iterator<Item = String> + '_ {
 
 /// The files that differ between two saved copies.
 pub(crate) fn changed_files(cwd: &str, from: &str, to: &str) -> Result<Vec<String>, String> {
+    changes(cwd, &[], from, to)
+}
+
+/// The files `to` holds otherwise than `from`, or that `from` lacks.
+pub(crate) fn held_otherwise(cwd: &str, from: &str, to: &str) -> Result<HashSet<String>, String> {
+    Ok(changes(cwd, &["--diff-filter=d"], from, to)?
+        .into_iter()
+        .collect())
+}
+
+fn changes(cwd: &str, only: &[&str], from: &str, to: &str) -> Result<Vec<String>, String> {
     let mut args = vec!["diff-tree", "--name-only", "-z"];
     args.extend(DIFF);
+    args.extend(only);
     args.extend([from, to]);
     Ok(listed(&run(cwd, &args, None)?).collect())
 }
