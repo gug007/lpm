@@ -2,7 +2,7 @@
 //! (agent_checkpoint_restore.rs). The files are saved as they were before and
 //! after it, so that the undo's own Undo brings back what it changed and no more.
 use crate::agent_checkpoint::{keep, with_worktree};
-use crate::agent_checkpoint_back::{put, without, Reach, Stretch};
+use crate::agent_checkpoint_back::{put, stopped, without, Reach, Stretch};
 use crate::agent_checkpoint_git::{self as cgit, Repo, Snap};
 use crate::agent_checkpoint_held::with_held;
 use crate::agent_checkpoint_restore::{end_of, turn, Undone, ALREADY, CHANGED_SINCE, GONE};
@@ -129,7 +129,8 @@ fn take_back(
             let undid = everything_since(target, &now)?;
             let before = cgit::save(dir, now.clone(), last.as_ref())?;
             *last = Some(before.clone());
-            cgit::rewind(&scratch, &now, &target.start.tree)?;
+            cgit::rewind(&scratch, &now, &target.start.tree)
+                .map_err(|e| stopped(dir, repo, &before.commit, &target.start.tree, e))?;
             return Ok(Some((before, target.start.clone(), undid)));
         }
         let Alone { now, after, undid } = alone(target, repo, &scratch, now, edited)?;

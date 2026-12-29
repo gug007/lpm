@@ -45,6 +45,20 @@ const ALLOW = (open: string | null) => [
   open === null ? " Tab to amend · Esc to cancel" : " esc to cancel",
 ];
 
+// One of Claude's prompts for a command: they all ask the same thing.
+const RUNS = (run: string, asks: string[]) => ["─".repeat(80), " Bash command", ` ${run}`, "╌".repeat(80), ...asks];
+const COMMAND = (run: string, open: string | null) => RUNS(run, ALLOW(open));
+const AGAIN = "Yes, and don't ask again for these commands";
+// The same with `yeses` over its no, whose box may be open.
+const REFUSE = (run: string, yeses: string[], open: string | null) =>
+  RUNS(run, [
+    " Do you want to proceed?",
+    ...yeses.map((yes, i) => ` ${open === null && i === 0 ? "❯" : " "} ${i + 1}. ${yes}`),
+    ` ${open === null ? " " : "❯"} ${yeses.length + 1}. No${open === null ? "" : `, ${open || "and tell Claude what to do differently"}`}`,
+    "",
+    open === null ? " Tab to amend · Esc to cancel" : " esc to cancel",
+  ]);
+
 /** A terminal that takes `lag` ms to draw what each key did. */
 class Agent implements AskedIn {
   typed: string[] = [];
@@ -156,6 +170,63 @@ describe("an answer written in a question's box", () => {
     const shut = new Agent(ALLOW(null), () => null);
     expect((await write(shut, "1 more", yes)).result).toBe("changed");
     expect(shut.typed).toEqual(["\t"]);
+  });
+
+  it.each([
+    ["the next command", COMMAND("git push origin main", null)],
+    ["the chat above it", ["⏺ Bash(ls)", "  ⎿  Yes, push", ...COMMAND("git status", null)]],
+  ])("never approves the next command when its words are in %s", async (_, next) => {
+    const agent = new Agent(COMMAND("npm test", null), (key) =>
+      key === "\r" ? next : COMMAND("npm test", PASTED.exec(key)?.[1] ?? ""),
+    );
+    const yes = amendBox(agent.read()!.options[0], "Claude");
+    expect((await write(agent, "push", yes)).result).toBe("sent");
+    expect(enters(agent)).toBe(1);
+  });
+
+  it("isn't sent to the next command that came up meanwhile", async () => {
+    const agent = new Agent(COMMAND("npm test", null), (key) =>
+      PASTED.test(key) ? COMMAND("git push origin main", null) : COMMAND("npm test", ""),
+    );
+    const yes = amendBox(agent.read()!.options[0], "Claude");
+    expect((await write(agent, "push", yes)).result).toBe("changed");
+    expect(enters(agent)).toBe(0);
+  });
+
+  it.each([
+    ["more", ["Yes"], ["Yes", AGAIN]],
+    ["fewer", ["Yes", AGAIN], ["Yes"]],
+  ])("isn't sent with a no to the next command, which lists %s answers", async (_, yeses, others) => {
+    const agent = new Agent(REFUSE("npm test", yeses, null), (key) =>
+      PASTED.test(key) ? REFUSE("git push origin main", others, null) : REFUSE("npm test", yeses, ""),
+    );
+    const no = amendBox(agent.read()!.options[yeses.length], "Claude");
+    expect((await write(agent, "push", no)).result).toBe("changed");
+    expect(enters(agent)).toBe(0);
+  });
+
+  it("goes with a no whose words push the command's first rows off the screen", async () => {
+    const run = "npm test --runInBand --coverage";
+    const agent = new Agent(REFUSE(run, ["Yes"], null), (key) => {
+      if (key === "\r") return ["❯ "];
+      const words = PASTED.exec(key)?.[1];
+      return words ? REFUSE(run, ["Yes"], words).slice(2) : REFUSE(run, ["Yes"], "");
+    });
+    const no = amendBox(agent.read()!.options[1], "Claude");
+    expect((await write(agent, "use pnpm", no)).result).toBe("sent");
+    expect(enters(agent)).toBe(1);
+  });
+
+  it("goes with a yes once more while the same command waits", async () => {
+    const agent = new Agent(COMMAND("npm test", null), (key, at) => {
+      if (key === "\r" && at.swallows-- <= 0) return ["❯ "];
+      at.held = PASTED.exec(key)?.[1] ?? at.held;
+      return COMMAND("npm test", at.held);
+    });
+    agent.swallows = 1;
+    const yes = amendBox(agent.read()!.options[0], "Claude");
+    expect((await write(agent, "push", yes)).result).toBe("sent");
+    expect(enters(agent)).toBe(2);
   });
 });
 

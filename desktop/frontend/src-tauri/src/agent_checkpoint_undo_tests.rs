@@ -3,6 +3,7 @@ use crate::agent_checkpoint_file as files;
 use crate::agent_checkpoint_git::snapshot;
 use crate::agent_checkpoint_restore::tests::{change_turn, read, setup, turn, undone, write};
 use crate::agent_checkpoint_restore::{plan, rewind_plan};
+use std::path::Path;
 
 fn taken(id: &str) -> Vec<String> {
     let turn = store::find(id).unwrap();
@@ -280,4 +281,93 @@ fn a_file_whose_name_starts_with_a_space_goes_back() {
     );
     undo("pane", &id, false).unwrap();
     assert_eq!(read(&root, " notes.txt"), None);
+}
+
+/// A turn that turned the file `cache` into a folder git ignores, so the file can't be
+/// written again, and changed or deleted others beside it.
+fn turn_in_the_way(root: &str, repo: &Repo) -> String {
+    write(root, ".gitignore", "cache/\n");
+    write(root, "cache", "a file\n");
+    write(root, "src/gone.txt", "gone\n");
+    let start = snapshot(root, repo, None).unwrap();
+    for file in ["cache", "src/gone.txt"] {
+        std::fs::remove_file(Path::new(root).join(file)).unwrap();
+    }
+    write(root, "cache/kept.bin", "kept\n");
+    write(root, "a.txt", "a by the turn\n");
+    write(root, "src/app.txt", "app by the turn\n");
+    let end = snapshot(root, repo, Some(&start)).unwrap();
+    let id = turn(root, repo, 60_000, start, Some(end));
+    write(root, "b.txt", "by hand since\n");
+    id
+}
+
+#[test]
+fn a_write_that_fails_partway_leaves_every_file_as_it_was() {
+    let (_d, root, repo) = setup();
+    let id = turn_in_the_way(&root, &repo);
+    let tries: [&dyn Fn() -> Result<Undone, String>; 3] = [
+        &|| undo("pane", &id, false),
+        &|| rewind("pane", &id, false, &[]),
+        &|| files::undo("pane", &id, "cache"),
+    ];
+    for attempt in tries {
+        let said = attempt().unwrap_err();
+        assert!(
+            said.starts_with("Some files couldn't be written. "),
+            "{said}"
+        );
+        for (file, body) in [
+            ("a.txt", Some("a by the turn\n")),
+            ("src/app.txt", Some("app by the turn\n")),
+            ("src/gone.txt", None),
+            ("b.txt", Some("by hand since\n")),
+            ("cache/kept.bin", Some("kept\n")),
+        ] {
+            assert_eq!(read(&root, file).as_deref(), body, "{file}");
+        }
+        assert!(!undone(&id) && taken(&id).is_empty());
+    }
+}
+
+#[test]
+fn a_write_that_fails_in_a_folder_of_the_repo_brings_that_folder_back() {
+    let (_d, root, repo) = setup();
+    let id = turn_in_the_way(&root, &repo);
+    change_turn(&id, |r| r.dir = format!("{root}/src"));
+    undo("pane", &id, false).unwrap_err();
+    assert_eq!(
+        read(&root, "src/app.txt").as_deref(),
+        Some("app by the turn\n")
+    );
+    assert_eq!(read(&root, "a.txt").as_deref(), Some("a by the turn\n"));
+}
+
+#[cfg(unix)]
+#[test]
+fn putting_every_file_back_changes_none_when_one_cant_be_written() {
+    let (_d, root, repo) = setup();
+    write(&root, "locked/c.txt", "c\n");
+    let changes = [
+        ("a.txt", "a by the turn\n"),
+        ("locked/c.txt", "c by the turn\n"),
+    ];
+    let id = turn_writing(&root, &repo, 60_000, &changes);
+    let locked = Path::new(&root).join("locked");
+    let mode = |bits| crate::fsperm::set_mode(&locked, bits).unwrap();
+    mode(0o555);
+    let as_root = std::fs::write(locked.join("probe"), "").is_ok();
+    let tried = [
+        undo("pane", &id, true).is_err(),
+        undo("pane", &id, false).is_err(),
+    ];
+    mode(0o755);
+    if as_root {
+        return;
+    }
+    assert_eq!(tried, [true, true]);
+    for (file, body) in changes {
+        assert_eq!(read(&root, file).as_deref(), Some(body));
+    }
+    assert!(!undone(&id));
 }

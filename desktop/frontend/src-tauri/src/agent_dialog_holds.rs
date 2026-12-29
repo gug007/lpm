@@ -36,12 +36,21 @@ pub fn still_asks(now: &AgentDialog, asked: &AgentDialog, key: &str) -> bool {
     besides(now) == besides(asked)
 }
 
-/// Whether `now` asks the question `asked` did, whose first rows Claude folds away while
-/// the words in its box take them.
+/// What `dialog` asks about: every command's prompt asks the same question.
+fn about(dialog: &AgentDialog) -> String {
+    packed(&[dialog.details.concat(), dialog.more.concat()].concat())
+}
+
+/// Whether `part` can be what shows of `whole` with its first rows gone.
+fn is_end_of(part: &AgentDialog, whole: &AgentDialog) -> bool {
+    whole.question.ends_with(&part.question) && about(whole).ends_with(&about(part))
+}
+
+/// Whether `now` asks the question `asked` did, about the same thing. The words in its box
+/// push its first rows off the screen, or have Claude fold them away.
 fn same_question(now: &AgentDialog, asked: &AgentDialog) -> bool {
-    now.question == asked.question
-        || (now.folded > 0 && asked.question.ends_with(&now.question))
-        || (asked.folded > 0 && now.question.ends_with(&asked.question))
+    ((now.folded > 0 || now.question == asked.question) && is_end_of(now, asked))
+        || (asked.folded > 0 && is_end_of(asked, now))
 }
 
 /// `asked` with what was folded away of it as `now`, the same question, shows it.
@@ -57,7 +66,8 @@ pub fn unfolded(asked: &AgentDialog, now: &AgentDialog) -> AgentDialog {
 }
 
 /// What became of `text`, typed into the box of `asked`'s option `key`, as the screen
-/// reads `now` and its `rows` say.
+/// reads `now` and its `rows` say. A box that is shut, or empty in a question that reads
+/// otherwise, is the next one's: its question can be the same, and its rows say the words.
 pub fn holds(
     now: Option<&AgentDialog>,
     rows: &[String],
@@ -66,17 +76,20 @@ pub fn holds(
     text: &str,
 ) -> Holds {
     let words = packed(text);
-    if let Some(now) = now.filter(|now| still_asks(now, asked, key)) {
-        let shown = now.options.iter().find(|o| o.key == key).is_some_and(|o| {
-            if o.input {
-                packed(o.text.as_deref().unwrap_or_default()) == words
-            } else {
-                packed(&format!("{}{}", o.label, o.description)).ends_with(&words)
-            }
-        });
+    let boxed = now.and_then(|now| now.options.iter().find(|o| o.key == key));
+    if boxed.is_some_and(|o| o.amends) {
+        return Holds::Gone;
+    }
+    if let Some(o) = boxed.filter(|_| now.is_some_and(|now| still_asks(now, asked, key))) {
+        let shown = if o.input {
+            packed(o.text.as_deref().unwrap_or_default()) == words
+        } else {
+            packed(&format!("{}{}", o.label, o.description)).ends_with(&words)
+        };
         return if shown { Holds::Shown } else { Holds::NotYet };
     }
-    let another = now.is_some_and(|now| !same_question(now, asked));
+    let another = now.is_some_and(|now| !same_question(now, asked))
+        || boxed.is_some_and(|o| o.text.as_deref() == Some(""));
     let skip = words.chars().count().saturating_sub(TAIL);
     let tail: String = words.chars().skip(skip).collect();
     let fills = !another
@@ -89,3 +102,7 @@ pub fn holds(
         Holds::Gone
     }
 }
+
+#[cfg(test)]
+#[path = "agent_dialog_holds_tests.rs"]
+mod tests;
