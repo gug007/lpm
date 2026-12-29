@@ -59,16 +59,20 @@ const unfolded = (asked: AgentDialog, now: AgentDialog): AgentDialog =>
     ? { ...asked, question: now.question, details: now.details, more: now.more, tabs: now.tabs }
     : asked;
 
-/** What became of `text`, typed into `key`'s box. */
+/** What became of `text`, typed into `key`'s box. One that is shut, or empty in a question
+ *  that reads otherwise, is the next one's: its question can be the same, and its rows say
+ *  the words. */
 function boxAt(at: AskedIn, asked: AgentDialog, key: string, text: string): "holds" | "waits" | "gone" {
   const now = at.read();
   const words = packed(text);
-  if (now && stillAsks(now, asked, key)) {
-    const box = now.options.find((option) => option.key === key)!;
+  const box = now?.options.find((option) => option.key === key);
+  if (box?.amends) return "gone";
+  if (now && box && stillAsks(now, asked, key)) {
     const holds = box.input ? packed(box.text) === words : packed(box.label + box.description).endsWith(words);
     return holds ? "holds" : "waits";
   }
-  const rows = now && !sameQuestion(now, asked) ? [] : at.rows();
+  const another = (now && !sameQuestion(now, asked)) || box?.text === "";
+  const rows = another ? [] : at.rows();
   const tail = words.slice(-TAIL);
   return tail && rows.some((row) => CANCEL_HINT.test(row)) && packed(rows.join("")).includes(tail) ? "holds" : "gone";
 }
@@ -105,13 +109,20 @@ export async function writeAnswer(
   }
   await sendWrites(at, writes);
   const became = () => boxAt(at, asked, option.key, text);
-  if (!(await until(() => became() === "holds", SHOWS_MS)) && became() === "gone") return "changed";
+  const shown = await until(() => {
+    const now = at.read();
+    return became() === "holds" && { now };
+  }, SHOWS_MS);
+  if (!shown && became() === "gone") return "changed";
+  const filled = shown?.now ? JSON.stringify(shown.now) : null;
   onSend();
   const sentAt = Date.now();
   await at.type(sends);
-  // Only a terminal that drew since has read the key: a second one sent to one that
-  // hasn't would answer what comes after.
-  if (!(await until(() => became() !== "holds", GOES_MS)) && at.drewAt() > sentAt) await at.type(sends);
+  // A second key would answer what comes after, which can ask the same thing and say the
+  // words too, as in a command: only the very question they were typed in gets one, on a
+  // terminal that drew since and so has read the first.
+  const went = () => (filled ? JSON.stringify(at.read()) !== filled : became() !== "holds");
+  if (!(await until(went, GOES_MS)) && filled && at.drewAt() > sentAt) await at.type(sends);
   return "sent";
 }
 

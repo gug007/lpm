@@ -57,7 +57,8 @@ pub fn unfolded(asked: &AgentDialog, now: &AgentDialog) -> AgentDialog {
 }
 
 /// What became of `text`, typed into the box of `asked`'s option `key`, as the screen
-/// reads `now` and its `rows` say.
+/// reads `now` and its `rows` say. A box that is shut, or empty in a question that reads
+/// otherwise, is the next one's: its question can be the same, and its rows say the words.
 pub fn holds(
     now: Option<&AgentDialog>,
     rows: &[String],
@@ -66,6 +67,10 @@ pub fn holds(
     text: &str,
 ) -> Holds {
     let words = packed(text);
+    let boxed = now.and_then(|now| now.options.iter().find(|o| o.key == key));
+    if boxed.is_some_and(|o| o.amends) {
+        return Holds::Gone;
+    }
     if let Some(now) = now.filter(|now| still_asks(now, asked, key)) {
         let shown = now.options.iter().find(|o| o.key == key).is_some_and(|o| {
             if o.input {
@@ -76,7 +81,8 @@ pub fn holds(
         });
         return if shown { Holds::Shown } else { Holds::NotYet };
     }
-    let another = now.is_some_and(|now| !same_question(now, asked));
+    let another = now.is_some_and(|now| !same_question(now, asked))
+        || boxed.is_some_and(|o| o.text.as_deref() == Some(""));
     let skip = words.chars().count().saturating_sub(TAIL);
     let tail: String = words.chars().skip(skip).collect();
     let fills = !another

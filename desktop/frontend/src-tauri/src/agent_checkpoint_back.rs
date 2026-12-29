@@ -3,16 +3,20 @@
 //! newest first, so what anyone changed since stays. Whether one was changed
 //! again since, and so won't come off, shows before any file is written.
 use crate::agent_checkpoint_git::{self as cgit, Repo};
-use crate::agent_checkpoint_patch::{apply, apply_in, patch};
+use crate::agent_checkpoint_held::with_held;
+use crate::agent_checkpoint_patch::{apply, apply_in, patch, with_files};
 use crate::agent_checkpoint_restore::end_of;
 use crate::agent_checkpoint_store::{self as store, Record};
 use crate::agent_checkpoint_whose::among;
-use crate::gitscratch::ScratchIndex;
+use crate::gitscratch::{local, ScratchIndex};
 use std::cmp::Reverse;
 use std::collections::HashSet;
 
 const NOT_WRITTEN: &str =
     "Some files couldn't be written. Check that they aren't locked or read-only.";
+const LEFT_CHANGED: &str =
+    "Some files couldn't be written, and the ones already changed couldn't be put back. \
+     All of them are saved as they were in Git commit";
 
 /// Changes between two saved copies: `files` of them go back to `start`.
 pub(crate) struct Stretch {
@@ -131,6 +135,30 @@ pub(crate) fn put(dir: &str, repo: &Repo, now: &str, after: &str) -> Result<(), 
     let patch = patch(dir, now, after, &files)?;
     apply(dir, repo, &patch).map_err(|e| {
         eprintln!("lpm: could not put files back in {dir}: {e}");
-        NOT_WRITTEN.to_string()
+        stopped(dir, repo, now, after, NOT_WRITTEN.to_string())
     })
+}
+
+/// Takes back what a write from the saved copy `before` to `after` did until it failed,
+/// and answers what to say: `why`, or where the files are when that fails too.
+pub(crate) fn stopped(dir: &str, repo: &Repo, before: &str, after: &str, why: String) -> String {
+    match take_back_part(dir, repo, before, after) {
+        Ok(()) => why,
+        Err(e) => {
+            eprintln!("lpm: could not undo a write that failed in {dir}: {e}");
+            format!("{LEFT_CHANGED} {}.", before.get(..10).unwrap_or(before))
+        }
+    }
+}
+
+fn take_back_part(dir: &str, repo: &Repo, before: &str, after: &str) -> Result<(), String> {
+    // Git takes a folder away with the last file in it, and `dir` can be one.
+    let cwd = if local(dir) { repo.top.as_str() } else { dir };
+    let files = cgit::changed_files(cwd, before, after)?;
+    let (scratch, now) = cgit::working_tree(cwd, repo)?;
+    let now = with_held(&scratch, repo, now, &files)?;
+    match with_files(cwd, &now, before, &files)? {
+        Some(whole) => cgit::rewind(&scratch, &now, &whole),
+        None => Ok(()),
+    }
 }

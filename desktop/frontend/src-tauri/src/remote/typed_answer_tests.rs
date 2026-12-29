@@ -85,6 +85,18 @@ fn allow(open: Option<&str>) -> Vec<String> {
     ]
 }
 
+/// One of Claude's prompts for a command: they all ask the same thing.
+fn command(run: &str, open: Option<&str>) -> Vec<String> {
+    let mut rows = vec![
+        "─".repeat(80),
+        " Bash command".into(),
+        format!(" {run}"),
+        "╌".repeat(80),
+    ];
+    rows.extend(allow(open));
+    rows
+}
+
 fn pasted(keys: &str) -> Option<String> {
     let words = keys.strip_prefix("\x1b[200~")?.strip_suffix("\x1b[201~")?;
     Some(words.replace('\r', " "))
@@ -288,6 +300,58 @@ fn it_goes_with_a_yes_only_once_tab_opened_its_box() {
     let shut = Agent::new(allow(None), Box::new(|_, _| None));
     assert_eq!(shut.send("1", "1 more"), Err(CHANGED.into()));
     assert_eq!(*shut.typed.borrow(), ["\t"]);
+}
+
+#[test]
+fn it_never_approves_the_next_command_that_says_its_words() {
+    for next in [command("git push origin main", None), {
+        let said = vec!["⏺ Bash(ls)".to_string(), "  ⎿  Yes, push".into()];
+        [said, command("git status", None)].concat()
+    }] {
+        let agent = Agent::new(
+            command("npm test", None),
+            Box::new(move |keys, held| {
+                Some(if keys == "\r" {
+                    next.clone()
+                } else {
+                    command("npm test", Some(held))
+                })
+            }),
+        );
+        assert_eq!(agent.send("1", "push"), Ok(()));
+        assert_eq!(agent.enters(), 1);
+    }
+}
+
+#[test]
+fn it_isnt_sent_to_the_next_command_that_came_up_meanwhile() {
+    let agent = Agent::new(
+        command("npm test", None),
+        Box::new(|keys, _| {
+            Some(match pasted(keys) {
+                Some(_) => command("git push origin main", None),
+                None => command("npm test", Some("")),
+            })
+        }),
+    );
+    assert_eq!(agent.send("1", "push"), Err(CHANGED.into()));
+    assert_eq!(agent.enters(), 0);
+}
+
+#[test]
+fn a_yes_with_words_goes_once_more_while_the_same_command_waits() {
+    let left = Cell::new(1);
+    let agent = Agent::new(
+        command("npm test", None),
+        Box::new(move |keys, held| {
+            if keys == "\r" && left.replace(0) == 0 {
+                return Some(vec!["❯ ".into()]);
+            }
+            Some(command("npm test", Some(held)))
+        }),
+    );
+    assert_eq!(agent.send("1", "push"), Ok(()));
+    assert_eq!(agent.enters(), 2);
 }
 
 #[test]

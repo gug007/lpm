@@ -45,6 +45,9 @@ const ALLOW = (open: string | null) => [
   open === null ? " Tab to amend · Esc to cancel" : " esc to cancel",
 ];
 
+// One of Claude's prompts for a command: they all ask the same thing.
+const COMMAND = (run: string, open: string | null) => ["─".repeat(80), " Bash command", ` ${run}`, "╌".repeat(80), ...ALLOW(open)];
+
 /** A terminal that takes `lag` ms to draw what each key did. */
 class Agent implements AskedIn {
   typed: string[] = [];
@@ -156,6 +159,41 @@ describe("an answer written in a question's box", () => {
     const shut = new Agent(ALLOW(null), () => null);
     expect((await write(shut, "1 more", yes)).result).toBe("changed");
     expect(shut.typed).toEqual(["\t"]);
+  });
+
+  it.each([
+    ["the next command", COMMAND("git push origin main", null)],
+    ["the chat above it", ["⏺ Bash(ls)", "  ⎿  Yes, push", ...COMMAND("git status", null)]],
+  ])("never approves the next command when its words are in %s", async (_, next) => {
+    const agent = new Agent(COMMAND("npm test", null), (key) =>
+      key === "\r" ? next : COMMAND("npm test", PASTED.exec(key)?.[1] ?? ""),
+    );
+    const yes = amendBox(agent.read()!.options[0], "Claude");
+    expect((await write(agent, "push", yes)).result).toBe("sent");
+    expect(enters(agent)).toBe(1);
+  });
+
+  it("isn't sent to the next command that came up meanwhile", async () => {
+    const agent = new Agent(COMMAND("npm test", null), (key) =>
+      PASTED.test(key) ? COMMAND("git push origin main", null) : COMMAND("npm test", ""),
+    );
+    const yes = amendBox(agent.read()!.options[0], "Claude");
+    expect((await write(agent, "push", yes)).result).toBe("changed");
+    expect(enters(agent)).toBe(0);
+  });
+
+  it("goes with a yes once more while the same command waits", async () => {
+    let held = "";
+    let swallowed = false;
+    const agent = new Agent(COMMAND("npm test", null), (key) => {
+      if (key === "\r" && swallowed) return ["❯ "];
+      swallowed ||= key === "\r";
+      held = PASTED.exec(key)?.[1] ?? held;
+      return COMMAND("npm test", held);
+    });
+    const yes = amendBox(agent.read()!.options[0], "Claude");
+    expect((await write(agent, "push", yes)).result).toBe("sent");
+    expect(enters(agent)).toBe(2);
   });
 });
 

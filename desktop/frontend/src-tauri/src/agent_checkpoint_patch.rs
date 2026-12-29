@@ -8,9 +8,23 @@ use std::collections::HashSet;
 /// What turns `files` of `from`, named from the worktree's top, into `to`'s, as a
 /// patch `git apply` takes.
 pub(crate) fn patch(cwd: &str, from: &str, to: &str, files: &[String]) -> Result<Vec<u8>, String> {
+    match with_files(cwd, from, to, files)? {
+        Some(to) => between(cwd, from, &to),
+        None => Ok(Vec::new()),
+    }
+}
+
+/// `from` with `files`, named from the worktree's top, as `to` has them, as a tree;
+/// None when both have them the same.
+pub(crate) fn with_files(
+    cwd: &str,
+    from: &str,
+    to: &str,
+    files: &[String],
+) -> Result<Option<String>, String> {
     let wanted: HashSet<&str> = files.iter().map(String::as_str).collect();
     if wanted.is_empty() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     let mut args = vec!["diff-tree", "--raw", "--no-abbrev", "-z"];
     args.extend(DIFF);
@@ -27,10 +41,10 @@ pub(crate) fn patch(cwd: &str, from: &str, to: &str, files: &[String]) -> Result
         }
     }
     if picked.is_empty() {
-        return Ok(Vec::new());
+        return Ok(None);
     }
     if all {
-        return between(cwd, from, to);
+        return Ok(Some(to.to_string()));
     }
     let part = ScratchIndex::new(cwd, "patch")?;
     part.git(&["read-tree", from])?;
@@ -39,7 +53,7 @@ pub(crate) fn patch(cwd: &str, from: &str, to: &str, files: &[String]) -> Result
         &["update-index", "-z", "--index-info"],
         Some(&picked),
     )?;
-    between(cwd, from, &part.git(&["write-tree"])?)
+    part.git(&["write-tree"]).map(Some)
 }
 
 /// `path` as a change (":<mode> <mode> <sha> <sha> <status>") leaves it, for
@@ -57,7 +71,9 @@ fn between(cwd: &str, from: &str, to: &str) -> Result<Vec<u8>, String> {
     run(cwd, &args, None)
 }
 
-/// Applies `patch` to the working copy alone, all of it or none.
+/// Applies `patch` to the working copy alone. Git takes away every file it changes
+/// before it writes the first, so one it can't write leaves the others gone
+/// (agent_checkpoint_back.rs brings them back).
 pub(crate) fn apply(cwd: &str, repo: &Repo, patch: &[u8]) -> Result<(), String> {
     if patch.is_empty() {
         return Ok(());
