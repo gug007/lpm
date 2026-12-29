@@ -891,7 +891,7 @@ use copy_scripts::{allow_copy_scripts, copy_scripts, set_copy_scripts};
 use copy_setup::{copy_setup_output, stop_copy_setup};
 use copyports_app::set_copy_ports;
 use crashreport::{crash_report_config, crash_reports_allowed};
-use dailyping::daily_ping_available;
+use dailyping::{adding_project, daily_ping_available};
 use detached::*;
 use diskspace::machine_disk_space;
 use duplicate_space::duplicate_space;

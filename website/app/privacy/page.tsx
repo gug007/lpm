@@ -33,7 +33,7 @@ export default function PrivacyPage() {
         Privacy Policy
       </h1>
       <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-        Last updated: December 27, 2026
+        Last updated: December 29, 2026
       </p>
 
       <section className="mt-10 space-y-4 text-sm leading-relaxed text-gray-700 dark:text-gray-300">
@@ -223,10 +223,13 @@ export default function PrivacyPage() {
             computer is one you sit at or a server, the month lpm was installed
             and whether that was in the last few days, and how many days ago it
             was installed, in groups: the same day, the next day, 2 to 6, 7 to
-            13, 14 to 29, or 30 or more. On a computer that installed lpm from
-            December 2026 on, it also says which of five first steps lpm has
-            seen: adding a project, starting a service, typing in a terminal,
-            running an AI agent in lpm, and pairing a phone. The first time
+            13, 14 to 29, or 30 or more. The first ping of a week also says how
+            many calendar weeks ago that was: 0, 1, 2, 3, 4 to 7, or 8 or more.
+            On a computer that installed lpm from December 2026 on, a ping also
+            says which of six first steps lpm has seen: opening Add project or
+            trying to add one another way, adding a project, starting a
+            service, typing in a terminal, running an AI agent in lpm, and
+            pairing a phone. The first time
             such a computer takes one of those steps, it sends that step once,
             with the lpm version, operating system and install age group, so
             people who try lpm only once are counted too. It has no ID,

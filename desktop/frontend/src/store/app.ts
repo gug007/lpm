@@ -33,6 +33,7 @@ import {
 } from "./copiesLeft";
 import { pendingCopyNames } from "./pendingCopies";
 import {
+  AddingProject,
   AttachProject,
   BrowseFolder,
   CheckPortConflicts,
@@ -1264,7 +1265,10 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  addProject: () => set({ addProjectTarget: null, addProjectStart: null, addProjectPickerOpen: true }),
+  addProject: () => {
+    void AddingProject();
+    set({ addProjectTarget: null, addProjectStart: null, addProjectPickerOpen: true });
+  },
 
   addProjectForPeer: (slug, alias, connected) =>
     set({ addProjectTarget: { slug, alias, connected }, addProjectStart: null, addProjectPickerOpen: true }),
@@ -1341,6 +1345,7 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   pickAddProjectKind: async (kind) => {
     const target = get().addProjectTarget;
+    if (!target) void AddingProject();
     set({ addProjectPickerOpen: false });
     if (kind === "ssh") {
       set({ sshModalOpen: true, sshPrefill: null });

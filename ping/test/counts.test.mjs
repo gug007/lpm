@@ -1,22 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { COUNT_PING, COUNT_STEP, reports } from "../src/queries.ts";
-import { STEPS } from "../src/ping.ts";
-
-const dir = new URL("../migrations/", import.meta.url);
-const MIGRATIONS = readdirSync(dir).sort().map((file) => readFileSync(new URL(file, dir), "utf8"));
-const MIGRATION = MIGRATIONS.join("\n");
-
-// One ping into its row, with the fields index.ts binds, in its order.
-function count(insert, { day, version = "0.7.64", os = "macos", kind = "desktop", cohort, age = "", weekly = 0, monthly = 0, installs = 0, steps }) {
-  const flags = STEPS.map((s) => (steps?.includes(s) ? 1 : 0));
-  insert.run(day, version, os, "aarch64", kind, cohort, age, weekly, monthly, installs, steps ? 1 : 0, ...flags);
-}
-
-const addDays = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
-const monday = (day) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+import { count, database, MIGRATIONS, monday } from "./database.mjs";
 
 // Each computer flags its first ping of a week and of a month, as dailyping.rs
 // does; the totals must then equal the number of distinct computers.
@@ -45,8 +30,7 @@ function assertByOs(row, computers, inPeriod, label) {
 }
 
 test("daily, weekly and monthly totals count each computer once", () => {
-  const db = new DatabaseSync(":memory:");
-  db.exec(MIGRATION);
+  const db = database();
   const today = "2026-12-02";
   const computers = [
     { kind: "desktop", cohort: "2026-03", days: ["2026-11-23", "2026-11-24", "2026-11-30", "2026-12-01", "2026-12-02"] },
@@ -86,8 +70,7 @@ test("daily, weekly and monthly totals count each computer once", () => {
 });
 
 test("a ping adds to its day's row instead of keeping a row of its own", () => {
-  const db = new DatabaseSync(":memory:");
-  db.exec(MIGRATION);
+  const db = database();
   const insert = db.prepare(COUNT_PING);
   for (let i = 0; i < 50; i++) count(insert, { day: "2026-11-20", cohort: "2026-09", weekly: i % 2 });
   assert.deepEqual(
@@ -97,8 +80,7 @@ test("a ping adds to its day's row instead of keeping a row of its own", () => {
 });
 
 test("the first-week migration keeps every count from before it", () => {
-  const db = new DatabaseSync(":memory:");
-  db.exec(MIGRATIONS[0]);
+  const db = database(MIGRATIONS.slice(0, 1));
   db.prepare("INSERT INTO counts VALUES ('2026-11-20', '0.7.65', 'macos', 'aarch64', 'desktop', '2026-11', 7, 3, 2, 1)").run();
   db.exec(MIGRATIONS.slice(1).join("\n"));
   assert.deepEqual(
@@ -107,9 +89,21 @@ test("the first-week migration keeps every count from before it", () => {
   );
 });
 
+test("the weeks migration keeps every count from before it", () => {
+  const db = database(MIGRATIONS.slice(0, 2));
+  db.prepare(
+    `INSERT INTO counts VALUES ('2026-12-20', '0.8.0', 'linux', 'x86_64', 'desktop', '2026-12', '2', 9, 4, 3, 2, 8, 7, 6, 5, 4, 1)`,
+  ).run();
+  db.exec(MIGRATIONS.slice(2).join("\n"));
+  assert.deepEqual({ ...db.prepare("SELECT * FROM counts").get() }, {
+    day: "2026-12-20", version: "0.8.0", os: "linux", arch: "x86_64", kind: "desktop", cohort: "2026-12",
+    age: "2", weeks: "", daily: 9, weekly: 4, monthly: 3, installs: 2,
+    tracked: 8, adding: 0, project: 7, service: 6, terminal: 5, agent: 4, phone: 1,
+  });
+});
+
 test("installs are matched with the next day's pings from day-old installs", () => {
-  const db = new DatabaseSync(":memory:");
-  db.exec(MIGRATION);
+  const db = database();
   const insert = db.prepare(COUNT_PING);
   for (let i = 0; i < 4; i++) count(insert, { day: "2026-12-01", cohort: "2026-12", age: "0", installs: 1, steps: [] });
   count(insert, { day: "2026-12-02", cohort: "2026-12", age: "1", steps: ["project", "service"] });
@@ -124,15 +118,26 @@ test("installs are matched with the next day's pings from day-old installs", () 
   );
 });
 
-test("each first step adds to its day's total", () => {
-  const db = new DatabaseSync(":memory:");
-  db.exec(MIGRATION);
+test("each first step adds to its day's total, as a share of the installs that could take it", () => {
+  const db = database();
+  const insert = db.prepare(COUNT_PING);
+  const installed = { day: "2026-12-01", cohort: "2026-12", os: "windows", age: "0", weekly: 1, installs: 1, steps: [] };
+  for (let i = 0; i < 6; i++) count(insert, installed);
+  for (let i = 0; i < 2; i++) count(insert, { ...installed, weeks: "0" });
+  count(insert, { ...installed, os: "macos" });
   const step = db.prepare(COUNT_STEP);
-  for (const [s, age] of [["project", "0"], ["project", "0"], ["service", "0"], ["project", "1"]]) {
+  for (const [s, age] of [["project", "0"], ["project", "0"], ["service", "0"], ["project", "1"], ["adding", "0"]]) {
     step.run("2026-12-01", "0.7.71", "windows", s, age);
   }
   const rows = db.prepare(reports("2026-12-02")["New installs' first steps, last 14 days"]).all();
-  assert.deepEqual(rows.map((r) => [r.step, r.first_day, r.rest_of_week]), [["project", 2, 1], ["service", 1, 0]]);
+  assert.deepEqual(rows.map((r) => [r.os, r.step, r.first_day, r.rest_of_week, r.of_installs]), [
+    ["all", "adding", 1, 0, "50% (1 of 2)"],
+    ["all", "project", 2, 1, "33% (3 of 9)"],
+    ["all", "service", 1, 0, "11% (1 of 9)"],
+    ["windows", "adding", 1, 0, "50% (1 of 2)"],
+    ["windows", "project", 2, 1, "38% (3 of 8)"],
+    ["windows", "service", 1, 0, "13% (1 of 8)"],
+  ]);
 });
 
 test("a report refuses a day it could be tricked by", () => {

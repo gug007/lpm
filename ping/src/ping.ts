@@ -1,7 +1,7 @@
 // What a ping from lpm says (dailyping.rs builds it). Anything else is refused,
 // so a stray request can't add rows of its own making.
 
-export const STEPS = ["project", "service", "terminal", "agent", "phone"] as const;
+export const STEPS = ["adding", "project", "service", "terminal", "agent", "phone"] as const;
 export type Step = (typeof STEPS)[number];
 
 export interface Ping {
@@ -14,6 +14,7 @@ export interface Ping {
   installs: 0 | 1;
   cohort: string;
   age: string;
+  weeks: string;
   tracked: 0 | 1;
   steps: Record<Step, 0 | 1>;
 }
@@ -43,6 +44,9 @@ const KINDS = new Set(["desktop", "host"]);
 // Days since lpm was installed, as the lower end of a group: 0, 1, 2–6, 7–13,
 // 14–29 and 30 or more.
 const AGES = new Set(["0", "1", "2", "7", "14", "30"]);
+// Calendar weeks since the one lpm was installed in, the same way: 0 to 3,
+// 4–7 and 8 or more. Only the first ping of a week says it.
+const WEEKS = new Set(["0", "1", "2", "3", "4", "8"]);
 // lpm's first release; an older lpm folder belonged to something else.
 const FIRST_COHORT = "2026-03";
 export const NOTE_MAX = 2000;
@@ -80,6 +84,7 @@ export function parsePing(params: URLSearchParams, today: string): Ping | null {
     kind: get("kind"),
     cohort: get("cohort"),
     age: get("age"),
+    weeks: get("wk"),
   };
   const taken = parseSteps(params.get("s"));
   if (
@@ -89,6 +94,7 @@ export function parsePing(params: URLSearchParams, today: string): Ping | null {
     !KINDS.has(ping.kind) ||
     !COHORT.test(ping.cohort) ||
     (ping.age !== "" && !AGES.has(ping.age)) ||
+    (ping.weeks !== "" && !WEEKS.has(ping.weeks)) ||
     weekly === null ||
     monthly === null ||
     installs === null ||

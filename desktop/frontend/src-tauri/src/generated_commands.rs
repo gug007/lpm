@@ -77,6 +77,7 @@ macro_rules! all_command_handlers {
             crash_report_config,
             crash_reports_allowed,
             daily_ping_available,
+            adding_project,
             save_png_image,
             share_png_image,
             apply_claude_limits,
