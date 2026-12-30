@@ -47,6 +47,13 @@ export class KeptFolds {
     return false;
   }
 
+  /** The same folds for the chat's next showing, a prompt being edited put back. */
+  copy(): KeptFolds {
+    const folds = new KeptFolds();
+    for (const [key, open] of this.open) if (!isEdit(key)) folds.open.set(key, open);
+    return folds;
+  }
+
   /** Every fold the reader opened back as it was first drawn. A prompt being edited stays. */
   shut(): void {
     this.forget(([, open]) => open);

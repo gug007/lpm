@@ -59,7 +59,7 @@ function stepByStep(row: ConversationRow): ConversationRow[] {
 }
 
 /** The first entry a row shows; none for a line between turns. */
-function entryOf(row: ConversationRow): string | undefined {
+export function entryOf(row: ConversationRow): string | undefined {
   switch (row.kind) {
     case "item":
     case "agent":

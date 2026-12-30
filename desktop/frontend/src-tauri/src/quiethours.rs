@@ -188,7 +188,7 @@ fn tell(app: &AppHandle, release: Release) {
         title,
         body: lines.join("\n"),
     };
-    crate::statusnotify::notify_now(app, &banner.title, &banner.body);
+    crate::statusnotify::notify_of(app, &banner.title, &banner.body, standing.as_ref());
     if let Some(Standing {
         project,
         pane,

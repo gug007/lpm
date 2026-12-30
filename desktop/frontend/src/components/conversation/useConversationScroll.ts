@@ -9,6 +9,8 @@ import { OPENED_MS } from "./useHeldPlace";
 const END_SLACK = 40;
 // Reading it this long marks it read.
 const SEEN_AFTER_MS = 600;
+// Frames given to the newest reply to be drawn.
+const LAND_FRAMES = 30;
 // What opens or shuts a step in place, as against a menu.
 const FOLD = "[data-rows] button[aria-expanded]:not([aria-haspopup])";
 
@@ -16,8 +18,12 @@ export interface ConversationScroll {
   atEnd: boolean;
   /** Entries that came in since the reader scrolled up. */
   newCount: number;
+  /** The newest entry when the reader scrolled up; null at the end. */
+  leftAt: string | null;
   onScroll: () => void;
   jumpToEnd: () => void;
+  /** Goes to the newest reply: its first line when it's too tall to see whole, else the end. */
+  toNewest: () => void;
   /** Goes there unless the reader has scrolled away from it. */
   keepToEnd: () => void;
   /** A prompt just sent lands without taking the reader to the end. False when
@@ -44,10 +50,11 @@ export function useConversationScroll(
   zoom: number,
   place: RefObject<ConversationRowsPlace | null>,
   counts: (item: ConversationItem) => boolean = () => true,
+  since: string | null = null,
 ): ConversationScroll {
   const [atEnd, setAtEnd] = useState(true);
-  const [leftAt, setLeftAt] = useState<string | null>(null);
-  const following = useRef(true);
+  const [leftAt, setLeftAt] = useState<string | null>(since);
+  const following = useRef(since === null);
   // The reply whose first line the list stopped at, for a reader who was at the
   // end, and how far down the screen it was put.
   const stopped = useRef<{ reply: string; top: number } | null>(null);
@@ -80,7 +87,8 @@ export function useConversationScroll(
     shownPrompt.current = lastPrompt;
     ended.current = lastId;
     following.current = el.scrollHeight - el.scrollTop - el.clientHeight < END_SLACK;
-  }, [scroller, loaded, lastPrompt, lastId]);
+    if (since !== null) setAtEnd(following.current);
+  }, [scroller, loaded, lastPrompt, lastId, since]);
 
   useLayoutEffect(() => {
     const el = scroller.current;
@@ -100,21 +108,26 @@ export function useConversationScroll(
   }, [scroller, items, follow, firstId, lastPrompt, toEnd, wasAtEnd]);
 
   const reply = last?.kind === "text" ? last.id : undefined;
-  useLayoutEffect(() => {
-    if (live || !placed.current || ended.current === lastId) return;
-    ended.current = lastId;
+  // Whether the reply was there to stop at, drawn.
+  const stopAtReply = useCallback(() => {
     const el = scroller.current;
-    if (!el || !reply || !following.current || !place.current?.toEntry(reply)) return;
+    if (!el || !reply || !following.current || !place.current?.toEntry(reply)) return false;
     if (el.scrollHeight - el.scrollTop - el.clientHeight < 1) {
       toEnd();
-      return;
+      return true;
     }
     following.current = false;
     stopped.current = { reply, top: downScreen(reply) };
     lastTop.current = el.scrollTop;
     setAtEnd(false);
     setLeftAt(reply);
-  }, [scroller, place, live, lastId, reply, toEnd, downScreen]);
+    return true;
+  }, [scroller, place, reply, toEnd, downScreen]);
+  useLayoutEffect(() => {
+    if (live || !placed.current || ended.current === lastId) return;
+    ended.current = lastId;
+    stopAtReply();
+  }, [live, lastId, stopAtReply]);
 
   // The end stays in view while the reader is at it, when the pane gets shorter
   // (a taller composer, a smaller window) and when what's above or below the
@@ -154,14 +167,15 @@ export function useConversationScroll(
   }, [scroller, zoom, toEnd, place]);
 
   useEffect(() => {
-    if (!seenKey || !onScreen || !atEnd || !lastId) return;
+    if (!seenKey || !onScreen || !loaded || !atEnd || !lastId) return;
     const timer = setTimeout(() => markSeen(seenKey, lastId), SEEN_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [onScreen, atEnd, lastId, seenKey]);
+  }, [onScreen, loaded, atEnd, lastId, seenKey]);
 
   const onScroll = useCallback(() => {
     const el = scroller.current;
-    if (!el) return;
+    // Out of sight there's no place to read: the reader is still where they were.
+    if (!el || el.clientHeight === 0) return;
     const top = el.scrollTop;
     // Only the reader going up leaves the end: the pane getting shorter or an
     // entry growing between putting it back and this event doesn't.
@@ -179,6 +193,18 @@ export function useConversationScroll(
     stopped.current = null;
     toEnd();
   }, [toEnd]);
+
+  // From further up the reply isn't drawn until the end is.
+  const toNewest = useCallback(() => {
+    if (stopped.current && stopped.current.reply === reply && wasAtEnd()) return;
+    jumpToEnd();
+    if (live || !reply) return;
+    let tries = LAND_FRAMES;
+    const land = () => {
+      if (following.current && !stopAtReply() && tries-- > 0) requestAnimationFrame(land);
+    };
+    requestAnimationFrame(land);
+  }, [live, reply, wasAtEnd, jumpToEnd, stopAtReply]);
 
   const keepToEnd = useCallback(() => {
     if (wasAtEnd()) jumpToEnd();
@@ -233,5 +259,5 @@ export function useConversationScroll(
 
   const from = leftAt ? items.findIndex((item) => item.id === leftAt) : -1;
   const newCount = from === -1 ? 0 : items.slice(from + 1).filter(counts).length;
-  return { atEnd, newCount, onScroll, jumpToEnd, keepToEnd, stay, leaveEnd, onRowsResize };
+  return { atEnd, newCount, leftAt, onScroll, jumpToEnd, toNewest, keepToEnd, stay, leaveEnd, onRowsResize };
 }

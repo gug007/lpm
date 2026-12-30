@@ -30,3 +30,14 @@ it("tells of a turn's work opening, which can change the rows drawn, and not of 
   kept.set("work:a", true);
   expect(told).toHaveBeenCalledTimes(1);
 });
+
+it("copies what's open for the chat's next showing, without a prompt being edited", () => {
+  const kept = new KeptFolds();
+  kept.set("work:a", false);
+  kept.set("step:b", true);
+  kept.set(editKey("p"), true);
+  const copy = kept.copy();
+  expect([copy.get("work:a"), copy.get("step:b"), copy.get(editKey("p"))]).toEqual([false, true, undefined]);
+  kept.shut();
+  expect(copy.get("step:b")).toBe(true);
+});

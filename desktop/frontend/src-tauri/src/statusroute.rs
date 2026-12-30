@@ -133,6 +133,15 @@ fn deliver(
     crate::statusnotify::notify_status(app, event, &settings, project, pane_id, stands_while, news);
 }
 
+/// The tab goes by the id it has here, marked as its project's name is.
+fn standing_on_paired(slug: &str, project: &str, news: &StatusSound) -> Option<Standing> {
+    let pane = match news.pane_id.as_str() {
+        "" => String::new(),
+        pane => crate::projectnotify::peer_name(slug, pane),
+    };
+    Standing::on_paired(project, &pane, &news.value)
+}
+
 /// News a paired computer handed this Mac about one of its projects, heard and
 /// shown under this Mac's settings for that project (`peer-{slug}-{name}`). A
 /// host from before it named the project leaves it heard as every project is.
@@ -150,7 +159,7 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
     if !policy.allows(event, now_millis()) {
         return;
     }
-    let standing = Standing::on_paired(&project, &news.pane_id, &news.value);
+    let standing = standing_on_paired(slug, &project, news);
     let ran_ms = (news.value != crate::sound::PAUSED_NEWS)
         .then_some(news.elapsed_ms)
         .flatten();
@@ -168,6 +177,18 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn a_paired_computers_tab_goes_by_its_id_here() {
+        let news = |pane: &str| StatusSound {
+            value: "Done".into(),
+            pane_id: pane.into(),
+            ..Default::default()
+        };
+        let of = |pane: &str| standing_on_paired("1a2b3c4d", "peer-1a2b3c4d-web", &news(pane));
+        assert_eq!(of("web-3").unwrap().pane, "peer-1a2b3c4d-web-3");
+        assert_eq!(of(""), None);
+    }
 
     #[test]
     fn a_paired_mac_used_after_this_one_hears_the_news() {

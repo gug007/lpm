@@ -142,7 +142,7 @@ raw-window-handle = { version = "0.6", optional = true }
 # is app-wide on macOS). Versions match what Tauri already pulls in.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSUserNotification", "NSGeometry", "NSData", "NSDictionary", "NSError", "NSURL"] }
+objc2-foundation = { version = "0.3", features = ["NSString", "NSArray", "NSBundle", "NSUserNotification", "NSGeometry", "NSData", "NSDictionary", "NSError", "NSURL"] }
 # Completion handler for the browser tab snapshot (browser_snapshot.rs).
 block2 = "0.6"
 # The view that holds the pages, and the mask that cuts its holes

@@ -35,6 +35,8 @@ export interface ConversationFeed {
    * on by this changes with what it holds, in one frame.
    */
   live: boolean;
+  /** Read since the view was last shown: `list` holds what came in meanwhile. */
+  caughtUp: boolean;
   loadingEarlier: boolean;
   loadEarlier: () => void;
   /** Loads back as far as entry `id`; false when it isn't there any more. */
@@ -44,6 +46,8 @@ export interface ConversationFeed {
    * couldn't be read, or once `wanted` says nobody waits for it.
    */
   lookBack: (sought: Sought, wanted?: () => boolean) => Promise<LookedBack | null>;
+  /** The same for one nobody asked for: rejects rather than say why it couldn't. */
+  look: (sought: Sought, wanted?: () => boolean) => Promise<LookedBack | null>;
   /** The pins as the computer running the chat just said they are. */
   setPins: (pins: ChatPin[]) => void;
   /** The videos of its answers, said the same way. */
@@ -69,6 +73,14 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
     setList(latest.current);
   }, []);
   const [readLive, setReadLive] = useState(pace.live);
+  const [caughtUp, setCaughtUp] = useState(false);
+  // How often the view went out of sight: a read begun before then can miss
+  // what came in since.
+  const outs = useRef(0);
+  const goOut = useCallback(() => {
+    outs.current++;
+    setCaughtUp(false);
+  }, []);
   const [loadingEarlier, setLoadingEarlier] = useState(false);
   const paceRef = useRef(pace);
   paceRef.current = pace;
@@ -98,6 +110,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
     const read = async () => {
       if (!wanted() || document.hidden) return;
       const { live, once } = paceRef.current;
+      const out = outs.current;
       watch ??= crypto.randomUUID();
       const kept = keptBefore(latest.current.items, start);
       const frame = await AgentConversationPoll(watch, projectName, provider, sessionId, forkedFrom, agent, kept);
@@ -105,6 +118,7 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       if (kept) start = kept.from;
       if (frame) change((now) => applyFrame(now, frame));
       setReadLive(live);
+      if (frame?.ok !== false && out === outs.current) setCaughtUp(true);
       if (frame?.reset) {
         start = frame.items?.[0]?.id;
         // What it kept from before a whole list can have changed too.
@@ -151,7 +165,14 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
   // Shown again, or the agent just took a prompt: ask now, not at the next tick.
   useEffect(() => {
     if (pace.active) wake.current();
-  }, [pace.active, pace.live, pace.once]);
+    else goOut();
+  }, [pace.active, pace.live, pace.once, goOut]);
+
+  useEffect(() => {
+    const sync = () => (document.hidden ? goOut() : wake.current());
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, [goOut]);
 
   const loadEarlier = () => {
     const first = list.items[0]?.id;
@@ -206,5 +227,5 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
 
   const setVideos = useCallback((videos: AnswerVideo[]) => change((now) => ({ ...now, videos })), [change]);
 
-  return { list, live: readLive, loadingEarlier, loadEarlier, loadBack, lookBack, setPins, setVideos };
+  return { list, live: readLive, caughtUp, loadingEarlier, loadEarlier, loadBack, lookBack, look, setPins, setVideos };
 }

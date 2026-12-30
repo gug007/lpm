@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { plainText } from "../notifications/toastText";
 import type { ToastOptions } from "../notifications/types";
 import type { HeldNews } from "../quietHoursOver";
+import { newsOpened, useAgentNews } from "../store/agentNews";
 
 const mocks = vi.hoisted(() => ({
   handlers: new Map<string, (payload: unknown) => void>(),
@@ -73,6 +74,7 @@ it("lists what quiet hours held until it's closed, each agent a way to its tab",
   expect(rows.map((row) => row.tagName)).toEqual(["BUTTON", "BUTTON", "DIV"]);
   rows[0].click();
   expect(mocks.focus).toHaveBeenLastCalledWith("web", "%2");
+  expect(newsOpened(useAgentNews.getState(), "%2")).toBe(true);
   rows[1].click();
   expect(mocks.focus).toHaveBeenLastCalledWith("api", "");
 });

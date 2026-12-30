@@ -19,6 +19,12 @@ export interface HeldPlace {
   keep(): void;
   /** The held row, and how far down the screen its top was. */
   held(): { row: string; top: number } | null;
+  /**
+   * Holds `row` with its top `top` down the screen, drawn yet or not. One no
+   * longer tall enough to be on screen there, its steps folded since, comes to
+   * the top instead.
+   */
+  put(row: string, top: number): void;
   /** Lets it go, for a move made on purpose. */
   letGo(): void;
 }
@@ -31,7 +37,16 @@ export function useHeldPlace(
   list: RefObject<HTMLDivElement | null>,
   virtualizer: Virtualizer<HTMLDivElement, HTMLDivElement>,
 ): HeldPlace {
-  const held = useRef<{ row: string; top: number; until: number } | null>(null);
+  const held = useRef<{ row: string; top: number; until: number; listed?: boolean } | null>(null);
+
+  // How far off the row is by the list's own numbers, which its place was taken
+  // from: against the page's, rounded another way, it would move a little each time.
+  const offListed = ({ row: id, top }: { row: string; top: number }, row: HTMLElement, scrolled: number) => {
+    const item = virtualizer.measurementsCache[Number(row.dataset.index)];
+    if (item?.key !== id) return 0;
+    const wanted = item.size <= -top ? virtualizer.options.scrollPaddingStart : top;
+    return item.start - scrolled - wanted;
+  };
 
   const keep = () => {
     const at = held.current;
@@ -41,9 +56,11 @@ export function useHeldPlace(
       held.current = null;
       return;
     }
-    const row = list.current?.querySelector(`:scope > [data-row="${CSS.escape(at.row)}"]`);
+    const row = list.current?.querySelector<HTMLElement>(`:scope > [data-row="${CSS.escape(at.row)}"]`);
     if (!row) return;
-    const by = row.getBoundingClientRect().top - el.getBoundingClientRect().top - at.top;
+    const by = at.listed
+      ? offListed(at, row, el.scrollTop)
+      : row.getBoundingClientRect().top - el.getBoundingClientRect().top - at.top;
     if (Math.abs(by) < 0.5) return;
     el.scrollTop += by;
     virtualizer.scrollOffset = el.scrollTop;
@@ -61,6 +78,10 @@ export function useHeldPlace(
       held.current = { row: (row as HTMLElement).dataset.row ?? "", top: top - box.top, until };
       return;
     }
+  };
+
+  const put = (row: string, top: number) => {
+    held.current = { row, top, until: performance.now() + OPENED_MS, listed: true };
   };
 
   const letGo = () => {
@@ -84,5 +105,5 @@ export function useHeldPlace(
     };
   }, [scroller]);
 
-  return { hold, keep, held: current, letGo };
+  return { hold, keep, held: current, put, letGo };
 }

@@ -3,9 +3,10 @@ import { defaultRangeExtractor, useVirtualizer, type Range } from "@tanstack/rea
 import { holdsAnswer } from "../../conversation/answerText";
 import { useCompactChat } from "../../conversation/chatDensity";
 import { ABOVE_ROW } from "../../conversation/pinnedPrompt";
+import type { LeftPlace } from "../../conversation/leftPlace";
 import type { ConversationRow } from "../../conversation/rows";
 import { spaceAbove } from "../../conversation/stepLines";
-import { standIn } from "../../conversation/viewRows";
+import { rowAt, standIn } from "../../conversation/viewRows";
 import type { ChatView } from "../../store/settings";
 import { useTTSStore } from "../../store/tts";
 import { ConversationNewDivider } from "./ConversationNewDivider";
@@ -14,6 +15,8 @@ import { ConversationRowView } from "./ConversationRowView";
 import { CalloutRoomContext } from "./calloutRoom";
 import { COLUMN, RAIL } from "./conversationScope";
 import { guessHeight } from "./guessHeight";
+import { measureRow } from "./measureRow";
+import { topRow, type TopRow } from "./topRow";
 import { useAnchorRow } from "./useAnchorRow";
 import type { ChatPins } from "./useChatPins";
 import { useFoldedRows } from "./useFoldedRows";
@@ -47,6 +50,8 @@ export interface ConversationRowsPlace {
   hold: HeldPlace["hold"];
   /** Lets that row go, and a move still on its way, for one made on purpose. */
   letGo(): void;
+  /** The row the reader is on, for a chat that goes out of sight. */
+  leaving(): (TopRow & Pick<LeftPlace, "heights">) | undefined;
 }
 
 interface ConversationRowsProps {
@@ -57,6 +62,8 @@ interface ConversationRowsProps {
   full?: ConversationRow[];
   /** The row the reader's "New" divider is on. */
   newRow?: string;
+  /** Where the reader left the chat scrolled up, for it to open there. */
+  left?: LeftPlace;
   zoom: number;
   /** Every row drawn, for find to look through them all. */
   all: boolean;
@@ -87,6 +94,7 @@ export function ConversationRows({
   view = "normal",
   full = rows,
   newRow,
+  left,
   zoom,
   all,
   header,
@@ -100,9 +108,9 @@ export function ConversationRows({
   const top = useRef<HTMLDivElement>(null);
   const before = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement | null>(null);
-  // Each row's height at no zoom, from before the last zoom: what it's taken
-  // to be until it's measured at this one.
-  const remembered = useRef(new Map<string, number>());
+  // Each row's height at no zoom, from before the last zoom or the last time the
+  // chat was open: what it's taken to be until it's measured now.
+  const [remembered] = useState(() => new Map(left?.heights));
   const [topHeight, setTopHeight] = useState(0);
   const [earlierHeight, setEarlierHeight] = useState(0);
   const pinned = pins && pins.placed.length > 0 ? pins : undefined;
@@ -143,8 +151,8 @@ export function ConversationRows({
   // Fixed between zooms: the list takes a row's first measure against it, to
   // keep what's on screen in place when a row above comes out another height.
   const estimateSize = useCallback(
-    (i: number) => (remembered.current.get(rows[i].id) ?? guessHeight(rows[i])) * zoom,
-    [rows, zoom],
+    (i: number) => (remembered.get(rows[i].id) ?? guessHeight(rows[i])) * zoom,
+    [rows, zoom, remembered],
   );
   const getItemKey = useCallback((i: number) => rows[i].id, [rows]);
   const compact = useCompactChat();
@@ -162,6 +170,7 @@ export function ConversationRows({
     getItemKey,
     rangeExtractor,
     overscan: OVERSCAN,
+    measureElement: measureRow,
     // A row brought to the top lands under the prompt line, not behind it.
     scrollPaddingStart: ABOVE_ROW + line.bar,
     scrollMargin: margin,
@@ -231,12 +240,16 @@ export function ConversationRows({
   // A new zoom resizes every row, drawn or not: each is taken to be as tall as
   // it was, zoomed, until it's measured again.
   const shownZoom = useRef(zoom);
+  const heights = () => {
+    for (const [key, size] of virtualizer.itemSizeCache) remembered.set(String(key), size / shownZoom.current);
+    return remembered;
+  };
   useLayoutEffect(() => {
-    const was = shownZoom.current;
-    if (was === zoom) return;
+    if (shownZoom.current === zoom) return;
+    heights();
     shownZoom.current = zoom;
-    for (const [key, size] of virtualizer.itemSizeCache) remembered.current.set(String(key), size / was);
     virtualizer.measure();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `heights` only reads what doesn't change
   }, [zoom, virtualizer]);
 
   const moves: ConversationRowsPlace = {
@@ -290,6 +303,18 @@ export function ConversationRows({
       heldPlace.letGo();
       virtualizer.cancelScroll();
     },
+    leaving: () => {
+      const at = topRow(virtualizer, rows);
+      return at && { ...at, heights: heights() };
+    },
+  };
+  const toLeft = ({ row, entry, top }: LeftPlace) => {
+    const now = indexOf.has(row) ? row : rowAt(entry, full, rows);
+    if (now === undefined) return false;
+    if (now !== row) return moves.toRow(now);
+    moves.toOffset((moves.startOf(row) ?? 0) - top * zoom);
+    heldPlace.put(row, top * zoom);
+    return true;
   };
   const showPrompt = (id: string | undefined) => {
     if (id === undefined || !moves.toRow(id)) return false;
@@ -322,9 +347,11 @@ export function ConversationRows({
     shownFirst.current = rows[0]?.id;
     if (aim.current === null || !moves.toRow(aim.current)) virtualizer.cancelScroll();
   });
-  // Opens on the "New" divider when there is one, else at the end: once the
-  // list has the scroller, which takes its own place to start from.
+  // Opens where the reader left it, else on the "New" divider when there is
+  // one, else at the end: once the list has the scroller, which takes its own
+  // place to start from.
   useLayoutEffect(() => {
+    if (left && toLeft(left)) return;
     if (newRow === undefined || !moves.toRow(newRow)) moves.toEnd();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

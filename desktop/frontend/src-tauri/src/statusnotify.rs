@@ -5,6 +5,7 @@
 //! banner is the only thing that survives until the user comes back, so agent
 //! transitions and automation outcomes both route through here.
 
+use crate::bannerclick::Place;
 use crate::config;
 use crate::notifychannels::{self, NotificationChannel, NotificationEvent};
 use crate::projectnotify::{self, About};
@@ -61,7 +62,12 @@ pub fn notify(app: &AppHandle, title: &str, body: &str) {
 /// for, or a reply to what the user just did. By the end of the quiet it would
 /// say something that is no longer true.
 pub fn notify_now(app: &AppHandle, title: &str, body: &str) {
-    if !can_show_banners() {
+    notify_of(app, title, body, None);
+}
+
+/// The same for news of the agent `standing` names, whose tab a click opens.
+pub fn notify_of(app: &AppHandle, title: &str, body: &str, standing: Option<&Standing>) {
+    if !can_show_banners() || crate::bannerclick::show(app, title, body, standing.map(Place::of)) {
         return;
     }
     #[cfg(windows)]
@@ -149,10 +155,11 @@ pub fn notify_status(
         return;
     };
     let standing = Standing::of(project, pane_id, stands_while);
-    if crate::quiethours::keep_banner(&banner.title, &banner.body, standing, Some(project)) {
+    let (title, body) = (&banner.title, &banner.body);
+    if crate::quiethours::keep_banner(title, body, standing.clone(), Some(project)) {
         return;
     }
-    notify_now(app, &banner.title, &banner.body);
+    notify_of(app, title, body, standing.as_ref());
     crate::bannerwithdraw::record(project, pane_id, stands_while, &banner);
 }
 
@@ -176,7 +183,8 @@ pub fn notify_status_named(
         return;
     };
     let project = standing.as_ref().map(|s| s.project.clone());
-    if !crate::quiethours::keep_banner(&banner.title, &banner.body, standing, project.as_deref()) {
-        notify_now(app, &banner.title, &banner.body);
+    let (title, body) = (&banner.title, &banner.body);
+    if !crate::quiethours::keep_banner(title, body, standing.clone(), project.as_deref()) {
+        notify_of(app, title, body, standing.as_ref());
     }
 }

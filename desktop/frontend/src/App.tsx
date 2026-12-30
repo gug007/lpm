@@ -66,6 +66,7 @@ import { jumpTargets, shownPins } from "./pinnedProjects";
 import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import { useProjectsSync } from "./hooks/useProjectsSync";
 import { useGlobalAgentStatusSync } from "./hooks/useGlobalTerminalStatus";
+import { useAgentBanners } from "./hooks/useAgentBanners";
 import { useAgentToasts } from "./hooks/useAgentToasts";
 import { watchTodoDay } from "./todoDayNotice";
 import { watchTodoRuns } from "./todoRunWatch";
@@ -219,6 +220,7 @@ export default function App() {
   useCloseLeftArchived();
   useGlobalAgentStatusSync();
   useAgentToasts();
+  useAgentBanners();
   useEffect(() => watchTodoRuns(), []);
   useEffect(() => watchTodoDay(), []);
   useAttentionBadge();

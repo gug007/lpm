@@ -76,23 +76,16 @@ fn withdraw_settled(app: &AppHandle, project: &str) {
     }
 }
 
-// The notification plugin delivers through NSUserNotificationCenter on macOS,
-// so that is where its banners are found again. Both calls can return nil (no
-// bundle id, or macOS 27 refusing the list), which the objc2 bindings turn into
-// a panic, so they go through msg_send! as optionals.
+// Banners go out through NSUserNotificationCenter on macOS, so that is where
+// they are found again. The list can be nil (macOS 27 refusing it), which the
+// objc2 binding turns into a panic, so it goes through msg_send! as an optional.
 #[cfg(target_os = "macos")]
 #[allow(deprecated)]
 fn remove_delivered(banners: &[(String, String)]) {
+    use objc2::msg_send;
     use objc2::rc::Retained;
-    use objc2::{msg_send, ClassType};
-    use objc2_foundation::{NSArray, NSUserNotification, NSUserNotificationCenter};
-    let center: Option<Retained<NSUserNotificationCenter>> = unsafe {
-        msg_send![
-            NSUserNotificationCenter::class(),
-            defaultUserNotificationCenter
-        ]
-    };
-    let Some(center) = center else {
+    use objc2_foundation::{NSArray, NSUserNotification};
+    let Some(center) = crate::bannerclick::center() else {
         return;
     };
     let delivered: Option<Retained<NSArray<NSUserNotification>>> =

@@ -3,6 +3,7 @@ import { act, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PIN_HEIGHT } from "../../conversation/pinnedPrompt";
+import type { LeftPlace } from "../../conversation/leftPlace";
 import type { ConversationRow } from "../../conversation/rows";
 import { useTTSStore } from "../../store/tts";
 import { fakeLayout } from "./fakeLayout";
@@ -16,6 +17,7 @@ vi.mock("./ConversationRowView", () => ({
 }));
 
 import { ConversationRows, type ConversationRowsPlace } from "./ConversationRows";
+import { KeptFolds } from "./keptFolds";
 import type { ChatPins } from "./useChatPins";
 
 const ROW = 40;
@@ -35,7 +37,7 @@ const place = createRef<ConversationRowsPlace | null>() as { current: Conversati
 
 const onMoved = vi.fn();
 
-function draw(props: { all?: boolean; rows?: ConversationRow[]; pins?: ChatPins } = {}) {
+function draw(props: { all?: boolean; rows?: ConversationRow[]; pins?: ChatPins; left?: LeftPlace; newRow?: string } = {}) {
   root.render(
     <ConversationRows
       scroller={{ current: scroller }}
@@ -48,6 +50,8 @@ function draw(props: { all?: boolean; rows?: ConversationRow[]; pins?: ChatPins 
       place={place}
       onResize={() => {}}
       pins={props.pins}
+      left={props.left}
+      newRow={props.newRow}
       onMoved={onMoved}
     />,
   );
@@ -297,5 +301,86 @@ describe("holding the reader's row while find reshapes the rows", () => {
     place.current!.hold();
     await reflowed(-50);
     expect(scroller.scrollTop).toBe(end - 50);
+  });
+});
+
+describe("a chat opened again", () => {
+  let rect: { mockRestore(): void };
+  beforeEach(() => {
+    rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const at = this instanceof HTMLElement && this.dataset.row !== undefined ? (parseFloat(this.style.top) || 0) - scroller.scrollTop : 0;
+      return DOMRect.fromRect({ x: 0, y: at, width: 600, height: this === scroller ? 400 : ROW });
+    });
+  });
+  afterEach(() => rect.mockRestore());
+
+  const left = (row: string, top: number, entry = row, heights: [string, number][] = []): LeftPlace => ({
+    sessionId: "s",
+    row,
+    entry,
+    top,
+    heights: new Map(heights),
+    view: "normal",
+    folds: new KeptFolds(),
+  });
+  const reopen = async (props: Parameters<typeof draw>[0]) => {
+    act(() => root.unmount());
+    root = createRoot(scroller);
+    await act(async () => draw(props));
+    await moved(() => {});
+  };
+  const on = (id: string) => shownAt(id) - scroller.scrollTop;
+
+  it("says which row the reader was on", async () => {
+    await moved(() => place.current!.toRow("a100"));
+    await scrollTo(shownAt("a100") + 15);
+    expect(place.current!.leaving()).toMatchObject({ row: "a100", entry: "a100", top: -15 });
+  });
+
+  it("is on a row that starts with no entry of its own too", async () => {
+    const day: ConversationRow = { kind: "day", id: "day:1" } as never;
+    const withDay = [...rows.slice(0, 100), day, ...rows.slice(100)];
+    await reopen({ rows: withDay, left: left("day:1", -15, "a99") });
+    expect(on("day:1")).toBe(-15);
+    expect(place.current!.leaving()).toMatchObject({ row: "day:1", entry: "a99", top: -15 });
+  });
+
+  it("is as far into a tall row, or at its top once that has folded", async () => {
+    let tall = 300;
+    const height = vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this.dataset.row === "a100" ? tall : this.dataset.row === undefined ? 0 : ROW;
+    });
+    await reopen({ left: left("a100", -250, "a100", [["a100", 300]]) });
+    expect(on("a100")).toBe(-250);
+    tall = ROW;
+    await reopen({ left: left("a100", -250, "a100", [["a100", 300]]) });
+    expect(on("a100")).toBe(12 + PIN_HEIGHT);
+    height.mockRestore();
+  });
+
+  it("is where they left it, whatever came in since", async () => {
+    await reopen({ left: left("a100", -15), newRow: "a190" });
+    expect(on("a100")).toBe(-15);
+  });
+
+  it("goes straight there, without a look at the top on the way", async () => {
+    const went = vi.spyOn(Element.prototype, "scrollTop", "set");
+    await reopen({ left: left("a100", -15) });
+    const tops = went.mock.calls.map(([top]) => top);
+    went.mockRestore();
+    expect(Math.min(...tops)).toBeGreaterThan(90 * ROW);
+  });
+
+  it("opens on the turn that has since folded what they were reading", async () => {
+    const work: ConversationRow = { kind: "work", id: "work:p", work: { rows: rows.slice(20, 60) } as never };
+    await reopen({ rows: [...rows.slice(0, 20), work, ...rows.slice(60)], left: left("a40", -15) });
+    expect(on("work:p")).toBe(12 + PIN_HEIGHT);
+  });
+
+  it("opens as any other when what they were reading is gone", async () => {
+    await reopen({ left: left("gone", -15), newRow: "a150" });
+    expect(on("a150")).toBe(12 + PIN_HEIGHT);
+    await reopen({ left: left("gone", -15) });
+    expect(scroller.scrollTop + 400).toBe(shownAt("a199") + ROW);
   });
 });

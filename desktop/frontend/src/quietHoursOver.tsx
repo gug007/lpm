@@ -1,6 +1,7 @@
 import { HeldNewsRows } from "./components/HeldNewsRows";
 import { toast } from "./notifications/toast";
 import type { ToastAction } from "./notifications/types";
+import { openAgentNews } from "./openAgentNews";
 import { useAppStore } from "./store/app";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
 
@@ -30,9 +31,9 @@ const NAMED = 3;
  *  that has gone leaves its project to open. */
 function openerOf({ project, pane = "" }: HeldNews): (() => void) | undefined {
   if (!project) return undefined;
-  const { projects, focusProjectTerminal } = useAppStore.getState();
+  const { projects } = useAppStore.getState();
   if (project !== GLOBAL_TERMINALS_KEY && !projects.some((p) => p.name === project)) return undefined;
-  return () => focusProjectTerminal(project, pane);
+  return () => openAgentNews(project, pane);
 }
 
 /** What quiet hours held, until it's closed: each agent's news a row that opens

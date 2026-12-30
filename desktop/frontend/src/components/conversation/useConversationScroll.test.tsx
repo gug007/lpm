@@ -4,6 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ConversationItem } from "../../conversation/types";
 import type { ConversationRowsPlace } from "./ConversationRows";
+import { markSeen } from "../../conversation/seen";
 import { useConversationScroll, type ConversationScroll } from "./useConversationScroll";
 
 vi.mock("../../conversation/seen", () => ({ markSeen: vi.fn() }));
@@ -20,8 +21,9 @@ const startOf = (id: string) =>
   shown.slice(0, shown.findIndex((item) => item.id === id)).reduce((sum, item) => sum + heights.get(item.id)!, 0);
 const total = () => shown.reduce((sum, item) => sum + heights.get(item.id)!, 0);
 const put = (top: number) => (el.scrollTop = Math.max(0, Math.min(top, total() - PANE)));
-Object.defineProperty(el, "clientHeight", { get: () => PANE });
-Object.defineProperty(el, "scrollHeight", { get: total });
+let hidden = false;
+Object.defineProperty(el, "clientHeight", { get: () => (hidden ? 0 : PANE) });
+Object.defineProperty(el, "scrollHeight", { get: () => (hidden ? 0 : total()) });
 
 const place = {
   current: {
@@ -36,9 +38,9 @@ const place = {
   } as unknown as ConversationRowsPlace,
 };
 
-function Probe({ items, live }: { items: ConversationItem[]; live: boolean }) {
+function Probe({ items, live, since, loaded = true }: { items: ConversationItem[]; live: boolean; since?: string; loaded?: boolean }) {
   shown = items;
-  scroll = useConversationScroll(scroller, "", items, true, live, live, true, 1, place);
+  scroll = useConversationScroll(scroller, "tab", items, loaded, live, live, true, 1, place, undefined, since);
   return null;
 }
 
@@ -209,4 +211,40 @@ describe("a prompt that lands", () => {
     draw([...loaded, entry("s3", "text", 60)], true);
     expect(el.scrollTop).toBe(200);
   });
+});
+
+it("leaves a reader who had scrolled up where they were while the chat is out of sight", () => {
+  scrollTo(200);
+  hidden = true;
+  act(() => scroll.onScroll());
+  hidden = false;
+  draw([...working, entry("w2", "text", 90)], true);
+  expect(el.scrollTop).toBe(200);
+  expect(scroll.atEnd).toBe(false);
+});
+
+it("counts what came in since the reader left, for a chat opened where they were", () => {
+  act(() => root.unmount());
+  root = createRoot(document.createElement("div"));
+  shown = working;
+  put(200);
+  act(() => root.render(<Probe items={working} live={false} since="a0" />));
+  expect(scroll.atEnd).toBe(false);
+  expect(scroll.newCount).toBe(2);
+  scrollTo(total());
+  expect(scroll.newCount).toBe(0);
+});
+
+it("takes nothing for read while the chat isn't drawn yet", () => {
+  vi.useFakeTimers();
+  act(() => root.unmount());
+  root = createRoot(document.createElement("div"));
+  vi.mocked(markSeen).mockClear();
+  act(() => root.render(<Probe items={working} live={false} loaded={false} />));
+  act(() => void vi.advanceTimersByTime(5000));
+  expect(markSeen).not.toHaveBeenCalled();
+  act(() => root.render(<Probe items={working} live={false} />));
+  act(() => void vi.advanceTimersByTime(5000));
+  expect(markSeen).toHaveBeenCalledWith("tab", "w1");
+  vi.useRealTimers();
 });

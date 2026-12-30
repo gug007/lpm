@@ -3,6 +3,7 @@ import { followAsk } from "./agentToastAsk";
 import { agentToastOf, isNotable, turnRan, type Notable } from "./agentToastNews";
 import { tabHomeName } from "./components/ProjectNameDisplay";
 import { toast } from "./notifications/toast";
+import { openAgentNews } from "./openAgentNews";
 import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
 import { useAgentProblems, type AgentProblem } from "./store/agentProblems";
 import { useAppStore } from "./store/app";
@@ -86,7 +87,7 @@ function draw({ project, row, ran, question }: Omit<Shown, "draw">, onClose: () 
     id: agentToastId(project, row.key),
     project: toastProject(project),
     action: terminalId
-      ? { label: "Open tab", onClick: () => useAppStore.getState().focusProjectTerminal(project, terminalId) }
+      ? { label: "Open tab", onClick: () => openAgentNews(project, terminalId) }
       : undefined,
     onClose,
   });

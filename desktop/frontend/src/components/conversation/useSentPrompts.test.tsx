@@ -2,6 +2,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { keepLeftPlace } from "../../conversation/leftPlace";
 import type { ConversationList } from "../../conversation/list";
 import { notePromptSent, sendWhenDue, sendWithoutScrolling, type PendingPrompt } from "../../conversation/pending";
 import type { ConversationItem } from "../../conversation/types";
@@ -113,6 +114,7 @@ const lands = (id: string, text: string) =>
 
 beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  keepLeftPlace("tab", null);
   feed.list = { items: [], more: false, loaded: false };
   container = document.createElement("div");
   document.body.appendChild(container);

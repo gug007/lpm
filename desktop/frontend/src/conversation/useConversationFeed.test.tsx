@@ -28,8 +28,8 @@ const lastKept = () => polls.poll.mock.lastCall![6];
 let feed: ConversationFeed;
 let root: Root;
 
-function Probe({ live, once }: { live: boolean; once?: boolean }) {
-  feed = useConversationFeed("app", session, { active: true, live, once });
+function Probe({ live, once, active = true }: { live: boolean; once?: boolean; active?: boolean }) {
+  feed = useConversationFeed("app", session, { active, live, once });
   return null;
 }
 
@@ -79,6 +79,46 @@ describe("useConversationFeed", () => {
     await answer({ ok: true, reset: false, items: [{ id: "a", kind: "text", text: "Done." }] });
     expect(feed.live).toBe(false);
     expect(feed.list.items.map((item) => item.id)).toEqual(["p", "a"]);
+  });
+
+  it("has caught up once it's read again after being out of sight", async () => {
+    expect(feed.caughtUp).toBe(true);
+    await act(async () => root.render(<Probe live active={false} />));
+    expect(feed.caughtUp).toBe(false);
+    await act(async () => root.render(<Probe live={false} />));
+    expect(feed.caughtUp).toBe(false);
+    await answer({ ok: true, reset: false, items: [text("a")] });
+    expect(feed.caughtUp).toBe(true);
+    expect(feed.list.items.map((item) => item.id)).toEqual(["p", "a"]);
+  });
+
+  it("has not caught up by a read from before the window was covered", async () => {
+    let hidden = false;
+    vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    const cover = (to: boolean) =>
+      act(async () => {
+        hidden = to;
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+    vi.useFakeTimers();
+    try {
+      await act(async () => root.render(<Probe live={false} />));
+      expect(polls.answer).toHaveLength(1);
+      await cover(true);
+      expect(feed.caughtUp).toBe(false);
+      await answer(null);
+      expect(feed.caughtUp).toBe(false);
+      await act(async () => vi.advanceTimersByTime(5000));
+      expect(polls.answer).toHaveLength(0);
+      await cover(false);
+      expect(polls.answer).toHaveLength(1);
+      expect(feed.caughtUp).toBe(false);
+      await answer({ ok: true, reset: false, items: [text("a")] });
+      expect(feed.caughtUp).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
   });
 
   it("reads again at once when the agent stops while a read is out", async () => {

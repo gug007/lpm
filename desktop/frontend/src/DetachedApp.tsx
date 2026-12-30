@@ -22,6 +22,7 @@ import { ShareTabPopover } from "./components/share/ShareTabPopover";
 import { TerminalDropOverlayHost } from "./components/terminal/TerminalDropOverlayHost";
 import { MainTopBar } from "./components/MainTopBar";
 import { useProjectsSync } from "./hooks/useProjectsSync";
+import { useAgentBanners } from "./hooks/useAgentBanners";
 import { useAmbientAppEvents } from "./hooks/useAppEvents";
 import { useGlobalAgentStatusSync } from "./hooks/useGlobalTerminalStatus";
 import { useKeptTerminals } from "./hooks/useKeptTerminals";
@@ -90,6 +91,7 @@ export function DetachedApp({ projectName }: DetachedAppProps) {
   useProjectRemoved();
   useGlobalAgentStatusSync();
   useAmbientAppEvents();
+  useAgentBanners(projectName);
   const onScreenTab = useTerminalTitles((s) => s.onScreenByProject[projectName] ?? null);
   useReportTerminalInUse(projectName, onScreenTab);
 

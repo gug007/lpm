@@ -61,6 +61,8 @@ import { useChatRows, useChatViewPicked } from "./useChatRows";
 import { useFindIntent } from "./useFindIntent";
 import { useShowOnceLoaded } from "./useShowOnceLoaded";
 import { useHandedBack } from "./useHandedBack";
+import { useAgentNewsShown } from "./useAgentNewsShown";
+import { useKeepLeftPlace, useLeftPlace } from "./useLeftPlace";
 import { useRewind } from "./useRewind";
 import { useAgentTray } from "./useAgentTray";
 import { useConversationScroll } from "./useConversationScroll";
@@ -113,6 +115,9 @@ export function ConversationView({
   const live = status?.state === "working" || status?.state === "needs-you";
   const feed = useConversationFeed(projectName, session, { active, live });
   const { list, loadingEarlier, loadEarlier } = feed;
+  const chatView = useChatView();
+  const { left, reached, forget } = useLeftPlace(seenKey, terminalId, sessionId, chatView, active, feed);
+  const loaded = list.loaded && reached;
   useHandedBack(terminalId, list.items, projectName, session);
   const meter = useMemo<TerminalUsage | undefined>(() => {
     const metered = provider === "claude" || provider === "codex" ? provider : null;
@@ -148,7 +153,7 @@ export function ConversationView({
   );
   const agentVideos = useAgentVideos(chatRows, list.items, list.agentVideos);
   const { rows } = agentVideos;
-  const focus = useChatView() === "focus";
+  const focus = chatView === "focus";
   const plan = useMemo(() => (working && !focus ? livePlan(list.items) : null), [working, focus, list.items]);
   const busy = status?.state === "working";
   const activity = useMemo(() => workingActivity(list.items), [list.items]);
@@ -200,7 +205,7 @@ export function ConversationView({
     [surfaceRef],
   );
   const rowsPlace = useRef<ConversationRowsPlace | null>(null);
-  const [kept] = useState(() => new KeptFolds());
+  const [kept] = useState(() => left?.folds ?? new KeptFolds());
   useChatFolds(kept, list.items, active && focused && !agentOpen);
   useChatViewPicked(kept, rowsPlace);
   const [drafts] = useState(() => new Map<string, ComposerValue>());
@@ -218,18 +223,32 @@ export function ConversationView({
     scroller,
     seenKey,
     list.items,
-    list.loaded,
+    loaded,
     `${status?.state}:${pending.length}:${awaiting}:${screenAsk || aside}`,
     feed.live,
     active,
     zoom.zoom,
     rowsPlace,
     focus ? isSaid : undefined,
+    left?.newest ?? null,
   );
+  useKeepLeftPlace(seenKey, sessionId, active, rowsPlace, kept, {
+    atEnd: scroll.atEnd,
+    newest: last?.id,
+    since: scroll.leftAt,
+    view: chatView,
+    zoom: zoom.zoom,
+  });
   const { leaveEnd } = scroll;
-  useEarlierNearTop(scroller, list.items[0]?.id, active && list.loaded && list.more && !loadingEarlier, loadEarlier);
+  useEarlierNearTop(scroller, list.items[0]?.id, active && loaded && list.more && !loadingEarlier, loadEarlier);
   const liveTurn = working ? list.items.findLast(startsTurn)?.id : undefined;
-  const sentNote = useSentPrompts(pending, scroll, liveTurn, setUnfolded);
+  const { jumpToEnd } = scroll;
+  const watchEnd = useCallback(() => {
+    forget();
+    jumpToEnd();
+  }, [forget, jumpToEnd]);
+  const sentNote = useSentPrompts(pending, { ...scroll, jumpToEnd: watchEnd }, liveTurn, setUnfolded);
+  useAgentNewsShown(terminalId, active, loaded && feed.caughtUp, watchEnd, scroll.toNewest);
   const toReadyVideo = useVideoReady(agentVideos, scroll.atEnd, rowsPlace, scroll.jumpToEnd);
   const findable = active && focused && !agentOpen;
   const { find, focusKey, focusField } = useChatFind(scroller, rows, rowsPlace, leaveEnd, findable);
@@ -251,7 +270,7 @@ export function ConversationView({
     },
     [closeAgent, showItem],
   );
-  const videos = useAnswerVideos(feed, projectName, session, active && list.loaded, showVideo, actions.resolve);
+  const videos = useAnswerVideos(feed, projectName, session, active && loaded, showVideo, actions.resolve);
   const scope = useMemo<ConversationScope>(
     () => ({
       ...actions,
@@ -340,7 +359,7 @@ export function ConversationView({
             aria-hidden={agentOpen || undefined}
             className={`min-h-0 flex-1 overflow-y-auto outline-none [overflow-anchor:none] ${agentOpen ? "invisible" : ""}`}
           >
-            {!list.loaded ? (
+            {!loaded ? (
               <ConversationLoading error={list.error} title="Couldn't load the conversation" zoom={zoom.zoom} />
             ) : unstarted ? (
               <div className={PLACEHOLDER} style={{ zoom: zoom.zoom }}>
@@ -353,6 +372,7 @@ export function ConversationView({
                 view={view}
                 full={rows}
                 newRow={newRow}
+                left={left}
                 zoom={zoom.zoom}
                 all={find.searching}
                 place={rowsPlace}

@@ -31,6 +31,7 @@ vi.mock("./store/app", async () => {
 import { agentChanges, agentToastId, watchAgents, type ProjectAgents } from "./agentToasts";
 import type { AgentState } from "./agentStatus";
 import type { SidebarAgentRow } from "./sidebarAgents";
+import { newsOpened, useAgentNews } from "./store/agentNews";
 import { useAgentProblems } from "./store/agentProblems";
 import { useAppStore } from "./store/app";
 import type { ProjectInfo } from "./types";
@@ -111,6 +112,13 @@ describe("watchAgents", () => {
     report("Running");
     expect(world.stop).toHaveBeenCalled();
     expect(world.dismiss).toHaveBeenCalledWith(ID);
+  });
+
+  it("opens the agent's tab at its news", () => {
+    report("Waiting");
+    (world.warning.mock.lastCall![1].action as { onClick: () => void }).onClick();
+    expect(useAppStore.getState().focusProjectTerminal).toHaveBeenCalledWith("web", "%1");
+    expect(newsOpened(useAgentNews.getState(), "%1")).toBe(true);
   });
 
   it("adds why an agent stopped once that's known, unless its alert was closed", () => {

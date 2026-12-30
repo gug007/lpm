@@ -105,12 +105,14 @@ pub fn attach_project(
 }
 
 #[tauri::command]
-pub fn focus_detached_window(
-    app: AppHandle,
-    state: State<'_, DetachedState>,
-    project_name: String,
-) -> bool {
-    let Some(label) = state.labels.lock().unwrap().get(&project_name).cloned() else {
+pub fn focus_detached_window(app: AppHandle, project_name: String) -> bool {
+    focus(&app, &project_name)
+}
+
+/// Brings a project's own window forward. False when it has none.
+pub fn focus(app: &AppHandle, project_name: &str) -> bool {
+    let state = app.state::<DetachedState>();
+    let Some(label) = state.labels.lock().unwrap().get(project_name).cloned() else {
         return false;
     };
     match app.get_webview_window(&label) {

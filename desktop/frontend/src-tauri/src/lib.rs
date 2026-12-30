@@ -132,6 +132,7 @@ mod audio_latency;
 mod autorestart;
 mod away;
 mod autosync;
+mod bannerclick;
 mod bannertest;
 mod bannerwithdraw;
 mod bgtasks;
@@ -1406,6 +1407,7 @@ pub fn run() {
             agentturn::start_sweep(handle.clone());
             status::seen::start_sweep(handle.clone());
             bannerwithdraw::start(&handle);
+            bannerclick::start(&handle);
             quiethours::start(&handle);
             // Keep each SSH host's `ssh -R` status forward alive for as long as it
             // has a live pane — without it a dropped forward silently ends remote
