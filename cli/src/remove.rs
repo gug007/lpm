@@ -1,5 +1,6 @@
 //! `lpm remove <name> [--force] [--keep-branch]` — delete a project via the running app. The
-//! name is required, in full (never inferred — deleting off a guess is a footgun).
+//! name is required, and in full: never inferred, and never matched by how it starts,
+//! since a retry for a copy already gone would delete the next one (`web-pr1`, `web-pr12`).
 //! Removing a local duplicate is free unless it has work found nowhere else, which
 //! the app checks; that, an original or any SSH project requires `--force`. The
 //! app keeps the folder of the last two.
@@ -12,7 +13,7 @@ use serde_json::json;
 use std::time::Duration;
 
 /// A copy's cleanup script runs before its folder goes, for minutes at most.
-const REMOVE_REPLY: Duration = Duration::from_secs(15 * 60);
+pub(crate) const REMOVE_REPLY: Duration = Duration::from_secs(15 * 60);
 
 /// Whether removal may proceed client-side. A local duplicate (non-empty
 /// parent) always may; anything else needs `--force`. Pure for tests.
@@ -107,6 +108,29 @@ mod tests {
         assert!(force_ok("some-parent", false)); // duplicate: no force needed
         assert!(!force_ok("", false)); // original without force: blocked
         assert!(force_ok("", true)); // original with force: allowed
+    }
+
+    #[test]
+    fn a_removed_copys_name_never_reaches_the_next_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Ctx {
+            lpm_dir: dir.path().to_path_buf(),
+            socket_override: None,
+        };
+        std::fs::create_dir_all(ctx.projects_dir()).unwrap();
+        std::fs::write(
+            ctx.project_path("web-pr12"),
+            "name: Checkout fix\nparent_name: web\nroot: /tmp/c\n",
+        )
+        .unwrap();
+
+        for start in ["web-pr1", "Checkout"] {
+            let error = resolve_in_full(&ctx, start).unwrap_err();
+            assert_eq!(error.code(), 2);
+            assert!(error.message().contains("web-pr12"), "{}", error.message());
+        }
+        assert_eq!(resolve_in_full(&ctx, "web-pr12").unwrap(), "web-pr12");
+        assert_eq!(resolve_in_full(&ctx, "Checkout fix").unwrap(), "web-pr12");
     }
 
     #[test]

@@ -6,7 +6,7 @@
 //! addresses a pane directly.
 
 use crate::config::{self, Ctx};
-use crate::error::{resolve_or_infer, RunError};
+use crate::error::{resolve_run_target, RunError};
 use crate::sessions;
 use serde_json::json;
 
@@ -83,7 +83,7 @@ pub fn run(
     pane: Option<usize>,
     as_json: bool,
 ) -> Result<(), RunError> {
-    let file_name = resolve_or_infer(ctx, project)?;
+    let file_name = resolve_run_target(ctx, project)?;
     let p = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
 
     if !sessions::session_exists(&p.session) {

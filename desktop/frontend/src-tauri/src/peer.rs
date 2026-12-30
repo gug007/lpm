@@ -267,6 +267,10 @@ fn default_true() -> bool {
     true
 }
 
+fn is_zero(n: &i64) -> bool {
+    *n == 0
+}
+
 #[derive(Serialize, Deserialize, Clone, Default)]
 #[serde(default, rename_all = "camelCase")]
 pub(crate) struct PeerDevice {
@@ -292,6 +296,8 @@ pub(crate) struct HostConfig {
     pub bind_address: String, // exact interface to listen on; overrides `lan` when set. Empty = fall back to the bool
     pub port: u16,            // 0 => DEFAULT_PORT
     pub pairing_code: String, // non-empty while an unused pairing code is outstanding
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub pairing_code_armed_at: i64, // when that code was made (ms), for its time limit; 0 = not known (peer/invite.rs)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub before_invite: Option<invite::BeforeInvite>, // set while cancelling that code should turn `enabled` off again (peer/invite.rs)
     pub host_id: String, // this Mac's stable peer identity, advertised over mDNS; minted on first load
@@ -331,6 +337,7 @@ impl Default for HostConfig {
             bind_address: String::new(),
             port: 0,
             pairing_code: String::new(),
+            pairing_code_armed_at: 0,
             before_invite: None,
             host_id: String::new(),
             devices: Vec::new(),
@@ -966,6 +973,7 @@ fn missed_events_frame() -> String {
 /// loaded once by lib.rs before both hubs start.
 pub fn start(hub: PeerHub, app: AppHandle) {
     ensure_host_id(&hub);
+    invite::expire_in_time(&app, &hub);
     install_forwarders(&hub, &app);
     spawn_dispatch_reaper(hub.clone(), app.clone());
     apply(&hub, &app);
@@ -1635,10 +1643,13 @@ fn pair_device(
     {
         let mut cfg = hub.inner.config.lock().unwrap();
         let expected = normalize_code(&cfg.host.pairing_code);
-        if expected.is_empty() || !ct_eq(expected.as_bytes(), normalize_code(code).as_bytes()) {
+        if expected.is_empty()
+            || invite::expired(&cfg.host)
+            || !ct_eq(expected.as_bytes(), normalize_code(code).as_bytes())
+        {
             return None;
         }
-        cfg.host.pairing_code.clear(); // single use — the next device needs a fresh code
+        invite::clear_code(&mut cfg.host); // single use — the next device needs a fresh code
         cfg.host.before_invite = None;
         let snapshot = cfg.clone();
         drop(cfg);
@@ -2750,7 +2761,7 @@ fn install_forwarders(hub: &PeerHub, app: &AppHandle) {
 /// Pairing state for the Another computer screen: the outstanding code plus the
 /// addresses a client can reach this Mac at, or null when no code is pending.
 fn pairing_value(cfg: &HostConfig) -> Value {
-    if cfg.pairing_code.is_empty() {
+    if cfg.pairing_code.is_empty() || invite::expired(cfg) {
         return Value::Null;
     }
     json!({
@@ -2823,7 +2834,7 @@ fn set_host(host: &mut HostConfig, enabled: bool, port: u16, lan: bool) -> Optio
     // An invite made before control went off must not come back to life when
     // it's turned on again, long after whoever it was for gave up.
     if !enabled {
-        host.pairing_code.clear();
+        invite::clear_code(host);
         host.before_invite = None;
     }
     moving_to
@@ -2873,6 +2884,7 @@ pub async fn peer_host_set_config(
 fn arm_pairing_code(cfg: &mut PeerConfig, code: &str, bind: Option<&str>) -> u16 {
     invite::remember(&mut cfg.host);
     cfg.host.pairing_code = code.to_string();
+    cfg.host.pairing_code_armed_at = crate::status::now_millis();
     cfg.host.enabled = true;
     if let Some(addr) = bind {
         cfg.host.bind_address = addr.to_string();
@@ -2895,6 +2907,7 @@ pub(crate) fn start_pairing(
     let (port, host) = invite::save_change(hub, |cfg| arm_pairing_code(cfg, &code, bind))?;
     let hosts = invite_hosts(&host);
     apply(hub, app);
+    invite::expire_in_time(app, hub);
     let _ = app.emit("peer-state-changed", ());
     // The invite carries this Mac's leaf fingerprint so the joining Mac can pin it
     // up front (like the phone's pairing QR). Reading it here also forces the shared
@@ -3282,6 +3295,7 @@ mod tests {
                 bind_address: "100.64.0.5".into(),
                 port: 9100,
                 pairing_code: "AB12-CD34".into(),
+                pairing_code_armed_at: 0,
                 before_invite: Some(invite::BeforeInvite {
                     lan: true,
                     bind_address: "100.64.0.5".into(),

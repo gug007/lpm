@@ -28,6 +28,8 @@ struct Row {
     services_total: usize,
     /// value -> count, or None when the status socket is unreachable.
     agents: Option<BTreeMap<String, usize>>,
+    /// How many of its Running agents sit paused.
+    paused: usize,
     error: Option<String>,
 }
 
@@ -86,8 +88,9 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
                         !ended.contains(&s.name) && service_status(s.port, running, started).running
                     })
                     .count();
-                let agents = statussock::list_status(&ctx.socket_path(), name)
-                    .map(|entries| count_by_value(&entries));
+                let entries = statussock::list_status(&ctx.socket_path(), name);
+                let paused = entries.iter().flatten().filter(|e| e.paused()).count();
+                let agents = entries.map(|entries| count_by_value(&entries));
                 rows.push(Row {
                     name: name.clone(),
                     label: p.label,
@@ -100,6 +103,7 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
                     services_running,
                     services_total,
                     agents,
+                    paused,
                     error: None,
                 });
             }
@@ -115,6 +119,7 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
                 services_running: 0,
                 services_total: 0,
                 agents: None,
+                paused: 0,
                 error: Some(e),
             }),
         }
@@ -142,6 +147,7 @@ fn render_json(rows: &[Row]) -> Value {
                 "servicesRunning": r.services_running,
                 "servicesTotal": r.services_total,
                 "agents": agents,
+                "agentsPaused": r.agents.as_ref().map(|_| r.paused),
                 "error": r.error,
             })
         })
@@ -149,9 +155,16 @@ fn render_json(rows: &[Row]) -> Value {
     json!({ "projects": projects })
 }
 
-fn agent_summary(agents: &BTreeMap<String, usize>) -> String {
-    agents
+/// Paused agents are counted apart from the ones at work, as `status` shows them.
+fn agent_summary(agents: &BTreeMap<String, usize>, paused: usize) -> String {
+    let mut shown = agents.clone();
+    if let Some(running) = shown.get_mut("Running").filter(|_| paused > 0) {
+        *running -= paused;
+        shown.insert("Paused".into(), paused);
+    }
+    shown
         .iter()
+        .filter(|(_, n)| **n > 0)
         .map(|(value, n)| format!("{n} {}", value.to_lowercase()))
         .collect::<Vec<_>>()
         .join(", ")
@@ -191,7 +204,7 @@ fn render_human(s: &Style, rows: &[Row]) -> String {
         }
         if let Some(agents) = &r.agents {
             if !agents.is_empty() {
-                parts.push(format!("agents: {}", agent_summary(agents)));
+                parts.push(format!("agents: {}", agent_summary(agents, r.paused)));
             }
         }
         if r.is_remote {
@@ -242,7 +255,9 @@ mod tests {
     #[test]
     fn agent_summary_is_compact_and_sorted() {
         let counts = count_by_value(&[entry("Waiting"), entry("Running"), entry("Running")]);
-        assert_eq!(agent_summary(&counts), "2 running, 1 waiting");
+        assert_eq!(agent_summary(&counts, 0), "2 running, 1 waiting");
+        assert_eq!(agent_summary(&counts, 1), "1 paused, 1 running, 1 waiting");
+        assert_eq!(agent_summary(&counts, 2), "2 paused, 1 waiting");
     }
 
     #[test]

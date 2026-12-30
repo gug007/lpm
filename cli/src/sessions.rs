@@ -54,6 +54,16 @@ pub fn ended_services(panes: &[Pane]) -> std::collections::HashSet<String> {
         .collect()
 }
 
+/// The services whose command ended by itself, with the code it left. One held
+/// back for another has ended too, but with no code.
+pub fn exit_codes(panes: &[Pane]) -> std::collections::HashMap<String, i32> {
+    panes
+        .iter()
+        .filter(|pane| pane.ended && !pane.service.is_empty())
+        .filter_map(|pane| Some((pane.service.clone(), pane.code?)))
+        .collect()
+}
+
 /// The services a session started, by its panes' labels. `None` when no pane
 /// carries one (an older daemon's session): what it started is then unknown.
 pub fn started_services(panes: &[Pane]) -> Option<std::collections::HashSet<String>> {

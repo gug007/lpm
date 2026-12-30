@@ -85,6 +85,7 @@ mod update;
 mod when_done;
 mod util;
 mod wait;
+mod wait_exit;
 mod waitagent;
 
 use clap::{Parser, Subcommand};
@@ -251,6 +252,8 @@ automation reports to, and the first answer from any of them wins."
         json: bool,
     },
     /// Wait until a project / service / port is ready, or its agents settle.
+    ///
+    /// Stops early, with exit 1, when a service it waits for exits and stays down.
     Wait {
         /// Project stem, `name:` field, or unambiguous prefix. Omit to infer it.
         name: Option<String>,
@@ -294,7 +297,7 @@ automation reports to, and the first answer from any of them wins."
         #[arg(long, short = 'p')]
         project: Option<String>,
     },
-    /// Mint an invite so another machine can control this one.
+    /// Mint an invite so another machine can control this one. It works once, within 10 minutes.
     Pair {
         /// Withdraw the outstanding invite instead of minting one. Allow control goes
         /// off again if that invite is what turned it on and nobody was let in since.
@@ -808,8 +811,9 @@ or type one yourself."
         /// The tab to wait on: its id, as `status` prints it, or its name in
         /// the tab strip.
         tab: String,
-        /// The prompt to send this tab then.
-        #[arg(required = true, num_args = 1.., trailing_var_arg = true)]
+        /// The prompt to send this tab then. Quote it; one that starts with a dash
+        /// goes after `--`.
+        #[arg(required = true, num_args = 1..)]
         prompt: Vec<String>,
         /// Project to find the tab's name in; omit for this tab's own. A tab's
         /// id is found wherever it is.

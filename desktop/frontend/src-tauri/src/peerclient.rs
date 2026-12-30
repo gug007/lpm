@@ -3474,8 +3474,8 @@ enum DialFailure {
 /// usual one: mistyped, used by someone else first, or replaced by a newer invite.
 fn refusal_message(error: &str) -> String {
     if error == "pairing rejected" {
-        "That invite didn't work: its code was mistyped, already used, or replaced by a \
-         newer invite. Check the code, or create a new invite on that Mac."
+        "That invite didn't work: its code was mistyped, already used, more than \
+         10 minutes old, or replaced by a newer invite. Check the code, or create a new invite on that Mac."
             .to_string()
     } else {
         error.to_string()

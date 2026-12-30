@@ -227,14 +227,22 @@ mod tests {
         let fixed = apply_to(ConfigLayer::Repo, own, repo, &more.replace('"', ""));
         assert!(fixed.errors.is_empty(), "{:?}", fixed.errors);
 
-        let global = "actions:\n  one:\n    cmd: x\n    port: {q: 1}\n";
-        let more = format!("{global}  two:\n    cmd: y\n    cwd: gone\n");
-        let report = apply_to(ConfigLayer::Global, "", global, &more);
-        assert!(report.errors.iter().any(|e| e.starts_with("config: ")), "{:?}", report.errors);
+        // A malformed action drops only itself, so the rest of its file still counts.
+        let malformed = "actions:\n  one:\n    cmd: x\n    port: {q: 1}\n";
+        for (layer, fine) in [
+            (ConfigLayer::Global, format!("{malformed}  two: echo y\n")),
+            (ConfigLayer::Project, format!("label: Shop\n{malformed}")),
+        ] {
+            let report = apply_to(layer, "", malformed, &fine);
+            assert!(report.errors.is_empty(), "{:?}", report.errors);
+            let kept = |w: &String| w.starts_with("config.actions.one.port:");
+            assert!(report.warnings.iter().any(kept), "{:?}", report.warnings);
+        }
+        let more = format!("{malformed}  two:\n    cmd: y\n    cwd: gone\n");
+        let report = apply_to(ConfigLayer::Global, "", malformed, &more);
+        assert_eq!(report.errors.len(), 1, "{:?}", report.errors);
+        assert!(report.errors[0].contains("config.actions.two.cwd:"), "{:?}", report.errors);
 
-        // The rest of a project loads without its actions.
-        let report = apply(global, &format!("label: Shop\n{global}"));
-        assert!(!report.errors.is_empty(), "{:?}", report.warnings);
         let label = format!("lable: x\n{repo}").replace('"', "");
         let report = apply_to(ConfigLayer::Repo, "", &label, &format!("{label}  api: run\n"));
         assert!(report.errors.is_empty(), "{:?}", report.errors);

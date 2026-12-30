@@ -67,13 +67,27 @@ pub fn resolve_in_full(ctx: &Ctx, name: &str) -> Result<String, RunError> {
     )))
 }
 
-/// `resolve_or_infer` for the verbs that mark a project itself. LPM_PROJECT_NAME
+/// `resolve_or_infer` for the verbs that act on a project itself. LPM_PROJECT_NAME
 /// stays the original in a run that works in a copy, so the run says which
-/// project it is in: renaming the original instead would be a mistake nothing
-/// warns about.
+/// project it is in: renaming or stopping the original instead would be a mistake
+/// nothing warns about.
 pub fn resolve_run_target(ctx: &Ctx, name: Option<&str>) -> Result<String, RunError> {
     let run = std::env::var("LPM_RUN_PROJECT").ok().filter(|p| !p.is_empty());
-    resolve_or_infer(ctx, name.or(run.as_deref()))
+    run_target(ctx, name, run)
+}
+
+/// The run's own project is matched whole: once its copy is gone, the start of
+/// its name may be another's.
+fn run_target(ctx: &Ctx, name: Option<&str>, run: Option<String>) -> Result<String, RunError> {
+    let Some(run) = run.filter(|_| name.is_none()) else {
+        return resolve_or_infer(ctx, name);
+    };
+    if config::project_names(ctx).contains(&run) {
+        return Ok(run);
+    }
+    Err(RunError::NotFound(format!(
+        "LPM_RUN_PROJECT is {run:?} but no such project exists in ~/.lpm/projects\npass a project name or run `lpm list`"
+    )))
 }
 
 /// `resolve_or_infer` for the verbs that only read or write agent statuses,
@@ -113,5 +127,25 @@ mod tests {
         assert_eq!(resolve_in_full(&ctx, "api-gateway").unwrap(), "api-gateway");
         assert_eq!(resolve_in_full(&ctx, "shop").unwrap(), "web-x1", "by its name: field");
         assert!(resolve_in_full(&ctx, "docs").unwrap_err().message().contains("available projects"));
+    }
+
+    #[test]
+    fn a_run_in_a_copy_acts_on_the_copy() {
+        let dir = tempfile::tempdir().unwrap();
+        let ctx = Ctx {
+            lpm_dir: dir.path().to_path_buf(),
+            socket_override: None,
+        };
+        std::fs::create_dir_all(ctx.projects_dir()).unwrap();
+        for name in ["web", "web-pr12"] {
+            std::fs::write(ctx.project_path(name), "root: /tmp/w\n").unwrap();
+        }
+        let run = |name| Some(String::from(name));
+
+        assert_eq!(run_target(&ctx, None, run("web-pr12")).unwrap(), "web-pr12");
+        assert_eq!(run_target(&ctx, Some("web"), run("web-pr12")).unwrap(), "web");
+        let gone = run_target(&ctx, None, run("web-pr1")).unwrap_err();
+        assert_eq!(gone.code(), 2);
+        assert!(gone.message().contains("LPM_RUN_PROJECT"));
     }
 }

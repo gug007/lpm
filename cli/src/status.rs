@@ -171,11 +171,8 @@ fn render_human(s: &Style, groups: &[(String, Vec<StatusEntry>)]) -> String {
                 pane,
                 s.dim(&relative(since, now)),
             ));
-            if e.paused() {
-                o.push_str(&format!(
-                    "    {}\n",
-                    s.dim(&format!("waiting on: {}", e.shells.join(" · ")))
-                ));
+            if let Some(waiting_on) = e.waiting_on() {
+                o.push_str(&format!("    {}\n", s.dim(&waiting_on)));
             }
         }
     }

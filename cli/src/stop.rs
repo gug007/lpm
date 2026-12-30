@@ -2,13 +2,13 @@
 
 use crate::config::Ctx;
 use crate::control;
-use crate::error::{resolve_or_infer, RunError};
+use crate::error::{resolve_run_target, RunError};
 use crate::statussock::quote_arg;
 use serde_json::json;
 
 pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let file_name = resolve_or_infer(ctx, project)?;
+    let file_name = resolve_run_target(ctx, project)?;
 
     control::send_command(ctx, &format!("stop_project {}", quote_arg(&file_name)))?;
 

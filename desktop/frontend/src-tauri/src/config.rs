@@ -9,6 +9,8 @@ use serde::Deserialize;
 pub(crate) mod check;
 pub(crate) mod identity;
 mod lenient;
+#[cfg(test)]
+mod lenient_tests;
 pub(crate) mod os_cmd;
 pub(crate) mod popup;
 mod repo_load;

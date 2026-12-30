@@ -1,5 +1,5 @@
 import YAML from "yaml";
-import { ClearJobStateGlobal, PeerInvoke } from "../bridge/commands";
+import { ClearJobState, ClearJobStateGlobal, PeerInvoke } from "../bridge/commands";
 import { peerSlugOf } from "./peer/markers";
 import {
   editGlobalDoc,
@@ -142,6 +142,26 @@ export async function clearJobStateGlobal(
     return;
   }
   await ClearJobStateGlobal(id, deleteCopies);
+}
+
+// Removes an automation and what lpm remembers of it. Copies go first: one with
+// unsaved work stops the removal, and then nothing has been removed yet. The last
+// step is for a computer on an older lpm, which forgets a shared automation only
+// once its config is gone, and for a run that started in between.
+export async function removeJob(
+  job: { source?: string; id: string; host?: string },
+  project: string,
+  deleteCopies: boolean,
+): Promise<void> {
+  const shared = job.source === "global";
+  const remove = () => (shared ? deleteJobGlobal(job.id, job.host) : deleteJob(project, job.id));
+  const forget = () =>
+    shared
+      ? clearJobStateGlobal(job.id, deleteCopies, job.host)
+      : ClearJobState(project, job.id, deleteCopies);
+  if (deleteCopies) await forget();
+  await remove();
+  await forget();
 }
 
 export async function saveJob(
