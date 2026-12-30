@@ -402,10 +402,10 @@ describe("useTabCreation", () => {
 });
 
 describe("resumeFromHistory", () => {
-  const resumed = async (resumeCmd: string) => {
+  const resumed = async (resumeCmd: string, prompt?: string) => {
     bridge.StartTerminal.mockResolvedValueOnce("pty-9");
-    await act(() => tabs.resumeFromHistory({ label: "Claude", resumeCmd, closedAt: 1 }));
-    return scheduleCmdInject.mock.lastCall;
+    await act(async () => void (await tabs.resumeFromHistory({ label: "Claude", resumeCmd, closedAt: 1 }, false, prompt)));
+    return scheduleCmdInject.mock.lastCall?.filter((arg: unknown) => arg !== undefined);
   };
 
   it("brings a Claude conversation back on the model and level set in it", async () => {
@@ -420,5 +420,9 @@ describe("resumeFromHistory", () => {
     bridge.ClaudeSessionChoices.mockClear();
     expect(await resumed("codex resume abc")).toEqual(["pty-9", "codex resume abc"]);
     expect(bridge.ClaudeSessionChoices).not.toHaveBeenCalled();
+  });
+
+  it("asks what it is given as the chat comes back", async () => {
+    expect((await resumed("codex resume abc", "Link it from the menu"))?.join(" ")).toContain("Link it from the menu");
   });
 });

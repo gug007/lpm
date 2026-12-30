@@ -66,6 +66,24 @@ class WireCommandsTest {
     }
 
     @Test
+    fun saveCarriesWhetherAgentsMayUseItOnlyWhenKnown() {
+        assertFrame(
+            """{ "t": "lpmCommandSave", "project": "api", "reqId": "c6",
+                 "command": { "scope": "global", "folder": null, "name": "ship", "description": "", "body": "Ship it", "agentsCanUse": false },
+                 "previous": null }""",
+            Wire.lpmCommandSave(
+                "api",
+                "c6",
+                CommandRef(CommandScope.Global, null, "ship"),
+                description = "",
+                body = "Ship it",
+                previous = null,
+                agentsCanUse = false
+            )
+        )
+    }
+
+    @Test
     fun deleteAndFolders() {
         assertFrame(
             """{ "t": "lpmCommandDelete", "project": "api", "reqId": "c5",

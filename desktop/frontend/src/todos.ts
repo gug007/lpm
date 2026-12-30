@@ -5,6 +5,10 @@ import { heldTodo } from "./todoDay";
 
 export type TodoStatus = "todo" | "running" | "review" | "done";
 
+// How a run ended: "stopped" when its tab was closed before the agent was done,
+// "error" when the agent hit a problem.
+export type TodoEnd = "finished" | "stopped" | "error";
+
 export interface Todo {
   id: string;
   // "" while it waits in the Inbox.
@@ -13,11 +17,19 @@ export interface Todo {
   text: string;
   status: TodoStatus;
   agent: string;
-  // The tab its agent runs in, or whose prompt box it waits in to be sent.
+  // The tab its agent ran in, or whose prompt box it waits in to be sent.
   tab: string;
+  // The chat its agent ran in, "claude/<session id>"; "" while lpm doesn't know.
+  session: string;
+  ended: TodoEnd;
   createdAt: number;
   updatedAt: number;
+  // When its agent's last turn on it began.
   runAt: number;
+  // The whole run, with the turns that asked for changes: 0 for one that hasn't run.
+  beganAt: number;
+  endedAt: number;
+  workedMs: number;
   doneAt: number;
   // Its place in To do, lowest first (todos_model.rs).
   rank: number;
@@ -56,7 +68,7 @@ function inScope(todo: Todo, scope: TodoScope): boolean {
 // How many to-dos at the top of To do are up next (todos_model.rs).
 export const UP_NEXT = 3;
 
-export type TodoSectionKey = "review" | "running" | "next" | "later";
+export type TodoSectionKey = "answer" | "review" | "running" | "next" | "later";
 
 export interface TodoSection {
   key: TodoSectionKey;
@@ -79,15 +91,20 @@ export function placedTodos(todos: Todo[], scope: TodoScope): Todo[] {
   return waitingTodos(todos, scope).filter((t) => !heldTodo(t));
 }
 
-// What needs you first, then what's running, then the next few to do and the
-// rest for later; empty sections left out.
-export function todoSections(todos: Todo[], scope: TodoScope): TodoSection[] {
+const NONE_ASKING: ReadonlySet<string> = new Set();
+
+// What needs you first (its agent stopped to ask, `asking`, before one that
+// finished), then what's running, then the next few to do and the rest for later;
+// empty sections left out.
+export function todoSections(todos: Todo[], scope: TodoScope, asking = NONE_ASKING): TodoSection[] {
   const shown = todos.filter((t) => inScope(t, scope));
   const of = (status: TodoStatus) => shown.filter((t) => t.status === status).sort(latestChange);
+  const running = of("running");
   const next = placedTodos(todos, scope).slice(0, UP_NEXT);
   const sections: TodoSection[] = [
+    { key: "answer", label: "Needs your answer", items: running.filter((t) => asking.has(t.id)) },
     { key: "review", label: "Needs your review", items: of("review") },
-    { key: "running", label: "Running", items: of("running") },
+    { key: "running", label: "Running", items: running.filter((t) => !asking.has(t.id)) },
     { key: "next", label: "Up next", items: next },
     { key: "later", label: "Later", items: waitingTodos(todos, scope).filter((t) => !next.includes(t)) },
   ];

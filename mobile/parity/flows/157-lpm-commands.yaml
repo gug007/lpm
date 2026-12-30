@@ -62,6 +62,11 @@ tags: [demo, commands, composer]
     element: "Keep out of Git"
     direction: DOWN
 - assertVisible: "Never committed. Syncs to your connected computers."
+- scrollUntilVisible:
+    element: "Agents can use it on their own"
+    direction: DOWN
+- assertVisible: "Off: it runs only when you type /name."
+- takeScreenshot: 2a-agents-use
 - tapOn: "Cancel"
 - extendedWaitUntil:
     notVisible: "Save"

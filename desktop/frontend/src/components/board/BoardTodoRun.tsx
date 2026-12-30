@@ -3,7 +3,7 @@ import { ChevronDown, Copy, Folder, Play } from "lucide-react";
 import { agentName } from "../../agentHandoff";
 import { runBoardTodo } from "../../boardTasks";
 import { useLastTodoAgent } from "../../hooks/useLastTodoAgent";
-import type { TodoPlace } from "../../todoRun";
+import type { TodoPlace } from "../../todoRunChoices";
 import type { Todo } from "../../todos";
 import { TodoAgentMenu } from "../todos/TodoAgentMenu";
 import { ContextMenuItem } from "../ui/ContextMenuItem";

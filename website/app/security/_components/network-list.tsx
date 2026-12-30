@@ -12,7 +12,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Skill updates",
-    body: "For a global skill installed with skills.sh or linked in from a git clone, the Skills tab asks its source for a newer version at most once an hour: GitHub's API, without your account, or the clone's own remote through git. Update runs npx skills update or git pull for you.",
+    body: "For a global skill installed with skills.sh or linked in from a git clone, the Skills tab asks its source for a newer version at most once an hour: GitHub's API, without your account, or the clone's own remote through git. What changed reads the skill's newer files the same way, when you click it. Update runs npx skills update or git pull for you.",
   },
   {
     what: "Link icons",

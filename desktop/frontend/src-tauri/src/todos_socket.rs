@@ -9,6 +9,7 @@ use crate::todos_day::{held, parse_day, text_of, today};
 use crate::todos_model::{TodoChange, TodoStatus, GONE};
 use serde::Deserialize;
 use serde_json::json;
+use std::sync::Arc;
 use tauri::Manager;
 
 #[derive(Deserialize, Default)]
@@ -51,12 +52,17 @@ pub fn cmd_todos(args: &[String], app: &AppHandle) -> String {
     };
     let store = app.state::<TodoStore>();
     match run(&store, app, ask) {
-        Ok(id) => json!({
-            "ok": true,
-            "id": id,
-            "today": text_of(today()),
-            "items": store.snapshot().items,
-        }),
+        Ok(id) => {
+            let items = store.snapshot().items;
+            let statuses = app.state::<Arc<crate::status::StatusStore>>();
+            json!({
+                "ok": true,
+                "id": id,
+                "today": text_of(today()),
+                "asking": crate::todos_asking::asking(&statuses, &items),
+                "items": items,
+            })
+        }
         Err(refusal) => refusal.reply(),
     }
     .to_string()

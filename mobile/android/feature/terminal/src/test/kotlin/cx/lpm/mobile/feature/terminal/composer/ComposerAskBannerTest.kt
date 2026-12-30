@@ -193,6 +193,8 @@ class ComposerAskBannerTest {
                         onDismissStayed = {},
                         onForgetClosed = {},
                         onReopenClosed = {},
+                        onDismissTodo = {},
+                        onOpenTodos = null,
                         onOpenDrafts = {},
                         onRestore = {}
                     )

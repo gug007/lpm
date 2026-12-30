@@ -39,6 +39,9 @@ export function agentName(cli: string): string {
   return AI_CLI_OPTIONS.find((o) => o.value === cli)?.label ?? cli;
 }
 
+/** An agent's name in a sentence or on a button: "Claude" for Claude Code. */
+export const shortAgent = (cli: string): string => agentName(cli).split(" ")[0];
+
 // The new agent's first message.
 export function handoffPrompt(agent: AICLI, from: string, saved: SavedHandoff): string {
   return continueFromMemory(agent, saved, `This work was handed over from ${agentName(from)} and saved to`);

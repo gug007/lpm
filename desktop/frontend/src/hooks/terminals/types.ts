@@ -85,7 +85,10 @@ export interface UseTerminalsResult {
   // A tab moved here from another project, and one of ours sent to `dest`.
   takeInTerminal: (tab: TerminalInstance, root: string) => Promise<void>;
   moveTerminalOut: (termId: string, dest: string) => Promise<void>;
-  resumeFromHistory: (entry: PersistedHistoryEntry, background?: boolean) => Promise<void>;
+  // The tab it runs in, unless none could start; `prompt` is what it's asked next.
+  resumeFromHistory: (entry: PersistedHistoryEntry, background?: boolean, prompt?: string) => Promise<string | undefined>;
+  // The same, in the tab that has the chat open when one does.
+  continueChat: (entry: PersistedHistoryEntry, background?: boolean, prompt?: string) => Promise<string | undefined>;
   // Null when it couldn't start.
   forkTerminal: (
     paneId: string,
@@ -123,6 +126,8 @@ export interface UseTerminalsResult {
   unpinAndClose: (termId: string) => void;
   // Start a terminal whose process has ended again in its own tab.
   restartTerminal: (terminalId: string) => Promise<void>;
+  // Run the agent of a tab again there, with the same chat, though it still runs.
+  restartAgent: (terminalId: string, agent: string) => void;
   // Continue a Claude tab's conversation on another Claude account.
   switchClaudeAccount: (terminalId: string, account: string, accountLabel?: string) => Promise<void>;
   // Continue a Claude tab's session on another computer, or bring one here.

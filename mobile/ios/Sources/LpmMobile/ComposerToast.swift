@@ -8,12 +8,22 @@ struct ComposerToast: Equatable, Identifiable {
     let text: String
     /// A line under `text` that says more.
     var detail: String? = nil
-    /// The button's title; the host says what it does.
+    /// The button's title.
     var action: String? = nil
-    /// What the button puts back, when it's an Undo.
-    var restore: ComposerRestore? = nil
+    /// What the button does; nil where the host always does the same.
+    var tap: Tap? = nil
+
+    enum Tap: Equatable {
+        case drafts, todos
+        case restore(ComposerRestore)
+        /// Puts back the prompt closed a moment ago.
+        case reopen(UUID)
+    }
+
     /// The closed prompt the button puts back.
-    var reopens: UUID? = nil
+    var reopens: UUID? {
+        if case .reopen(let id) = tap { id } else { nil }
+    }
 }
 
 /// A prompt's text before a change a toast offers to undo.

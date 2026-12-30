@@ -6,22 +6,27 @@ import SwiftUI
 struct TodoSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let todo: TodoItem
-    let onOpenTab: ((project: String, tab: String)) -> Void
+    private let opened: TodoItem
+    private let onOpenTab: ((project: String, tab: String)) -> Void
 
-    @State private var agent = ""
-    @State private var place = "here"
+    @State private var picked = ""
+    @State private var place = TodoRunChoice.place()
     @State private var openTab = ""
     @State private var sendNow = false
     @State private var preview: FilePreviewTarget?
 
     private static let openTabPlace = "tab"
-    private static let places: [(id: String, label: String)] = [
-        ("here", "New Tab"), ("copy", "Duplicate"), ("worktree", "Worktree"),
-    ]
+
+    init(todo: TodoItem, onOpenTab: @escaping ((project: String, tab: String)) -> Void) {
+        opened = todo
+        self.onOpenTab = onOpenTab
+    }
+
+    /// The to-do as the Mac has it now: it can change while the sheet is open.
+    private var todo: TodoItem { model.todos.items.first { $0.id == opened.id } ?? opened }
 
     private var places: [(id: String, label: String)] {
-        model.todos.sendsToOpenTabs ? Self.places + [(Self.openTabPlace, "Open Tab")] : Self.places
+        model.todos.sendsToOpenTabs ? TodoRunChoice.places + [(Self.openTabPlace, "Open Tab")] : TodoRunChoice.places
     }
 
     private var toOpenTab: Bool { place == Self.openTabPlace }
@@ -29,12 +34,14 @@ struct TodoSheet: View {
 
     private var macName: String { model.link.macLabel }
 
-    /// The to-do as the Mac has it now: its day changes while the sheet is open.
-    private var latest: TodoItem { model.todos.items.first { $0.id == todo.id } ?? todo }
-
-    private var asks: Bool { model.todoNeedsYou(latest) }
+    private var asks: Bool { model.todoNeedsYou(todo) }
 
     private var agents: [AgentOption] { model.agentLaunch.options ?? [] }
+
+    /// The agent picked here, else the one a to-do ran with last, while the Mac has it.
+    private var agent: String {
+        [picked, TodoRunChoice.agent()].first { id in agents.contains { $0.id == id } } ?? agents.first?.id ?? "claude"
+    }
 
     var body: some View {
         NavigationStack {
@@ -60,22 +67,21 @@ struct TodoSheet: View {
                     }
                     .padding(.vertical, 4)
                 }
+                if todo.status == .todo { projectSection }
                 if todo.status == .todo && model.todos.takesDays {
                     Section {
-                        TodoNextOnRow(day: latest.nextOn, cameToday: latest.cameUp == RecapDates.today()) {
+                        TodoNextOnRow(day: todo.nextOn, cameToday: todo.cameUp == RecapDates.today()) {
                             model.todos.setNextOn(todo, $0)
                         }
                     }
                 }
                 if todo.status == .todo && !todo.project.isEmpty {
-                    if let ref = latest.waitingTab { waitingSection(ref) }
+                    if let ref = todo.waitingTab { waitingSection(ref) }
                     runSections
-                } else if todo.status == .todo {
-                    Section {
-                        Text("Pick a project for this to-do on the Mac before running it.")
-                            .foregroundStyle(.secondary)
+                } else if todo.status != .todo {
+                    if todo.status == .review || todo.status == .done, !todo.agent.isEmpty {
+                        Section { TodoRunLine(todo: todo) }
                     }
-                } else {
                     if asks, let ref = todo.tabRef {
                         TodoNeedsYouSection(agent: providerMeta(todo.agent).short) { onOpenTab(ref) }
                     }
@@ -94,18 +100,14 @@ struct TodoSheet: View {
             }
             .task {
                 if model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
-                if agent.isEmpty { agent = agents.first?.id ?? "claude" }
             }
             // Only once they're needed: the Mac answers by starting the project's
             // saved tabs again when it hasn't yet.
-            .onChange(of: toOpenTab) { _, picking in
-                if picking { model.loadTerminals(todo.project) }
-            }
-            .onChange(of: latest.waitingTab?.project, initial: true) { _, project in
+            .onChange(of: toOpenTab ? todo.project : nil) { _, project in
                 if let project { model.loadTerminals(project) }
             }
-            .onChange(of: agents.map(\.id)) { _, ids in
-                if !ids.contains(agent) { agent = ids.first ?? agent }
+            .onChange(of: todo.waitingTab?.project, initial: true) { _, project in
+                if let project { model.loadTerminals(project) }
             }
             .onChange(of: agentTabs.map(\.id), initial: true) { _, ids in
                 if !ids.contains(openTab) { openTab = ids.first ?? "" }
@@ -129,6 +131,15 @@ struct TodoSheet: View {
         preview = FilePreviewTarget(project: "", path: path)
     }
 
+    /// The project it runs in, which one from the Inbox still needs.
+    private var projectSection: some View {
+        Section {
+            TodoProjectPicker(project: Binding(get: { todo.project }, set: { model.todos.setProject(todo, $0) }))
+        } footer: {
+            if todo.project.isEmpty { Text("Pick a project to run it in.") }
+        }
+    }
+
     @ViewBuilder private var runSections: some View {
         if toOpenTab {
             openTabSection
@@ -137,7 +148,7 @@ struct TodoSheet: View {
                 if agents.isEmpty {
                     ProgressView()
                 } else {
-                    Picker("Agent", selection: $agent) {
+                    Picker("Agent", selection: Binding(get: { agent }, set: { picked = $0 })) {
                         ForEach(agents) { Text($0.label).tag($0.id) }
                     }
                 }
@@ -189,6 +200,7 @@ struct TodoSheet: View {
             if toOpenTab {
                 model.todos.run(todo, openTab: openTab, send: sendNow)
             } else {
+                TodoRunChoice.remember(agent: agent, place: place)
                 model.todos.run(todo, agent: agent, place: place)
             }
             dismiss()
@@ -199,7 +211,7 @@ struct TodoSheet: View {
                 .frame(maxWidth: .infinity, minHeight: 34)
         }
         .buttonStyle(.borderedProminent)
-        .disabled((toOpenTab ? openTab.isEmpty : agent.isEmpty) || !model.link.isReady)
+        .disabled((toOpenTab && openTab.isEmpty) || !model.link.isReady)
         .padding(.horizontal, 20)
         .padding(.vertical, 10)
         .background(.bar)
@@ -243,12 +255,7 @@ struct TodoNewSheet: View {
                         .focused($focused)
                 }
                 Section {
-                    Picker("Project", selection: $project) {
-                        Text(TodoListing.inbox).tag("")
-                        ForEach(model.projects, id: \.name) { p in
-                            Text(model.todoProjectTitle(p.name)).tag(p.name)
-                        }
-                    }
+                    TodoProjectPicker(project: $project)
                     if model.todos.takesDays {
                         TodoNextOnRow(day: nextOn) { nextOn = $0 }
                     }

@@ -7,23 +7,25 @@ import Foundation
 /// seeded thread is long enough that paging and a short final page both happen.
 ///
 /// Notes have no change push on a real Mac either — screens refetch — so nothing
-/// here pushes.
+/// here pushes. A copy reads and writes its original's notebook, as on a Mac.
 extension DemoServer {
     func registerNotesHandlers() {
         seedNotesFixtures()
 
         register("notesChats") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             self.pushAfter(0.4) { [weak self] in
                 guard let self else { return nil }
-                self.ensureNotebook(project)
+                self.ensureNotebook(notebook)
                 return ["t": "notesChats", "project": project, "ok": true,
-                        "chats": self.sortedChats(project).map(self.noteChatDict)]
+                        "chats": self.sortedChats(notebook).map(self.noteChatDict)]
             }
         }
 
         register("notesCreateChat") { [weak self] o in
             guard let self, let project = o["project"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             let title = (o["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             self.pushAfter(0.4) { [weak self] in
                 guard let self else { return nil }
@@ -31,8 +33,8 @@ extension DemoServer {
                     return ["t": "notesCreateChat", "project": project, "ok": false,
                             "error": "Give this chat a name."]
                 }
-                self.ensureNotebook(project)
-                let chat = self.newChat(project, title: title)
+                self.ensureNotebook(notebook)
+                let chat = self.newChat(notebook, title: title)
                 return ["t": "notesCreateChat", "project": project, "ok": true,
                         "chat": self.noteChatDict(chat)]
             }
@@ -41,17 +43,18 @@ extension DemoServer {
         register("notesRenameChat") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let chatId = o["chatId"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             let title = (o["title"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             self.pushAfter(0.35) { [weak self] in
                 guard let self else { return nil }
                 var reply: [String: Any] = ["t": "notesRenameChat", "project": project,
                                             "chatId": chatId]
-                guard let index = self.chatIndex(project, chatId: chatId) else {
+                guard let index = self.chatIndex(notebook, chatId: chatId) else {
                     reply["ok"] = false
                     reply["error"] = "That chat is no longer on your Mac."
                     return reply
                 }
-                if !title.isEmpty { self.world.noteChats[project]?[index].title = title }
+                if !title.isEmpty { self.world.noteChats[notebook]?[index].title = title }
                 reply["ok"] = true
                 return reply
             }
@@ -60,17 +63,18 @@ extension DemoServer {
         register("notesPinChat") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let chatId = o["chatId"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             let pinned = o["pinned"] as? Bool ?? false
             self.pushAfter(0.35) { [weak self] in
                 guard let self else { return nil }
                 var reply: [String: Any] = ["t": "notesPinChat", "project": project,
                                             "chatId": chatId, "pinned": pinned]
-                guard let index = self.chatIndex(project, chatId: chatId) else {
+                guard let index = self.chatIndex(notebook, chatId: chatId) else {
                     reply["ok"] = false
                     reply["error"] = "That chat is no longer on your Mac."
                     return reply
                 }
-                self.world.noteChats[project]?[index].pinned = pinned
+                self.world.noteChats[notebook]?[index].pinned = pinned
                 reply["ok"] = true
                 return reply
             }
@@ -79,10 +83,11 @@ extension DemoServer {
         register("notesDeleteChat") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let chatId = o["chatId"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             self.pushAfter(0.4) { [weak self] in
                 guard let self else { return nil }
-                self.world.noteChats[project]?.removeAll { $0.id == chatId }
-                self.world.noteMessages[project]?.removeAll { $0.chatId == chatId }
+                self.world.noteChats[notebook]?.removeAll { $0.id == chatId }
+                self.world.noteMessages[notebook]?.removeAll { $0.chatId == chatId }
                 self.sweepNoteBlobs()
                 return ["t": "notesDeleteChat", "project": project, "chatId": chatId, "ok": true]
             }
@@ -91,11 +96,12 @@ extension DemoServer {
         register("notesMessages") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let chatId = o["chatId"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             let limit = (o["limit"] as? NSNumber)?.intValue ?? 50
             let beforeId = o["beforeId"] as? String ?? ""
             self.pushAfter(beforeId.isEmpty ? 0.35 : 0.5) { [weak self] in
                 guard let self else { return nil }
-                let page = self.notePage(project, chatId: chatId, limit: limit, beforeId: beforeId)
+                let page = self.notePage(notebook, chatId: chatId, limit: limit, beforeId: beforeId)
                 return ["t": "notesMessages", "project": project, "chatId": chatId,
                         "beforeId": beforeId, "ok": true, "messages": page.map(self.noteDict)]
             }
@@ -104,13 +110,14 @@ extension DemoServer {
         register("notesAddMessage") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let chatId = o["chatId"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             let text = o["text"] as? String ?? ""
             let drafts = o["attachments"] as? [[String: Any]] ?? []
             self.pushAfter(drafts.isEmpty ? 0.5 : 0.9) { [weak self] in
                 guard let self else { return nil }
                 var reply: [String: Any] = ["t": "notesAddMessage", "project": project,
                                             "chatId": chatId]
-                switch self.addNote(project, chatId: chatId, text: text, drafts: drafts) {
+                switch self.addNote(notebook, chatId: chatId, text: text, drafts: drafts) {
                 case .success(let note):
                     reply["ok"] = true
                     reply["message"] = self.noteDict(note)
@@ -125,18 +132,19 @@ extension DemoServer {
         register("notesEditMessage") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let id = o["id"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             let text = o["text"] as? String ?? ""
             self.pushAfter(0.4) { [weak self] in
                 guard let self else { return nil }
                 var reply: [String: Any] = ["t": "notesEditMessage", "project": project, "id": id]
-                guard let index = self.world.noteMessages[project]?
+                guard let index = self.world.noteMessages[notebook]?
                     .firstIndex(where: { $0.id == id }) else {
                     reply["ok"] = false
                     reply["error"] = "That note is no longer on your Mac."
                     return reply
                 }
-                self.world.noteMessages[project]?[index].text = text
-                self.world.noteMessages[project]?[index].editedAt = self.nowMillis()
+                self.world.noteMessages[notebook]?[index].text = text
+                self.world.noteMessages[notebook]?[index].editedAt = self.nowMillis()
                 reply["ok"] = true
                 return reply
             }
@@ -145,22 +153,12 @@ extension DemoServer {
         register("notesDeleteMessage") { [weak self] o in
             guard let self, let project = o["project"] as? String,
                   let id = o["id"] as? String else { return }
+            let notebook = self.world.originalName(of: project)
             self.pushAfter(0.35) { [weak self] in
                 guard let self else { return nil }
-                self.world.noteMessages[project]?.removeAll { $0.id == id }
+                self.world.noteMessages[notebook]?.removeAll { $0.id == id }
                 self.sweepNoteBlobs()
                 return ["t": "notesDeleteMessage", "project": project, "id": id, "ok": true]
-            }
-        }
-
-        register("notesSearch") { [weak self] o in
-            guard let self, let project = o["project"] as? String,
-                  let query = o["query"] as? String else { return }
-            let limit = (o["limit"] as? NSNumber)?.intValue ?? 50
-            self.pushAfter(0.35) { [weak self] in
-                guard let self else { return nil }
-                return ["t": "notesSearch", "project": project, "query": query, "ok": true,
-                        "hits": self.noteHits(project, query: query, limit: limit)]
             }
         }
 
@@ -255,24 +253,23 @@ extension DemoServer {
                                      attachments: attachments)
         world.noteMessages[project, default: []].append(note)
         world.noteChats[project]?[index].updatedAt = now
+        nameAfterFirstNote(project, chat: index, text: text, file: attachments.first?.name)
         return .success(note)
     }
 
-    private func noteHits(_ project: String, query: String, limit: Int) -> [[String: Any]] {
-        let term = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !term.isEmpty else { return [] }
-        let titles = Dictionary(uniqueKeysWithValues: (world.noteChats[project] ?? []).map { ($0.id, $0.title) })
-        return (world.noteMessages[project] ?? [])
-            .filter { $0.text.range(of: term, options: .caseInsensitive) != nil }
-            // Newest first across every chat, so this orders on the timestamp
-            // rather than the per-chat paging seq.
-            .sorted { $0.ts == $1.ts ? $0.seq > $1.seq : $0.ts > $1.ts }
-            .prefix(max(limit, 1))
-            .map { note -> [String: Any] in
-                ["id": note.id, "chatId": note.chatId,
-                 "chatTitle": titles[note.chatId] ?? "",
-                 "ts": note.ts, "snippet": noteSnippet(note.text, term: term)]
-            }
+    /// A chat made without a name takes the first words of its first note.
+    private func nameAfterFirstNote(_ project: String, chat index: Int, text: String, file: String?) {
+        guard let chat = world.noteChats[project]?[index], chat.title == NotesStore.newChatTitle,
+              world.noteMessages[project]?.filter({ $0.chatId == chat.id }).count == 1 else { return }
+        let line = text.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.first { !$0.isEmpty }
+        guard let words = line ?? file else { return }
+        let longest = 32
+        guard words.count > longest else {
+            world.noteChats[project]?[index].title = words
+            return
+        }
+        let head = words.prefix(longest)
+        world.noteChats[project]?[index].title = (head.lastIndex(of: " ").map { String(head[..<$0]) } ?? String(head)) + "…"
     }
 
     /// Drop the bytes of attachments no note references any more, the way a chat
@@ -368,19 +365,6 @@ private let demoAttachmentByteLimit = 8 * 1024 * 1024
 
 private func noteEncodedOverCap(_ encoded: String) -> Bool {
     encoded.count > (demoAttachmentByteLimit + 2) / 3 * 4
-}
-
-/// A window around the match, matching the Mac's 80-before / 160-after budget.
-private func noteSnippet(_ text: String, term: String) -> String {
-    let before = 80, after = 160
-    guard let match = text.range(of: term, options: .caseInsensitive) else {
-        return text.count <= before + after ? text : String(text.prefix(before + after)) + "…"
-    }
-    let start = text.index(match.lowerBound, offsetBy: -before, limitedBy: text.startIndex)
-        ?? text.startIndex
-    let end = text.index(match.upperBound, offsetBy: after, limitedBy: text.endIndex) ?? text.endIndex
-    return (start > text.startIndex ? "…" : "") + String(text[start..<end])
-        + (end < text.endIndex ? "…" : "")
 }
 
 /// The attached "screenshot": a checkout summary card, the same file the Android demo

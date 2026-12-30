@@ -5,29 +5,30 @@ import SwiftUI
 struct McpServerFormFields: View {
     @Binding var draft: McpDraft
     @Binding var pasting: Bool
+    /// A new server starts with a field for what its README shows, until that's used.
+    @Binding var filled: Bool
     let list: McpServerList?
     let projectLabel: String
-
-    @FocusState private var nameFocused: Bool
+    /// Lets the saved server start in this project, leaving the form as it is.
+    let onAllow: () -> Void
 
     var body: some View {
         let shown = draft.isDirty || draft.missingAccounts(in: list) ? draft.issue(in: list) : nil
         Form {
-            if let note = draft.note(in: list) { warning(note) }
-            if pasting {
-                McpPasteBox(onUse: { server in
-                    withAnimation { pasting = false }
-                    draft = draft.withPasted(server)
-                }, onClose: { withAnimation { pasting = false } })
+            if !filled { McpPasteField(onUse: use) }
+            if let problem = draft.problem(in: list), ["approval", "trust"].contains(problem.kind) {
+                Section {
+                    McpNote(text: McpWords.blocked(problem, runsCommand: draft.transport == .stdio),
+                            action: problem.kind == "approval" ? "Allow" : nil, onAction: onAllow)
+                }
             }
+            if let note = draft.note(in: list) { warning(note) }
+            if pasting { McpPasteBox(onUse: use, onClose: { withAnimation { pasting = false } }) }
             Section {
-                TextField("context7", text: Binding(get: { draft.name }, set: {
-                    draft.name = $0.replacingOccurrences(of: "\\s+", with: "-", options: .regularExpression)
-                }))
+                TextField("context7", text: Binding(get: { draft.name }, set: name))
                 .font(.system(.body, design: .monospaced))
                 .textInputAutocapitalization(.never)
                 .autocorrectionDisabled()
-                .focused($nameFocused)
                 .accessibilityLabel("Name")
                 Picker("How the agent reaches it", selection: $draft.transport) {
                     ForEach(McpTransport.allCases) { Text($0.label).tag($0) }
@@ -57,7 +58,8 @@ struct McpServerFormFields: View {
                 } header: {
                     label("Arguments, one per line", invalid: false)
                 }
-                McpEntryRows(label: "Environment", noun: "variable", entries: $draft.env, invalid: shown?.field == .env)
+                McpEntryRows(label: "Environment", noun: "variable", entries: $draft.env, invalid: shown?.field == .env,
+                             secretNote: draft.secretNote)
             } else {
                 Section {
                     TextField("https://mcp.example.com/mcp", text: Binding(get: { draft.url }, set: {
@@ -71,21 +73,25 @@ struct McpServerFormFields: View {
                 } header: {
                     label("URL", invalid: shown?.field == .url)
                 }
-                McpEntryRows(label: "Headers", noun: "header", entries: $draft.headers, invalid: shown?.field == .headers)
+                McpEntryRows(label: "Headers", noun: "header", entries: $draft.headers, invalid: shown?.field == .headers,
+                             secretNote: draft.secretNote)
             }
             McpPlaceSection(draft: $draft, hasProject: list?.hasProject == true, projectLabel: projectLabel)
             McpAgentsSection(draft: $draft, invalid: shown?.field == .agents)
             if let shown { warning(shown.text) }
         }
-        .onAppear { if draft.isNew { nameFocused = true } }
+    }
+
+    private func use(_ server: McpPastedServer) {
+        withAnimation {
+            pasting = false
+            filled = true
+        }
+        draft = draft.withPasted(server)
     }
 
     private func warning(_ text: String) -> some View {
-        Section {
-            Label(text, systemImage: "exclamationmark.triangle.fill")
-                .font(.footnote)
-                .foregroundStyle(Color.orange)
-        }
+        Section { McpNote(text: text) }
     }
 
     private func label(_ text: String, invalid: Bool) -> some View {
@@ -94,16 +100,20 @@ struct McpServerFormFields: View {
             .foregroundStyle(invalid ? Color.orange : Color.secondary)
     }
 
+    /// A name typed, or a server's JSON or `mcp add` line pasted there.
+    private func name(_ next: String) {
+        let pasted = Self.inserted(from: draft.name, to: next)
+        if pasted.count > 1, let server = McpParse.parsePasted(pasted) { return use(server) }
+        draft.name = next.replacingOccurrences(of: "\\s+", with: "-", options: .regularExpression)
+    }
+
     /// A command typed, or pasted: a server's JSON or `mcp add` line fills the whole
     /// form, and a command line splits into the command, its arguments and its
     /// `KEY=value` variables.
     private func command(_ next: String) {
         let pasted = Self.inserted(from: draft.command, to: next)
         if pasted.count > 1 {
-            if let server = McpParse.parsePasted(pasted) {
-                draft = draft.withPasted(server)
-                return
-            }
+            if let server = McpParse.parsePasted(pasted) { return use(server) }
             if pasted.mcpTrimmed.contains(where: \.isWhitespace), let line = McpParse.fromCommandLine(pasted) {
                 let env = draft.env
                 draft = draft.withPasted(McpPastedServer(name: nil, transport: .stdio, command: line.command,

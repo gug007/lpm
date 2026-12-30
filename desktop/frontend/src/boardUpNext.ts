@@ -1,5 +1,5 @@
 import type { BoardCard } from "./boardModel";
-import type { TodoPlace } from "./todoRun";
+import type { TodoPlace } from "./todoRunChoices";
 import { ALL_TODOS, placedTodos, todoTabRef, UP_NEXT, waitingTodos, type Todo } from "./todos";
 
 /** A to-do on its way from Up next to an agent: where it runs and with what. */

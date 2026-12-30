@@ -18,6 +18,10 @@ pub(super) const MOVE_FEATURE: &str = "moveTab";
 /// memory and continued by another agent in a new tab.
 pub(super) const CONTINUE_IN_FEATURE: &str = "continueInAgent";
 
+/// The phone may send `restartTerminal` with `running`: an agent that still runs is
+/// restarted in its tab, once its turn is over.
+pub(super) const RESTART_AGENT_FEATURE: &str = "restartAgent";
+
 /// The phone may send `whenDone` with `closeTerminal` and `closeOtherTerminals`,
 /// and `keepTerminal`.
 pub(super) const CLOSE_WHEN_DONE_FEATURE: &str = "closeWhenDone";
@@ -99,9 +103,24 @@ pub(super) fn when_done(op: &'static str, msg: &Value) -> &'static str {
     }
 }
 
+/// A restart is for a terminal that ended, unless the phone means the agent in it.
+pub(super) fn restart(msg: &Value) -> &'static str {
+    match msg.get("running").and_then(Value::as_bool) {
+        Some(true) => "restartAgent",
+        _ => "restart",
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_restart_that_says_so_reaches_a_running_agent() {
+        assert_eq!(restart(&serde_json::json!({ "id": "t1" })), "restart");
+        assert_eq!(restart(&serde_json::json!({ "id": "t1", "running": false })), "restart");
+        assert_eq!(restart(&serde_json::json!({ "id": "t1", "running": true })), "restartAgent");
+    }
 
     #[test]
     fn caps_round_trip_to_the_phone() {

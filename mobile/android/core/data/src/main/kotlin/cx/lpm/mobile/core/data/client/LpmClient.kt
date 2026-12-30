@@ -378,6 +378,10 @@ class LpmClient internal constructor(
         // `restartTerminal`: an ended terminal run again in its tab.
         const val RESTART_TERMINAL_FEATURE = "restartTerminal"
 
+        // `restartTerminal` with `running`: an agent still running starts again once its
+        // turn is over.
+        const val RESTART_AGENT_FEATURE = "restartAgent"
+
         // `agentOptions` and `newTerminal` starting an agent; `agentSessions` and
         // `resumeSession`; `runAction` with a `prompt`; `listDir` for Files;
         // `locatePath` for a path typed into Go to File.
@@ -502,6 +506,9 @@ class LpmClient internal constructor(
         // `pinned` on a note chat, and `notesPinChat`.
         const val NOTES_PIN_FEATURE = "notesPin"
 
+        // `notesSearchOthers`: searching the notes of the other projects too.
+        const val NOTES_SEARCH_OTHERS_FEATURE = "notesSearchOthers"
+
         // The Mac looks through the whole text of the memory sessions: `memorySearch`.
         const val MEMORY_SEARCH_FEATURE = "memorySearch"
 
@@ -550,6 +557,10 @@ class LpmClient internal constructor(
 
         // `lpmSkillShare`, `lpmSkillUpdates` and `lpmSkillUpdate`.
         const val LPM_SKILL_UPDATES_FEATURE = "lpmSkillUpdates"
+
+        // What a skill's newer version changes; whether agents may use a skill on their own.
+        const val LPM_SKILL_CHANGES_FEATURE = "lpmSkillChanges"
+        const val LPM_SKILL_AGENT_USE_FEATURE = "lpmSkillAgentUse"
 
         // `answers`: an agent tab's newest answers.
         const val AGENT_ANSWERS_FEATURE = "agentAnswers"

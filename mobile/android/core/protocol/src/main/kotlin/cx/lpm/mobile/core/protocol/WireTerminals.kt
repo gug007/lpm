@@ -150,6 +150,16 @@ sealed interface WireTerminals {
     }
 
     /**
+     * Restarts the agent running in a tab: it's stopped once its turn is over and its chat
+     * goes on in the tab. Only for a Mac whose `features` has "restartAgent".
+     */
+    fun restartAgent(project: String, id: String): String = frame("restartTerminal") {
+        put("project", project)
+        put("id", id)
+        put("running", true)
+    }
+
+    /**
      * The tab menu's fork / title / close-others. Only for a Mac whose `features` has
      * "tabMenu". With [at], a Claude conversation's entry: the fork ends with its turn.
      */

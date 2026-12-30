@@ -300,6 +300,7 @@ internal fun DemoServer.demoSetAgentStatus(
     world.projects[idx].seen = world.projects[idx].seen.filterNot { it.paneID in reporting }
     push(mapOf("t" to "status-changed", "project" to project))
     demoCloseFinished(project)
+    demoRestartFinished(project)
 }
 
 // helpers

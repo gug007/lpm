@@ -1,5 +1,7 @@
+import { base64ByteLength } from "../../components/imageFit";
+import { NEW_CHAT } from "../../components/notes/notesFormat";
 import type { CommandMap } from "../backend";
-import { seedData } from "./state";
+import { originalName, projects, seedData } from "./state";
 
 interface Chat {
   id: string;
@@ -9,18 +11,27 @@ interface Chat {
   pinned: boolean;
 }
 
+interface Attachment {
+  // The bytes themselves here, in base64.
+  hash: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
 interface Message {
   id: string;
   chatId: string;
   ts: number;
   text: string;
   editedAt?: number;
+  attachments?: Attachment[];
 }
 
 interface Draft {
   chatId: string;
   text: string;
-  files: { id: string; hash: string; name: string; mimeType: string; size: number }[];
+  files: (Attachment & { id: string })[];
 }
 
 const MINUTE = 60_000;
@@ -31,9 +42,18 @@ const chats = new Map<string, Chat[]>();
 const messages = new Map<string, Message[]>();
 const drafts = new Map<string, Draft>();
 
+const stored = ({ name, mimeType, data }: { name: string; mimeType: string; data: string }): Attachment => ({
+  hash: data,
+  name,
+  mimeType,
+  size: base64ByteLength(data),
+});
+
 // A project with seeded notes starts with them in "General"; any other starts
-// with no chats, so the page creates "General" as lpm does on first open.
-function chatsOf(project: string): Chat[] {
+// with no chats, so the page creates "General" as lpm does on first open. A copy
+// has its original's.
+function chatsOf(name: string): Chat[] {
+  const project = originalName(name);
   let list = chats.get(project);
   if (!list) {
     list = [];
@@ -78,6 +98,31 @@ function draftOf(chatId: string): Draft {
   return draft;
 }
 
+// The store cuts between words too (notes_store/naming.rs).
+function firstWords(text: string): string {
+  const line = (text.split("\n").find((l) => l.trim()) ?? "").replace(/[`*]/g, "").trim();
+  return line.length <= 32 ? line : `${line.slice(0, 32).replace(/\s+\S*$/, "")}…`;
+}
+
+function found(project: string, query: string) {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  const holds = (text: string, word: string) => text.toLowerCase().includes(word);
+  return chatsOf(project)
+    .flatMap((chat) =>
+      messagesOf(chat.id)
+        .filter((m) => words.every((w) => holds(m.text, w) || m.attachments?.some((f) => holds(f.name, w))))
+        .map((m) => ({
+          id: m.id,
+          chatId: chat.id,
+          chatTitle: chat.title,
+          ts: m.ts,
+          snippet: m.text.replace(/`/g, ""),
+          files: m.attachments?.filter((f) => words.some((w) => holds(f.name, w))).map(({ name, size }) => ({ name, size })),
+        })),
+    )
+    .sort((a, b) => b.ts - a.ts);
+}
+
 export const notesCommands: CommandMap = {
   notes_list_drafts: ({ project }) =>
     chatsOf(String(project)).flatMap((c) => {
@@ -89,8 +134,7 @@ export const notesCommands: CommandMap = {
     return null;
   },
   notes_add_draft_file: ({ chatId, id: fileId, file }) => {
-    const { name, mimeType, data } = file as { name: string; mimeType: string; data: string };
-    const saved = { id: String(fileId), hash: data, name, mimeType, size: Math.floor((data.length * 3) / 4) };
+    const saved = { id: String(fileId), ...stored(file as { name: string; mimeType: string; data: string }) };
     draftOf(String(chatId)).files.push(saved);
     return saved;
   },
@@ -118,7 +162,7 @@ export const notesCommands: CommandMap = {
   },
   notes_delete_chat: ({ project, chatId }) => {
     chats.set(
-      String(project),
+      originalName(String(project)),
       chatsOf(String(project)).filter((c) => c.id !== chatId),
     );
     messages.delete(String(chatId));
@@ -131,14 +175,21 @@ export const notesCommands: CommandMap = {
     const stop = end < 0 ? list.length : end;
     return list.slice(Math.max(0, stop - Number(limit || list.length)), stop).reverse();
   },
-  notes_add_message: ({ project, chatId, text }) => {
+  notes_add_message: ({ project, chatId, text, attachments }) => {
     const now = Date.now();
+    const files = ((attachments ?? []) as { name: string; mimeType: string; data: string }[]).map(stored);
     const message: Message = { id: id("note"), chatId: String(chatId), ts: now, text: String(text) };
-    messagesOf(String(chatId)).push(message);
+    if (files.length > 0) message.attachments = files;
+    const list = messagesOf(String(chatId));
+    list.push(message);
     const chat = chatsOf(String(project)).find((c) => c.id === chatId);
-    if (chat) chat.updatedAt = now;
+    if (chat) {
+      chat.updatedAt = now;
+      if (list.length === 1 && chat.title === NEW_CHAT) chat.title = firstWords(message.text) || files[0]?.name || NEW_CHAT;
+    }
     return message;
   },
+  notes_read_attachment: ({ hash }) => hash,
   notes_edit_message: ({ project, id: messageId, text }) => {
     const message = findMessage(String(project), messageId);
     if (message) {
@@ -152,14 +203,11 @@ export const notesCommands: CommandMap = {
     if (message) messages.set(message.chatId, messagesOf(message.chatId).filter((m) => m !== message));
     return null;
   },
-  notes_search: ({ project, query, limit }) => {
-    const needle = String(query).toLowerCase();
-    return chatsOf(String(project))
-      .flatMap((chat) =>
-        messagesOf(chat.id)
-          .filter((m) => m.text.toLowerCase().includes(needle))
-          .map((m) => ({ id: m.id, chatId: chat.id, chatTitle: chat.title, ts: m.ts, snippet: m.text })),
-      )
-      .slice(0, Number(limit || 50));
-  },
+  notes_search: ({ project, query, limit }) => found(String(project), String(query)).slice(0, Number(limit || 50)),
+  notes_search_others: ({ project, query, limit }) =>
+    [...projects.values()]
+      .filter((p) => !p.parentName && p.name !== originalName(String(project)))
+      .flatMap((p) => found(p.name, String(query)).map((hit) => ({ ...hit, project: p.name })))
+      .sort((a, b) => b.ts - a.ts)
+      .slice(0, Number(limit || 50)),
 };

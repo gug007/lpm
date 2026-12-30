@@ -15,6 +15,7 @@ import cx.lpm.mobile.feature.terminal.composer.ComposerState
 import cx.lpm.mobile.feature.terminal.composer.ComposerTab
 import cx.lpm.mobile.feature.terminal.composer.ComposerUiState
 import cx.lpm.mobile.feature.terminal.composer.PlusMenuActions
+import cx.lpm.mobile.feature.terminal.composer.TodoNotice
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -76,6 +77,8 @@ class ComposerTrayTest {
                         onDismissStayed = { events += "dismiss-stayed" },
                         onForgetClosed = { events += "forget-closed" },
                         onReopenClosed = { events += "reopen-closed" },
+                        onDismissTodo = { events += "dismiss-todo" },
+                        onOpenTodos = { events += "todos" },
                         onOpenDrafts = { events += "drafts" },
                         onRestore = { events += "restore:${it.text}" }
                     )
@@ -107,6 +110,23 @@ class ComposerTrayTest {
         tray(clipboardImage = true)
         compose.onNodeWithText("Paste Image").performClick()
         assertEquals(listOf("paste"), events)
+    }
+
+    @Test
+    fun `words kept as a to-do say where and open the list`() {
+        val saved = ComposerState(todoNotice = TodoNotice.Saved("Storefront"))
+        notices(ComposerUiState(composer = saved))
+        compose.onNodeWithText("Saved to Storefront's to-dos").assertExists()
+        compose.onNodeWithText("Open").performClick()
+        assertEquals(listOf("dismiss-todo", "todos"), events)
+    }
+
+    @Test
+    fun `words that couldn't be kept only say why`() {
+        notices(ComposerUiState(composer = ComposerState(todoNotice = TodoNotice.Offline)))
+        compose.onNodeWithText("Couldn't save the to-do. Lost the connection to the Mac.")
+            .assertExists()
+        compose.onNodeWithText("Open").assertDoesNotExist()
     }
 
     @Test

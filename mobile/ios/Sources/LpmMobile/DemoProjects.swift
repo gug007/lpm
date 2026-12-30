@@ -738,6 +738,7 @@ extension DemoServer {
         world.projects[idx].seen.removeAll { reporting.contains($0.paneID) }
         push(["t": "status-changed", "project": project])
         demoCloseFinished(project)
+        demoRestartFinished(project)
     }
 
     // MARK: helpers

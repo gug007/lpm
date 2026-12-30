@@ -3,18 +3,17 @@
 //! replace: one that was edited, installed another way or linked in from a clone
 //! is left as it is. GitHub is asked logged out, at launch and every 24 hours,
 //! and says each file's hash, which is all it takes to tell an older copy.
-use crate::lpm_skill_sources::github_tree;
+use crate::lpm_skill_sources::{blob_hash, files_in, github_tree};
 use crate::rt::AppHandle;
 use crate::video_setup::{download_skill, own_copy, staging_beside};
 use crate::videomaking::{videos_making, Stage};
 use serde_json::Value;
-use sha1::{Digest, Sha1};
 use std::path::Path;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tauri::Manager;
 
 const REPO: &str = "gug007/explaincast";
-const FOLDER: &str = "skills/explaincast/";
+const FOLDER: &str = "skills/explaincast";
 const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
 const RETRY: Duration = Duration::from_secs(60 * 60);
 /// Short, since a sleep doesn't count down while the computer sleeps.
@@ -116,33 +115,14 @@ fn whole_second(meta: &std::fs::Metadata) -> Option<u64> {
 
 /// Whether a file of the skill in `tree` is missing from `dir` or another there.
 fn is_behind(dir: &Path, tree: &Value) -> Result<bool, String> {
-    let text = |entry: &Value, key: &str| Some(entry.get(key)?.as_str()?.to_string());
-    let files: Vec<(String, String)> = tree
-        .get("tree")
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-        .filter(|entry| text(entry, "type").as_deref() == Some("blob"))
-        .filter_map(|entry| {
-            let path = text(entry, "path")?.strip_prefix(FOLDER)?.to_string();
-            Some((path, text(entry, "sha")?))
-        })
-        .collect();
+    let files = files_in(tree, FOLDER);
     let whole = tree.get("truncated").and_then(Value::as_bool) != Some(true);
-    if !whole || !files.iter().any(|(path, _)| path == "SKILL.md") {
+    if !whole || !files.contains_key("SKILL.md") {
         return Err("GitHub didn't list the whole skill".into());
     }
     Ok(files.iter().any(|(path, hash)| {
         !std::fs::read(dir.join(path)).is_ok_and(|bytes| blob_hash(&bytes) == *hash)
     }))
-}
-
-/// The name git gives a file's contents.
-fn blob_hash(bytes: &[u8]) -> String {
-    let mut hash = Sha1::new();
-    hash.update(format!("blob {}\0", bytes.len()));
-    hash.update(bytes);
-    hex::encode(hash.finalize())
 }
 
 /// Whether a video is being made: one lpm follows, or a run from anywhere else.

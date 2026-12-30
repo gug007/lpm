@@ -71,6 +71,7 @@ function info(p: Project): ProjectInfo {
     worktree: p.worktree,
     worktreeBranch: p.worktreeBranch,
     isRemote: p.remote,
+    sshHost: p.sshHost,
     ...copyPortsInfo(p),
     setup: p.setup,
   };

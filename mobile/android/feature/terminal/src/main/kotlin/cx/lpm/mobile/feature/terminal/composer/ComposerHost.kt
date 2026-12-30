@@ -76,6 +76,8 @@ internal class ComposerMode(
             onDismiss: () -> Unit
         ) -> Unit
     )? = null,
+    /** The project's to-dos, over the screen. */
+    val todosSheet: (@Composable (onDismiss: () -> Unit) -> Unit)? = null,
     val duplicateSheet: (
         @Composable (
             run: DuplicateRun,
@@ -108,6 +110,7 @@ internal fun ComposerHost(
     var historyStart by remember { mutableStateOf<HistoryFilter>(HistoryFilter.All) }
     var showActions by rememberSaveable { mutableStateOf(false) }
     var showMemory by rememberSaveable { mutableStateOf(false) }
+    var showTodos by rememberSaveable { mutableStateOf(false) }
     var editingKeys by rememberSaveable { mutableStateOf(false) }
     val keyBar by keyBarViewModel.uiState.collectAsStateWithLifecycle()
     var duplicates by remember { mutableStateOf<FirstCopy?>(null) }
@@ -440,7 +443,9 @@ internal fun ComposerHost(
                 },
                 onRestore = { viewModel.restore(it) },
                 onForgetClosed = { viewModel.forgetClosed() },
-                onReopenClosed = { viewModel.reopenPrompt() }
+                onReopenClosed = { viewModel.reopenPrompt() },
+                onDismissTodo = { viewModel.dismissTodoNotice() },
+                onOpenTodos = { showTodos = true }.takeIf { mode.todosSheet != null }
             ),
             modifier = Modifier.align(Alignment.TopCenter)
         )
@@ -507,6 +512,7 @@ internal fun ComposerHost(
             { showMemory = false }
         )
     }
+    if (showTodos) mode.todosSheet?.invoke { showTodos = false }
     val duplicateSheet = mode.duplicateSheet
     duplicates?.let { first ->
         if (duplicateSheet != null) {

@@ -74,7 +74,7 @@ class MemoryStoreDemoTest {
     }
 
     @Test
-    fun `a save against text that moved reloads the latest and notes the conflict`() = runTest {
+    fun `a save against text that moved reads the latest and says who saved it`() = runTest {
         val t = demoSession()
         t.memory.openSession("storefront", "checkout-redesign")
         t.settle()
@@ -83,7 +83,7 @@ class MemoryStoreDemoTest {
         t.settle()
         val s = t.memory.state.value
         assertEquals(
-            "Changed on your Mac by an agent — reloaded the latest version.",
+            conflictText(s.document("storefront", "checkout-redesign")!!),
             s.conflictNotice[k]
         )
         assertNull(s.saveError[k])

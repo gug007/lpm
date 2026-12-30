@@ -85,6 +85,33 @@ class DemoTodosTest {
     }
 
     @Test
+    fun `a run says how long its agent was at it`() = runTest {
+        val demo = DemoHarness(this)
+        val seeded = demo.change("todos")
+        assertEquals("finished", seeded.todo("todo-1").string("ended"))
+        assertEquals(14 * 60_000L, seeded.todo("todo-1").long("workedMs"))
+        assertEquals("claude", seeded.todo("todo-7").string("agent"))
+        assertEquals(seeded.todo("todo-7").long("doneAt"), seeded.todo("todo-7").long("endedAt"))
+
+        val running =
+            demo.change("todoRun", "id" to "todo-5", "agent" to "claude", "where" to "here")
+        assertEquals(0L, running.todo("todo-5").long("endedAt"))
+        val before = demo.pushed.size
+        demo.advance(4.2)
+        val ended = demo.pushed.drop(before).last { it.t == "todos" }.frame.todo("todo-5")
+        assertEquals("review", ended.string("status"))
+        assertEquals(4_000L, ended.long("workedMs"))
+        assertEquals(ended.long("runAt")!! + 4_000, ended.long("endedAt"))
+    }
+
+    @Test
+    fun `one from the Inbox is given a project`() = runTest {
+        val list =
+            DemoHarness(this).change("todoUpdate", "id" to "todo-4", "project" to "blog")
+        assertEquals("blog", list.todo("todo-4").string("project"))
+    }
+
+    @Test
     fun `one sent to an open tab waits in its prompt box until it's sent from there`() = runTest {
         val demo = DemoHarness(this)
         val tab = "demo-storefront-claude"

@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.notes.list
 
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.navigation.NotesKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
@@ -69,6 +70,28 @@ class NotesViewModelTest {
         state = vm.uiState.value
         assertFalse(state.searching)
         assertEquals(3, state.chats.size)
+    }
+
+    @Test
+    fun `a search finds the other projects' notes too, named as the list names them`() = runTest {
+        val t = demoSession()
+        val vm = notebook(t)
+        t.settle()
+        vm.setSearch("rate limit bug")
+        vm.runSearch()
+        t.settle()
+        assertTrue(vm.uiState.value.others.isEmpty())
+        vm.setSearch("bug")
+        vm.runSearch()
+        t.settle()
+        val state = vm.uiState.value
+        val other = state.others.single()
+        assertEquals("api-gateway", other.hit.project)
+        assertEquals(
+            t.store<ProjectsStore>().state.value.projectLabel("api-gateway"),
+            other.projectLabel
+        )
+        assertEquals(NotesOverlay.None, state.overlay)
     }
 
     @Test

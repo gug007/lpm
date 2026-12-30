@@ -2,6 +2,7 @@ package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.ExpandedCommand
 import cx.lpm.mobile.core.model.LpmCommandLists
+import cx.lpm.mobile.core.model.SkillChanges
 import cx.lpm.mobile.core.model.SkillUpdateFailure
 import cx.lpm.mobile.core.model.SkillUpdates
 import cx.lpm.mobile.core.model.list
@@ -15,7 +16,8 @@ sealed interface LpmCommandsInbound : Inbound {
      * A reply, paired with its request by [reqId]: both lists after `lpmCommands` and
      * every edit, the prompt after `lpmCommandExpand`, the skills' sources after
      * `lpmSkillUpdates` and `lpmSkillUpdate`, which also says which it [updated] and which
-     * [failed]. On failure [error] holds the sentence to show.
+     * [failed], and what an update changes after `lpmSkillChanges`. On failure [error]
+     * holds the sentence to show.
      */
     data class Reply(
         val reqId: String,
@@ -24,6 +26,7 @@ sealed interface LpmCommandsInbound : Inbound {
         val updates: SkillUpdates? = null,
         val updated: List<String> = emptyList(),
         val failed: List<SkillUpdateFailure> = emptyList(),
+        val changes: SkillChanges? = null,
         val error: String? = null
     ) : LpmCommandsInbound
 
@@ -74,6 +77,13 @@ internal val commandParsers = parsers {
                 error = o.failure(SKILLS_UNREACHABLE)
             )
         }
+    }
+    put("lpmSkillChanges") { o ->
+        LpmCommandsInbound.Reply(
+            reqId = o["reqId"].reqIdString(),
+            changes = if (o.ok) o.obj("changes")?.let(SkillChanges::parse) else null,
+            error = o.failure(SKILLS_UNREACHABLE)
+        )
     }
     put("lpmCommandsChanged") { o -> LpmCommandsInbound.Changed(o.str("project")) }
 }

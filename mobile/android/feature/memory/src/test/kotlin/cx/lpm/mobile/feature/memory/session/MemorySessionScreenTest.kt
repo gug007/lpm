@@ -102,7 +102,8 @@ class MemorySessionScreenTest {
 
     @Test
     fun theConflictNoticeShowsUntilDismissedAndHidesBehindTheEditor() {
-        val notice = "Changed on your Mac by an agent — reloaded the latest version."
+        val notice = "Codex saved to this session while you were editing. " +
+            "Your text is still here: save again to replace what's there now."
         var editing by mutableStateOf(false)
         compose.setContent {
             LpmTheme {

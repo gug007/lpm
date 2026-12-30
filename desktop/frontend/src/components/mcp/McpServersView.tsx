@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plug } from "lucide-react";
+import type { RunningAgent } from "../../agentRestarts";
 import { toast } from "../../notifications/toast";
-import { AGENT_LABEL, type McpGroup, type McpServerRow } from "../../mcpServers";
+import { AGENT_LABEL, type McpAgent, type McpServerRow } from "../../mcpServers";
 import { peerSlugOf } from "../../peer/markers";
 import { peerAlias, usePeerState } from "../../peer/usePeerState";
 import {
@@ -35,6 +36,7 @@ import type { McpRowActions } from "./McpServerMenu";
 import { McpServerForm } from "./McpServerForm";
 import { McpServerList } from "./McpServerList";
 import { McpServersHeader } from "./McpServersHeader";
+import { sayChanged, serverReaches, switchReaches } from "./mcpRestart";
 import { switchedText } from "./mcpText";
 
 interface McpServersViewProps {
@@ -46,8 +48,6 @@ interface McpServersViewProps {
 const CHANGED_ELSEWHERE = "It changed in its file since you opened it, so nothing was saved. Here it is as it is now.";
 const EDIT_KEPT = "It changed in its file since you opened it, so nothing was saved. Your edit is still here: save again to replace what's there now.";
 const EDIT_KEPT_GONE = "It was removed from its file since you opened it, so nothing was saved. Your edit is still here: save again to add it back.";
-// Long enough to read which agents still have a server, and to reach the button.
-const SWITCHED_TOAST_MS = 10_000;
 
 const rowOf = (key: string) => `[data-mcp-row="${CSS.escape(key)}"] button`;
 
@@ -56,10 +56,6 @@ const rawText = (err: unknown) => String(err).replace(/^Error:\s*/, "");
 function errorText(err: unknown): string {
   const text = rawText(err);
   return text === "modified" ? CHANGED_ELSEWHERE : text;
-}
-
-function restartHint(group: McpGroup): string {
-  return group === "project" ? "Restart the agents in this project to use it." : "Restart your agents to use it.";
 }
 
 // The Skills tab's MCP servers: this project's and the global ones Claude Code
@@ -120,7 +116,12 @@ export function McpServersView({ projectName, projectLabel, visible }: McpServer
       else toast.error(errorText(err));
       return null;
     }
-    toast.success(`Saved ${input.name}. ${restartHint(input.group)}`);
+    const had = sent.original;
+    sayChanged(
+      `Saved ${input.name}.`,
+      serverReaches(projectName, [...new Set([...input.agents, ...(had?.agents ?? [])])], [input.group, had?.group ?? input.group]),
+      true,
+    );
     const is = `${input.group}:${input.name}`;
     const form = await getMcpServer(projectName, is).catch(() => null);
     const typed = !!latest.current && !sameEdit(latest.current, sent);
@@ -159,6 +160,26 @@ export function McpServersView({ projectName, projectLabel, visible }: McpServer
     }
   };
 
+  // `before` are the agents the last switch left waiting for a restart.
+  const switchTo = (row: McpServerRow, on: boolean, agent?: McpAgent, before: RunningAgent[] = []) =>
+    void attempt(async () => {
+      const next = await setMcpServerEnabled(projectName, row.key, on, agent ?? null);
+      const now = next.servers.find((r) => r.key === row.key) ?? row;
+      const reached = [...before, ...switchReaches(projectName, now, agent)];
+      if (agent) {
+        sayChanged(`${row.name} is ${on ? "on" : "off"} in ${AGENT_LABEL[agent]} in every project.`, reached, on);
+        return;
+      }
+      const { title, description, still } = switchedText(now, on, host);
+      sayChanged(title, reached, on, {
+        description,
+        actions: still.map((a) => ({
+          label: `Turn off in ${AGENT_LABEL[a.agent]} too`,
+          onClick: () => switchTo(now, false, a.agent, reached),
+        })),
+      });
+    });
+
   const actions: McpRowActions = {
     open: (row) => {
       if (!row.editable) {
@@ -167,26 +188,7 @@ export function McpServersView({ projectName, projectLabel, visible }: McpServer
       }
       guard.leave((saved) => void attempt(() => openKey(saved?.was === row.key ? saved.is : row.key)));
     },
-    setOn: (row, on, agent) =>
-      void attempt(async () => {
-        const next = await setMcpServerEnabled(projectName, row.key, on, agent ?? null);
-        if (agent) {
-          toast.success(
-            `${row.name} is ${on ? "on" : "off"} in ${AGENT_LABEL[agent]} in every project. Restart agents to pick it up.`,
-          );
-          return;
-        }
-        const now = next.servers.find((r) => r.key === row.key) ?? row;
-        const { title, description, still } = switchedText(now, on, host);
-        toast.success(title, {
-          description,
-          ...(still.length > 0 && { duration: SWITCHED_TOAST_MS }),
-          actions: still.map((a) => ({
-            label: `Turn off in ${AGENT_LABEL[a.agent]} too`,
-            onClick: () => actions.setOn(now, false, a.agent),
-          })),
-        });
-      }),
+    setOn: switchTo,
     remove: (row) => setConfirm({ kind: "remove", row }),
     reveal: (path) => void revealInFinder(path),
     copyJson: (row) =>
@@ -196,12 +198,14 @@ export function McpServersView({ projectName, projectLabel, visible }: McpServer
       }),
   };
 
+  const editing = draft?.original ? list.servers.find((r) => r.key === draft.original?.key) : undefined;
+
   const removeRow = (row: McpServerRow) =>
     void attempt(async () => {
       const base = Object.fromEntries(row.sources.map((s) => [s.id, s.fingerprint]));
       await removeMcpServer(projectName, row.key, base);
       if (draft?.original?.key === row.key) setDraft(null);
-      toast.success(`Removed ${row.name}.`);
+      sayChanged(`Removed ${row.name}.`, serverReaches(projectName, row.agents.map((a) => a.agent), [row.group]), false);
     });
 
   return (
@@ -239,10 +243,8 @@ export function McpServersView({ projectName, projectLabel, visible }: McpServer
               saving={guard.saving}
               onChange={setDraft}
               onSave={guard.save}
-              onRemove={() => {
-                const row = list.servers.find((r) => r.key === draft.original?.key);
-                if (row) setConfirm({ kind: "remove", row });
-              }}
+              onRemove={() => editing && actions.remove(editing)}
+              onAllow={() => editing && actions.setOn(editing, true)}
             />
           ) : (
             <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto">

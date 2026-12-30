@@ -23,7 +23,7 @@ fn listed(files: &[(&str, &str)]) -> Value {
     let entries: Vec<Value> = files
         .iter()
         .map(|(path, text)| {
-            json!({ "type": "blob", "path": format!("{FOLDER}{path}"), "sha": blob_hash(text.as_bytes()) })
+            json!({ "type": "blob", "path": format!("{FOLDER}/{path}"), "sha": blob_hash(text.as_bytes()) })
         })
         .chain([json!({ "type": "blob", "path": "README.md", "sha": "other" })])
         .collect();

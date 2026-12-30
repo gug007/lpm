@@ -1,0 +1,47 @@
+# Words selected in an answer can be kept as a to-do of the project: the selection
+# menu's To-do saves them, says where, and Open shows the project's list.
+appId: cx.lpm.mobile
+name: 282-todo-from-chat
+tags: [demo, terminal, conversation, todos]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 90000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    visible: "Noted.*"
+    timeout: 8000
+# The tab's composer holds a draft; sending it gets a reply with no link to press.
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Good call.*"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- longPressOn: "Good call.*"
+- extendedWaitUntil:
+    visible: "To-do"
+    timeout: 5000
+- takeScreenshot: 1-menu
+- tapOn: "To-do"
+- extendedWaitUntil:
+    visible: "Saved to storefront's to-dos"
+    timeout: 5000
+- takeScreenshot: 2-saved
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Add retries to the Stripe webhook"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-list
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "Add retries to the Stripe webhook"
+    timeout: 5000

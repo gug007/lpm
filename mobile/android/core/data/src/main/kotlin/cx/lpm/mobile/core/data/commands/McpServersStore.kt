@@ -29,7 +29,7 @@ data class McpToast(
     val failed: Boolean = false,
     /** A line under [text] that says more. */
     val detail: String? = null,
-    val action: McpToastAction? = null,
+    val actions: List<McpToastAction> = emptyList(),
     val id: Long = nextToastId.getAndIncrement()
 )
 
@@ -50,7 +50,7 @@ data class McpServersState(
  * The MCP servers per project, and the requests that read and change them (PROTOCOL.md,
  * MCP servers; iOS `McpServersStore`). Replies are paired with their request by `reqId`.
  */
-class McpServersStore(private val session: MacSession) : SessionStore {
+class McpServersStore(internal val session: MacSession) : SessionStore {
     private val mutable = MutableStateFlow(McpServersState())
     val state: StateFlow<McpServersState> = mutable.asStateFlow()
 
@@ -96,6 +96,7 @@ class McpServersStore(private val session: MacSession) : SessionStore {
     fun open(project: String) {
         watched[project] = (watched[project] ?: 0) + 1
         load(project)
+        loadAgents(project)
     }
 
     fun close(project: String) {

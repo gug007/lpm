@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { ChevronDown, Play } from "lucide-react";
-import { agentName } from "../../agentHandoff";
-import { rememberTodoAgent, runTodosApart, setTodoStatus } from "../../todoRun";
+import { agentName, shortAgent } from "../../agentHandoff";
+import { runTodosApart, setTodoStatus } from "../../todoRun";
+import { rememberTodoAgent } from "../../todoRunChoices";
 import type { Todo } from "../../todos";
 import type { AICLI } from "../../types";
 import { AgentGlyph } from "../terminal/AgentGlyph";
 import { TodoAgentMenu } from "./TodoAgentMenu";
-import { shortAgent, TODO_RUN, TODO_SMALL } from "./todoStyles";
+import { TODO_RUN, TODO_SMALL } from "./todoStyles";
 
 interface TodoPickBarProps {
   picked: Todo[];

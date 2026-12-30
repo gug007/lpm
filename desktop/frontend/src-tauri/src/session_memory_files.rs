@@ -57,19 +57,21 @@ pub(crate) fn ensure_local_project(project: &str) -> Result<String, String> {
 #[tauri::command(async)]
 pub fn read_memory_sessions(project: String) -> Result<MemoryState, String> {
     ensure_local_project(&project)?;
-    Ok(read_sessions_at(&crate::session_memory_scope::memory_dir(
-        &project,
-    )?))
+    read_sessions_at(&crate::session_memory_scope::memory_dir(&project)?)
 }
 
-fn read_sessions_at(dir: &Path) -> MemoryState {
+fn read_sessions_at(dir: &Path) -> Result<MemoryState, String> {
     let dir_str = dir.to_string_lossy().into_owned();
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return MemoryState {
-            exists: false,
-            dir: dir_str,
-            sessions: Vec::new(),
-        };
+    let entries = match std::fs::read_dir(dir) {
+        Ok(entries) => entries,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+            return Ok(MemoryState {
+                exists: false,
+                dir: dir_str,
+                sessions: Vec::new(),
+            })
+        }
+        Err(e) => return Err(format!("Can't open the folder {dir_str}: {e}")),
     };
     let mut sessions: Vec<MemorySession> = entries.flatten().filter_map(read_session).collect();
     sessions.sort_by(|a, b| {
@@ -77,11 +79,11 @@ fn read_sessions_at(dir: &Path) -> MemoryState {
             .cmp(&a.updated_at)
             .then_with(|| a.name.cmp(&b.name))
     });
-    MemoryState {
+    Ok(MemoryState {
         exists: true,
         dir: dir_str,
         sessions,
-    }
+    })
 }
 
 fn read_session(entry: std::fs::DirEntry) -> Option<MemorySession> {
@@ -326,10 +328,19 @@ mod tests {
     }
 
     #[test]
+    fn a_folder_that_cannot_be_read_is_an_error_not_an_empty_one() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("web");
+        assert!(!read_sessions_at(&dir).unwrap().exists);
+        std::fs::write(&dir, "not a folder").unwrap();
+        assert!(read_sessions_at(&dir).is_err());
+    }
+
+    #[test]
     fn missing_dir_reports_not_exists_with_the_dir() {
         let tmp = tempfile::tempdir().unwrap();
         let dir = tmp.path().join("memory").join("web");
-        let state = read_sessions_at(&dir);
+        let state = read_sessions_at(&dir).unwrap();
         assert!(!state.exists);
         assert!(state.sessions.is_empty());
         assert_eq!(state.dir, dir.to_string_lossy());
@@ -339,7 +350,7 @@ mod tests {
     fn empty_dir_exists_with_no_sessions() {
         let tmp = tempfile::tempdir().unwrap();
         std::fs::create_dir_all(tmp.path()).unwrap();
-        let state = read_sessions_at(tmp.path());
+        let state = read_sessions_at(tmp.path()).unwrap();
         assert!(state.exists);
         assert!(state.sessions.is_empty());
     }
@@ -361,7 +372,7 @@ mod tests {
         );
         set_mtime(&dir.join("new.md"), now);
 
-        let state = read_sessions_at(dir);
+        let state = read_sessions_at(dir).unwrap();
         assert_eq!(names(&state), ["new", "old"]);
         assert_eq!(state.sessions[0].title, "New work");
         assert_eq!(state.sessions[0].content, "# New work");
@@ -375,7 +386,7 @@ mod tests {
     fn each_session_carries_its_absolute_path() {
         let tmp = tempfile::tempdir().unwrap();
         write_memory(tmp.path(), "auth-refactor.md", "# Auth");
-        let state = read_sessions_at(tmp.path());
+        let state = read_sessions_at(tmp.path()).unwrap();
         let expected = tmp.path().join("auth-refactor.md");
         assert_eq!(state.sessions[0].path, expected.to_string_lossy());
         assert!(Path::new(&state.sessions[0].path).is_absolute());
@@ -402,7 +413,7 @@ mod tests {
         let tmp = tempfile::tempdir().unwrap();
         let big = "x".repeat(MAX_DOC_BYTES as usize + 1);
         write_memory(tmp.path(), "huge.md", &big);
-        let state = read_sessions_at(tmp.path());
+        let state = read_sessions_at(tmp.path()).unwrap();
         assert_eq!(state.sessions[0].content, TOO_LARGE);
         assert_eq!(state.sessions[0].size, big.len() as u64);
         assert_eq!(state.sessions[0].title, "huge");
@@ -578,12 +589,15 @@ mod tests {
         write_memory(&dir, "Auth_Refactor.md", "# Auth");
         write_session_at(&dir, "Auth_Refactor", "# Auth 2", Some("# Auth")).unwrap();
         rename_session_at(&dir, "Auth_Refactor", "auth-refactor").unwrap();
-        assert_eq!(names(&read_sessions_at(&dir)), ["auth-refactor"]);
-        assert_eq!(read_sessions_at(&dir).sessions[0].content, "# Auth 2");
+        assert_eq!(names(&read_sessions_at(&dir).unwrap()), ["auth-refactor"]);
+        assert_eq!(
+            read_sessions_at(&dir).unwrap().sessions[0].content,
+            "# Auth 2"
+        );
 
         write_memory(&dir, "Old Notes.md", "# Old");
         delete_session_at(&dir, "Old Notes").unwrap();
-        assert_eq!(names(&read_sessions_at(&dir)), ["auth-refactor"]);
+        assert_eq!(names(&read_sessions_at(&dir).unwrap()), ["auth-refactor"]);
         assert!(write_session_at(&dir, "New Notes", "# New", None).is_err());
     }
 
@@ -593,7 +607,7 @@ mod tests {
         let dir = tmp.path().join("web");
         write_memory(&dir, "Auth.md", "# Auth");
         rename_session_at(&dir, "Auth", "auth").unwrap();
-        assert_eq!(names(&read_sessions_at(&dir)), ["auth"]);
+        assert_eq!(names(&read_sessions_at(&dir).unwrap()), ["auth"]);
     }
 
     #[test]

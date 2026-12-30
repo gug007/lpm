@@ -173,6 +173,10 @@ class WireConfigNotesTest {
             Wire.notesSearch("a", "milk", 20)
         )
         assertFrame(
+            """{ "t": "notesSearchOthers", "project": "a", "query": "milk", "limit": 20 }""",
+            Wire.notesSearchOthers("a", "milk", 20)
+        )
+        assertFrame(
             """{ "t": "notesAttachment", "project": "a", "hash": "ab" }""",
             Wire.notesAttachment("a", "ab")
         )

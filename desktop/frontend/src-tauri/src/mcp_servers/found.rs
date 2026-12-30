@@ -20,6 +20,8 @@ pub struct Found {
     pub per_project: bool,
     /// A `.mcp.json` server Claude Code hasn't been allowed to start here.
     pub pending: bool,
+    /// It was refused there, rather than not answered yet.
+    pub rejected: bool,
     /// Codex: this project's own settings say whether it runs here.
     pub override_path: Option<PathBuf>,
     pub problem: Option<String>,

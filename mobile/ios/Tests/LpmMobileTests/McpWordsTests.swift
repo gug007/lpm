@@ -53,23 +53,63 @@ final class McpWordsTests: XCTestCase {
         let now = row(agents: [agent("claude", on: false, everywhere: false), agent("codex", on: true, everywhere: true)])
         let said = McpSwitched(now, on: false, agent: nil)
         XCTAssertEqual(said.text, "context7 is off in Claude Code here.")
-        XCTAssertEqual(said.detail, "Codex still uses it in every project. Restart agents to pick it up.")
+        XCTAssertEqual(said.detail, "Codex still uses it in every project.")
         XCTAssertEqual(said.still, .codex)
     }
 
     func testNothingLeftOnSaysOnlyWhatChanged() {
         let off = row(agents: [agent("claude", on: false, everywhere: false), agent("codex", on: false, everywhere: true)])
         XCTAssertEqual(McpSwitched(off, on: false, agent: nil).text,
-                       "context7 is off in this project. Restart agents to pick it up.")
+                       "context7 is off in this project.")
         XCTAssertNil(McpSwitched(off, on: false, agent: nil).still)
         let on = row(agents: [agent("claude", on: true, everywhere: false), agent("codex", on: true, everywhere: true)])
         XCTAssertEqual(McpSwitched(on, on: true, agent: nil).text,
-                       "context7 is on in this project. Restart agents to pick it up.")
+                       "context7 is on in this project.")
         let codex = row(agents: [agent("codex", on: false, everywhere: true)], everywhere: true)
         XCTAssertEqual(McpSwitched(codex, on: false, agent: nil).text,
-                       "context7 is off in every project. Restart agents to pick it up.")
+                       "context7 is off in every project.")
         XCTAssertEqual(McpSwitched(off, on: false, agent: .codex).text,
-                       "context7 is off in Codex in every project. Restart agents to pick it up.")
+                       "context7 is off in Codex in every project.")
+    }
+
+    // MARK: restarting
+
+    private func running(_ agent: McpAgent, midTurn: Bool = false) -> McpRunningAgent {
+        McpRunningAgent(project: "p", terminal: "t", agent: agent, midTurn: midTurn)
+    }
+
+    func testTheOfferNamesOneAgentAndCountsSeveral() {
+        XCTAssertNil(McpRestartOffer([], uses: true))
+        let one = McpRestartOffer([running(.claude)], uses: true)
+        XCTAssertEqual(one?.text, "Claude Code uses it once it restarts.")
+        XCTAssertEqual(one?.label, "Restart Claude Code")
+        XCTAssertEqual(McpRestartOffer([running(.codex, midTurn: true)], uses: false)?.text,
+                       "Codex runs it until it restarts. It's working now, so it restarts when it finishes.")
+        let two = McpRestartOffer([running(.claude), running(.codex)], uses: false)
+        XCTAssertEqual(two?.text, "2 agents run it until they restart.")
+        XCTAssertEqual(two?.label, "Restart 2 agents")
+        XCTAssertEqual(McpRestartOffer([running(.claude, midTurn: true), running(.codex)], uses: true)?.text,
+                       "2 agents use it once they restart. One is working and restarts when it finishes.")
+    }
+
+    func testASwitchReachesTheAgentsItCovers() {
+        let both = [agent("claude", on: true, everywhere: false), agent("codex", on: true, everywhere: true)]
+        XCTAssertEqual(row(agents: both).switchReaches(nil).agents, [.claude])
+        XCTAssertFalse(row(agents: both).switchReaches(nil).everywhere)
+        XCTAssertEqual(row(agents: both, everywhere: true).switchReaches(nil).agents, [.claude, .codex])
+        XCTAssertEqual(row(agents: both).switchReaches(.codex).agents, [.codex])
+        XCTAssertTrue(row(agents: both).switchReaches(.codex).everywhere)
+    }
+
+    func testAServerNotUsedYetSaysWhy() {
+        func said(_ problem: [String: Any], command: Bool = true) throws -> String {
+            McpWords.blocked(try XCTUnwrap(row(problem: problem).problem), runsCommand: command)
+        }
+        XCTAssertEqual(try said(["kind": "trust"]),
+                       "Codex doesn't use it until you trust this folder. Open Codex here and say yes when it asks.")
+        XCTAssertTrue(try said(["kind": "approval", "turnedDown": true]).hasPrefix("It was turned down in Claude Code"))
+        XCTAssertTrue(try said(["kind": "approval"]).hasSuffix("Check the command below first."))
+        XCTAssertTrue(try said(["kind": "approval"], command: false).hasSuffix("Check the address below first."))
     }
 
     // MARK: saving
@@ -113,5 +153,12 @@ final class McpWordsTests: XCTestCase {
         XCTAssertNil(d.note(in: list("secret", "A key.")))
         d.agents = [.codex]
         XCTAssertFalse(d.missingAccounts(in: list("accounts", "Only in some.")))
+    }
+
+    func testTheKeyboardFinishingAWordIsNotAPaste() {
+        XCTAssertFalse(McpPasteField.isPaste("{"))
+        XCTAssertFalse(McpPasteField.isPaste("npx "))
+        XCTAssertTrue(McpPasteField.isPaste("claude mcp add gh -- npx"))
+        XCTAssertTrue(McpPasteField.isPaste(#"{"command":"npx"}"#))
     }
 }

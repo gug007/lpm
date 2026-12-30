@@ -77,6 +77,11 @@ export const conversationCommands: CommandMap = {
     const reply = chatOf(str(args.sessionId)).findLast((item) => item.kind === "text");
     return reply?.kind === "text" ? reply.text : null;
   },
+  agent_recent_answers: (args) =>
+    chatOf(str(args.sessionId))
+      .flatMap((item) => (item.kind === "text" ? [{ text: item.text, at: item.at ?? null }] : []))
+      .reverse()
+      .slice(0, Number(args.limit)),
   agent_conversation_close: (args) => {
     watched.delete(str(args.watch));
     return null;

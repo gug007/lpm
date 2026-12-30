@@ -129,6 +129,12 @@ class TodosStore(private val session: MacSession) : SessionStore {
         client?.todoUpdate(todo.id, status = if (done) "done" else "todo")
     }
 
+    /** Files it under [project], or in the Inbox with "". */
+    fun setProject(todo: Todo, project: String) {
+        clearError()
+        client?.todoUpdate(todo.id, project = project)
+    }
+
     /** Has it wait for [day], "YYYY-MM-DD", or for none with "". */
     fun setNextOn(todo: Todo, day: String) {
         if (!state.value.takesDay) return

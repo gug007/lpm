@@ -69,6 +69,7 @@ final class DemoServer {
         registerCommandsHandlers()
         registerSkillUpdateHandlers()
         registerNotesHandlers()
+        registerNotesSearchHandlers()
         registerLimitsHandlers()
         registerKeepAwakeHandlers()
         registerPowerHandlers()

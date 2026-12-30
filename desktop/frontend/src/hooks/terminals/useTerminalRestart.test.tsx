@@ -20,7 +20,7 @@ import { prefixName } from "../../peer/markers";
 import { useTerminalRestart } from "./useTerminalRestart";
 
 let root: Root;
-let restart: (id: string) => Promise<void>;
+let restart: (id: string, runningAgent?: string) => Promise<void>;
 const treeRef: { current: PaneNode | null } = { current: null };
 const applyTree = vi.fn((next: PaneNode | null) => {
   treeRef.current = next;
@@ -86,5 +86,29 @@ describe("useTerminalRestart", () => {
     await restart(id);
     expect(bridge.TerminalTabOp).toHaveBeenCalledWith("web", "restart", id, null, null, null);
     expect(bridge.StartTerminal).not.toHaveBeenCalled();
+  });
+
+  it("stops a running agent it's told of and goes on with its chat in the tab", async () => {
+    bridge.TerminalExists.mockResolvedValue(true);
+    await restart("pty-1", "claude");
+    expect(collectTerminals(treeRef.current!)[0]).toMatchObject({ id: "pty-2", historyKey: "h1" });
+    expect(bridge.StopTerminal).toHaveBeenCalledWith("pty-1");
+    expect(bridge.MovePaneStatus.mock.invocationCallOrder[0]).toBeLessThan(bridge.StopTerminal.mock.invocationCallOrder[0]);
+    expect(scheduleCmdInject).toHaveBeenCalledWith("pty-2", "claude --resume abc");
+  });
+
+  it("starts an agent typed in a plain shell again by its name", async () => {
+    bridge.TerminalExists.mockResolvedValue(true);
+    treeRef.current = makePaneLeaf("p1", [makeTerminal("pty-1", "Terminal", { historyKey: "h1" })]);
+    await restart("pty-1", "codex");
+    expect(scheduleCmdInject).toHaveBeenCalledWith("pty-2", "codex");
+  });
+
+  it("stops one on a paired computer before asking for it again there", async () => {
+    bridge.TerminalExists.mockResolvedValue(true);
+    const id = prefixName("a1b2c3d4", "pty-9");
+    await restart(id, "claude");
+    expect(bridge.StopTerminal).toHaveBeenCalledWith(id);
+    expect(bridge.TerminalTabOp).toHaveBeenCalledWith("web", "restart", id, null, null, null);
   });
 });

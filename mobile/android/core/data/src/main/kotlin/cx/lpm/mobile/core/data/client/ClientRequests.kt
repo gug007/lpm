@@ -153,6 +153,8 @@ fun LpmClient.pinTerminal(project: String, id: String) = send(Wire.pinTerminal(p
 
 fun LpmClient.restartTerminal(project: String, id: String) = send(Wire.restartTerminal(project, id))
 
+fun LpmClient.restartAgent(project: String, id: String) = send(Wire.restartAgent(project, id))
+
 fun LpmClient.forkTerminal(project: String, id: String, at: String? = null) =
     send(Wire.forkTerminal(project, id, at))
 

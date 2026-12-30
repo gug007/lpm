@@ -147,6 +147,10 @@ struct TerminalScreen: View {
                                               ? { forkingAt = $0 } : nil,
                                           onAskAside: model.canUseTabMenu && term.canFork
                                               ? { model.askAside(term, at: $0, about: $1, onSpawn: openSpawned) } : nil,
+                                          onTodo: model.todos.available ? { words in
+                                              model.composerStore(for: term.id, project: term.project, label: term.label)
+                                                  .notice = model.keepAsTodo(words, from: term.project)
+                                          } : nil,
                                           onRunCommand: model.canTypeInNewTerminal
                                               ? { model.typeInNewTerminal(term.project, $0, onSpawn: openSpawned) } : nil,
                                           onOpenTerminal: openSpawned)

@@ -45,7 +45,8 @@ enum class McpTransport(val wire: String) {
 /** What a row's switch changes, for its label. */
 enum class McpSwitch { OnHere, OffHere, OnEverywhere, OffEverywhere, Fixed, NoProject }
 
-data class McpProblem(val kind: String, val text: String)
+/** [turnedDown]: refused in Claude Code, not just waiting to be allowed. */
+data class McpProblem(val kind: String, val text: String, val turnedDown: Boolean = false)
 
 /** One agent a server runs in; [everywhere]: its switch changes every project (Codex). */
 data class McpAgentState(
@@ -80,6 +81,9 @@ data class McpSource(
         )
     }
 }
+
+/** The agents a server's switch covers, [everywhere] in every project. */
+data class McpReach(val agents: List<McpAgent>, val everywhere: Boolean)
 
 data class McpServerRow(
     val key: String,
@@ -124,6 +128,19 @@ data class McpServerRow(
             }
         }
 
+    /**
+     * The agents its own switch covers, or with [agent] that one's alone, and whether in
+     * every project.
+     */
+    fun switchReaches(agent: McpAgent?): McpReach = if (agent != null) {
+        McpReach(listOf(agent), everywhere = true)
+    } else {
+        McpReach(
+            agents.filter { everywhere || !it.everywhere }.map { it.agent },
+            everywhere
+        )
+    }
+
     /** The files the server is in, each once, as their reader would find them. */
     val files: List<String>
         get() = sources.map { it.file }.distinct()
@@ -167,7 +184,9 @@ data class McpServerRow(
                     )
                 }
             },
-            problem = o.obj("problem")?.let { McpProblem(it.str("kind"), it.str("text")) },
+            problem = o.obj("problem")?.let {
+                McpProblem(it.str("kind"), it.str("text"), it.bool("turnedDown") ?: false)
+            },
             editable = o.bool("editable") ?: false
         )
     }

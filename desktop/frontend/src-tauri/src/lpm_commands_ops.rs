@@ -2,6 +2,7 @@
 // or lists) and deleting skills, and creating, renaming and removing folders.
 // Each one checks the list as it is on disk first, so two skills in one list
 // never share a name and a skill lpm didn't create is never written over.
+use crate::agent_caps::{opt_out_edit, OptOutEdit};
 use crate::lpm_commands::{
     add_folder, check_name, clean_folder, clean_folder_opt, codex_policy_file, place_label,
     skill_file, CommandFile, CommandFs, CommandInput, CommandRef, Doc, Scope, Snapshot, Stores,
@@ -38,8 +39,23 @@ fn file_skill(
 /// Claude's link.
 pub(crate) fn create_skill(fs: &dyn CommandFs, name: &str, doc: Doc) -> Result<(), String> {
     fs.write(&skill_file(name), &doc.to_skill(name))?;
-    fs.write(&codex_policy_file(name), crate::agent_caps::CODEX_OPT_OUT)?;
+    if doc.is_manual() {
+        fs.write(&codex_policy_file(name), crate::agent_caps::CODEX_OPT_OUT)?;
+    }
     fs.link_claude(name)
+}
+
+/// Codex keeps its opt-out in a file of its own, which may hold more than that.
+fn sync_codex(fs: &dyn CommandFs, name: &str, manual: bool) -> Result<(), String> {
+    let file = codex_policy_file(name);
+    match opt_out_edit(fs.read(&file)?.as_deref(), manual) {
+        Some(OptOutEdit::Keep) => Ok(()),
+        Some(OptOutEdit::Remove) => fs.remove(&file),
+        Some(OptOutEdit::Write(text)) => fs.write(&file, &text),
+        None => Err(format!(
+            "Saved, but Codex's settings for /{name} couldn't be read: {file}."
+        )),
+    }
 }
 
 /// Create or update a skill; with `previous` it is an edit, which may also
@@ -90,7 +106,7 @@ pub(crate) fn save(
     let mut folders = snap.folders.clone();
     let folder = clean_folder_opt(input.folder.as_deref())?.map(|f| add_folder(&mut folders, &f));
     let doc = |base: Option<&Doc>| {
-        let doc = match base {
+        let mut doc = match base {
             Some(old) => Doc {
                 description: input.description.clone(),
                 body: input.body.clone(),
@@ -98,6 +114,9 @@ pub(crate) fn save(
             },
             None => Doc::new(&input.description, &input.body),
         };
+        if let Some(can) = input.agents_can_use {
+            doc.set_manual(!can);
+        }
         // A list reads MAX_FILE_BYTES of a file, so a longer one would come back cut.
         if doc.to_skill(&input.name).len() > MAX_FILE_BYTES {
             return Err("That prompt is too long to save.".to_string());
@@ -131,6 +150,9 @@ pub(crate) fn save(
             if renamed || text != old.doc.to_skill(&input.name) {
                 fs.write(&skill_file(&input.name), &text)?;
                 fs.link_claude(&input.name)?;
+            }
+            if doc.is_manual() != old.doc.is_manual() {
+                sync_codex(fs, &input.name, doc.is_manual())?;
             }
         }
         Some(p) => {
@@ -345,3 +367,7 @@ pub(crate) fn delete_folder(stores: &Stores, scope: Scope, name: &str) -> Result
     let _ = folds::update(fs.layout_path(), &mut |folds| folds.forget(&current));
     move_folder(fs, &snap, &current, parent)
 }
+
+#[cfg(test)]
+#[path = "lpm_commands_agent_use_tests.rs"]
+mod agent_use_tests;

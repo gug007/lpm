@@ -3,13 +3,16 @@ import { act, type ReactNode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { DndContext } from "@dnd-kit/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CommandScope, OtherSkill, SkillSource } from "../../lpmCommands";
+import type { CommandScope, OtherSkill, SkillChanges, SkillSource } from "../../lpmCommands";
 import { CommandOtherRow } from "./CommandOtherRow";
 import { CommandOtherShare } from "./CommandOtherShare";
 import { CommandOtherSource } from "./CommandOtherSource";
 import type { SkillRowActions } from "./commandsModel";
 import { SkillUpdateAllButton } from "./SkillUpdateAllButton";
 import { SkillUpdatesContext, type SkillUpdatesView } from "./skillUpdatesContext";
+
+const openUrl = vi.hoisted(() => vi.fn());
+vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: openUrl, EventsOn: vi.fn() }));
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -26,6 +29,14 @@ const skill: OtherSkill = {
 
 const fromClone: SkillSource = { name: "grilling", kind: "git", label: "~/code/skills", updateAvailable: true };
 
+const CHANGES: SkillChanges = {
+  installed: "---\nname: grilling\n---\n\nAsk one question.\n",
+  latest: "---\nname: grilling\n---\n\nAsk one question at a time.\nThen stop.\n",
+  others: ["references/plans.md", "run.sh"],
+  url: "https://github.com/acme/skills/tree/main/grilling",
+  problem: null,
+};
+
 let container: HTMLDivElement;
 let root: Root;
 
@@ -39,6 +50,7 @@ function view(over: Partial<SkillUpdatesView> = {}): SkillUpdatesView {
     isUpdating: () => false,
     behind: ["grilling"],
     update: vi.fn(),
+    changesOf: vi.fn(async () => CHANGES),
     share: vi.fn(),
     ...over,
   };
@@ -103,6 +115,32 @@ describe("a global skill's source", () => {
     expect(shown("~/code/skills")).toBe(true);
     act(() => button("Update")!.click());
     expect(updates.update).toHaveBeenCalledWith(["grilling"]);
+  });
+
+  it("shows what an update changes, without updating", async () => {
+    const updates = view();
+    render(<CommandOtherSource name="grilling" />, updates);
+    await act(async () => button("What changed")!.click());
+    expect(updates.changesOf).toHaveBeenCalledWith("grilling");
+    expect(updates.update).not.toHaveBeenCalled();
+    expect(shown("Ask one question.")).toBe(true);
+    expect(shown("Then stop.")).toBe(true);
+    expect(shown("+2") && shown("−1")).toBe(true);
+    expect(shown("2 more files: references/plans.md, run.sh")).toBe(true);
+    act(() => button("Open on GitHub")!.click());
+    expect(openUrl).toHaveBeenCalledWith(CHANGES.url);
+    act(() => button("What changed")!.click());
+    expect(shown("Then stop.")).toBe(false);
+  });
+
+  it("says when the source can't be reached, and still links to it", async () => {
+    const problem = "GitHub couldn't be reached.";
+    const changes = { ...CHANGES, latest: null, others: [], url: "https://gitlab.com/acme/skills", problem };
+    render(<CommandOtherSource name="grilling" />, view({ changesOf: async () => changes }));
+    await act(async () => button("What changed")!.click());
+    expect(shown(problem)).toBe(true);
+    expect(button("Open on GitLab")).not.toBeNull();
+    expect(shown("Its instructions stay the same.")).toBe(false);
   });
 
   it("can't be updated twice at once", () => {

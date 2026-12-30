@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { actionLabel, lastRunSince, lineTotals, shownFiles } from "./todoResult";
-import type { ActionInfo } from "./types";
+import { actionLabel, answerOfRun, lastRunSince, lineTotals, prOfRun, ranFor, shownFiles, splitFiles } from "./todoResult";
+import type { ActionInfo, PullRequestInfo } from "./types";
 
 const file = (path: string, added: number, removed = 0) => ({ path, added, removed });
 
@@ -60,5 +60,58 @@ describe("actionLabel", () => {
 
   it("falls back to the name for an action it doesn't know", () => {
     expect(actionLabel([], "gone")).toBe("gone");
+  });
+});
+
+describe("splitFiles", () => {
+  const files = [file("a.ts", 1), file("b.ts", 2)];
+
+  it("keeps what was changed before the run apart from its own", () => {
+    const run = { files: [file("b.ts", 1)], before: ["a.ts", "b.ts"] };
+    expect(splitFiles(files, run)).toEqual({ own: [file("b.ts", 1)], others: [file("a.ts", 1)], before: true });
+  });
+
+  it("doesn't call a file changed since the run earlier than it", () => {
+    expect(splitFiles(files, { files: [], before: ["a.ts"] })).toEqual({ own: [], others: files, before: false });
+  });
+
+  it("lists every file when nothing tells them apart", () => {
+    expect(splitFiles(files, null)).toEqual({ own: files, others: [], before: false });
+  });
+});
+
+describe("answerOfRun", () => {
+  const given = [
+    { text: "Something else", at: 90_000 },
+    { text: "Done", at: 20_000 },
+  ];
+
+  it("is the last one before the run ended, not what the chat said since", () => {
+    expect(answerOfRun(given, 21_000)).toBe("Done");
+    expect(answerOfRun(given, 0)).toBe("Something else");
+    expect(answerOfRun(given, 1_000)).toBeNull();
+  });
+});
+
+describe("prOfRun", () => {
+  const pr = (over: Partial<PullRequestInfo>): PullRequestInfo =>
+    ({ number: 42, url: "", state: "OPEN", title: "", isDraft: false, ...over }) as PullRequestInfo;
+  const ran = { files: [file("a.ts", 1)], before: [] };
+
+  it("is the branch's open one, and a merged one that took the run's changes", () => {
+    expect(prOfRun(pr({}), [file("a.ts", 1)], ran)?.number).toBe(42);
+    expect(prOfRun(pr({ state: "MERGED" }), [], ran)?.number).toBe(42);
+  });
+
+  it("isn't one merged before there was anything to put in it", () => {
+    expect(prOfRun(pr({ state: "MERGED" }), [file("a.ts", 1)], ran)).toBeNull();
+    expect(prOfRun(pr({ state: "MERGED" }), [], { files: [], before: [] })).toBeNull();
+    expect(prOfRun(pr({ state: "CLOSED" }), [], ran)).toBeNull();
+  });
+});
+
+describe("ranFor", () => {
+  it("reads in minutes, then hours", () => {
+    expect([0, 20_000, 360_000, 7_500_000, 7_200_000].map(ranFor)).toEqual(["", "1 min", "6 min", "2h 5m", "2h"]);
   });
 });

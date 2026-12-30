@@ -244,7 +244,9 @@ internal class DemoWorld(val clock: Clock) {
         var fork: Int? = null,
         var forkRoot: String? = null,
         // Waits for its agent, then closes.
-        var closesWhenDone: Boolean = false
+        var closesWhenDone: Boolean = false,
+        // Waits for its agent, then starts it again.
+        var restartsWhenDone: Boolean = false
     )
 
     val terminals = mutableMapOf<String, MutableList<Terminal>>() // project -> terminals

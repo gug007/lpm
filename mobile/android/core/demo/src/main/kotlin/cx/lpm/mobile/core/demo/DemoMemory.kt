@@ -104,11 +104,11 @@ internal fun DemoServer.sortedMemoryDocs(owner: String): List<DemoWorld.MemoryDo
         .sortedWith(compareByDescending<DemoWorld.MemoryDoc> { it.updatedAt }.thenBy { it.name })
 
 /**
- * One session as the wire carries it. On a list `content` is the first 1200 characters;
- * a `memorySession` fetch carries the whole document.
+ * One session as the wire carries it. On a list `content` is the first 1200 characters,
+ * with its stage; a `memorySession` fetch carries the whole document.
  */
-private fun memorySessionDict(doc: DemoWorld.MemoryDoc, owner: String, preview: Boolean): Dict =
-    mapOf(
+private fun memorySessionDict(doc: DemoWorld.MemoryDoc, owner: String, preview: Boolean): Dict {
+    val said = mapOf(
         "name" to doc.name,
         "title" to doc.title,
         "path" to "${memoryDir(owner)}/${doc.name}.md",
@@ -116,6 +116,8 @@ private fun memorySessionDict(doc: DemoWorld.MemoryDoc, owner: String, preview: 
         "size" to doc.content.toByteArray().size,
         "content" to if (preview) doc.content.graphemePrefix(1200) else doc.content
     )
+    return if (preview) said + ("stage" to demoMemoryStage(doc.content)) else said
+}
 
 /**
  * Apply a save, returning the failure to report. The bare `"modified"` is the lost

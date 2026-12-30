@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.notes.data
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.client.notesSearch
+import cx.lpm.mobile.core.data.client.notesSearchOthers
 import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.model.NoteSearchHit
@@ -12,6 +14,11 @@ import kotlinx.coroutines.flow.update
 
 data class NotesSearchState(
     val hits: Map<String, List<NoteSearchHit>> = emptyMap(),
+    /**
+     * What the same words find in the other projects' notes. It comes on its own, so
+     * this project's results never wait for it.
+     */
+    val others: Map<String, List<NoteSearchHit>> = emptyMap(),
     val loading: Set<String> = emptySet(),
     val error: Map<String, String> = emptyMap(),
     /** The query each project's results answer, so "no matches" differs from "not searched". */
@@ -42,7 +49,11 @@ class NotesSearch internal constructor(private val session: MacSession) {
                 error = it.error - project
             )
         }
-        session.client?.notesSearch(project, trimmed, limit)
+        val client = session.client
+        client?.notesSearch(project, trimmed, limit)
+        if (client?.hostFeatures?.contains(LpmClient.NOTES_SEARCH_OTHERS_FEATURE) == true) {
+            client.notesSearchOthers(project, trimmed, limit)
+        }
         timeout.arm(project, TIMEOUT_MS) {
             if (project !in state.value.loading) return@arm
             mutable.update {
@@ -61,6 +72,7 @@ class NotesSearch internal constructor(private val session: MacSession) {
                 query = it.query - project,
                 loading = it.loading - project,
                 hits = it.hits - project,
+                others = it.others - project,
                 error = it.error - project
             )
         }
@@ -84,6 +96,11 @@ class NotesSearch internal constructor(private val session: MacSession) {
                 it.copy(loading = loading, hits = found, error = it.error - project)
             }
         }
+    }
+
+    internal fun applyOthers(project: String, query: String, hits: List<NoteSearchHit>) {
+        if (state.value.query[project] != query) return
+        mutable.update { it.copy(others = it.others + (project to hits)) }
     }
 
     /** The socket was replaced: re-issue the open search, or drop its spinner. */

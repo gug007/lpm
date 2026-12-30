@@ -37,6 +37,8 @@ data class LpmCommand(
     val keptOutOfGit: Boolean = false,
     /** Git holds some of its files. False from a Mac on an older lpm. */
     val tracked: Boolean = false,
+    /** Agents may use it on their own; null from a Mac on an older lpm. */
+    val agentsCanUse: Boolean? = null,
     /**
      * How often it ran on the Mac and when last (unix millis); 0 and null before its
      * first run, and from a Mac on an older lpm.
@@ -65,6 +67,7 @@ data class LpmCommand(
             argumentHint = o.string("argumentHint").orEmpty(),
             keptOutOfGit = o.bool("keptOutOfGit") ?: false,
             tracked = o.bool("tracked") ?: false,
+            agentsCanUse = o.bool("agentsCanUse"),
             runs = o.int("runs") ?: 0,
             lastRunAt = o.long("lastRunAt")
         )

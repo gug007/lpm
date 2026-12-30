@@ -238,14 +238,28 @@ export function draftIssue(d: McpDraft, list: McpServerList | null): McpIssue | 
 
 const SECRETISH = /key|token|secret|pass|auth|credential|cookie|pat\b|^pat|sk_/i;
 
+export const isSecretName = (key: string): boolean => SECRETISH.test(key);
+
+// A key, token or password that is, or on saving would be, in the file as text.
+export function isSecretText(e: McpEntryDraft): boolean {
+  if (e.fromShell || (e.value === "" && !e.hidden) || e.value.includes("${")) return false;
+  return isSecretName(e.key) || /^\S{20,}$/.test(e.value);
+}
+
+// The variable an entry reads from the shell unless told another: its own name,
+// spelled the way a shell takes one.
+export const shellNameOf = (key: string): string =>
+  !key || VAR.test(key) ? key : key.replace(/[^A-Za-z0-9_]/g, "_").replace(/^(?=\d)/, "_").toUpperCase();
+
+export const fromShell = (e: McpEntryDraft): Partial<McpEntryDraft> => ({ fromShell: true, value: shellNameOf(e.key) });
+
 // Secret-looking values typed into a file that's usually committed, which the
 // form asks about before saving.
 export function committedSecrets(d: McpDraft): string[] {
   if (d.group !== "project" || d.private) return [];
   const list = d.transport === "stdio" ? d.env : d.headers;
   return list
-    .filter((e) => !e.fromShell && e.value !== "" && !e.value.includes("${"))
-    .filter((e) => SECRETISH.test(e.key) || /^\S{20,}$/.test(e.value))
+    .filter((e) => e.value !== "" && isSecretText(e))
     .map((e) => e.key.trim())
     .filter(Boolean);
 }
@@ -254,12 +268,16 @@ export function agentsLabel(agents: McpAgent[]): string {
   return agents.map((a) => AGENT_LABEL[a]).join(" and ");
 }
 
-// The files a save writes, for the form's footer.
-export function savedIn(d: McpDraft): string {
-  const files = d.agents.map((agent) => {
+// The files a save writes, as the project or ~ names them.
+export function savedFiles(d: McpDraft): string[] {
+  return d.agents.map((agent) => {
     if (d.group === "global") return agent === "claude" ? "~/.claude.json" : "~/.codex/config.toml";
     if (agent === "codex") return ".codex/config.toml";
-    return d.private ? "~/.claude.json (this folder)" : ".mcp.json";
+    return d.private ? "~/.claude.json" : ".mcp.json";
   });
+}
+
+export function savedIn(d: McpDraft): string {
+  const files = savedFiles(d).map((file) => (d.group === "project" && file === "~/.claude.json" ? `${file} (this folder)` : file));
   return files.length ? `Saved in ${files.join(" and ")}` : "";
 }

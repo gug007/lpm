@@ -32,15 +32,15 @@ vi.mock("./useTodoResult", () => ({
     place: { name: "app-2", root: "/w/app-2" },
     answer: null,
     files: [{ path: "src/app.ts", added: 3, removed: 1 }],
+    run: null,
     reloadFiles: () => {},
   }),
 }));
-vi.mock("../../todoRun", () => ({
-  lastTodoAgent: () => "claude",
-  openTodoTab: () => {},
-  runTodo: () => Promise.resolve(),
-  setTodoStatus: () => Promise.resolve(),
-}));
+vi.mock("../../todoRun", () => ({ runTodoAgain: () => Promise.resolve(), setTodoStatus: () => Promise.resolve() }));
+vi.mock("../../todoChat", () => ({ openTodoChat: () => {} }));
+vi.mock("../../hooks/useTodoChat", () => ({ useTodoChat: () => null }));
+vi.mock("./TodoPrPill", () => ({ TodoPrPill: () => null }));
+vi.mock("./TodoFollowUp", () => ({ TodoFollowUp: () => null }));
 vi.mock("./TodoRunOutcome", () => ({ TodoRunOutcome: () => null }));
 vi.mock("./TodoOpenPr", () => ({ TodoOpenPr: () => null }));
 vi.mock("./TodoResultAnswer", () => ({ TodoResultAnswer: () => null }));
@@ -55,9 +55,14 @@ const todo: Todo = {
   status: "review",
   agent: "claude",
   tab: "",
+  session: "",
+  ended: "finished",
   createdAt: 0,
   updatedAt: 0,
   runAt: 0,
+  beganAt: 0,
+  endedAt: 0,
+  workedMs: 0,
   doneAt: 0,
   rank: 0,
   nextOn: "",
@@ -76,7 +81,7 @@ async function card() {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const r = createRoot(el);
-  await act(async () => r.render(<TodoResultCard todo={todo} projectLabel={(n) => n} />));
+  await act(async () => r.render(<TodoResultCard todo={todo} projectLabel={(n) => n} visible />));
   done.push(() => {
     act(() => r.unmount());
     el.remove();

@@ -32,6 +32,7 @@ fn now() -> Now {
             project: "saas-app".into(),
             title: "Retry the webhook".into(),
             status: TodoStatus::Todo,
+            asks: false,
         }],
     }
 }
@@ -84,6 +85,37 @@ fn lists_what_is_up_next() {
         .as_str()
         .unwrap()
         .starts_with("One to-do waiting"));
+}
+
+#[test]
+fn puts_what_waits_for_an_answer_first() {
+    let todo = |title: &str, status, asks| TodoNow {
+        project: "saas-app".into(),
+        title: title.into(),
+        status,
+        asks,
+    };
+    let now = Now {
+        todos: vec![
+            todo("Export invoices", TodoStatus::Review, false),
+            todo("Fix the crash", TodoStatus::Running, true),
+            todo("Move emails", TodoStatus::Running, false),
+        ],
+        ..now()
+    };
+    let q = Question {
+        about: About::Todos,
+        project: String::new(),
+        tab: String::new(),
+    };
+    assert_eq!(
+        compose(&q, &now)["answer"]["lines"],
+        json!([
+            "Needs your answer: Fix the crash.",
+            "Needs your review: Export invoices.",
+            "Running: Move emails."
+        ])
+    );
 }
 
 #[test]

@@ -68,7 +68,8 @@ export function ContextMenuShell({
       onClose();
       return;
     }
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    // Spent by something in the menu that has arrow keys of its own.
+    if (e.defaultPrevented || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
     // A field in the menu keeps its own arrow keys.
     if ((e.target as Element | null)?.closest?.("input, select, textarea, [contenteditable]")) return;
     if (stepMenuFocus(ref.current, e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();

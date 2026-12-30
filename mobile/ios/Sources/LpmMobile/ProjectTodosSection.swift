@@ -9,8 +9,8 @@ struct ProjectTodoScreens {
     var openTerminal: TerminalTarget?
 }
 
-/// The project's to-dos under its services: what needs your review, what's running,
-/// then what's next, each opening as it does on the To-dos screen, and a new one
+/// The project's to-dos under its services: what needs your answer or your review,
+/// what's running, then what's next, each opening as it does on the To-dos screen, and a new one
 /// for the project. Only on a Mac that keeps to-dos.
 struct ProjectTodosSection: View {
     @Environment(AppModel.self) private var model
@@ -21,7 +21,7 @@ struct ProjectTodosSection: View {
 
     var body: some View {
         if model.todos.available {
-            let open = TodoListing.sections(model.todos.items, scope).flatMap(\.items)
+            let open = TodoListing.sections(model.todos.items, scope, asks: model.todoNeedsYou).flatMap(\.items)
             Section {
                 ForEach(open.prefix(TodoListing.upNext)) { todo in
                     TodoListRow(todo: todo, scope: scope, projectLabel: nil) { screens.opened = todo }

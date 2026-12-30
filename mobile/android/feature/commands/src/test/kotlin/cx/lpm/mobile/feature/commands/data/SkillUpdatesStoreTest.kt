@@ -63,6 +63,29 @@ class SkillUpdatesStoreTest {
     }
 
     @Test
+    fun `what an update changes is read without updating`() = runTest {
+        val t = demoSession()
+        t.commands.open("storefront")
+        t.settle()
+        assertTrue(t.commands.skillChangesAvailable)
+        val read = async { t.commands.changes("storefront", "find-docs") }
+        t.settle()
+        val changes = (read.await() as CommandOutcome.Done).value
+        val added = "\n+Find the official docs for the version this project uses."
+        assertTrue(added in changes.diff.orEmpty())
+        assertEquals(listOf("references/sites.md"), changes.others)
+        assertTrue(
+            t.commands.state.value.sourcesUi(CommandScope.Global).updateAvailable("find-docs")
+        )
+        val unknown = async { t.commands.changes("storefront", "testflight-upload") }
+        t.settle()
+        assertEquals(
+            CommandOutcome.Failed("/testflight-upload has no source lpm can compare it with."),
+            unknown.await()
+        )
+    }
+
+    @Test
     fun `a Mac without the feature is never asked`() = runTest {
         val t = liveSession()
         val socket = t.connectReady(features = listOf("lpmCommands"))

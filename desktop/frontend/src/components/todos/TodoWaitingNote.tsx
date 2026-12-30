@@ -1,5 +1,5 @@
+import { useAppStore } from "../../store/app";
 import { useTerminalTitles } from "../../store/terminalTitles";
-import { openTodoTab } from "../../todoRun";
 import { waitingTab, type Todo } from "../../todos";
 import { TODO_SMALL } from "./todoStyles";
 
@@ -11,7 +11,7 @@ export function TodoWaitingNote({ todo }: { todo: Todo }) {
   return (
     <div className="flex items-center gap-2 text-[12px] text-[var(--text-secondary)]">
       <span className="min-w-0 flex-1">Waiting in {name || "a tab"}, unsent. Send it there to run it.</span>
-      <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
+      <button type="button" onClick={() => useAppStore.getState().focusProjectTerminal(at.project, at.tab)} className={TODO_SMALL}>
         Open tab
       </button>
     </div>

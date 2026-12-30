@@ -7,12 +7,23 @@ extension DemoWorld {
         var kind: String
         var label: String
         var updateAvailable: Bool
+        /// What its newer version says in place of the preview, and where it is.
+        var newer: SkillNewer?
+    }
+
+    struct SkillNewer {
+        var preview: String
+        var others: [String]
+        var url: String
     }
 
     /// The desktop's sample: find-docs from skills.sh with a newer version there, and
     /// playwright-cli linked in from a clone that's up to date.
     static let skillSourcesSeed = [
-        SkillSource(name: "find-docs", kind: "skills", label: "acme/agent-skills", updateAvailable: true),
+        SkillSource(name: "find-docs", kind: "skills", label: "acme/agent-skills", updateAvailable: true,
+                    newer: SkillNewer(preview: "Find the official docs for the version this project uses.\nQuote the relevant section and link to it.",
+                                      others: ["references/sites.md"],
+                                      url: "https://github.com/acme/agent-skills/tree/HEAD/skills/find-docs")),
         SkillSource(name: "playwright-cli", kind: "git", label: "~/code/agent-skills", updateAvailable: false),
     ]
 }
@@ -22,7 +33,7 @@ extension DemoWorld {
 /// sources are checked once, on the first ask, and an update reaches its source's
 /// version at once.
 extension DemoServer {
-    private static let skillVerbs = ["lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate"]
+    private static let skillVerbs = ["lpmSkillShare", "lpmSkillUpdates", "lpmSkillChanges", "lpmSkillUpdate"]
 
     func registerSkillUpdateHandlers() {
         for verb in Self.skillVerbs {
@@ -33,8 +44,9 @@ extension DemoServer {
     private func answerSkills(_ verb: String, _ o: [String: Any]) {
         let project = o["project"] as? String ?? ""
         let reply = commandReply(verb, project, o) { try skillsReply(verb, project, o) }
-        // An update runs the source's own tool on the Mac, so it takes a moment.
-        let delay = verb == "lpmSkillUpdate" ? 1.5 : 0.2
+        // An update runs the source's own tool on the Mac, and What changed asks the
+        // source, so both take a moment.
+        let delay = verb == "lpmSkillUpdate" ? 1.5 : verb == "lpmSkillChanges" ? 0.6 : 0.2
         pushAfter(delay, reply)
         let changed = verb == "lpmSkillShare" || !(reply["updated"] as? [String] ?? []).isEmpty
         guard reply["ok"] as? Bool == true, changed else { return }
@@ -54,6 +66,8 @@ extension DemoServer {
                 list.others[i].shared = on
             }
             return ["lists": commandLists(project)]
+        case "lpmSkillChanges":
+            return ["changes": try skillChanges(o["name"] as? String ?? "")]
         case "lpmSkillUpdate":
             var updated: [String] = []
             var failed: [[String: Any]] = []
@@ -61,6 +75,10 @@ extension DemoServer {
             for name in o["names"] as? [String] ?? [] {
                 if listed.contains(name), let i = world.skillSources.firstIndex(where: { $0.name == name }) {
                     world.skillSources[i].updateAvailable = false
+                    if let newer = world.skillSources[i].newer,
+                       let at = world.commandsGlobal.others.firstIndex(where: { $0.name == name }) {
+                        world.commandsGlobal.others[at].preview = newer.preview
+                    }
                     updated.append(name)
                 } else {
                     failed.append(["name": name, "error": "/\(name) has no source lpm can update it from."])
@@ -70,6 +88,21 @@ extension DemoServer {
         default:
             return ["updates": skillUpdates()]
         }
+    }
+
+    /// The one line of the skill's preview, as its newer version words it.
+    private func skillChanges(_ name: String) throws -> [String: Any] {
+        guard let skill = world.commandsGlobal.others.first(where: { $0.name == name }),
+              let newer = world.skillSources.first(where: { $0.name == name })?.newer
+        else { throw DemoCommandError("/\(name) has no source lpm can compare it with.") }
+        var diff = ""
+        if skill.preview != newer.preview {
+            let old = skill.preview.split(separator: "\n").map { "-\($0)" }
+            let new = newer.preview.split(separator: "\n").map { "+\($0)" }
+            diff = (["--- a/SKILL.md", "+++ b/SKILL.md", "@@ -3,\(3 + old.count) +3,\(3 + new.count) @@",
+                     " description: \(skill.description)", " ---", " "] + old + new).joined(separator: "\n") + "\n"
+        }
+        return ["diff": diff, "others": newer.others, "url": newer.url, "problem": NSNull()]
     }
 
     /// Every source the global list's other skills have; one without a source, or

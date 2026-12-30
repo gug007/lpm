@@ -70,6 +70,9 @@ class OtherSkillsViewModel @AssistedInject constructor(
     val canShare: Boolean
         get() = scope == CommandScope.Global && watch.store?.skillUpdatesAvailable == true
 
+    /** The Mac can say what an update changes. */
+    val canSeeChanges: Boolean get() = watch.store?.skillChangesAvailable == true
+
     fun retry() {
         watch.store?.load(project)
     }

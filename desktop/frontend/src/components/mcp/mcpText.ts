@@ -1,4 +1,4 @@
-import { AGENT_LABEL, everywhereAgents, type McpServerRow, type McpSource } from "../../mcpServers";
+import { AGENT_LABEL, everywhereAgents, type McpAgent, type McpProblem, type McpServerRow, type McpSource } from "../../mcpServers";
 import { stripMarker } from "../../peer/markers";
 import { guessHome, shortPath } from "../../toolkit";
 
@@ -13,7 +13,7 @@ function fileName(s: McpSource): string {
   return shortPath(s.path, guessHome(stripMarker(s.path), true));
 }
 
-const joined = new Intl.ListFormat("en", { type: "conjunction" });
+export const joined = new Intl.ListFormat("en", { type: "conjunction" });
 
 export function serverFiles(row: McpServerRow): string {
   return joined.format([...new Set(row.sources.map(fileName))]);
@@ -32,7 +32,44 @@ export function removeBody(row: McpServerRow, host: string | null): string {
   return `It's taken out of ${where}, with any keys written there. Agents already running keep it until they restart.`;
 }
 
-const RESTART = "Restart agents to pick it up.";
+// Why a server that is set up right isn't used, for the top of its page.
+export function blockedText(problem: McpProblem, runsCommand: boolean): string {
+  if (problem.kind === "trust") return "Codex doesn't use it until you trust this folder. Open Codex here and say yes when it asks.";
+  if (problem.turnedDown) return "It was turned down in Claude Code, so Claude Code doesn't start it in this project.";
+  const check = runsCommand ? "command" : "address";
+  return `It came with the project, so Claude Code doesn't start it until you allow it. Check the ${check} below first.`;
+}
+
+export interface RestartOffer {
+  text: string;
+  label: string;
+}
+
+// What the agents running a server need before a change to it reaches them, and
+// the button for that. None running, nothing to say.
+export function restartOffer(agents: { agent: McpAgent; midTurn: boolean }[], uses: boolean): RestartOffer | null {
+  if (agents.length === 0) return null;
+  const busy = agents.filter((a) => a.midTurn).length;
+  if (agents.length === 1) {
+    const who = AGENT_LABEL[agents[0].agent];
+    const until = uses ? `${who} uses it once it restarts.` : `${who} runs it until it restarts.`;
+    return {
+      text: busy ? `${until} It's working now, so it restarts when it finishes.` : until,
+      label: `Restart ${who}`,
+    };
+  }
+  const who = `${agents.length} agents`;
+  const until = uses ? `${who} use it once they restart.` : `${who} run it until they restart.`;
+  const wait =
+    busy === 0
+      ? ""
+      : busy === agents.length
+        ? " They're working now, so each restarts when it finishes."
+        : busy === 1
+          ? " One is working and restarts when it finishes."
+          : ` ${busy} are working and restart when they finish.`;
+  return { text: until + wait, label: `Restart ${who}` };
+}
 
 export interface SwitchedText {
   title: string;
@@ -46,13 +83,13 @@ export function switchedText(row: McpServerRow, turnedOn: boolean, host: string 
   const still = turnedOn ? [] : everywhereAgents(row).filter((a) => a.on);
   if (still.length === 0) {
     const where = row.everywhere ? "in every project" : "in this project";
-    return { title: `${row.name} is ${turnedOn ? "on" : "off"} ${where}. ${RESTART}`, still };
+    return { title: `${row.name} is ${turnedOn ? "on" : "off"} ${where}.`, still };
   }
   const switched = row.agents.filter((a) => !a.everywhere).map((a) => AGENT_LABEL[a.agent]);
   const left = still.map((a) => AGENT_LABEL[a.agent]);
   return {
     title: `${row.name} is off in ${joined.format(switched)} here.`,
-    description: `${joined.format(left)} still ${left.length === 1 ? "uses" : "use"} it in every project${on(host)}. ${RESTART}`,
+    description: `${joined.format(left)} still ${left.length === 1 ? "uses" : "use"} it in every project${on(host)}.`,
     still,
   };
 }

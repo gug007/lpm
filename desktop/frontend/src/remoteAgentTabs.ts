@@ -2,7 +2,7 @@ import { isAccountTool, type SessionAccount } from "./accountTools";
 import { forEachAction } from "./actionTree";
 import { launchMode } from "./agentLaunchMode";
 import { isResumableProvider } from "./agentSession";
-import { mergeSessionRows } from "./agentSessions";
+import { historyOf, mergeSessionRows, type SessionRow } from "./agentSessions";
 import { closedSessions } from "./closedSessions";
 import type { TerminalViewHandle } from "./components/TerminalView";
 import type { TerminalStartOpts } from "./hooks/terminals/types";
@@ -32,6 +32,10 @@ export interface RemoteResume {
   provider: string;
   sessionId: string;
   title?: string;
+  // Asked in the chat once it's back.
+  prompt?: string;
+  // The to-do that chat is for, told the tab it came back in.
+  todoId?: string;
 }
 
 export interface RemoteTabRequest {
@@ -124,6 +128,19 @@ export function launchRemoteAgent(
   if (onStarted) void started.then((t) => t && onStarted(t.id));
 }
 
+function resumedRow(projectName: string, resume: RemoteResume, open: Map<string, string>): SessionRow | null {
+  if (!isResumableProvider(resume.provider)) return null;
+  const rows = mergeSessionRows({
+    history: closedSessions(projectName),
+    sessions: [
+      { provider: resume.provider, sessionId: resume.sessionId, title: resume.title, updatedAt: 0 },
+    ],
+    open,
+    search: "",
+  });
+  return rows.find((r) => r.storeBacked && r.sessionId === resume.sessionId) ?? null;
+}
+
 // Continues the conversation exactly as picking it in Resume session does —
 // the tab history's own command and name when this project closed it — unless
 // a tab already holds it, which the phone opens instead.
@@ -132,26 +149,18 @@ export function resumeRemoteSession(
   projectName: string,
   resume: RemoteResume,
 ): void {
-  if (!view || !isResumableProvider(resume.provider)) return;
-  const row = mergeSessionRows({
-    history: closedSessions(projectName),
-    sessions: [
-      { provider: resume.provider, sessionId: resume.sessionId, title: resume.title, updatedAt: 0 },
-    ],
-    open: view.liveAgentSessions(),
-    search: "",
-  }).find((r) => r.storeBacked && r.sessionId === resume.sessionId);
-  if (!row || row.openInTerminalId) return;
-  view.resumeFromHistory(
-    {
-      label: row.label,
-      sessionTitle: row.title,
-      sessionTitleId: row.sessionTitleId,
-      sessionTitleSource: row.sessionTitleSource,
-      resumeCmd: row.resumeCmd,
-      actionName: row.actionName,
-      closedAt: row.updatedAt,
-    },
-    true,
-  );
+  const row = view && resumedRow(projectName, resume, view.liveAgentSessions());
+  if (row && !row.openInTerminalId) view.resumeFromHistory(historyOf(row), true);
+}
+
+// Goes on with a to-do's chat, in the tab that has it when one is open; answers
+// which tab.
+export async function continueTodoChat(
+  view: TerminalViewHandle | null,
+  projectName: string,
+  resume: RemoteResume,
+  background: boolean,
+): Promise<string | undefined> {
+  const row = view && resumedRow(projectName, resume, new Map());
+  return row ? view.continueChat(historyOf(row), background, resume.prompt) : undefined;
 }

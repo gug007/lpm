@@ -1,55 +1,8 @@
 package cx.lpm.mobile.core.model
 
-import java.util.concurrent.atomic.AtomicLong
-
 // The MCP server form's state: what it shows, how it turns into what `mcpServerSave`
 // takes, and what's wrong with it before it's sent. The desktop's mcpDraft.ts, iOS
 // McpDraft.swift.
-
-private val nextEntryId = AtomicLong(1)
-
-data class McpEntryDraft(
-    val key: String,
-    /** Read from the agent's shell environment, [value] naming the variable. */
-    val fromShell: Boolean = false,
-    /** Typed text, or the variable's name; "" with [hidden] keeps the value there. */
-    val value: String,
-    /** A value is written in the file and wasn't sent here. */
-    val hidden: Boolean = false,
-    /** The key the kept value is under in the file. */
-    val was: String? = null,
-    val id: Long = nextEntryId.getAndIncrement()
-) {
-    /** Typed into a field that hides it: kept in the file, or named like a secret. */
-    val looksSecret: Boolean
-        get() = hidden || (SECRET_KEY.containsMatchIn(key) && "\${" !in value)
-
-    companion object {
-        private val SECRET_KEY = Regex("key|token|secret|pass|auth", RegexOption.IGNORE_CASE)
-        private val SHELL = Regex("^\\$\\{([A-Za-z_][A-Za-z0-9_]*)\\}$")
-
-        fun blank(key: String = "", value: String = "") = McpEntryDraft(key = key, value = value)
-
-        fun of(e: McpFormEntry) = McpEntryDraft(
-            key = e.key,
-            fromShell = e.fromShell != null,
-            value = e.fromShell ?: e.value.orEmpty(),
-            hidden = e.hidden,
-            was = if (e.hidden) e.key else null
-        )
-
-        /** `${NAME}` alone is a shell variable; anything else is the value itself. */
-        fun pasted(e: McpPastedEntry): McpEntryDraft {
-            val shell = SHELL.find(e.value)
-            return McpEntryDraft(
-                key = e.key,
-                fromShell = shell != null,
-                value =
-                    shell?.groupValues?.get(1) ?: e.value
-            )
-        }
-    }
-}
 
 enum class McpField { Name, Command, Url, Env, Headers, Agents }
 
@@ -281,16 +234,18 @@ data class McpDraft(
      */
     val committedSecrets: List<String>
         get() {
-            if (group != McpGroup.Project || private) return emptyList()
+            if (!inProjectFiles) return emptyList()
             return (if (transport == McpTransport.Stdio) env else headers)
-                .filter { !it.fromShell && it.value.isNotEmpty() && "\${" !in it.value }
-                .filter { SECRETISH.containsMatchIn(it.key) || LONG_WORD.matches(it.value) }
+                .filter { it.value.isNotEmpty() && it.isSecretText }
                 .map { it.key.trimmingWhitespace() }
                 .filter { it.isNotEmpty() }
         }
 
-    /** The files a save writes, for the form's footer. */
-    val savedIn: List<String>
+    /** A save writes into the project's own files, which are usually committed. */
+    val inProjectFiles: Boolean get() = group == McpGroup.Project && !private
+
+    /** The files a save writes, as the project or ~ names them. */
+    val savedFiles: List<String>
         get() = agents.map { agent ->
             when {
                 group == McpGroup.Global -> if (agent ==
@@ -303,10 +258,16 @@ data class McpDraft(
 
                 agent == McpAgent.Codex -> ".codex/config.toml"
 
-                private -> "~/.claude.json (this folder)"
+                private -> "~/.claude.json"
 
                 else -> ".mcp.json"
             }
+        }
+
+    /** [savedFiles] for the form's footer. */
+    val savedIn: List<String>
+        get() = savedFiles.map {
+            if (group == McpGroup.Project && it == "~/.claude.json") "$it (this folder)" else it
         }
 
     companion object {
@@ -315,11 +276,6 @@ data class McpDraft(
         private val VAR = Regex("^[A-Za-z_][A-Za-z0-9_]*$")
         private val HEADER = Regex("^[A-Za-z0-9!#$%&'*+.^_`|~-]+$")
         private val URL = Regex("^https?://\\S+$")
-        private val LONG_WORD = Regex("^\\S{20,}$")
-        private val SECRETISH = Regex(
-            "key|token|secret|pass|auth|credential|cookie|pat\\b|^pat|sk_",
-            RegexOption.IGNORE_CASE
-        )
 
         fun new(hasProject: Boolean) =
             McpDraft(group = if (hasProject) McpGroup.Project else McpGroup.Global)

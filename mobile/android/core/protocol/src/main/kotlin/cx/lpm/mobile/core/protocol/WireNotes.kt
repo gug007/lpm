@@ -85,6 +85,17 @@ sealed interface WireNotes {
         put("limit", limit)
     }
 
+    /**
+     * The same in the notes of the Mac's other projects: a Mac whose `features` has
+     * "notesSearchOthers".
+     */
+    fun notesSearchOthers(project: String, query: String, limit: Int): String =
+        frame("notesSearchOthers") {
+            put("project", project)
+            put("query", query)
+            put("limit", limit)
+        }
+
     fun notesAttachment(project: String, hash: String): String = frame("notesAttachment") {
         put("project", project)
         put("hash", hash)

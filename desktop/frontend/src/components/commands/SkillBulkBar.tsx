@@ -1,7 +1,9 @@
 import { useRef, useState } from "react";
-import { ChevronDown, EyeOff, FolderInput, X } from "lucide-react";
+import { ChevronDown, EyeOff, Files, FolderInput, X } from "lucide-react";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { canKeepOutOfGit } from "./commandsModel";
+import { hasCopyPlaces } from "./skillCopy";
+import { SkillCopyItems } from "./SkillCopyItems";
 import { SkillMoveItems } from "./SkillMoveItems";
 import { useSkillTree } from "./skillTreeContext";
 
@@ -13,11 +15,11 @@ const BUTTON =
 export function SkillBulkBar() {
   const { pickedSkills: picked, menu, clearPicks } = useSkillTree();
   const [moving, setMoving] = useState(false);
+  const [copying, setCopying] = useState(false);
   const moveRef = useRef<HTMLButtonElement>(null);
+  const copyRef = useRef<HTMLButtonElement>(null);
   if (picked.length < 2) return null;
   const { lists } = menu;
-  const toGlobal = lists.project !== null && picked.some((c) => c.scope === "project");
-  const toProject = lists.project !== null && picked.some((c) => c.scope === "global");
   const gitable = picked.filter((c) => canKeepOutOfGit(c, lists));
   const allKept = gitable.length > 0 && gitable.every((c) => c.keptOutOfGit);
 
@@ -33,14 +35,11 @@ export function SkillBulkBar() {
         Move to
         <ChevronDown size={11} />
       </button>
-      {toGlobal && (
-        <button type="button" onClick={() => menu.copyTo(picked, "global")} className={BUTTON}>
-          Copy to Global
-        </button>
-      )}
-      {toProject && (
-        <button type="button" onClick={() => menu.copyTo(picked, "project")} className={BUTTON}>
-          Copy to this project
+      {hasCopyPlaces(lists, menu.projectName) && (
+        <button ref={copyRef} type="button" onClick={() => setCopying((v) => !v)} className={BUTTON}>
+          <Files size={12} />
+          Copy to
+          <ChevronDown size={11} />
         </button>
       )}
       {gitable.length > 0 && (
@@ -78,6 +77,19 @@ export function SkillBulkBar() {
             onMove={(to) => {
               setMoving(false);
               menu.move(picked, to);
+            }}
+          />
+        </ContextMenuShell>
+      )}
+      {copying && copyRef.current && (
+        <ContextMenuShell anchor={copyRef.current} trigger={copyRef.current} side="top" onClose={() => setCopying(false)}>
+          <SkillCopyItems
+            targets={picked}
+            lists={lists}
+            projectName={menu.projectName}
+            onCopy={(to) => {
+              setCopying(false);
+              menu.copyTo(picked, to);
             }}
           />
         </ContextMenuShell>

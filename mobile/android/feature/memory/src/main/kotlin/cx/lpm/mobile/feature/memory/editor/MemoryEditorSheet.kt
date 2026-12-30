@@ -150,7 +150,7 @@ private fun MarkdownField(text: String, onChange: (String) -> Unit, modifier: Mo
     )
 }
 
-/** The save the Mac turned down, or the newer version it loaded instead. */
+/** The save the Mac turned down, or who saved a newer version first. */
 @Composable
 private fun EditorAlerts(
     state: MemoryEditorUiState,

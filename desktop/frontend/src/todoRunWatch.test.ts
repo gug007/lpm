@@ -66,6 +66,26 @@ describe("a to-do waiting in a tab that was closed", () => {
   });
 });
 
+describe("a running to-do whose tab is gone", () => {
+  const running = (tab: string) =>
+    useTodos.setState({ items: [{ id: "r", status: "running", tab, session: "", runAt: Date.now() }] } as never);
+
+  it("was stopped, once the tab it was seen in has stayed closed", () => {
+    running("shop|t-3");
+    tabs("t-1");
+    vi.advanceTimersByTime(30_000);
+    expect(update.mock.calls).toEqual([["r", { status: "review", ended: "stopped" }]]);
+  });
+
+  it("goes on while its chat comes back in another tab", () => {
+    running("shop|t-2");
+    vi.advanceTimersByTime(90_000);
+    expect(update).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(60_000);
+    expect(update.mock.calls).toEqual([["r", { status: "review", ended: "stopped" }]]);
+  });
+});
+
 describe("a to-do waiting in a tab when lpm is restarted", () => {
   const reopened = () =>
     useTerminalTargets.setState({ byProject: { shop: [{ id: "t-9", label: "Claude", historyKey: "hk-3" }] } } as never);

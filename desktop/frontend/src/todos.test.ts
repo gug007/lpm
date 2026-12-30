@@ -21,7 +21,7 @@ const todo = (over: Partial<Todo>): Todo => ({
   text: "Fix it",
   status: "todo",
   agent: "",
-  tab: "",
+  tab: "", session: "", ended: "finished", beganAt: 0, endedAt: 0, workedMs: 0,
   createdAt: 0,
   updatedAt: 0,
   runAt: 0,
@@ -57,6 +57,26 @@ describe("sections", () => {
     const sections = todoSections(items, { kind: "all" });
     expect(sections.map((s) => s.key)).toEqual(["review", "next"]);
     expect(sections[1].items.map((t) => t.id)).toEqual(["2", "1", "5"]);
+  });
+
+  it("puts one whose agent asks above everything, and keeps Running for those at work", () => {
+    const running = [
+      todo({ id: "asks", status: "running", updatedAt: 1 }),
+      todo({ id: "works", status: "running", updatedAt: 2 }),
+      ...items,
+    ];
+    const shape = (asking: string[]) =>
+      todoSections(running, { kind: "all" }, new Set(asking)).map((s) => [s.key, s.items.map((t) => t.id)]);
+    expect(shape(["asks"]).slice(0, 3)).toEqual([
+      ["answer", ["asks"]],
+      ["review", ["3"]],
+      ["running", ["works"]],
+    ]);
+    expect(shape(["asks", "works"]).map(([key]) => key)).toEqual(["answer", "review", "next"]);
+    expect(shape([]).slice(0, 2)).toEqual([
+      ["review", ["3"]],
+      ["running", ["works", "asks"]],
+    ]);
   });
 
   it("filters by project and by the Inbox", () => {
@@ -103,17 +123,23 @@ describe("runs", () => {
   const running = todo({ status: "running", runAt: 0, tab: "saas-app|t-3" });
 
   it("waits for review once the agent finished or stopped", () => {
-    expect(runVerdict(running, { state: "done", tabOpen: true, sawWork: true }, 1)).toBe("review");
-    expect(runVerdict(running, { state: "error", tabOpen: true, sawWork: false }, 1)).toBe("review");
-    expect(runVerdict(running, { state: "idle", tabOpen: true, sawWork: true }, 1)).toBe("review");
-    expect(runVerdict(running, { state: "idle", tabOpen: true, sawWork: false }, 1)).toBeNull();
-    expect(runVerdict(running, { state: "working", tabOpen: true, sawWork: true }, 1)).toBeNull();
+    expect(runVerdict(running, { state: "done", tabOpen: true, sawWork: true, sawOpen: true }, 1)).toEqual({ status: "review", ended: "finished" });
+    expect(runVerdict(running, { state: "error", tabOpen: true, sawWork: false, sawOpen: true }, 1)).toEqual({ status: "review", ended: "error" });
+    expect(runVerdict(running, { state: "idle", tabOpen: true, sawWork: true, sawOpen: true }, 1)).toEqual({ status: "review", ended: "finished" });
+    expect(runVerdict(running, { state: "idle", tabOpen: true, sawWork: false, sawOpen: true }, 1)).toBeNull();
+    expect(runVerdict(running, { state: "working", tabOpen: true, sawWork: true, sawOpen: true }, 1)).toBeNull();
   });
 
   it("takes a closed tab for a finished run, after a moment", () => {
-    expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false }, 1000)).toBeNull();
-    expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false }, 60_000)).toBe("review");
-    expect(runVerdict(running, { state: null, tabOpen: null, sawWork: false }, 60_000)).toBeNull();
+    expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false, sawOpen: true }, 1000)).toBeNull();
+    expect(runVerdict(running, { state: null, tabOpen: false, sawWork: false, sawOpen: true }, 60_000)).toEqual({ status: "review", ended: "stopped" });
+    expect(runVerdict(running, { state: null, tabOpen: null, sawWork: false, sawOpen: true }, 60_000)).toBeNull();
+  });
+
+  it("waits longer for a tab it never saw open, which may still be coming back", () => {
+    const seen = { state: null, tabOpen: false, sawWork: false, sawOpen: false };
+    expect(runVerdict(running, seen, 60_000)).toBeNull();
+    expect(runVerdict(running, seen, 3 * 60_000)).toEqual({ status: "review", ended: "stopped" });
   });
 
   // A to-do sent at 100s to a tab that was open already.
@@ -158,7 +184,7 @@ describe("runs", () => {
 
   it("goes back to To do when no tab ever opened", () => {
     expect(runVerdict(running, null, 60_000)).toBeNull();
-    expect(runVerdict(running, null, 3 * 60_000)).toBe("todo");
+    expect(runVerdict(running, null, 3 * 60_000)).toEqual({ status: "todo" });
     expect(runVerdict(todo({}), null, 3 * 60_000)).toBeNull();
   });
 });

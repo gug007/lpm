@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.notes.list
 
 import androidx.compose.runtime.Immutable
+import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteSearchHit
 import cx.lpm.mobile.core.model.trimmingWhitespace
@@ -23,7 +24,12 @@ data class NoteChatRowUi(
 
 /** One search result; the hit's id is the note's, its chat is where it opens. */
 @Immutable
-data class NoteHitRowUi(val hit: NoteSearchHit, val time: String)
+data class NoteHitRowUi(
+    val hit: NoteSearchHit,
+    val time: String,
+    /** The other project it's in, by display name. */
+    val projectLabel: String? = null
+)
 
 /** What covers the list when it has nothing to show. */
 sealed interface NotesOverlay {
@@ -46,6 +52,10 @@ data class NotesUiState(
     val search: String = "",
     val chats: List<NoteChatRowUi> = emptyList(),
     val hits: List<NoteHitRowUi> = emptyList(),
+    /** What the search finds in the other projects' notes. */
+    val others: List<NoteHitRowUi> = emptyList(),
+    /** The project whose notes these are, when this one is a copy: copies share them. */
+    val sharedWith: String? = null,
     val overlay: NotesOverlay = NotesOverlay.None,
     /** A create in flight disables the new-chat button. */
     val creating: Boolean = false,
@@ -61,6 +71,21 @@ data class NotesUiState(
     val searching: Boolean get() = search.trimmingWhitespace().isNotEmpty()
 }
 
+/** What the list reads of the Mac's projects, kept from redrawing it on each status change. */
+internal data class NotesProjects(
+    val labels: Map<String, String> = emptyMap(),
+    /** [NotesUiState.sharedWith]. */
+    val sharedWith: String? = null
+) {
+    companion object {
+        fun of(state: ProjectsState, project: String) = NotesProjects(
+            labels = state.projects.associate { it.name to it.label.ifEmpty { it.name } },
+            sharedWith = state.project(project)?.parentName?.takeIf { it.isNotEmpty() }
+                ?.let(state::projectLabel)
+        )
+    }
+}
+
 internal fun notesUiState(
     project: String,
     search: String,
@@ -68,14 +93,16 @@ internal fun notesUiState(
     found: NotesSearchState,
     clock: NotesClock,
     canPin: Boolean = false,
-    drafts: Set<String> = emptySet()
+    drafts: Set<String> = emptySet(),
+    projects: NotesProjects = NotesProjects()
 ): NotesUiState {
     val trimmed = search.trimmingWhitespace()
     val chats = notes.chatList(project)
     val hits = found.hits[project].orEmpty().filterNot { notes.isDeleted(project, it.id) }
+    val others = found.others[project].orEmpty().filterNot { notes.isDeleted(it.project, it.id) }
     val overlay = when {
         trimmed.isNotEmpty() -> when {
-            hits.isNotEmpty() -> NotesOverlay.None
+            hits.isNotEmpty() || others.isNotEmpty() -> NotesOverlay.None
 
             project in found.loading -> NotesOverlay.Loading
 
@@ -103,10 +130,17 @@ internal fun notesUiState(
         hits = if (trimmed.isEmpty()) {
             emptyList()
         } else {
-            hits.map {
-                NoteHitRowUi(it, clock.relative(it.ts))
+            hits.map { NoteHitRowUi(it, clock.relative(it.ts)) }
+        },
+        others = if (trimmed.isEmpty()) {
+            emptyList()
+        } else {
+            others.map {
+                val label = projects.labels[it.project] ?: it.project
+                NoteHitRowUi(it, clock.relative(it.ts), label)
             }
         },
+        sharedWith = projects.sharedWith,
         overlay = overlay,
         creating = project in notes.chatMutating,
         chatError = notes.chatError[project],

@@ -15,6 +15,9 @@ struct DemoTodo {
     var rank = 0
     var nextOn = ""
     var cameUp = ""
+    var ended = "finished"
+    var endedAt = 0
+    var workedMs = 0
 
     /// Waits for a day that hasn't come.
     var held: Bool { status == "todo" && !nextOn.isEmpty }
@@ -22,7 +25,7 @@ struct DemoTodo {
     var wire: [String: Any] {
         ["id": id, "project": project, "text": text, "status": status, "agent": agent, "tab": tab,
          "createdAt": createdAt, "updatedAt": updatedAt, "runAt": runAt, "doneAt": doneAt, "rank": rank,
-         "nextOn": nextOn, "cameUp": cameUp]
+         "nextOn": nextOn, "cameUp": cameUp, "ended": ended, "endedAt": endedAt, "workedMs": workedMs]
     }
 
     private static let days: DateFormatter = {
@@ -42,7 +45,7 @@ struct DemoTodo {
 
     static func seed() -> [DemoTodo] {
         let now = Int(Date().timeIntervalSince1970 * 1000)
-        let hour = 3_600_000, day = 24 * hour
+        let minute = 60_000, hour = 60 * minute, day = 24 * hour
         func todo(_ id: String, _ project: String, _ text: String, ago: Int, rank: Int) -> DemoTodo {
             DemoTodo(id: id, project: project, text: text, createdAt: now - ago, updatedAt: now - ago, rank: rank)
         }
@@ -53,9 +56,14 @@ struct DemoTodo {
         review.agent = "codex"
         review.runAt = now - 2 * hour
         review.updatedAt = now - hour
+        review.endedAt = now - hour
+        review.workedMs = 14 * minute
         var done = todo("todo-7", "blog", "Add a dark-mode screenshot to Getting started", ago: 6 * day, rank: 0)
         done.status = "done"
+        done.agent = "claude"
         done.doneAt = now - day
+        done.endedAt = now - day
+        done.workedMs = 6 * minute
         var held = todo("todo-8", "blog",
                         "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.",
                         ago: 4 * day, rank: 5)
@@ -184,6 +192,8 @@ extension DemoServer {
             }
             self.world.todos[at].status = "running"
             self.world.todos[at].runAt = now
+            self.world.todos[at].endedAt = 0
+            self.world.todos[at].workedMs = 0
             self.world.todos[at].nextOn = ""
             self.world.todos[at].updatedAt = now
             self.todosChanged()
@@ -191,8 +201,12 @@ extension DemoServer {
             DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
                 guard let self, let i = self.world.todos.firstIndex(where: { $0.id == id }),
                       self.world.todos[i].status == "running" else { return }
+                let ended = Int(Date().timeIntervalSince1970 * 1000)
                 self.world.todos[i].status = "review"
-                self.world.todos[i].updatedAt = Int(Date().timeIntervalSince1970 * 1000)
+                self.world.todos[i].ended = "finished"
+                self.world.todos[i].endedAt = ended
+                self.world.todos[i].workedMs = ended - self.world.todos[i].runAt
+                self.world.todos[i].updatedAt = ended
                 self.todosChanged()
             }
         }

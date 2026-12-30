@@ -1,12 +1,14 @@
 import UIKit
 
 /// What the menu over words selected in an answer offers before the system's own
-/// Copy, as the desktop's bar over them does: quoting just those, and asking about
-/// them in a fork, so the chat stays on its task.
+/// Copy, as the desktop's bar over them does: quoting just those, asking about them
+/// in a fork, so the chat stays on its task, and keeping them as a to-do.
 struct ConversationSelectionOffers {
     let onQuote: (String) -> Void
     /// Nil for an agent that can't fork.
     var onAskAside: ((String) -> Void)?
+    /// Nil on a Mac without to-dos.
+    var onTodo: ((String) -> Void)?
 
     @MainActor
     func menu(for range: NSRange, in view: UITextView, before system: [UIMenuElement]) -> UIMenu? {
@@ -18,6 +20,7 @@ struct ConversationSelectionOffers {
         if let onAskAside {
             offers.append(offer("Ask Aside", "arrow.triangle.branch", in: view) { onAskAside(words) })
         }
+        if let onTodo { offers.append(offer("To-do", "checklist", in: view) { onTodo(words) }) }
         return UIMenu(children: offers + system)
     }
 

@@ -7,6 +7,7 @@
 use crate::notes_blobs::BlobStore;
 use crate::notes_store::{Attachment, Chat, Message, SearchHit, Store};
 use crate::rt::AppHandle;
+use crate::session_memory_scope::memory_owner;
 use crate::{config, vault};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -19,6 +20,8 @@ use tauri::State;
 use tauri_plugin_dialog::DialogExt;
 
 pub mod drafts;
+pub mod others;
+mod shared;
 
 const MAX_DROPPED_ATTACHMENT_BYTES: u64 = 100 * 1024 * 1024;
 
@@ -60,6 +63,11 @@ struct NotesStateInner {
 
 impl NotesState {
     fn open(&self, project: &str) -> Result<Arc<NotesBundle>, String> {
+        self.open_owner(&memory_owner(project))
+    }
+
+    /// Those of a project already known not to be a copy.
+    fn open_owner(&self, project: &str) -> Result<Arc<NotesBundle>, String> {
         config::validate_name(project)?;
         // Retry covers the race where invalidate_key fires while we're opening:
         // we'd otherwise publish a store built with a stale key.
@@ -81,6 +89,7 @@ impl NotesState {
             let store = Store::open(&dir, &key_at_open)?;
             let blobs = BlobStore::new(store.blobs_dir(), &key_at_open);
             let bundle = Arc::new(NotesBundle { store, blobs });
+            shared::adopt_copies(project, &bundle, &key_at_open);
 
             let mut g = self.inner.lock().unwrap();
             if let Some(existing) = g.stores.get(project) {
@@ -93,13 +102,6 @@ impl NotesState {
             return Ok(bundle);
         }
         Err("notes: vault key invalidated repeatedly during open".into())
-    }
-
-    /// Drop the cached store and delete the on-disk notes for a removed
-    /// project, so a future project reusing the name starts clean.
-    pub fn purge(&self, project: &str) {
-        self.inner.lock().unwrap().stores.remove(project);
-        let _ = config::remove_dir_all_retry(&config::notes_dir(project));
     }
 
     /// Next access re-fetches from the Keychain; drops cached stores. Called

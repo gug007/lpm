@@ -625,6 +625,9 @@ abstract class LpmClientCallbacks {
     var onNotesSearch: (
         (project: String, query: String, hits: List<NoteSearchHit>, error: String?) -> Unit
     )? = null
+    var onNotesSearchOthers: (
+        (project: String, query: String, hits: List<NoteSearchHit>) -> Unit
+    )? = null
     var onNotesAttachment: (
         (
             project: String,

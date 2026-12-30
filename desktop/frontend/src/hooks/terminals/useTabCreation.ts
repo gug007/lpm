@@ -358,10 +358,17 @@ export function useTabCreation({
   );
 
   const resumeFromHistory = useCallback(
-    async (entry: PersistedHistoryEntry, background = false) => {
-      if (IS_MIRROR_WINDOW) return forward("resumeFromHistory", entry, background);
+    async (entry: PersistedHistoryEntry, background = false, prompt?: string): Promise<string | undefined> => {
+      if (IS_MIRROR_WINDOW) {
+        forward("resumeFromHistory", entry, background, prompt);
+        return undefined;
+      }
       const { resumeCmd } = entry;
-      if (bringBackHeldChat({ projectName, resumeCmd, background, treeRef, focusedRef, applyTree })) return;
+      const held = bringBackHeldChat({ projectName, resumeCmd, background, treeRef, focusedRef, applyTree });
+      if (held) {
+        scheduleSeedInject(held, prompt);
+        return held;
+      }
       let id: string;
       const sessionId = accountSessionId(entry.resumeCmd);
       try {
@@ -372,7 +379,7 @@ export function useTabCreation({
           : await StartTerminal(projectName, sessionId, undefined, look);
       } catch (err) {
         terminalStartFailed(err, "Couldn't resume the session");
-        return;
+        return undefined;
       }
       const stateAfterRemove = removeHistoryEntry(
         getProjectTerminals(projectName),
@@ -394,9 +401,12 @@ export function useTabCreation({
       });
       addTerminal(term, undefined, background);
       const claude = claudeResumeSessionId(entry.resumeCmd);
-      scheduleCmdInject(id, claude ? await withClaudeChoices(projectName, claude, entry.resumeCmd) : entry.resumeCmd);
+      const cmd = claude ? await withClaudeChoices(projectName, claude, entry.resumeCmd) : entry.resumeCmd;
+      const folded = foldAgentPrompt(cmd, prompt);
+      scheduleCmdInject(id, folded.cmd, folded.prompt);
+      return id;
     },
-    [projectName, addTerminal, applyTree, scheduleCmdInject, forward],
+    [projectName, addTerminal, applyTree, scheduleCmdInject, scheduleSeedInject, forward],
   );
 
   // Fork a live agent session into a sibling tab: the new terminal continues

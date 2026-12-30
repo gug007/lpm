@@ -16,7 +16,7 @@ extension ComposerStore {
         closed = empty ? nil : ClosedPrompt(tab: tab, index: index)
         closeTab(index)
         guard !empty else { return nil }
-        return ComposerToast(text: "Prompt closed", detail: "“\(tab.closedPreview)”", action: "Undo", reopens: tab.id)
+        return ComposerToast(text: "Prompt closed", detail: "“\(tab.closedPreview)”", action: "Undo", tap: .reopen(tab.id))
     }
 
     /// Undo: the prompt goes back in its place with all it held.

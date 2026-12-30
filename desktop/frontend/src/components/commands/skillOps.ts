@@ -12,9 +12,13 @@ import {
   type LpmCommand,
   type LpmCommandLists,
 } from "../../lpmCommands";
-import { deleteLpmCommand, saveLpmCommand } from "../../store/lpmCommands";
+import { useAppStore } from "../../store/app";
+import { useCommandsOpen } from "../../store/commandsOpen";
+import { deleteLpmCommand, saveLpmCommand, useLpmCommandsStore } from "../../store/lpmCommands";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { parseFolderKey, type FolderKey } from "./commandFolders";
 import { canKeepOutOfGit, isDirty, movedTo, type Draft } from "./commandsModel";
+import { namesTaken, type CopyPlace } from "./skillCopy";
 import { copyName } from "./skillNames";
 
 // The changes a skill's menu and the bulk bar make, to one skill or several in
@@ -28,10 +32,15 @@ interface SkillOpsArgs {
 }
 
 export function inputOf(c: LpmCommand): CommandInput {
-  return { scope: c.scope, folder: c.folder, name: c.name, description: c.description, body: c.body };
+  return {
+    scope: c.scope,
+    folder: c.folder,
+    name: c.name,
+    description: c.description,
+    body: c.body,
+    agentsCanUse: c.agentsCanUse,
+  };
 }
-
-const listName = (scope: CommandScope) => (scope === "global" ? "Global" : "this project");
 
 const skillNames = (names: string[]) => names.map((n) => `/${n}`).join(", ");
 
@@ -71,7 +80,7 @@ export function skillOps({ projectName, lists, draft, setDraft }: SkillOpsArgs) 
       landed.push(commandKey(moved));
       if (following) {
         const keepOutOfGit = moved.scope === c.scope && !!c.keptOutOfGit;
-        setDraft({ ...moved, keepOutOfGit, original: commandRef(moved) });
+        setDraft({ ...moved, keepOutOfGit, agentsCanUse: !!c.agentsCanUse, original: commandRef(moved) });
       }
     });
     if (kept.length > 0) {
@@ -80,24 +89,54 @@ export function skillOps({ projectName, lists, draft, setDraft }: SkillOpsArgs) 
     return landed;
   };
 
-  const copyTo = async (cs: LpmCommand[], scope: CommandScope) => {
-    const taken = namesIn(scope);
+  const placeName = (to: CopyPlace) =>
+    to.scope === "global"
+      ? "Global"
+      : to.project === projectName
+        ? "this project"
+        : displayNameForProjectName(to.project, useAppStore.getState().projects);
+
+  // Copies each skill as it is into another list, a project's own or Global, and
+  // offers to open what landed there. A name that list has is left alone.
+  const copyTo = async (cs: LpmCommand[], to: CopyPlace) => {
+    const place = placeName(to);
+    const there = to.scope === "global" ? projectName : to.project;
+    const known = there === projectName ? lists : await useLpmCommandsStore.getState().load(there);
+    if (!known || (to.scope === "project" && !known.project)) {
+      toast.error(`Couldn't read the skills of ${place}.`);
+      return;
+    }
+    const taken = new Set(namesTaken(known, to.scope));
     const clashes: string[] = [];
-    let copied = 0;
+    const copied: CommandRef[] = [];
     await each(
-      cs.filter((c) => c.scope !== scope),
+      cs.filter((c) => there !== projectName || c.scope !== to.scope),
       async (c) => {
         if (taken.has(c.name.toLowerCase())) {
           clashes.push(c.name);
           return;
         }
-        await saveLpmCommand(projectName, { ...inputOf(c), scope }, null);
+        const input = { ...inputOf(c), scope: to.scope };
+        await saveLpmCommand(there, input, null);
         taken.add(c.name.toLowerCase());
-        copied++;
+        copied.push(commandRef(input));
       },
     );
-    if (copied > 0) toast.success(`Copied ${copied === 1 ? "1 skill" : `${copied} skills`} to ${listName(scope)}.`);
-    if (clashes.length > 0) toast.info(`${listName(scope)} already has ${skillNames(clashes)}.`);
+    if (copied.length > 0) {
+      const what = copied.length === 1 ? `/${copied[0].name}` : `${copied.length} skills`;
+      toast.success(`Copied ${what} to ${place}.`, {
+        action: {
+          label: "Open",
+          onClick: () => {
+            useAppStore.getState().selectProject(there);
+            useCommandsOpen.getState().requestSkill(there, copied[0]);
+          },
+        },
+      });
+    }
+    if (clashes.length > 0) {
+      toast.info(`${place[0].toUpperCase()}${place.slice(1)} already has ${skillNames(clashes)}.`);
+    }
   };
 
   const keepOut = async (cs: LpmCommand[], keep: boolean) => {

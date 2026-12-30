@@ -75,7 +75,7 @@ export function TodosGuide() {
       <DocsHeading id="order">Keep the list in order</DocsHeading>
       <GuideList
         items={[
-          "What needs your review comes first, then what's running. Up next holds the next three to-dos, and Later the rest.",
+          "What needs your answer comes first, then what needs your review, then what's running. Up next holds the next three to-dos, and Later the rest.",
           "Drag a to-do by the handle at its left to change the order.",
           "Next on gives a to-do a day. It waits in Later until then, and goes first in Up next when the day comes.",
           "Click a project at the top to see only its to-dos. In a project, click the three dots above the terminal and choose To-dos to have them in a tab.",

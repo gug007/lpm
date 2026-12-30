@@ -22,7 +22,7 @@ extension DemoServer {
                   let name = o["name"] as? String else { return }
             self.pushAfter(0.3) { [weak self] in
                 guard let self else { return nil }
-                let owner = self.memoryOwner(project)
+                let owner = self.world.originalName(of: project)
                 guard let doc = self.world.memoryDocs[owner]?.first(where: { $0.name == name }) else {
                     return ["t": "memorySession", "project": project, "name": name,
                             "ok": false, "error": "This session was removed."]
@@ -59,7 +59,7 @@ extension DemoServer {
                   let name = o["name"] as? String else { return }
             self.pushAfter(0.35) { [weak self] in
                 guard let self else { return nil }
-                let owner = self.memoryOwner(project)
+                let owner = self.world.originalName(of: project)
                 if self.world.memoryDocs[owner]?.contains(where: { $0.name == name }) == true {
                     self.world.memoryDocs[owner]?.removeAll { $0.name == name }
                     self.pushMemoryChanged(owner)
@@ -71,17 +71,10 @@ extension DemoServer {
 
     // MARK: state
 
-    /// The folder a project's sessions live in: its original's when it is a
-    /// duplicate, its own otherwise.
-    func memoryOwner(_ project: String) -> String {
-        let parent = world.project(named: project)?.parentName ?? ""
-        return parent.isEmpty ? project : parent
-    }
-
     private func memoryDir(_ owner: String) -> String { "~/.lpm/memory/\(owner)" }
 
     private func memoryListPayload(_ project: String) -> [String: Any] {
-        let owner = memoryOwner(project)
+        let owner = world.originalName(of: project)
         return [
             "t": "memory", "project": project, "ok": true,
             "exists": world.memoryDocs[owner] != nil,
@@ -97,10 +90,10 @@ extension DemoServer {
     }
 
     /// One session as the wire carries it. On a list `content` is the first 1200
-    /// characters; a `memorySession` fetch carries the whole document.
+    /// characters, with its stage; a `memorySession` fetch carries the whole document.
     private func memorySessionDict(_ doc: DemoWorld.MemoryDoc, owner: String,
                                    preview: Bool) -> [String: Any] {
-        [
+        var said: [String: Any] = [
             "name": doc.name,
             "title": doc.title,
             "path": "\(memoryDir(owner))/\(doc.name).md",
@@ -108,6 +101,8 @@ extension DemoServer {
             "size": doc.content.utf8.count,
             "content": preview ? String(doc.content.prefix(1200)) : doc.content,
         ]
+        if preview { said["stage"] = demoMemoryStage(doc.content) ?? NSNull() }
+        return said
     }
 
     /// Apply a save, returning the failure to report. The bare `"modified"` is the
@@ -117,7 +112,7 @@ extension DemoServer {
         guard isMemorySlug(name) else {
             return "A session name may only use lowercase letters, numbers and dashes."
         }
-        let owner = memoryOwner(project)
+        let owner = world.originalName(of: project)
         var docs = world.memoryDocs[owner] ?? []
         let index = docs.firstIndex { $0.name == name }
         if let baseline {

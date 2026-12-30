@@ -60,7 +60,7 @@ export const BUILTIN_SHORTCUT_GROUPS: BuiltinShortcutGroup[] = [
       { id: "mini-view", label: "Keep the tab in a mini view", description: "It shows in the corner while you work elsewhere. Press again to take it out", keys: cmd("k", { alt: true }) },
       { id: "split-right", label: "Split sideways", description: "A new pane to the right", keys: cmd("d") },
       { id: "split-down", label: "Split stacked", description: "A new pane below", keys: cmd("d", { shift: true }) },
-      { id: "search", label: "Search the output", description: `${enterHint()} for the next match, ${enterHint({ shift: true })} for the previous`, keys: cmd("f") },
+      { id: "search", label: "Search the output", description: `${enterHint()} for the next match, ${enterHint({ shift: true })} for the previous. In Notes, it searches your notes`, keys: cmd("f") },
       { id: "zoom", label: "Bigger or smaller text", description: `In the terminal or the chat. ${cmd("0")} goes back to the usual size`, keys: `${cmd("+")}  ${isMac ? "⌘−" : "Ctrl+-"}` },
       { id: "skills", label: "Agent setup", description: "Opens or closes the tab", keys: cmd("k", { shift: true }) },
       { id: "memory", label: "Memory", description: "Opens or closes the tab", keys: cmd("m", { shift: true }) },

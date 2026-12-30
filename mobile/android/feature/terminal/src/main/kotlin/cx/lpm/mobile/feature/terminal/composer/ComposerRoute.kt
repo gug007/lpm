@@ -28,6 +28,7 @@ internal fun ComposerRoute(
     replies: Boolean = true
 ) {
     val duplicates = slots.duplicateSheet
+    val todos = slots.todosSheet
     ComposerHost(
         target = target,
         modifier = modifier,
@@ -46,6 +47,9 @@ internal fun ComposerRoute(
             view = view,
             replies = replies,
             memorySheet = slots.memorySheet,
+            todosSheet = todos?.let { sheet ->
+                { onDismiss -> sheet(target.project, target.session, onDismiss) }
+            },
             duplicateSheet = duplicates?.let { sheet ->
                 { run, onDuplicated, onDismiss ->
                     sheet(project, run, onDuplicated, onDismiss)

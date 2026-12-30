@@ -194,6 +194,7 @@ private fun wireCommands(list: DemoCommandList, scope: String, project: String, 
                 "argumentHint" to commandArgumentHint(c.body),
                 "keptOutOfGit" to c.keptOutOfGit,
                 "tracked" to (scope == "project" && c.tracked),
+                "agentsCanUse" to c.agentsCanUse,
                 "path" to "${skillsDir(scope, project)}/${c.name}/SKILL.md"
             ) + if (c.runs > 0) {
                 mapOf("runs" to c.runs, "lastRunAt" to (c.lastRunAt ?: (now - (c.ranAgo ?: 0))))
@@ -264,6 +265,7 @@ private fun DemoServer.saveCommand(project: String, input: Dict, previous: Dict?
             body,
             keptOutOfGit = keptOut,
             tracked = !keptOut && stays && before?.tracked == true,
+            agentsCanUse = input.bool("agentsCanUse") ?: before?.agentsCanUse ?: false,
             runs = before?.runs ?: 0,
             lastRunAt = before?.lastRunAt,
             ranAgo = before?.ranAgo

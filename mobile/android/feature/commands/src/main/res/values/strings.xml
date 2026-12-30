@@ -37,6 +37,16 @@
     <string name="commands_update_all">Update all</string>
     <string name="commands_update">Update</string>
     <string name="commands_updating">Updating…</string>
+    <string name="commands_what_changed">What changed</string>
+    <string name="commands_changes_reading">Reading the new version…</string>
+    <string name="commands_changes_none">Its instructions stay the same.</string>
+    <plurals name="commands_changes_others">
+        <item quantity="one">%1$d more file: %2$s</item>
+        <item quantity="other">%1$d more files: %2$s</item>
+    </plurals>
+    <string name="commands_open_github">Open on GitHub</string>
+    <string name="commands_open_gitlab">Open on GitLab</string>
+    <string name="commands_open_repository">Open repository</string>
     <string name="commands_source">Source</string>
     <string name="commands_source_skills">skills.sh</string>
     <string name="commands_source_git">Git clone</string>
@@ -60,6 +70,11 @@
     <string name="command_editor_keep_out_of_git">Keep out of Git</string>
     <string name="command_editor_keep_out_of_git_hint">Never committed. Syncs to your connected computers.</string>
     <string name="command_editor_keep_out_of_git_committed">Already committed. After saving, commit to remove it from the repo. Past commits keep a copy, and computers that aren\'t connected lose it when they pull.</string>
+    <string name="command_editor_agents_can_use">Agents can use it on their own</string>
+    <string name="command_editor_agents_can_use_on">On: they use it when a task fits its description.</string>
+    <string name="command_editor_agents_can_use_describe">Agents choose by the description, so say what the skill is for.</string>
+    <string name="command_editor_agents_can_use_fills">When an agent uses it on its own, it fills in %1$s itself.</string>
+    <string name="command_editor_agents_can_use_off">Off: it runs only when you type /%1$s.</string>
     <string name="command_editor_delete">Delete skill</string>
     <string name="command_editor_convert">Convert to other skill</string>
     <string name="command_editor_delete_title">Delete /%1$s?</string>
@@ -96,17 +111,34 @@
     <string name="mcp_new_in_project">New server in This project · %1$s</string>
     <string name="mcp_new_in_global">New server in Global</string>
     <string name="mcp_cant_edit">lpm can\'t edit this server.</string>
-    <string name="mcp_on_everywhere_toast">%1$s is on in every project. Restart agents to pick it up.</string>
-    <string name="mcp_off_everywhere_toast">%1$s is off in every project. Restart agents to pick it up.</string>
-    <string name="mcp_on_here_toast">%1$s is on in this project. Restart agents to pick it up.</string>
-    <string name="mcp_off_here_toast">%1$s is off in this project. Restart agents to pick it up.</string>
-    <string name="mcp_on_agent_toast">%1$s is on in %2$s in every project. Restart agents to pick it up.</string>
-    <string name="mcp_off_agent_toast">%1$s is off in %2$s in every project. Restart agents to pick it up.</string>
+    <string name="mcp_on_everywhere_toast">%1$s is on in every project.</string>
+    <string name="mcp_off_everywhere_toast">%1$s is off in every project.</string>
+    <string name="mcp_on_here_toast">%1$s is on in this project.</string>
+    <string name="mcp_off_here_toast">%1$s is off in this project.</string>
+    <string name="mcp_on_agent_toast">%1$s is on in %2$s in every project.</string>
+    <string name="mcp_off_agent_toast">%1$s is off in %2$s in every project.</string>
     <string name="mcp_off_in_here_toast">%1$s is off in %2$s here.</string>
-    <string name="mcp_still_uses">%1$s still uses it in every project. Restart agents to pick it up.</string>
+    <string name="mcp_still_uses">%1$s still uses it in every project.</string>
     <string name="mcp_turn_off_too">Turn off in %1$s too</string>
     <string name="mcp_copied">Copied JSON</string>
     <string name="mcp_removed">Removed %1$s.</string>
+
+    <!-- McpRestartOffer: %1$s is an agent, or mcp_restart_agents -->
+    <string name="mcp_restart_label">Restart %1$s</string>
+    <string name="mcp_restart_uses_one">%1$s uses it once it restarts.</string>
+    <string name="mcp_restart_runs_one">%1$s runs it until it restarts.</string>
+    <string name="mcp_restart_wait_one">It\'s working now, so it restarts when it finishes.</string>
+    <plurals name="mcp_restart_agents">
+        <item quantity="one">%1$d agent</item>
+        <item quantity="other">%1$d agents</item>
+    </plurals>
+    <string name="mcp_restart_uses_many">%1$s use it once they restart.</string>
+    <string name="mcp_restart_runs_many">%1$s run it until they restart.</string>
+    <string name="mcp_restart_wait_all">They\'re working now, so each restarts when it finishes.</string>
+    <plurals name="mcp_restart_wait_some">
+        <item quantity="one">One is working and restarts when it finishes.</item>
+        <item quantity="other">%1$d are working and restart when they finish.</item>
+    </plurals>
 
     <!-- McpServerRowView -->
     <string name="mcp_switch_fixed">Can\'t be switched off here</string>
@@ -157,8 +189,12 @@
     <string name="mcp_unsaved">Unsaved</string>
     <string name="mcp_saved_in_one">Saved in %1$s</string>
     <string name="mcp_saved_in_two">Saved in %1$s and %2$s</string>
-    <string name="mcp_saved_project">Saved %1$s. Restart the agents in this project to use it.</string>
-    <string name="mcp_saved_global">Saved %1$s. Restart your agents to use it.</string>
+    <string name="mcp_saved">Saved %1$s.</string>
+    <string name="mcp_blocked_trust">Codex doesn\'t use it until you trust this folder. Open Codex here and say yes when it asks.</string>
+    <string name="mcp_blocked_turned_down">It was turned down in Claude Code, so Claude Code doesn\'t start it in this project.</string>
+    <string name="mcp_blocked_check_command">It came with the project, so Claude Code doesn\'t start it until you allow it. Check the command below first.</string>
+    <string name="mcp_blocked_check_address">It came with the project, so Claude Code doesn\'t start it until you allow it. Check the address below first.</string>
+    <string name="mcp_allow">Allow</string>
 
     <!-- McpServerFormFields -->
     <string name="mcp_name">Name</string>
@@ -214,6 +250,16 @@
     <string name="mcp_kept_placeholder">•••••••• kept as it is</string>
     <string name="mcp_value_placeholder">value</string>
     <string name="mcp_value_of">Value of %1$s</string>
+    <string name="mcp_plain_text">Plain text in %1$s.</string>
+    <plurals name="mcp_plain_text_committed">
+        <item quantity="one">Plain text in %1$s, which is usually committed.</item>
+        <item quantity="other">Plain text in %1$s, which are usually committed.</item>
+    </plurals>
+    <string name="mcp_read_from_shell">Read it from my shell</string>
+
+    <!-- McpPasteField -->
+    <string name="mcp_paste_field">Paste JSON or a claude mcp add command</string>
+    <string name="mcp_or_fill_in">or fill it in</string>
 
     <!-- McpPasteBox -->
     <string name="mcp_paste_placeholder" tools:ignore="TypographyDashes">{ \"mcpServers\": { \"context7\": { \"command\": \"npx\", \"args\": [\"-y\", \"@upstash/context7-mcp\"] } } }\n\nor \u0020claude mcp add context7 -- npx -y @upstash/context7-mcp</string>

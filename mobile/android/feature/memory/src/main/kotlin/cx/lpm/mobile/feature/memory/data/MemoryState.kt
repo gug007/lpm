@@ -28,7 +28,10 @@ data class MemoryState(
     val deleting: Set<String> = emptySet(),
     val deleteError: Map<String, String> = emptyMap(),
     val deletedTick: Map<String, Int> = emptyMap(),
-    /** The Mac refused a save because the file moved; the newer text is already loaded. */
+    /**
+     * The Mac refused a save because the file moved: who saved it, and that the edit
+     * stays, once the newer text is here.
+     */
     val conflictNotice: Map<String, String> = emptyMap(),
     /** project → the session name a create just produced, for the list to open. */
     val createdName: Map<String, String> = emptyMap(),

@@ -15,7 +15,7 @@ use std::time::Duration;
 
 /// Each tool may run for five minutes in the app, and a clone's pull comes after.
 const UPDATE_REPLY: Duration = Duration::from_secs(12 * 60);
-const CHECK_REPLY: Duration = Duration::from_secs(3 * 60);
+pub(crate) const CHECK_REPLY: Duration = Duration::from_secs(3 * 60);
 
 #[derive(Args)]
 pub struct ShareArgs {
@@ -82,7 +82,7 @@ struct Outcome {
     failed: Vec<Failure>,
 }
 
-fn read<T: serde::de::DeserializeOwned>(reply: &Value) -> Result<T, RunError> {
+pub(crate) fn read<T: serde::de::DeserializeOwned>(reply: &Value) -> Result<T, RunError> {
     serde_json::from_value(reply.clone())
         .map_err(|e| RunError::Internal(format!("could not read the app's reply: {e}\nupdate the lpm app")))
 }

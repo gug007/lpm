@@ -23,7 +23,7 @@ import { agentSessionOf, resumableSessionOf } from "../agentSession";
 import { resumeCmdFor, type AgentSessionSummary } from "../agentSessions";
 import { providerMeta } from "../agentStatus";
 import { cleanPrompt } from "../sessionText";
-import { setFindIntent } from "../store/conversationFindIntent";
+import { findIntents } from "../store/conversationFindIntent";
 import { copyLastAnswer } from "../hooks/useCopyLastAnswer";
 import { forkNumbers } from "../forkNumbers";
 import { remoteTabOf, sameRemoteTabs, type RemoteTab } from "../remoteTabs";
@@ -32,6 +32,7 @@ import { listenForTerminalCommands, useTerminalCommands } from "../store/termina
 import { terminalStripLabel } from "../tabCommand";
 import { scanMemoryInvocation } from "../terminalMemory";
 import { forkMarksOf } from "../conversation/forkMarks";
+import type { UseTerminalsResult } from "../hooks/terminals/types";
 import { useRecentChats } from "../hooks/terminals/useRecentChats";
 import { notePromptSent } from "../conversation/pending";
 import { PaneLayout } from "./PaneLayout";
@@ -80,6 +81,7 @@ import { isClaudeTab } from "../claudeTab";
 import { useAskedAccountSwitch } from "../hooks/useAskedAccountSwitch";
 import { useClaudeTabMoveRequests } from "../store/claudeTabMoves";
 import { usePublishProjectClaudeTabs } from "../store/projectClaudeTabs";
+import { registerProjectRestart } from "../agentRestarts";
 import { registerProjectSubmit, useTerminalTargets } from "../store/terminalTargets";
 import { useTTSHotkeys } from "../hooks/useTTSHotkeys";
 import { joinAbs } from "../path";
@@ -162,6 +164,8 @@ export interface TerminalViewHandle {
   adoptTerminal(id: string, label?: string, opts?: AdoptedTabOpts): void;
   // `background`: opened for a phone, behind the tab in view.
   resumeFromHistory(entry: PersistedHistoryEntry, background?: boolean): void;
+  // Goes on with a chat in the tab that has it, else in a new one.
+  continueChat: UseTerminalsResult["continueChat"];
   // Submit a command into the focused pane's active terminal. Returns false
   // (with a toast) when no live terminal is focused.
   sendCommandToActive(cmd: string): boolean;
@@ -292,6 +296,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     takeInTerminal,
     moveTerminalOut,
     resumeFromHistory,
+    continueChat,
     forkTerminal,
     forkTerminalIntoCopy,
     addTerminalToPane,
@@ -319,6 +324,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     closeOtherTerminals,
     keepOpen,
     restartTerminal,
+    restartAgent,
     switchClaudeAccount,
     continueSessionOn,
     focusTerminal,
@@ -625,6 +631,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
         agent: t.cli,
         pinned: t.pinned,
         ended: terminalTabs[i]?.agentEnded === true,
+        memory: terminalTabs[i]?.memory?.session,
         reports: terminalTabs[i]?.agentReports === true,
         chat: tabChatOf(terminalTabs[i], projectName, sessionsReachable),
       })),
@@ -864,7 +871,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // on screen, else resumed in a new one, which opens on the words it was found by.
   const openChat = useCallback(
     (session: AgentSessionSummary, query: string, item?: string) => {
-      setFindIntent(session.sessionId, query, item);
+      findIntents.set(session.sessionId, { query, item });
       const open = liveAgentSessions().get(session.sessionId);
       if (open) return focusTerminalById(open);
       const title = cleanPrompt(session.title) || cleanPrompt(session.preview) || undefined;
@@ -1057,7 +1064,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       }
       if (matched.key === "f") {
         const pane = getFocusedPane();
-        if (!pane) return;
+        // The notes have a search of their own.
+        if (!pane || (!pane.activeServiceName && pane.tabs[pane.activeTabIdx]?.kind === "notes")) return;
         paneFind.open(pane.id);
         return;
       }
@@ -1170,6 +1178,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     registerProjectSubmit(projectName, submitPromptFromElsewhere);
     return () => registerProjectSubmit(projectName, null);
   }, [projectName, submitPromptFromElsewhere]);
+
+  useEffect(() => {
+    registerProjectRestart(projectName, restartAgent);
+    return () => registerProjectRestart(projectName, null);
+  }, [projectName, restartAgent]);
 
   // Not a toggle: the tab of a service whose command has ended stays open, and
   // toggling that service would run it again.
@@ -1290,6 +1303,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       createTerminalWithCmd,
       adoptTerminal,
       resumeFromHistory,
+      continueChat,
       sendCommandToActive,
       remoteCloseTerminal,
       remoteForkTerminal,
@@ -1331,6 +1345,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       createTerminalWithCmd,
       adoptTerminal,
       resumeFromHistory,
+      continueChat,
       sendCommandToActive,
       remoteCloseTerminal,
       remoteForkTerminal,

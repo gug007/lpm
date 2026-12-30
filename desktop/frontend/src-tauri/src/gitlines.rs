@@ -36,7 +36,7 @@ pub fn git_diff_stat(cwd: String) -> DiffStat {
     }
 }
 
-#[derive(Serialize)]
+#[derive(Debug, Serialize)]
 pub struct FileLines {
     pub path: String,
     pub added: u64,

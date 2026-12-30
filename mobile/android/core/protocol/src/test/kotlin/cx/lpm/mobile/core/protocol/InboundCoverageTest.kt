@@ -39,7 +39,8 @@ class InboundCoverageTest {
         "memorySave", "memoryDelete", "memorySearch", "memory-changed", "notesChats",
         "notesCreateChat",
         "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
-        "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment", "updateCheck",
+        "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesSearchOthers",
+        "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "updateScheduled", "updateSchedule",
         "updateUnschedule", "pong", "restartService",
         "stopRestarting",
@@ -59,7 +60,7 @@ class InboundCoverageTest {
         "launchLpm",
         "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
         "lpmCommandExpand", "lpmCommandOtherFolder", "lpmCommandConvert",
-        "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate",
+        "lpmSkillShare", "lpmSkillUpdates", "lpmSkillChanges", "lpmSkillUpdate",
         "lpmCommandsChanged", "dictation", "gitDiscardFiles", "agentDialog", "actionPopup",
         "actionApp",
         "gitScanSecrets", "gitFileParts", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion",
@@ -92,7 +93,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(296, iosTypes.size)
+        assertEquals(298, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

@@ -353,6 +353,11 @@ enum Wire {
     static func restartTerminal(project: String, id: String) -> String {
         json(["t": "restartTerminal", "project": project, "id": id])
     }
+    /// Restart the agent running in a tab: it's stopped once its turn is over and its
+    /// chat goes on in the tab. A Mac whose `features` has "restartAgent".
+    static func restartAgent(project: String, id: String) -> String {
+        json(["t": "restartTerminal", "project": project, "id": id, "running": true])
+    }
     /// The tab menu's fork / title / close-others. Only for a Mac whose `features`
     /// has "tabMenu". With `at`, a Claude conversation's entry: the fork ends with its turn.
     static func forkTerminal(project: String, id: String, at: String? = nil) -> String {
@@ -953,6 +958,9 @@ enum Wire {
     static func todoUpdate(id: String, status: String) -> String {
         json(["t": "todoUpdate", "id": id, "status": status])
     }
+    static func todoUpdate(id: String, project: String) -> String {
+        json(["t": "todoUpdate", "id": id, "project": project])
+    }
     static func todoUpdate(id: String, nextOn: String) -> String {
         json(["t": "todoUpdate", "id": id, "nextOn": nextOn])
     }
@@ -1551,6 +1559,7 @@ enum Wire {
         case notesEditMessage(project: String, id: String, error: String?)
         case notesDeleteMessage(project: String, id: String, error: String?)
         case notesSearch(project: String, query: String, hits: [NoteSearchHit], error: String?)
+        case notesSearchOthers(project: String, query: String, hits: [NoteSearchHit])
         // `data` is the attachment's bytes as base64 (nil on failure).
         case notesAttachment(project: String, hash: String, data: String?, error: String?)
         // Updating lpm on the Mac. `updateInstall` only answers an install that
@@ -2399,7 +2408,7 @@ enum Wire {
             case "memory-changed": return .memoryChanged(project: obj["project"] as? String ?? "")
             case "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
                  "lpmCommandOtherFolder", "lpmCommandConvert", "lpmCommandExpand",
-                 "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate":
+                 "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate", "lpmSkillChanges":
                 return .lpmCommandReply(LpmCommandReply(obj))
             case "lpmCommandsChanged": return .lpmCommandsChanged(project: obj["project"] as? String ?? "")
             case "notesChats":
@@ -2457,6 +2466,10 @@ enum Wire {
                                     query: obj["query"] as? String ?? "",
                                     hits: ok ? (obj["hits"] as? [[String: Any]] ?? []).map(NoteSearchHit.init) : [],
                                     error: ok ? nil : (obj["error"] as? String ?? "Couldn't search notes."))
+            case "notesSearchOthers":
+                return .notesSearchOthers(project: obj["project"] as? String ?? "",
+                                          query: obj["query"] as? String ?? "",
+                                          hits: (obj["hits"] as? [[String: Any]] ?? []).map(NoteSearchHit.init))
             case "notesAttachment":
                 let ok = obj["ok"] as? Bool ?? false
                 return .notesAttachment(project: obj["project"] as? String ?? "",

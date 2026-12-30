@@ -335,6 +335,7 @@ final class LpmClient: NSObject {
     var onNotesEditMessage: ((_ project: String, _ id: String, _ error: String?) -> Void)?
     var onNotesDeleteMessage: ((_ project: String, _ id: String, _ error: String?) -> Void)?
     var onNotesSearch: ((_ project: String, _ query: String, _ hits: [NoteSearchHit], _ error: String?) -> Void)?
+    var onNotesSearchOthers: ((_ project: String, _ query: String, _ hits: [NoteSearchHit]) -> Void)?
     var onNotesAttachment: ((_ project: String, _ hash: String, _ data: String?, _ error: String?) -> Void)?
 
     private var endpoint: Endpoint
@@ -387,6 +388,8 @@ final class LpmClient: NSObject {
     /// The Mac reads a subagent's own conversation, named with `agent`.
     static let conversationAgentsFeature = "conversationAgents"
     static let restartTerminalFeature = "restartTerminal"
+    /// The Mac restarts an agent that still runs, once its turn is over.
+    static let restartAgentFeature = "restartAgent"
     static let projectAboutFeature = "projectAbout"
     /// The Mac takes `setCopyPorts` and lists each copy's own ports.
     static let copyPortsFeature = "copyPorts"
@@ -453,6 +456,8 @@ final class LpmClient: NSObject {
     static let pauseJobsFeature = "pauseJobs"
     static let projectPinsFeature = "projectPins"
     static let notesPinFeature = "notesPin"
+    /// The Mac searches the notes of the other projects too.
+    static let notesSearchOthersFeature = "notesSearchOthers"
     /// The Mac looks through the whole text of the memory sessions: `memorySearch`.
     static let memorySearchFeature = "memorySearch"
     static let gitHistoryFeature = "gitHistory"
@@ -477,6 +482,10 @@ final class LpmClient: NSObject {
     static let lpmNestedFoldersFeature = "lpmNestedFolders"
     static let lpmCommandUsedFeature = "lpmCommandUsed"
     static let lpmSkillUpdatesFeature = "lpmSkillUpdates"
+    /// The Mac says what a skill's newer version changes.
+    static let lpmSkillChangesFeature = "lpmSkillChanges"
+    /// The Mac keeps whether agents may use a skill on their own.
+    static let lpmSkillAgentUseFeature = "lpmSkillAgentUse"
     static let dictationFeature = "dictation"
     static let agentDialogFeature = "agentDialog"
     /// The Mac reads Claude Code's question form (tabs, preview, note) and works it.
@@ -793,17 +802,17 @@ final class LpmClient: NSObject {
                 "features": [ChunkedUpload.feature, Self.serviceLogsWatchFeature, Self.serviceRestartFeature, Self.agentAnswersFeature, Self.answerAgentFeature,
                              Self.agentConversationFeature, Self.conversationAgentsFeature, Self.rewindAgentFeature,
                              Self.agentStatusFeature,
-                             Self.restartTerminalFeature, Self.agentLaunchFeature, Self.launchAccountFeature, Self.agentModeFeature,
+                             Self.restartTerminalFeature, Self.restartAgentFeature, Self.agentLaunchFeature, Self.launchAccountFeature, Self.agentModeFeature,
                              Self.agentSessionsFeature,
                              Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
                              Self.moveTabFeature, Self.continueInAgentFeature, Self.closeWhenDoneFeature, Self.revealTabFeature,
                              Self.tabAccountFeature, Self.limitWaysFeature,
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature, Self.pauseJobsFeature,
-                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.allowClaudeAccountFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.memorySearchFeature, Self.gitHistoryFeature,
+                             Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.allowClaudeAccountFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.notesSearchOthersFeature, Self.memorySearchFeature, Self.gitHistoryFeature,
                              Self.gitHistorySearchFeature, Self.gitBranchPullsFeature, Self.gitBranchIssueFeature,
                              Self.keepAwakeFeature, Self.powerFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
-                             Self.lpmSkillUpdatesFeature,
+                             Self.lpmSkillUpdatesFeature, Self.lpmSkillChangesFeature, Self.lpmSkillAgentUseFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
                              Self.gitMergeWhenReadyFeature,
                              Self.ciFixLoopFeature,
@@ -1422,6 +1431,7 @@ final class LpmClient: NSObject {
     func pinTerminal(project: String, id: String) { send(Wire.pinTerminal(project: project, id: id)) }
     func revealTerminal(project: String, id: String) { send(Wire.revealTerminal(project: project, id: id)) }
     func restartTerminal(project: String, id: String) { send(Wire.restartTerminal(project: project, id: id)) }
+    func restartAgent(project: String, id: String) { send(Wire.restartAgent(project: project, id: id)) }
     func forkTerminal(project: String, id: String, at: String? = nil) {
         send(Wire.forkTerminal(project: project, id: id, at: at))
     }
@@ -1647,6 +1657,9 @@ final class LpmClient: NSObject {
     func notesDeleteMessage(project: String, id: String) {
         send(Wire.notesDeleteMessage(project: project, id: id))
     }
+    func notesSearchOthers(project: String, query: String, limit: Int) {
+        send(Wire.notesSearchOthers(project: project, query: query, limit: limit))
+    }
     func notesSearch(project: String, query: String, limit: Int) {
         send(Wire.notesSearch(project: project, query: query, limit: limit))
     }
@@ -1778,6 +1791,7 @@ final class LpmClient: NSObject {
         send(Wire.todoAdd(project: project, text: text, nextOn: nextOn))
     }
     func todoUpdate(id: String, status: String) { send(Wire.todoUpdate(id: id, status: status)) }
+    func todoUpdate(id: String, project: String) { send(Wire.todoUpdate(id: id, project: project)) }
     func todoUpdate(id: String, nextOn: String) { send(Wire.todoUpdate(id: id, nextOn: nextOn)) }
     func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
     func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
@@ -2508,6 +2522,8 @@ final class LpmClient: NSObject {
                 self.onNotesDeleteMessage?(project, id, error)
             case .notesSearch(let project, let query, let hits, let error):
                 self.onNotesSearch?(project, query, hits, error)
+            case .notesSearchOthers(let project, let query, let hits):
+                self.onNotesSearchOthers?(project, query, hits)
             case .notesAttachment(let project, let hash, let data, let error):
                 self.onNotesAttachment?(project, hash, data, error)
             case .pong, .unknown: break

@@ -80,7 +80,8 @@ internal fun McpNoSuggestions(content: @Composable () -> Unit) {
  * Environment variables or headers, a name and a value each (iOS `McpEntryRows`, the
  * desktop's McpEnvRows). A value can come from the shell the agent runs in (`${NAME}`)
  * instead of sitting in the file; one already written in the file shows as dots and
- * stays unless replaced. [header]: headers, else variables.
+ * stays unless replaced. [header]: headers, else variables. [secretNote] is said under a
+ * key, token or password written as text; null says nothing.
  */
 @Composable
 internal fun McpEntryRows(
@@ -88,6 +89,7 @@ internal fun McpEntryRows(
     header: Boolean,
     entries: List<McpEntryDraft>,
     invalid: Boolean,
+    secretNote: String?,
     onChange: (List<McpEntryDraft>) -> Unit
 ) {
     val noun = stringResource(if (header) R.string.mcp_header else R.string.mcp_variable)
@@ -97,6 +99,7 @@ internal fun McpEntryRows(
                 entry = entry,
                 noun = noun,
                 header = header,
+                secretNote = secretNote.takeIf { entry.isSecretText },
                 onChange = { next ->
                     onChange(entries.map { if (it.id == entry.id) next else it })
                 },
@@ -114,6 +117,7 @@ private fun EntryRow(
     entry: McpEntryDraft,
     noun: String,
     header: Boolean,
+    secretNote: String?,
     onChange: (McpEntryDraft) -> Unit,
     onRemove: () -> Unit
 ) {
@@ -149,6 +153,13 @@ private fun EntryRow(
                 )
             }
             Value(entry, named, onChange)
+            if (secretNote != null) {
+                McpNote(
+                    text = secretNote,
+                    action = stringResource(R.string.mcp_read_from_shell),
+                    onAction = { onChange(entry.readFromShell()) }
+                )
+            }
         }
     }
 }
@@ -163,13 +174,7 @@ private fun ShellToggle(entry: McpEntryDraft, named: String, onChange: (McpEntry
         if (on) R.string.mcp_from_shell_off_hint else R.string.mcp_from_shell_on_hint
     )
     val flip = {
-        onChange(
-            if (on) {
-                entry.copy(fromShell = false, value = "")
-            } else {
-                entry.copy(fromShell = true, value = entry.key)
-            }
-        )
+        onChange(if (on) entry.copy(fromShell = false, value = "") else entry.readFromShell())
     }
     Box(
         modifier = Modifier
@@ -208,7 +213,9 @@ private fun Value(entry: McpEntryDraft, named: String, onChange: (McpEntryDraft)
             PlainTextField(
                 value = entry.value,
                 onValueChange = { onChange(entry.copy(value = it.replace(Spaces, ""))) },
-                placeholder = entry.key.ifEmpty { stringResource(R.string.mcp_shell_placeholder) },
+                placeholder = entry.shellName.ifEmpty {
+                    stringResource(R.string.mcp_shell_placeholder)
+                },
                 textStyle = McpFieldStyle,
                 keyboardOptions = McpPlainKeyboard,
                 modifier = Modifier
@@ -249,9 +256,9 @@ private fun Value(entry: McpEntryDraft, named: String, onChange: (McpEntryDraft)
 
 /** A variable still named after its key follows the key. */
 private fun renamed(entry: McpEntryDraft, next: String): McpEntryDraft {
-    val key = next.replace(Spaces, "")
-    val value = if (entry.fromShell && entry.value == entry.key) key else entry.value
-    return entry.copy(key = key, value = value)
+    val renamed = entry.copy(key = next.replace(Spaces, ""))
+    val follows = entry.fromShell && entry.value == entry.shellName
+    return if (follows) renamed.copy(value = renamed.shellName) else renamed
 }
 
 /** A section's "Add …" row, in the tint with a plus. */

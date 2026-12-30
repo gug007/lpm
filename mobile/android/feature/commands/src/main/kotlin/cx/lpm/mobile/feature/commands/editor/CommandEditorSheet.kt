@@ -115,6 +115,7 @@ private fun CommandEditor(
             actions = EditorActions(
                 setName = viewModel::setName,
                 setKeepOutOfGit = viewModel::setKeepOutOfGit,
+                setAgentsCanUse = viewModel::setAgentsCanUse,
                 setDescription = viewModel::setDescription,
                 setBody = viewModel::setBody,
                 place = viewModel::place,

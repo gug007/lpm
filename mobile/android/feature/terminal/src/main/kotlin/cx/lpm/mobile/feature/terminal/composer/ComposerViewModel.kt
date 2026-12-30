@@ -935,6 +935,8 @@ class ComposerViewModel @AssistedInject constructor(
 
     fun dismissUploadError() = store?.dismissUploadError()
 
+    fun dismissTodoNotice() = store?.dismissTodoNotice()
+
     // MARK: rewrite
 
     fun startRewrite(instruction: String, key: String) {

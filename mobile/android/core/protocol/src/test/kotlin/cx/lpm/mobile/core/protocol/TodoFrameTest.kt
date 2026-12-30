@@ -78,5 +78,9 @@ class TodoFrameTest {
             """{"t":"todoUpdate","id":"a","nextOn":""}""",
             Wire.todoUpdate("a", nextOn = "")
         )
+        assertEquals(
+            """{"t":"todoUpdate","id":"todo-4","project":"blog"}""",
+            Wire.todoUpdate("todo-4", project = "blog")
+        )
     }
 }

@@ -231,6 +231,8 @@ struct DemoWorld {
         var forkRoot: String?
         // Waits for its agent, then closes.
         var closesWhenDone = false
+        // Waits for its agent, then starts it again.
+        var restartsWhenDone = false
     }
 
     var terminals: [String: [Terminal]] = [:] // project -> terminals

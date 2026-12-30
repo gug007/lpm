@@ -65,7 +65,7 @@ export function heldTodo(todo: Todo): boolean {
 }
 
 // Whether its day came today.
-function cameToday(todo: Todo, now: Date): boolean {
+export function cameToday(todo: Todo, now: Date): boolean {
   return todo.status === "todo" && todo.cameUp === isoDate(now);
 }
 

@@ -236,8 +236,9 @@ import { limitAgentFor, type LimitAgent } from "../sendLater/limitReset";
 import { DRAFT_FAILED, fileDraft } from "../sendLater/actions";
 import { readFreshChanges } from "../sendLater/freshChanges";
 import { hasFreshChanges } from "./freshChanges";
-import { addTodo, openTodosView, updateTodo } from "../store/todos";
-import { displayNameForProjectName } from "./ProjectNameDisplay";
+import { errorText } from "../errorText";
+import { updateTodo } from "../store/todos";
+import { keepAsTodo, TODO_NOT_SAVED, todoKeptToast, todoListName } from "../todoKeep";
 import { SendLaterPopover } from "./SendLaterPopover";
 import { SendLaterStrip } from "./SendLaterStrip";
 import { ScheduledEditBar } from "./ScheduledEditBar";
@@ -498,10 +499,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   );
   // lpm skills are the user's own: a guest at a shared tab doesn't get them.
   const lpmProject = guest ? null : projectName;
-  const todoProjectLabel = useMemo(
-    () => displayNameForProjectName(projectName, useAppStore.getState().projects),
-    [projectName],
-  );
+  const todoList = useMemo(() => todoListName(projectName), [projectName]);
   const {
     filter: filterSlash,
     isCommand: isSlashCommand,
@@ -1816,12 +1814,9 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     return parkPrompt(async (value, images) => {
       const text = promptWithImagePaths(await readFreshChanges(value, cwd), images);
       const kept = todoStillWaits(held);
-      const todo = kept ? await updateTodo(held, { text }) : await addTodo(projectName, text);
-      return () =>
-        toast.success(kept ? "To-do updated" : `Saved to ${todoProjectLabel}'s to-dos`, {
-          action: { label: "Open", onClick: () => openTodosView(todo.id) },
-        });
-    }, (e) => `Couldn't save the to-do: ${e instanceof Error ? e.message : String(e)}`);
+      const todo = kept ? await updateTodo(held, { text }) : await keepAsTodo(projectName, text);
+      return () => todoKeptToast(todo, kept ? "To-do updated" : `Saved to ${todoList}`);
+    }, (e) => `${TODO_NOT_SAVED}: ${errorText(e)}`);
   };
 
   // Present chips only: a path whose chip was deleted is no longer part of the
@@ -3286,7 +3281,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
             // A video or an image is asked of this tab's agent, not kept for later.
             saveTodo: !prompting || answer.kind
               ? undefined
-              : { run: () => withPicks(() => void saveAsTodo()), hint: `For later, in ${todoProjectLabel}'s to-dos` },
+              : { run: () => withPicks(() => void saveAsTodo()), hint: `For later, in ${todoList}` },
             sendWhenDone: canQueue
               ? { run: () => withPrompt(() => void sendLater.sendWhenDone()), hint: sendLater.whenDoneHint }
               : undefined,

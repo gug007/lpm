@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useState, type ClipboardEvent } from "react";
 import { ClipboardPaste, Trash2 } from "lucide-react";
 import { TRANSPORT_LABEL, type McpServerList, type McpTransport } from "../../mcpServers";
 import { isMac } from "../../platform";
@@ -6,10 +6,13 @@ import { FIELD_CLASS } from "../ui/fields";
 import { useNarrowTab } from "../commands/narrowTab";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { McpAgentChips } from "./McpAgentChips";
-import { draftIssue, isDirty, savedIn, withPasted, type McpDraft } from "./mcpDraft";
+import { McpBlockedNote } from "./McpBlockedNote";
+import { draftIssue, isDirty, savedFiles, savedIn, withPasted, type McpDraft } from "./mcpDraft";
 import { McpEnvRows } from "./McpEnvRows";
-import { fromCommandLine, parsePasted } from "./mcpParse";
+import { fromCommandLine, parsePasted, type PastedServer } from "./mcpParse";
+import { MCP_NOTE } from "./mcpNote";
 import { McpPasteBox } from "./McpPasteBox";
+import { McpPasteField } from "./McpPasteField";
 import { McpPlaceField } from "./McpPlaceField";
 
 interface McpServerFormProps {
@@ -20,21 +23,23 @@ interface McpServerFormProps {
   onChange: (draft: McpDraft) => void;
   onSave: () => void;
   onRemove: () => void;
+  // Lets the saved server start in this project, leaving the form as it is.
+  onAllow: () => void;
 }
 
 const LABEL = "text-[11.5px] font-medium text-[var(--text-muted)]";
-const NOTE =
-  "rounded-md bg-[var(--accent-amber)]/10 px-2.5 py-2 text-[11.5px] leading-snug text-[var(--accent-amber-text)]";
+const NOTE = `${MCP_NOTE} py-2`;
 const SAVE_KEYS = isMac ? "⌘S" : "Ctrl+S";
 const TRANSPORTS = (["stdio", "http", "sse"] as const).map((value) => ({ value, label: TRANSPORT_LABEL[value] }));
 
 // The right column of the MCP servers view: one server's name, how it's
 // started or reached, its environment or headers, where it's kept and which
 // agents get it. ⌘S or Save writes it into each agent's own file.
-export function McpServerForm({ draft, list, projectLabel, saving, onChange, onSave, onRemove }: McpServerFormProps) {
-  const nameRef = useRef<HTMLInputElement>(null);
+export function McpServerForm({ draft, list, projectLabel, saving, onChange, onSave, onRemove, onAllow }: McpServerFormProps) {
   const isNew = draft.original === null;
   const [pasting, setPasting] = useState(false);
+  // A new server starts with a field for what its README shows, until that's used.
+  const [filled, setFilled] = useState(!isNew);
   const narrow = useNarrowTab();
   const dirty = isDirty(draft);
   const problem = list.servers.find((r) => r.key === draft.original?.key)?.problem ?? null;
@@ -46,9 +51,19 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
   const stdio = draft.transport === "stdio";
   const set = (patch: Partial<McpDraft>) => onChange({ ...draft, ...patch });
 
-  useEffect(() => {
-    if (isNew) nameRef.current?.focus();
-  }, [isNew]);
+  const files = { names: savedFiles(draft), shared: draft.group === "project" && !draft.private };
+  const use = (server: PastedServer) => {
+    setPasting(false);
+    setFilled(true);
+    onChange(withPasted(draft, server));
+  };
+  const pasteServer = (e: ClipboardEvent): boolean => {
+    const server = parsePasted(e.clipboardData.getData("text"));
+    if (!server) return false;
+    e.preventDefault();
+    use(server);
+    return true;
+  };
 
   const fieldClass = (field: string) =>
     `${FIELD_CLASS} px-2.5 py-1.5 font-mono text-[12.5px] ${shown?.field === field ? "!border-[var(--accent-amber)]" : ""}`;
@@ -73,33 +88,31 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
           <p className="min-w-0 flex-1 truncate text-[13px] font-semibold text-[var(--text-primary)]">
             {isNew ? "New MCP server" : draft.original?.name}
           </p>
-          <button
-            type="button"
-            onClick={() => setPasting((p) => !p)}
-            aria-expanded={pasting}
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-          >
-            <ClipboardPaste size={13} />
-            Paste JSON
-          </button>
+          {filled && (
+            <button
+              type="button"
+              onClick={() => setPasting((p) => !p)}
+              aria-expanded={pasting}
+              className="flex items-center gap-1.5 rounded-md px-2 py-1 text-[11.5px] text-[var(--text-muted)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+            >
+              <ClipboardPaste size={13} />
+              Paste JSON
+            </button>
+          )}
         </div>
+        {!filled && <McpPasteField onUse={use} />}
+        {problem && (problem.kind === "approval" || problem.kind === "trust") && (
+          <McpBlockedNote problem={problem} runsCommand={stdio} onAllow={onAllow} />
+        )}
         {missing && <p className={NOTE}>{problem.text}</p>}
         {problem?.kind === "differs" && <p className={NOTE}>{problem.text} Saving here changes it there too.</p>}
-        {pasting && (
-          <McpPasteBox
-            onClose={() => setPasting(false)}
-            onUse={(server) => {
-              setPasting(false);
-              onChange(withPasted(draft, server));
-            }}
-          />
-        )}
+        {pasting && <McpPasteBox onClose={() => setPasting(false)} onUse={use} />}
         <div className={narrow ? "flex flex-wrap items-end gap-3" : "grid grid-cols-[minmax(0,1fr)_auto] items-end gap-3"}>
           <label className={`flex flex-col gap-1.5 ${narrow ? "min-w-[180px] flex-1" : "min-w-0"}`}>
             <span className={LABEL}>Name</span>
             <input
-              ref={nameRef}
               value={draft.name}
+              onPaste={pasteServer}
               onChange={(e) => set({ name: e.target.value.replace(/\s+/g, "-") })}
               placeholder="context7"
               spellCheck={false}
@@ -123,13 +136,8 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
                 value={draft.command}
                 onChange={(e) => set({ command: e.target.value })}
                 onPaste={(e) => {
+                  if (pasteServer(e)) return;
                   const text = e.clipboardData.getData("text");
-                  const server = parsePasted(text);
-                  if (server) {
-                    e.preventDefault();
-                    onChange(withPasted(draft, server));
-                    return;
-                  }
                   const line = /\s/.test(text.trim()) ? fromCommandLine(text) : null;
                   if (!line) return;
                   e.preventDefault();
@@ -157,6 +165,7 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
               noun="variable"
               entries={draft.env}
               invalid={shown?.field === "env"}
+              files={files}
               onChange={(env) => set({ env })}
             />
           </>
@@ -178,6 +187,7 @@ export function McpServerForm({ draft, list, projectLabel, saving, onChange, onS
               noun="header"
               entries={draft.headers}
               invalid={shown?.field === "headers"}
+              files={files}
               onChange={(headers) => set({ headers })}
             />
           </>

@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.MemorySearchHit
 import cx.lpm.mobile.core.model.NoteAttachment
 import cx.lpm.mobile.core.model.NoteChat
+import cx.lpm.mobile.core.model.NoteFile
 import cx.lpm.mobile.core.model.NoteMessage
 import cx.lpm.mobile.core.model.NoteSearchHit
 import org.junit.Assert.assertEquals
@@ -232,6 +233,34 @@ class InboundMemoryNotesTest {
             Inbound.NotesSearch("p", "milk", emptyList(), "Couldn't search notes."),
             Inbound.parse(
                 """{ "t": "notesSearch", "project": "p", "query": "milk", "hits": [{}] }"""
+            )
+        )
+        assertEquals(
+            Inbound.NotesSearchOthers(
+                "p",
+                "milk",
+                listOf(
+                    NoteSearchHit(
+                        "m-2",
+                        "c-2",
+                        "General",
+                        5,
+                        "",
+                        files = listOf(NoteFile("milk.pdf", 2048)),
+                        project = "api"
+                    )
+                )
+            ),
+            Inbound.parse(
+                """{ "t": "notesSearchOthers", "project": "p", "query": "milk", "ok": true,
+                     "hits": [{ "id": "m-2", "chatId": "c-2", "chatTitle": "General", "ts": 5, "snippet": "",
+                                "files": [{ "name": "milk.pdf", "size": 2048 }], "project": "api" }] }"""
+            )
+        )
+        assertEquals(
+            Inbound.NotesSearchOthers("p", "milk", emptyList()),
+            Inbound.parse(
+                """{ "t": "notesSearchOthers", "project": "p", "query": "milk", "error": "No" }"""
             )
         )
         assertEquals(

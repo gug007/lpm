@@ -93,7 +93,7 @@ export function CommandOtherView({
             )}
           </ul>
         </div>
-        {scope === "global" && <CommandOtherSource name={skill.name} />}
+        {scope === "global" && <CommandOtherSource key={skill.name} name={skill.name} />}
         {scope === "global" && <CommandOtherShare skill={skill} />}
         {skill.preview && (
           <div className="flex min-h-0 flex-col gap-1.5">

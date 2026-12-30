@@ -322,45 +322,56 @@ fn restore_sidecar(path: &Path, before: Option<&[u8]>) {
     }
 }
 
-fn mapping_mut<'a>(value: &'a mut Value, path: &Path) -> Result<&'a mut Mapping, String> {
+fn mapping_mut(value: &mut Value) -> Option<&mut Mapping> {
     if value.is_null() {
         *value = Value::Mapping(Mapping::new());
     }
-    value.as_mapping_mut().ok_or_else(|| unreadable(path))
+    value.as_mapping_mut()
 }
 
 fn is_empty(value: &Value) -> bool {
     value.is_null() || value.as_mapping().is_some_and(Mapping::is_empty)
 }
 
+/// What a skill's `agents/openai.yaml` becomes for its opt-out to be right.
+#[derive(Debug, PartialEq)]
+pub(crate) enum OptOutEdit {
+    Keep,
+    Remove,
+    Write(String),
+}
+
 /// Codex reads `allow_implicit_invocation` from a file that may also carry the
 /// skill's interface and dependencies, so the key is set and cleared in place
-/// and everything else is written back untouched. A file that will not parse is
-/// left exactly as it is: rewriting one lpm cannot read would lose its contents.
-fn sync_opt_out(path: &Path, before: Option<&[u8]>, manual: bool) -> Result<(), String> {
+/// and everything else is written back untouched. None for a file that will not
+/// parse: rewriting one lpm cannot read would lose its contents.
+pub(crate) fn opt_out_edit(before: Option<&[u8]>, manual: bool) -> Option<OptOutEdit> {
     let Some(bytes) = before else {
-        return if manual {
-            write_sidecar(path, CODEX_OPT_OUT.as_bytes())
+        return Some(if manual {
+            OptOutEdit::Write(CODEX_OPT_OUT.to_string())
         } else {
-            Ok(())
-        };
+            OptOutEdit::Keep
+        });
     };
     if bytes == CODEX_OPT_OUT.as_bytes() {
-        return if manual { Ok(()) } else { remove_sidecar(path) };
+        return Some(if manual {
+            OptOutEdit::Keep
+        } else {
+            OptOutEdit::Remove
+        });
     }
 
     let text = String::from_utf8_lossy(bytes);
-    let mut doc: Value = serde_norway::from_str(&text).map_err(|_| unreadable(path))?;
+    let mut doc: Value = serde_norway::from_str(&text).ok()?;
     if manual {
-        let map = mapping_mut(&mut doc, path)?;
+        let map = mapping_mut(&mut doc)?;
         if !map.contains_key("policy") {
             map.insert(
                 Value::String("policy".into()),
                 Value::Mapping(Mapping::new()),
             );
         }
-        let policy = map.get_mut("policy").ok_or_else(|| unreadable(path))?;
-        mapping_mut(policy, path)?.insert(
+        mapping_mut(map.get_mut("policy")?)?.insert(
             Value::String("allow_implicit_invocation".into()),
             Value::Bool(false),
         );
@@ -374,11 +385,18 @@ fn sync_opt_out(path: &Path, before: Option<&[u8]>, manual: bool) -> Result<(), 
             }
         }
         if is_empty(&doc) {
-            return remove_sidecar(path);
+            return Some(OptOutEdit::Remove);
         }
     }
-    let out = serde_norway::to_string(&doc).map_err(|_| unreadable(path))?;
-    write_sidecar(path, out.as_bytes())
+    serde_norway::to_string(&doc).ok().map(OptOutEdit::Write)
+}
+
+fn sync_opt_out(path: &Path, before: Option<&[u8]>, manual: bool) -> Result<(), String> {
+    match opt_out_edit(before, manual).ok_or_else(|| unreadable(path))? {
+        OptOutEdit::Keep => Ok(()),
+        OptOutEdit::Remove => remove_sidecar(path),
+        OptOutEdit::Write(text) => write_sidecar(path, text.as_bytes()),
+    }
 }
 
 #[cfg(test)]

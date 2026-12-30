@@ -43,6 +43,14 @@ class NotesPromptsTest {
     }
 
     @Test
+    fun aNewChatMayGoWithoutAName() {
+        show(NotesPrompt.Create)
+        compose.onNodeWithText("Leave it empty to name it after its first note.").assertExists()
+        compose.onNodeWithText("Create").performClick()
+        assertEquals(listOf("create ", "dismiss"), events)
+    }
+
+    @Test
     fun renamingStartsFromTheCurrentTitle() {
         show(NotesPrompt.Rename(chat))
         compose.onNodeWithText("Rename chat").assertExists()

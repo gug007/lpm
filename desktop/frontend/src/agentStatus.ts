@@ -54,6 +54,11 @@ export function countBusy(states: readonly AgentState[]): { count: number; askin
   return { count: asking + states.filter((state) => state === "working").length, asking };
 }
 
+/** Whether the agent in the tab `paneID` is mid-task, stopped on a question included. */
+export function paneIsBusy(entries: readonly StatusEntry[], paneID: string): boolean {
+  return countBusy(entries.filter((e) => e.paneID === paneID).map((e) => agentStateOf(e.value))).count > 0;
+}
+
 export interface ProjectStatus {
   isDone: boolean;
   isWaiting: boolean;

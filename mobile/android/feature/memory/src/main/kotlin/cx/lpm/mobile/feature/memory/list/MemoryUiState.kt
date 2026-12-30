@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.MemorySearchHit
+import cx.lpm.mobile.core.model.MemoryStage
 import cx.lpm.mobile.feature.memory.data.MemoryState
 import cx.lpm.mobile.feature.memory.data.memoryKey
 import cx.lpm.mobile.feature.memory.format.MemorySharing
@@ -26,7 +27,9 @@ data class MemoryRowUi(
     /** "claude · 2 hours ago": the last agent to remember, and when. */
     val stamp: String,
     /** Where its text says what was searched for, when neither line above does. */
-    val found: String = ""
+    val found: String = "",
+    /** Where the work stands; not in a search. */
+    val stage: MemoryStage? = null
 )
 
 /** The search over the sessions: what was typed, and how far the Mac is with it. */
@@ -74,7 +77,7 @@ internal fun MemoryState.listState(
     val list = lists[project]
     val error = listError[project]
     val all = sessions(project)
-    val rows = all.searched(search.query, hits).map { it.row(now) }
+    val rows = all.searched(search.query, hits).map { it.row(now, search.query) }
     return MemoryUiState(
         project = project,
         ownerLabel = ownerLabel(project, projects),
@@ -99,7 +102,7 @@ internal fun MemoryState.ownerLabel(project: String, projects: ProjectsState?): 
     return projects?.project(owner)?.label ?: owner
 }
 
-private fun MemorySearchRow.row(now: Instant): MemoryRowUi {
+private fun MemorySearchRow.row(now: Instant, query: String): MemoryRowUi {
     val agent = memoryLastAgent(session.content)
     val time = relativeMemoryTime(session.updatedAt, now)
     return MemoryRowUi(
@@ -107,6 +110,7 @@ private fun MemorySearchRow.row(now: Instant): MemoryRowUi {
         title = session.title,
         subtitle = memorySubtitle(session),
         stamp = if (agent.isEmpty()) time else "$agent · $time",
-        found = found
+        found = found,
+        stage = session.stage.takeIf { query.isEmpty() }
     )
 }

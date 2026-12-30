@@ -6,7 +6,8 @@ import { terminalTarget, useTerminalTargets } from "./store/terminalTargets";
 import { useTerminalTitles } from "./store/terminalTitles";
 import { findTodo, updateTodo } from "./store/todos";
 import { todoEditable } from "./todoImages";
-import { errorText, lastTodoAgent, markTodoRunning } from "./todoRun";
+import { errorText, markTodoRunning } from "./todoRun";
+import { lastTodoAgent } from "./todoRunChoices";
 import { readTodoTabRef, todoTabClosed, todoTabRef, waitingTab, type Todo } from "./todos";
 
 // A to-do sent to an agent tab that's already open. It either goes to the agent

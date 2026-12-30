@@ -12,6 +12,8 @@ vi.mock("../../store/tts", () => ({ useTTSStore: { getState: () => ({ read: tts.
 vi.mock("../../store/settings", () => ({
   useSettingsStore: (select: (s: { ttsEnabled: boolean }) => unknown) => select({ ttsEnabled: tts.enabled }),
 }));
+const keepWordsAsTodo = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../../todoKeep", () => ({ keepWordsAsTodo, todoListName: (name: string) => `${name}'s to-dos` }));
 
 let host: HTMLDivElement;
 let root: Root;
@@ -78,6 +80,18 @@ afterEach(() => {
 });
 
 describe("ConversationSelectionBar", () => {
+  it("keeps the words as a to-do of the chat's project, and lets them go once saved", async () => {
+    keepWordsAsTodo.mockResolvedValueOnce(false);
+    show({ projectName: "shop-copy" });
+    select(words("#first"), 4, words("#first"), 17);
+    await act(async () => button("To-do").click());
+    expect(keepWordsAsTodo).toHaveBeenLastCalledWith("shop-copy", "queue retries");
+    expect(document.getSelection()!.toString()).toBe("queue retries");
+    await act(async () => button("To-do").click());
+    expect(keepWordsAsTodo).toHaveBeenCalledTimes(2);
+    expect(document.getSelection()!.toString()).toBe("");
+  });
+
   it("quotes just the words selected in a reply, and lets them go", () => {
     show();
     expect(bar()).toBeNull();

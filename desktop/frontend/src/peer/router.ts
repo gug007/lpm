@@ -458,6 +458,10 @@ export function translateResult(cmd: string, slug: string, result: unknown): unk
   if (cmd === "save_config" && typeof result === "string" && result) {
     return prefixName(slug, result);
   }
+  // Notes found in the host's other projects, which open by the name here.
+  if (cmd === "notes_search_others" && Array.isArray(result)) {
+    return result.map((hit) => markKeys(slug, ["project"], hit));
+  }
   // A path found on the host is opened by the name that routes back there.
   if (cmd === "locate_path") return markPath(slug, result);
   if (cmd === "gallery_media" && Array.isArray(result)) {

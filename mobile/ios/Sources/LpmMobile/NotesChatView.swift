@@ -61,7 +61,7 @@ struct NotesChatView: View {
             NotesComposer(project: project, chatId: chatId, draft: notes.draft(project, chatId: chatId))
         }
         .ownsBottomEdge()
-        .navigationTitle(title)
+        .navigationTitle(notes.title(project, chatId: chatId) ?? title)
         .navigationBarTitleDisplayMode(.inline)
         .refreshable {
             notes.loadMessages(project, chatId: chatId)

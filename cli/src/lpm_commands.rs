@@ -1,4 +1,4 @@
-//! `lpm skills list|show|add|edit|remove` (and `share|updates|update`, in
+//! `lpm skills list|show|add|edit|remove` (and `share|updates|changes|update`, in
 //! lpm_skill_updates) — the prompts saved as `/name` skills
 //! every agent can read, a project's own and the global ones. Every read and
 //! write goes through the running app, which keeps the naming rules, tells open windows and
@@ -7,8 +7,9 @@
 use crate::config::{self, Ctx};
 use crate::config_cmd::read_input;
 use crate::error::{resolve_or_infer, RunError};
+use crate::lpm_commands_agents::AgentUse;
 use crate::lpm_commands_lists::{
-    fetch, find_in, parse_lists, render_table, request, rows, Saved, Scope,
+    confirm_saved, fetch, find_in, parse_lists, render_table, request, rows, Saved, Scope,
 };
 use crate::util::print_json;
 use clap::{Args, Subcommand};
@@ -38,6 +39,8 @@ pub enum Command {
     Share(crate::lpm_skill_updates::ShareArgs),
     #[command(about = "Where each global skill not made in lpm came from, and which have a newer version")]
     Updates(crate::lpm_skill_updates::UpdatesArgs),
+    #[command(about = "What a skill's newer version changes, without updating it")]
+    Changes(crate::lpm_skill_changes::ChangesArgs),
     #[command(about = "Get the newest version of skills from skills.sh or a git clone")]
     Update(crate::lpm_skill_updates::UpdateArgs),
 }
@@ -118,6 +121,8 @@ pub struct AddArgs {
     )]
     keep_out_of_git: bool,
     #[command(flatten)]
+    agents: AgentUse,
+    #[command(flatten)]
     at: Place,
     #[arg(long, help = "Emit machine-readable JSON")]
     json: bool,
@@ -162,6 +167,8 @@ pub struct EditArgs {
         help = "Let Git see it again"
     )]
     in_git: bool,
+    #[command(flatten)]
+    agents: AgentUse,
     #[command(flatten)]
     at: Place,
     #[arg(long, help = "Emit machine-readable JSON")]
@@ -269,22 +276,6 @@ fn report(verb: &str, at: &str, c: &Saved, project: &str, as_json: bool) {
     }
 }
 
-/// An older app saves the skill and skips what it doesn't know, which for this
-/// must not pass as done.
-fn confirm_git(reply: &Value, command: &Saved) -> Result<(), RunError> {
-    let Some(want) = command.keep_out_of_git else {
-        return Ok(());
-    };
-    let lists = parse_lists(reply)?;
-    if find_in(&lists, command.scope, &command.name)?.kept_out_of_git == want {
-        return Ok(());
-    }
-    Err(RunError::Internal(format!(
-        "the skill was saved, but the app didn't change whether Git sees /{}; update the lpm app",
-        command.name
-    )))
-}
-
 fn add(ctx: &Ctx, args: AddArgs) -> Result<(), RunError> {
     let scope = args.at.scope();
     let project = project_to_change(ctx, &args.at, scope == Scope::Project)?;
@@ -302,9 +293,10 @@ fn add(ctx: &Ctx, args: AddArgs) -> Result<(), RunError> {
         argument_hint: String::new(),
         kept_out_of_git: false,
         keep_out_of_git: args.keep_out_of_git.then_some(true),
+        agents_can_use: args.agents.choice(),
     };
     let reply = request(ctx, "save", &project, json!({ "command": command }))?;
-    confirm_git(&reply, &command)?;
+    confirm_saved(&reply, &command)?;
     report("saved", "in", &command, &project, args.json);
     Ok(())
 }
@@ -316,6 +308,7 @@ fn changes_nothing(args: &EditArgs, has_prompt: bool) -> bool {
         && args.rename.is_none()
         && args.to.is_none()
         && git_choice(args).is_none()
+        && args.agents.choice().is_none()
 }
 
 fn git_choice(args: &EditArgs) -> Option<bool> {
@@ -344,6 +337,7 @@ fn edited(c: &Saved, args: &EditArgs, body: Option<String>) -> Saved {
         argument_hint: String::new(),
         kept_out_of_git: false,
         keep_out_of_git: git_choice(args),
+        agents_can_use: args.agents.choice(),
     }
 }
 
@@ -354,7 +348,7 @@ fn edit(ctx: &Ctx, args: EditArgs) -> Result<(), RunError> {
     let body = read_prompt(&args.prompt)?;
     if changes_nothing(&args, body.is_some()) {
         return Err(RunError::NotFound(
-            "nothing to change: pass --prompt, --file, --stdin, --description, --folder, --rename, --to, --keep-out-of-git or --in-git"
+            "nothing to change: pass --prompt, --file, --stdin, --description, --folder, --rename, --to, --keep-out-of-git, --in-git, --agents-can-use or --only-by-name"
                 .into(),
         ));
     }
@@ -363,7 +357,7 @@ fn edit(ctx: &Ctx, args: EditArgs) -> Result<(), RunError> {
     let command = edited(current, &args, body);
     let fields = json!({ "command": command, "previous": reference(current) });
     let reply = request(ctx, "save", &project, fields)?;
-    confirm_git(&reply, &command)?;
+    confirm_saved(&reply, &command)?;
     report("saved", "in", &command, &project, args.json);
     Ok(())
 }
@@ -388,6 +382,7 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
         Command::Remove(args) => remove(ctx, args),
         Command::Share(args) => crate::lpm_skill_updates::share(ctx, args),
         Command::Updates(args) => crate::lpm_skill_updates::updates(ctx, args),
+        Command::Changes(args) => crate::lpm_skill_changes::changes(ctx, args),
         Command::Update(args) => crate::lpm_skill_updates::update(ctx, args),
     }
 }

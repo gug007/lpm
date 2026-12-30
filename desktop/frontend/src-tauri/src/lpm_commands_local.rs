@@ -313,6 +313,23 @@ impl CommandFs for LocalFs {
         .map_err(|e| e.to_string())
     }
 
+    fn read(&self, rel: &str) -> Result<Option<Vec<u8>>, String> {
+        match std::fs::read(self.path(rel)) {
+            Ok(bytes) => Ok(Some(bytes)),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    fn remove(&self, rel: &str) -> Result<(), String> {
+        let path = self.path(rel);
+        missing_is_fine(std::fs::remove_file(&path))?;
+        if let Some(dir) = path.parent() {
+            let _ = std::fs::remove_dir(dir);
+        }
+        Ok(())
+    }
+
     fn link_claude(&self, name: &str) -> Result<(), String> {
         // A skill living in Claude's or Codex's own folder has no link to make,
         // and the copy below would write a file in Claude's over itself.

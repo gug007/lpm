@@ -693,6 +693,12 @@ sealed interface Inbound {
         val error: String?
     ) : Inbound
 
+    data class NotesSearchOthers(
+        val project: String,
+        val query: String,
+        val hits: List<NoteSearchHit>
+    ) : Inbound
+
     data class NotesAttachment(
         val project: String,
         val hash: String,

@@ -165,6 +165,9 @@ fun LpmClient.notesDeleteMessage(project: String, id: String) =
 fun LpmClient.notesSearch(project: String, query: String, limit: Int) =
     send(Wire.notesSearch(project, query, limit))
 
+fun LpmClient.notesSearchOthers(project: String, query: String, limit: Int) =
+    send(Wire.notesSearchOthers(project, query, limit))
+
 fun LpmClient.requestNotesAttachment(project: String, hash: String) =
     send(Wire.notesAttachment(project, hash))
 

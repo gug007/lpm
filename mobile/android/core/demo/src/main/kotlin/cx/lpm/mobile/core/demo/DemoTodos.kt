@@ -22,7 +22,10 @@ internal data class DemoTodo(
     var doneAt: Long = 0,
     var rank: Int = 0,
     var nextOn: String = "",
-    var cameUp: String = ""
+    var cameUp: String = "",
+    var ended: String = "finished",
+    var endedAt: Long = 0,
+    var workedMs: Long = 0
 ) {
     val held: Boolean get() = status == "todo" && nextOn.isNotEmpty()
 
@@ -40,13 +43,17 @@ internal data class DemoTodo(
             "doneAt" to doneAt,
             "rank" to rank,
             "nextOn" to nextOn,
-            "cameUp" to cameUp
+            "cameUp" to cameUp,
+            "ended" to ended,
+            "endedAt" to endedAt,
+            "workedMs" to workedMs
         )
 
     companion object {
         fun seed(clock: Clock): MutableList<DemoTodo> {
             val now = clock.millis()
-            val hour = 3_600_000L
+            val minute = 60_000L
+            val hour = 60 * minute
             val day = 24 * hour
             fun todo(id: String, project: String, text: String, ago: Long, rank: Int) = DemoTodo(
                 id = id,
@@ -68,6 +75,8 @@ internal data class DemoTodo(
                 agent = "codex"
                 runAt = now - 2 * hour
                 updatedAt = now - hour
+                endedAt = now - hour
+                workedMs = 14 * minute
             }
             val done = todo(
                 "todo-7",
@@ -79,7 +88,10 @@ internal data class DemoTodo(
             )
                 .apply {
                     status = "done"
+                    agent = "claude"
                     doneAt = now - day
+                    endedAt = now - day
+                    workedMs = 6 * minute
                 }
             val held = todo(
                 "todo-8",
@@ -237,6 +249,8 @@ internal fun DemoServer.registerTodoHandlers() {
         }
         todo.status = "running"
         todo.runAt = now
+        todo.endedAt = 0
+        todo.workedMs = 0
         todo.updatedAt = now
         todo.nextOn = ""
         changedTodos()
@@ -244,8 +258,12 @@ internal fun DemoServer.registerTodoHandlers() {
         after(4.0) {
             val running =
                 world.todos.firstOrNull { it.id == id && it.status == "running" } ?: return@after
+            val ended = nowMillis()
             running.status = "review"
-            running.updatedAt = nowMillis()
+            running.ended = "finished"
+            running.endedAt = ended
+            running.workedMs = ended - running.runAt
+            running.updatedAt = ended
             changedTodos()
         }
     }

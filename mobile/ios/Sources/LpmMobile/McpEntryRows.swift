@@ -10,11 +10,13 @@ struct McpEntryRows: View {
     let noun: String
     @Binding var entries: [McpEntryDraft]
     let invalid: Bool
+    /// Said under a key, token or password written as text; nil says nothing.
+    let secretNote: String?
 
     var body: some View {
         Section {
             ForEach($entries) { $entry in
-                McpEntryRow(entry: $entry, noun: noun) {
+                McpEntryRow(entry: $entry, noun: noun, secretNote: entry.isSecretText ? secretNote : nil) {
                     entries.removeAll { $0.id == entry.id }
                 }
             }
@@ -30,6 +32,7 @@ struct McpEntryRows: View {
 private struct McpEntryRow: View {
     @Binding var entry: McpEntryDraft
     let noun: String
+    let secretNote: String?
     let onRemove: () -> Void
 
     private var named: String { entry.key.isEmpty ? noun : entry.key }
@@ -44,8 +47,7 @@ private struct McpEntryRow: View {
                         entry.fromShell = false
                         entry.value = ""
                     } else {
-                        entry.fromShell = true
-                        entry.value = entry.key
+                        entry.readFromShell()
                     }
                 } label: {
                     Image(systemName: "dollarsign")
@@ -69,6 +71,9 @@ private struct McpEntryRow: View {
                 .accessibilityLabel("Remove \(named)")
             }
             value
+            if let secretNote {
+                McpNote(text: secretNote, action: "Read it from my shell") { withAnimation { entry.readFromShell() } }
+            }
         }
         .font(.system(.subheadline, design: .monospaced))
         .textInputAutocapitalization(.never)
@@ -81,7 +86,7 @@ private struct McpEntryRow: View {
         if entry.fromShell {
             HStack(spacing: 4) {
                 Text("$").foregroundStyle(Color.accentColor)
-                TextField(entry.key.isEmpty ? "NAME" : entry.key, text: Binding(get: { entry.value }, set: {
+                TextField(entry.key.isEmpty ? "NAME" : entry.shellName, text: Binding(get: { entry.value }, set: {
                     entry.value = $0.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
                 }))
                 .accessibilityLabel("Shell variable for \(named)")
@@ -98,7 +103,8 @@ private struct McpEntryRow: View {
     /// A variable still named after its key follows the key.
     private func rename(_ next: String) {
         let key = next.replacingOccurrences(of: "\\s+", with: "", options: .regularExpression)
-        if entry.fromShell && entry.value == entry.key { entry.value = key }
+        let follows = entry.fromShell && entry.value == entry.shellName
         entry.key = key
+        if follows { entry.value = entry.shellName }
     }
 }

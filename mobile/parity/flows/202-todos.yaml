@@ -30,6 +30,40 @@ tags: [demo, todos]
     visible: "Claude finished"
     timeout: 10000
 - takeScreenshot: 4-ran
+- tapOn: "Add CSV export to orders"
+- extendedWaitUntil:
+    visible: "Codex finished.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4b-finished
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "An Export button on Orders.*"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Try Postgres 18 async I/O on staging"
+    direction: DOWN
+- tapOn: "Try Postgres 18 async I/O on staging"
+- extendedWaitUntil:
+    visible: "Pick a project to run it in."
+    timeout: 5000
+- assertNotVisible: "Run on Demo Mac"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4c-inbox
+- tapOn: "Project.*"
+- tapOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "Run on Demo Mac"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4d-given-a-project
+- tapOn: "Done"
+- extendedWaitUntil:
+    notVisible: "Run on Demo Mac"
+    timeout: 5000
 - tapOn: "New To-do"
 - extendedWaitUntil:
     visible: "Save"

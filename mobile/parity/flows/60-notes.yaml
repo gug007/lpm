@@ -1,5 +1,5 @@
 # The project's notebook: its chats, newest activity first, then a search across
-# every note in them, and a hit opening its chat.
+# every note in them and the other projects' notes, and a hit opening its chat.
 appId: cx.lpm.mobile
 name: 60-notes
 tags: [demo, notes]
@@ -27,6 +27,17 @@ tags: [demo, notes]
     timeout: 3000
 - takeScreenshot: 1-notes-list
 - tapOn: "Search notes"
+- inputText: "bug"
+- extendedWaitUntil:
+    visible: "In other projects|IN OTHER PROJECTS"
+    timeout: 5000
+- assertVisible: ".*a totals bug can't take the form down.*"
+- assertVisible: ".*Anything slower is a bug on their side.*"
+- assertVisible: "api-gateway"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1b-other-projects
+- eraseText
 - inputText: "mock"
 - extendedWaitUntil:
     visible: ".*payment mock.*"

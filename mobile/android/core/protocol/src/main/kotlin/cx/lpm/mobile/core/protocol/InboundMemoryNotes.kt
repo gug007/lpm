@@ -120,6 +120,13 @@ internal val memoryNotesParsers = parsers {
             error = o.failure("Couldn't search notes.")
         )
     }
+    put("notesSearchOthers") { o ->
+        Inbound.NotesSearchOthers(
+            project = o.str("project"),
+            query = o.str("query"),
+            hits = if (o.ok) o.list("hits", NoteSearchHit::parse) else emptyList()
+        )
+    }
     put("notesAttachment") { o ->
         Inbound.NotesAttachment(
             project = o.str("project"),

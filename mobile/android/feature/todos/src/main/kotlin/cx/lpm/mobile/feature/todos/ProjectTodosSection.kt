@@ -26,7 +26,7 @@ import cx.lpm.mobile.core.ui.tickingNow
 
 /**
  * The project's to-dos under its services (iOS `ProjectTodosSection`): what needs your
- * review, what's running, then what's next, each opening as it does on the To-dos
+ * answer or your review, what's running, then what's next, each opening as it does on the To-dos
  * screen, and a new one for the project. Only on a Mac that keeps to-dos.
  */
 @Composable
@@ -89,27 +89,7 @@ fun ProjectTodosSection(
             onDismiss = { adding = false }
         )
     }
-    val openTodo = opened?.let { id -> (open + state.done).firstOrNull { it.id == id } }
-    if (openTodo != null) {
-        TodoSheet(
-            todo = openTodo,
-            state = state,
-            today = localDay(now),
-            actions = TodoSheetActions(
-                run = { agent, place -> viewModel.run(openTodo, agent, place) },
-                runInOpenTab = { tab, send -> viewModel.runInOpenTab(openTodo, tab, send) },
-                loadTabs = viewModel::loadTabs,
-                setDone = { viewModel.setDone(openTodo, it) },
-                setNextOn = { viewModel.setNextOn(openTodo, it) },
-                openTab = { tabProject, tab ->
-                    opened = null
-                    onOpenTab(tabProject, tab)
-                },
-                media = media.closing { opened = null }
-            ),
-            onDismiss = { opened = null }
-        )
-    }
+    OpenTodoSheet(opened, state, now, todosActions(viewModel, onOpenTab, media)) { opened = null }
     state.error?.let { error ->
         LpmAlert(
             title = stringResource(R.string.todos_error_title),

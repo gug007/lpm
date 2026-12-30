@@ -67,7 +67,7 @@ pub(super) fn describe(path: &Path) -> (String, bool, u64) {
 /// serde_norway is YAML 1.2, which reads those as a string and a number. Going
 /// by `as_bool` alone would report a manual skill as auto-loading and bill it
 /// for context it never costs.
-fn yaml_truthy(v: &serde_norway::Value) -> bool {
+pub(crate) fn yaml_truthy(v: &serde_norway::Value) -> bool {
     if let Some(b) = v.as_bool() {
         return b;
     }

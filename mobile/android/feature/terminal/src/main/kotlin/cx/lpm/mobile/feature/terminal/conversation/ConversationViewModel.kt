@@ -336,6 +336,17 @@ class ConversationViewModel @AssistedInject constructor(
         todos?.runInTab(todo, tab.cli, tab.id)
     }
 
+    /** The Mac keeps to-dos, so words of the chat can be one. */
+    val keepsTodos: StateFlow<Boolean> = todos?.state?.map { it.available }
+        ?.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+        ?: MutableStateFlow(false)
+
+    /** Keeps [words] as a to-do of the project; false when there's no Mac to keep them. */
+    fun keepAsTodo(words: String): Boolean {
+        val tab = terminals?.state?.value?.let(::tab) ?: return false
+        return session?.keepAsTodo(tab, words) == true
+    }
+
     /** What rows asked the Mac for, opened calls and prompts' images, and the chat's videos. */
     private data class Fetched(
         val details: Map<String, ConversationDetail>,

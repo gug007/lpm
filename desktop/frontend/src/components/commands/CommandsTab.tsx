@@ -21,7 +21,7 @@ export function CommandsTab(props: CommandsViewProps) {
   const asked = useCommandsOpen((s) => (s.view?.project === props.projectName ? s.view.seq : null));
   useEffect(() => {
     if (asked === null) return;
-    const next = useCommandsOpen.getState().takeView(props.projectName);
+    const next = useCommandsOpen.getState().take("view", props.projectName);
     if (next) setView(next);
   }, [asked, props.projectName, setView]);
   const skills = view === "skills";

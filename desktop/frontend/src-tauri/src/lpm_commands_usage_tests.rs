@@ -13,6 +13,7 @@ fn skill(name: &str, scope: Scope) -> LpmCommand {
         kept_out_of_git: false,
         tracked: false,
         awaiting_commit: false,
+        agents_can_use: false,
         path: String::new(),
         runs: None,
         last_run_at: None,

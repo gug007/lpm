@@ -5,19 +5,35 @@ internal data class DemoSkillSource(
     val name: String,
     val kind: String,
     val label: String,
-    var updateAvailable: Boolean
+    var updateAvailable: Boolean,
+    /** What its newer version says in place of the preview, and where it is. */
+    val newer: DemoSkillNewer? = null
 )
+
+internal data class DemoSkillNewer(val preview: String, val others: List<String>, val url: String)
 
 /**
  * The desktop's sample: find-docs from skills.sh with a newer version there, and
  * playwright-cli linked in from a clone that's up to date.
  */
 internal fun skillSourcesSeed() = mutableListOf(
-    DemoSkillSource("find-docs", "skills", "acme/agent-skills", updateAvailable = true),
+    DemoSkillSource(
+        "find-docs",
+        "skills",
+        "acme/agent-skills",
+        updateAvailable = true,
+        newer = DemoSkillNewer(
+            preview = "Find the official docs for the version this project uses.\n" +
+                "Quote the relevant section and link to it.",
+            others = listOf("references/sites.md"),
+            url = "https://github.com/acme/agent-skills/tree/HEAD/skills/find-docs"
+        )
+    ),
     DemoSkillSource("playwright-cli", "git", "~/code/agent-skills", updateAvailable = false)
 )
 
-private val SKILL_VERBS = listOf("lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate")
+private val SKILL_VERBS =
+    listOf("lpmSkillShare", "lpmSkillUpdates", "lpmSkillChanges", "lpmSkillUpdate")
 
 /**
  * Demo handlers for sharing the global list's other skills and updating them from their
@@ -31,8 +47,13 @@ internal fun DemoServer.registerSkillUpdateHandlers() {
 private fun DemoServer.answerSkills(verb: String, o: Dict) {
     val project = o.string("project") ?: ""
     val reply = commandReply(verb, project, o) { skillsReply(verb, project, o) }
-    // An update runs the source's own tool on the Mac, so it takes a moment.
-    val delay = if (verb == "lpmSkillUpdate") 1.5 else 0.2
+    // An update runs the source's own tool on the Mac, and What changed asks the
+    // source, so both take a moment.
+    val delay = when (verb) {
+        "lpmSkillUpdate" -> 1.5
+        "lpmSkillChanges" -> 0.6
+        else -> 0.2
+    }
     pushAfter(delay, reply)
     val changed = verb == "lpmSkillShare" || (reply["updated"] as? List<*>).orEmpty().isNotEmpty()
     if (reply["ok"] != true || !changed) return
@@ -54,6 +75,8 @@ private fun DemoServer.skillsReply(verb: String, project: String, o: Dict): Dict
         mapOf("lists" to commandLists(project))
     }
 
+    "lpmSkillChanges" -> mapOf("changes" to skillChanges(o.string("name") ?: ""))
+
     "lpmSkillUpdate" -> {
         val updated = mutableListOf<String>()
         val failed = mutableListOf<Dict>()
@@ -62,6 +85,10 @@ private fun DemoServer.skillsReply(verb: String, project: String, o: Dict): Dict
             val source = world.skillSources.firstOrNull { it.name == name }
             if (source != null && name in listed) {
                 source.updateAvailable = false
+                source.newer?.let { newer ->
+                    world.commandsGlobal.others.firstOrNull { it.name == name }?.preview =
+                        newer.preview
+                }
                 updated += name
             } else {
                 failed +=
@@ -72,6 +99,32 @@ private fun DemoServer.skillsReply(verb: String, project: String, o: Dict): Dict
     }
 
     else -> mapOf("updates" to skillUpdates())
+}
+
+/** The one line of the skill's preview, as its newer version words it. */
+private fun DemoServer.skillChanges(name: String): Dict {
+    val skill = world.commandsGlobal.others.firstOrNull { it.name == name }
+    val newer = world.skillSources.firstOrNull { it.name == name }?.newer
+    if (skill == null || newer == null) {
+        throw DemoCommandError("/$name has no source lpm can compare it with.")
+    }
+    val old = skill.preview.split("\n").filter { it.isNotEmpty() }.map { "-$it" }
+    val new = newer.preview.split("\n").filter { it.isNotEmpty() }.map { "+$it" }
+    val head = listOf(
+        "--- a/SKILL.md",
+        "+++ b/SKILL.md",
+        "@@ -3,${3 + old.size} +3,${3 + new.size} @@",
+        " description: ${skill.description}",
+        " ---",
+        " "
+    )
+    val same = skill.preview == newer.preview
+    return mapOf(
+        "diff" to if (same) "" else (head + old + new).joinToString("\n") + "\n",
+        "others" to newer.others,
+        "url" to newer.url,
+        "problem" to null
+    )
 }
 
 /**

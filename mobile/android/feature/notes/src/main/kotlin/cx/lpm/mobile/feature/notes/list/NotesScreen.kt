@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -12,13 +13,18 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
+import cx.lpm.mobile.core.designsystem.component.ListSectionHeader
 import cx.lpm.mobile.core.designsystem.component.LocalTabBarRoom
 import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
 import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.NoteChat
 import cx.lpm.mobile.core.model.NoteSearchHit
+import cx.lpm.mobile.core.ui.SharedWithLine
+import cx.lpm.mobile.feature.notes.R
 import cx.lpm.mobile.feature.notes.ui.NoteUndoBar
 import cx.lpm.mobile.feature.notes.ui.NotesErrorBanner
 
@@ -81,11 +87,32 @@ fun NotesScreen(
                     itemsIndexed(state.hits, key = { _, it -> "hit-" + it.hit.id }) { i, row ->
                         NoteHitRow(row, first = i == 0, onOpen = { actions.openHit(row.hit) })
                     }
+                    if (state.others.isNotEmpty()) {
+                        item(key = "others") {
+                            ListSectionHeader(
+                                stringResource(R.string.notes_other_projects),
+                                Modifier.padding(top = 20.dp),
+                                style = ListHeaderStyle.Title
+                            )
+                        }
+                        itemsIndexed(
+                            state.others,
+                            key = { _, it -> "other-" + it.hit.project + "\n" + it.hit.id }
+                        ) { i, row ->
+                            NoteHitRow(row, first = i == 0, onOpen = { actions.openHit(row.hit) })
+                        }
+                    }
                 } else {
+                    state.sharedWith?.let { owner ->
+                        item(key = "shared") {
+                            SharedWithLine(stringResource(R.string.notes_shared_with, owner))
+                        }
+                    }
                     itemsIndexed(state.chats, key = { _, it -> "chat-" + it.chat.id }) { i, row ->
                         NoteChatRow(
                             row = row,
-                            first = i == 0,
+                            // The "Shared with" line hides its separators, the one above this too.
+                            first = i == 0 && state.sharedWith == null,
                             onOpen = { actions.open(row.chat) },
                             onRename = { actions.rename(row.chat) },
                             onDelete = { actions.delete(row.chat) },

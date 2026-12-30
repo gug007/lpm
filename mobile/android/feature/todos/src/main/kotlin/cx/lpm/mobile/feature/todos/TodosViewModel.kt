@@ -3,6 +3,9 @@ package cx.lpm.mobile.feature.todos
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.prefs.AppPreferences
+import cx.lpm.mobile.core.data.prefs.TodoRunChoice
+import cx.lpm.mobile.core.data.prefs.saveTodoRunChoice
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSession
@@ -54,6 +57,8 @@ data class TodosUiState(
     val chips: List<TodoChip> = emptyList(),
     val sections: List<TodoSection> = emptyList(),
     val done: List<Todo> = emptyList(),
+    /** Every one, so an opened to-do stays open as it moves to another project. */
+    val items: List<Todo> = sections.flatMap { it.items } + done,
     /** Just deleted, and still there for Undo. */
     val removing: List<Todo> = emptyList(),
     /** The tabs whose agent waits for an answer, as (project, terminal). */
@@ -62,6 +67,8 @@ data class TodosUiState(
     val projectTitles: Map<String, String> = emptyMap(),
     /** What the Mac can start, in its order; null until it answers. */
     val agents: List<AgentOption>? = null,
+    /** What a to-do ran with last on this phone, for the next one to begin from. */
+    val lastRun: TodoRunChoice = TodoRunChoice(),
     /** The Mac, as the app names it ("Demo Mac", "your Mac"). */
     val macLabel: String = "",
     val ready: Boolean = false,
@@ -92,10 +99,17 @@ data class TodosUiState(
 class TodosViewModel @AssistedInject constructor(
     @Assisted val key: TodosKey,
     private val sessions: MacSessions,
-    private val clock: Clock
+    private val clock: Clock,
+    private val prefs: AppPreferences
 ) : ViewModel() {
     private val scope =
-        MutableStateFlow<TodoScope>(key.project?.let(TodoScope::Project) ?: TodoScope.All)
+        MutableStateFlow(
+            when (val project = key.project) {
+                null -> TodoScope.All
+                "" -> TodoScope.Inbox
+                else -> TodoScope.Project(project)
+            }
+        )
 
     private val todos: TodosStore? get() = sessions[key.session]?.store()
 
@@ -111,6 +125,9 @@ class TodosViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<TodosUiState> = sessions.session(key.session)
         .flatMapLatest { s -> s?.let(::screenState) ?: flowOf(TodosUiState()) }
+        .combine(prefs.data.map(TodoRunChoice::of).distinctUntilChanged()) { state, last ->
+            state.copy(lastRun = last)
+        }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodosUiState())
 
     /** What the list reads of the Mac besides its to-dos, kept from redrawing it on each status change. */
@@ -151,8 +168,9 @@ class TodosViewModel @AssistedInject constructor(
             loaded = todo.loaded,
             scope = shown,
             chips = chips(todo.items, mac.order, mac.titles),
-            sections = TodoListing.sections(todo.items, shown),
+            sections = TodoListing.sections(todo.items, shown, mac.asking),
             done = TodoListing.recentlyDone(todo.items, shown, clock.millis()),
+            items = todo.items,
             removing = todo.removing,
             asking = mac.asking,
             projectTitles = mac.titles,
@@ -206,6 +224,10 @@ class TodosViewModel @AssistedInject constructor(
         todos?.setNextOn(todo, day)
     }
 
+    fun setProject(todo: Todo, project: String) {
+        todos?.setProject(todo, project)
+    }
+
     fun remove(todo: Todo) {
         todos?.remove(todo)
     }
@@ -219,6 +241,7 @@ class TodosViewModel @AssistedInject constructor(
     }
 
     fun run(todo: Todo, agent: String, place: String) {
+        prefs.saveTodoRunChoice(agent, place)
         todos?.run(todo, agent, place)
     }
 

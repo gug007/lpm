@@ -122,6 +122,7 @@ struct CommandEditorSheet: View {
                         }
                     }
                 }
+                if model.lpmSkillAgentUseAvailable { CommandAgentUseSection(draft: $draft) }
                 Section {
                     TextEditor(text: $draft.body)
                         .frame(minHeight: 160)
@@ -194,10 +195,12 @@ struct CommandEditorSheet: View {
     private func save(then next: Next) {
         let d = draft
         let keepOutOfGit = canKeepOutOfGit ? d.keepOutOfGit : nil
+        let agentsCanUse = model.lpmSkillAgentUseAvailable ? d.agentsCanUse : nil
         commit {
             try await store.save(project, place: d.place,
                                  description: d.description.trimmingCharacters(in: .whitespacesAndNewlines),
-                                 body: d.body, keepOutOfGit: keepOutOfGit, previous: d.original)
+                                 body: d.body, keepOutOfGit: keepOutOfGit, agentsCanUse: agentsCanUse,
+                                 previous: d.original)
             guard next == .convert else { return }
             base = d
             base.original = d.place

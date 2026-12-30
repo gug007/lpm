@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { AgentLastAnswer, GitFileLineCounts } from "../../../bridge/commands";
+import { GitFileLineCounts, TodoRunFiles } from "../../../bridge/commands";
+import { useGitChanged } from "../../hooks/useGitChanged";
 import { useAppStore } from "../../store/app";
-import { useTerminalTargets } from "../../store/terminalTargets";
-import type { FileLines } from "../../todoResult";
+import type { FileLines, RunFiles } from "../../todoResult";
 import { readTodoTabRef, type Todo } from "../../todos";
+import { AGENT_TURN_SAVED_EVENT } from "../../types";
+import { useTodoAnswer } from "./useTodoAnswer";
 
 export interface TodoResult {
   // Where it ran: its project, or the copy made for it. Null once that's gone.
@@ -11,54 +13,51 @@ export interface TodoResult {
   // Undefined while being read; null when there's none to show.
   answer: string | null | undefined;
   files: FileLines[] | null | undefined;
+  // What its run changed; null when lpm can't tell.
+  run: RunFiles | null;
   reloadFiles: () => void;
 }
 
-// What a finished to-do's run left: its agent's last answer, read from the
-// session of the tab it ran in while this window has that tab, and the files
-// left changed where it ran. Each is read once, when the card shows.
-export function useTodoResult(todo: Todo): TodoResult {
+// A turn's files are saved a moment after it ends, when the card already shows.
+const SAVED = [AGENT_TURN_SAVED_EVENT];
+
+type Files = Pick<TodoResult, "files" | "run">;
+
+async function readFiles(root: string, todo: Todo, terminal: string): Promise<Files> {
+  const [files, run] = await Promise.all([
+    (GitFileLineCounts(root) as Promise<FileLines[]>).catch(() => null),
+    // A paired computer on an older lpm can't tell.
+    TodoRunFiles(root, todo.session, terminal, todo.beganAt || todo.runAt, todo.endedAt || Date.now()).catch(() => null),
+  ]);
+  return { files: Array.isArray(files) ? files : null, run: run ?? null };
+}
+
+// What a finished to-do's run left: its agent's last answer and the files left
+// changed where it ran, with the run's own among them.
+export function useTodoResult(todo: Todo, visible: boolean): TodoResult {
   const ref = readTodoTabRef(todo.tab);
   const name = ref?.project ?? todo.project;
   const root = useAppStore((s) => s.projects.find((p) => p.name === name)?.root ?? null);
-  const chat = useTerminalTargets((s) => (ref ? s.byProject[ref.project]?.find((t) => t.id === ref.tab)?.chat : null));
-  const provider = chat?.provider;
-  const sessionId = chat?.sessionId;
+  const answer = useTodoAnswer(todo);
 
-  const [answer, setAnswer] = useState<string | null | undefined>(undefined);
-  useEffect(() => {
-    if (!provider || !sessionId) {
-      setAnswer(null);
-      return;
-    }
-    let live = true;
-    setAnswer(undefined);
-    AgentLastAnswer(name, provider, sessionId).then(
-      (text) => live && setAnswer(text?.trim() ? text : null),
-      () => live && setAnswer(null),
-    );
-    return () => {
-      live = false;
-    };
-  }, [name, provider, sessionId]);
-
-  const [files, setFiles] = useState<FileLines[] | null | undefined>(undefined);
+  const [read, setRead] = useState<Files>({ files: undefined, run: null });
   const [reads, setReads] = useState(0);
+  const terminal = ref?.tab ?? "";
   useEffect(() => {
     if (!root) {
-      setFiles(null);
+      setRead({ files: null, run: null });
       return;
     }
     let live = true;
-    (GitFileLineCounts(root) as Promise<FileLines[]>).then(
-      (list) => live && setFiles(Array.isArray(list) ? list : null),
-      () => live && setFiles(null),
-    );
+    void readFiles(root, todo, terminal).then((next) => live && setRead(next));
     return () => {
       live = false;
     };
-  }, [root, reads]);
+    // The rest of the to-do says nothing of its files.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [root, reads, terminal, todo.session, todo.beganAt, todo.runAt, todo.endedAt]);
   const reloadFiles = useCallback(() => setReads((n) => n + 1), []);
+  useGitChanged(root ?? "", reloadFiles, visible && root !== null, { events: SAVED, catchUp: false });
 
-  return { place: root ? { name, root } : null, answer, files, reloadFiles };
+  return { place: root ? { name, root } : null, answer, ...read, reloadFiles };
 }

@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.notes.list
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.NoteChat
@@ -21,8 +22,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /** A project's notebook (iOS `NotesScreen`): its chats, pinned then newest first, and search. */
@@ -44,9 +47,18 @@ class NotesViewModel @AssistedInject constructor(
 
     private fun listState(s: MacSession) = s.store<NotesStore>().let { notes ->
         val written = notes.drafts.written(s.draftsId, key.project)
-        combine(notes.state, notes.search.state, search, written) { state, found, query, drafts ->
+        val projects = s.store<ProjectsStore>().state
+            .map { NotesProjects.of(it, key.project) }
+            .distinctUntilChanged()
+        combine(
+            notes.state,
+            notes.search.state,
+            search,
+            written,
+            projects
+        ) { state, found, query, drafts, known ->
             val now = NotesClock(clock.instant(), clock.zone)
-            notesUiState(key.project, query, state, found, now, notes.canPinChats, drafts)
+            notesUiState(key.project, query, state, found, now, notes.canPinChats, drafts, known)
         }
     }
 

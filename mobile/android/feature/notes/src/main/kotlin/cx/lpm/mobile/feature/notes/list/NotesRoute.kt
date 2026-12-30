@@ -55,8 +55,8 @@ fun NotesRoute(
         navigate(NoteChatKey(key.project, chat.id, chat.title, key.session))
     }
 
-    fun open(chatId: String, title: String) =
-        onNavigate(NoteChatKey(key.project, chatId, title, key.session))
+    fun open(chatId: String, title: String, project: String = key.project) =
+        onNavigate(NoteChatKey(project, chatId, title, key.session))
 
     NotesScreen(
         state = state,
@@ -80,7 +80,7 @@ fun NotesRoute(
                 searchActive = false
             },
             open = { open(it.id, it.title) },
-            openHit = { open(it.chatId, it.chatTitle) },
+            openHit = { open(it.chatId, it.chatTitle, it.project.ifEmpty { key.project }) },
             rename = { prompt = NotesPrompt.Rename(it) },
             pin = { viewModel.setPinned(it, !it.pinned) },
             delete = { prompt = NotesPrompt.Delete(it) },

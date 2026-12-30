@@ -5,7 +5,7 @@ import SwiftUI
 /// project menu, so it sets only an inline title.
 ///
 /// A duplicate reads and writes its original's memory — the Mac decides that, and
-/// the store reports it as `isShared`, which this screen surfaces as a chip so the
+/// the store reports whose it is, which this screen surfaces as a chip so the
 /// user knows edits here are visible from the other project too.
 struct MemoryScreen: View {
     @Environment(AppModel.self) private var model
@@ -34,12 +34,7 @@ struct MemoryScreen: View {
 
     var body: some View {
         List {
-            if model.memory.isShared(name) {
-                Label("Shared with \(ownerLabel)", systemImage: "arrow.triangle.branch")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .listRowSeparator(.hidden)
-            }
+            SharedWithLabel(project: name, owner: model.memory.owner(name))
             ForEach(rows) { row in
                 let session = row.session
                 NavigationLink {
@@ -47,6 +42,7 @@ struct MemoryScreen: View {
                 } label: {
                     MemorySessionRow(title: session.title,
                                      subtitle: memorySubtitle(session),
+                                     stage: query.isEmpty ? session.stage : nil,
                                      stamp: stamp(session),
                                      found: row.found,
                                      query: row.found.isEmpty ? "" : query)
@@ -177,6 +173,7 @@ struct MemoryScreen: View {
 private struct MemorySessionRow: View, Equatable {
     let title: String
     let subtitle: String
+    let stage: MemoryStage?
     let stamp: String
     /// Where its text says what was searched for, when neither line above does.
     let found: String
@@ -199,6 +196,11 @@ private struct MemorySessionRow: View, Equatable {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+            }
+            if let stage {
+                (Text(stage.next ? "Next: " : "").fontWeight(.medium) + Text(stage.text))
+                    .font(.caption)
+                    .lineLimit(1)
             }
             if !found.isEmpty { MemoryFoundLine(line: found, query: query) }
         }

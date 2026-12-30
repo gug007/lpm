@@ -82,6 +82,7 @@ impl List {
             description: listed.map(|c| c.description).unwrap_or_default(),
             body: body.to_string(),
             keep_out_of_git: None,
+            agents_can_use: None,
         };
         let previous = previous.map(|name| target(name));
         ops::save(&self.stores, input, previous).unwrap();
@@ -204,6 +205,7 @@ fn a_skill_changing_lists_takes_its_place_out_of_the_old_one() {
         description: String::new(),
         body: "a".to_string(),
         keep_out_of_git: None,
+        agents_can_use: None,
     };
     ops::save(&l.stores, input, Some(target("ship"))).unwrap();
     assert_eq!(l.saved(), json!({ "folders": ["Git"], "skills": {} }));

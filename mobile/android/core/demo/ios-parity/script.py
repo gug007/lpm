@@ -116,6 +116,9 @@ at(2000, 'notesMessages', project='storefront', chatId='chat-56')
 at(2000, 'notesSearch', project='storefront', query='mock')
 at(2000, 'notesSearch', project='storefront', query='  ')
 at(2000, 'notesSearch', project='storefront', query='the', limit=5)
+# by every word, and by an attached file's name
+at(2000, 'notesSearch', project='storefront', query='SPINNER  slow'); at(2000, 'notesSearch', project='storefront', query='spinner nowhere')
+at(2000, 'notesSearch', project='storefront', query='summary-card.png')
 at(2000, 'notesAttachment', project='storefront', hash='nope')
 at(2100, 'stats', days=7); at(2100, 'stats', days=0); at(2100, 'stats', days=30)
 at(2200, 'limits')
@@ -840,6 +843,11 @@ at(76750, 'lpmSkillShare', project='storefront', reqId='h1', name='find-docs', s
 at(76750, 'lpmSkillShare', project='storefront', reqId='h2', name='nope', shared=True)
 at(76750, 'lpmSkillShare', project='', reqId='h3', name='nope', shared=False)
 at(76750, 'lpmSkillShare', project='storefront', reqId='h4', name='playwright-cli', shared=False)
+# what its newer version changes, before and after taking it
+at(76755, 'lpmSkillChanges', project='storefront', reqId='c1', name='find-docs')
+at(76755, 'lpmSkillChanges', project='', reqId='c2', name='playwright-cli')
+at(76755, 'lpmSkillChanges', project='storefront', reqId='c3', name='nope')
+at(76765, 'lpmSkillChanges', project='storefront', reqId='c4', name='find-docs')
 at(76760, 'lpmSkillUpdate', project='storefront', reqId='p1', names=['find-docs', 'playwright-cli', 'find-docs', 'nope'])
 at(76760, 'lpmSkillUpdate', project='storefront', reqId='p2', names=[])
 at(76770, 'lpmSkillUpdates', project='storefront', reqId='u3')
@@ -1328,7 +1336,25 @@ at(123000, 'git', project='storefront-4'); at(123000, 'git', project='storefront
 at(125500, 'copySetupOutput', project='storefront-4')
 # a run of the assistant's goes on in a terminal of the project it ran in
 at(125600, 'continueJobRun', project='blog', jobId='shared', at=0); at(125700, 'terminals', project='blog')
-steps.append({'at': 128000})
+# notes found in the other projects; a copy writes in
+# its original's notebook, and a chat without a name takes its first note's words
+at(126100, 'notesSearchOthers', project='storefront', query='bug'); at(126100, 'notesSearchOthers', project='storefront-4', query='the', limit=3)
+at(126100, 'notesSearchOthers', project='storefront', query=' ')
+at(126200, 'notesChats', project='storefront-4'); at(126200, 'notesSearch', project='storefront-4', query='accordion')
+at(126300, 'notesCreateChat', project='storefront-4', title='New chat')
+at(127000, 'notesAddMessage', project='storefront-4', chatId='chat-83', text='\n Ask the bank about the refund limits before Monday\nand write it down')
+at(127600, 'notesAddMessage', project='storefront', chatId='chat-83', text='A second note')
+at(128200, 'notesChats', project='storefront')
+# agents may use a skill on their own, and a save that doesn't say keeps it so
+at(126000, 'lpmCommandSave', project='storefront', reqId='g1', previous=None, command={**cmd('global', None, 'on-its-own'), 'agentsCanUse': True})
+at(126300, 'lpmCommandSave', project='storefront', reqId='g2', previous={'scope': 'global', 'folder': None, 'name': 'on-its-own'}, command=cmd('global', None, 'by-itself'))
+# an agent still running starts again in its tab; a shell doesn't
+at(126000, 'restartTerminal', project='storefront', id='demo-storefront-2', running=True)
+at(126000, 'restartTerminal', project='storefront', id='demo-storefront-1', running=True)
+at(126000, 'todoUpdate', id='todo-6', project=' blog '); at(126300, 'todoUpdate', id='todo-6', project='')
+at(126600, 'todoRun', id='todo-6', agent='claude', where='here')
+at(127000, 'memory', project='storefront'); at(127000, 'memory', project='blog')
+steps.append({'at': 131000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:
     print(json.dumps(s))

@@ -44,7 +44,6 @@ import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.component.rememberSaveGuard
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.McpDraft
-import cx.lpm.mobile.core.model.McpGroup
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.feature.commands.R
@@ -91,20 +90,13 @@ private fun McpServerForm(
     // The save being asked about closes the form once it worked.
     var leaving by remember { mutableStateOf(false) }
     val resources = LocalResources.current
-    val savedText = { d: McpDraft ->
-        val input = d.input
-        when (input.group) {
-            McpGroup.Project -> resources.getString(R.string.mcp_saved_project, input.name)
-            McpGroup.Global -> resources.getString(R.string.mcp_saved_global, input.name)
-        }
-    }
     val draft = state.draft
     val save = { then: Boolean ->
         val secrets = draft?.committedSecrets.orEmpty()
         leaving = then
         when {
             draft == null -> Unit
-            secrets.isEmpty() -> viewModel.write(savedText(draft), leaving = then)
+            secrets.isEmpty() -> viewModel.write(resources, leaving = then)
             else -> confirm = McpConfirm.Secret(secrets)
         }
     }
@@ -140,12 +132,14 @@ private fun McpServerForm(
                 )
             },
             trailing = {
-                GlassIconButton(
-                    icon = painterResource(DesignR.drawable.ic_content_paste),
-                    contentDescription = stringResource(R.string.mcp_paste_json),
-                    onClick = { viewModel.setPasting(!state.pasting) },
-                    enabled = draft != null
-                )
+                if (state.filled) {
+                    GlassIconButton(
+                        icon = painterResource(DesignR.drawable.ic_content_paste),
+                        contentDescription = stringResource(R.string.mcp_paste_json),
+                        onClick = { viewModel.setPasting(!state.pasting) },
+                        enabled = draft != null
+                    )
+                }
             }
         )
         McpToastHost(state.toast, viewModel::dismissToast, Modifier.weight(1f)) {
@@ -159,8 +153,15 @@ private fun McpServerForm(
                         draft = draft,
                         list = state.list,
                         pasting = state.pasting,
-                        onEdit = viewModel::edit,
-                        onPasting = viewModel::setPasting
+                        filled = state.filled,
+                        actions = McpFormActions(
+                            edit = viewModel::edit,
+                            setName = viewModel::setName,
+                            setCommand = viewModel::setCommand,
+                            use = viewModel::use,
+                            closePaste = { viewModel.setPasting(false) },
+                            allow = { viewModel.allow(resources) }
+                        )
                     )
                 }
             }
@@ -183,14 +184,8 @@ private fun McpServerForm(
         confirm = confirm,
         onConfirm = { c ->
             when (c) {
-                is McpConfirm.Remove -> viewModel.remove(
-                    c.row,
-                    resources.getString(R.string.mcp_removed, c.row.name)
-                )
-
-                is McpConfirm.Secret -> state.draft?.let {
-                    viewModel.write(savedText(it), leaving)
-                }
+                is McpConfirm.Remove -> viewModel.remove(c.row, resources)
+                is McpConfirm.Secret -> viewModel.write(resources, leaving)
             }
         },
         onDismiss = { confirm = null }

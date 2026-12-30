@@ -65,6 +65,7 @@ import cx.lpm.mobile.feature.terminal.keys.KeyBarEditor
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsControls
 import cx.lpm.mobile.feature.terminal.settings.TerminalSettingsSheet
 import cx.lpm.mobile.feature.todos.ProjectTodosSection
+import cx.lpm.mobile.feature.todos.ProjectTodosSheet
 import cx.lpm.mobile.feature.todos.ProjectTodosUndo
 import cx.lpm.mobile.feature.usage.rows.UsageRowsRoute
 
@@ -170,6 +171,19 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             project = project,
             cli = cli,
             onInvocation = onInvocation,
+            onDismiss = onDismiss
+        )
+    },
+    todosSheet = { project, session, onDismiss ->
+        ProjectTodosSheet(
+            project = project,
+            session = session,
+            onOpenTab = { tabProject, terminal ->
+                navigator.navigate(TerminalKey(tabProject, terminal, session))
+            },
+            onOpenFile = { path ->
+                navigator.navigate(FilePreviewKey("", listOf(path), session = session))
+            },
             onDismiss = onDismiss
         )
     },

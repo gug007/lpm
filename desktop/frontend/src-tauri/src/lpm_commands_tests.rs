@@ -61,6 +61,7 @@ fn input(scope: Scope, folder: Option<&str>, name: &str, body: &str) -> CommandI
         description: String::new(),
         body: body.to_string(),
         keep_out_of_git: None,
+        agents_can_use: None,
     }
 }
 

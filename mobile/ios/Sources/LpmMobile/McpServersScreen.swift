@@ -145,7 +145,7 @@ struct McpServersScreen: View {
         Task {
             do {
                 try await store.remove(project, row)
-                store.show("Removed \(row.name).")
+                store.sayRemoved(project, row)
             } catch {
                 store.show(McpServersStore.errorText(error), failed: true)
             }

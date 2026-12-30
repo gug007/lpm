@@ -21,6 +21,8 @@ export type McpProblemKind =
 export interface McpProblem {
   kind: McpProblemKind;
   text: string;
+  // `approval`: refused in Claude Code, rather than not answered yet.
+  turnedDown?: boolean;
 }
 
 export interface McpAgentState {

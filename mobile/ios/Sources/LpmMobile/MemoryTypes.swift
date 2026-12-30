@@ -13,6 +13,8 @@ struct MemorySession: Identifiable {
     let updatedAt: Int   // unix seconds
     let size: Int
     let content: String
+    /// Where the work stands; only a list says it.
+    let stage: MemoryStage?
 
     var id: String { name }
 
@@ -23,6 +25,20 @@ struct MemorySession: Identifiable {
         updatedAt = o["updatedAt"] as? Int ?? 0
         size = o["size"] as? Int ?? 0
         content = o["content"] as? String ?? ""
+        stage = (o["stage"] as? [String: Any]).flatMap(MemoryStage.init)
+    }
+}
+
+/// Where a session's work stands, as the Mac reads it off the whole document: what
+/// comes next, else how things are.
+struct MemoryStage: Equatable {
+    let next: Bool
+    let text: String
+
+    init?(_ o: [String: Any]) {
+        guard let text = o["text"] as? String, !text.isEmpty else { return nil }
+        self.text = text
+        next = o["next"] as? Bool == true
     }
 }
 

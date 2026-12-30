@@ -581,6 +581,9 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is Inbound.NotesSearch ->
             onNotesSearch?.invoke(frame.project, frame.query, frame.hits, frame.error)
 
+        is Inbound.NotesSearchOthers ->
+            onNotesSearchOthers?.invoke(frame.project, frame.query, frame.hits)
+
         is Inbound.NotesAttachment ->
             onNotesAttachment?.invoke(frame.project, frame.hash, frame.data, frame.error)
 

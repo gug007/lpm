@@ -215,6 +215,9 @@
 {"at": 2000, "frame": {"t": "notesSearch", "project": "storefront", "query": "mock"}}
 {"at": 2000, "frame": {"t": "notesSearch", "project": "storefront", "query": "  "}}
 {"at": 2000, "frame": {"t": "notesSearch", "project": "storefront", "query": "the", "limit": 5}}
+{"at": 2000, "frame": {"t": "notesSearch", "project": "storefront", "query": "SPINNER  slow"}}
+{"at": 2000, "frame": {"t": "notesSearch", "project": "storefront", "query": "spinner nowhere"}}
+{"at": 2000, "frame": {"t": "notesSearch", "project": "storefront", "query": "summary-card.png"}}
 {"at": 2000, "frame": {"t": "notesAttachment", "project": "storefront", "hash": "nope"}}
 {"at": 2000, "frame": {"t": "notesMessages", "project": "storefront", "chatId": "chat-56", "limit": 100}}
 {"at": 2000, "frame": {"t": "notesMessages", "project": "storefront", "chatId": "chat-65", "limit": 100}}
@@ -972,8 +975,12 @@
 {"at": 76750, "frame": {"t": "lpmSkillShare", "project": "storefront", "reqId": "h2", "name": "nope", "shared": true}}
 {"at": 76750, "frame": {"t": "lpmSkillShare", "project": "", "reqId": "h3", "name": "nope", "shared": false}}
 {"at": 76750, "frame": {"t": "lpmSkillShare", "project": "storefront", "reqId": "h4", "name": "playwright-cli", "shared": false}}
+{"at": 76755, "frame": {"t": "lpmSkillChanges", "project": "storefront", "reqId": "c1", "name": "find-docs"}}
+{"at": 76755, "frame": {"t": "lpmSkillChanges", "project": "", "reqId": "c2", "name": "playwright-cli"}}
+{"at": 76755, "frame": {"t": "lpmSkillChanges", "project": "storefront", "reqId": "c3", "name": "nope"}}
 {"at": 76760, "frame": {"t": "lpmSkillUpdate", "project": "storefront", "reqId": "p1", "names": ["find-docs", "playwright-cli", "find-docs", "nope"]}}
 {"at": 76760, "frame": {"t": "lpmSkillUpdate", "project": "storefront", "reqId": "p2", "names": []}}
+{"at": 76765, "frame": {"t": "lpmSkillChanges", "project": "storefront", "reqId": "c4", "name": "find-docs"}}
 {"at": 76770, "frame": {"t": "lpmSkillUpdates", "project": "storefront", "reqId": "u3"}}
 {"at": 76800, "frame": {"t": "lpmCommands", "project": "storefront", "reqId": "c3"}}
 {"at": 76800, "frame": {"t": "lpmCommands", "project": "api-gateway", "reqId": "c4"}}
@@ -1312,4 +1319,22 @@
 {"at": 125500, "frame": {"t": "copySetupOutput", "project": "storefront-4"}}
 {"at": 125600, "frame": {"t": "continueJobRun", "project": "blog", "jobId": "shared", "at": 0}}
 {"at": 125700, "frame": {"t": "terminals", "project": "blog"}}
-{"at": 128000}
+{"at": 126000, "frame": {"t": "lpmCommandSave", "project": "storefront", "reqId": "g1", "previous": null, "command": {"scope": "global", "folder": null, "name": "on-its-own", "description": "", "body": "Do it.", "agentsCanUse": true}}}
+{"at": 126000, "frame": {"t": "restartTerminal", "project": "storefront", "id": "demo-storefront-2", "running": true}}
+{"at": 126000, "frame": {"t": "restartTerminal", "project": "storefront", "id": "demo-storefront-1", "running": true}}
+{"at": 126000, "frame": {"t": "todoUpdate", "id": "todo-6", "project": " blog "}}
+{"at": 126100, "frame": {"t": "notesSearchOthers", "project": "storefront", "query": "bug"}}
+{"at": 126100, "frame": {"t": "notesSearchOthers", "project": "storefront-4", "query": "the", "limit": 3}}
+{"at": 126100, "frame": {"t": "notesSearchOthers", "project": "storefront", "query": " "}}
+{"at": 126200, "frame": {"t": "notesChats", "project": "storefront-4"}}
+{"at": 126200, "frame": {"t": "notesSearch", "project": "storefront-4", "query": "accordion"}}
+{"at": 126300, "frame": {"t": "notesCreateChat", "project": "storefront-4", "title": "New chat"}}
+{"at": 126300, "frame": {"t": "lpmCommandSave", "project": "storefront", "reqId": "g2", "previous": {"scope": "global", "folder": null, "name": "on-its-own"}, "command": {"scope": "global", "folder": null, "name": "by-itself", "description": "", "body": "Do it."}}}
+{"at": 126300, "frame": {"t": "todoUpdate", "id": "todo-6", "project": ""}}
+{"at": 126600, "frame": {"t": "todoRun", "id": "todo-6", "agent": "claude", "where": "here"}}
+{"at": 127000, "frame": {"t": "notesAddMessage", "project": "storefront-4", "chatId": "chat-83", "text": "\n Ask the bank about the refund limits before Monday\nand write it down"}}
+{"at": 127000, "frame": {"t": "memory", "project": "storefront"}}
+{"at": 127000, "frame": {"t": "memory", "project": "blog"}}
+{"at": 127600, "frame": {"t": "notesAddMessage", "project": "storefront", "chatId": "chat-83", "text": "A second note"}}
+{"at": 128200, "frame": {"t": "notesChats", "project": "storefront"}}
+{"at": 131000}

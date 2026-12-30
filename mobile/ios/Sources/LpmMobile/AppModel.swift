@@ -3749,6 +3749,9 @@ final class AppModel {
         c.onNotesSearch = { [weak self] project, query, hits, error in
             self?.notes.search.apply(project, query: query, hits: hits, error: error)
         }
+        c.onNotesSearchOthers = { [weak self] project, query, hits in
+            self?.notes.search.applyOthers(project, query: query, hits: hits)
+        }
         c.onNotesAttachment = { [weak self] _, hash, data, error in
             self?.notes.attachments.apply(hash: hash, data: data, error: error)
         }

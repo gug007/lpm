@@ -86,7 +86,9 @@ extension DemoServer {
                   let id = o["id"] as? String else { return }
             self.push(["t": "restartTerminal", "ok": true])
             guard let index = self.world.terminals[project]?.firstIndex(where: { $0.id == id }),
-                  let old = self.world.terminals[project]?[index], old.exited else { return }
+                  let old = self.world.terminals[project]?[index] else { return }
+            if o["running"] as? Bool == true { return self.demoRestartAgent(old) }
+            guard old.exited else { return }
             var fresh = DemoWorld.Terminal(id: self.nextTerminalId(project).id, label: old.label,
                                            project: project, remote: old.remote, pinned: old.pinned,
                                            emoji: old.emoji, buffer: self.shellPrompt(project))
@@ -312,7 +314,7 @@ extension DemoServer {
         "\u{1B}[1;36m~/dev/\(project)\(reset) \(dim)$\(reset) "
     }
 
-    private func claudeWelcome(_ project: String) -> String {
+    func claudeWelcome(_ project: String) -> String {
         "\(orange)✻\(reset) \(bold)Welcome to Claude Code\(reset)\r\n\r\n"
             + "\(dim)  /help for help, /status for your current setup\r\n\r\n"
             + "  cwd: /Users/demo/dev/\(project)\(reset)\r\n\r\n"

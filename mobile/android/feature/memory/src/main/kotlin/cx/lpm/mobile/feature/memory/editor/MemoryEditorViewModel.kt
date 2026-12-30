@@ -37,8 +37,8 @@ data class MemoryEditorUiState(
 /**
  * The full-document editor for one session memory (iOS `MemoryEditorSheet`). Saving
  * is compare-and-swap against the text this editor loaded, so an agent that wrote the
- * same session first is caught: the store reloads the newer version and the draft
- * reseeds from it.
+ * same session first is caught: the edit stays, over the newer version the store then
+ * reads.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel(assistedFactory = MemoryEditorViewModel.Factory::class)
@@ -95,14 +95,19 @@ class MemoryEditorViewModel @AssistedInject constructor(
     }
 
     /**
-     * Reseed whenever a newer document arrives — the first load, a live refresh, or
-     * the reload that follows a lost compare-and-swap.
+     * Reseed whenever a newer document arrives — the first load or a live refresh. An
+     * edit stays: a save that was refused, and said so, goes over the newer text next; any
+     * other keeps the text it started from.
      */
     private fun seed(s: MemoryState) {
         val revision = s.documentRevision[k] ?: 0
         val content = s.documents[k]?.content ?: return
         if (revision == seededRevision) return
         seededRevision = revision
+        if (draft.value != baseline.value) {
+            if (k in s.conflictNotice) baseline.value = content
+            return
+        }
         draft.value = content
         baseline.value = content
     }

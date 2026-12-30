@@ -26,6 +26,7 @@ fn input(name: &str, body: &str, keep: Option<bool>) -> CommandInput {
         description: String::new(),
         body: body.to_string(),
         keep_out_of_git: keep,
+        agents_can_use: None,
     }
 }
 

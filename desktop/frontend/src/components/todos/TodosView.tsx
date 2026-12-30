@@ -31,11 +31,11 @@ export function TodosView() {
   const description = useMemo(() => summary(items), [items]);
   const projectOrder = useMemo(() => options.map((o) => o.name), [options]);
   const picker = useMemo(() => ({ projects: options, projectLabel: label }), [options, label]);
+  const q = query.trim().toLowerCase();
   const shown = useMemo(() => {
-    const q = query.trim().toLowerCase();
     if (!q) return items;
     return items.filter((t) => t.text.toLowerCase().includes(q) || label(t.project).toLowerCase().includes(q));
-  }, [items, query, label]);
+  }, [items, q, label]);
   const selected = items.find((t) => t.id === selectedId) ?? null;
   const addFor = scope.kind === "project" ? scope.name : "";
 
@@ -73,10 +73,12 @@ export function TodosView() {
               todos={shown}
               scope={scope}
               showProjects={scope.kind === "all"}
+              projects={options}
               projectLabel={label}
               selectedId={selectedId}
               onOpen={(todo) => selectTodo(todo.id === selectedId ? null : todo.id)}
-              empty={query ? "No to-do matches." : <TodoEmpty project={scope.kind === "project" ? label(scope.name) : null} />}
+              searching={q !== ""}
+              empty={q ? "No to-do matches." : <TodoEmpty project={scope.kind === "project" ? label(scope.name) : null} />}
               onNew={() => setAddFocus((n) => n + 1)}
               onSearch={() => searchRef.current?.focus()}
             />

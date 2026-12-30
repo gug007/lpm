@@ -248,6 +248,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::agent_conversation_pins::FEATURE,
     crate::answervideo::FEATURE,
     RESTART_TERMINAL_FEATURE,
+    tab_menu::RESTART_AGENT_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
     tab_menu::CONTINUE_IN_FEATURE,
@@ -307,6 +308,8 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_lpm_commands::NESTED_FOLDERS_FEATURE,
     crate::remote_lpm_commands::COMMAND_USED_FEATURE,
     crate::remote_lpm_commands::SKILL_UPDATES_FEATURE,
+    crate::remote_lpm_commands::SKILL_CHANGES_FEATURE,
+    crate::remote_lpm_commands::AGENT_USE_FEATURE,
     crate::remote_mcp_servers::FEATURE,
     crate::remote_ci::FEATURE,
     crate::remote_ci::COMMITS_FEATURE,
@@ -346,6 +349,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::startcheck::PHONE_FEATURE,
     crate::startcheck::SERVICE_FEATURE,
     crate::remote_notes::PIN_FEATURE,
+    crate::remote_notes::SEARCH_OTHERS_FEATURE,
     crate::remote_memory::SEARCH_FEATURE,
     crate::message_history_undo::PHONE_FEATURE,
     crate::message_history_folders::PHONE_FEATURE,
@@ -3916,7 +3920,7 @@ fn handle_msg(
             let op = match t {
                 "closeTerminal" => "close",
                 "renameTerminal" => "rename",
-                "restartTerminal" => "restart",
+                "restartTerminal" => tab_menu::restart(&v),
                 "pinTerminal" => "pin",
                 "switchTerminalAccount" => "account",
                 _ => tab_menu::op(t).unwrap_or_default(),
@@ -5296,6 +5300,7 @@ fn handle_msg(
         | "lpmCommandConvert"
         | "lpmSkillShare"
         | "lpmSkillUpdates"
+        | "lpmSkillChanges"
         | "lpmSkillUpdate" => crate::remote_lpm_commands::handle(app, out, t, &v),
         "lpmCommandUsed" => crate::remote_lpm_commands::command_used(app, &v),
         "mcpServers" | "mcpServer" | "mcpServerSave" | "mcpServerRemove" | "mcpServerEnabled" => {
@@ -5312,7 +5317,7 @@ fn handle_msg(
         }
         "notesChats" | "notesCreateChat" | "notesRenameChat" | "notesPinChat"
         | "notesDeleteChat" | "notesMessages" | "notesAddMessage" | "notesEditMessage"
-        | "notesDeleteMessage" | "notesSearch" | "notesAttachment" => {
+        | "notesDeleteMessage" | "notesSearch" | "notesSearchOthers" | "notesAttachment" => {
             crate::remote_notes::handle(app, out, t, &v)
         }
         "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"

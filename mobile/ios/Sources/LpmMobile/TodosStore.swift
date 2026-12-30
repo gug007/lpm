@@ -73,6 +73,11 @@ final class TodosStore {
         client?.todoAdd(project: project, text: text, nextOn: nextOn)
     }
 
+    func setProject(_ todo: TodoItem, _ project: String) {
+        error = nil
+        client?.todoUpdate(id: todo.id, project: project)
+    }
+
     func setNextOn(_ todo: TodoItem, _ day: String) {
         error = nil
         client?.todoUpdate(id: todo.id, nextOn: day)
@@ -127,6 +132,14 @@ extension AppModel {
     /// A to-do's project as the list names it: the Inbox, or the project's label.
     func todoProjectTitle(_ name: String) -> String {
         name.isEmpty ? TodoListing.inbox : talk.projectTitle(name)
+    }
+
+    /// Keeps words of a tab's chat as a to-do of its project, and says where.
+    func keepAsTodo(_ words: String, from project: String) -> ComposerToast {
+        guard demoMode || link.isReady else { return ComposerToast(text: "Couldn't save the to-do. Lost the connection to the Mac.") }
+        todos.add(project: project, text: words, nextOn: "")
+        Haptics.success()
+        return ComposerToast(text: "Saved to \(todoProjectTitle(project))'s to-dos", action: "Open", tap: .todos)
     }
 
     func wireTodos(_ c: LpmClient) {

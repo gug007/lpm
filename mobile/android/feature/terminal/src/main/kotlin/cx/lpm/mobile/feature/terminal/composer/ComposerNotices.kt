@@ -22,14 +22,18 @@ internal class ComposerNoticeActions(
     val onOpenDrafts: () -> Unit,
     val onRestore: (ComposerRestore) -> Unit,
     val onForgetClosed: () -> Unit,
-    val onReopenClosed: () -> Unit
+    val onReopenClosed: () -> Unit,
+    val onDismissTodo: () -> Unit,
+    /** Opens the project's to-dos; null where the app shows none here. */
+    val onOpenTodos: (() -> Unit)?
 )
 
 /**
  * The composer's toast: a send problem, a saved draft, a History pick added after the
  * draft, an issue that couldn't be read, a failed rewrite, an attachment that can't go,
  * an answer to the agent's question that didn't, a message held while it waits on one, one
- * that stayed in the agent's queue, or a prompt just closed.
+ * that stayed in the agent's queue, words of the chat kept as a to-do, or a prompt just
+ * closed.
  */
 @Composable
 internal fun ComposerNotices(
@@ -37,92 +41,118 @@ internal fun ComposerNotices(
     actions: ComposerNoticeActions,
     modifier: Modifier = Modifier
 ) {
+    val shown = shownNotice(state, actions)
+    ComposerToast(
+        text = shown?.text,
+        onDismiss = shown?.onDismiss ?: {},
+        modifier = modifier,
+        detail = shown?.detail,
+        action = shown?.action,
+        actionDismisses = shown?.actionDismisses ?: true,
+        onAction = shown?.onAction ?: {}
+    )
+}
+
+private class Notice(
+    val text: String,
+    val onDismiss: () -> Unit,
+    val detail: String? = null,
+    val action: String? = null,
+    val actionDismisses: Boolean = true,
+    val onAction: () -> Unit = {}
+)
+
+/** The one to show, a send problem before the rest. */
+@Composable
+private fun shownNotice(state: ComposerUiState, actions: ComposerNoticeActions): Notice? {
     val warning = state.sendWarning
     val restore = state.restore
     val notice = state.commandNotice
     val problem = state.askProblem
     val closed = state.composer.closed
     val stayed = state.stayed
-    val (text, dismiss) = when {
-        warning != null -> stringResource(warning, state.noun) to actions.onDismissWarning
+    val todo = state.composer.todoNotice
+    return when {
+        warning == R.string.composer_saved_to_drafts -> Notice(
+            text = stringResource(R.string.composer_saved_to_drafts),
+            onDismiss = actions.onDismissWarning,
+            action = stringResource(R.string.composer_open_drafts),
+            onAction = actions.onOpenDrafts
+        )
 
-        problem == AskAnswerProblem.Unanswered ->
-            stringResource(R.string.composer_answer_question_first) to actions.onDismissAskProblem
+        warning != null ->
+            Notice(stringResource(warning, state.noun), actions.onDismissWarning)
 
-        problem == AskAnswerProblem.Changed ->
-            stringResource(R.string.composer_ask_changed) to actions.onDismissAskProblem
+        problem != null -> Notice(
+            text = askProblemText(problem),
+            onDismiss = actions.onDismissAskProblem,
+            detail = if (problem == AskAnswerProblem.Unanswered) {
+                stringResource(R.string.composer_answer_question_first_detail)
+            } else {
+                null
+            }
+        )
 
-        problem == AskAnswerProblem.TooLong ->
-            stringResource(UiR.string.ui_agent_ask_too_long) to actions.onDismissAskProblem
+        stayed != null -> Notice(stayed.title, actions.onDismissStayed, detail = stayed.detail)
 
-        problem is AskAnswerProblem.Failed ->
-            stringResource(R.string.composer_ask_failed, problem.error) to
-                actions.onDismissAskProblem
+        todo is TodoNotice.Saved -> Notice(
+            text = stringResource(R.string.composer_todo_saved, todo.project),
+            onDismiss = actions.onDismissTodo,
+            action = actions.onOpenTodos?.let { stringResource(R.string.composer_open_todos) },
+            onAction = actions.onOpenTodos ?: {}
+        )
 
-        stayed != null -> stayed.title to actions.onDismissStayed
+        todo is TodoNotice.Offline ->
+            Notice(stringResource(R.string.composer_todo_offline), actions.onDismissTodo)
 
-        closed != null ->
-            stringResource(R.string.composer_prompt_closed) to actions.onForgetClosed
+        closed != null -> Notice(
+            text = stringResource(R.string.composer_prompt_closed),
+            onDismiss = actions.onForgetClosed,
+            detail = "“${closed.preview}”",
+            action = stringResource(R.string.composer_undo),
+            // Undo takes the closed prompt itself, and dismissing would let its files go first.
+            actionDismisses = false,
+            onAction = actions.onReopenClosed
+        )
 
-        restore != null ->
-            stringResource(R.string.composer_added_after_draft) to actions.onDismissRestore
+        restore != null -> Notice(
+            text = stringResource(R.string.composer_added_after_draft),
+            onDismiss = actions.onDismissRestore,
+            action = stringResource(R.string.composer_undo),
+            onAction = { actions.onRestore(restore) }
+        )
 
-        notice is CommandNotice.FillIn ->
-            stringResource(R.string.composer_fill_in, notice.variables) to
-                actions.onDismissCommandNotice
+        notice is CommandNotice.FillIn -> Notice(
+            stringResource(R.string.composer_fill_in, notice.variables),
+            actions.onDismissCommandNotice
+        )
 
-        notice is CommandNotice.Failed -> notice.error to actions.onDismissCommandNotice
+        notice is CommandNotice.Failed ->
+            Notice(notice.error, actions.onDismissCommandNotice)
 
-        state.issueError != null -> state.issueError to actions.onDismissIssueError
+        state.issueError != null -> Notice(state.issueError, actions.onDismissIssueError)
 
-        state.queueError != null -> state.queueError to actions.onDismissQueueError
+        state.queueError != null -> Notice(state.queueError, actions.onDismissQueueError)
 
         state.composer.transformError != null ->
-            state.composer.transformError to actions.onDismissRewriteError
+            Notice(state.composer.transformError, actions.onDismissRewriteError)
 
         state.composer.uploadError != null ->
-            state.composer.uploadError to actions.onDismissUploadError
+            Notice(state.composer.uploadError, actions.onDismissUploadError)
 
-        state.slowLinkMs != null ->
-            stringResource(R.string.composer_slow_link, state.slowLinkMs) to
-                actions.onDismissSlowLink
-
-        else -> null to {}
-    }
-    val (action, onAction) = when {
-        warning == R.string.composer_saved_to_drafts ->
-            stringResource(R.string.composer_open_drafts) to actions.onOpenDrafts
-
-        warning == null && stayed != null -> null to {}
-
-        warning == null && problem == null && closed != null ->
-            stringResource(R.string.composer_undo) to actions.onReopenClosed
-
-        warning == null && restore != null ->
-            stringResource(R.string.composer_undo) to { actions.onRestore(restore) }
-
-        else -> null to {}
-    }
-    val detail = when {
-        warning != null -> null
-
-        problem == AskAnswerProblem.Unanswered ->
-            stringResource(R.string.composer_answer_question_first_detail)
-
-        problem == null && stayed != null -> stayed.detail
-
-        problem == null && closed != null -> "“${closed.preview}”"
+        state.slowLinkMs != null -> Notice(
+            stringResource(R.string.composer_slow_link, state.slowLinkMs),
+            actions.onDismissSlowLink
+        )
 
         else -> null
     }
-    ComposerToast(
-        text = text,
-        onDismiss = dismiss,
-        modifier = modifier,
-        detail = detail,
-        action = action,
-        // Undo takes the closed prompt itself, and dismissing would let its files go first.
-        actionDismisses = dismiss !== actions.onForgetClosed,
-        onAction = onAction
-    )
+}
+
+@Composable
+private fun askProblemText(problem: AskAnswerProblem): String = when (problem) {
+    AskAnswerProblem.Unanswered -> stringResource(R.string.composer_answer_question_first)
+    AskAnswerProblem.Changed -> stringResource(R.string.composer_ask_changed)
+    AskAnswerProblem.TooLong -> stringResource(UiR.string.ui_agent_ask_too_long)
+    is AskAnswerProblem.Failed -> stringResource(R.string.composer_ask_failed, problem.error)
 }

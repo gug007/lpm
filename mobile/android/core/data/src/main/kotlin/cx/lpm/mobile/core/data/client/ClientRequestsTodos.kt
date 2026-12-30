@@ -9,8 +9,12 @@ fun LpmClient.requestTodos() = send(Wire.todos())
 fun LpmClient.todoAdd(project: String, text: String, nextOn: String?) =
     send(Wire.todoAdd(project, text, nextOn = nextOn))
 
-fun LpmClient.todoUpdate(id: String, status: String? = null, nextOn: String? = null) =
-    send(Wire.todoUpdate(id, status, nextOn))
+fun LpmClient.todoUpdate(
+    id: String,
+    status: String? = null,
+    nextOn: String? = null,
+    project: String? = null
+) = send(Wire.todoUpdate(id, status, nextOn, project))
 
 fun LpmClient.todoMove(id: String, before: String?, after: String?) =
     send(Wire.todoMove(id, before, after))

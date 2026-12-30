@@ -46,6 +46,8 @@ struct ConversationAnswer: View, Equatable {
     let onForkCopy: (() -> Void)?
     /// Asks about words of it in a fork; nil where the agent can't fork.
     var onAskAside: ((String) -> Void)?
+    /// Keeps words of it as a to-do; nil on a Mac without them.
+    var onTodo: ((String) -> Void)?
     var onRunCommand: ((String) -> Void)?
 
     static func == (a: Self, b: Self) -> Bool {
@@ -54,7 +56,8 @@ struct ConversationAnswer: View, Equatable {
             && a.last == b.last && a.pin == b.pin
             && a.project == b.project && a.source == b.source && a.media.made == b.media.made && a.media.named == b.media.named
             && (a.onFork == nil) == (b.onFork == nil) && (a.onForkCopy == nil) == (b.onForkCopy == nil)
-            && (a.onAskAside == nil) == (b.onAskAside == nil) && (a.onRunCommand == nil) == (b.onRunCommand == nil)
+            && (a.onAskAside == nil) == (b.onAskAside == nil) && (a.onTodo == nil) == (b.onTodo == nil)
+            && (a.onRunCommand == nil) == (b.onRunCommand == nil)
     }
 
     var body: some View {
@@ -70,7 +73,7 @@ struct ConversationAnswer: View, Equatable {
                                    onTapRead: read ? { model.speech.jump(block: $0, offset: $1) } : nil,
                                    labels: true, ask: reply ? onCompose : nil,
                                    offers: ConversationSelectionOffers(onQuote: { onCompose(quotedLines($0)) },
-                                                                       onAskAside: onAskAside))
+                                                                       onAskAside: onAskAside, onTodo: onTodo))
                 .environment(\.openURL, OpenURLAction { url in
                     guard let path = links.path(of: url) else { return .systemAction }
                     onOpenPath(path)

@@ -2,8 +2,8 @@ import CryptoKit
 import Foundation
 
 // The few app types the Demo*.swift files and the helpers copied with them use, from
-// ClaudeAccountModel.swift, LpmProtocol.swift, ProjectAgents.swift and
-// FileEditScreen.swift, so the demo compiles on its own.
+// ClaudeAccountModel.swift, LpmProtocol.swift, ProjectAgents.swift, NotesStore.swift
+// and FileEditScreen.swift, so the demo compiles on its own.
 
 enum FileEditScreen {
     static func sha256(_ data: Data) -> String {
@@ -52,6 +52,10 @@ enum ClaudeAccountChoice: Equatable {
 struct Action {
     let cmd: String
     let prompt: String
+}
+
+enum NotesStore {
+    static let newChatTitle = "New chat"
 }
 
 enum Wire {

@@ -147,10 +147,26 @@ class NotesStoreDemoTest {
     }
 
     @Test
-    fun `an empty title creates nothing and a missing chat reports why`() = runTest {
+    fun `a chat without a name takes its first note's words`() = runTest {
         val t = demoSession()
+        t.notes.screenDidOpen("storefront")
+        t.settle()
         t.notes.createChat("storefront", "   ")
-        assertTrue(t.notes.state.value.chatMutating.isEmpty())
+        t.settle()
+        val chat = t.notes.state.value.createdChatId["storefront"]!!
+        assertEquals("New chat", t.notes.state.value.title("storefront", chat))
+        val text = "Ask the bank about the refund limits before Monday"
+        t.notes.addNote("storefront", chat, text, emptyList())
+        t.settle()
+        assertEquals(
+            "Ask the bank about the refund…",
+            t.notes.state.value.title("storefront", chat)
+        )
+    }
+
+    @Test
+    fun `a missing chat reports why`() = runTest {
+        val t = demoSession()
         t.notes.renameChat("storefront", "gone", "New")
         t.settle()
         assertEquals(

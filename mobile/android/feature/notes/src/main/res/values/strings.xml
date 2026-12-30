@@ -16,6 +16,8 @@
     <string name="notes_unpin">Unpin</string>
     <string name="notes_pinned">Pinned</string>
     <string name="notes_draft">Draft</string>
+    <string name="notes_shared_with">Shared with %1$s</string>
+    <string name="notes_other_projects">In other projects</string>
     <string name="notes_search_failed">Search failed</string>
     <string name="notes_no_results">No Results for “%1$s”</string>
     <string name="notes_no_results_hint">Check the spelling or try a new search.</string>
@@ -24,6 +26,7 @@
     <string name="notes_empty_description">Keep ideas, links and snippets for this project here. They stay on your Mac.</string>
 
     <string name="notes_chat_new_title">New chat</string>
+    <string name="notes_chat_new_message">Leave it empty to name it after its first note.</string>
     <string name="notes_chat_title_field">Title</string>
     <string name="notes_chat_create">Create</string>
     <string name="notes_chat_rename_title">Rename chat</string>

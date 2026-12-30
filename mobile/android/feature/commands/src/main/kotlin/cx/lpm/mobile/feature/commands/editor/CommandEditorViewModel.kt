@@ -47,6 +47,8 @@ class CommandEditorViewModel @AssistedInject constructor(
         s?.store<LpmCommandsStore>()?.state?.map { it.lists[project] } ?: flowOf(null)
     }
 
+    private val canSetAgentUse: Boolean get() = watch.store?.skillAgentUseAvailable == true
+
     private val draft =
         MutableStateFlow(CommandDraft.of(key, watch.store?.state?.value?.lists?.get(project)))
 
@@ -66,6 +68,7 @@ class CommandEditorViewModel @AssistedInject constructor(
             problem = d.problem(l),
             places = placesFor(d, l),
             canKeepOutOfGit = canKeepOutOfGit(d, l),
+            canSetAgentUse = canSetAgentUse,
             warnCommitted = warnsCommitted(d, l),
             saving = w.saving,
             error = w.error,
@@ -75,7 +78,7 @@ class CommandEditorViewModel @AssistedInject constructor(
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        CommandEditorUiState(draft.value)
+        CommandEditorUiState(draft.value, canSetAgentUse = canSetAgentUse)
     )
 
     init {
@@ -95,11 +98,14 @@ class CommandEditorViewModel @AssistedInject constructor(
 
     fun setKeepOutOfGit(keep: Boolean) = draft.update { it.copy(keepOutOfGit = keep) }
 
+    fun setAgentsCanUse(on: Boolean) = draft.update { it.copy(agentsCanUse = on) }
+
     /** Writes the skill, and [thenConvert] turns it into an other skill once that worked. */
     fun save(thenConvert: Boolean = false) {
         val d = draft.value
         if (!d.isValid) return
         val keepOutOfGit = d.keepOutOfGit.takeIf { uiState.value.canKeepOutOfGit }
+        val agentsCanUse = d.agentsCanUse.takeIf { canSetAgentUse }
         commit { store ->
             val saved = store.save(
                 project,
@@ -107,7 +113,8 @@ class CommandEditorViewModel @AssistedInject constructor(
                 d.description.trimmingWhitespace(),
                 d.body,
                 d.original,
-                keepOutOfGit
+                keepOutOfGit,
+                agentsCanUse
             )
             if (!thenConvert || saved is CommandOutcome.Failed) return@commit saved
             base.value = d.copy(original = d.place)

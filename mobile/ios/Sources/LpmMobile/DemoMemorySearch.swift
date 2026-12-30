@@ -17,7 +17,7 @@ extension DemoServer {
     }
 
     private func memoryHits(_ project: String, _ words: [String]) -> [[String: Any]] {
-        sortedMemoryDocs(memoryOwner(project)).compactMap { doc in
+        sortedMemoryDocs(world.originalName(of: project)).compactMap { doc in
             let title = doc.title.lowercased()
             let all = "\(title)\n\(doc.name)\n\(doc.content.lowercased())"
             guard words.allSatisfy(all.contains) else { return nil }

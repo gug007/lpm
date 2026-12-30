@@ -58,6 +58,7 @@ struct TerminalComposer: View {
     @State private var historyStart: HistoryScreen.Filter = .all
     @State private var showMemory = false
     @State private var showActions = false
+    @State private var showTodos = false
     @State private var editingKeys = false
     @State private var showCommands = false
     @State private var commandDraft: LpmCommandDraft?
@@ -87,7 +88,7 @@ struct TerminalComposer: View {
 
     /// One of the sheets this opens is up.
     private var covered: Bool {
-        showHistory || showMemory || showActions || showCommands || editingKeys
+        showHistory || showMemory || showTodos || showActions || showCommands || editingKeys
             || store.showVariants || commandDraft != nil || firstCopy != nil
     }
 
@@ -445,6 +446,7 @@ struct TerminalComposer: View {
                 }
                 .environment(model)
             }
+            .sheet(isPresented: $showTodos) { ProjectTodosSheet(project: project).environment(model) }
             .sheet(isPresented: $showActions) {
                 ComposerActionsSheet(store: store).environment(model)
             }
@@ -459,6 +461,7 @@ struct TerminalComposer: View {
                                           reloadMenu: { model.loadSlash(termId, project: project) }))
             .modifier(ComposerNotices(toast: $toast, transformError: $store.transformError,
                                       uploadError: $store.uploadError, onOpenDrafts: { openHistory(.drafts) },
+                                      onOpenTodos: { showTodos = true },
                                       onRestore: { store.restoreText($0.text, tabId: $0.tab) },
                                       onReopen: { store.reopenPrompt($0) }))
             .onChange(of: toast) { _, shown in store.forgetClosed(except: shown?.reopens) }
@@ -1025,7 +1028,7 @@ struct TerminalComposer: View {
             if !text.isEmpty {
                 model.historySaveDraft(message: store.text, project: project, id: termId, label: label,
                                        draft: store.activeTab.draft)
-                toast = ComposerToast(text: "Saved to your drafts", action: "Open Drafts")
+                toast = ComposerToast(text: "Saved to your drafts", action: "Open Drafts", tap: .drafts)
             }
         } label: { Label("Save as draft", systemImage: "tray.and.arrow.down") }
 
@@ -1120,7 +1123,7 @@ struct TerminalComposer: View {
         } else {
             store.text = before + (before.hasSuffix("\n") ? "\n" : "\n\n") + picked
             toast = ComposerToast(text: "Added after your draft", action: "Undo",
-                                  restore: ComposerRestore(tab: store.activeTab.id, text: before))
+                                  tap: .restore(ComposerRestore(tab: store.activeTab.id, text: before)))
         }
         focused = true
     }
@@ -1516,18 +1519,19 @@ private struct ComposerNotices: ViewModifier {
     @Binding var transformError: String?
     @Binding var uploadError: String?
     let onOpenDrafts: () -> Void
+    let onOpenTodos: () -> Void
     let onRestore: (ComposerRestore) -> Void
     let onReopen: (UUID) -> Void
 
     func body(content: Content) -> some View {
         content
             .composerToast($toast) { shown in
-                if let closed = shown.reopens {
-                    onReopen(closed)
-                } else if let restore = shown.restore {
-                    onRestore(restore)
-                } else {
-                    onOpenDrafts()
+                switch shown.tap {
+                case .drafts: onOpenDrafts()
+                case .todos: onOpenTodos()
+                case .restore(let before): onRestore(before)
+                case .reopen(let closed): onReopen(closed)
+                case nil: break
                 }
             }
             .onChange(of: transformError, initial: true) { _, error in

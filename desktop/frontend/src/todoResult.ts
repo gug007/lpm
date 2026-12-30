@@ -1,6 +1,6 @@
 import { findAction } from "./actionTree";
 import { actionRunKey, type ActionRunMark } from "./store/actionRunMarks";
-import type { ActionInfo } from "./types";
+import type { ActionInfo, PullRequestInfo } from "./types";
 
 // What a finished to-do's review card shows of its run: the files it left
 // changed and the last action run since it started.
@@ -9,6 +9,47 @@ export interface FileLines {
   path: string;
   added: number;
   removed: number;
+}
+
+/** What a run changed, and the files that were uncommitted as it began (todo_run_files.rs). */
+export interface RunFiles {
+  files: FileLines[];
+  before: string[];
+}
+
+/** The uncommitted files a run changed apart from the others; all of them when
+ *  nothing tells the two. `before`: the others were all changed before the run. */
+export function splitFiles(
+  files: readonly FileLines[],
+  run: RunFiles | null,
+): { own: FileLines[]; others: FileLines[]; before: boolean } {
+  if (!run) return { own: [...files], others: [], before: false };
+  const own = new Set(run.files.map((f) => f.path));
+  const earlier = new Set(run.before);
+  const others = files.filter((f) => !own.has(f.path));
+  return { own: run.files, others, before: others.every((f) => earlier.has(f.path)) };
+}
+
+export interface GivenAnswer {
+  text: string;
+  at: number | null;
+}
+
+// The transcript's clock may run a little ahead of lpm's.
+const AHEAD_MS = 5000;
+
+/** The last of a chat's answers, newest first, that a run ending at `endedAt` gave. */
+export function answerOfRun(given: readonly GivenAnswer[] | null, endedAt: number): string | null {
+  const last = given?.find((a) => !endedAt || a.at === null || a.at <= endedAt + AHEAD_MS);
+  return last?.text.trim() ? last.text : null;
+}
+
+/** "6 min", "2h 5m": how long a run took, or "" for one lpm didn't time. */
+export function ranFor(ms: number): string {
+  if (ms <= 0) return "";
+  const mins = Math.max(1, Math.round(ms / 60_000));
+  if (mins < 60) return `${mins} min`;
+  return mins % 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m` : `${mins / 60}h`;
 }
 
 export const SHOWN_FILES = 4;
@@ -45,4 +86,17 @@ export function lastRunSince(marks: Record<string, ActionRunMark>, project: stri
 
 export function actionLabel(actions: readonly ActionInfo[], name: string): string {
   return findAction(actions, name)?.label || name;
+}
+
+/** The pull request a finished run is in: the branch's open one, or the merged
+ *  one that took what the run changed. */
+export function prOfRun(
+  pr: PullRequestInfo | null | undefined,
+  files: readonly FileLines[] | null | undefined,
+  run: RunFiles | null,
+): PullRequestInfo | null {
+  if (!pr) return null;
+  if (pr.state === "OPEN") return pr;
+  const took = pr.state === "MERGED" && pr.headMerged !== false && files?.length === 0;
+  return took && run?.files.length !== 0 ? pr : null;
 }

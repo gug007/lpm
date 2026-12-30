@@ -17,7 +17,9 @@ data class MemorySession(
     // Unix seconds.
     val updatedAt: Long,
     val size: Int,
-    val content: String
+    val content: String,
+    /** Where the work stands; only a list says it. */
+    val stage: MemoryStage? = null
 ) {
     val id: String get() = name
 
@@ -28,8 +30,21 @@ data class MemorySession(
             path = o.string("path").orEmpty(),
             updatedAt = o.long("updatedAt") ?: 0,
             size = o.int("size") ?: 0,
-            content = o.string("content").orEmpty()
+            content = o.string("content").orEmpty(),
+            stage = o.obj("stage")?.let(MemoryStage::parse)
         )
+    }
+}
+
+/**
+ * Where a session's work stands, as the Mac reads it off the whole document: what
+ * comes next, else how things are.
+ */
+data class MemoryStage(val next: Boolean, val text: String) {
+    companion object {
+        fun parse(o: JsonObject): MemoryStage? = o.string("text")?.takeIf { it.isNotEmpty() }?.let {
+            MemoryStage(next = o.bool("next") == true, text = it)
+        }
     }
 }
 

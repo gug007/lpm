@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type FocusEvent } from "react";
-import { ChevronDown, Play, Trash2, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, Play, Trash2, X } from "lucide-react";
 import { agentName } from "../../agentHandoff";
 import type { ComposerValue } from "../../composerValue";
 import { toast } from "../../notifications/toast";
@@ -8,14 +8,17 @@ import { useAppStore } from "../../store/app";
 import { updateTodo } from "../../store/todos";
 import { deleteTodo } from "../../todoDelete";
 import { editedImages, todoEditable, todoFromEditable } from "../../todoImages";
+import { errorText, runTodoIn, setTodoStatus } from "../../todoRun";
 import {
-  errorText,
   lastTodoAgent,
+  lastTodoTarget,
   rememberTodoAgent,
-  runTodoIn,
-  setTodoStatus,
-  type TodoPlace,
-} from "../../todoRun";
+  rememberTodoPick,
+  rememberTodoTarget,
+  runWords,
+  todoPick,
+  type TodoTarget,
+} from "../../todoRunChoices";
 import type { Todo } from "../../todos";
 import { pickedDay } from "../../todoDay";
 import { AI_CLI_OPTIONS } from "../../types";
@@ -25,7 +28,9 @@ import { AnchoredSelect } from "../ui/AnchoredSelect";
 import { BTN_PRIMARY, ICON_ACTION, ICON_ACTION_DANGER } from "../ui/buttons";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { TodoDayPicker } from "./TodoDayPicker";
+import { TodoDoneCard } from "./TodoDoneCard";
 import { TodoImageStrip } from "./TodoImageStrip";
+import { TodoModelMenu } from "./TodoModelMenu";
 import { TodoResultCard } from "./TodoResultCard";
 import { TodoRunningCard } from "./TodoRunningCard";
 import { TodoTabPicker } from "./TodoTabPicker";
@@ -38,12 +43,14 @@ interface TodoPanelProps {
   projects: TodoProjectOption[];
   projectLabel: (name: string) => string;
   onClose: () => void;
+  // Beside the list in a project's To-dos tab rather than on the To-dos page: it
+  // brings its own padding, and its top doesn't move the window.
+  inTab?: boolean;
+  // False while its tab is hidden.
+  visible?: boolean;
 }
 
-// "tab": a tab that's already open, picked when it's sent (TodoTabPicker).
-type PanelPlace = TodoPlace | "tab";
-
-const PLACES: { value: PanelPlace; label: string }[] = [
+const PLACES: { value: TodoTarget; label: string }[] = [
   { value: "here", label: "New tab" },
   { value: "copy", label: "Duplicate" },
   { value: "worktree", label: "Worktree" },
@@ -55,11 +62,12 @@ const failed = (what: string) => (e: unknown) => toast.error(`${what}: ${errorTe
 // One to-do beside the list: its prompt to read and change in the composer's
 // field, images and all, the project it's for, and the one button that hands
 // it to an agent.
-export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelProps) {
+export function TodoPanel({ todo, projects, projectLabel, onClose, inTab = false, visible = true }: TodoPanelProps) {
   const seed = useMemo(() => todoEditable(todo.text), [todo.text]);
   const [draft, setDraft] = useState<ComposerValue>(seed);
-  const [agent, setAgent] = useState(lastTodoAgent);
-  const [place, setPlace] = useState<PanelPlace>("here");
+  const [pick, setPick] = useState(() => todoPick(lastTodoAgent()));
+  const { agent } = pick;
+  const [place, setPlace] = useState(lastTodoTarget);
   const [options, setOptions] = useState(false);
   const [picking, setPicking] = useState(false);
   const sent = useRef(todo.text);
@@ -90,6 +98,10 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
     if (!e.currentTarget.contains(e.relatedTarget as Node | null)) saveText();
   };
   const edited = () => ({ ...todo, text: todoFromEditable(draft) || todo.text });
+  const choosePlace = (next: TodoTarget) => {
+    setPlace(next);
+    rememberTodoTarget(next);
+  };
   const run = () => {
     saveText();
     if (place === "tab") {
@@ -101,8 +113,16 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
   };
 
   return (
-    <aside aria-label="To-do" className="flex w-[22rem] shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] pl-5 @max-[40rem]/todopage:w-full @max-[40rem]/todopage:border-l-0 @max-[40rem]/todopage:pl-0">
-      <div className="app-drag flex items-center gap-1 pt-1.5">
+    <aside
+      aria-label="To-do"
+      className={`flex w-[22rem] shrink-0 flex-col gap-3 overflow-y-auto border-l border-[var(--border)] @max-[40rem]/todopage:w-full @max-[40rem]/todopage:border-l-0 ${
+        inTab ? "px-4 py-1.5" : "pl-5 @max-[40rem]/todopage:pl-0"
+      }`}
+    >
+      <div className={`flex items-center gap-1 pt-1.5 ${inTab ? "" : "app-drag"}`}>
+        <button type="button" onClick={onClose} aria-label="Back to the list" title="Back to the list" className={`${ICON_ACTION} hidden @max-[40rem]/todopage:flex`}>
+          <ChevronLeft size={15} />
+        </button>
         <span className="text-[12px] text-[var(--text-muted)]">Added {relativeAgo(Math.floor(todo.createdAt / 1000))}</span>
         <span className="flex-1" />
         <button type="button" onClick={() => void deleteTodo(edited())} aria-label="Delete to-do" title="Delete" className={ICON_ACTION_DANGER}>
@@ -164,22 +184,32 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
               <AnchoredSelect
                 value={agent}
                 options={AI_CLI_OPTIONS.map((o) => o.value)}
-                onChange={setAgent}
+                onChange={(next) => setPick(todoPick(next))}
                 label={agentName}
                 ariaLabel="Agent"
                 triggerClassName="min-w-0 flex-1"
               />
             </div>
           )}
+          {place !== "tab" && (
+            <TodoModelMenu
+              pick={pick}
+              onChange={(next) => {
+                setPick(next);
+                rememberTodoPick(next);
+              }}
+              projectName={todo.project}
+            />
+          )}
           <button type="button" onClick={run} disabled={!todo.project} className={`${BTN_PRIMARY} flex h-9 items-center justify-center gap-2`}>
             {place === "tab" ? <ForwardIcon size={13} /> : <Play size={12} fill="currentColor" aria-hidden />}
-            {!todo.project ? "Pick a project to run it" : place === "tab" ? "Send to an open tab" : `Run in ${projectLabel(todo.project)}`}
+            {!todo.project ? "Pick a project to run it" : place === "tab" ? "Send to an open tab" : runWords(place, projectLabel(todo.project))}
           </button>
           <button type="button" onClick={() => setOptions((on) => !on)} aria-expanded={options} className="flex items-center gap-1 self-start text-[12px] text-[var(--text-muted)] hover:text-[var(--text-secondary)]">
             {PLACES.find((p) => p.value === place)?.label} · Options
             <ChevronDown size={12} className={`transition-transform ${options ? "rotate-180" : ""}`} />
           </button>
-          {options && <SegmentedControl value={place} options={PLACES} onChange={setPlace} fullWidth ariaLabel="Where it runs" />}
+          {options && <SegmentedControl value={place} options={PLACES} onChange={choosePlace} fullWidth ariaLabel="Where it runs" />}
           <TodoWaitingNote todo={todo} />
           {picking && <TodoTabPicker todo={edited()} onClose={() => setPicking(false)} />}
         </div>
@@ -187,9 +217,10 @@ export function TodoPanel({ todo, projects, projectLabel, onClose }: TodoPanelPr
 
       {todo.status === "running" && <TodoRunningCard todo={todo} />}
 
-      {todo.status === "review" && <TodoResultCard todo={todo} projectLabel={projectLabel} />}
+      {todo.status === "review" && <TodoResultCard todo={todo} projectLabel={projectLabel} visible={visible} />}
 
-      {todo.status === "done" && (
+      {todo.status === "done" && todo.beganAt > 0 && <TodoDoneCard todo={todo} />}
+      {todo.status === "done" && !todo.beganAt && (
         <button type="button" onClick={() => void setTodoStatus(todo, "todo")} className={`${TODO_SMALL} self-start`}>
           Mark not done
         </button>

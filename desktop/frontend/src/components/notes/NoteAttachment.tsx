@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState } from "react";
-import { toast } from "../../notifications/toast";
-import { NotesReadAttachment, NotesSaveAttachment, NotesSaveAttachmentData } from "../../../bridge/commands";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { FileText } from "lucide-react";
+import { NotesReadAttachment } from "../../../bridge/commands";
 import type { notes } from "../../../bridge/models";
-import { isPeerName } from "../../peer/markers";
+import { toast } from "../../notifications/toast";
 import { base64ToBytes, bytesToBlobUrl } from "../../download";
 import { logDiagnostic } from "../../diagnostics";
 import { DownloadIcon, XIcon } from "../icons";
 import { Modal } from "../ui/Modal";
+import { NoteFileText } from "./NoteFileText";
+import { mayBeText, textOf } from "./noteText";
 import { formatSize } from "./notesFormat";
+import { saveAttachment } from "./saveAttachment";
 
 const LIGHTBOX_BTN =
   "rounded-md bg-black/60 p-1.5 text-white transition-colors hover:bg-black/80";
@@ -61,20 +64,26 @@ export function NoteAttachment({ projectName, attachment }: NoteAttachmentProps)
     [],
   );
 
-  const download = async () => {
+  const download = () => void saveAttachment(projectName, attachment);
+  // Read when it is asked for and let go of with Hide, never written anywhere.
+  const readable = !isImage && mayBeText(attachment);
+  const [text, setText] = useState<string | null>(null);
+  const hide = useCallback(() => setText(null), []);
+  const openText = async () => {
+    let read: string | null;
     try {
-      // A paired machine's attachment is saved here, where the folder is picked.
-      const path = isPeerName(projectName)
-        ? await NotesSaveAttachmentData(
-            attachment.name,
-            await NotesReadAttachment(projectName, attachment.hash),
-          )
-        : await NotesSaveAttachment(projectName, attachment.hash, attachment.name);
-      if (path) toast.success(`Saved to ${path}`);
+      read = textOf(base64ToBytes(await NotesReadAttachment(projectName, attachment.hash)));
     } catch (err) {
-      toast.error(`Save: ${err}`);
+      toast.error(`Open: ${err}`);
+      return;
     }
+    if (read === null) download();
+    else setText(read);
   };
+
+  if (text !== null) {
+    return <NoteFileText attachment={attachment} text={text} onSave={download} onHide={hide} />;
+  }
 
   if (isImage && url) {
     return (
@@ -109,11 +118,11 @@ export function NoteAttachment({ projectName, attachment }: NoteAttachmentProps)
 
   return (
     <button
-      onClick={download}
+      onClick={readable ? () => void openText() : download}
       className="flex items-center gap-2 rounded-md border border-[var(--border)] px-2.5 py-1.5 text-[12px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-      title={`Download ${attachment.name}`}
+      title={readable ? `Read ${attachment.name}` : `Download ${attachment.name}`}
     >
-      <DownloadIcon />
+      {readable ? <FileText size={14} strokeWidth={1.8} aria-hidden="true" /> : <DownloadIcon />}
       <span className="max-w-[220px] truncate">{attachment.name}</span>
       <span className="text-[11px] text-[var(--text-muted)]">{formatSize(attachment.size)}</span>
     </button>

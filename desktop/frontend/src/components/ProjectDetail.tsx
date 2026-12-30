@@ -26,7 +26,8 @@ import { DeleteServiceDialog } from "./project-detail/DeleteServiceDialog";
 import { ServiceContextMenu } from "./project-detail/ServiceContextMenu";
 import { ServiceForm } from "./project-detail/ServiceForm";
 import { ResumeSessionModal } from "./project-detail/ResumeSessionModal";
-import { launchRemoteAgent, resumeRemoteSession } from "../remoteAgentTabs";
+import { continueTodoChat, launchRemoteAgent, resumeRemoteSession } from "../remoteAgentTabs";
+import { todoReopened } from "../todoChat";
 import { attachTodoTab } from "../todoRun";
 import { todoTabRef } from "../todos";
 import { RowMenus } from "./project-detail/RowMenus";
@@ -367,6 +368,11 @@ export function ProjectDetail({
           tab.agent,
           background,
           todoId ? (tabId) => void attachTodoTab(todoId, todoTabRef(project.name, tabId)) : undefined,
+        );
+      } else if (tab?.resume?.todoId) {
+        const { todoId, prompt } = tab.resume;
+        void continueTodoChat(terminalRef.current, project.name, tab.resume, background).then((id) =>
+          todoReopened(todoId, project.name, id ?? "", !!prompt),
         );
       } else if (tab?.resume) {
         resumeRemoteSession(terminalRef.current, project.name, tab.resume);

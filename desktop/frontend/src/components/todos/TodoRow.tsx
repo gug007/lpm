@@ -1,26 +1,37 @@
 import type { MouseEvent, PointerEvent } from "react";
 import { GripVertical, Pencil } from "lucide-react";
-import { useTodoNeedsYou } from "../../hooks/useTodoNeedsYou";
+import { shortAgent } from "../../agentHandoff";
 import { relativeTime } from "../../relativeTime";
-import { openTodoTab, setTodoStatus } from "../../todoRun";
+import { setTodoStatus } from "../../todoRun";
 import { todoDay } from "../../todoDay";
-import { todoHasTab, waitingTab, type Todo } from "../../todos";
+import { waitingTab, type Todo } from "../../todos";
 import { TodoDayMark } from "./TodoDayMark";
 import { TodoMark } from "./TodoMark";
+import { TodoRowProject } from "./TodoRowProject";
+import { TodoRowRan } from "./TodoRowRan";
 import { TodoRunButton } from "./TodoRunButton";
 import { TodoTitle } from "./TodoTitle";
-import { shortAgent, TODO_INBOX_TAG, TODO_SMALL, TODO_TAG } from "./todoStyles";
+import { todoEnded, TODO_INBOX_TAG, TODO_TAG } from "./todoStyles";
+import type { TodoProjectOption } from "./useTodoProjects";
 
 interface TodoRowProps {
   todo: Todo;
-  // The project's name for its tag; null leaves the tag out (a project's own list).
-  projectLabel: string | null;
+  // Whether its project shows as a tag (left out in a project's own list).
+  showProject: boolean;
+  // The projects it can be for, and how one is named.
+  projects: TodoProjectOption[];
+  projectLabel: (name: string) => string;
   selected: boolean;
   // Picked together with others, for one action on all of them.
   picked: boolean;
+  // Its agent stopped to ask something.
+  asks: boolean;
   // The agent Run starts.
   agent: string;
   onClick: (todo: Todo, e: MouseEvent) => void;
+  onMenu: (todo: Todo, e: MouseEvent<HTMLElement>) => void;
+  // Its right-click menu is open.
+  menuOpen: boolean;
   // Set for a waiting to-do the list lets you drag to a new place.
   onGrab?: (todo: Todo, e: PointerEvent<HTMLElement>) => void;
   dragging: boolean;
@@ -32,7 +43,10 @@ const ago = (ms: number) => relativeTime(Math.floor(ms / 1000));
 
 function meta(todo: Todo, asks: boolean): { text: string; tone: string } {
   if (asks) return { text: `${shortAgent(todo.agent)} needs you`, tone: "font-medium text-[var(--accent-amber-text)]" };
-  if (todo.status === "review") return { text: `${shortAgent(todo.agent)} finished`, tone: "text-[var(--accent-blue)]" };
+  if (todo.status === "review") {
+    const { said, tone } = todoEnded(todo);
+    return { text: `${shortAgent(todo.agent)} ${said}`, tone };
+  }
   if (todo.status === "running") return { text: `${shortAgent(todo.agent)} · ${ago(todo.runAt)}`, tone: "text-[var(--text-secondary)]" };
   if (todo.status === "done") return { text: ago(todo.doneAt), tone: "text-[var(--text-muted)]" };
   if (waitingTab(todo)) return { text: "Waiting in a tab", tone: "text-[var(--text-secondary)]" };
@@ -48,8 +62,7 @@ const TAIL =
 
 // One to-do, the same wherever it's listed: its box, its title, its project,
 // how it stands, and what can be done with it from here.
-export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, onGrab, dragging, line }: TodoRowProps) {
-  const asks = useTodoNeedsYou(todo);
+export function TodoRow({ todo, showProject, projects, projectLabel, selected, picked, asks, agent, onClick, onMenu, menuOpen, onGrab, dragging, line }: TodoRowProps) {
   const { text, tone } = meta(todo, asks);
   const day = todoDay(todo);
   const done = todo.status === "done";
@@ -57,10 +70,13 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
     ? "bg-[color-mix(in_srgb,var(--accent-blue)_14%,transparent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent-blue)_45%,transparent)]"
     : selected
       ? "bg-[var(--bg-active)]"
-      : "hover:bg-[var(--bg-hover)] focus-within:bg-[var(--bg-hover)]";
+      : menuOpen
+        ? "bg-[var(--bg-hover)]"
+        : "hover:bg-[var(--bg-hover)] focus-within:bg-[var(--bg-hover)]";
   return (
     <div
       data-todo-id={todo.id}
+      onContextMenu={(e) => onMenu(todo, e)}
       className={`group relative flex h-10 items-center gap-2.5 rounded-md pl-1 pr-2.5 transition-colors @max-[45rem]/todos:h-auto @max-[45rem]/todos:flex-wrap @max-[45rem]/todos:gap-y-1 @max-[45rem]/todos:py-2 ${tint} ${dragging ? "opacity-40" : ""}`}
     >
       {line && <span className={`${LINE} ${line === "above" ? "-top-px" : "-bottom-px"}`} aria-hidden />}
@@ -97,21 +113,22 @@ export function TodoRow({ todo, projectLabel, selected, picked, agent, onClick, 
         />
       </button>
       <span className={TAIL}>
-        {projectLabel !== null && (
-          <span className={todo.project ? TODO_TAG : TODO_INBOX_TAG} title={projectLabel}>
-            {projectLabel}
+        {showProject && (
+          <span className={todo.project ? TODO_TAG : TODO_INBOX_TAG} title={projectLabel(todo.project)}>
+            {projectLabel(todo.project)}
           </span>
         )}
         <span className={`w-28 shrink-0 truncate text-right text-[12px] @max-[45rem]/todos:w-auto @max-[45rem]/todos:text-left ${tone}`}>
           {day ? <TodoDayMark {...day} /> : text}
         </span>
         <span className="flex w-40 shrink-0 justify-end @max-[45rem]/todos:ml-auto @max-[45rem]/todos:w-auto">
-          {todo.status === "todo" && todo.project !== "" && <TodoRunButton todo={todo} agent={agent} shown={selected} />}
-          {(todo.status === "running" || todo.status === "review") && todoHasTab(todo) && (
-            <button type="button" onClick={() => openTodoTab(todo)} className={TODO_SMALL}>
-              Open tab
-            </button>
-          )}
+          {todo.status === "todo" &&
+            (todo.project ? (
+              <TodoRunButton todo={todo} agent={agent} projectLabel={projectLabel(todo.project)} shown={selected} />
+            ) : (
+              <TodoRowProject todo={todo} projects={projects} projectLabel={projectLabel} shown={selected} />
+            ))}
+          {(todo.status === "running" || todo.status === "review") && <TodoRowRan todo={todo} />}
         </span>
       </span>
     </div>

@@ -20,7 +20,9 @@ mod skills;
 mod write;
 
 pub use edit::update_agent_skill;
+pub(crate) use edit::{opt_out_edit, OptOutEdit};
 pub use generate::generate_agent_skill;
+pub(crate) use scan::yaml_truthy;
 pub(crate) use skills::CODEX_OPT_OUT;
 pub use skills::{create_agent_skill, delete_agent_skill, preview_agent_skill_delete};
 pub use write::{read_agent_capability, write_agent_capability};

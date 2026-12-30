@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.MemoryStage
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -85,6 +86,27 @@ class MemoryScreenTest {
             )
         )
         compose.onNodeWithText("Shared with storefront").assertExists()
+    }
+
+    @Test
+    fun aRowSaysWhatComesNextElseHowThingsAre() {
+        show(
+            MemoryUiState(
+                loading = false,
+                rows = listOf(
+                    checkout.copy(stage = MemoryStage(next = true, text = "wire the picker")),
+                    MemoryRowUi(
+                        name = "search",
+                        title = "Search",
+                        subtitle = "",
+                        stamp = "",
+                        stage = MemoryStage(next = false, text = "Released.")
+                    )
+                )
+            )
+        )
+        compose.onNodeWithText("Next: wire the picker").assertExists()
+        compose.onNodeWithText("Released.").assertExists()
     }
 
     @Test

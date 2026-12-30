@@ -1,3 +1,4 @@
+import { goalOf, plainLine } from "./memoryStage";
 import { queryTokens } from "./palette/match";
 import type { MemorySession } from "./types";
 
@@ -11,20 +12,6 @@ export function memoryMatches(query: string, ...texts: (string | undefined)[]): 
   return queryTokens(query).every((word) => all.includes(word));
 }
 
-/** The first line under "## Goal": what the work is about, far more telling
- *  than the session's id. */
-export function goalOf(content: string): string {
-  const lines = content.split("\n");
-  const start = lines.findIndex((l) => /^##\s+Goal\b/i.test(l.trim()));
-  if (start < 0) return "";
-  for (let i = start + 1; i < lines.length; i++) {
-    const t = lines[i].trim();
-    if (t.startsWith("##")) break;
-    if (t) return t;
-  }
-  return "";
-}
-
 export interface MemoryRow {
   session: MemorySession;
   // Its goal, or its id where that says more than the title.
@@ -33,7 +20,6 @@ export interface MemoryRow {
   found: string;
 }
 
-const MARKS = /^(?:[#>*+-]+|\d+\.)\s+|\*\*|`/g;
 // How much of a line fits in a row, and how far into it a word is still in sight.
 const ROW_CHARS = 100;
 const BEFORE = 48;
@@ -44,7 +30,7 @@ function foundIn({ name, content }: MemorySession, shown: string, query: string)
   const held = (line: string) => missing.filter((word) => line.toLowerCase().includes(word)).length;
   let best = "";
   for (const line of content.split("\n")) if (held(line) > held(best)) best = line;
-  const line = best.trim().replace(MARKS, "") || name;
+  const line = plainLine(best) || name;
   const at = Math.min(...missing.map((word) => line.toLowerCase().indexOf(word)).filter((i) => i >= 0));
   if (!(at > BEFORE) || !Number.isFinite(at)) return line;
   return `…${line.slice(Math.max(line.lastIndexOf(" ", at - BEFORE / 2) + 1, at - BEFORE))}`;

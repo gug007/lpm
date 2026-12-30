@@ -44,9 +44,10 @@ class WireCoverageTest {
         "memorySession", "memorySave", "memoryDelete", "memorySearch", "slugify", "notesChats",
         "notesCreateChat",
         "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
-        "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment",
+        "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesSearchOthers",
+        "notesAttachment",
         "restartService", "stopService", "stopRestarting",
-        "restartTerminal", "agentOptions", "agentSessions",
+        "restartTerminal", "restartAgent", "agentOptions", "agentSessions",
         "chatSearch", "resumeSession", "listDir", "locatePath",
         "answerAgent", "agentStatus", "liveActivity", "weeklyRecap", "archiveStatus",
         "startCheck", "startFix",
@@ -56,7 +57,7 @@ class WireCoverageTest {
         "gitMergePrWhenReady", "gitMergePrCancel",
         "gitCommitPatch", "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
         "lpmCommandExpand", "lpmCommandOtherFolder", "lpmCommandConvert", "lpmSkillShare",
-        "lpmSkillUpdates", "lpmSkillUpdate", "agentDialog",
+        "lpmSkillUpdates", "lpmSkillChanges", "lpmSkillUpdate", "agentDialog",
         "pickAgentDialog", "gitDiscardFiles", "gitMergeResolve", "gitMergeStop",
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "actionPopup",
@@ -80,7 +81,7 @@ class WireCoverageTest {
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(281, iosBuilders.toSet().size)
+        assertEquals(284, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

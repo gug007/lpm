@@ -63,6 +63,12 @@ export const NOTIFICATION_EVENTS: NotificationEventSpec[] = [
     hint: "When cleaning up would help",
     defaults: { inApp: true, banner: true },
   },
+  {
+    id: "todoDay",
+    label: "To-dos set for today",
+    hint: "When you first look at lpm that day",
+    defaults: { inApp: true },
+  },
 ];
 
 export const NOTIFICATION_CHANNELS: { id: NotificationChannel; label: string }[] = [

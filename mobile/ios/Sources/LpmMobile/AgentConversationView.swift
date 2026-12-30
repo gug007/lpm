@@ -32,6 +32,8 @@ struct AgentConversationView: View {
     var onForkCopy: ((String) -> Void)? = nil
     /// Asks about words of an entry, by its id, in a fork; nil for an agent that can't fork.
     var onAskAside: ((String, String) -> Void)? = nil
+    /// Keeps words of an entry as a to-do of the project; nil on a Mac without them.
+    var onTodo: ((String) -> Void)? = nil
     /// Opens a new terminal with a shell block's commands typed, ready to run;
     /// nil where the Mac can't.
     var onRunCommand: ((String) -> Void)? = nil
@@ -81,7 +83,7 @@ struct AgentConversationView: View {
         let actions = ConversationRowActions(source: source, links: shown.links,
                                              onOpenPath: onOpenPath, onReview: onReview, onCompose: onCompose,
                                              onEditPrompt: onEditPrompt,
-                                             onFork: onFork, onForkCopy: onForkCopy, onAskAside: onAskAside,
+                                             onFork: onFork, onForkCopy: onForkCopy, onAskAside: onAskAside, onTodo: onTodo,
                                              onRunCommand: onRunCommand,
                                              opened: $opened, shut: $shut,
                                              agent: named, agentName: named,

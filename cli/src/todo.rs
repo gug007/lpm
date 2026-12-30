@@ -30,7 +30,7 @@ fn ask(ctx: &Ctx, request: Value) -> Result<Reply, RunError> {
     control::agent_ok(&raw, "lpm couldn't change the to-do")?;
     Ok(Reply {
         today: raw["today"].as_str().unwrap_or_default().to_string(),
-        todos: todo_list::read(&raw["items"]),
+        todos: todo_list::read(&raw["items"], &raw["asking"]),
         raw,
     })
 }

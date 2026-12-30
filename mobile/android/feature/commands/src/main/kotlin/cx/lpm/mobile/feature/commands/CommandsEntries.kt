@@ -10,11 +10,13 @@ import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.OtherSkillKey
 import cx.lpm.mobile.core.navigation.OtherSkillsKey
 import cx.lpm.mobile.core.navigation.SheetPresentation
+import cx.lpm.mobile.core.navigation.SkillChangesKey
 import cx.lpm.mobile.feature.commands.editor.CommandEditorRoute
 import cx.lpm.mobile.feature.commands.folder.CommandFolderRoute
 import cx.lpm.mobile.feature.commands.list.CommandsRoute
 import cx.lpm.mobile.feature.commands.other.OtherSkillRoute
 import cx.lpm.mobile.feature.commands.other.OtherSkillsRoute
+import cx.lpm.mobile.feature.commands.other.SkillChangesRoute
 
 /**
  * A project's lpm commands: the Commands screen and a folder's commands pushed from
@@ -41,7 +43,10 @@ fun EntryProviderScope<NavKey>.commandsEntries(navigator: Navigator) {
     entry<OtherSkillsKey> { key ->
         OtherSkillsRoute(key = key, onOpen = navigator::navigate, onBack = navigator::back)
     }
-    entry<OtherSkillKey> { key -> OtherSkillRoute(key = key, onBack = navigator::back) }
+    entry<OtherSkillKey> { key ->
+        OtherSkillRoute(key = key, onOpenChanges = navigator::navigate, onBack = navigator::back)
+    }
+    entry<SkillChangesKey> { key -> SkillChangesRoute(key = key, onBack = navigator::back) }
     entry<ManageCommandsKey>(metadata = SheetPresentation.metadata) { key ->
         ManageCommandsSheet(key = key, onDone = navigator::back)
     }

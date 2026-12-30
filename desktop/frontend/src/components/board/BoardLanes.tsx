@@ -9,7 +9,7 @@ import { useMeasuredHeights } from "../../hooks/useMeasuredHeights";
 import { useBoard } from "../../store/board";
 import { useBoardTasks } from "../../store/boardTasks";
 import { openTodosView } from "../../store/todos";
-import { lastTodoAgent } from "../../todoRun";
+import { lastTodoAgent } from "../../todoRunChoices";
 import type { ProjectInfo } from "../../types";
 import { BoardCard } from "./BoardCard";
 import { BoardDraggable } from "./BoardDraggable";

@@ -86,9 +86,4 @@ final class MemorySearchTests: XCTestCase {
         XCTAssertTrue(hits.first?.line.contains("cold run") == true)
         model.exitDemo()
     }
-
-    private func until(_ done: () -> Bool) async {
-        for _ in 0..<100 where !done() { try? await Task.sleep(nanoseconds: 50_000_000) }
-        XCTAssertTrue(done())
-    }
 }

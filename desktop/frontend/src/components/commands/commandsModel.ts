@@ -213,6 +213,7 @@ export interface Draft extends CommandInput {
   // The saved command this edits; null for a new one.
   original: CommandRef | null;
   keepOutOfGit: boolean;
+  agentsCanUse: boolean;
 }
 
 export function draftOf(c: LpmCommand): Draft {
@@ -224,6 +225,7 @@ export function draftOf(c: LpmCommand): Draft {
     description: c.description,
     body: c.body,
     keepOutOfGit: !!c.keptOutOfGit,
+    agentsCanUse: !!c.agentsCanUse,
   };
 }
 
@@ -231,7 +233,16 @@ export function draftOf(c: LpmCommand): Draft {
 // one outside a project) when no place is given.
 export function newDraft(where: CommandPlace | null, lists: LpmCommandLists, body = ""): Draft {
   const scope: CommandScope = where?.scope ?? (lists.project ? "project" : "global");
-  return { original: null, scope, folder: where?.folder ?? null, name: "", description: "", body, keepOutOfGit: false };
+  return {
+    original: null,
+    scope,
+    folder: where?.folder ?? null,
+    name: "",
+    description: "",
+    body,
+    keepOutOfGit: false,
+    agentsCanUse: false,
+  };
 }
 
 export function isDirty(draft: Draft, lists: LpmCommandLists): boolean {
@@ -244,13 +255,20 @@ export function isDirty(draft: Draft, lists: LpmCommandLists): boolean {
     saved.name !== draft.name ||
     saved.description !== draft.description ||
     saved.body !== draft.body ||
-    (canKeepOutOfGit(draft, lists) && !!saved.keptOutOfGit !== draft.keepOutOfGit)
+    (canKeepOutOfGit(draft, lists) && !!saved.keptOutOfGit !== draft.keepOutOfGit) ||
+    (canLetAgentsUse(lists) && !!saved.agentsCanUse !== draft.agentsCanUse)
   );
 }
 
 // Only a project's skills live in its repo, and an older lpm can't keep one out.
 export function canKeepOutOfGit(place: CommandPlace, lists: LpmCommandLists): boolean {
   return place.scope === "project" && !!lists.project?.inRepo;
+}
+
+// An older lpm never says whether agents may start a skill, and can't change it.
+export function canLetAgentsUse(lists: LpmCommandLists): boolean {
+  const all = allCommands(lists);
+  return all.length === 0 || all.some((c) => c.agentsCanUse !== undefined);
 }
 
 // What keeping a committed skill out of Git will do, said before it's saved.

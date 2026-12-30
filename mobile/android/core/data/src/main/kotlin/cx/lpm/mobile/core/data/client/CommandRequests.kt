@@ -17,8 +17,20 @@ fun LpmClient.saveLpmCommand(
     description: String,
     body: String,
     previous: CommandRef?,
-    keepOutOfGit: Boolean?
-) = send(Wire.lpmCommandSave(project, reqId, command, description, body, previous, keepOutOfGit))
+    keepOutOfGit: Boolean?,
+    agentsCanUse: Boolean?
+) = send(
+    Wire.lpmCommandSave(
+        project,
+        reqId,
+        command,
+        description,
+        body,
+        previous,
+        keepOutOfGit,
+        agentsCanUse
+    )
+)
 
 fun LpmClient.deleteLpmCommand(project: String, reqId: String, target: CommandRef) =
     send(Wire.lpmCommandDelete(project, reqId, target))
@@ -57,6 +69,9 @@ fun LpmClient.shareSkill(project: String, reqId: String, name: String, shared: B
 
 fun LpmClient.requestSkillUpdates(project: String, reqId: String) =
     send(Wire.lpmSkillUpdates(project, reqId))
+
+fun LpmClient.requestSkillChanges(project: String, reqId: String, name: String) =
+    send(Wire.lpmSkillChanges(project, reqId, name))
 
 fun LpmClient.updateSkills(project: String, reqId: String, names: List<String>) =
     send(Wire.lpmSkillUpdate(project, reqId, names))

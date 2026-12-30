@@ -301,6 +301,9 @@ export function ShareOtherSkill(project, name, shared) {
 export function SkillUpdates(project, force) {
   return invoke("skill_updates", { project, force });
 }
+export function SkillChanges(project, name) {
+  return invoke("skill_changes", { project, name });
+}
 export function UpdateSkills(project, names) {
   return invoke("update_skills", { project, names });
 }
@@ -1267,6 +1270,9 @@ export function TodoUpdate(id, change) {
 export function TodoMove(id, before, after) {
   return invoke("todo_move", { id, before: before ?? null, after: after ?? null });
 }
+export function TodoRunFiles(cwd, session, terminal, since, until) {
+  return invoke("todo_run_files", { cwd, session, terminal, since, until });
+}
 export function TodoRemove(id) {
   return invoke("todo_remove", { id });
 }
@@ -1504,6 +1510,9 @@ export function NotesSaveDraftText(project, chatID, text) {
 }
 export function NotesSearch(project, query, limit) {
   return invoke("notes_search", { project, query, limit });
+}
+export function NotesSearchOthers(project, query, limit) {
+  return invoke("notes_search_others", { project, query, limit });
 }
 export function OpenFileInEditor(editorID, absPath, line, col, edit) {
   return invoke("open_file_in_editor", { editorId: editorID, absPath, line, col, edit });

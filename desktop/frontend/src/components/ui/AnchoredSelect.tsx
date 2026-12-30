@@ -11,6 +11,9 @@ interface AnchoredSelectProps<V> {
   ariaLabel: string;
   renderOption?: (value: V) => ReactNode;
   renderValue?: (value: V) => ReactNode;
+  // What the trigger says while `value` is none of the options, none of which
+  // is ticked then.
+  placeholder?: ReactNode;
   // Fires with the highlighted option while the list is open (hover or arrow
   // keys) and null once it closes — for live previews behind the panel.
   onHighlightChange?: (value: V | null) => void;
@@ -36,6 +39,7 @@ export function AnchoredSelect<V>({
   ariaLabel,
   renderOption,
   renderValue,
+  placeholder,
   onHighlightChange,
   panelWidth = 264,
   triggerClassName = "w-48",
@@ -45,6 +49,7 @@ export function AnchoredSelect<V>({
 }: AnchoredSelectProps<V>) {
   const [open, setOpen] = useState(false);
   const selectedIndex = Math.max(0, options.indexOf(value));
+  const unpicked = placeholder !== undefined && !options.includes(value);
   const [highlighted, setHighlighted] = useState(selectedIndex);
 
   const close = () => {
@@ -163,7 +168,7 @@ export function AnchoredSelect<V>({
               <button
                 type="button"
                 role="option"
-                aria-selected={i === selectedIndex}
+                aria-selected={!unpicked && i === selectedIndex}
                 data-index={i}
                 onClick={() => pick(i)}
                 onMouseEnter={() => highlight(i)}
@@ -179,7 +184,7 @@ export function AnchoredSelect<V>({
                   <span className="min-w-0 flex-1 truncate">{label(option)}</span>
                 )}
                 <span className="flex w-3.5 shrink-0 justify-end text-[var(--accent-blue)]">
-                  {i === selectedIndex && <Check size={13} />}
+                  {!unpicked && i === selectedIndex && <Check size={13} />}
                 </span>
               </button>
             </Fragment>
@@ -202,7 +207,9 @@ export function AnchoredSelect<V>({
         onKeyDown={handleKeyDown}
         className={`flex items-center gap-1.5 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] py-1.5 pl-2.5 pr-2 text-xs text-[var(--text-primary)] outline-none transition-[border-color,box-shadow] duration-150 hover:border-[var(--text-muted)] focus-visible:border-[var(--accent-blue)] focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)]/30 ${triggerClassName}`}
       >
-        {renderValue ? (
+        {unpicked ? (
+          placeholder
+        ) : renderValue ? (
           renderValue(value)
         ) : (
           <span className="min-w-0 flex-1 truncate text-left">{label(value)}</span>

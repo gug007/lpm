@@ -74,6 +74,10 @@ class WireTerminalsTest {
             Wire.restartTerminal("api", "api-2")
         )
         assertFrame(
+            """{ "t": "restartTerminal", "project": "api", "id": "api-2", "running": true }""",
+            Wire.restartAgent("api", "api-2")
+        )
+        assertFrame(
             """{ "t": "continueWithModel", "project": "api", "id": "api-2" }""",
             Wire.continueWithModel("api", "api-2")
         )

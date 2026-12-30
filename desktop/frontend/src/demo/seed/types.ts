@@ -272,9 +272,17 @@ export interface Seed {
     others?: SeedOtherSkills;
     // Where the global others came from, as the Mac would say.
     sources?: SkillSource[];
+    // What the newer version of one with an update has.
+    newer?: Record<string, SeedNewerSkill>;
   };
   // Notes a project starts with in its "General" chat, oldest first.
   notes?: Record<string, string[]>;
+}
+
+export interface SeedNewerSkill {
+  preview: string;
+  others: string[];
+  url: string;
 }
 
 // Skills not made in lpm, by list.
@@ -291,4 +299,6 @@ export interface SeedLpmCommand {
   // How often it ran, the last time this long (ms) before the demo loaded.
   runs?: number;
   ranAgo?: number;
+  // The projects that have it, for one of the project's own; every one unless named.
+  only?: string[];
 }

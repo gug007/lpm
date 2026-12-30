@@ -18,7 +18,8 @@ data class CommandDraft(
     val name: String,
     val description: String,
     val body: String,
-    val keepOutOfGit: Boolean = false
+    val keepOutOfGit: Boolean = false,
+    val agentsCanUse: Boolean = false
 ) {
     val place: CommandRef get() = CommandRef(scope, folder, name)
 
@@ -36,7 +37,8 @@ data class CommandDraft(
             name = key.name,
             description = key.description,
             body = key.body,
-            keepOutOfGit = key.keepOutOfGit
+            keepOutOfGit = key.keepOutOfGit,
+            agentsCanUse = key.agentsCanUse
         )
     }
 }
@@ -74,6 +76,8 @@ data class CommandEditorUiState(
     val problem: CommandProblem? = null,
     val places: List<PlaceGroup> = emptyList(),
     val canKeepOutOfGit: Boolean = false,
+    /** The Mac keeps whether agents may use a skill on their own. */
+    val canSetAgentUse: Boolean = false,
     /** Keeping this committed skill out of Git needs saying before it's saved. */
     val warnCommitted: Boolean = false,
     val saving: Boolean = false,

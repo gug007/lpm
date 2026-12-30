@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { ConversationFeed } from "../../conversation/useConversationFeed";
-import { onFindIntent, takeFindIntent, type FindIntent } from "../../store/conversationFindIntent";
+import { findIntents, type FindIntent } from "../../store/conversationFindIntent";
 import type { ConversationFind } from "./useConversationFind";
 import { FIND_DRAWS } from "./useFindFurtherBack";
 
@@ -20,11 +20,11 @@ export function useFindIntent(
   useEffect(() => {
     if (!active) return;
     const take = () => {
-      const taken = takeFindIntent(sessionId);
+      const taken = sessionId ? findIntents.take(sessionId) : null;
       if (taken) setIntent(taken);
     };
     take();
-    return onFindIntent(take);
+    return findIntents.on(take);
   }, [active, sessionId]);
 
   const latest = useRef({ find, onFocus, lookBack, goFar });

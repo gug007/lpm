@@ -1,11 +1,13 @@
-import { Check, Copy, CopyPlus, EyeOff, FileText, FolderGit2, FolderInput, FolderSearch, Globe, Lock, Trash2 } from "lucide-react";
-import type { CommandScope, LpmCommand } from "../../lpmCommands";
+import { Check, Copy, CopyPlus, EyeOff, Files, FileText, FolderInput, FolderSearch, Lock, Trash2 } from "lucide-react";
+import type { LpmCommand } from "../../lpmCommands";
 import { revealLabel } from "../../machineWords";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { ContextMenuSubmenu } from "../ui/ContextMenuSubmenu";
 import { canKeepOutOfGit } from "./commandsModel";
+import { hasCopyPlaces } from "./skillCopy";
+import { SkillCopyItems } from "./SkillCopyItems";
 import { SkillMoveItems } from "./SkillMoveItems";
 import { useSkillTree } from "./skillTreeContext";
 
@@ -28,9 +30,7 @@ export function CommandRowMenu({ x, y, targets, onClose }: CommandRowMenuProps) 
     action();
   };
   const one = targets.length === 1 ? targets[0] : null;
-  const copyScopes: CommandScope[] = lists.project
-    ? (["global", "project"] as const).filter((scope) => targets.some((c) => c.scope !== scope))
-    : [];
+  const canCopy = hasCopyPlaces(lists, menu.projectName);
   const gitable = targets.filter((c) => canKeepOutOfGit(c, lists));
   const allKept = gitable.length > 0 && gitable.every((c) => c.keptOutOfGit);
 
@@ -54,14 +54,16 @@ export function CommandRowMenu({ x, y, targets, onClose }: CommandRowMenuProps) 
       <ContextMenuSubmenu label="Move to" icon={<FolderInput size={ICON} />}>
         <SkillMoveItems targets={targets} lists={lists} onMove={(to) => run(() => menu.move(targets, to))()} />
       </ContextMenuSubmenu>
-      {copyScopes.map((scope) => (
-        <ContextMenuItem
-          key={scope}
-          icon={scope === "global" ? <Globe size={ICON} /> : <FolderGit2 size={ICON} />}
-          label={scope === "global" ? "Copy to Global" : "Copy to this project"}
-          onClick={run(() => menu.copyTo(targets, scope))}
-        />
-      ))}
+      {canCopy && (
+        <ContextMenuSubmenu label="Copy to" icon={<Files size={ICON} />}>
+          <SkillCopyItems
+            targets={targets}
+            lists={lists}
+            projectName={menu.projectName}
+            onCopy={(to) => run(() => menu.copyTo(targets, to))()}
+          />
+        </ContextMenuSubmenu>
+      )}
       {gitable.length > 0 && (
         <ContextMenuItem
           icon={<EyeOff size={ICON} />}

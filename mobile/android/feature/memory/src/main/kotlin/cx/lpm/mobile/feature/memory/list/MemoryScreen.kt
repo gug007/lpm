@@ -1,19 +1,15 @@
 package cx.lpm.mobile.feature.memory.list
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -35,6 +31,7 @@ import cx.lpm.mobile.core.designsystem.component.PlainListDefaults
 import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.component.underTabBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.SharedWithLine
 import cx.lpm.mobile.feature.memory.R
 import cx.lpm.mobile.feature.memory.search.MemorySearchEmpty
 
@@ -113,7 +110,11 @@ fun MemoryScreen(
                 )
             ) {
                 if (state.shared) {
-                    item(key = "shared") { SharedWith(state.ownerLabel) }
+                    item(key = "shared") {
+                        SharedWithLine(
+                            stringResource(R.string.memory_shared_with, state.ownerLabel)
+                        )
+                    }
                 }
                 itemsIndexed(state.rows, key = { _, it -> it.name }) { i, row ->
                     MemorySessionRow(
@@ -132,33 +133,6 @@ fun MemoryScreen(
                 MemoryOverlay(state, actions)
             }
         }
-    }
-}
-
-@Composable
-private fun SharedWith(owner: String, modifier: Modifier = Modifier) {
-    val colors = LpmTheme.colors
-    Row(
-        modifier
-            .fillMaxWidth()
-            .padding(
-                horizontal = PlainListDefaults.RowPadding,
-                vertical = PlainListDefaults.RowInset
-            ),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_call_split),
-            contentDescription = null,
-            tint = colors.secondaryLabel,
-            modifier = Modifier.size(16.dp)
-        )
-        Text(
-            text = stringResource(R.string.memory_shared_with, owner),
-            style = LpmTheme.typography.caption1,
-            color = colors.secondaryLabel
-        )
     }
 }
 

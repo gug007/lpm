@@ -4,8 +4,9 @@ import { toast } from "../../notifications/toast";
 import { isMac } from "../../platform";
 import { moveTodo } from "../../store/todos";
 import { deleteTodo } from "../../todoDelete";
-import { errorText, runTodo, setTodoStatus } from "../../todoRun";
+import { errorText, runTodoAsUsual, setTodoStatus } from "../../todoRun";
 import { moveAnchor, type Todo } from "../../todos";
+import { focusRow, refocusAfter, rowOf, rowsOf } from "./todoRows";
 
 interface TodoListKeys {
   listRef: RefObject<HTMLElement | null>;
@@ -21,23 +22,6 @@ interface TodoListKeys {
   onClearPicks: () => boolean;
 }
 
-const rowsOf = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>("[data-todo-id]")];
-const focusRow = (row: HTMLElement | undefined) => row?.querySelector<HTMLElement>("[data-todo-focus]")?.focus();
-
-// A key that changes the list can take the focused row out of it: once the
-// change lands, focus goes back to that row, or the one now in its place —
-// unless it has moved on elsewhere meanwhile.
-function refocusAfter(list: HTMLElement, done: Promise<unknown>, id: string, index: number): void {
-  void done.finally(() =>
-    requestAnimationFrame(() => {
-      const active = document.activeElement;
-      if (active && active !== document.body && !list.contains(active)) return;
-      const rows = rowsOf(list);
-      focusRow(rows.find((r) => r.dataset.todoId === id) ?? rows[Math.min(index, rows.length - 1)]);
-    }),
-  );
-}
-
 // The list from the keyboard: ↑↓ moves between to-dos, ⌥↑↓ moves one up or
 // down To do, Space ticks it, Return opens it, ⌘↵ runs it, ⌫ deletes it, N
 // starts a new one and / searches.
@@ -48,7 +32,7 @@ export function useTodoListKeys({ listRef, shown, waiting, agent, onOpen, onNew,
     if (!list || e.defaultPrevented || isImeComposing(e)) return;
     if (target.closest("input, textarea, [contenteditable='true'], [role='menu']")) return;
     const rows = rowsOf(list);
-    const row = target.closest<HTMLElement>("[data-todo-id]");
+    const row = rowOf(target);
     const index = row ? rows.indexOf(row) : -1;
     const todo = row ? shown.find((t) => t.id === row.dataset.todoId) : undefined;
     const mod = isMac ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
@@ -81,7 +65,7 @@ export function useTodoListKeys({ listRef, shown, waiting, agent, onOpen, onNew,
     }
     if (e.key === "Enter" && mod && todo) {
       take();
-      if (todo.status === "todo" && todo.project) void runTodo(todo, agent);
+      if (todo.status === "todo" && todo.project) void runTodoAsUsual(todo, agent);
       return;
     }
     if (e.key === "Enter" && plain && !e.shiftKey && todo) {

@@ -59,6 +59,8 @@ object PreferenceKeys {
     const val ZONE_OPEN_LAYERS = "zoneOpenLayers"
     const val NEW_TAB_LAST_PICK = "newTab.lastPick"
     const val NEW_TAB_LAST_OPTION = "newTab.lastOption"
+    const val TODOS_LAST_AGENT = "todos.lastAgent"
+    const val TODOS_LAST_PLACE = "todos.lastPlace"
     const val GIT_REVIEW_WRAP = "gitReview.wrap"
     const val GIT_REVIEW_HIDE_WHITESPACE = "gitReview.hideWhitespace"
     const val PR_DRAFTS = "prDrafts"

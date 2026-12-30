@@ -11,7 +11,7 @@ interface NotesSearchBarProps {
 
 export function NotesSearchBar({ inputRef, value, onChange, onClose }: NotesSearchBarProps) {
   return (
-    <div className="relative mb-3 flex items-center">
+    <div className="relative my-3 flex items-center">
       <div className="pointer-events-none absolute left-3 text-[var(--text-muted)]">
         <SearchIcon />
       </div>

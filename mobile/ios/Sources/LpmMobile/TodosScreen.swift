@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The Mac's to-dos, the desktop's To-dos page: what needs your review, what's
-/// running, then what's next and later, each with its project, and one project's
+/// The Mac's to-dos, the desktop's To-dos page: what needs your answer or your
+/// review, what's running, then what's next and later, each with its project, and one project's
 /// at a tap of its chip. Pick one to run it with an agent on the Mac.
 struct TodosScreen: View {
     @Environment(AppModel.self) private var model
@@ -18,7 +18,7 @@ struct TodosScreen: View {
     }
 
     var body: some View {
-        let sections = TodoListing.sections(store.items, scope)
+        let sections = TodoListing.sections(store.items, scope, asks: model.todoNeedsYou)
         let done = TodoListing.recentlyDone(store.items, scope)
         List {
             Section {

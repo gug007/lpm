@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.commands.mcp
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.commands.McpOutcome
@@ -8,6 +9,8 @@ import cx.lpm.mobile.core.data.commands.McpToast
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.McpDraft
 import cx.lpm.mobile.core.model.McpGroup
+import cx.lpm.mobile.core.model.McpParse
+import cx.lpm.mobile.core.model.McpPastedServer
 import cx.lpm.mobile.core.model.McpServerList
 import cx.lpm.mobile.core.model.McpServerRow
 import cx.lpm.mobile.core.model.SessionKey
@@ -41,6 +44,8 @@ data class McpFormUiState(
     val list: McpServerList? = null,
     val saving: Boolean = false,
     val pasting: Boolean = false,
+    /** A new server starts with a field for what its README shows, until that's used. */
+    val filled: Boolean = true,
     val toast: McpToast? = null,
     /** The screen is done and closes. */
     val closed: Boolean = false
@@ -58,7 +63,7 @@ class McpServerFormViewModel @AssistedInject constructor(
     @Assisted private val editing: McpEditing,
     private val sessions: MacSessions
 ) : ViewModel() {
-    private val mutable = MutableStateFlow(McpFormUiState())
+    private val mutable = MutableStateFlow(McpFormUiState(filled = editing !is McpEditing.New))
     val uiState: StateFlow<McpFormUiState> = mutable.asStateFlow()
 
     private val store: McpServersStore? get() = sessions[session]?.store()
@@ -81,9 +86,43 @@ class McpServerFormViewModel @AssistedInject constructor(
         mutable.update { s -> s.copy(draft = s.draft?.let(change)) }
     }
 
+    /** A name typed, or a server's JSON or `mcp add` line pasted there. */
+    fun setName(next: String) {
+        val server = pasted(mutable.value.draft?.name, next)
+        if (server != null) use(server) else edit { it.copy(name = next.replace(SPACES, "-")) }
+    }
+
+    /** A command typed, or pasted: a whole server, or a command line to split. */
+    fun setCommand(next: String) {
+        val server = pasted(mutable.value.draft?.command, next)
+        if (server != null) use(server) else edit { it.withCommand(next) }
+    }
+
+    /** Fills the form in from [server]. */
+    fun use(server: McpPastedServer) {
+        mutable.update {
+            it.copy(pasting = false, filled = true, draft = it.draft?.withPasted(server))
+        }
+    }
+
     fun setPasting(on: Boolean) {
         mutable.update { it.copy(pasting = on) }
     }
+
+    /** Lets the saved server start in this project, leaving the form as it is. */
+    fun allow(words: Resources) {
+        val store = store ?: return
+        val key = mutable.value.draft?.original?.key
+        val row = mutable.value.list?.servers?.firstOrNull { it.key == key } ?: return
+        viewModelScope.launch {
+            McpChanges(store, project, words).flip(row, on = true, agent = null, viewModelScope)
+        }
+    }
+
+    private fun pasted(old: String?, next: String): McpPastedServer? =
+        McpParse.inserted(old.orEmpty(), next)
+            .takeIf { it.length > 1 }
+            ?.let(McpParse::parsePasted)
 
     fun close() {
         mutable.update { it.copy(closed = true) }
@@ -145,8 +184,8 @@ class McpServerFormViewModel @AssistedInject constructor(
         if (moved) viewModelScope.launch { reopen(original.key) }
     }
 
-    /** Saves the form as it is, saying [done] once it's saved; [leaving] then closes it. */
-    fun write(done: String, leaving: Boolean = false) {
+    /** Saves the form as it is, [words] saying so once it's saved; [leaving] then closes it. */
+    fun write(words: Resources, leaving: Boolean = false) {
         val store = store ?: return
         val draft = mutable.value.draft ?: return
         val input = draft.input
@@ -155,7 +194,7 @@ class McpServerFormViewModel @AssistedInject constructor(
             try {
                 when (val outcome = store.save(project, input)) {
                     is McpOutcome.Done -> {
-                        store.show(done)
+                        McpChanges(store, project, words).saved(input, had = draft.original)
                         if (leaving) close() else reopen("${input.group.wire}:${input.name}")
                     }
 
@@ -191,12 +230,12 @@ class McpServerFormViewModel @AssistedInject constructor(
         store.show(said, failed = true)
     }
 
-    fun remove(row: McpServerRow, done: String) {
+    fun remove(row: McpServerRow, words: Resources) {
         val store = store ?: return
         viewModelScope.launch {
             when (val outcome = store.remove(project, row)) {
                 is McpOutcome.Done -> {
-                    store.show(done)
+                    McpChanges(store, project, words).removed(row)
                     close()
                 }
 
@@ -212,5 +251,9 @@ class McpServerFormViewModel @AssistedInject constructor(
             session: SessionKey,
             editing: McpEditing
         ): McpServerFormViewModel
+    }
+
+    private companion object {
+        val SPACES = Regex("\\s+")
     }
 }

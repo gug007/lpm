@@ -85,6 +85,7 @@ class NotesStore(
         client.onNotesEditMessage = ::finishEditNote
         client.onNotesDeleteMessage = deletes::finish
         client.onNotesSearch = search::apply
+        client.onNotesSearchOthers = search::applyOthers
         client.onNotesAttachment = { _, hash, data, error -> attachments.apply(hash, data, error) }
     }
 
@@ -174,8 +175,7 @@ class NotesStore(
     }
 
     fun createChat(project: String, title: String) {
-        val trimmed = title.trimmingWhitespace()
-        if (trimmed.isEmpty()) return
+        val trimmed = title.trimmingWhitespace().ifEmpty { NEW_CHAT_TITLE }
         mutateChat("createChat", project, project, "Creating the chat timed out. Try again.") {
             it.notesCreateChat(project, trimmed)
         }
@@ -363,6 +363,10 @@ class NotesStore(
             parts[key] = rest
             sendPart(next, project, chatId)
         }
+        // The Mac names it after this note, when it's the first.
+        if (message != null && state.value.title(project, chatId) == NEW_CHAT_TITLE) {
+            loadChats(project)
+        }
     }
 
     private fun finishEditNote(project: String, id: String, error: String?) {
@@ -435,6 +439,12 @@ class NotesStore(
 
     companion object {
         const val PAGE_SIZE = 50
+
+        /**
+         * What a chat made without a name is called until its first note names it, on every
+         * device.
+         */
+        const val NEW_CHAT_TITLE = "New chat"
         private const val LOAD_TIMEOUT_MS = 25_000L
         private const val MUTATION_TIMEOUT_MS = 30_000L
         private const val SEND_TIMEOUT_MS = 60_000L

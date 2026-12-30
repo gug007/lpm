@@ -1,7 +1,7 @@
 import { Loader2 } from "lucide-react";
 import { agentName } from "../../agentHandoff";
-import { useTodoNeedsYou } from "../../hooks/useTodoNeedsYou";
-import { openTodoTab } from "../../todoRun";
+import { useTodoNeedsYou } from "../../hooks/useTodosAsking";
+import { openTodoChat } from "../../todoChat";
 import { todoHasTab, type Todo } from "../../todos";
 import { BellIcon } from "../icons";
 import { TODO_CARD, TODO_CARD_ASKS, TODO_RUN, TODO_SMALL } from "./todoStyles";
@@ -25,7 +25,7 @@ export function TodoRunningCard({ todo }: { todo: Todo }) {
       {todoHasTab(todo) && (
         <button
           type="button"
-          onClick={() => openTodoTab(todo)}
+          onClick={() => openTodoChat(todo)}
           className={`${asks ? TODO_RUN : TODO_SMALL} self-start`}
         >
           Open tab

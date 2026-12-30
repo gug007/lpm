@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.commands.mcp
 
+import android.content.res.Resources
 import android.icu.text.ListFormatter
 import android.icu.util.ULocale
 import androidx.compose.runtime.Composable
@@ -20,9 +21,12 @@ import cx.lpm.mobile.feature.commands.R
 // McpDraft.swift, the desktop's mcpServers.ts and mcpDraft.ts).
 
 @Composable
-internal fun agentLabel(agent: McpAgent): String = stringResource(
+internal fun agentLabel(agent: McpAgent): String = stringResource(agentName(agent))
+
+internal fun Resources.agentLabel(agent: McpAgent): String = getString(agentName(agent))
+
+private fun agentName(agent: McpAgent): Int =
     if (agent == McpAgent.Claude) R.string.mcp_agent_claude else R.string.mcp_agent_codex
-)
 
 @Composable
 internal fun transportLabel(transport: McpTransport): String = stringResource(
@@ -63,6 +67,25 @@ internal fun noteText(draft: McpDraft, list: McpServerList?): String? {
         problem.kind == "differs" -> stringResource(R.string.mcp_note_differs, problem.text)
         else -> null
     }
+}
+
+/** Why a server that is set up right isn't used, for the top of its screen. */
+internal fun Resources.blocked(problem: McpProblem, runsCommand: Boolean): String = when {
+    problem.kind == "trust" -> getString(R.string.mcp_blocked_trust)
+    problem.turnedDown -> getString(R.string.mcp_blocked_turned_down)
+    runsCommand -> getString(R.string.mcp_blocked_check_command)
+    else -> getString(R.string.mcp_blocked_check_address)
+}
+
+/**
+ * What a key, token or password written as text says under it; null where a save writes no
+ * file.
+ */
+internal fun Resources.secretNote(draft: McpDraft): String? {
+    val files = draft.savedFiles
+    if (files.isEmpty()) return null
+    if (!draft.inProjectFiles) return getString(R.string.mcp_plain_text, andList(files))
+    return getQuantityString(R.plurals.mcp_plain_text_committed, files.size, andList(files))
 }
 
 /** The problem chip's label; a kind this app doesn't know shows as itself. */
