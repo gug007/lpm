@@ -106,3 +106,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude said the tests pass. They don't
 - Claude just picked up a GitHub issue
 - Claude fixes your code review comments
+- Switch every Claude to another model at once
