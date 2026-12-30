@@ -1,4 +1,6 @@
-export const SITUATIONS: { question: string; answer: string }[] = [
+import type { Situation } from "@/components/vs/situation-list";
+
+export const SITUATIONS: Situation[] = [
   {
     question: "I can't tell which agent is stuck",
     answer:

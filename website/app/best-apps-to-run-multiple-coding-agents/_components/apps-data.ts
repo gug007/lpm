@@ -99,10 +99,10 @@ export const APPS: AppPick[] = [
     bestFor: "A Mac terminal that lights up waiting agents",
     why: "Your agents stay in real Ghostty terminals. When one needs you, its pane gets a ring and the sidebar shows a badge, so you can go straight to it.",
     goodToKnow:
-      "Two agents in the same folder edit the same files unless you script a worktree yourself. The Linux and Windows version, cmux TUI, is a separate program that runs inside your terminal.",
+      "Two agents in the same folder edit the same files unless you make or script a worktree yourself. The Linux version, cmux TUI, is a separate program that runs inside your terminal.",
     runsOn: CMUX_FACTS.platforms,
     agents: "any terminal agent",
-    keptApart: "the same folder, unless you script a worktree",
+    keptApart: "the same folder, unless you make or script a worktree",
     needsYou: "ring on the pane, sidebar badge, notification, phone alert",
     phone: `iPhone and iPad, in beta, with the ${CMUX_FACTS.phonePlan} plan`,
     price: CMUX_FACTS.price,

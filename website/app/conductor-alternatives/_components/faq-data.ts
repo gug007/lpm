@@ -16,7 +16,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     question: "Is there a Conductor alternative for Windows or Linux?",
-    answer: `Yes, several. Pane runs on ${PANE_FACTS.platforms}. T3 Code, Paseo, Orca, Emdash Classic and Nimbalyst run on macOS, Windows and Linux, and so does lpm, with Windows 11 and x64 Linux in beta. Paradev runs on ${PARADEV_FACTS.platforms}, and Claude Squad on macOS and Linux with tmux. Conductor is Mac only, and so is the cmux app, though cmux also makes a terminal version for Linux and Windows.`,
+    answer: `Yes, several. Pane runs on ${PANE_FACTS.platforms}. T3 Code, Paseo, Orca, Emdash Classic and Nimbalyst run on macOS, Windows and Linux, and so does lpm, with Windows 11 and x64 Linux in beta. Paradev runs on ${PARADEV_FACTS.platforms}, and Claude Squad on macOS and Linux with tmux. Conductor is Mac only, and so is the cmux app, though cmux also makes a terminal version that runs on Linux.`,
   },
   {
     question: "Is Conductor shutting down?",

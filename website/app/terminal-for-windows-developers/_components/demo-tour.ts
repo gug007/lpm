@@ -2,7 +2,7 @@ import type { PageDemo } from "@/components/home/demo";
 import { defineTour } from "@/components/home/tour";
 
 export const WINDOWS_DEMO: PageDemo = {
-  heading: "Boot the stack, open a shell beside it, then hand it to Claude Code",
+  heading: "Try lpm: start the dev servers, open a shell, then open Claude Code",
   blurb: "Click anything — it all runs live in your browser.",
   lesson: "start-project",
   tour: defineTour([

@@ -90,7 +90,7 @@ export const HUB_FAQ: FaqItem[] = [
   {
     question: "Which of these run on Linux or Windows?",
     answer:
-      "tmux, Docker Compose, Foreman and PM2 all run on Linux, and Compose and PM2 run on Windows too; Overmind covers Linux, *BSD and macOS. iTerm2, Conductor and the cmux app need a Mac. cmux also makes cmux TUI, a separate terminal program for Linux and Windows, and Conductor keeps a waitlist for both. lpm's desktop app runs on macOS, and in beta on Windows 11 (with Git for Windows installed) and on 64-bit x86 Linux as a .deb, .rpm or AppImage; there is no ARM build for either. It can also drive a headless Linux server as a host.",
+      "tmux, Docker Compose, Foreman and PM2 all run on Linux, and Compose and PM2 run on Windows too; Overmind covers Linux, *BSD and macOS. iTerm2, Conductor and the cmux app need a Mac. cmux also makes cmux TUI, a separate terminal program that runs on Linux, and has a waitlist for Windows. Conductor keeps a waitlist for Windows and Linux. lpm's desktop app runs on macOS, and in beta on Windows 11 (with Git for Windows installed) and on 64-bit x86 Linux as a .deb, .rpm or AppImage; there is no ARM build for either. It can also drive a headless Linux server as a host.",
   },
   {
     question: "Which of them will launch Claude Code or Codex for me?",

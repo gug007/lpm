@@ -41,7 +41,7 @@ const ROWS: MatrixRow[] = [
   {
     label: "Isolated checkout per agent",
     lpm: "linked Git worktree or standalone copy",
-    competitor: "none built in; a custom command can script a worktree",
+    competitor: "cmux 2 makes a worktree when you ask for one; in 0.65 a custom command can script it",
   },
   {
     label: "Fan one prompt out to N agents",

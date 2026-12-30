@@ -1,7 +1,14 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { LINK } from "@/components/prose";
 import { docsPath } from "@/lib/docs-pages";
-import { LINUX_HOST_PATH, PARALLEL_PATH } from "@/lib/links";
+import {
+  AI_AGENTS_PATH,
+  BEST_TERMINAL_MAC_PATH,
+  LINUX_HOST_PATH,
+  PARALLEL_PATH,
+  WINDOWS_TERMINAL_DEVELOPERS_PATH,
+} from "@/lib/links";
 
 const PERSONAS = [
   {
@@ -81,6 +88,21 @@ export function Personas() {
             </li>
           ))}
         </ul>
+        <p className="mt-5 text-pretty text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+          Still choosing a terminal? Read our guides to{" "}
+          <Link href={AI_AGENTS_PATH} className={LINK}>
+            the best terminal for Claude Code and Codex
+          </Link>
+          ,{" "}
+          <Link href={BEST_TERMINAL_MAC_PATH} className={LINK}>
+            the best terminal for Mac
+          </Link>{" "}
+          and{" "}
+          <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={LINK}>
+            the best terminal for Claude Code on Windows
+          </Link>
+          .
+        </p>
       </div>
     </section>
   );

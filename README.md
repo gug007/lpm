@@ -49,7 +49,9 @@ If lpm saves you time, **star this repo**: it's how other developers find it.
 **AI agents**
 
 - Shows which agent is working, done, or needs you, with sounds and notifications
+- Shows Claude Code and Codex as a [chat](https://lpm.cx/docs/chat-view), with buttons to answer a question or a permission request
 - Gives each agent its own folder with [project copies and Git worktrees](https://lpm.cx/docs/copies-and-worktrees)
+- Tracks your [Claude Code and Codex usage limits](https://lpm.cx/claude-code-codex-token-usage), and can give each project its own [Claude account](https://lpm.cx/claude-code-multiple-accounts)
 - [Reviews changes](https://lpm.cx/docs/review-and-git) as one diff, writes commit messages, and opens GitHub pull requests and GitLab merge requests
 - Runs prompts and commands as [automations](https://lpm.cx/docs/automations), on a schedule or when something happens, such as a CI failure
 
@@ -68,6 +70,11 @@ If lpm saves you time, **star this repo**: it's how other developers find it.
 | Any other command-line agent | Runs in the built-in terminal |
 
 lpm doesn't install the agents. You use your own CLI and account.
+
+### How lpm compares
+
+- Side by side with [cmux](https://lpm.cx/vs/cmux), [Conductor](https://lpm.cx/vs/conductor), [Warp](https://lpm.cx/vs/warp), [Ghostty](https://lpm.cx/vs/ghostty), [iTerm2](https://lpm.cx/vs/iterm2) and [tmux](https://lpm.cx/vs/tmux)
+- Guides: [best terminal for Claude Code and Codex](https://lpm.cx/best-terminal-for-claude-code-and-codex), [best terminal for Mac](https://lpm.cx/best-terminal-for-mac), [best terminal for Claude Code on Windows](https://lpm.cx/terminal-for-windows-developers), [apps to run several agents](https://lpm.cx/best-apps-to-run-multiple-coding-agents)
 
 ## See it in action
 

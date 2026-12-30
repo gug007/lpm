@@ -3,7 +3,7 @@ import Link from "next/link";
 import { ChevronDown } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
 import { jsonLdString } from "@/lib/structured-data";
-import { vsPath } from "@/lib/links";
+import { AI_AGENTS_PATH, vsPath } from "@/lib/links";
 
 type QA = {
   question: string;
@@ -18,9 +18,32 @@ const FAQS: QA[] = [
       "It depends on what you do in it. For speed with a native feel, Ghostty. For a setting for everything, iTerm2. For AI inside the shell, Warp. For one config across Mac, Linux and Windows, WezTerm. For keyboard-driven setups, Kitty, and for minimalism with tmux, Alacritty. If your day is dev servers plus Claude Code or Codex across several projects, lpm runs all of it in one window, free and open source.",
   },
   {
+    question: "Which Mac terminal is best for Claude Code?",
+    answer: (
+      <>
+        For one or two sessions, iTerm2. From version 3.7.5 it shows whether
+        Claude Code is working, waiting on you or done, with nothing to set up.
+        Ghostty and Kitty send a desktop alert when you&apos;re away from the
+        terminal, and Kitty can add the status to its tabs after one line in its
+        config.
+        For several sessions across projects, lpm, which is ours, shows each
+        one&apos;s status beside the project&apos;s dev servers. Our guide to{" "}
+        <Link
+          href={AI_AGENTS_PATH}
+          className="underline underline-offset-2 hover:text-gray-900 dark:hover:text-white"
+        >
+          the best terminal for Claude Code and Codex
+        </Link>{" "}
+        shows how lpm does it.
+      </>
+    ),
+    answerText:
+      "For one or two sessions, iTerm2. From version 3.7.5 it shows whether Claude Code is working, waiting on you or done, with nothing to set up. Ghostty and Kitty send a desktop alert when you're away from the terminal, and Kitty can add the status to its tabs after one line in its config. For several sessions across projects, lpm, which is ours, shows each one's status beside the project's dev servers. Our guide at lpm.cx/best-terminal-for-claude-code-and-codex shows how lpm does it.",
+  },
+  {
     question: "Is Ghostty better than iTerm2?",
     answer:
-      "They suit different people. Ghostty needs almost no configuration and its macOS interface is written in Swift, so it feels like part of the system from the first launch. iTerm2 has the deeper feature set — profiles, triggers and tmux integration — if you want to tune everything. Neither finds and starts your dev servers, and only iTerm2, since 3.7, shows Claude Code's status; lpm does both, and it runs happily next to either.",
+      "They suit different people. Ghostty needs almost no configuration and its macOS interface is written in Swift, so it feels like part of the system from the first launch. iTerm2 has the deeper feature set — profiles, triggers and tmux integration — if you want to tune everything. Neither finds and starts your dev servers, and only iTerm2 shows whether Claude Code or Codex is working, waiting on you or done; lpm does both, and it runs happily next to either.",
   },
   {
     question: "Does lpm run natively on Apple silicon Macs?",

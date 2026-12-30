@@ -50,7 +50,7 @@ const GUIDES = {
   },
   windows: {
     href: WINDOWS_TERMINAL_DEVELOPERS_PATH,
-    title: "Terminal for Windows developers",
+    title: "lpm on Windows",
     description:
       "Run the whole stack on Windows 11, in Git Bash or in a WSL folder.",
   },

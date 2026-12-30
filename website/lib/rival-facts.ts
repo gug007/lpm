@@ -10,7 +10,7 @@ type RivalFacts = {
 // the site repeats lives here with the day it was last read from its source.
 // Re-read the sources, then move `checked` forward, in the same change.
 export const CMUX_FACTS = {
-  checked: "2026-12-26",
+  checked: "2026-12-30",
   sources: [
     {
       href: "https://cmux.com/docs/getting-started",
@@ -30,8 +30,12 @@ export const CMUX_FACTS = {
       label: "its App Store page",
     },
     { href: "https://cmux.com/tui", label: "its cmux TUI page" },
+    {
+      href: "https://files.cmux.com/cmux-tui/latest/manifest.json",
+      label: "its list of cmux TUI downloads",
+    },
   ],
-  platforms: "macOS; a separate terminal version also on Linux and Windows",
+  platforms: "macOS; a separate terminal version also on Linux",
   price: "$0, paid plans from $15 a month",
   devServers: "you script it in cmux.json",
   cloud: "on paid plans, from $15 a month",
@@ -290,6 +294,72 @@ export const GHOSTTY_FACTS = {
   ],
   license: "MIT",
   latestRelease: "1.4.0 on October 27, 2026",
+} satisfies RivalFacts;
+
+export const WINDOWS_TERMINAL_FACTS = {
+  checked: "2026-12-30",
+  sources: [
+    {
+      href: "https://learn.microsoft.com/en-us/windows/whats-new/windows-11-overview",
+      label: "Microsoft's Windows 11 overview",
+    },
+    {
+      href: "https://learn.microsoft.com/en-us/windows/terminal/customize-settings/profile-advanced",
+      label: "Windows Terminal's bell settings",
+    },
+    {
+      href: "https://github.com/microsoft/terminal",
+      label: "the Windows Terminal repository",
+    },
+  ],
+  platforms: "Windows 10 and 11, x64 and ARM64",
+  price: "$0",
+  license: "MIT",
+} satisfies RivalFacts;
+
+// Microsoft's experimental fork of Windows Terminal, a separate app.
+export const INTELLIGENT_TERMINAL_FACTS = {
+  checked: "2026-12-30",
+  sources: [
+    {
+      href: "https://github.com/microsoft/intelligent-terminal",
+      label: "the Intelligent Terminal repository",
+    },
+    {
+      href: "https://devblogs.microsoft.com/commandline/intelligent-terminal-v0-3-a-new-way-to-see-and-manage-your-tabs-and-agents/",
+      label: "Microsoft's post on its sidebar",
+    },
+  ],
+  platforms: "Windows 10 and 11, x64 and ARM64",
+  price: "$0",
+  license: "MIT",
+} satisfies RivalFacts;
+
+export const WEZTERM_FACTS = {
+  checked: "2026-12-30",
+  sources: [
+    {
+      href: "https://wezterm.org/install/windows.html",
+      label: "WezTerm's Windows install page",
+    },
+    { href: "https://wezterm.org/changelog.html", label: "its changelog" },
+    {
+      href: "https://wezterm.org/config/lua/window-events/bell.html",
+      label: "its bell event docs",
+    },
+    {
+      href: "https://wezterm.org/config/lua/config/notification_handling.html",
+      label: "its notification docs",
+    },
+    {
+      href: "https://github.com/wezterm/wezterm",
+      label: "the WezTerm repository",
+    },
+  ],
+  platforms: "Windows 10 and 11, x64",
+  price: "$0",
+  license: "MIT",
+  latestRelease: "from February 2024",
 } satisfies RivalFacts;
 
 export const PASEO_FACTS = {

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
+import NewerTerminals from "./newer-terminals";
 import { COLUMNS, TERMINALS } from "./terminals-data";
 import { TerminalTableMobile } from "./terminal-table-mobile";
 
@@ -71,6 +72,7 @@ export default function TerminalTable() {
         </div>
 
         <TerminalTableMobile />
+        <NewerTerminals />
       </div>
     </section>
   );

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, Check, X } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
-import { vsPath } from "@/lib/links";
+import { vsPath, WINDOWS_TERMINAL_DEVELOPERS_PATH } from "@/lib/links";
 
 type Capability = {
   label: string;
@@ -210,6 +210,17 @@ export default function Comparison() {
             services your agents need.
           </p>
         </Link>
+
+        <p className="mt-6 text-center text-sm leading-relaxed text-gray-500 dark:text-gray-400">
+          On a PC? See the{" "}
+          <Link
+            href={WINDOWS_TERMINAL_DEVELOPERS_PATH}
+            className="font-medium text-gray-700 underline underline-offset-2 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white"
+          >
+            best terminal for Claude Code on Windows
+          </Link>
+          , with nine compared.
+        </p>
       </div>
     </section>
   );

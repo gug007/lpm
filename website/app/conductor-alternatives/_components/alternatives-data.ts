@@ -178,7 +178,7 @@ export const ALTERNATIVES: Alternative[] = [
     href: "https://cmux.com/",
     bestFor: "A terminal multiplexer for agents on a Mac",
     why: "Ghostty terminals, agent chats and Chromium browsers in one Mac app. Any agent that runs in a terminal works there, and Claude Code, Codex and other Agent Client Protocol agents can run as chat tabs.",
-    goodToKnow: `The app is Mac only; cmux TUI, a separate terminal version, also runs on Linux and Windows. Its iPhone app is in beta and comes with the ${CMUX_FACTS.phonePlan} Pro plan.`,
+    goodToKnow: `The app is Mac only; cmux TUI, a separate terminal version, also runs on Linux. Its iPhone app is in beta and comes with the ${CMUX_FACTS.phonePlan} Pro plan.`,
     runsOn: CMUX_FACTS.platforms,
     price: CMUX_FACTS.price,
     source: CMUX_FACTS.license,

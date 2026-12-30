@@ -6,36 +6,44 @@ import { OsHero } from "@/components/os-terminal/os-hero";
 import { OsInstall } from "@/components/os-terminal/os-install";
 import { OsNotes } from "@/components/os-terminal/os-notes";
 import { RelatedPages } from "@/components/related-pages";
+import { ComparisonBasis } from "@/components/vs/comparison-basis";
 import { Faq } from "@/components/vs/faq";
 import {
   AI_AGENTS_PATH,
+  BEST_AGENT_APPS_PATH,
   LINUX_TERMINAL_DEVELOPERS_PATH,
-  MAC_TERMINAL_DEVELOPERS_PATH,
   PARALLEL_PATH,
-  PROJECT_SIDEBAR_PATH,
   WINDOWS_TERMINAL_DEVELOPERS_PATH,
   vsPath,
 } from "@/lib/links";
+import { checkedLabel } from "@/lib/rival-facts";
 import { breadcrumbJsonLd, jsonLdString, webPageJsonLd } from "@/lib/structured-data";
-import { FAQS, FEATURES, NOTES } from "./_components/content";
+import AtAGlance from "./_components/at-a-glance";
+import { FEATURES, NOTES } from "./_components/content";
 import { WINDOWS_DEMO } from "./_components/demo-tour";
+import { FAQ } from "./_components/faq-data";
+import Picks from "./_components/picks";
+import { TERMINAL_SOURCES } from "./_components/sources";
+import { TERMINALS_CHECKED } from "./_components/terminals-data";
+import WhichTerminal from "./_components/which-terminal";
+import WindowsTerminalSetup from "./_components/windows-terminal-setup";
 
-const TITLE = "Terminal for Windows Developers Running Full Stacks";
+const TITLE = "Best Terminal for Claude Code on Windows (2027)";
 const DESCRIPTION =
-  "A Windows 11 terminal workspace for developers: dev servers found in your repo, a log tab for each, and Claude Code and Codex beside them, in Git Bash or WSL.";
+  "Nine Windows terminals and apps for Claude Code and Codex, compared: which show who needs you, which suit WSL or ARM, and when Windows Terminal is enough.";
 
 export const metadata: Metadata = {
   title: TITLE,
   description: DESCRIPTION,
   keywords: [
-    "terminal for windows developers",
-    "windows terminal for developers",
-    "best terminal for windows 11",
-    "developer terminal windows",
-    "run multiple dev servers windows",
+    "best terminal for claude code windows",
+    "best windows terminal for claude code",
+    "best terminal for codex windows",
     "claude code windows terminal",
-    "git bash terminal app",
-    "wsl terminal for developers",
+    "claude code windows notifications",
+    "claude code wsl or windows",
+    "terminal for windows developers",
+    "windows on arm terminal",
   ],
   alternates: {
     canonical: WINDOWS_TERMINAL_DEVELOPERS_PATH,
@@ -60,17 +68,18 @@ const structuredData = [
     description: DESCRIPTION,
     path: WINDOWS_TERMINAL_DEVELOPERS_PATH,
     about: [
+      "best terminal for Claude Code on Windows",
+      "Codex on Windows",
+      "Claude Code notifications in Windows Terminal",
+      "Claude Code in WSL",
       "terminal for Windows developers",
-      "run multiple dev services on Windows",
-      "Git Bash",
-      "WSL",
-      "Claude Code on Windows",
     ],
+    dateModified: TERMINALS_CHECKED,
   }),
   breadcrumbJsonLd([
     { name: "Home", path: "/" },
     {
-      name: "Terminal for Windows Developers",
+      name: "Best terminal for Claude Code on Windows",
       path: WINDOWS_TERMINAL_DEVELOPERS_PATH,
     },
   ]),
@@ -85,16 +94,32 @@ export default function TerminalForWindowsDevelopersPage() {
       />
       <OsHero
         os="windows"
-        eyebrow="Windows 11 · beta"
-        title="A terminal for Windows developers who run whole stacks."
-        lede="lpm puts every service, log and AI agent of a project in one window: it finds your dev servers, gives each a tab of its own, and keeps them running while you switch repos. Commands run in Git Bash or inside your WSL distro, and there's no Electron."
+        eyebrow="Claude Code on Windows · 2027"
+        title="The best terminal for Claude Code and Codex on Windows"
+        lede="For one or two sessions, use Windows Terminal: it comes with Windows 11. When you lose track of who needs you, pick one that shows each agent's status, like Intelligent Terminal, Warp or lpm. lpm is ours, and it's the download below."
         source="windows-devs-hero"
+        jumps={[
+          { href: "#at-a-glance", label: "Compare all nine" },
+          { href: "#lpm", label: "lpm on Windows" },
+        ]}
       />
-      <DemoSection {...WINDOWS_DEMO} />
+      <WhichTerminal />
+      <AtAGlance />
+      <Picks />
+      <WindowsTerminalSetup />
+      <ComparisonBasis
+        reviewed={checkedLabel(TERMINALS_CHECKED)}
+        reviewedIso={TERMINALS_CHECKED}
+        sources={TERMINAL_SOURCES}
+        lpmNote="For signing, we also looked inside the installers."
+      />
+      <div id="lpm" className="scroll-mt-8 pt-16 sm:pt-20">
+        <DemoSection {...WINDOWS_DEMO} />
+      </div>
       <OsFeatures
-        eyebrow="Built for the way you work"
-        title="A Windows terminal that knows what your project runs"
-        description="Services, logs, agents and Git for each repo, in one window instead of a row of terminal tabs."
+        eyebrow="lpm on Windows"
+        title="What lpm puts next to your agents"
+        description="Dev servers, logs, copies and Git for each project, in the same window as Claude Code and Codex."
         features={FEATURES}
       />
       <OsInstall
@@ -103,18 +128,24 @@ export default function TerminalForWindowsDevelopersPage() {
         description="Windows 11 on an x64 PC, with Git for Windows installed. The installer needs no admin rights."
       />
       <OsNotes
-        title="How lpm on Windows differs from the Mac app"
-        description="The same app on every system, with these differences on Windows."
+        title="What to know about lpm on Windows"
+        description="It's the same app as on a Mac, with these differences."
         notes={NOTES}
       />
-      <Faq title="What Windows developers ask before installing lpm" items={FAQS} />
+      <Faq title="Claude Code on Windows, answered" items={FAQ} />
       <RelatedPages
         links={[
+          {
+            href: BEST_AGENT_APPS_PATH,
+            title: "Best apps to run multiple agents",
+            description:
+              "Ten apps by situation, on every system, and what Claude Code and Codex do without one.",
+          },
           {
             href: AI_AGENTS_PATH,
             title: "Best terminal for Claude Code and Codex",
             description:
-              "Agents beside your services, with live status and alerts when one needs you.",
+              "What a terminal needs when agents run in it all day, on any system.",
           },
           {
             href: PARALLEL_PATH,
@@ -123,22 +154,10 @@ export default function TerminalForWindowsDevelopersPage() {
               "A copy or a worktree for each agent, each with its own terminals and services.",
           },
           {
-            href: PROJECT_SIDEBAR_PATH,
-            title: "Terminal with a project sidebar",
+            href: vsPath("cmux"),
+            title: "Looking for cmux on Windows?",
             description:
-              "The project list up close: folders, copies, running dots and agents waiting on you.",
-          },
-          {
-            href: LINUX_TERMINAL_DEVELOPERS_PATH,
-            title: "Terminal for Linux developers",
-            description:
-              "The same workspace as a .deb, .rpm or AppImage, and as a host on a server.",
-          },
-          {
-            href: MAC_TERMINAL_DEVELOPERS_PATH,
-            title: "Mac terminal for developers",
-            description:
-              "lpm on macOS, signed and notarized, on Apple Silicon and Intel.",
+              "The cmux app needs a Mac. How it compares with lpm, which runs on Windows too.",
           },
           {
             href: vsPath("warp"),
@@ -146,12 +165,18 @@ export default function TerminalForWindowsDevelopersPage() {
             description:
               "Five free terminals to use in place of Warp, most of them on Windows too.",
           },
+          {
+            href: LINUX_TERMINAL_DEVELOPERS_PATH,
+            title: "Terminal for Linux developers",
+            description:
+              "lpm as a .deb, .rpm or AppImage, and as a host on a server.",
+          },
         ]}
       />
       <OsCta
         os="windows"
-        title="Your Windows terminal, built for development. Free, and ready in minutes."
-        body="Install Git for Windows, run the installer, and add a project: the services lpm finds are ready, so your first Start is one click."
+        title="See which agent needs you, on Windows."
+        body="Free, and in beta for Windows 11 on x64. Install Git for Windows, run the installer, add a project, and open Claude Code or Codex beside its dev servers."
         source="windows-devs-cta"
       />
     </>

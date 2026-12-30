@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { CodeBlock } from "@/components/config/code-block";
 import { DemoSection } from "@/components/home/demo";
 import { MUTED_LINK } from "@/components/prose";
 import { RelatedPages } from "@/components/related-pages";
@@ -31,7 +30,9 @@ import {
 import FanOut from "./_components/fan-out";
 import Matrix from "./_components/matrix";
 import Migrate from "./_components/migrate";
+import OnAMac from "./_components/on-a-mac";
 import OnWindows from "./_components/on-windows";
+import RunsEverywhere from "./_components/runs-everywhere";
 import { CMUX_DEMO } from "./_components/demo-tour";
 
 const PATH = vsPath("cmux");
@@ -76,21 +77,23 @@ export const metadata: Metadata = {
 
 const QUICK_ANSWER_QUESTION = "Is there a cmux for Windows or Linux?";
 
+// Most searches that end here are for cmux on Windows or Linux, so the cards
+// answer by system.
 const VERDICT_CARDS: [VerdictCard, VerdictCard, VerdictCard] = [
   {
-    label: "cmux",
-    title: "The terminal",
-    body: "Vertical tabs with branch and PR status, split panes, a browser pane a script can snapshot and click, cmux ssh for a remote workspace, and a socket API over all of it.",
+    label: "Windows",
+    title: "No cmux to install yet",
+    body: "The cmux app needs a Mac, and cmux TUI, its terminal version, has no Windows download yet. lpm has an app for Windows 11, in beta.",
   },
   {
-    label: "lpm",
-    title: "The project",
-    body: "Start the stack, check the ports, fan one prompt out to 50 copies, and read working, needs you, done or a problem off each Claude Code or Codex tab.",
+    label: "Linux",
+    title: "cmux TUI, in your terminal",
+    body: "It works much like tmux, inside a terminal you already have. lpm is a desktop app for x86-64 Linux, in beta.",
   },
   {
-    label: "Both",
-    title: "Run both",
-    body: "They configure different things and neither reads the other's config. You can keep cmux as the terminal and let lpm own which project is up.",
+    label: "Mac",
+    title: "Both, for different jobs",
+    body: "cmux is a terminal built for agents. lpm also finds and starts your dev servers, and can give each agent its own copy of the project.",
   },
 ];
 
@@ -103,7 +106,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Is there a cmux for Windows?",
     answer:
-      "Not the cmux app. It is written in Swift and AppKit, and its README says macOS only, for now. What does run on Windows is cmux TUI, a separate program that works inside a terminal you already have, much like tmux. lpm has a desktop app for Windows 11 x64, in beta. Install Git for Windows first: lpm runs services, agents and Git in its Git Bash. Code that lives in WSL works too — add it with + → WSL folder and its services, terminals and agents run inside that distro.",
+      `Not one you can install today. The cmux app is written in Swift and AppKit, and its README says macOS only, for now. cmux's site also lists Windows for cmux TUI, a separate terminal program, but on ${checkedLabel(CMUX_FACTS.checked)} neither its install script nor its npm package had a Windows version to download. There is a waitlist for Windows, with no date. lpm has a desktop app for Windows 11 x64, in beta. Install Git for Windows first: lpm runs services, agents and Git in its Git Bash. Code that lives in WSL works too — add it with + → WSL folder and its services, terminals and agents run inside that distro.`,
   },
   {
     question: "Does cmux run on Linux?",
@@ -118,7 +121,7 @@ const FAQ_ITEMS: FaqItem[] = [
   {
     question: "Can I run several Claude Code or Codex agents at once?",
     answer:
-      "In cmux each agent gets its own tab, so two agents in the same folder still edit the same files. lpm splits the repo first — up to 50 copies at a time, each one a linked worktree on a branch of its own or a full folder copy that keeps its Git history — and queues the same prompt in every copy, with working, needs you, done or a problem on the agent tab that owns it. What the copies still share is databases, and ports unless you give each copy its own.",
+      "In cmux each agent gets its own tab, so two agents in the same folder still edit the same files. lpm can split the repo first — up to 50 copies at a time, each one a linked worktree on a branch of its own or a full folder copy that keeps its Git history — and queue the same prompt in every copy, with working, needs you, done or a problem on the agent tab that owns it. What the copies still share is databases, and ports unless you give each copy its own.",
   },
   {
     question: "Can lpm and cmux run side by side?",
@@ -170,9 +173,8 @@ export default function LpmVsCmuxPage() {
         title="A cmux alternative for Windows, Linux and Mac that runs Claude Code and Codex on whole projects."
         description={
           <>
-            The cmux app needs a Mac. On Windows and Linux there is only cmux
-            TUI, which works inside a terminal you already have. lpm is a
-            desktop app for{" "}
+            The cmux app needs a Mac, and its terminal version has no Windows
+            download yet. lpm is a desktop app for{" "}
             <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
               Windows 11
             </Link>
@@ -180,24 +182,37 @@ export default function LpmVsCmuxPage() {
             <Link href={LINUX_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
               Linux
             </Link>{" "}
-            and macOS. It gives Claude Code and Codex a tab each and starts the
-            project they work on.
+            and macOS. It gives Claude Code and Codex a tab each, next to your
+            dev servers.
           </>
         }
-        verdictLine="cmux owns the terminal. lpm owns the project the agents run inside."
-        jumpHref="#matrix"
-        jumpLabel="Jump to the row-by-row table"
+        jumpHref="#windows-and-linux"
+        jumpLabel="See what runs on Windows and Linux"
         downloadSource="vs-cmux-hero"
         verdict={VERDICT_CARDS}
       />
 
       <QuickAnswer question={QUICK_ANSWER_QUESTION}>
         <p>
-          Not the cmux app: it is written in Swift and AppKit, and its README
-          says macOS only, for now. What runs on Windows and Linux is cmux TUI,
-          a separate program with workspaces, tabs and panes that works inside a
-          terminal you already have, much like tmux. lpm is a desktop app on all
-          three, with a beta for{" "}
+          <strong className="font-semibold text-gray-900 dark:text-gray-100">
+            On Windows, not yet.
+          </strong>{" "}
+          The cmux app is Mac only, and its README says so: macOS only, for
+          now. cmux&apos;s site lists Windows for cmux TUI, its separate
+          terminal program, but on {checkedLabel(CMUX_FACTS.checked)} neither
+          its install script nor its npm package had a Windows version to
+          download. cmux has a waitlist for Windows and gives no date.
+        </p>
+        <p>
+          <strong className="font-semibold text-gray-900 dark:text-gray-100">
+            On Linux, only in a terminal.
+          </strong>{" "}
+          cmux TUI runs on x64 and Arm64. It has workspaces, tabs and panes, and
+          works inside a terminal you already have, much like tmux. cmux has a
+          waitlist for a Linux app too.
+        </p>
+        <p>
+          lpm is a desktop app on all three, with a beta for{" "}
           <Link href={WINDOWS_TERMINAL_DEVELOPERS_PATH} className={MUTED_LINK}>
             Windows 11 x64
           </Link>{" "}
@@ -206,29 +221,12 @@ export default function LpmVsCmuxPage() {
             x86-64 Linux
           </Link>
           . Each Claude Code or Codex agent gets the same project there as on a
-          Mac: its services, a port check at start, and a checkout of its own.
+          Mac: its services, a port check at start and, if you choose it, a
+          checkout of its own.
         </p>
-        <p>
-          On a Mac, where both run, they draw the line in different places.
-          cmux is the terminal: vertical tabs showing branch and PR status, split panes, a browser
-          pane that scripts can click through, and a Unix socket that can create
-          workspaces and read the screen. lpm is the project: it starts and
-          stops the services the agent needs, checks the declared ports first,
-          and splits the repo before the agents start — a linked worktree
-          branched off the current commit, or a straight copy of the folder
-          that keeps its own Git history — so nothing one agent writes
-          lands on top of another&apos;s work.
-        </p>
-        <p>
-          Both are free to use, and their configs describe different things,
-          so running both on a Mac is a normal setup rather than a compromise.
-        </p>
-        <CodeBlock filename="Three agents, one prompt">
-          {`lpm start api
-lpm worktree api --count 3 --run claude --prompt "fix the flaky auth test"
-lpm status --json`}
-        </CodeBlock>
       </QuickAnswer>
+
+      <RunsEverywhere />
 
       <OnWindows />
 
@@ -238,6 +236,8 @@ lpm status --json`}
         sources={CMUX_FACTS.sources}
         lpmNote="Every cmux row traces to those pages; lpm's own rows were read back out of the app's source on December 26, 2026. Tell us what has drifted."
       />
+
+      <OnAMac />
 
       <FanOut />
 
@@ -250,13 +250,13 @@ lpm status --json`}
       <WhenToPick
         eyebrow="Which one to pick"
         title="Terminal-first, or project-first"
-        description="On a Mac both are native and open source, and the split is which half of the agent workflow you want the tool to own. On Windows and Linux, you choose between lpm's desktop app and cmux TUI, which works inside your terminal."
+        description="On a Mac both are native and open source, and the split is which half of the agent workflow you want the tool to own. On Linux, you choose between lpm's desktop app and cmux TUI, which works inside your terminal. On Windows, cmux has nothing to install yet."
         lpm={{
           name: "lpm",
           headline:
             "You want one switcher that owns starting, stopping, duplicating, and switching whole projects.",
           points: [
-            "You want a desktop app on Windows or Linux, where cmux has only its terminal version, or you move between one of them and a Mac.",
+            "You want a desktop app on Windows or Linux, where cmux hasn't released one yet, or you move between one of them and a Mac.",
             "You want the whole project to come up with the agent: services, profiles, a port check at start, and a diff pane before you keep anything.",
             "You keep several repos in play at once and want one window that already knows each one's services and which agents are busy in it.",
             "You want lpm to list the services as the repo is added, with an agent CLI on hand for a second draft.",

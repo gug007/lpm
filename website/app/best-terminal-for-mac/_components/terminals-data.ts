@@ -1,4 +1,8 @@
-import { GHOSTTY_FACTS, WARP_FACTS } from "@/lib/rival-facts";
+import {
+  GHOSTTY_FACTS,
+  WARP_FACTS,
+  WEZTERM_FACTS,
+} from "@/lib/rival-facts";
 import { vsPath } from "@/lib/links";
 
 export type MacTerminal = {
@@ -44,7 +48,7 @@ export const TERMINALS: MacTerminal[] = [
       "you'd rather not edit a text file to change a setting.",
     tabsAndSplits: "Both",
     devServers: "You type the commands",
-    agents: "A notification, if the agent sends one",
+    agents: "Alerts from both; no waiting or done status",
     alsoOn: "Linux",
     price: `Free, open source (${GHOSTTY_FACTS.license})`,
     compareHref: vsPath("ghostty"),
@@ -56,8 +60,8 @@ export const TERMINALS: MacTerminal[] = [
     notFor:
       "you want something simple, or the same app on Windows or Linux.",
     tabsAndSplits: "Both",
-    devServers: "You save a window layout with commands",
-    agents: "Status for Claude Code; Codex with hooks you add",
+    devServers: "You set commands in profiles and save a window layout",
+    agents: "Status for both; alerts after a setting",
     alsoOn: "Mac only",
     price: "Free, open source (GPL)",
     compareHref: vsPath("iterm2"),
@@ -67,10 +71,10 @@ export const TERMINALS: MacTerminal[] = [
     bestFor: "AI built into the prompt",
     why: "You edit commands like text, output comes in blocks, and its own agent can write and run commands for you.",
     notFor:
-      "you want your prompt to look the way it always has, or no AI at all.",
+      "you want a plain terminal, without output in blocks or an AI agent built in.",
     tabsAndSplits: "Both",
     devServers: "You describe a tab with its commands",
-    agents: "Its own agent; alerts for others after a plugin",
+    agents: "Its own agent; status and alerts for both after a plugin",
     alsoOn: "Windows, Linux",
     price: `Free, open source; AI plans from ${WARP_FACTS.cheapestPlan}`,
     compareHref: vsPath("warp"),
@@ -79,10 +83,10 @@ export const TERMINALS: MacTerminal[] = [
     name: "WezTerm",
     bestFor: "One setup on Mac, Windows and Linux",
     why: "A single Lua file sets it up everywhere, and it can split panes and connect to other computers without tmux.",
-    notFor: "you don't want to write Lua.",
+    notFor: `you don't want to write Lua, or you want a recent stable release. The newest one is ${WEZTERM_FACTS.latestRelease}.`,
     tabsAndSplits: "Both",
     devServers: "You script them in Lua",
-    agents: "Nothing built in",
+    agents: "No agent status",
     alsoOn: "Windows, Linux, BSD",
     price: "Free, open source (MIT)",
   },
@@ -93,7 +97,7 @@ export const TERMINALS: MacTerminal[] = [
     notFor: "you want a settings window, or you also work on Windows.",
     tabsAndSplits: "Both",
     devServers: "You write a session file",
-    agents: "Nothing built in",
+    agents: "Alerts from both; status after one config line",
     alsoOn: "Linux, BSD",
     price: "Free, open source (GPL)",
   },

@@ -128,9 +128,9 @@ export default function TerminalForLinuxDevelopersPage() {
           },
           {
             href: WINDOWS_TERMINAL_DEVELOPERS_PATH,
-            title: "Terminal for Windows developers",
+            title: "lpm on Windows",
             description:
-              "The same workspace on Windows 11, with every command in Git Bash.",
+              "What the Windows 11 beta runs, how WSL folders work, and how it compares with eight other apps.",
           },
           {
             href: MAC_TERMINAL_DEVELOPERS_PATH,

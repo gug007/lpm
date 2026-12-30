@@ -110,9 +110,9 @@ export default function PortInUsePage() {
           },
           {
             href: WINDOWS_TERMINAL_DEVELOPERS_PATH,
-            title: "A terminal for Windows developers",
+            title: "lpm on Windows",
             description:
-              "The same projects and services on Windows 11, with Git Bash as the shell.",
+              "What the Windows 11 beta runs, how WSL folders work, and how it compares with eight other apps.",
           },
           {
             href: LINUX_TERMINAL_DEVELOPERS_PATH,

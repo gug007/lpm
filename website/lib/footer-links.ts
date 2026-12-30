@@ -79,7 +79,7 @@ export const FOOTER_GROUPS: FooterGroup[] = [
       },
       {
         href: WINDOWS_TERMINAL_DEVELOPERS_PATH,
-        label: "Terminal for Windows developers",
+        label: "Best terminal for Claude Code on Windows",
       },
       {
         href: LINUX_TERMINAL_DEVELOPERS_PATH,
@@ -98,7 +98,10 @@ export const FOOTER_GROUPS: FooterGroup[] = [
     heading: "AI agents",
     guides: true,
     links: [
-      { href: AI_AGENTS_PATH, label: "Claude Code & Codex" },
+      {
+        href: AI_AGENTS_PATH,
+        label: "Best terminal for Claude Code & Codex",
+      },
       { href: CHAT_VIEW_PATH, label: "Claude Code & Codex terminal UI" },
       { href: WEBSITE_LOGIN_PATH, label: "Let agents log in to websites" },
       { href: PARALLEL_PATH, label: "Run Claude Code in parallel" },

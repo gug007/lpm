@@ -39,7 +39,7 @@ export const GUIDE_NOTES: Record<string, string> = {
   [MAC_TERMINAL_DEVELOPERS_PATH]:
     "Run a full stack on a Mac: services found in your repo, a log tab for each, and project switching that keeps everything running.",
   [WINDOWS_TERMINAL_DEVELOPERS_PATH]:
-    "lpm on Windows 11, with Git Bash or WSL: dev servers found in your repo, and Claude Code and Codex beside them.",
+    "Nine Windows terminals and apps for Claude Code and Codex compared, how to get an alert in Windows Terminal, and lpm on Windows 11 with Git Bash or WSL.",
   [LINUX_TERMINAL_DEVELOPERS_PATH]:
     "lpm on Linux as a .deb, .rpm or AppImage: dev servers found in your repo, and Claude Code and Codex beside them.",
   [PROJECT_SIDEBAR_PATH]:

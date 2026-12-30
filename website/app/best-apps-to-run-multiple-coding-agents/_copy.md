@@ -48,7 +48,7 @@ Easy to get wrong:
 
 | Point | What the source says |
 | --- | --- |
-| cmux | Three things: the Mac app, cmux NEXT (a rewrite its docs call a preview, which the homepage now describes) and cmux TUI, a separate terminal program for macOS, Linux and Windows (cmux.com/tui) |
+| cmux | Three things: the Mac app, cmux NEXT (a rewrite its docs call a preview, which the homepage now describes) and cmux TUI, a separate terminal program for macOS and Linux (cmux.com/tui also lists Windows, but no Windows build is published) |
 | Herdr | The row is the desktop app. Herdr TUI is the original and the two don't share agents |
 | Conductor | Never say it is shutting down or that its cloud is gone (see `/vs/conductor`'s `_copy.md`) |
 | Orca | Its docs: "By default, Orca launches supported CLIs with their permission-bypass flag" |

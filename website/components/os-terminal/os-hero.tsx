@@ -1,3 +1,4 @@
+import { ArrowDown } from "lucide-react";
 import { GithubLink } from "@/components/github-link";
 import { HeroDownload } from "@/components/home/hero-download";
 import type { DownloadSource, GithubLinkSource } from "@/lib/analytics";
@@ -9,9 +10,11 @@ type Props = {
   title: string;
   lede: string;
   source: DownloadSource & GithubLinkSource;
+  // Links to sections further down, for a page that answers more than one question.
+  jumps?: { href: string; label: string }[];
 };
 
-export function OsHero({ os, eyebrow, title, lede, source }: Props) {
+export function OsHero({ os, eyebrow, title, lede, source, jumps }: Props) {
   return (
     <section className="pt-[clamp(4.5rem,9.5vh,6.5rem)] pb-[clamp(1.25rem,3vh,2rem)] text-center">
       <div className="mx-auto max-w-4xl px-6">
@@ -27,7 +30,17 @@ export function OsHero({ os, eyebrow, title, lede, source }: Props) {
         <div className="mt-[clamp(1.25rem,3vh,1.75rem)] flex justify-center">
           <HeroDownload source={source} focus={os} />
         </div>
-        <div className="mt-[clamp(1rem,2vh,1.5rem)]">
+        <div className="mt-[clamp(1rem,2vh,1.5rem)] flex flex-wrap items-center justify-center gap-x-6 gap-y-3">
+          {jumps?.map(({ href, label }) => (
+            <a
+              key={href}
+              href={href}
+              className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors duration-200 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"
+            >
+              {label}
+              <ArrowDown className="h-3.5 w-3.5" aria-hidden />
+            </a>
+          ))}
           <GithubLink
             source={source}
             className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-500 transition-colors duration-200 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white"

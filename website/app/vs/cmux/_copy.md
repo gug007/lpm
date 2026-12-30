@@ -650,3 +650,20 @@ is no cmux for Windows or Linux". This replaces every earlier line in this file 
 including paragraph 1 of the quick answer, the hero, both platform questions and WhenToPick.
 
 All six cmux sources and lpm's own rows were read again that day, and `CMUX_FACTS.checked` moved.
+
+## 2026-12-30: the page opens with Windows and Linux
+
+Most searches that end here are for cmux on Windows or Linux, so the three cards in the hero answer by
+system (Windows, Linux, Mac), the quick answer covers only Windows and Linux, and a six-row table shows
+what does run there. The table reads its rows from the best-apps page's `apps-data.ts`. The Mac comparison
+moved below it, into `on-a-mac.tsx`. Title and H1 are unchanged: Google announced a core update for
+January 2027, so they wait until a week after it ends.
+
+**Windows has no cmux to install.** cmux.com/tui and the docs still list Windows for cmux TUI, but its
+release manifest has only macOS and Linux files, the npm package has no Windows part, and cmux's own
+workflow leaves the Windows build out. This replaces "builds for ... Windows (x64)" in the 2026-12-26
+note. cmux has a Windows waitlist and is hiring for it, so write "no Windows download yet", never "no
+plans". Read https://files.cmux.com/cmux-tui/latest/manifest.json again before each edit.
+
+All cmux sources were read again that day and `CMUX_FACTS.checked` moved. cmux 2.0 has a worktree command,
+so the checkout row names both versions; its download returned 404 that day, and the site still gave 0.65.

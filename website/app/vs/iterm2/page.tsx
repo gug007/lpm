@@ -186,7 +186,7 @@ export default function LpmVsIterm2Page() {
             label: "Warp's repository",
           },
         ]}
-        lpmNote="iTerm2 3.7 shipped on 8 September 2026; the agent row follows its Session Status docs, which now cover Codex CLI as well as Claude Code."
+        lpmNote="iTerm2 3.7 shipped on 8 September 2026; the agent row follows its Session Status docs and, for Codex CLI, the notes for Codex 0.163.0."
       />
 
       <QuickAnswer question={QUESTION}>

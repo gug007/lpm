@@ -25,7 +25,7 @@ import WhyMac from "./_components/why-mac";
 import Workflows from "./_components/workflows";
 import { MAC_TERMINAL_DEMO } from "./_components/demo-tour";
 
-const CHECKED = "2026-12-29";
+const CHECKED = "2026-12-30";
 const TITLE = "Best Terminal for Mac (2027): 8 Free Apps Compared";
 const DESCRIPTION =
   "Ghostty, iTerm2, Warp, WezTerm, Kitty, Alacritty, Terminal.app and lpm compared: who each suits, what it costs, and the free Mac terminal that runs projects.";
@@ -94,8 +94,16 @@ export default function BestTerminalForMacPage() {
         sources={[
           { href: "https://ghostty.org/docs/about", label: "Ghostty" },
           {
+            href: "https://ghostty.org/docs/install/release-notes/1-4-0",
+            label: "Ghostty 1.4.0",
+          },
+          {
             href: "https://iterm2.com/features.html",
             label: "iTerm2 features",
+          },
+          {
+            href: "https://iterm2.com/claude-code-integration.html",
+            label: "iTerm2 and Claude Code",
           },
           { href: "https://www.warp.dev/pricing", label: "Warp pricing" },
           {
@@ -108,12 +116,32 @@ export default function BestTerminalForMacPage() {
             label: "Kitty overview",
           },
           {
+            href: "https://sw.kovidgoyal.net/kitty/changelog/",
+            label: "Kitty's changelog",
+          },
+          {
             href: "https://github.com/alacritty/alacritty",
             label: "Alacritty",
           },
           {
             href: "https://support.apple.com/guide/terminal/welcome/mac",
             label: "Terminal User Guide",
+          },
+          {
+            href: "https://code.claude.com/docs/en/terminal-config",
+            label: "Claude Code's terminal docs",
+          },
+          {
+            href: "https://github.com/openai/codex/releases/tag/rust-v0.163.0",
+            label: "Codex 0.163.0",
+          },
+          {
+            href: "https://www.superlogical.com/rex/changelog",
+            label: "Rex's changelog",
+          },
+          {
+            href: "https://cmux.com/docs/getting-started",
+            label: "cmux",
           },
         ]}
       />
