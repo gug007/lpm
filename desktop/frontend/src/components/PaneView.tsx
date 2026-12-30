@@ -292,7 +292,7 @@ export interface PaneViewProps {
     handle: PaneHandle | null,
   ) => void;
   onClearStatus: (terminalId: string, kind: StatusKind) => void;
-  onSubmitInput: (terminalId: string, input: string | string[]) => boolean;
+  onSubmitInput: (terminalId: string, input: string | string[], now?: boolean) => boolean;
   onFocusTerminalInput: (terminalId: string) => void;
   // Open the seeded Duplicate dialog from a composer's split button, carrying
   // the current prompt. On confirm the current project runs it as copy #1
@@ -1212,10 +1212,10 @@ function PaneViewImpl(props: PaneViewProps) {
             onForkCopy={() =>
               onForkTerminalIntoCopy(pane.id, composerTab.id, terminalDisplayLabel(composerTab))
             }
-            onSubmit={(input) =>
+            onSubmit={(input, now) =>
               !(composerAgentTarget && heldFromShell(composerAgentTarget)) &&
               !(showsConversation && heldFromPanel(composerTab.id, composerSession.provider)) &&
-              onSubmitInput(composerTab.id, input)
+              onSubmitInput(composerTab.id, input, now)
             }
             onFocusTerminal={() => onFocusTerminalInput(composerTab.id)}
             inChat={showsConversation}

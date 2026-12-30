@@ -8,10 +8,20 @@ import type { PromptEdit } from "./conversationScope";
 
 const calls = vi.hoisted(() => ({
   sent: [] as unknown[],
+  atOnce: [] as boolean[],
+  drafts: 0,
   recorded: [] as unknown[],
   queued: [] as { kind: string; text: string }[],
   delivers: true,
   uploadFails: false,
+}));
+const system = vi.hoisted(() => ({ isMac: true }));
+
+vi.mock("../../platform", async (original) => ({
+  ...(await original<typeof import("../../platform")>()),
+  get isMac() {
+    return system.isMac;
+  },
 }));
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -21,8 +31,9 @@ vi.mock("../../hooks/useAgentModelSwitch", () => ({
 }));
 vi.mock("../../store/terminalTargets", () => ({
   provideDeliverToPane: () => {},
-  sendToTerminal: (_project: string, _terminal: string, input: unknown) => {
+  sendToTerminal: (_project: string, _terminal: string, input: unknown, now = false) => {
     calls.sent.push(input);
+    calls.atOnce.push(now);
     return calls.delivers;
   },
 }));
@@ -35,7 +46,10 @@ vi.mock("../../composerPayload", () => ({
 }));
 vi.mock("../../store/messageHistory", () => ({
   recordMessage: (entry: unknown) => calls.recorded.push(entry),
-  saveDraft: async () => ({ id: "d1", before: null }),
+  saveDraft: async () => {
+    calls.drafts++;
+    return { id: "d1", before: null };
+  },
 }));
 vi.mock("../../store/sendLater", () => ({
   schedulePrompt: async (prompt: { kind: string; text: string }) => {
@@ -91,18 +105,22 @@ async function sendPrompt(text: string, before?: PromptEdit["before"]) {
 }
 
 const whenDone = () => container.querySelector<HTMLButtonElement>('[aria-label="Send when done"]');
-const pressWhenDone = () =>
+const press = (mods: KeyboardEventInit) =>
   act(async () => {
-    const keys = { key: "Enter", altKey: true, shiftKey: true, bubbles: true, cancelable: true };
+    const keys = { key: "Enter", bubbles: true, cancelable: true, ...mods };
     container.querySelector("[contenteditable]")!.dispatchEvent(new KeyboardEvent("keydown", keys));
   });
+const pressWhenDone = () => press({ altKey: true, shiftKey: true });
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
+  system.isMac = true;
   calls.sent = [];
+  calls.atOnce = [];
+  calls.drafts = 0;
   calls.recorded = [];
   calls.queued = [];
   calls.delivers = true;
@@ -191,6 +209,27 @@ describe("TabPromptComposer", () => {
     await queue();
     expect(calls.queued.map((prompt) => prompt.text)).toEqual(["make the icon 14 px"]);
     expect(calls.sent).toEqual([]);
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it("sends for Claude to read right away on ⌃↵ on macOS", async () => {
+    open("make the icon 14 px");
+    await press({ ctrlKey: true });
+    expect(calls.sent).toEqual(["make the icon 14 px"]);
+    expect(calls.atOnce).toEqual([true]);
+    expect(calls.drafts).toBe(0);
+    expect(onDone).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["⌘↵ on macOS", true, { metaKey: true }],
+    ["Ctrl+Enter elsewhere", false, { ctrlKey: true }],
+  ])("keeps a draft on %s", async (_keys, isMac, mods) => {
+    system.isMac = isMac;
+    open("make the icon 14 px");
+    await press(mods);
+    expect(calls.sent).toEqual([]);
+    expect(calls.drafts).toBe(1);
     expect(onDone).toHaveBeenCalledOnce();
   });
 

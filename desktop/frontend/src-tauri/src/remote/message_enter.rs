@@ -11,6 +11,9 @@ use std::time::{Duration, Instant};
 use tauri::Manager;
 
 const ENTER: &str = "\r";
+/// Ctrl+Enter. Claude takes a message at once with it, and keeps one sent with Enter
+/// for later while it works.
+pub(crate) const SEND_NOW: &str = "\x1b[13;5u";
 /// The agents whose questions are read off their screen. In another one's message box
 /// a numbered message reads like a question.
 const READ: [&str; 3] = ["claude", "codex", "opencode"];
@@ -30,35 +33,49 @@ struct Pressed {
 
 static LAST: LazyLock<Mutex<HashMap<String, Pressed>>> = LazyLock::new(Default::default);
 
-/// Sends what's typed on `terminal`, unless its agent asks something or has just quit, or
-/// it's pressed `again` though the first one went through.
-pub(crate) fn press(app: &AppHandle, terminal: &str, again: bool) -> Result<(), String> {
+/// Sends what's typed on `terminal` with `key`, unless its agent asks something or has
+/// just quit, or it's pressed `again` though the first one went through.
+pub(crate) fn press(app: &AppHandle, terminal: &str, key: &str, again: bool) -> Result<(), String> {
+    let key = sends(key);
     if !again || dialog::kept(app).is_none() {
-        return decide(app, terminal, again);
+        return decide(app, terminal, key, again);
     }
     let (app, terminal) = (app.clone(), terminal.to_string());
     std::thread::spawn(move || {
         if let Some(hub) = dialog::kept(&app) {
             catch_up(&hub, &terminal);
         }
-        let _ = decide(&app, &terminal, true);
+        let _ = decide(&app, &terminal, key, true);
     });
     Ok(())
 }
 
 /// `press` for a guest of a shared tab, whose host may keep no screens: the window that
 /// draws the terminal says then, which takes a moment.
-pub(crate) fn press_for_guest(app: &AppHandle, terminal: &str, again: bool) -> Result<(), String> {
+pub(crate) fn press_for_guest(
+    app: &AppHandle,
+    terminal: &str,
+    key: &str,
+    again: bool,
+) -> Result<(), String> {
     let read = app
         .try_state::<RemoteHub>()
         .is_some_and(|hub| READ.contains(&agent(&hub, terminal).as_str()));
     if read && dialog::kept(app).is_none() && dialog::asks_on_screen(app, terminal) {
         return Ok(());
     }
-    press(app, terminal, again)
+    press(app, terminal, key, again)
 }
 
-fn decide(app: &AppHandle, terminal: &str, again: bool) -> Result<(), String> {
+fn sends(key: &str) -> &'static str {
+    if key == SEND_NOW {
+        SEND_NOW
+    } else {
+        ENTER
+    }
+}
+
+fn decide(app: &AppHandle, terminal: &str, key: &str, again: bool) -> Result<(), String> {
     if shells_turn::just_got(app, terminal) {
         shells_turn::drop_line(app, terminal);
         return Err(shells_turn::EXITED.into());
@@ -85,7 +102,7 @@ fn decide(app: &AppHandle, terminal: &str, again: bool) -> Result<(), String> {
             return Ok(());
         }
     }
-    crate::pty::remote_write(app, terminal, ENTER)
+    crate::pty::remote_write(app, terminal, key)
 }
 
 /// Whether the Enter pressed `before` did nothing: it had its time, and Claude's box
@@ -140,6 +157,14 @@ mod tests {
         screen.extend(rows.iter().map(|row| row.to_string()));
         screen.extend([rule, "  ? for shortcuts".into()]);
         agent_screen::unwrapped(&agent_screen::typed(&screen))
+    }
+
+    #[test]
+    fn only_the_keys_that_send_are_pressed() {
+        assert_eq!(sends(SEND_NOW), SEND_NOW);
+        for other in ["\r", "", "\x03", "rm -rf ."] {
+            assert_eq!(sends(other), ENTER, "{other}");
+        }
     }
 
     #[test]

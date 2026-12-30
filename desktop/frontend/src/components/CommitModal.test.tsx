@@ -160,7 +160,7 @@ describe("the keys", () => {
     await press({ metaKey: true });
     expect(commands.GitCommitChecked).toHaveBeenCalledTimes(1);
     expect(commands.GitPush).not.toHaveBeenCalled();
-    await press({ ctrlKey: true, shiftKey: true });
+    await press({ metaKey: true, shiftKey: true });
     expect(commands.GitCommitChecked).toHaveBeenCalledTimes(2);
     expect(commands.GitPush).toHaveBeenCalledTimes(1);
   });

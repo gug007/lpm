@@ -16,12 +16,13 @@ import { deliverInput, type DeliveryTarget } from "../terminal/deliverInput";
 import { bufferToPlainText } from "../terminal/consoleActions";
 import { screenDialog } from "../terminal/screenDialog";
 import { holdMouseModesWhileDragging } from "../terminal/holdMouseModesWhileDragging";
+import { steadyClicks } from "../terminal/steadyClicks";
 import { handleMacLineEdit } from "../terminal/terminalKeys";
 
 export interface SharedTabTerminalHandle {
   // The composer's send: false when it can't be delivered (typing is off, the
   // tab ended, or a send is still going), so the draft is kept.
-  submitInput: (input: string | string[]) => boolean;
+  submitInput: (input: string | string[], now?: boolean) => boolean;
   focus: () => void;
   asks: () => boolean;
   // Everything the terminal holds, scrollback included, as plain text.
@@ -87,6 +88,7 @@ export function SharedTabTerminal({
     } catch {}
     term.open(host);
     const mouseModes = holdMouseModesWhileDragging(term, host);
+    const clicks = steadyClicks(term, host);
     termRef.current = term;
     const delivery: DeliveryTarget = { term, sessionDead: false, lastOutputAt: 0, delivering: false };
     deliveryRef.current = delivery;
@@ -168,6 +170,7 @@ export function SharedTabTerminal({
       themeWatch.disconnect();
       void PeerTermDetach(terminalId);
       mouseModes.dispose();
+      clicks.dispose();
       term.dispose();
       termRef.current = null;
       deliveryRef.current = null;
@@ -178,9 +181,9 @@ export function SharedTabTerminal({
   useImperativeHandle(
     ref,
     () => ({
-      submitInput: (input) => {
+      submitInput: (input, now) => {
         const delivery = deliveryRef.current;
-        return canTypeRef.current && delivery ? deliverInput(delivery, terminalId, input) : false;
+        return canTypeRef.current && delivery ? deliverInput(delivery, terminalId, input, now) : false;
       },
       focus: () => termRef.current?.focus(),
       asks: () => !!termRef.current && !!screenDialog(termRef.current),

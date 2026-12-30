@@ -14,14 +14,19 @@ tags: [demo, terminal]
 - extendedWaitUntil:
     visible: "Message"
     timeout: 10000
+# A shell has nothing to send now.
+- assertNotVisible: "Control Return"
 - longPressOn: "Escape"
 - tapOn: "Edit Keys…"
 - extendedWaitUntil:
-    visible: "Add a key or command"
+    visible: "Sends now in Claude"
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-edit-keys
+- scrollUntilVisible:
+    element: "Add a key or command"
+    direction: DOWN
 - tapOn: "Add a key or command"
 - tapOn: "Command…"
 - extendedWaitUntil:

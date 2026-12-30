@@ -4,7 +4,7 @@ import Foundation
 /// the next key, or a command of the reader's that's typed and run.
 struct KeyBarKey: Identifiable, Hashable {
     enum Kind: String, CaseIterable {
-        case ctrl, esc, tab, shiftTab, ctrlC, enter = "return", up, down, left, right, command
+        case ctrl, esc, tab, shiftTab, ctrlC, enter = "return", ctrlReturn, up, down, left, right, command
 
         static let builtIn: [Kind] = allCases.filter { $0 != .command }
 
@@ -18,6 +18,7 @@ struct KeyBarKey: Identifiable, Hashable {
             case .shiftTab: return "\u{1b}[Z"
             case .ctrlC: return "\u{03}"
             case .enter: return "\r"
+            case .ctrlReturn: return KeyChord.sendNow
             case .up: return "\u{1b}[A"
             case .down: return "\u{1b}[B"
             case .left: return "\u{1b}[D"
@@ -35,6 +36,7 @@ struct KeyBarKey: Identifiable, Hashable {
             case .shiftTab: return "⇧⇥"
             case .ctrlC: return "⌃C"
             case .enter: return "⏎"
+            case .ctrlReturn: return "⌃⏎"
             case .up, .down, .left, .right, .command: return ""
             }
         }
@@ -57,6 +59,7 @@ struct KeyBarKey: Identifiable, Hashable {
             case .shiftTab: return "Shift Tab"
             case .ctrlC: return "Control C"
             case .enter: return "Return"
+            case .ctrlReturn: return "Control Return"
             case .up: return "Up"
             case .down: return "Down"
             case .left: return "Left"
@@ -86,6 +89,7 @@ struct KeyBarKey: Identifiable, Hashable {
     var detail: String {
         switch kind {
         case .ctrl: return "Holds for the next key"
+        case .ctrlReturn: return "Sends now in Claude"
         case .command: return label.isEmpty ? "Types and runs it" : text
         default: return kind.spoken
         }
@@ -106,7 +110,7 @@ enum KeyBarPrefs {
     static let repliesKey = "terminal.chatReplies"
 
     static let defaultKeys: [KeyBarKey] =
-        [.esc, .tab, .shiftTab, .ctrlC, .enter, .up, .down, .left, .right].map(KeyBarKey.builtIn)
+        [.esc, .tab, .shiftTab, .ctrlC, .enter, .ctrlReturn, .up, .down, .left, .right].map(KeyBarKey.builtIn)
     static let defaultReplies = ["Yes", "No", "Continue"]
 
     static func keys(_ raw: String) -> [KeyBarKey] {
@@ -151,8 +155,13 @@ enum KeyBarPrefs {
 }
 
 /// What a key sends with Control held: a letter or one of @ [ \ ] ^ _ its control
-/// code, space NUL, ? DEL, an arrow its Control form; anything else as it is.
+/// code, space NUL, ? DEL, an arrow its Control form, Return `sendNow` where that's
+/// understood; anything else as it is.
 enum KeyChord {
+    /// Control Return as Claude reads it: what waits for its turn to end goes in now. A
+    /// shell would print it, and other agents have other uses for the key.
+    static let sendNow = "\u{1b}[13;5u"
+
     private static let arrows: Set<String> = ["\u{1b}[A", "\u{1b}[B", "\u{1b}[C", "\u{1b}[D"]
 
     /// Typed text Control can go with: one character, or an arrow.
@@ -160,7 +169,8 @@ enum KeyChord {
         text.unicodeScalars.count == 1 || arrows.contains(text)
     }
 
-    static func control(_ text: String) -> String {
+    static func control(_ text: String, sendsNow: Bool = false) -> String {
+        if text == "\r", sendsNow { return sendNow }
         if arrows.contains(text), let last = text.last { return "\u{1b}[1;5\(last)" }
         guard text.unicodeScalars.count == 1, let scalar = text.unicodeScalars.first else { return text }
         let code: UInt32?
@@ -176,20 +186,21 @@ enum KeyChord {
 }
 
 extension AppModel {
+    /// Whether Control Return has the terminal's agent take what waits at once.
+    func sendsNow(_ id: String) -> Bool { agentCli(id) == "claude" && !agentEnded(id) }
+
     /// A key from the key bar; with ctrl held for the terminal it goes with Control,
     /// and ctrl lets go.
     func typeKey(_ id: String, _ sequence: String) {
         guard ctrlHeld == id else { return input(id, sequence) }
         ctrlHeld = nil
-        input(id, KeyChord.control(sequence))
+        input(id, KeyChord.control(sequence, sendsNow: sendsNow(id)))
     }
 
     /// What was typed into the terminal itself. Held ctrl takes only a key, so a
     /// report the terminal sends on its own passes it by.
     func typeText(_ id: String, _ text: String) {
-        guard ctrlHeld == id, KeyChord.takesControl(text) else { return input(id, text) }
-        ctrlHeld = nil
-        input(id, KeyChord.control(text))
+        if KeyChord.takesControl(text) { typeKey(id, text) } else { input(id, text) }
     }
 
     func toggleCtrl(_ id: String) {

@@ -310,7 +310,7 @@ interface TerminalComposerProps {
   // Returns false when the input could not be delivered (e.g. a dead session),
   // so the draft is kept rather than cleared. An array carries ordered segments
   // (text runs and image paths) to be delivered as separate pastes.
-  onSubmit: (input: string | string[]) => boolean;
+  onSubmit: (input: string | string[], now?: boolean) => boolean;
   onFocusTerminal: () => void;
   // The terminal is hidden under its chat, so Esc can't move to it.
   inChat?: boolean;
@@ -400,6 +400,10 @@ const MEMORY_ARG_TRIGGER = /(?:^|[\s￼])[/$]lpm-memory[ \t]+([a-z0-9-]*)$/i;
 // Where an attachment was saved; null when it couldn't be, "told" when that was
 // already said.
 type SavedPath = { path: string } | "told" | null;
+
+// `stay`: the chat isn't scrolled down to the prompt. `now`: Claude at work takes it
+// at once, not after its turn.
+type SendHow = { stay?: boolean; now?: boolean };
 
 function sameTabView(a: ComposerTabView[], b: ComposerTabView[]): boolean {
   if (a.length !== b.length) return false;
@@ -1561,12 +1565,12 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
 
   // Hand a prompt to the terminal, or to the agent a launchpad's input starts.
   // `sentId`: the prompt tab it was typed in, which notes a dictated one.
-  // `stay`: the chat isn't scrolled down to it.
-  const submitHere = async (text: string, images: Record<string, string>, sentId?: string, stay = false): Promise<boolean> => {
+  const submitHere = async (text: string, images: Record<string, string>, sentId?: string, { stay, now }: SendHow = {}): Promise<boolean> => {
     if (launch) return launch.start(text, images);
     const payload = await buildPayloadForHere(text, images).catch(toastUploadFailed);
     if (payload === null) return false;
-    if (!(stay ? sendWithoutScrolling(() => onSubmit(payload)) : onSubmit(payload))) return false;
+    const submit = () => onSubmit(payload, now);
+    if (!(stay ? sendWithoutScrolling(submit) : submit())) return false;
     if (sentId !== undefined && takeDictated(sentId)) notePromptOrigin(projectName, terminalId, payload, "dictated");
     agentStop.sent({ text, images });
     return true;
@@ -1581,7 +1585,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const deliverPrompt = async (
     written: string,
     images: Record<string, string>,
-    stay = false,
+    how?: SendHow,
     skillFor?: AICLI | null,
   ): Promise<boolean> => {
     const editor = editorRef.current;
@@ -1605,7 +1609,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         if (text === null || heldBySwitch(terminalId)) return false;
       }
       if (hasFreshChanges(text)) text = await readFreshChanges(text, cwd);
-      if (!(await submitHere(text, images, sentId, stay))) return false;
+      if (!(await submitHere(text, images, sentId, how))) return false;
       const todoId = takeTodo(sentId);
       if (todoId) todoSentIn(todoId, projectName, terminalId, agentName);
       noteSlashSent(text);
@@ -1688,7 +1692,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   });
   const withPrompt = (go: () => void) => withPicks(() => askAboutGone(go));
 
-  const send = async (stay = false) => {
+  const send = async (how?: SendHow) => {
     const editor = editorRef.current;
     if (!editor || rewriting()) return;
     if (scheduledEdit) return scheduledEdit.save();
@@ -1720,10 +1724,10 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     // The mode covers one prompt: it ends once that prompt has gone out, and
     // stays for another try when it couldn't.
     if (forwardTo || answer.kind) {
-      if ((await deliverPrompt(wrapPrompt(value), images, stay)) && !forwardTo) answer.sent(value);
+      if ((await deliverPrompt(wrapPrompt(value), images, how)) && !forwardTo) answer.sent(value);
       return;
     }
-    await deliverPrompt(value, images, stay, slashCli);
+    await deliverPrompt(value, images, how, slashCli);
   };
 
   const sendVideoSubject = async (subject: VideoSubject) => {
@@ -2852,7 +2856,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (e.key.startsWith("Arrow")) scheduleNormalize();
     // ⌘↵ saves the prompt as a draft instead of sending it (mirrors the send
     // button's split menu). Checked before plain ↵ so the modifier wins.
-    if (e.key === "Enter" && (e.metaKey || e.ctrlKey) && !e.shiftKey && !isImeComposing(e)) {
+    if (e.key === "Enter" && (e.metaKey || (e.ctrlKey && !isMac)) && !e.shiftKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
       withPicks(() => void saveCurrentDraft());
@@ -2863,7 +2867,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (inChat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
-      withPrompt(() => void send(true));
+      withPrompt(() => void send({ stay: true }));
       return;
     }
     // ⌥↵ opens Send later for the prompt, ⌥⇧↵ queues it for when the agent is
@@ -2883,7 +2887,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     if (e.key === "Enter" && !e.shiftKey && !isImeComposing(e)) {
       e.preventDefault();
       e.stopPropagation();
-      withPrompt(() => void send());
+      // On macOS ⌃↵ comes through here: Claude's own key to be read right away.
+      withPrompt(() => void send({ now: e.ctrlKey }));
       return;
     }
     if (e.key === "Enter" && e.shiftKey && !isImeComposing(e)) {
@@ -3277,7 +3282,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
               : undefined,
             onSend: () => withPrompt(() => void send()),
             onSaveDraft: () => withPicks(() => void saveCurrentDraft()),
-            onSendInPlace: inChat ? () => withPrompt(() => void send(true)) : undefined,
+            onSendInPlace: inChat ? () => withPrompt(() => void send({ stay: true })) : undefined,
             // A video or an image is asked of this tab's agent, not kept for later.
             saveTodo: !prompting || answer.kind
               ? undefined

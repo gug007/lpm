@@ -8,7 +8,7 @@ final class KeyBarLayoutTests: XCTestCase {
         XCTAssertEqual(KeyBarPrefs.keys(""), KeyBarPrefs.defaultKeys)
         XCTAssertEqual(KeyBarPrefs.keys("not json"), KeyBarPrefs.defaultKeys)
         XCTAssertEqual(KeyBarPrefs.defaultKeys.map(\.kind),
-                       [.esc, .tab, .shiftTab, .ctrlC, .enter, .up, .down, .left, .right])
+                       [.esc, .tab, .shiftTab, .ctrlC, .enter, .ctrlReturn, .up, .down, .left, .right])
         XCTAssertEqual(KeyBarPrefs.replies(""), ["Yes", "No", "Continue"])
     }
 
@@ -34,6 +34,24 @@ final class KeyBarLayoutTests: XCTestCase {
         XCTAssertEqual(KeyBarKey.command("npm test", label: "tests").cap, "tests")
         XCTAssertEqual(KeyBarKey.command(String(repeating: "a", count: 30)).cap,
                        String(repeating: "a", count: 23) + "…")
+    }
+
+    func testControlReturnSendsNowOnlyWhereThatIsUnderstood() {
+        XCTAssertEqual(KeyBarKey.builtIn(.ctrlReturn).kind.sequence, "\u{1b}[13;5u")
+        XCTAssertEqual(KeyChord.control("\r", sendsNow: true), "\u{1b}[13;5u")
+        XCTAssertEqual(KeyChord.control("\r"), "\r")
+        XCTAssertEqual(KeyChord.control("c", sendsNow: true), "\u{03}")
+    }
+
+    @MainActor
+    func testControlReturnIsForAClaudeThatRuns() {
+        let model = AppModel()
+        let tab = { (id: String, cli: String, ended: Bool) in
+            TerminalInfo(["id": id, "project": "web", "label": id, "cli": cli, "agentEnded": ended])
+        }
+        model.terminals["web"] = [tab("t1", "claude", false), tab("t2", "claude", true),
+                                  tab("t3", "opencode", false), tab("t4", "", false)]
+        XCTAssertEqual(["t1", "t2", "t3", "t4", "gone"].filter(model.sendsNow), ["t1"])
     }
 
     func testControlChords() {

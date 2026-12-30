@@ -109,7 +109,7 @@ function sameChat(a: AgentSessionRef | null | undefined, b: AgentSessionRef | nu
 // Kept out of the store: a submit isn't render state, and it must stay reachable
 // from a plain call site (the picker's confirm) without a hook. A submitter
 // answers undefined for a terminal that isn't one of its view's tabs.
-type SubmitToTerminal = (terminalId: string, input: string | string[]) => boolean | undefined;
+type SubmitToTerminal = (terminalId: string, input: string | string[], now?: boolean) => boolean | undefined;
 const submitters = new Map<string, SubmitToTerminal>();
 
 export function registerProjectSubmit(project: string, submit: SubmitToTerminal | null): void {
@@ -136,10 +136,11 @@ export function sendToTerminal(
   project: string,
   terminalId: string,
   input: string | string[],
+  now?: boolean,
 ): boolean {
-  const viewed = submitters.get(project)?.(terminalId, input);
+  const viewed = submitters.get(project)?.(terminalId, input, now);
   if (viewed !== undefined) return viewed;
-  if (!deliverToPane(terminalId, input)) return false;
+  if (!deliverToPane(terminalId, input, now)) return false;
   notePromptSent(terminalId, input);
   return true;
 }

@@ -2528,7 +2528,9 @@ fn fast_path(
             // The echo comes back from the terminal's reader thread.
             answer_soon(ECHO_WITHIN);
             let written = match args.get("again").and_then(Value::as_bool) {
-                Some(again) => crate::remote::press_message_enter(app, &s("id"), again),
+                Some(again) => {
+                    crate::remote::press_message_enter(app, &s("id"), &s("data"), again)
+                }
                 None => pty::remote_input(app, args),
             };
             Some(written.map(|()| Value::Null))

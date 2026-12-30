@@ -89,6 +89,8 @@ data class ComposerUiState(
     val asksBeforeStart: Boolean = false,
     /** The agent whose own chat shows over the tab's, while the chat does. */
     val openAgent: OpenAgent? = null,
+    /** Control Return has the terminal's agent take what waits at once. */
+    val sendsNow: Boolean = false,
     /** The key bar's ctrl holds for this terminal's next key. */
     val ctrlHeld: Boolean = false
 ) {

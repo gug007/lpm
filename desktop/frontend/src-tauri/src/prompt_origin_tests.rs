@@ -95,6 +95,17 @@ fn a_phone_prompt_is_a_paste_then_return_on_its_own() {
 }
 
 #[test]
+fn a_phone_prompt_sent_with_control_return_is_one_too() {
+    assert_eq!(phone_prompt("t3", crate::remote::SEND_NOW), None);
+    assert_eq!(phone_prompt("t3", "\x1b[200~Use pnpm\x1b[201~"), None);
+    assert_eq!(
+        phone_prompt("t3", crate::remote::SEND_NOW).as_deref(),
+        Some("Use pnpm")
+    );
+    assert_eq!(phone_prompt("t3", crate::remote::SEND_NOW), None);
+}
+
+#[test]
 fn a_mark_that_took_a_prompt_marks_only_that_one() {
     let mut first = vec![prompt("a", "add a discount", 10_000)];
     let noted = mark("add a discount", Via::Phone, 9_000);

@@ -10,6 +10,7 @@ let receiver: DeliveryTarget | null = null;
 // program's output arrives after its input. Stamping it during the write races
 // the CR check on a slow machine and reads as a swallowed Enter.
 const entersAgain: boolean[] = [];
+const CTRL_ENTER = vi.hoisted(() => "\x1b[13;5u");
 let quitsBeforeEnter = false;
 vi.mock("../../terminal-io", () => {
   const sendTerminalInput = vi.fn(async (_id: string, data: string) => {
@@ -18,10 +19,10 @@ vi.mock("../../terminal-io", () => {
     const r = receiver;
     if (r) setTimeout(() => { r.lastOutputAt = performance.now(); }, 0);
   });
-  const sendMessageEnter = (id: string, again: boolean) => {
+  const sendMessageEnter = (id: string, again: boolean, now = false) => {
     entersAgain.push(again);
     if (quitsBeforeEnter) return Promise.reject("The agent has exited. Open the tab to reply.");
-    return sendTerminalInput(id, "\r");
+    return sendTerminalInput(id, now ? CTRL_ENTER : "\r");
   };
   return { sendTerminalInput, sendMessageEnter };
 });
@@ -446,6 +447,90 @@ describe("deliverInput", () => {
       expect(activePrompt("cl")?.text).toBe("say hi");
       expect(toastError).toHaveBeenCalledOnce();
     };
+
+    it("presses Ctrl+Enter for a message Claude is to take at once", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing(box("❯ "));
+      deliverInput(t, "cl", "say hi", true);
+      await vi.waitFor(() => expect(writes).toEqual([PASTED]));
+      draw(t, box("❯ say hi"));
+      await vi.waitFor(() => expect(writes).toEqual([PASTED, CTRL_ENTER]));
+      draw(t, box("❯ "));
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).toEqual([PASTED, CTRL_ENTER]);
+    });
+
+    it("presses a plain Enter in the end when Ctrl+Enter leaves the message in the box", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = showing(box("❯ "));
+      deliverInput(t, "cl", "say hi", true);
+      await vi.waitFor(() => expect(writes).toEqual([PASTED]));
+      draw(t, box("❯ say hi"));
+      await vi.waitFor(() => expect(writes.at(-1)).toBe("\r"), 4000);
+      draw(t, box("❯ "));
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes.slice(0, 2)).toEqual([PASTED, CTRL_ENTER]);
+      expect(enters()).toBe(1);
+    });
+
+    it("presses a plain Enter for another agent, where Ctrl+Enter means something else", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [{ ...tab, agent: "codex" }]);
+      const t = target(true);
+      deliverInput(t, "cl", "say hi", true);
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).toEqual([PASTED, "\r"]);
+    });
+
+    it("presses a plain Enter in a tab whose Claude has quit, where Ctrl+Enter would be typed", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      applyTerminalCommandEvent({ id: "cl", command: "claude", at: 1 });
+      applyTerminalCommandEvent({ id: "cl", code: 0, at: 2 });
+      const t = target(true);
+      deliverInput(t, "cl", "say hi", true);
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).toEqual([PASTED, "\r"]);
+    });
+
+    it("presses a plain Enter in a quit Claude's tab whose shell doesn't tell it's back", async () => {
+      useTerminalTargets.getState().setProjectTargets("web", [tab]);
+      const t = target(true);
+      Object.assign(t.term.modes, { sendFocusMode: false });
+      deliverInput(t, "cl", "say hi", true);
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).toEqual([PASTED, "\r"]);
+    });
+
+    it("knows Claude by its box in a terminal no project's view holds", async () => {
+      const t = showing(box("❯ "));
+      deliverInput(t, "shared", "say hi", true);
+      await vi.waitFor(() => expect(writes).toEqual([PASTED]));
+      draw(t, box("❯ say hi"));
+      await vi.waitFor(() => expect(writes).toEqual([PASTED, CTRL_ENTER]));
+      draw(t, box("❯ "));
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).toEqual([PASTED, CTRL_ENTER]);
+    });
+
+    it("presses a plain Enter in such a terminal while no Claude box is up", async () => {
+      const t = target(true);
+      deliverInput(t, "shared", "say hi", true);
+      await vi.waitFor(() => expect(t.delivering).toBe(false), 2000);
+      expect(writes).toEqual([PASTED, "\r"]);
+    });
+
+    it("presses a plain Enter when the message took too long to show, as it goes once", async () => {
+      vi.useFakeTimers();
+      try {
+        useTerminalTargets.getState().setProjectTargets("web", [tab]);
+        const t = showing(box("❯ "));
+        deliverInput(t, "cl", "say hi", true);
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(t.delivering).toBe(false);
+        expect(writes).toEqual([PASTED, "\r"]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     it("gives the message back when the Mac finds the agent gone at the Enter", async () => {
       useTerminalTargets.getState().setProjectTargets("web", [tab]);

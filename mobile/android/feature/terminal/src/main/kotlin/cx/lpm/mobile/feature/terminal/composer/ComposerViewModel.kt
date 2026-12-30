@@ -24,6 +24,7 @@ import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.data.terminals.releaseCtrl
+import cx.lpm.mobile.core.data.terminals.sendsNow
 import cx.lpm.mobile.core.data.terminals.toggleCtrl
 import cx.lpm.mobile.core.data.terminals.typeKey
 import cx.lpm.mobile.core.model.AgentDialogOption
@@ -271,6 +272,7 @@ class ComposerViewModel @AssistedInject constructor(
             } ?: MentionResults(),
             memoryAvailable = tools && projectsState?.project(target.project)?.isRemote != true,
             terminalCli = cli,
+            sendsNow = terms?.sendsNow(target.termId) == true,
             composerActions = actions,
             variantCounts = counts,
             videoSubjects = if (composer.sendState == SendState.Empty) {

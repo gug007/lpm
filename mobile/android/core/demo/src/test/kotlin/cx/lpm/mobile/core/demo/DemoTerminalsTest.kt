@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.demo
 
+import cx.lpm.mobile.core.model.KeyChord
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -108,6 +109,23 @@ class DemoTerminalsTest {
         val ack = demo.pushed.filter { it.t == "o" }.map { it.frame.string("d")!! }
         assertEquals(listOf("ok", "\r\n"), ack.take(2))
         assertTrue(ack[2].contains("Noted — I'll fold that into the checkout work."))
+    }
+
+    @Test
+    fun controlReturnSendsToClaudeAndStaysOutOfTheShell() = runTest {
+        val demo = DemoHarness(this)
+        demo.send("sub", "id" to "demo-storefront-claude")
+        demo.advance(DEMO_TEST_SECONDS + 40)
+        demo.clear()
+        demo.send("in", "id" to "demo-storefront-claude", "d" to "ok")
+        demo.send("in", "id" to "demo-storefront-claude", "d" to KeyChord.SEND_NOW)
+        demo.advance(1.1)
+        val ack = demo.pushed.filter { it.t == "o" }.map { it.frame.string("d")!! }
+        assertEquals("ok", ack.first())
+        assertTrue(ack.any { it.contains("Noted — I'll fold that into the checkout work.") })
+
+        demo.send("sub", "id" to "demo-storefront-1")
+        assertEquals(emptyList<String?>(), demo.type("demo-storefront-1", KeyChord.SEND_NOW))
     }
 
     @Test

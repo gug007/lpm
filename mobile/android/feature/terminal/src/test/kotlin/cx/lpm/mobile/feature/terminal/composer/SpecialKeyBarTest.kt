@@ -38,6 +38,7 @@ class SpecialKeyBarTest {
         mode: TerminalViewMode? = null,
         replying: Boolean = true,
         setup: KeyBarSetup = KeyBarSetup(),
+        sendsNow: Boolean = false,
         ctrlHeld: Boolean = false
     ) {
         val onReply: ((String) -> Unit)? = if (replying) ({ replies += it }) else null
@@ -52,6 +53,7 @@ class SpecialKeyBarTest {
                     onReply = onReply,
                     controls = KeyBarControls(
                         setup = setup,
+                        sendsNow = sendsNow,
                         ctrlHeld = ctrlHeld,
                         onCtrl = { events += "ctrl" },
                         onCommand = { events += "run $it" },
@@ -106,6 +108,20 @@ class SpecialKeyBarTest {
             ),
             sent
         )
+    }
+
+    @Test
+    fun `Control Return shows only where it sends now`() {
+        show(sendsNow = true)
+        compose.onNodeWithContentDescription("Control Return").performClick()
+        assertEquals(listOf(KeyBarKind.CtrlReturn.sequence), sent)
+    }
+
+    @Test
+    fun `elsewhere the bar leaves Control Return out`() {
+        show()
+        compose.onNodeWithContentDescription("Return").assertExists()
+        compose.onNodeWithContentDescription("Control Return").assertDoesNotExist()
     }
 
     @Test

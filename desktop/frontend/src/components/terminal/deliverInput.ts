@@ -97,7 +97,9 @@ const isQuiet = (session: DeliveryTarget) => performance.now() - session.lastOut
 // won't collapse into a "[Pasted text]" placeholder); a longer body, a
 // multi-line body, or an array still gates each part on the receiver going
 // quiet, which also preserves multi-part image order.
-export function deliverInput(session: DeliveryTarget, terminalId: string, input: string | string[]): boolean {
+//
+// `now`: Claude at work takes the message at once, not after its turn.
+export function deliverInput(session: DeliveryTarget, terminalId: string, input: string | string[], now = false): boolean {
   if (session.sessionDead) return false;
   // A question on screen takes Enter as its highlighted answer and a message's
   // letters as its keys, so anything sent now would answer it and be lost. The
@@ -142,7 +144,7 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
       if (up) await waitGated(settled, PASTE_CEILING_MS, performance.now());
       setDelivering(false);
       const runs = up && !session.sessionDead && !shellHasTab(terminalId);
-      if (runs && deliverInput(session, terminalId, input)) return;
+      if (runs && deliverInput(session, terminalId, input, now)) return;
       returnPrompt(terminalId, input);
       if (!runs) {
         toast.error("The agent didn't start", {
@@ -209,7 +211,9 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   // send the prompt Claude suggests in an empty box. Output that only came in
   // during the second wait, or a question now on screen, counts too. On a page
   // running behind, the screen is old, and a question may be up already: the
-  // grace grows with the lag, and with none measured the CR goes once.
+  // grace grows with the lag, and with none measured the CR goes once. A Claude too
+  // old to send on Ctrl+Enter leaves the body in its box, for a plain Enter: the
+  // last one, and the only one when it goes once.
   const submitCr = async () => {
     const startedAt = performance.now();
     const grace = CR_VERIFY_GRACE_MS + 2 * (lag ?? 0);
@@ -220,7 +224,8 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
         return giveBack();
       }
       const held = box();
-      await sendMessageEnter(terminalId, attempt > 0);
+      const atOnce = now && lag !== null && attempt < CR_MAX_RETRIES && claudeIsUp(held);
+      await sendMessageEnter(terminalId, attempt > 0, atOnce);
       const crSentAt = performance.now();
       const stillHeld = () => !!held && box() === held;
       const landed = () => !crWasSwallowed(session.lastOutputAt, crSentAt) && !stillHeld();
@@ -239,6 +244,10 @@ export function deliverInput(session: DeliveryTarget, terminalId: string, input:
   const skipPartGate = parts.length === 1 && canSkipQuietGate(parts[0], bracketed);
   const agent = boxedAgent(terminalId);
   const forAgent = !!agent && !shellHasTab(terminalId);
+  // A tab keeps its agent's name once that has quit, and a terminal no project's
+  // view holds (a shared tab, the quick terminal) has none: its box tells.
+  const claudeIsUp = (held: string | null) =>
+    agent ? agent === "claude" && forAgent && reportsFocus(session.term) : !opencode && held !== null;
   // The agent quit with the message on its way, and its shell would run it.
   const giveBack = () => {
     returnPrompt(terminalId, input);

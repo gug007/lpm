@@ -294,6 +294,7 @@ internal fun ComposerHost(
                 onCancelEdit = viewModel::cancelEdit,
                 keyBar = KeyBarControls(
                     setup = keyBar,
+                    sendsNow = state.sendsNow,
                     ctrlHeld = state.ctrlHeld,
                     onCtrl = viewModel::toggleCtrl,
                     onCommand = viewModel::runCommand,

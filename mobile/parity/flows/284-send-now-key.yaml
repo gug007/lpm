@@ -1,0 +1,32 @@
+# In a tab running Claude the key bar has Control Return, which has it take a waiting
+# message at once. It sits after Return, past the edge of a narrow phone.
+appId: cx.lpm.mobile
+name: 284-send-now-key
+tags: [demo, terminal]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Send"
+    timeout: 10000
+- tapOn: "Terminal"
+- extendedWaitUntil:
+    visible: "Return"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-key-bar
+- swipe:
+    from: "Return"
+    direction: LEFT
+- extendedWaitUntil:
+    visible: "Control Return"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-send-now
+- tapOn: "Control Return"

@@ -8,7 +8,8 @@ import SwiftUI
 ///
 /// The terminal's keys are the reader's (KeyBarLayout.swift): the bar's own in the
 /// order they chose, ctrl, which holds for the next key while `ctrlHeld`, and
-/// commands, which go to `command`. Holding a key offers `edit`.
+/// commands, which go to `command`. Control Return shows only where it `sendsNow`.
+/// Holding a key offers `edit`.
 ///
 /// An agent tab that can show its conversation starts the row with the other view.
 /// While the conversation shows, the row keeps the keys that stop the agent and
@@ -19,6 +20,7 @@ struct SpecialKeyBar: View {
     let answers: AnswerSource?
     var view: Binding<TerminalViewMode>?
     var reply: ((String) -> Void)?
+    var sendsNow = false
     var ctrlHeld = false
     var ctrl: (() -> Void)?
     var command: ((String) -> Void)?
@@ -46,7 +48,7 @@ struct SpecialKeyBar: View {
                             ForEach(Array(replies.enumerated()), id: \.offset) { _, text in replyChip(text, reply) }
                         }
                     } else {
-                        let keys = KeyBarPrefs.keys(keysRaw)
+                        let keys = KeyBarPrefs.keys(keysRaw).filter { sendsNow || $0.kind != .ctrlReturn }
                         ForEach(Array(keys.enumerated()), id: \.element.id) { index, item in
                             if index > 0, item.kind.isArrow != keys[index - 1].kind.isArrow {
                                 Divider().frame(height: 18)

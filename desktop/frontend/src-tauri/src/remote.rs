@@ -146,7 +146,7 @@ pub(crate) use disk_push::{push_disk_cleaned, push_disk_low};
 pub(crate) use generate::push_generate_request;
 pub(crate) use mac_alert::send_all as send_mac_alert;
 pub(crate) use mail_push::push_mail_stopped;
-pub(crate) use message_enter::{press as press_message_enter, press_for_guest};
+pub(crate) use message_enter::{press as press_message_enter, press_for_guest, SEND_NOW};
 pub(crate) use open_tab::{remote_open_on_phone, remote_tab_phones};
 pub(crate) use paused::push_pause_notice;
 pub(crate) use recap_push::send_weekly_recap;
@@ -3589,7 +3589,7 @@ fn handle_msg(
         "in" => {
             if let (Some(id), Some(d)) = (str_field("id"), str_field("d")) {
                 let typed = match v.get("again").and_then(Value::as_bool) {
-                    Some(again) => message_enter::press(app, &id, again),
+                    Some(again) => message_enter::press(app, &id, &d, again),
                     None => pty::remote_write(app, &id, &d),
                 };
                 if typed.is_ok() {

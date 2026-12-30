@@ -1,5 +1,6 @@
 import type { Terminal } from "@xterm/xterm";
 import type { SerializeAddon } from "@xterm/addon-serialize";
+import { unserializedModes } from "./unserializedModes";
 
 // What a terminal had on screen, for the blank screen that takes over from it: a
 // dropped SSH terminal's replacement, a new pty with a new id, or the tab a quick
@@ -31,7 +32,7 @@ export function carryOutput(toId: string, from: Screen): void {
 
 /** The screen of a terminal that goes on running, modes and cursor included. */
 export function outputOf({ term, serialize }: Screen): CarriedOutput | undefined {
-  const data = serialize?.serialize();
+  const data = serialize && serialize.serialize() + unserializedModes(term);
   return data ? { data, cols: term.cols, rows: term.rows } : undefined;
 }
 

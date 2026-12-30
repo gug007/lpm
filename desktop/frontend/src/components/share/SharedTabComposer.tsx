@@ -52,7 +52,7 @@ export function SharedTabComposer({
           onFork={noop}
           canForkCopy={false}
           onForkCopy={noop}
-          onSubmit={(input) => terminal.current?.submitInput(input) ?? false}
+          onSubmit={(input, now) => terminal.current?.submitInput(input, now) ?? false}
           onFocusTerminal={() => terminal.current?.focus()}
           agentAsks={() => terminal.current?.asks() ?? false}
           onRunInDuplicates={noop}

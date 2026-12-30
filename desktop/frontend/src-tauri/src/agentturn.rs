@@ -207,7 +207,8 @@ pub fn on_input(app: &AppHandle, sess: &PtySession, input: &[u8], copy: bool) {
     if key == Some(Key::Click) && focusing_click(&sess.id, now) {
         return;
     }
-    if key.is_some() || input.contains(&b'\r') {
+    let sends = input.contains(&b'\r') || input == crate::remote::SEND_NOW.as_bytes();
+    if key.is_some() || sends {
         crate::nextask::answered(app, &sess.id, now);
     }
     let Some(key) = key else {

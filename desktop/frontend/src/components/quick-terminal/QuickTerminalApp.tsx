@@ -71,7 +71,7 @@ export function QuickTerminalApp() {
             onFork={noop}
             canForkCopy={false}
             onForkCopy={noop}
-            onSubmit={(input) => pane.current?.submitInput(input) ?? false}
+            onSubmit={(input, now) => pane.current?.submitInput(input, now) ?? false}
             onFocusTerminal={() => pane.current?.focus()}
             onRunInDuplicates={noop}
             onOpenMemorySession={noop}

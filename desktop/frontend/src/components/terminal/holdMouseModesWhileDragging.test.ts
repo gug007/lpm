@@ -1,48 +1,27 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Terminal } from "@xterm/xterm";
+import type { Terminal } from "@xterm/xterm";
 import { holdMouseModesWhileDragging } from "./holdMouseModesWhileDragging";
+import { CLAUDE_MOUSE_ON, openMouseTerminal } from "./mouseTerminal.fixtures";
 
-const fakeContext = () =>
-  new Proxy(
-    { measureText: () => ({ width: 7 }) },
-    { get: (t, p) => (p in t ? t[p as keyof typeof t] : () => {}) },
-  );
-HTMLCanvasElement.prototype.getContext = fakeContext as unknown as typeof HTMLCanvasElement.prototype.getContext;
-if (typeof OffscreenCanvas !== "undefined") {
-  OffscreenCanvas.prototype.getContext = fakeContext as unknown as typeof OffscreenCanvas.prototype.getContext;
-}
+const CELL = 10;
+const cellPoint = (col: number, row: number) => ({ clientX: col * CELL + 5, clientY: row * CELL + 5 });
 
-const CLAUDE_MOUSE_ON = "\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h";
-
+let rig: ReturnType<typeof openMouseTerminal>;
 let term: Terminal;
 let host: HTMLElement;
 let sent: string[];
 
-const write = (data: string) => new Promise<void>((r) => term.write(data, r));
-
-// happy-dom lays nothing out, so xterm can't place a click on its grid: every
-// cell here is 10px square.
-const CELL = 10;
-const cellPoint = (col: number, row: number) => ({ clientX: col * CELL + 5, clientY: row * CELL + 5 });
-type CoordsService = { getMouseReportCoords: (e: MouseEvent) => { col: number; row: number; x: number; y: number } };
+const write = (data: string) => rig.write(data);
 
 function mouse(type: "mousedown" | "mousemove" | "mouseup", col: number, row: number) {
-  const target = type === "mousedown" ? term.element!.querySelector(".xterm-screen")! : document;
-  target.dispatchEvent(
-    new MouseEvent(type, {
-      bubbles: true,
-      cancelable: true,
-      button: 0,
-      buttons: type === "mouseup" ? 0 : 1,
-      ...cellPoint(col, row),
-    }),
-  );
+  const { clientX, clientY } = cellPoint(col, row);
+  rig.mouse(type, clientX, clientY);
 }
 
 async function dragWithResendMidway() {
   await write(CLAUDE_MOUSE_ON);
-  sent = [];
+  sent.length = 0;
   mouse("mousedown", 2, 5);
   await write(CLAUDE_MOUSE_ON);
   mouse("mousemove", 6, 5);
@@ -53,20 +32,11 @@ async function dragWithResendMidway() {
 const drags = () => sent.filter((d) => /^\x1b\[<32;/.test(d));
 
 beforeEach(() => {
-  host = document.createElement("div");
-  document.body.appendChild(host);
-  term = new Terminal({ cols: 80, rows: 24 });
-  term.open(host);
-  (term as unknown as { _core: { _mouseCoordsService: CoordsService } })._core._mouseCoordsService.getMouseReportCoords =
-    (e) => ({ col: Math.floor(e.clientX / CELL), row: Math.floor(e.clientY / CELL), x: e.clientX, y: e.clientY });
-  sent = [];
-  term.onData((d) => sent.push(d));
+  rig = openMouseTerminal({ width: CELL, height: CELL });
+  ({ term, host, sent } = rig);
 });
 
-afterEach(() => {
-  term.dispose();
-  host.remove();
-});
+afterEach(() => rig.dispose());
 
 describe("holdMouseModesWhileDragging", () => {
   it("keeps a drag reported when the app re-sends its mouse modes mid-drag", async () => {
@@ -101,7 +71,7 @@ describe("holdMouseModesWhileDragging", () => {
   it("stops reporting at once when the app turns tracking off mid-drag", async () => {
     holdMouseModesWhileDragging(term, host);
     await write(CLAUDE_MOUSE_ON);
-    sent = [];
+    sent.length = 0;
     mouse("mousedown", 2, 5);
     await write("\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l");
     expect(term.modes.mouseTrackingMode).toBe("none");

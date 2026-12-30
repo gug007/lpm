@@ -40,10 +40,17 @@ export function sendTerminalInput(id: string, data: string): Promise<void> {
   return WriteTerminal(id, data);
 }
 
+const ENTER = "\r";
+/** Ctrl+Enter, for a program that asked for the Kitty keyboard mode. */
+const CTRL_ENTER = "\x1b[13;5u";
+
 /** The Enter that sends a message typed for an agent, or that one `again` when nothing
  *  came of it. The computer it runs on presses it by its screen as it is now: a
- *  question that came up meanwhile would take it as an answer. */
-export function sendMessageEnter(id: string, again: boolean): Promise<void> {
-  notePeerStopKey(id, "\r");
-  return WriteTerminal(id, "\r", again);
+ *  question that came up meanwhile would take it as an answer. `now` presses
+ *  Ctrl+Enter, with which Claude at work takes the message at once; a computer on an
+ *  older lpm presses Enter all the same. */
+export function sendMessageEnter(id: string, again: boolean, now = false): Promise<void> {
+  const key = now ? CTRL_ENTER : ENTER;
+  notePeerStopKey(id, key);
+  return WriteTerminal(id, key, again);
 }

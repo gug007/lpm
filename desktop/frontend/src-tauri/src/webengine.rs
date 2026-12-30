@@ -1,6 +1,6 @@
-// Engine-specific setup for the app's own webviews. WKWebView needs none; the
-// WebKitGTK and WebView2 defaults below would otherwise blank the window or let
-// browser shortcuts act on the app.
+// Engine-specific setup for the app's own webviews: the WebKitGTK, WebView2 and
+// WKWebView defaults below would otherwise blank the window, let browser
+// shortcuts act on the app, or keep a key from it.
 
 #[cfg(target_os = "linux")]
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -120,8 +120,13 @@ pub fn harden(win: &crate::rt::WebviewWindow) {
     crate::webprocess::reload_when_ended(win);
 }
 
+#[cfg(all(target_os = "macos", feature = "desktop"))]
+pub fn harden(win: &crate::rt::WebviewWindow) {
+    crate::ctrl_return::give_to_page(win);
+}
+
 /// A headless host's page comes back by itself when it ends (headless/page.rs).
-#[cfg(any(target_os = "macos", feature = "headless"))]
+#[cfg(feature = "headless")]
 pub fn harden(_win: &crate::rt::WebviewWindow) {}
 
 #[cfg(test)]

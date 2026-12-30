@@ -120,7 +120,7 @@ export function SupportChat({ chat, shown, onEnd }: { chat: LiveSupportChat; sho
         onFork={noop}
         canForkCopy={false}
         onForkCopy={noop}
-        onSubmit={(input) => sendToTerminal(GLOBAL_TERMINALS_KEY, terminalId, input)}
+        onSubmit={(input, now) => sendToTerminal(GLOBAL_TERMINALS_KEY, terminalId, input, now)}
         onFocusTerminal={showTerminal}
         inChat={showsChat}
         takesAnyDrop={shown}

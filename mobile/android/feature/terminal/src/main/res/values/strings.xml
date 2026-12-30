@@ -438,6 +438,8 @@
     <string name="key_ctrl_c">⌃C</string>
     <string name="key_ctrl_c_spoken">Control C</string>
     <string name="key_return_spoken">Return</string>
+    <string name="key_ctrl_return">⌃</string>
+    <string name="key_ctrl_return_spoken">Control Return</string>
     <string name="key_up">Up</string>
     <string name="key_down">Down</string>
     <string name="key_left">Left</string>
@@ -461,6 +463,7 @@
     <string name="keys_add_reply">Add a reply</string>
     <string name="keys_reset">Reset to Default</string>
     <string name="keys_ctrl_detail">Holds for the next key</string>
+    <string name="keys_ctrl_return_detail">Sends now in Claude</string>
     <string name="keys_command_detail">Types and runs it</string>
     <string name="keys_add_command">Add Command</string>
     <string name="keys_add_command_message">Its key types the command and runs it.</string>
