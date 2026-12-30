@@ -14,6 +14,8 @@ const ACTION_SHAPE: &str =
     "expected a command, or a map with cmd, label and the other action settings";
 const INPUT_SHAPE: &str = "expected a map with label, type, default and the other input settings";
 
+const ALSO: &str = " is also ";
+
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Problem {
     path: Vec<String>,
@@ -26,6 +28,13 @@ impl Problem {
             path: path.to_vec(),
             message: message.into(),
         }
+    }
+
+    /// Whether it is the problem `other` was, whichever service the port is shared
+    /// with now that others have changed.
+    fn is_still(&self, other: &Self) -> bool {
+        let lasting = |p: &Self| p.message.split(ALSO).next().map(str::to_owned);
+        self.path == other.path && lasting(self) == lasting(other)
     }
 
     pub(crate) fn text(&self, content: &str) -> String {
@@ -153,7 +162,7 @@ fn port_problems(root: &Mapping, out: &mut Vec<Problem>) {
                 Some((_, first)) => out.push(Problem::at(
                     &path,
                     format!(
-                        "{} is also {first}'s port. Each service needs a port of its own.",
+                        "{}{ALSO}{first}'s port. Each service needs a port of its own.",
                         full.port
                     ),
                 )),
@@ -425,7 +434,7 @@ pub(crate) fn refuse_new_problems(current: &str, next: &str) -> Result<(), Strin
     let mut known = parse(current).map(|d| problems(&d)).unwrap_or_default();
     let fresh: Vec<&Problem> = found
         .iter()
-        .filter(|p| match known.iter().position(|k| k == *p) {
+        .filter(|p| match known.iter().position(|k| p.is_still(k)) {
             Some(i) => {
                 known.remove(i);
                 false
@@ -597,6 +606,10 @@ mod tests {
             "services:\n  web:\n    cmd: a\n    port: 3000\n  api:\n    cmd: b\n    port: 3000\n";
         let after = format!("{before}label: Renamed\n");
         assert!(refuse_new_problems(before, &after).is_ok());
+        let third = format!("{before}  db:\n    cmd: c\n    port: 3000\n");
+        let fixed = third.replacen("3000", "3001", 1);
+        assert!(refuse_new_problems(&third, &fixed).is_ok());
+        assert!(refuse_new_problems(before, &third).is_err());
         let worse = "services:\n  web:\n    cmd: a\n    port: abc\n";
         let err = refuse_new_problems(before, worse).unwrap_err();
         assert!(err.starts_with("services › web › port (line 4)"), "{err}");

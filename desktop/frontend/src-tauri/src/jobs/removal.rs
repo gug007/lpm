@@ -51,7 +51,7 @@ fn shared_free(
     Ok(())
 }
 
-fn keeps_its_own(project: &str, id: &str) -> bool {
+pub(super) fn keeps_its_own(project: &str, id: &str) -> bool {
     !project.is_empty()
         && resolve_jobs(project)
             .iter()

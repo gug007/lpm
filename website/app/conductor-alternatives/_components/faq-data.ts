@@ -28,7 +28,7 @@ export const FAQ: FaqItem[] = [
   },
   {
     question: "Which ones are free?",
-    answer: `All ten are free to download, and each runs the agents on your own subscriptions or API keys. Paradev costs ${PARADEV_FACTS.price}, and its cloud workspaces are ${PARADEV_FACTS.cloud}; cmux's paid plans start at ${CMUX_FACTS.cheapestPlan}. Conductor's app is free, and its cloud workspaces need one of its ${CONDUCTOR_FACTS.cloudPlans} plans.`,
+    answer: `All ten are free to download, and each runs the agents on your own subscriptions or API keys. Paradev costs ${PARADEV_FACTS.price}, which adds its phone app and cloud workspaces; cmux's paid plans start at ${CMUX_FACTS.cheapestPlan}. Conductor's app is free, and its cloud workspaces need one of its ${CONDUCTOR_FACTS.cloudPlans} plans.`,
   },
   {
     question: "Which alternatives have a phone app?",

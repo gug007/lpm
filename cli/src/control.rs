@@ -20,8 +20,18 @@ pub fn require_app(ctx: &Ctx) -> Result<(), RunError> {
         Reach::Down => Err(RunError::NotFound(
             "lpm app is not running — start it to control projects".into(),
         )),
+        Reach::Blocked => Err(app_blocked()),
         Reach::Silent => Err(app_silent()),
     }
+}
+
+/// This shell can't connect to lpm, so nothing it would say about what runs is
+/// known: not that the app is closed, nor that nothing is running.
+pub const BLOCKED: &str = "this shell isn't allowed to connect to lpm, as in a sandbox, so what is \
+running is unknown — lpm may well be running: try again outside the sandbox";
+
+pub fn app_blocked() -> RunError {
+    RunError::NotFound(BLOCKED.into())
 }
 
 pub fn app_silent() -> RunError {

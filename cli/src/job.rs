@@ -200,7 +200,16 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
 }
 
 pub(crate) fn request_value(ctx: &Ctx, line: &str) -> Result<Value, RunError> {
-    let reply = control::send_command(ctx, line)?;
+    request_value_within(ctx, line, crate::statussock::REQUEST_TIMEOUT)
+}
+
+/// [`request_value`] for a verb that can take longer than a control round trip.
+pub(crate) fn request_value_within(
+    ctx: &Ctx,
+    line: &str,
+    timeout: std::time::Duration,
+) -> Result<Value, RunError> {
+    let reply = control::send_within(ctx, line, timeout)?;
     serde_json::from_str(&reply)
         .map_err(|e| RunError::Internal(format!("unexpected reply from app: {e}: {reply}")))
 }

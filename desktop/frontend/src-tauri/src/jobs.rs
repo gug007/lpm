@@ -12,6 +12,7 @@ use crate::rt::AppHandle;
 use crate::sendto;
 use askform::Ask;
 use chrono::{Datelike, TimeZone};
+use copies::Copies;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashMap, HashSet};
@@ -70,6 +71,7 @@ pub(crate) mod anchor;
 pub(crate) mod ask;
 pub(crate) mod askform;
 pub(crate) mod continue_run;
+pub(crate) mod copies;
 mod event_happening;
 pub(crate) mod event_issues;
 pub(crate) mod event_mail;
@@ -4965,46 +4967,6 @@ fn resolve_one(project: &str, job_id: &str) -> Result<JobResolved, String> {
     }
 }
 
-/// The duplicate project names a set of history entries worked in, each once.
-fn copies_of(entries: &[HistoryEntry]) -> Vec<String> {
-    let mut out: Vec<String> = Vec::new();
-    for e in entries {
-        if let Some(c) = &e.copy {
-            if !out.contains(c) {
-                out.push(c.clone());
-            }
-        }
-    }
-    out
-}
-
-/// Delete a job-made copy alongside its history: only ever a duplicate (an
-/// original can share a name with a stale record, but never gets torn down),
-/// only while it still exists, and never the project the job belongs to.
-fn remove_job_copy(app: &AppHandle, project: &str, copy: &str) -> Result<(), String> {
-    if copy == project || !config::project_exists(copy) {
-        return Ok(());
-    }
-    if config::peek_parent(copy).is_none() {
-        return Ok(());
-    }
-    crate::projects_crud::remove_project(app.clone(), copy.to_string(), None)
-        .map_err(|e| format!("The run's copy \"{copy}\" couldn't be removed: {e}"))
-}
-
-fn remove_job_copies(app: &AppHandle, project: &str, copies: &[String]) -> Result<(), String> {
-    let mut first_err = None;
-    for copy in copies {
-        if let Err(e) = remove_job_copy(app, project, copy) {
-            first_err.get_or_insert(e);
-        }
-    }
-    match first_err {
-        Some(e) => Err(e),
-        None => Ok(()),
-    }
-}
-
 /// Whether the job has a run alive anywhere: this process's registries, or the
 /// persisted lock / active-run record another lpm instance (or a
 /// not-yet-reconciled previous process) may own. Copy deletion must never pass
@@ -5026,7 +4988,21 @@ pub fn delete_job_history(
     thread: bool,
     delete_copies: bool,
 ) -> Result<(), String> {
-    let key = state_key(&project, &job_id);
+    delete_job_runs(&app, &project, &job_id, at, thread, Copies::asked(delete_copies))
+}
+
+pub(crate) fn delete_job_runs(
+    app: &AppHandle,
+    project: &str,
+    job_id: &str,
+    at: u64,
+    thread: bool,
+    copies: Copies,
+) -> Result<(), String> {
+    let key = state_key(project, job_id);
+    if copies == Copies::Go {
+        copies::ensure_nothing_lost(project, &copies::of_run(&key, at, thread))?;
+    }
     // The liveness check rides inside the same state lock as the mutation, so
     // a run can't slip in between — the UI disables removal while running,
     // but a run could have started since (or belong to another app instance).
@@ -5034,13 +5010,13 @@ pub fn delete_job_history(
         let Some(st) = f.jobs.get_mut(&key) else {
             return Ok(Vec::new());
         };
-        if delete_copies && job_is_live(st, &key) {
+        if copies.go() && job_is_live(st, &key) {
             return Err(removal::still_running(""));
         }
         Ok(remove_history_entries(&mut st.history, at, thread))
     })??;
-    if delete_copies {
-        remove_job_copies(&app, &project, &copies_of(&removed))?;
+    if copies.go() {
+        copies::remove(app, project, &copies::copies_of(&removed))?;
     }
     Ok(())
 }
@@ -5056,9 +5032,21 @@ pub fn clear_job_state(
     job_id: String,
     delete_copies: bool,
 ) -> Result<(), String> {
-    let key = state_key(&project, &job_id);
+    forget_job(&app, &project, &job_id, Copies::asked(delete_copies))
+}
+
+fn forget_job(
+    app: &AppHandle,
+    project: &str,
+    job_id: &str,
+    copies: Copies,
+) -> Result<(), String> {
+    let key = state_key(project, job_id);
+    if copies == Copies::Go {
+        copies::ensure_all_safe(SOURCE_PROJECT, project, job_id)?;
+    }
     let removed = with_state(|f| {
-        if delete_copies {
+        if copies.go() {
             if let Some(st) = f.jobs.get(&key) {
                 if job_is_live(st, &key) {
                     return Err(removal::still_running(""));
@@ -5068,9 +5056,9 @@ pub fn clear_job_state(
         Ok(f.jobs.remove(&key))
     })??;
     removal::end_run(&key);
-    if delete_copies {
+    if copies.go() {
         if let Some(st) = removed {
-            remove_job_copies(&app, &project, &copies_of(&st.history))?;
+            copies::remove(app, project, &copies::copies_of(&st.history))?;
         }
     }
     Ok(())
@@ -5094,18 +5082,25 @@ pub fn clear_job_state_global(
     job_id: String,
     delete_copies: bool,
 ) -> Result<(), String> {
+    forget_shared_job(&app, &job_id, Copies::asked(delete_copies))
+}
+
+fn forget_shared_job(app: &AppHandle, job_id: &str, copies: Copies) -> Result<(), String> {
+    if copies == Copies::Go {
+        copies::ensure_all_safe(SOURCE_GLOBAL, "", job_id)?;
+    }
     let keep: HashSet<String> = config::project_names()
         .into_iter()
-        .filter(|p| resolve_jobs(p).iter().any(|(id, _, _)| *id == job_id))
+        .filter(|p| removal::keeps_its_own(p, job_id))
         .collect();
     let removed = with_state(|f| {
         let doomed = |key: &str| {
-            state_key_project(key, &job_id).is_some_and(|project| !keep.contains(project))
+            state_key_project(key, job_id).is_some_and(|project| !keep.contains(project))
         };
-        if delete_copies {
+        if copies.go() {
             for (key, st) in f.jobs.iter() {
                 if doomed(key) && job_is_live(st, key) {
-                    let project = state_key_project(key, &job_id).unwrap_or_default();
+                    let project = state_key_project(key, job_id).unwrap_or_default();
                     return Err(removal::still_running(project));
                 }
             }
@@ -5115,19 +5110,19 @@ pub fn clear_job_state_global(
             if !doomed(key) {
                 return true;
             }
-            let project = state_key_project(key, &job_id).unwrap_or_default();
+            let project = state_key_project(key, job_id).unwrap_or_default();
             dropped.push((project.to_string(), st.clone()));
             false
         });
         Ok(dropped)
     })??;
     for (project, _) in &removed {
-        removal::end_run(&state_key(project, &job_id));
+        removal::end_run(&state_key(project, job_id));
     }
-    if delete_copies {
+    if copies.go() {
         let mut first_err = None;
         for (project, st) in removed {
-            if let Err(e) = remove_job_copies(&app, &project, &copies_of(&st.history)) {
+            if let Err(e) = copies::remove(app, &project, &copies::copies_of(&st.history)) {
                 first_err.get_or_insert(e);
             }
         }
@@ -5314,16 +5309,23 @@ pub fn delete_job_body(
     source: String,
     project: String,
     id: String,
-    delete_copies: bool,
+    copies: Copies,
 ) -> Result<(), String> {
-    if delete_copies {
-        removal::copies_free(&source, &project, &id)?;
+    match copies {
+        Copies::Stay => {}
+        Copies::Go => copies::ensure_all_safe(&source, &project, &id)?,
+        Copies::GoAnyway => removal::copies_free(&source, &project, &id)?,
     }
     remove_job_value(&source, &project, &id)?;
+    // Checked above, before the automation went.
+    let copies = match copies {
+        Copies::Go => Copies::GoAnyway,
+        copies => copies,
+    };
     if source == SOURCE_GLOBAL {
-        clear_job_state_global(app, id, delete_copies)
+        forget_shared_job(&app, &id, copies)
     } else {
-        clear_job_state(app, project, id, delete_copies)
+        forget_job(&app, &project, &id, copies)
     }
 }
 
@@ -7144,8 +7146,8 @@ mod tests {
             with_copy(3, Some("proj-copy")),
             with_copy(4, Some("proj-copy-2")),
         ];
-        assert_eq!(copies_of(&entries), ["proj-copy", "proj-copy-2"]);
-        assert!(copies_of(&[with_copy(1, None)]).is_empty());
+        assert_eq!(copies::copies_of(&entries), ["proj-copy", "proj-copy-2"]);
+        assert!(copies::copies_of(&[with_copy(1, None)]).is_empty());
     }
 
     #[test]

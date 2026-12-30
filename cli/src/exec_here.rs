@@ -95,7 +95,8 @@ enum To {
 }
 
 /// Start `cmd`, tell the app which process it is, and wait for it: its exit code,
-/// with what it printed when `output` keeps that. The app hears that too when it
+/// with what it printed when `output` keeps that, all of it as stdout when only the
+/// last lines are wanted. The app hears that too when it
 /// `shows` so much of it.
 fn follow(
     app: &mut UnixStream,
@@ -108,7 +109,8 @@ fn follow(
     let shows = shows.filter(|_| kept || exec_tell::can());
     let tell = shows.and_then(|shows| Tell::to(app, shows).ok());
     let mut both = None;
-    if tell.is_some() && !kept && (to == To::Stderr || exec_tell::is_one_place()) {
+    let one_place = to == To::Stderr || exec_tell::is_one_place();
+    if output.is_only_last() || (tell.is_some() && !kept && one_place) {
         let (pipe, end) = std::io::pipe()?;
         cmd.stdout(end.try_clone()?).stderr(end);
         both = Some(pipe);
@@ -137,7 +139,10 @@ fn follow(
     let err = collect(child.stderr.take(), writes(To::Stderr), tell.as_ref());
     let status = child.wait()?;
     let until = Instant::now() + LINGER;
-    let (_, out, err) = (all(both, until), all(out, until), all(err, until));
+    let (both, mut out, err) = (all(both, until), all(out, until), all(err, until));
+    if output.is_only_last() {
+        out = both;
+    }
     if let Some(tell) = tell {
         tell.ends();
     }
@@ -189,6 +194,7 @@ pub fn set_up(
     control::agent_ok(&control::parse_json(&reply)?, "the command was stopped")?;
     if !worked {
         let (_, out, err) = ran.unwrap_or_default();
+        output.print_last(&out, std::io::stderr());
         output.say(text("failed"));
         if output.is_kept() {
             output.stderr.extend([out, err].concat());

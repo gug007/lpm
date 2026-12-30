@@ -28,6 +28,7 @@ services:
 | `name` | Optional identifier; defaults to the filename stem. Reject empty names, path separators, `.`, `..`, and `global`. |
 | `root` | Local project root. Set this or `ssh`, never both. |
 | `label` | Optional display name. |
+| `about` | The project's About: a few lines on what it's for, written by the app or `lpm about`. Keep it as returned unless the user asks to change it. |
 | `parent_name` | Existing project inherited by a duplicate. |
 | `worktree` | Set to `true` only for a linked Git worktree duplicate created by lpm; requires `parent_name`. |
 | `worktree_branch` | Written by lpm for a worktree started from an issue: the branch it made, deleted with the worktree. Keep it as returned; do not author it. |
@@ -254,7 +255,7 @@ worktreeFiles:
 
 Without `worktreeFiles`, worktrees copy the ignored files that look like local configuration (`.env*` other than templates, `*.local`, keys); `worktreeFiles: {}` brings none. The New worktree dialog's Options write this key, and a worktree of a worktree uses the original project's choice.
 
-The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and account choices (`claudeAccount` or `claudeAccounts`, and `codexAccount`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `codexAccount`, `autoPull`, `copySlot`, `copyScripts`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, `copyPorts`, `copySetup`, and `copyCleanup` there.
+The parent must exist and load successfully. Every duplicate inherits the parent’s services, actions, zones, profiles, and account choices (`claudeAccount` or `claudeAccounts`, and `codexAccount`) without per-entry overrides, and follows the parent's `autoPull` unless it sets its own. A duplicate's own file may hold only `name`, `root`, `label`, `about`, `parent_name`, `worktree`, `worktree_branch`, `claudeAccount`, `claudeAccounts`, `codexAccount`, `autoPull`, `copySlot`, `copyScripts`, `terminal`, and `work_status`; the validator rejects `extends`, `ssh`, `services`, `actions`, `terminals`, `profiles`, `zones`, `copyPorts`, `copySetup`, and `copyCleanup` there.
 
 `lpm config get` and `lpm config apply` with `--layer project --project <duplicate>` read and write the parent's file, so a change there reaches the parent and every copy.
 

@@ -774,6 +774,9 @@ export function CrashReportsAllowed() {
 export function DailyPingAvailable() {
   return invoke("daily_ping_available");
 }
+export function AddingProject() {
+  return invoke("adding_project");
+}
 export function GitAbortMerge(cwd) {
   return invoke("git_abort_merge", { cwd });
 }

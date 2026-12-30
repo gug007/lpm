@@ -1,7 +1,7 @@
 //! `lpm project <name>` — gather and render everything about one project.
 
 use crate::config::{self, Ctx, ResolvedAction, ResolvedProject};
-use crate::error::{resolve_or_infer, RunError};
+use crate::error::{resolve_run_target, RunError};
 use crate::service::service_status;
 use crate::statussock::{self, StatusEntry};
 use crate::style::Style;
@@ -16,7 +16,7 @@ const HISTORY_LIMIT: usize = 10;
 // ---- entrypoint -------------------------------------------------------------
 
 pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(), RunError> {
-    let file_name = resolve_or_infer(ctx, name)?;
+    let file_name = resolve_run_target(ctx, name)?;
 
     let project = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
 
@@ -27,6 +27,10 @@ pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(
     } else {
         Vec::new()
     };
+    let blocked = !session_running && sessions::blocked();
+    if blocked {
+        eprintln!("lpm: {}", crate::control::BLOCKED);
+    }
     // Status is keyed by LPM_PROJECT_NAME == the project file-name stem.
     let status = statussock::list_status(&ctx.socket_path(), &project.file_name);
 
@@ -37,14 +41,18 @@ pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(
         } else {
             Vec::new()
         };
-        print_json(&render_json(
+        let mut shown = render_json(
             &project,
             session_running,
             &panes,
             &hist,
             status.as_deref(),
             full,
-        ));
+        );
+        if blocked {
+            shown["blocked"] = json!(true);
+        }
+        print_json(&shown);
     } else {
         let style = Style {
             on: std::io::stdout().is_terminal(),
@@ -182,7 +190,7 @@ fn render_json(
             entries
                 .iter()
                 .map(|e| {
-                    json!({
+                    let mut status = json!({
                         "key": e.key,
                         "value": e.value,
                         "icon": e.icon,
@@ -192,7 +200,9 @@ fn render_json(
                         "timestampRelative": relative(e.timestamp, now),
                         "agentPID": e.agent_pid,
                         "paneID": e.pane_id,
-                    })
+                    });
+                    e.add_pause(&mut status);
+                    status
                 })
                 .collect(),
         ),
@@ -372,17 +382,25 @@ fn render_human(
         Some([]) => o.push_str(&format!("  {}\n", s.dim("(no active agents)"))),
         Some(entries) => {
             for e in entries {
+                let (badge, since) = if e.paused() {
+                    (s.magenta("● Paused"), e.paused_at)
+                } else {
+                    (status_badge(s, &e.value), e.timestamp)
+                };
                 o.push_str(&format!(
                     "  {} {}  {}  {}\n",
-                    status_badge(s, &e.value),
+                    badge,
                     s.bold(&e.key),
                     if e.pane_id.is_empty() {
                         String::new()
                     } else {
                         s.dim(&format!("[{}]", e.pane_id))
                     },
-                    s.dim(&relative(e.timestamp, now)),
+                    s.dim(&relative(since, now)),
                 ));
+                if let Some(waiting_on) = e.waiting_on() {
+                    o.push_str(&format!("    {}\n", s.dim(&waiting_on)));
+                }
             }
         }
     }

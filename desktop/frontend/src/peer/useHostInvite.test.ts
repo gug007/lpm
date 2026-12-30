@@ -7,7 +7,7 @@ describe("cancelledText", () => {
   it("always says how Allow control ended up", () => {
     expect(cancelledText(true, false)).toBe("Invite cancelled. Allow control is off again.");
     expect(cancelledText(true, true)).toContain("Allow control is still on");
-    expect(cancelledText(false, true)).toBe("That invite was already used or cancelled. Allow control is on.");
+    expect(cancelledText(false, true)).toBe("That invite was already used, cancelled or out of time. Allow control is on.");
     expect(cancelledText(false, false)).toContain("Allow control is off.");
   });
 });

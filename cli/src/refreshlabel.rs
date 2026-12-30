@@ -5,13 +5,13 @@
 
 use crate::config::{self, Ctx};
 use crate::control;
-use crate::error::{resolve_or_infer, RunError};
+use crate::error::{self, RunError};
 use crate::run::{collect_run_targets, resolve_run_target};
 use crate::statussock::checked_arg;
 
 pub fn run(ctx: &Ctx, action: Option<&str>, project: Option<&str>) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let file_name = resolve_or_infer(ctx, project)?;
+    let file_name = error::resolve_run_target(ctx, project)?;
     let mut line = format!(
         "refresh_label {}",
         checked_arg("project name", &file_name).map_err(RunError::NotFound)?

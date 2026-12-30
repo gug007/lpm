@@ -3,7 +3,7 @@
 
 use crate::config;
 use crate::rt::AppHandle;
-use chrono::{DateTime, Datelike, NaiveDate, Utc};
+use chrono::{DateTime, Datelike, NaiveDate, Utc, Weekday};
 use reqwest::Url;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -74,6 +74,8 @@ struct Ping {
     new: bool,
     cohort: String,
     age: &'static str,
+    /// Only on the first ping of a week, the one it is counted by.
+    weeks: Option<&'static str>,
 }
 
 /// Days since lpm was installed, as the lower end of a group: 0, 1, 2–6,
@@ -89,19 +91,35 @@ fn age_group(installed: NaiveDate, today: NaiveDate) -> &'static str {
     }
 }
 
+/// Calendar weeks since the one lpm was installed in, as the lower end of a
+/// group: 0 to 3, 4–7 and 8 or more.
+fn weeks_group(installed: NaiveDate, today: NaiveDate) -> &'static str {
+    let monday = |day: NaiveDate| day.week(Weekday::Mon).first_day();
+    match (monday(today) - monday(installed)).num_weeks() {
+        ..=0 => "0",
+        1 => "1",
+        2 => "2",
+        3 => "3",
+        4..=7 => "4",
+        _ => "8",
+    }
+}
+
 /// What today's ping says, or nothing when today's has been sent. A clock set
 /// back sends nothing until it passes the last day sent again.
 fn due(last: Option<NaiveDate>, installed: NaiveDate, today: NaiveDate) -> Option<Ping> {
     if last.is_some_and(|last| last >= today) {
         return None;
     }
+    let weekly = last.is_none_or(|last| last.iso_week() != today.iso_week());
     Some(Ping {
-        weekly: last.is_none_or(|last| last.iso_week() != today.iso_week()),
+        weekly,
         monthly: last
             .is_none_or(|last| (last.year(), last.month()) != (today.year(), today.month())),
         new: last.is_none() && (today - installed).num_days() < NEW_INSTALL_DAYS,
         cohort: installed.format("%Y-%m").to_string(),
         age: age_group(installed, today),
+        weeks: weekly.then(|| weeks_group(installed, today)),
     })
 }
 
@@ -125,6 +143,9 @@ fn ping_url(base: &str, ping: &Ping, kind: &str, steps: Option<&str>) -> Option<
         ],
     )
     .ok()?;
+    if let Some(weeks) = ping.weeks {
+        url.query_pairs_mut().append_pair("wk", weeks);
+    }
     if let Some(steps) = steps {
         url.query_pairs_mut().append_pair("s", steps);
     }
@@ -274,6 +295,12 @@ pub fn used() {
 #[tauri::command]
 pub fn daily_ping_available() -> bool {
     url().is_some()
+}
+
+/// The person opened Add project, or picked one of its ways in.
+#[tauri::command]
+pub fn adding_project() {
+    step(Step::Adding);
 }
 
 #[cfg(test)]

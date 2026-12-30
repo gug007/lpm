@@ -101,7 +101,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Daily usage ping",
-    body: "Until you turn off Send daily usage ping in Settings, the desktop app tells a server lpm runs that it was used today, with your lpm version, operating system and processor type, how many days ago lpm was installed, and no ID. A new install also says which of five first steps it has taken, such as adding a project, sending each one once. The server keeps only daily totals.",
+    body: "Until you turn off Send daily usage ping in Settings, the desktop app tells a server lpm runs that it was used today, with your lpm version, operating system and processor type, how many days ago lpm was installed, once a week how many weeks ago too, and no ID. A new install also says which of six first steps it has taken, such as adding a project, sending each one once. The server keeps only daily totals.",
   },
   {
     what: "Uninstalling on Windows",

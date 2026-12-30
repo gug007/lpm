@@ -20,6 +20,8 @@ static HANDLED: AtomicU8 = AtomicU8::new(0);
 
 #[derive(Clone, Copy, Debug)]
 pub enum Step {
+    /// Began to add a project, whether or not one was added.
+    Adding,
     Project,
     Service,
     Terminal,
@@ -30,6 +32,7 @@ pub enum Step {
 impl Step {
     fn name(self) -> &'static str {
         match self {
+            Step::Adding => "adding",
             Step::Project => "project",
             Step::Service => "service",
             Step::Terminal => "terminal",

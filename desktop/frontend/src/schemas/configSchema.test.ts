@@ -81,6 +81,11 @@ describe("config schemas", () => {
     );
   });
 
+  it("let a project file carry the About the app writes", () => {
+    expect(projectSchema.properties.about.type).toBe("string");
+    expect(repoSchema.properties).not.toHaveProperty("about");
+  });
+
   it("let a project file carry the status badge the app writes", () => {
     const status = projectSchema.properties.work_status;
     expect(status.required).toEqual(["state"]);

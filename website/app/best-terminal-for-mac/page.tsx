@@ -25,8 +25,8 @@ import WhyMac from "./_components/why-mac";
 import Workflows from "./_components/workflows";
 import { MAC_TERMINAL_DEMO } from "./_components/demo-tour";
 
-const CHECKED = "2026-12-23";
-const TITLE = "Best Terminal for Mac (2026): 8 Free Apps Compared";
+const CHECKED = "2026-12-29";
+const TITLE = "Best Terminal for Mac (2027): 8 Free Apps Compared";
 const DESCRIPTION =
   "Ghostty, iTerm2, Warp, WezTerm, Kitty, Alacritty, Terminal.app and lpm compared: who each suits, what it costs, and the free Mac terminal that runs projects.";
 
@@ -37,7 +37,7 @@ export const metadata: Metadata = {
     "best terminal for mac",
     "best terminal for macos",
     "best terminal app for mac",
-    "best mac terminal 2026",
+    "best mac terminal 2027",
     "best free terminal for mac",
     "ghostty vs iterm2",
     "iterm2 alternative",

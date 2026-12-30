@@ -21,6 +21,7 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
     match statussock::reach(&ctx.socket_path(), statussock::REQUEST_TIMEOUT) {
         Reach::Up => {}
         Reach::Silent => return Err(control::app_silent()),
+        Reach::Blocked => return Err(control::app_blocked()),
         Reach::Down => {
             if as_json {
                 print_json(&json!({ "appReachable": false, "projects": [] }));
@@ -170,11 +171,8 @@ fn render_human(s: &Style, groups: &[(String, Vec<StatusEntry>)]) -> String {
                 pane,
                 s.dim(&relative(since, now)),
             ));
-            if e.paused() {
-                o.push_str(&format!(
-                    "    {}\n",
-                    s.dim(&format!("waiting on: {}", e.shells.join(" · ")))
-                ));
+            if let Some(waiting_on) = e.waiting_on() {
+                o.push_str(&format!("    {}\n", s.dim(&waiting_on)));
             }
         }
     }

@@ -2,7 +2,9 @@ use crate::config::{self, Ctx};
 use crate::config_cmd::validate_job_entry;
 use crate::control;
 use crate::error::{resolve_or_infer, RunError};
-use crate::job::{ensure_ok, humanize_until, request_value, value_array, value_text};
+use crate::job::{
+    ensure_ok, humanize_until, request_value, request_value_within, value_array, value_text,
+};
 use crate::job_fields::JobFields;
 use crate::job_move::{home_of, write_projects};
 use crate::job_runtime::project_row;
@@ -101,8 +103,10 @@ pub struct EditArgs {
 pub struct RemoveArgs {
     #[command(flatten)]
     at: Locate,
-    #[arg(long, help = "Also remove the copies its runs made and left behind")]
+    #[arg(long, help = "Also remove the copies its runs made and left behind; refused when one has unsaved work")]
     delete_copies: bool,
+    #[arg(long, requires = "delete_copies", help = "Remove those copies even when one has uncommitted files, stashes or commits found nowhere else (they are deleted for good)")]
+    force: bool,
     #[arg(long)]
     json: bool,
 }
@@ -248,10 +252,14 @@ pub fn remove(ctx: &Ctx, args: RemoveArgs) -> Result<(), RunError> {
             def.id
         )));
     }
-    let copies = if args.delete_copies { " --delete-copies" } else { "" };
-    ensure_ok(request_value(
+    ensure_ok(request_value_within(
         ctx,
-        &format!("delete_job {}{copies}", def.verb_args()),
+        &format!(
+            "delete_job {}{}",
+            def.verb_args(),
+            copies_opts(args.delete_copies, args.force)
+        ),
+        reply_time(args.delete_copies),
     )?)?;
     if args.json {
         print_json(&json!({
@@ -266,6 +274,22 @@ pub fn remove(ctx: &Ctx, args: RemoveArgs) -> Result<(), RunError> {
         println!("removed automation {} from {}{also}", def.id, def.place());
     }
     Ok(())
+}
+
+pub(crate) fn copies_opts(delete: bool, force: bool) -> &'static str {
+    match (delete, force) {
+        (true, true) => " --delete-copies --force",
+        (true, false) => " --delete-copies",
+        (false, _) => "",
+    }
+}
+
+/// Copies take as long to go as `lpm remove` takes with one.
+pub(crate) fn reply_time(delete_copies: bool) -> std::time::Duration {
+    match delete_copies {
+        true => crate::remove::REMOVE_REPLY,
+        false => crate::statussock::REQUEST_TIMEOUT,
+    }
 }
 
 pub(crate) fn locate(ctx: &Ctx, at: &Locate) -> Result<Definition, RunError> {

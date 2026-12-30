@@ -27,6 +27,7 @@ export default {
           ping.kind,
           ping.cohort,
           ping.age,
+          ping.weeks,
           ping.weekly,
           ping.monthly,
           ping.installs,

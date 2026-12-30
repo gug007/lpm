@@ -84,3 +84,21 @@ fn output_reaches_the_waiting_command_only() {
     }
     assert!(rx.try_recv().is_err());
 }
+
+#[test]
+fn what_is_not_the_commands_own_output_says_so() {
+    let (tx, rx) = channel();
+    running().lock().unwrap().insert("s1".into(), tx);
+    for of in ["setup", "note", "later"] {
+        route_output(&json!({ "id": "s1", "s": "e", "of": of, "d": B64.encode(b"x") }));
+    }
+    running().lock().unwrap().remove("s1");
+    let streams: Vec<_> = rx
+        .try_iter()
+        .filter_map(|event| match event {
+            Event::Out(stream, _) => Some(stream),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(streams, ["setup", "note", "err"]);
+}

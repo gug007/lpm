@@ -3290,7 +3290,7 @@ fn handle_msg(
                     source,
                     project.clone(),
                     id.clone(),
-                    delete_copies,
+                    crate::jobs::copies::Copies::asked(delete_copies),
                 );
                 let reply = match &r {
                     Ok(()) => {

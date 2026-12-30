@@ -10,7 +10,7 @@ export default function Image() {
     headline: ["The best terminal for Mac:", "eight free apps compared."],
     subline:
       "Ghostty, iTerm2, Warp, WezTerm, Kitty, Alacritty, Terminal.app and lpm: who each one suits and what it costs.",
-    eyebrow: "2026 comparison",
+    eyebrow: "2027 comparison",
     platform: "Checked December 2026",
   });
 }

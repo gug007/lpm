@@ -7,24 +7,36 @@ use crate::shellpath::is_job_control_notice;
 /// A shell that has said this much without the word won't say it.
 const MOST: usize = 256 * 1024;
 
-pub(super) struct Start(String);
+pub(super) struct Start {
+    word: String,
+    /// The command's stderr goes to its stdout, so what it prints keeps its order.
+    together: bool,
+}
 
 impl Start {
     pub(super) fn new() -> Self {
-        Start(format!("lpm-{}", uuid::Uuid::new_v4()))
+        Start {
+            word: format!("lpm-{}", uuid::Uuid::new_v4()),
+            together: false,
+        }
+    }
+
+    pub(super) fn together(self, together: bool) -> Self {
+        Start { together, ..self }
     }
 
     /// `command` as a login shell's line, after the word. It runs in a subshell so
     /// an `exit` in it ends only the subshell: exiting the interactive login shell
     /// itself makes bash print "logout".
     pub(super) fn line(&self, command: &str) -> String {
-        let say = format!("printf '\\n%s\\n' {}", self.0);
-        format!("{say} && {say} >&2 && ( {command}\n)")
+        let say = format!("printf '\\n%s\\n' {}", self.word);
+        let to = if self.together { " 2>&1" } else { "" };
+        format!("{say} && {say} >&2 && ( {command}\n){to}")
     }
 
     pub(super) fn filter(&self) -> Filter {
         Filter {
-            word: Some(format!("\n{}\n", self.0).into_bytes()),
+            word: Some(format!("\n{}\n", self.word).into_bytes()),
             held: Vec::new(),
         }
     }
@@ -84,7 +96,7 @@ mod tests {
         let start = Start::new();
         let mut out = start.filter();
         assert!(out.pass(b"Welcome back!\n\x1b]1337;User=me\x07").is_empty());
-        let (a, b) = start.0.split_at(9);
+        let (a, b) = start.word.split_at(9);
         assert!(out.pass(format!("\n{a}").as_bytes()).is_empty());
         assert_eq!(out.pass(format!("{b}\n\n1.4.0\n").as_bytes()), b"\n1.4.0\n");
         assert_eq!(out.pass(b"more"), b"more");
@@ -97,7 +109,7 @@ mod tests {
         let mut err = start.filter();
         let traced = format!("+ {}\n", start.line("true"));
         assert!(err.pass(traced.as_bytes()).is_empty());
-        assert_eq!(err.pass(format!("\n{}\nyes", start.0).as_bytes()), b"yes");
+        assert_eq!(err.pass(format!("\n{}\nyes", start.word).as_bytes()), b"yes");
     }
 
     #[test]

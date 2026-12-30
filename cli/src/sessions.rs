@@ -34,6 +34,12 @@ pub fn running_sessions() -> std::collections::HashSet<String> {
         .unwrap_or_default()
 }
 
+/// Whether this shell may not ask the daemon, so that "nothing is running" is
+/// not what an empty answer means.
+pub fn blocked() -> bool {
+    statussock::blocked(&Ctx::from_home().sessions_socket_path())
+}
+
 pub fn session_exists(name: &str) -> bool {
     !panes_field(name, false).is_empty()
 }
@@ -45,6 +51,16 @@ pub fn ended_services(panes: &[Pane]) -> std::collections::HashSet<String> {
         .iter()
         .filter(|pane| pane.ended && !pane.service.is_empty())
         .map(|pane| pane.service.clone())
+        .collect()
+}
+
+/// The services whose command ended by itself, with the code it left. One held
+/// back for another has ended too, but with no code.
+pub fn exit_codes(panes: &[Pane]) -> std::collections::HashMap<String, i32> {
+    panes
+        .iter()
+        .filter(|pane| pane.ended && !pane.service.is_empty())
+        .filter_map(|pane| Some((pane.service.clone(), pane.code?)))
         .collect()
 }
 

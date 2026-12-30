@@ -10,6 +10,6 @@ export default function Image() {
     headline: ["10 Conductor alternatives", "for coding agents, compared."],
     subline:
       "Pane, T3 Code, Paseo, Orca, Paradev, Emdash, Nimbalyst, cmux, Claude Squad and lpm, on platforms, price, license and phone apps.",
-    eyebrow: "Conductor alternatives · 2026",
+    eyebrow: "Conductor alternatives · 2027",
   });
 }

@@ -20,7 +20,7 @@ and now adds that plans have changed and Conductor is still being developed.
 ## 1. Metadata
 
 ```ts
-title: "10 Conductor Alternatives for Coding Agents (2026)"   // 50 chars, 56 with " — lpm"
+title: "10 Conductor Alternatives for Coding Agents (2027)"   // 50 chars, 56 with " — lpm"
 description: "Conductor runs only on a Mac. Pane, T3 Code, Paseo, Orca, Paradev, lpm and four more compared on platforms, price, license, phone apps and dev servers."   // 151 chars
 ```
 
@@ -36,7 +36,8 @@ FromConductor → Faq → RelatedPages → Cta`
 ## 3. Facts
 
 Every fact about another tool lives in `lib/rival-facts.ts` with the day it was read. Pane,
-T3 Code, Paseo and Claude Squad were added on 2026-12-18; the rest were read on 2026-12-16.
+T3 Code, Paseo and Claude Squad were added on 2026-12-18; Paradev, Emdash Classic and
+Nimbalyst were read again on 2026-12-29, and the `checked` dates there have the rest.
 Descriptions in `alternatives-data.ts` were read on 2026-12-18:
 
 | Tool | Description source |

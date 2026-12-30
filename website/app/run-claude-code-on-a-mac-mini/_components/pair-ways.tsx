@@ -10,7 +10,7 @@ const WAYS = [
   {
     icon: ClipboardPaste,
     title: "Paste an invite",
-    body: "On the Mac mini, choose Add a Mac → Create invite and copy it. Paste it on your laptop and click Connect. An invite works once.",
+    body: "On the Mac mini, choose Add a Mac → Create invite and copy it. Paste it on your laptop and click Connect. An invite works once, within 10 minutes.",
   },
   {
     icon: Keyboard,

@@ -112,6 +112,7 @@ pub fn create_project(
     name: String,
     root: String,
 ) -> Result<AdoptedProject, String> {
+    crate::dailyping::step(crate::dailyping::Step::Adding);
     config::validate_name(&name)?;
     let abs_root = config::expand_home(&root);
     if let Some(existing) = adopt::project_at_root(&abs_root) {
@@ -185,6 +186,7 @@ pub(crate) fn forget_project_config(name: &str) -> Result<(), String> {
 
 #[tauri::command(async)]
 pub fn create_ssh_project(app: AppHandle, name: String, ssh: SshConfig) -> Result<(), String> {
+    crate::dailyping::step(crate::dailyping::Step::Adding);
     config::validate_name(&name)?;
     if config::project_exists(&name) {
         return Err(format!("project {name:?} already exists"));
@@ -332,6 +334,7 @@ pub fn create_project_from_clone(
     dest_parent: String,
     clone_id: Option<String>,
 ) -> Result<Vec<String>, String> {
+    crate::dailyping::step(crate::dailyping::Step::Adding);
     let (branch, dest) = validate_clone_request(&name, &url, &branch, &dest_parent)?;
     run_clone(&app, &name, &url, &branch, &dest, clone_id.as_deref())
 }
@@ -360,6 +363,7 @@ pub fn start_clone_project(
     dest_parent: String,
     clone_id: Option<String>,
 ) -> Result<(), String> {
+    crate::dailyping::step(crate::dailyping::Step::Adding);
     let (branch, dest) = validate_clone_request(&name, &url, &branch, &dest_parent)?;
     std::thread::spawn(move || {
         let result = run_clone(&app, &name, &url, &branch, &dest, clone_id.as_deref());
