@@ -63,13 +63,14 @@ import { HoveredLink, OUTSIDE_ONLY, type OutputLink, type PageOpeners } from "./
 import { registerCommandLinkProvider } from "./terminal/commandLinkProvider";
 import { installLinkHoverRefresh } from "./terminal/linkHoverRefresh";
 import { holdMouseModesWhileDragging } from "./terminal/holdMouseModesWhileDragging";
+import { steadyClicks } from "./terminal/steadyClicks";
 import { registerFileDropHandler } from "../fileDrop";
 import { useTerminalFont } from "../hooks/useTerminalFont";
 import { isPeerName, PEER_UPLOAD_MAX_BYTES } from "../peer/markers";
 import { uploadPeerFiles } from "../peer/uploadFiles";
 import { reclaimPeerSession } from "../peer/retainedSessions";
 import { relaunchNoticePlacer, takeRelaunchNotice } from "../peer/relaunchNotices";
-import { discardCarriedOutput, restoreCarriedOutput } from "./terminal/carriedOutput";
+import { discardCarriedOutput, outputOf, restoreCarriedOutput } from "./terminal/carriedOutput";
 import { onTerminalExit } from "./terminal/terminalExit";
 import { openedByOtherMacJustNow } from "../peer/openedByOtherMac";
 import { SSH_TRANSPORT_EXIT_CODE } from "../reconnect";
@@ -156,7 +157,7 @@ export interface InteractivePaneHandle {
   // so callers can warn instead of dropping the text into a dead PTY. Pass an
   // array to deliver the parts as separate, sequential pastes (used so image
   // paths land at the cursor in order rather than being front-loaded).
-  submitInput: (input: string | string[]) => boolean;
+  submitInput: (input: string | string[], now?: boolean) => boolean;
 }
 
 interface InteractivePaneProps {
@@ -286,6 +287,7 @@ interface InteractiveSession {
   osc52Disposable: IDisposable | null;
   commandsDisposable: IDisposable | null;
   mouseModesDisposable: IDisposable | null;
+  clicksDisposable: IDisposable | null;
 
   // Copy routed to the mouse-owning app (Ctrl+C while it holds a selection);
   // exposed so the context menu shares the ⌘C path's gates.
@@ -328,9 +330,9 @@ interface InteractiveSession {
 
 const interactiveSessions = new Map<string, InteractiveSession>();
 export { interactiveSessions };
-provideDeliverToPane((terminalId, input) => {
+provideDeliverToPane((terminalId, input, now) => {
   const session = interactiveSessions.get(terminalId);
-  return session ? deliverInput(session, terminalId, input) : undefined;
+  return session ? deliverInput(session, terminalId, input, now) : undefined;
 });
 
 function disposeSession(s: InteractiveSession) {
@@ -340,6 +342,7 @@ function disposeSession(s: InteractiveSession) {
   s.osc52Disposable?.dispose();
   s.commandsDisposable?.dispose();
   s.mouseModesDisposable?.dispose();
+  s.clicksDisposable?.dispose();
   s.term.dispose();
   s.host.remove();
 }
@@ -851,6 +854,7 @@ function createInteractiveSession(
     osc52Disposable: null,
     commandsDisposable: null,
     mouseModesDisposable: null,
+    clicksDisposable: null,
     canAppCopy,
     tryAppCopy,
     destroy: () => {},
@@ -870,6 +874,7 @@ function createInteractiveSession(
 
   installLinkHoverRefresh(term, host, () => hoveredLink.current !== null);
   session.mouseModesDisposable = holdMouseModesWhileDragging(term, host);
+  session.clicksDisposable = steadyClicks(term, host);
   session.commandsDisposable = followCommands(term);
 
   term.parser.registerCsiHandler({ prefix: "?", final: "h" }, (params) => {
@@ -1318,11 +1323,8 @@ function createInteractiveSession(
       // approach the flow-control window (~100KB); serializing without draining
       // would silently drop it from the mirror's seed.
       term.write("", () => {
-        replyMirrorSnapshot(terminalId, {
-          data: serialize?.serialize() ?? "",
-          cols: term.cols,
-          rows: term.rows,
-        });
+        const { cols, rows } = term;
+        replyMirrorSnapshot(terminalId, outputOf({ term, serialize }) ?? { data: "", cols, rows });
       });
     });
     const offDesired = onMirrorDesired(terminalId, ({ cols, rows }) => {
@@ -1594,9 +1596,9 @@ export function InteractivePane({
     focus() {
       sessionRef.current?.term.focus();
     },
-    submitInput(input: string | string[]) {
+    submitInput(input: string | string[], now?: boolean) {
       const session = sessionRef.current;
-      return session ? deliverInput(session, terminalId, input) : false;
+      return session ? deliverInput(session, terminalId, input, now) : false;
     },
   }));
 

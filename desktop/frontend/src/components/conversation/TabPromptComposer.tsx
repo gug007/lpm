@@ -9,6 +9,7 @@ import { noteSentPrompt } from "../../hooks/useAgentStop";
 import { terminalFontSizeOf } from "../../hooks/useTerminalFontSize";
 import { isImeComposing } from "../../imeComposing";
 import { toast } from "../../notifications/toast";
+import { isMac } from "../../platform";
 import { DRAFT_FAILED, fileDraft, queueWhenDone } from "../../sendLater/actions";
 import { whenDoneCopy } from "../../sendLater/status";
 import { useAgentModelName, useAgentModelPicks } from "../../store/agentModelPicks";
@@ -76,13 +77,13 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
     if (gone) edit.onDone();
   };
 
-  const send: Hand = async (text, images) => {
+  const sendAs = (now: boolean): Hand => async (text, images) => {
     if (heldBySwitch(terminalId)) return false;
     if (tab.agentAway()) return false;
     const payload = await buildTerminalPayload(terminalId, text, images).catch(toastUploadFailed);
     if (payload === null) return false;
     if (edit.before && !(await edit.before())) return false;
-    if (!sendToTerminal(projectName, terminalId, payload)) {
+    if (!sendToTerminal(projectName, terminalId, payload, now)) {
       toast.error("Couldn't send it: the terminal isn't running");
       return false;
     }
@@ -90,6 +91,7 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
     noteSentPrompt(terminalId, { text, images });
     return true;
   };
+  const send = sendAs(false);
 
   // Queued, it would go in at the chat's end: one that takes a sent prompt's
   // place isn't offered it.
@@ -113,15 +115,16 @@ export function TabPromptComposer({ edit, tab }: { edit: PromptEdit; tab: Prompt
   };
 
   // The input's own chords, ahead of the field's ↵: ⌘↵ keeps the prompt as a
-  // draft and ⌥⇧↵ sends it once the agent is done. ⌥↵ asks the input for Send
-  // later, which isn't offered here, so it sends nothing.
+  // draft, ⌃↵ on macOS has Claude read it right away, and ⌥⇧↵ sends it once the
+  // agent is done. ⌥↵ asks the input for Send later, which isn't offered here, so it
+  // sends nothing.
   const onKeyDownCapture = (e: KeyboardEvent) => {
     if (e.key !== "Enter" || isImeComposing(e) || !(e.target instanceof HTMLElement && e.target.isContentEditable)) return;
-    const draft = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey;
-    if (!draft && !(e.altKey && !e.metaKey && !e.ctrlKey)) return;
+    const chord = (e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey;
+    if (!chord && !(e.altKey && !e.metaKey && !e.ctrlKey)) return;
     e.preventDefault();
     e.stopPropagation();
-    if (draft) void hand(keepAsDraft);
+    if (chord) void hand(isMac && !e.metaKey ? sendAs(true) : keepAsDraft);
     else if (e.shiftKey && whenDone) void hand(whenDone);
   };
 

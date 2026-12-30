@@ -91,4 +91,7 @@ data class TerminalsState(
     /** project → terminal id → tab name, for naming agent rows. */
     val terminalTitles: Map<String, Map<String, String>>
         get() = terminals.mapValues { (_, list) -> list.associate { it.id to it.label } }
+
+    fun tab(id: String): TerminalInfo? =
+        terminals.values.firstNotNullOfOrNull { tabs -> tabs.firstOrNull { it.id == id } }
 }

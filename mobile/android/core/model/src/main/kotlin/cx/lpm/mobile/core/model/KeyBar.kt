@@ -15,6 +15,7 @@ enum class KeyBarKind(val id: String, val sequence: String) {
     ShiftTab("shiftTab", "\u001b[Z"),
     CtrlC("ctrlC", "\u0003"),
     Return("return", "\r"),
+    CtrlReturn("ctrlReturn", KeyChord.SEND_NOW),
     Up("up", "\u001b[A"),
     Down("down", "\u001b[B"),
     Left("left", "\u001b[D"),
@@ -67,6 +68,7 @@ object KeyBarPrefs {
         KeyBarKind.ShiftTab,
         KeyBarKind.CtrlC,
         KeyBarKind.Return,
+        KeyBarKind.CtrlReturn,
         KeyBarKind.Up,
         KeyBarKind.Down,
         KeyBarKind.Left,
@@ -124,16 +126,24 @@ object KeyBarPrefs {
 
 /**
  * What a key sends with Control held: a letter or one of @ [ \ ] ^ _ its control code,
- * space NUL, ? DEL, an arrow its Control form; anything else as it is.
+ * space NUL, ? DEL, an arrow its Control form, Return [SEND_NOW] where that's understood;
+ * anything else as it is.
  */
 object KeyChord {
+    /**
+     * Control Return as Claude reads it: what waits for its turn to end goes in now. A shell
+     * would print it, and other agents have other uses for the key.
+     */
+    const val SEND_NOW = "\u001b[13;5u"
+
     private val arrows = setOf("\u001b[A", "\u001b[B", "\u001b[C", "\u001b[D")
 
     /** Typed text Control can go with: one character, or an arrow. */
     fun takesControl(text: String): Boolean =
         text.codePointCount(0, text.length) == 1 || text in arrows
 
-    fun control(text: String): String {
+    fun control(text: String, sendsNow: Boolean = false): String {
+        if (text == "\r" && sendsNow) return SEND_NOW
         if (text in arrows) return "\u001b[1;5${text.last()}"
         if (text.codePointCount(0, text.length) != 1) return text
         val code = when (val c = text.codePointAt(0)) {

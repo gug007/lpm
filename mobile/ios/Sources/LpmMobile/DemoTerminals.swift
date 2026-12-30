@@ -64,7 +64,7 @@ extension DemoServer {
             guard !d.hasPrefix("\u{0}") else { return }
             guard let term = self.demoTerminal(id) else { return }
             if term.cli.isEmpty { self.handleShellInput(id, d) }
-            else { self.handleClaudeInput(id, d) }
+            else { self.handleClaudeInput(id, d == KeyChord.sendNow ? "\r" : d) }
         }
         register("resize") { [weak self] o in
             guard let self, let id = o["id"] as? String else { return }

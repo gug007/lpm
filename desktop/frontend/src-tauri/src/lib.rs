@@ -221,6 +221,8 @@ mod copy_worktrees;
 mod copyports;
 mod copyports_app;
 mod crashreport;
+#[cfg(all(target_os = "macos", feature = "desktop"))]
+mod ctrl_return;
 mod daemonize;
 mod daemonlaunch;
 mod dailyping;

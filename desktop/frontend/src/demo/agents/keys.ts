@@ -42,6 +42,7 @@ const SEQUENCES: Record<string, KeyName> = {
   "[1;3C": "wordRight",
   "[1;5D": "wordLeft",
   "[1;5C": "wordRight",
+  "[13;5u": "enter",
   b: "wordLeft",
   f: "wordRight",
   "\x7f": "killWord",

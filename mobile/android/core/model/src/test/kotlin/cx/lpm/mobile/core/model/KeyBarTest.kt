@@ -14,7 +14,10 @@ class KeyBarTest {
         assertEquals(KeyBarPrefs.DefaultKeys, KeyBarPrefs.keys(""))
         assertEquals(KeyBarPrefs.DefaultKeys, KeyBarPrefs.keys("not json"))
         assertEquals(
-            listOf("esc", "tab", "shiftTab", "ctrlC", "return", "up", "down", "left", "right"),
+            listOf(
+                "esc", "tab", "shiftTab", "ctrlC", "return", "ctrlReturn",
+                "up", "down", "left", "right"
+            ),
             KeyBarPrefs.DefaultKeys.map { it.kind.id }
         )
         assertEquals(listOf("Yes", "No", "Continue"), KeyBarPrefs.replies(null))
@@ -53,6 +56,15 @@ class KeyBarTest {
         assertEquals("npm test", KeyBarKey.command("npm test").commandCap)
         assertEquals("tests", KeyBarKey.command("npm test", "tests").commandCap)
         assertEquals("a".repeat(23) + "…", KeyBarKey.command("a".repeat(30)).commandCap)
+    }
+
+    @Test
+    fun `Control Return sends now only where that is understood`() {
+        assertEquals("\u001b[13;5u", KeyBarKind.CtrlReturn.sequence)
+        assertEquals("\u001b[13;5u", KeyChord.control("\r", sendsNow = true))
+        assertEquals("\r", KeyChord.control("\r"))
+        assertEquals("\u0003", KeyChord.control("c", sendsNow = true))
+        assertTrue(KeyChord.takesControl("\r"))
     }
 
     @Test

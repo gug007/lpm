@@ -41,6 +41,12 @@ it("says which Enter sends a message, and which is pressed again", () => {
   expect(WriteTerminal.mock.calls).toEqual([["t1", "\r", false], ["t1", "\r", true], ["t1", "\r"]]);
 });
 
+it("presses Ctrl+Enter for a message that goes out now", () => {
+  WriteTerminal.mockClear();
+  void sendMessageEnter("t1", false, true);
+  expect(WriteTerminal.mock.calls).toEqual([["t1", "\x1b[13;5u", false]]);
+});
+
 describe("shellQuote", () => {
   it.each(QUOTED)("quotes %j", (text, quoted) => {
     expect(shellQuote(text)).toBe(quoted);

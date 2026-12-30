@@ -29,6 +29,8 @@ private val RowInset = 12.dp
 /** The reader's keys, and what they do beyond typing: ctrl, a command, and Edit Keys. */
 internal class KeyBarControls(
     val setup: KeyBarSetup = KeyBarSetup(),
+    /** Control Return has the agent here take what waits at once; elsewhere it doesn't show. */
+    val sendsNow: Boolean = false,
     val ctrlHeld: Boolean = false,
     val onCtrl: () -> Unit = {},
     val onCommand: (String) -> Unit = {},
@@ -90,8 +92,11 @@ internal fun SpecialKeyBar(
                     }
                 }
             } else {
-                setup.keys.forEachIndexed { index, key ->
-                    if (index > 0 && key.kind.isArrow != setup.keys[index - 1].kind.isArrow) {
+                val keys = setup.keys.filter {
+                    controls.sendsNow || it.kind != KeyBarKind.CtrlReturn
+                }
+                keys.forEachIndexed { index, key ->
+                    if (index > 0 && key.kind.isArrow != keys[index - 1].kind.isArrow) {
                         ComposerDivider(vertical = true, alpha = 1f)
                     }
                     BarKey(key, onKey, controls)

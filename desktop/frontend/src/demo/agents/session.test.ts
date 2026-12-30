@@ -56,6 +56,13 @@ describe("an agent session", () => {
     expect(a.last()).toEqual({ value: "Done", turnStart: NOW, endedAt: NOW + 1510 });
   });
 
+  it("sends what is typed on Ctrl+Enter too", () => {
+    const a = agent({ task: TASK });
+    a.session.input(TASK.prompt);
+    a.session.input("\x1b[13;5u");
+    expect(a.last()).toEqual({ value: "Running", turnStart: NOW });
+  });
+
   it("keeps a busy task working, then settles it", () => {
     const a = agent({ task: { ...TASK, keepBusy: true }, prompt: TASK.prompt });
     vi.advanceTimersByTime(20_000);

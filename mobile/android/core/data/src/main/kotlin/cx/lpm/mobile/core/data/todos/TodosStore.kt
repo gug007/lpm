@@ -202,8 +202,7 @@ class TodosStore(private val session: MacSession) : SessionStore {
         if (!state.value.runsInTabs) return
         val todo = state.value.items.firstOrNull { it.id == id } ?: return
         if (todo.status != Todo.Status.Todo) return
-        val tabs = session.store<TerminalsStore>().state.value.terminals.values
-        val cli = tabs.firstNotNullOfOrNull { list -> list.firstOrNull { it.id == tab } }?.cli
+        val cli = session.store<TerminalsStore>().state.value.tab(tab)?.cli
         runInTab(todo, cli.orEmpty().ifEmpty { todo.agent }, tab)
     }
 

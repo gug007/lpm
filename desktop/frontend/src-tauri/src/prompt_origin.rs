@@ -148,8 +148,8 @@ fn save(marks: &[u8]) {
     }
 }
 
-/// What a phone typed into a terminal: a prompt is a paste, then Return on its
-/// own (or, where the program takes no pastes, the prompt and Return together).
+/// What a phone typed into a terminal: a prompt is a paste, then Return or Control
+/// Return on its own (or, where the program takes no pastes, the prompt and Return together).
 pub(crate) fn phone_typed(
     terminal: &str,
     data: &str,
@@ -177,7 +177,7 @@ fn phone_prompt(terminal: &str, data: &str) -> Option<String> {
         pastes.insert(terminal.to_string(), (body.to_string(), Instant::now()));
         return None;
     }
-    if data == "\r" {
+    if data == "\r" || data == crate::remote::SEND_NOW {
         let pasted = PASTES.lock().unwrap().remove(terminal);
         return pasted
             .filter(|(_, at)| at.elapsed() < PASTE_TO_RETURN)

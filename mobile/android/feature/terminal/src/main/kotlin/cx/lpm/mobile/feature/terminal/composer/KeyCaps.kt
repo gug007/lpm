@@ -63,7 +63,7 @@ private const val REPEAT_INTERVAL_MS = 80L
  */
 @Composable
 internal fun KeyCap(
-    label: String?,
+    label: String,
     spoken: String,
     icon: Int? = null,
     held: Boolean = false,
@@ -73,7 +73,7 @@ internal fun KeyCap(
     val colors = LpmTheme.colors
     val ink = if (held) Color.White else colors.label
     EditsKeys(onEditKeys) { onHold ->
-        Box(
+        Row(
             modifier = Modifier
                 .clip(KeyShape)
                 .background(if (held) colors.tint else colors.tertiarySystemFill)
@@ -84,16 +84,10 @@ internal fun KeyCap(
                 }
                 .defaultMinSize(minWidth = 52.dp, minHeight = 29.dp)
                 .padding(horizontal = 9.dp, vertical = 7.dp),
-            contentAlignment = Alignment.Center
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (icon != null) {
-                Icon(
-                    painterResource(icon),
-                    contentDescription = null,
-                    tint = ink,
-                    modifier = Modifier.size(17.dp)
-                )
-            } else if (label != null) {
+            if (label.isNotEmpty()) {
                 Text(
                     text = label,
                     modifier = Modifier.clearAndSetSemantics {},
@@ -105,6 +99,14 @@ internal fun KeyCap(
                     color = ink,
                     textAlign = TextAlign.Center,
                     maxLines = 1
+                )
+            }
+            if (icon != null) {
+                Icon(
+                    painterResource(icon),
+                    contentDescription = null,
+                    tint = ink,
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }

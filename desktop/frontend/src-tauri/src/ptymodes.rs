@@ -10,11 +10,14 @@
 // `prelude` puts the modes back ahead of the replay.
 //
 // The mouse modes follow xterm.js, the emulator every viewer runs: the last
-// tracking mode set wins, and resetting any one of them turns tracking off.
+// tracking mode set wins, and resetting any one of them turns tracking off. So do
+// the keyboard ones: each screen has its own, which a program puts on top of what
+// was there and takes off as it quits.
 
 use std::borrow::Borrow;
 
 const MAX_PARAMS: usize = 16;
+const MAX_KEYS: usize = 16;
 
 #[derive(Clone, Copy, Default, PartialEq)]
 enum Scan {
@@ -22,7 +25,65 @@ enum Scan {
     Ground,
     Esc,
     Csi,
-    Private,
+    /// Past the marker that makes a command a private one.
+    Private(u8),
+}
+
+/// How one screen has keys written (the kitty keyboard protocol), without which
+/// ⌃↵ is a plain Enter: the flags in force, over the ones to go back to.
+#[derive(Clone, Default)]
+struct Keys {
+    touched: bool,
+    flags: u16,
+    under: Vec<u16>,
+}
+
+impl Keys {
+    fn apply(&mut self, marker: u8, params: &[u16]) {
+        self.touched = true;
+        let first = params.first().copied().unwrap_or(0);
+        match (marker, params.get(1)) {
+            (b'>', _) => {
+                if self.under.len() == MAX_KEYS {
+                    self.under.remove(0);
+                }
+                self.under.push(self.flags);
+                self.flags = first;
+            }
+            (b'<', _) => {
+                for _ in 0..first.max(1) {
+                    let Some(flags) = self.under.pop() else { break };
+                    self.flags = flags;
+                }
+                if self.under.is_empty() {
+                    self.flags = 0;
+                }
+            }
+            (_, Some(2)) => self.flags |= first,
+            (_, Some(3)) => self.flags &= !first,
+            _ => self.flags = first,
+        }
+    }
+
+    fn clear(&mut self) {
+        self.flags = 0;
+        self.under.clear();
+    }
+
+    fn prelude(&self) -> String {
+        if !self.touched {
+            return String::new();
+        }
+        let mut out = format!("\x1b[<{MAX_KEYS}u");
+        let mut held = self.under.iter().chain([&self.flags]);
+        if let Some(first) = held.next().filter(|&&flags| flags != 0) {
+            out.push_str(&format!("\x1b[={first}u"));
+        }
+        for flags in held {
+            out.push_str(&format!("\x1b[>{flags}u"));
+        }
+        out
+    }
 }
 
 #[derive(Clone, Default)]
@@ -35,6 +96,8 @@ pub struct Modes {
     mouse_tracking: Option<Option<u16>>,
     mouse_encoding: Option<Option<u16>>,
     flags: Vec<(u16, bool)>,
+    keys: Keys,
+    alt_keys: Keys,
 }
 
 impl Modes {
@@ -48,28 +111,45 @@ impl Modes {
         self.scan = match (self.scan, b) {
             (_, 0x1b) => Scan::Esc,
             (Scan::Esc, b'[') => Scan::Csi,
-            (Scan::Csi, b'?') => {
+            // A full reset, which is how a keyboard a crashed program left behind
+            // is put right.
+            (Scan::Esc, b'c') => {
+                self.keys.clear();
+                self.alt_keys.clear();
+                Scan::Ground
+            }
+            (Scan::Csi, b'?' | b'<' | b'=' | b'>') => {
                 self.params.clear();
                 self.param = 0;
-                Scan::Private
+                Scan::Private(b)
             }
-            (Scan::Private, b'0'..=b'9') => {
+            (Scan::Private(_), b'0'..=b'9') => {
                 self.param = self
                     .param
                     .saturating_mul(10)
                     .saturating_add((b - b'0') as u16);
-                Scan::Private
+                self.scan
             }
-            (Scan::Private, b';') => {
+            (Scan::Private(_), b';') => {
                 self.end_param();
-                Scan::Private
+                self.scan
             }
-            (Scan::Private, b'h' | b'l') => {
+            (Scan::Private(b'?'), b'h' | b'l') => {
                 self.end_param();
                 let set = b == b'h';
                 for mode in std::mem::take(&mut self.params) {
                     self.apply(mode, set);
                 }
+                Scan::Ground
+            }
+            (Scan::Private(marker @ (b'<' | b'=' | b'>')), b'u') => {
+                self.end_param();
+                let keys = if self.alt_screen {
+                    &mut self.alt_keys
+                } else {
+                    &mut self.keys
+                };
+                keys.apply(marker, &self.params);
                 Scan::Ground
             }
             _ => Scan::Ground,
@@ -113,9 +193,10 @@ impl Modes {
     /// touched are named, so a viewer whose emulator survived also drops a mode
     /// the program turned off while it was away.
     pub fn prelude(&self) -> String {
-        let mut out = String::new();
+        let mut out = self.keys.prelude();
         if self.alt_screen {
             out.push_str("\x1b[?1049h");
+            out.push_str(&self.alt_keys.prelude());
         }
         match self.mouse_tracking {
             Some(Some(mode)) => out.push_str(&format!("\x1b[?{mode}h")),
@@ -209,9 +290,61 @@ mod tests {
         assert_eq!(modes.prelude(), "\x1b[?1000l");
     }
 
+    // Claude Code's start, typing and exit, as it writes them.
+    #[test]
+    fn a_program_gets_its_keyboard_back_until_it_quits() {
+        let start = "\x1b[?u\x1b[<u\x1b[>5u\x1b[>4;2m";
+        let running = modes_after(&[start, "frames", "\x1b[<u\x1b[>5u"]);
+        assert_eq!(running.prelude(), "\x1b[<16u\x1b[>5u");
+        let quit = modes_after(&[start, "\x1b[>4m\x1b[<u$ "]);
+        assert_eq!(quit.prelude(), "\x1b[<16u");
+    }
+
+    #[test]
+    fn a_fullscreen_program_keeps_its_keyboard_to_its_own_screen() {
+        let shell = "\x1b[=1u$ ";
+        let start = "\x1b[?1049h\x1b[<u\x1b[>5u";
+        assert_eq!(
+            modes_after(&[shell, start]).prelude(),
+            "\x1b[<16u\x1b[=1u\x1b[?1049h\x1b[<16u\x1b[>5u"
+        );
+        assert_eq!(
+            modes_after(&[shell, start, "\x1b[<u\x1b[?1049l"]).prelude(),
+            "\x1b[<16u\x1b[=1u"
+        );
+    }
+
+    #[test]
+    fn keyboards_come_off_in_the_order_they_went_on() {
+        let nested = "\x1b[>1u\x1b[>5u\x1b[=2;2u\x1b[=1;3u";
+        assert_eq!(
+            modes_after(&[nested]).prelude(),
+            "\x1b[<16u\x1b[>1u\x1b[>6u"
+        );
+        assert_eq!(
+            modes_after(&[nested, "\x1b[<u"]).prelude(),
+            "\x1b[<16u\x1b[>1u"
+        );
+        assert_eq!(modes_after(&[nested, "\x1b[<9u"]).prelude(), "\x1b[<16u");
+    }
+
+    // The app taking terminals back after a restart records the host's replay, and
+    // hands phones and connected computers its own replay of that.
+    #[test]
+    fn a_replay_of_a_replay_restores_the_same_modes() {
+        let first = modes_after(&["\x1b[=1u\x1b[?1049h\x1b[>1u\x1b[>5u\x1b[?1003h"]).prelude();
+        assert_eq!(modes_after(&[&first]).prelude(), first);
+    }
+
+    #[test]
+    fn a_full_reset_puts_the_keyboard_right() {
+        assert_eq!(modes_after(&["\x1b[>5u", "\x1bc$ "]).prelude(), "\x1b[<16u");
+    }
+
     #[test]
     fn other_sequences_leave_the_modes_alone() {
-        let modes = modes_after(&["\x1b[1049h\x1b[?1049$p\x1b[>1u\x1b[?u\x1b]0;title\x07\x1b[2J"]);
+        let modes =
+            modes_after(&["\x1b[1049h\x1b[?1049$p\x1b[>4;2m\x1b[?u\x1b]0;title\x07\x1b[2J"]);
         assert_eq!(modes.prelude(), "");
     }
 }

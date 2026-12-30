@@ -1136,9 +1136,9 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   }, [projectName, activeTerminalId, onScreen]);
 
   const submitInputToTerminal = useCallback(
-    (terminalId: string, input: string | string[]): boolean => {
+    (terminalId: string, input: string | string[], now?: boolean): boolean => {
       const handle = terminalHandles.current.get(terminalId);
-      const ok = handle?.submitInput(input) ?? false;
+      const ok = handle?.submitInput(input, now) ?? false;
       // A live session also returns false transiently while a prior submit is
       // still delivering, so only warn for a genuinely dead/missing session.
       if (!ok && handle && isInteractivePaneSessionDead(terminalId)) {
@@ -1162,10 +1162,10 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // manual send takes, minus the toast: the sending composer names the tab it
   // picked, so a failure is reported there rather than twice.
   const submitPromptFromElsewhere = useCallback(
-    (terminalId: string, input: string | string[]): boolean | undefined => {
+    (terminalId: string, input: string | string[], now?: boolean): boolean | undefined => {
       const handle = terminalHandles.current.get(terminalId);
       if (!handle) return undefined;
-      const ok = handle.submitInput(input);
+      const ok = handle.submitInput(input, now);
       if (ok) noteInputSent(terminalId, input);
       return ok;
     },

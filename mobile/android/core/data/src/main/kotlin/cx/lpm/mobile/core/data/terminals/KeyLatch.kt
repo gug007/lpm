@@ -2,11 +2,15 @@ package cx.lpm.mobile.core.data.terminals
 
 import cx.lpm.mobile.core.model.KeyChord
 
+/** Whether Control Return has the terminal's agent take what waits at once. */
+fun TerminalsState.sendsNow(id: String): Boolean =
+    tab(id)?.let { it.cli == "claude" && it.agentRunning } == true
+
 /** A key from the key bar; with ctrl held for the terminal it goes with Control, and ctrl lets go. */
 fun TerminalsStore.typeKey(id: String, sequence: String) {
     if (state.value.ctrlHeld != id) return input(id, sequence)
     setCtrlHeld(null)
-    input(id, KeyChord.control(sequence))
+    input(id, KeyChord.control(sequence, state.value.sendsNow(id)))
 }
 
 /**
@@ -14,9 +18,7 @@ fun TerminalsStore.typeKey(id: String, sequence: String) {
  * terminal sends on its own passes it by.
  */
 fun TerminalsStore.typeText(id: String, text: String) {
-    if (state.value.ctrlHeld != id || !KeyChord.takesControl(text)) return input(id, text)
-    setCtrlHeld(null)
-    input(id, KeyChord.control(text))
+    if (KeyChord.takesControl(text)) typeKey(id, text) else input(id, text)
 }
 
 fun TerminalsStore.toggleCtrl(id: String) {

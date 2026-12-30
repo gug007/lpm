@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.demo
 
+import cx.lpm.mobile.core.model.KeyChord
+
 /**
  * Demo handlers for the terminal engine: the terminal list, subscribe/seed, a scripted
  * fake shell and Claude Code session, lifecycle (new/close/rename/pin/reorder/restart), slash
@@ -56,7 +58,11 @@ internal fun DemoServer.registerTerminalsHandlers() {
         val d = o.string("d") ?: return@register
         if (d.startsWith("\u0000")) return@register
         val term = demoTerminal(id) ?: return@register
-        if (term.cli.isEmpty()) handleShellInput(id, d) else handleClaudeInput(id, d)
+        if (term.cli.isEmpty()) {
+            handleShellInput(id, d)
+        } else {
+            handleClaudeInput(id, if (d == KeyChord.SEND_NOW) "\r" else d)
+        }
     }
     register("resize") { o ->
         val id = o.string("id") ?: return@register

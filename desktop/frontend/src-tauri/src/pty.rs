@@ -1303,7 +1303,7 @@ pub fn write_terminal(
     copy: Option<bool>,
 ) -> Result<(), String> {
     match again {
-        Some(again) => crate::remote::press_message_enter(&app, &id, again)?,
+        Some(again) => crate::remote::press_message_enter(&app, &id, &data, again)?,
         None => write_input(&app, &lookup(&state, &id)?, &data, copy == Some(true))?,
     }
     crate::dailyping::typed(&data);

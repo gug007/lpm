@@ -3,7 +3,8 @@ package cx.lpm.mobile.feature.terminal.keys
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -103,7 +104,8 @@ internal fun KeyBarEditorRow(
 internal fun KeyBarCapPreview(key: KeyBarKey) {
     val colors = LpmTheme.colors
     val icon = key.kind.icon
-    Box(
+    val cap = key.cap()
+    Row(
         modifier = Modifier
             .clip(RoundedCornerShape(8.dp))
             .background(colors.tertiarySystemFill)
@@ -118,18 +120,12 @@ internal fun KeyBarCapPreview(key: KeyBarKey) {
                 minHeight = 30.dp
             )
             .padding(horizontal = 9.dp, vertical = 6.dp),
-        contentAlignment = Alignment.Center
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        if (icon != null) {
-            Icon(
-                painterResource(icon),
-                contentDescription = null,
-                tint = colors.label,
-                modifier = Modifier.size(if (key.kind.isArrow) 22.dp else 17.dp)
-            )
-        } else {
+        if (cap.isNotEmpty()) {
             Text(
-                text = key.cap(),
+                text = cap,
                 style = LpmTheme.typography.footnote.copy(
                     fontWeight = FontWeight.Medium,
                     lineHeight = 15.sp,
@@ -138,6 +134,14 @@ internal fun KeyBarCapPreview(key: KeyBarKey) {
                 color = colors.label,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
+            )
+        }
+        if (icon != null) {
+            Icon(
+                painterResource(icon),
+                contentDescription = null,
+                tint = colors.label,
+                modifier = Modifier.size(if (key.kind.isArrow) 22.dp else 17.dp)
             )
         }
     }

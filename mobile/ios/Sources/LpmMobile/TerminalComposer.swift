@@ -588,7 +588,7 @@ struct TerminalComposer: View {
         return layout {
             if terminalTools {
                 SpecialKeyBar(key: key, answers: model.answerSource(terminal: termId, project: project),
-                              view: viewMode, reply: replies,
+                              view: viewMode, reply: replies, sendsNow: model.sendsNow(termId),
                               ctrlHeld: model.ctrlHeld == termId, ctrl: { model.toggleCtrl(termId) },
                               command: runCommand, edit: { editingKeys = true })
                     .padding(.bottom, sideBySide ? 8 : 0)

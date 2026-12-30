@@ -24,7 +24,7 @@ describe("sendToTerminal", () => {
     registerProjectSubmit("__global__", view);
     provideDeliverToPane(pane);
     expect(sendToTerminal("__global__", "t-tab", "hi")).toBe(false);
-    expect(view).toHaveBeenCalledWith("t-tab", "hi");
+    expect(view).toHaveBeenCalledWith("t-tab", "hi", undefined);
     expect(pane).not.toHaveBeenCalled();
   });
 
@@ -35,9 +35,20 @@ describe("sendToTerminal", () => {
     provideDeliverToPane(pane);
     const off = onPromptSent("t-support", sent);
     expect(sendToTerminal("__global__", "t-support", "hi")).toBe(true);
-    expect(pane).toHaveBeenCalledWith("t-support", "hi");
+    expect(pane).toHaveBeenCalledWith("t-support", "hi", undefined);
     expect(sent).toHaveBeenCalled();
     off();
+  });
+
+  it("tells the view and the pane when Claude is to take the prompt at once", () => {
+    const view = vi.fn((id: string) => (id === "t-tab" ? true : undefined));
+    const pane = vi.fn(() => true);
+    registerProjectSubmit("__global__", view);
+    provideDeliverToPane(pane);
+    sendToTerminal("__global__", "t-tab", "hi", true);
+    expect(view).toHaveBeenCalledWith("t-tab", "hi", true);
+    sendToTerminal("__global__", "t-support", "hi", true);
+    expect(pane).toHaveBeenCalledWith("t-support", "hi", true);
   });
 
   it("keeps the prompt when no pane draws the terminal", () => {
