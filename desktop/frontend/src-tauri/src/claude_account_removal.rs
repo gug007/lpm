@@ -14,7 +14,7 @@ const KEPT: [&str; 2] = ["projects", "file-history"];
 /// How many conversations the account's folder holds.
 #[tauri::command(async)]
 pub fn claude_account_conversations(id: String) -> Result<usize, String> {
-    Ok(count(&account_dir(&id)?))
+    count(&account_dir(&id)?)
 }
 
 /// Remove an account from this computer: sign it out, then delete its folder.
@@ -38,10 +38,15 @@ fn account_dir(id: &str) -> Result<PathBuf, String> {
     Ok(config::claude_account_dir(id))
 }
 
-fn entries(dir: &Path) -> Vec<DirEntry> {
-    std::fs::read_dir(dir)
-        .map(|found| found.flatten().collect())
-        .unwrap_or_default()
+/// What `dir` holds, nothing when it doesn't exist. A folder that can't be read
+/// is an error, never an empty one: what it holds would be deleted unmoved.
+fn entries(dir: &Path) -> Result<Vec<DirEntry>, String> {
+    match std::fs::read_dir(dir).and_then(|found| found.collect()) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+            Err(format!("could not read {}: {e}", dir.display()))
+        }
+        found => Ok(found.unwrap_or_default()),
+    }
 }
 
 /// A subagent's transcript sits in the same folders under a name of its own.
@@ -54,12 +59,17 @@ fn is_conversation(path: &Path) -> bool {
         && std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.len() > 0)
 }
 
-fn count(config_dir: &Path) -> usize {
-    entries(&config_dir.join("projects"))
-        .iter()
-        .flat_map(|project| entries(&project.path()))
-        .filter(|file| is_conversation(&file.path()))
-        .count()
+fn count(config_dir: &Path) -> Result<usize, String> {
+    let mut found = 0;
+    for project in entries(&config_dir.join("projects"))? {
+        if project.path().is_dir() {
+            found += entries(&project.path())?
+                .iter()
+                .filter(|file| is_conversation(&file.path()))
+                .count();
+        }
+    }
+    Ok(found)
 }
 
 fn move_conversations(from: &Path, to: &Path) -> Result<(), String> {
@@ -80,7 +90,7 @@ fn merge(from: &Path, to: &Path) -> Result<(), String> {
         create_parent(to)?;
         return crate::projects_crud::move_dir(from, to);
     }
-    for entry in entries(from) {
+    for entry in entries(from)? {
         let (src, dst) = (entry.path(), to.join(entry.file_name()));
         if is_real_dir(&src) {
             merge(&src, &dst)?;
@@ -122,7 +132,7 @@ mod tests {
     fn counts_conversations_and_nothing_else() {
         let tmp = tempfile::tempdir().unwrap();
         let app = tmp.path().join("projects").join("app");
-        assert_eq!(count(tmp.path()), 0);
+        assert_eq!(count(tmp.path()), Ok(0));
         put(app.join(format!("{ONE}.jsonl")), "{}\n", 0);
         put(app.join(format!("{TWO}.jsonl")), "", 0);
         put(app.join("agent-a1b2.jsonl"), "{}\n", 0);
@@ -135,7 +145,33 @@ mod tests {
             "{}\n",
             0,
         );
-        assert_eq!(count(tmp.path()), 2);
+        put(tmp.path().join("projects").join(".DS_Store"), "x", 0);
+        assert_eq!(count(tmp.path()), Ok(2));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_cant_be_read_stops_the_removal() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let (work, main) = (tmp.path().join("work"), tmp.path().join("main"));
+        let app = |base: &Path| base.join("projects").join("app");
+        put(app(&work).join(format!("{ONE}.jsonl")), "one\n", 0);
+        put(app(&main).join(format!("{TWO}.jsonl")), "two\n", 0);
+        let mode = |bits| {
+            let bits = std::fs::Permissions::from_mode(bits);
+            std::fs::set_permissions(app(&work), bits).unwrap();
+        };
+        mode(0o000);
+        let readable = std::fs::read_dir(app(&work)).is_ok();
+        let (counted, moved) = (count(&work), move_conversations(&work, &main));
+        mode(0o700);
+        // Root reads it whatever its mode says.
+        if !readable {
+            assert!(counted.is_err());
+            assert!(moved.is_err());
+            assert_eq!(count(&work), Ok(1));
+        }
     }
 
     #[test]
@@ -162,8 +198,8 @@ mod tests {
 
         move_conversations(&work, &main).unwrap();
 
-        assert_eq!(count(&main), 2);
-        assert_eq!(count(&work), 0);
+        assert_eq!(count(&main), Ok(2));
+        assert_eq!(count(&work), Ok(0));
         assert_eq!(
             read(app(&main).join(ONE).join("subagents").join("a.jsonl")),
             "sub\n"

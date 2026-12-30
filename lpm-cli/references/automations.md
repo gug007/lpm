@@ -181,7 +181,7 @@ Run `show` first to see the current definition. `edit` changes only the fields y
 
 Pause and resume with `lpm automations disable|enable` instead of editing; the app keeps that choice separately, except for an automation that lists its computers, whose pause is written into its definition so every computer sees it.
 
-`lpm automations pause-all` pauses every automation on this computer without touching those switches, until `resume-all` or for `--for 4h`. While it lasts, `list` shows them as `paused` and says when they resume, and `run` still starts one by hand.
+`lpm automations pause-all` pauses every automation on this computer without touching those switches, until `resume-all` or for `--for 4h`. While it lasts, `list` shows them as `paused` and says when they resume, and `run` still starts one by hand. An automation that lists its computers isn't handed to the next one while this one is paused: its runs are skipped, as when it is switched off.
 
 ## Remove
 

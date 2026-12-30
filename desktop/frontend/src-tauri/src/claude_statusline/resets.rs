@@ -59,7 +59,7 @@ mod tests {
             .write_all(payload.to_string().as_bytes())
             .unwrap();
         let out = child.wait_with_output().unwrap();
-        assert_eq!(String::from_utf8_lossy(&out.stderr), "", "{shell}");
+        assert_eq!(String::from_utf8_lossy(&out.stderr), "");
         String::from_utf8_lossy(&out.stdout)
             .replace("\u{1b}[0m", "")
             .replace("\u{1b}[2m", "")
@@ -81,10 +81,11 @@ mod tests {
 
     #[test]
     fn both_limits_end_with_the_time_until_their_reset() {
-        let shells: Vec<String> = [Some(posix_sh()), which("bash"), which("zsh"), which("dash")]
-            .into_iter()
-            .flatten()
-            .collect();
+        let mut shells = vec![posix_sh()];
+        // On Windows a bare `bash` is WSL's, not the Git Bash the line runs in.
+        if cfg!(unix) {
+            shells.extend(["bash", "zsh", "dash"].into_iter().filter_map(which));
+        }
         for shell in &shells {
             for style in METER_STYLES {
                 let text = run(
