@@ -1,4 +1,4 @@
-//! `lpm exec --on NAME[:PATH] [--with-changes [--bring PATH]…] [--json] --
+//! `lpm exec --on NAME[:PATH] [--with-changes [--bring PATH]…] [--last N | --json] --
 //! COMMAND…` — run a command on a computer this one connects to. That computer
 //! decides whether this one's agents may run commands there, and lpm asks the
 //! person here before it runs. What it prints comes back as it prints it, and
@@ -206,6 +206,7 @@ pub fn run(
     on: &str,
     words: &[String],
     along: Along,
+    last: Option<u32>,
     json: bool,
 ) -> Result<(), RunError> {
     let line = command_line(words)?;
@@ -236,8 +237,16 @@ pub fn run(
     if let Some(parts) = along.parts {
         return exec_parts::run(ctx, verb, &request, &line, parts, json);
     }
-    let mut output = Output::new(on, json);
-    let value = run_one(ctx, verb, request, &line, &mut output)?;
+    if last.is_some() {
+        request["together"] = json!(true);
+    }
+    let mut output = match last {
+        Some(lines) => Output::only_last(on, lines as usize),
+        None => Output::new(on, json),
+    };
+    let ran = run_one(ctx, verb, request, &line, &mut output);
+    output.print_last(&output.stdout, std::io::stdout());
+    let value = ran?;
     if json {
         print_json(&as_json(&value, &output));
     } else if !value["brought"].is_null() {

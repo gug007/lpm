@@ -1,3 +1,4 @@
+import { docsPath } from "@/lib/docs-path";
 import {
   AUTOMATIONS_PATH,
   CLAUDE_ACCOUNTS_PATH,
@@ -47,6 +48,25 @@ export const projectFields: Field[] = [
         The name the app shows for the project, when you want something
         friendlier than <code className="font-mono">name</code>. Renaming a
         project in the app changes this, not the file name.
+      </>
+    ),
+  },
+  {
+    name: "about",
+    type: "string",
+    required: false,
+    description: (
+      <>
+        A few lines on what the project is for, in Markdown, with the links to
+        its ticket or thread. Each link shows as its site&rsquo;s icon beside
+        the project&rsquo;s name in the sidebar. A duplicate or worktree has
+        its own. The app writes this field when you right-click the project
+        and choose About&hellip;, and so does{" "}
+        <code className="font-mono">lpm about</code>. See{" "}
+        <DocLink href={`${docsPath("copies-and-worktrees")}#about`}>
+          what each copy is for
+        </DocLink>
+        .
       </>
     ),
   },

@@ -26,6 +26,11 @@ pub fn unhex(text: &str) -> Vec<u8> {
 /// for the total of a command split into parts.
 pub struct Output {
     kept: bool,
+    /// Only this many of the last lines are printed, once the command has ended.
+    /// Both streams are kept in `stdout` then, in the order they came.
+    last: Option<usize>,
+    /// What the setup script printed, shown only when it failed.
+    setup: Vec<u8>,
     /// The computer as typed, then as it is called, for what is said about it.
     pub on: String,
     /// The user said no to it.
@@ -45,6 +50,8 @@ impl Output {
     pub fn new(on: &str, kept: bool) -> Self {
         Output {
             kept,
+            last: None,
+            setup: Vec::new(),
             on: on.to_string(),
             denied: false,
             since: None,
@@ -56,15 +63,39 @@ impl Output {
         }
     }
 
+    pub fn only_last(on: &str, lines: usize) -> Self {
+        Output {
+            last: Some(lines),
+            ..Output::new(on, true)
+        }
+    }
+
     pub fn is_kept(&self) -> bool {
         self.kept
     }
 
+    pub fn is_only_last(&self) -> bool {
+        self.last.is_some()
+    }
+
     /// Something about the run itself, beside what the command prints.
     pub fn say(&self, text: &str) {
-        if !self.kept {
+        if !self.kept || self.is_only_last() {
             eprintln!("{text}");
         }
+    }
+
+    /// Print the last lines of `printed`, when that is all that is wanted, and
+    /// say how much was left out.
+    pub fn print_last(&self, printed: &[u8], mut to: impl Write) {
+        let Some(lines) = self.last else {
+            return;
+        };
+        let (end, all) = last_lines(printed, lines);
+        if all > lines {
+            self.say(&format!("The last {lines} of {all} lines:"));
+        }
+        let _ = to.write_all(end).and_then(|_| to.flush());
     }
 
     /// It runs on `computer` from now on.
@@ -90,6 +121,7 @@ impl Output {
                 self.sending = false;
                 self.stdout.clear();
                 self.stderr.clear();
+                self.setup.clear();
                 self.say(&lost(&text()));
             }
             "alone" => self.say(ALONE),
@@ -104,17 +136,42 @@ impl Output {
                 self.say("Bringing back the results…");
             }
             "out" if self.kept => self.stdout.extend(unhex(rest)),
-            "err" if self.kept => self.stderr.extend(unhex(rest)),
+            "setup" if self.is_only_last() => self.setup.extend(unhex(rest)),
+            // After the setup script printed something, lpm's word is that it failed.
+            "note" if self.is_only_last() => {
+                let mut setup = std::mem::take(&mut self.setup);
+                if setup.last().is_some_and(|&end| end != b'\n') {
+                    setup.push(b'\n');
+                }
+                self.print_last(&setup, std::io::stderr());
+                let _ = std::io::stderr().lock().write_all(&unhex(rest));
+            }
+            "err" if self.is_only_last() => self.stdout.extend(unhex(rest)),
+            "err" | "setup" | "note" if self.kept => self.stderr.extend(unhex(rest)),
             "out" => {
                 let mut out = std::io::stdout().lock();
                 let _ = out.write_all(&unhex(rest)).and_then(|_| out.flush());
             }
-            "err" => {
+            "err" | "setup" | "note" => {
                 let _ = std::io::stderr().lock().write_all(&unhex(rest));
             }
             _ => {}
         }
     }
+}
+
+/// The last `lines` lines of `printed`, as `tail` takes them, and how many it has.
+fn last_lines(printed: &[u8], lines: usize) -> (&[u8], usize) {
+    let body = printed.strip_suffix(b"\n").unwrap_or(printed);
+    if body.is_empty() {
+        return (printed, 0);
+    }
+    let breaks: Vec<usize> = (0..body.len()).filter(|&i| body[i] == b'\n').collect();
+    let start = match breaks.len().checked_sub(lines) {
+        Some(before) => breaks[before] + 1,
+        None => 0,
+    };
+    (&printed[start..], breaks.len() + 1)
 }
 
 /// The exit code `lpm exec` passes on: the command's own, or 128 + the signal
@@ -231,6 +288,51 @@ mod tests {
     fn printed_bytes_come_back_from_hex() {
         assert_eq!(unhex("610aff"), b"a\n\xff");
         assert_eq!(unhex(""), b"");
+    }
+
+    #[test]
+    fn only_the_last_lines_are_shown_as_tail_would() {
+        let end = |printed: &'static str, lines| {
+            let (end, all) = last_lines(printed.as_bytes(), lines);
+            (std::str::from_utf8(end).unwrap(), all)
+        };
+        assert_eq!(end("1\n2\n3\n", 2), ("2\n3\n", 3));
+        assert_eq!(end("1\n2\n3", 2), ("2\n3", 3));
+        assert_eq!(end("1\n2\n", 2), ("1\n2\n", 2));
+        assert_eq!(end("1\n", 5), ("1\n", 1));
+        assert_eq!(end("1\n\n\n", 1), ("\n", 3));
+        assert_eq!(end("", 3), ("", 0));
+    }
+
+    #[test]
+    fn the_last_lines_take_both_streams_in_the_order_they_came() {
+        let mut out = Output::only_last("mini", 2);
+        out.line("out 610a");
+        out.line("err 620a");
+        out.line("out 630a");
+        assert!(out.stderr.is_empty());
+        let mut shown = Vec::new();
+        out.print_last(&out.stdout, &mut shown);
+        assert_eq!(shown, b"b\nc\n");
+        let mut all = Vec::new();
+        Output::new("mini", true).print_last(b"a\n", &mut all);
+        assert!(all.is_empty(), "nothing asked for them");
+    }
+
+    #[test]
+    fn the_last_lines_are_the_commands_not_the_setup_scripts() {
+        let mut out = Output::only_last("mini", 2);
+        out.line("note 7365740a");
+        out.line("setup 610a");
+        assert_eq!(out.setup, b"a\n");
+        out.line("note 6661696c65640a");
+        assert!(out.setup.is_empty(), "shown with the word that it failed");
+        out.line("out 620a");
+        assert_eq!(out.stdout, b"b\n");
+        let mut kept = Output::new("mini", true);
+        kept.line("setup 610a");
+        kept.line("note 620a");
+        assert_eq!(kept.stderr, b"a\nb\n");
     }
 
     #[test]

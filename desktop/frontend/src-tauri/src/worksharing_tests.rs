@@ -130,6 +130,7 @@ fn an_agent_is_told_only_when_another_computer_can_take_work() {
     assert!(hint.starts_with(HINT) && !hint.contains('\n'), "{hint}");
     assert!(hint.contains("(this computer and Studio)"), "{hint}");
     assert!(hint.contains("more than about 2 minutes"), "{hint}");
+    assert!(hint.contains("Don't pipe it") && hint.contains("`--last N`"), "{hint}");
     let off = |ids: &[&str]| Choice {
         off: set(ids),
         ..Default::default()

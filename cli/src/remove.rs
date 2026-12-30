@@ -7,7 +7,7 @@
 
 use crate::config::{self, Ctx};
 use crate::control;
-use crate::error::{resolve_error, RunError};
+use crate::error::{resolve_in_full, RunError};
 use crate::statussock::quote_arg;
 use serde_json::json;
 use std::time::Duration;
@@ -33,16 +33,6 @@ local duplicates' folders are deleted)"
     Ok(())
 }
 
-fn named_in_full(ctx: &Ctx, name: &str) -> Result<String, RunError> {
-    let found = config::resolve_project_name(ctx, name).map_err(resolve_error)?;
-    if found == name || config::name_field(ctx, &found) == name {
-        return Ok(found);
-    }
-    Err(RunError::NotFound(format!(
-        "no project is named {name:?}, and nothing was removed\n`lpm remove` takes the full name; one that starts that way: {found}"
-    )))
-}
-
 pub fn run(
     ctx: &Ctx,
     name: &str,
@@ -51,7 +41,7 @@ pub fn run(
     as_json: bool,
 ) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let file_name = named_in_full(ctx, name)?;
+    let file_name = resolve_in_full(ctx, name)?;
     check_removal(ctx, &file_name, force)?;
 
     let reply = control::send_within(ctx, &request(&file_name, force, keep_branch), REMOVE_REPLY)?;
@@ -135,12 +125,12 @@ mod tests {
         .unwrap();
 
         for start in ["web-pr1", "Checkout"] {
-            let error = named_in_full(&ctx, start).unwrap_err();
+            let error = resolve_in_full(&ctx, start).unwrap_err();
             assert_eq!(error.code(), 2);
             assert!(error.message().contains("web-pr12"), "{}", error.message());
         }
-        assert_eq!(named_in_full(&ctx, "web-pr12").unwrap(), "web-pr12");
-        assert_eq!(named_in_full(&ctx, "Checkout fix").unwrap(), "web-pr12");
+        assert_eq!(resolve_in_full(&ctx, "web-pr12").unwrap(), "web-pr12");
+        assert_eq!(resolve_in_full(&ctx, "Checkout fix").unwrap(), "web-pr12");
     }
 
     #[test]

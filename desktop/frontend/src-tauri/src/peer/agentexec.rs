@@ -198,8 +198,19 @@ fn spawn(command: &str, start: &Start, cwd: &Path, env: &Env) -> std::io::Result
     cmd.spawn()
 }
 
+/// Streams of their own, beside the command's "o" and "e": what the setup script
+/// prints, and lpm's word on the run. Sent as "e" with this in `of`, which an lpm
+/// from before them takes for the command's stderr.
+const SETUP: &str = "setup";
+const NOTE: &str = "note";
+
 fn out_frame(id: &str, stream: &str, bytes: &[u8]) -> String {
-    json!({ "t": "agentExecOut", "id": id, "s": stream, "d": B64.encode(bytes) }).to_string()
+    let mut frame = json!({ "t": "agentExecOut", "id": id, "s": stream, "d": B64.encode(bytes) });
+    if [SETUP, NOTE].contains(&stream) {
+        frame["s"] = json!("e");
+        frame["of"] = json!(stream);
+    }
+    frame.to_string()
 }
 
 /// Send what `pipe` prints once the command has started as `agentExecOut` frames,
@@ -239,7 +250,7 @@ fn drain(done: &Receiver<()>) {
 }
 
 /// Run `command` to its end, sending what it prints as the `streams` named for
-/// its stdout and stderr.
+/// its stdout and stderr, in the order it came when they are the same.
 fn follow(
     command: &str,
     cwd: &Path,
@@ -249,7 +260,7 @@ fn follow(
     listed: &Listed,
 ) -> Result<ExitStatus, String> {
     let id = &listed.0 .1;
-    let start = Start::new();
+    let start = Start::new().together(streams[0] == streams[1]);
     let mut child =
         spawn(command, &start, cwd, env).map_err(|e| format!("couldn't start the command: {e}"))?;
     if !listed.started(child.id()) {
@@ -294,14 +305,14 @@ fn set_up(
         return Ok(());
     };
     let say = |line: &str| {
-        let _ = out.send(out_frame(&listed.0 .1, "e", format!("{line}\n").as_bytes()));
+        let _ = out.send(out_frame(&listed.0 .1, NOTE, format!("{line}\n").as_bytes()));
     };
     say(&setup.said());
     let cwd = setup.runs_in(&landed.folder);
     let mut env = setup.env();
     env.insert(IN_TURN, "1".into());
     setup.begins(&landed.folder);
-    let status = follow(&setup.command, &cwd, &env, ["e", "e"], out, listed);
+    let status = follow(&setup.command, &cwd, &env, [SETUP, SETUP], out, listed);
     if !listed.wanted() {
         return Err(STOPPED.into());
     }
@@ -349,13 +360,14 @@ fn run(
     let mut env = Env::new();
     let run = landed.as_ref().map(|landed| Run::of(&landed.folder));
     if let Some(why) = run.as_ref().and_then(Run::slow_because) {
-        let _ = out.send(out_frame(id, "e", format!("{why}\n").as_bytes()));
+        let _ = out.send(out_frame(id, NOTE, format!("{why}\n").as_bytes()));
     }
     if let Some(landed) = &landed {
         set_up(landed, out, listed)?;
         env.insert(IN_TURN, "1".into());
     }
-    let status = follow(command, &cwd, &env, ["o", "e"], out, listed)?;
+    let err = if v["together"] == true { "o" } else { "e" };
+    let status = follow(command, &cwd, &env, ["o", err], out, listed)?;
     #[cfg(unix)]
     let signal = std::os::unix::process::ExitStatusExt::signal(&status);
     #[cfg(not(unix))]

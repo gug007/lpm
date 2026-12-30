@@ -18,7 +18,11 @@ fn printed(rx: &std::sync::mpsc::Receiver<String>) -> (String, String) {
 /// The exit code of `command` run to its end, and what it sent back.
 #[cfg(unix)]
 fn ran(command: &str, cwd: &Path, env: &Env) -> (Option<i32>, String, String) {
-    let start = Start::new();
+    ran_from(Start::new(), command, cwd, env)
+}
+
+#[cfg(unix)]
+fn ran_from(start: Start, command: &str, cwd: &Path, env: &Env) -> (Option<i32>, String, String) {
     let mut child = spawn(command, &start, cwd, env).unwrap();
     let (tx, rx) = std::sync::mpsc::sync_channel(64);
     let (done, ended) = channel();
@@ -50,6 +54,18 @@ fn a_command_prints_both_streams_and_ends_with_its_code() {
     assert_eq!(code, Some(3));
     assert_eq!(out, format!("{}\n", real.display()));
     assert_eq!(err, "oops\n");
+}
+
+#[cfg(unix)]
+#[test]
+fn both_streams_together_keep_their_order() {
+    let dir = tempfile::tempdir().unwrap();
+    let line = "for i in 1 2 3; do echo out $i; echo err $i >&2; done; exit 4";
+    let start = Start::new().together(true);
+    let (code, out, err) = ran_from(start, line, dir.path(), &Env::new());
+    assert_eq!(code, Some(4));
+    assert_eq!(out, "out 1\nerr 1\nout 2\nerr 2\nout 3\nerr 3\n");
+    assert_eq!(err, "");
 }
 
 #[cfg(unix)]
@@ -180,4 +196,14 @@ fn a_stop_that_comes_before_its_command_still_stops_it() {
         kill(key(&format!("over-{i}")));
     }
     assert!(EARLY.lock().unwrap().len() <= EARLY_MOST);
+}
+
+#[test]
+fn setup_output_and_notes_read_as_stderr_to_an_older_lpm() {
+    let frame = |stream| serde_json::from_str::<Value>(&out_frame("c1", stream, b"x")).unwrap();
+    for stream in [SETUP, NOTE] {
+        let v = frame(stream);
+        assert_eq!((&v["s"], &v["of"]), (&json!("e"), &json!(stream)));
+    }
+    assert_eq!(frame("e")["of"], Value::Null);
 }

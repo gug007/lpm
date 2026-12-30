@@ -3,9 +3,9 @@
 //! services and pauses its automations; its config, notes and folder stay.
 //! The archived names live in settings.json as `archivedProjects`.
 
-use crate::config::{self, Ctx};
+use crate::config::Ctx;
 use crate::control;
-use crate::error::{resolve_error, RunError};
+use crate::error::{resolve_in_full, resolve_or_infer, RunError};
 use crate::statussock::quote_arg;
 use serde_json::{json, Value};
 use std::collections::HashSet;
@@ -27,7 +27,11 @@ pub fn archived(ctx: &Ctx) -> HashSet<String> {
 
 pub fn run(ctx: &Ctx, name: &str, archive: bool, as_json: bool) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let file_name = config::resolve_project_name(ctx, name).map_err(resolve_error)?;
+    let file_name = if archive {
+        resolve_in_full(ctx, name)?
+    } else {
+        resolve_or_infer(ctx, Some(name))?
+    };
     let verb = if archive {
         "archive_project"
     } else {
