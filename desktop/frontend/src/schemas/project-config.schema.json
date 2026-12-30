@@ -34,6 +34,10 @@
       "type": "string",
       "description": "Display label shown in the UI."
     },
+    "about": {
+      "type": "string",
+      "description": "The project's About: a few lines on what it's for, with the links to its ticket or thread. Written by the app."
+    },
     "parent_name": {
       "type": "string",
       "description": "Makes this file a duplicate of another project: it inherits that project's services, actions, terminals, profiles and zones, and holds only identity fields itself."

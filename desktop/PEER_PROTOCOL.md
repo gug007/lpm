@@ -643,14 +643,18 @@ its value, so each screen sends only what it changed, and an lpm from before
 commands, which sends `{ files, scope }`, leaves `run` alone. `run` is its own permission: copies on or off
 say nothing about commands.
 
-- `{ "t": "agentExec", "reqId", "id", "command", "cwd" }` → `{ code, signal,
-  cwd }` once the command exits. `id` is the client's name for the run; `cwd`
+- `{ "t": "agentExec", "reqId", "id", "command", "cwd", "together" }` → `{ code,
+  signal, cwd }` once the command exits. `together` sends its stderr as `"o"`, in
+  the order it was printed (`lpm exec --last`); a host from before it ignores it. `id` is the client's name for the run; `cwd`
   may start with `~` and must be a folder there (empty = the home folder).
   `command` is one shell line, run as `cd <cwd> && <command>` through the
   host's interactive login shell (actions' wrapper, Git Bash on Windows) in its
   own session, nothing on stdin. `code` is null when a signal ended it.
 - host → `{ "t": "agentExecOut", "id", "s": "o"|"e", "d" }` — what it printed on
-  stdout / stderr, base64, before the `result`. An interactive shell's opening
+  stdout / stderr, base64, before the `result`. An `"e"` frame with `"of":
+  "setup"` is what the setup script prints before the command, and with `"of":
+  "note"` lpm's own word on the run; neither is the command's, and a client from
+  before `of` shows them as its stderr. An interactive shell's opening
   "no job control" lines are dropped. Output a background process keeps
   printing after the command exits may arrive after the `result`, and is
   dropped.
@@ -668,7 +672,7 @@ command starts and logs `{ side: "host", op: "run", command, cwd, code }` to
 `command`, `cwd`); "for this tab" covers every command that tab runs on that
 host, and a tab allowed to copy is not allowed to run. On the socket,
 `agent_exec --request-hex=<JSON>` answers `PROGRESS waiting`, then `PROGRESS
-out|err <hex>` as the command prints and `PROGRESS tick` every 2 s while it is
+out|err|setup|note <hex>` as the command prints and `PROGRESS tick` every 2 s while it is
 quiet or the question is open, then `{ ok, machine, cwd, code, signal }`; a write
 that fails (the CLI went away) takes the question back or sends `agentExecKill`.
 The host's login shell prints a random word on both streams just before the

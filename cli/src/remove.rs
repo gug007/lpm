@@ -1,12 +1,12 @@
 //! `lpm remove <name> [--force] [--keep-branch]` — delete a project via the running app. The
-//! name is required (never inferred — deleting off a cwd guess is a footgun).
+//! name is required, in full (never inferred — deleting off a guess is a footgun).
 //! Removing a local duplicate is free unless it has work found nowhere else, which
 //! the app checks; that, an original or any SSH project requires `--force`. The
 //! app keeps the folder of the last two.
 
 use crate::config::{self, Ctx};
 use crate::control;
-use crate::error::{resolve_error, RunError};
+use crate::error::{resolve_in_full, RunError};
 use crate::statussock::quote_arg;
 use serde_json::json;
 use std::time::Duration;
@@ -40,7 +40,7 @@ pub fn run(
     as_json: bool,
 ) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let file_name = config::resolve_project_name(ctx, name).map_err(resolve_error)?;
+    let file_name = resolve_in_full(ctx, name)?;
     check_removal(ctx, &file_name, force)?;
 
     let reply = control::send_within(ctx, &request(&file_name, force, keep_branch), REMOVE_REPLY)?;

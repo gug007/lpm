@@ -54,6 +54,8 @@ pub(crate) struct Ask {
     pub(crate) prefer: String,
     /// `--on any` doesn't run it again when the connection to one is lost.
     pub(crate) once: bool,
+    /// What it prints on stderr comes in its place among the rest, as stdout.
+    pub(crate) together: bool,
     #[serde(flatten)]
     pub(crate) part: Part,
     /// The command and what to bring back as they were written, when this is only
@@ -117,10 +119,11 @@ pub(crate) fn route_output(v: &Value) {
     let Ok(bytes) = B64.decode(v["d"].as_str().unwrap_or_default()) else {
         return;
     };
-    let stream = if v["s"].as_str() == Some("e") {
-        "err"
-    } else {
-        "out"
+    let stream = match (v["s"].as_str(), v["of"].as_str()) {
+        (Some("e"), Some("setup")) => "setup",
+        (Some("e"), Some("note")) => "note",
+        (Some("e"), _) => "err",
+        _ => "out",
     };
     if let Some(tx) = running().lock().unwrap().get(id) {
         let _ = tx.send(Event::Out(stream, bytes));
@@ -262,6 +265,7 @@ fn approve(
 }
 
 /// Run the command there, passing on what it prints: `PROGRESS out|err <hex>`,
+/// what the setup script before it does (`setup`) and lpm's word on it (`note`),
 /// and `PROGRESS queued <hex>` while another run there goes first. Ends the
 /// command there when `lpm exec` stops listening or the user stops its `menu` entry.
 fn run_there(
@@ -406,7 +410,7 @@ pub(crate) fn run_on(
 ) -> Result<Value, Failed> {
     let hub = app.state::<PeerClientHub>();
     let id = uuid::Uuid::new_v4().to_string();
-    let mut frame = json!({ "command": ask.command, "cwd": cwd });
+    let mut frame = json!({ "command": ask.command, "cwd": cwd, "together": ask.together });
     let menu = along.as_ref().map(|along| along.run);
     let sent = match along {
         Some(Along {

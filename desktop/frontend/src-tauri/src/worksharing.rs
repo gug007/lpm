@@ -261,7 +261,9 @@ fn hint_for(computers: &[Computer], choice: &Choice) -> Option<String> {
              Run what takes more than about 2 minutes (builds, slow test suites, simulators, \
              emulators) with `lpm exec --on any --with-changes -- COMMAND`, without a time limit, \
              as it may wait first: the first free computer runs it on a copy of the code as it is \
-             now, and `--bring PATH` copies results back. Each computer runs one at a time, so run \
+             now, and `--bring PATH` copies results back. Don't pipe it (`| tail`, `| grep`): a \
+             failure then looks like a pass; `--last N` prints only the last lines and keeps the \
+             exit code. Each computer runs one at a time, so run \
              anything shorter directly, as well as dev servers and what must change files here, and \
              start separate heavy steps as separate commands, not joined with `&&`. What the user or \
              the project's instructions say about where to run things comes first. `lpm exec --help` \

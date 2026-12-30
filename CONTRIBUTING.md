@@ -19,7 +19,7 @@ For the UI alone, run `npm run dev:demo` and open http://127.0.0.1:9246/?seed=sa
 ## Test
 
 - UI: `npx tsc --noEmit && npm test` in `desktop/frontend`
-- App: `cargo test --lib` in `desktop/frontend/src-tauri`, after `npx vite build`
+- App: `cargo test --lib` in `desktop/frontend/src-tauri`, after `npx vite build`, `npm run build:cli` and `npm run build:tailnet` in `desktop/frontend`
 - CLI: `cargo test` in `cli`
 
 `relay/` and `mobile/` have their own READMEs. Pull requests also run these in CI on Linux and Windows.

@@ -203,6 +203,9 @@ pub enum Reach {
     Up,
     /// Nothing serves the socket: the app isn't running.
     Down,
+    /// This shell may not connect to it, as in a sandbox: whether the app runs
+    /// is unknown.
+    Blocked,
     /// It took the connection but said nothing in time: running, and too busy
     /// (or the whole machine is) to answer.
     Silent,
@@ -216,8 +219,9 @@ pub fn reach(socket_path: &Path, wait: Duration) -> Reach {
         std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => Reach::Silent,
         _ => Reach::Down,
     };
-    let Ok(mut stream) = UnixStream::connect(socket_path) else {
-        return Reach::Down;
+    let mut stream = match UnixStream::connect(socket_path) {
+        Ok(stream) => stream,
+        Err(e) => return unreached(&e),
     };
     let _ = stream.set_read_timeout(Some(wait));
     let _ = stream.set_write_timeout(Some(wait));
@@ -230,6 +234,19 @@ pub fn reach(socket_path: &Path, wait: Duration) -> Reach {
         Ok(_) => Reach::Down,
         Err(e) => timed_out(e),
     }
+}
+
+/// What a connection that couldn't be made says about the app.
+fn unreached(e: &std::io::Error) -> Reach {
+    match e.kind() {
+        std::io::ErrorKind::PermissionDenied => Reach::Blocked,
+        _ => Reach::Down,
+    }
+}
+
+/// Whether this shell may not connect to `socket_path` at all.
+pub fn blocked(socket_path: &Path) -> bool {
+    UnixStream::connect(socket_path).is_err_and(|e| unreached(&e) == Reach::Blocked)
 }
 
 /// [`reach`] for a caller that asks again soon.
@@ -362,6 +379,22 @@ mod tests {
         assert_eq!(reach(&path, wait), Reach::Silent);
         drop(listener);
         assert_eq!(reach(&path, wait), Reach::Down);
+    }
+
+    #[test]
+    fn a_connection_this_shell_may_not_make_is_not_a_closed_app() {
+        use std::io::ErrorKind;
+        assert_eq!(unreached(&ErrorKind::PermissionDenied.into()), Reach::Blocked);
+        assert_eq!(unreached(&ErrorKind::ConnectionRefused.into()), Reach::Down);
+        assert_eq!(unreached(&ErrorKind::NotFound.into()), Reach::Down);
+        #[cfg(unix)]
+        assert_eq!(
+            unreached(&std::io::Error::from_raw_os_error(libc::EPERM)),
+            Reach::Blocked,
+            "what a sandbox answers"
+        );
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!blocked(&dir.path().join("none.sock")));
     }
 
     #[test]

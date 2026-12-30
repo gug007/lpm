@@ -21,6 +21,17 @@ lpm starts, stops, duplicates, and switches between local dev projects, with a b
   sidecar (`scripts/build-tailnet.mjs`), `ios/` and `android/` the libraries
   lpm Link links
 
+## Run and check
+
+- `npm run tauri dev` in `desktop/frontend` opens the user's real lpm data
+  (`~/.lpm`, shared with the installed app) unless you set
+  `LPM_DIR="$HOME/.lpm-dev"`: always set it
+- UI, in `desktop/frontend`: `npx tsc --noEmit && npm test`
+- App, in `desktop/frontend/src-tauri`: `cargo test --lib`. In a fresh clone, first
+  run `npm ci`, `npx vite build`, `npm run build:cli` and `npm run build:tailnet`
+  in `desktop/frontend`
+- CLI, in `cli`: `cargo test`
+
 ## Conventions
 
 - No comments unless the reasoning isn't clear from the code itself

@@ -517,6 +517,16 @@ fn read_yaml_with<T: for<'de> Deserialize<'de>>(
     }
 }
 
+/// Why lpm can't read `source` as a config file, `own` being a project's or its
+/// repo's, which hold services too. A repo or global file it can't read counts as
+/// missing, and a project's as one with no actions, so nothing says so by itself.
+pub(crate) fn unreadable(source: &str, own: bool) -> Option<String> {
+    let services = own.then(|| serde_norway::from_str::<ProjectYaml>(source).err());
+    let error = services.flatten();
+    let error = error.or_else(|| serde_norway::from_str::<ActionsYaml>(source).err())?;
+    Some(error.to_string())
+}
+
 fn parse_project_yaml_with(
     ctx: &Ctx,
     name: &str,
@@ -613,26 +623,10 @@ pub enum ResolveError {
 /// Resolve `<name>` to a project file-name stem. Matches an exact stem, an exact
 /// `name:` field, or an unambiguous prefix of either.
 pub fn resolve_project_name(ctx: &Ctx, query: &str) -> Result<String, ResolveError> {
+    if let Some(name) = resolve_full_name(ctx, query)? {
+        return Ok(name);
+    }
     let stems = project_names(ctx);
-    // Exact file-stem match wins outright.
-    if stems.iter().any(|s| s == query) {
-        return Ok(query.to_string());
-    }
-    // Exact `name:` field match.
-    let by_name: Vec<String> = stems
-        .iter()
-        .filter(|s| name_field(ctx, s) == query)
-        .cloned()
-        .collect();
-    if by_name.len() == 1 {
-        return Ok(by_name.into_iter().next().unwrap());
-    }
-    if by_name.len() > 1 {
-        return Err(ResolveError::Ambiguous {
-            query: query.to_string(),
-            candidates: by_name,
-        });
-    }
     // Prefix match on stem or name field.
     let cands: Vec<String> = stems
         .iter()
@@ -650,6 +644,28 @@ pub fn resolve_project_name(ctx: &Ctx, query: &str) -> Result<String, ResolveErr
             candidates: cands,
         }),
     }
+}
+
+/// The project whose stem or `name:` field is exactly `query`, if there is one.
+pub fn resolve_full_name(ctx: &Ctx, query: &str) -> Result<Option<String>, ResolveError> {
+    let stems = project_names(ctx);
+    // Exact file-stem match wins outright.
+    if stems.iter().any(|s| s == query) {
+        return Ok(Some(query.to_string()));
+    }
+    // Exact `name:` field match.
+    let by_name: Vec<String> = stems
+        .iter()
+        .filter(|s| name_field(ctx, s) == query)
+        .cloned()
+        .collect();
+    if by_name.len() > 1 {
+        return Err(ResolveError::Ambiguous {
+            query: query.to_string(),
+            candidates: by_name,
+        });
+    }
+    Ok(by_name.into_iter().next())
 }
 
 // ---- current-project inference ----------------------------------------------

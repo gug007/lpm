@@ -179,6 +179,9 @@ pub fn run(
     };
 
     let target = select_target(port, service, &session, &services).map_err(RunError::NotFound)?;
+    if port.is_none() && sessions::blocked() {
+        return Err(crate::control::app_blocked());
+    }
     let deadline = Duration::from_secs(timeout as u64);
     let start = Instant::now();
 

@@ -3,6 +3,7 @@
 //! row rather than failing the whole listing.
 
 use crate::config::{self, Ctx};
+use crate::control;
 use crate::error::RunError;
 use crate::service::service_status;
 use crate::statussock::{self, StatusEntry};
@@ -40,9 +41,18 @@ fn count_by_value(entries: &[StatusEntry]) -> BTreeMap<String, usize> {
 }
 
 pub fn run(ctx: &Ctx, as_json: bool) -> Result<(), RunError> {
-    let rows = collect_rows(ctx, &sessions::running_sessions());
+    let running = sessions::running_sessions();
+    let blocked = running.is_empty() && sessions::blocked();
+    let rows = collect_rows(ctx, &running);
+    if blocked {
+        eprintln!("lpm: {}", control::BLOCKED);
+    }
     if as_json {
-        print_json(&render_json(&rows));
+        let mut list = render_json(&rows);
+        if blocked {
+            list["blocked"] = json!(true);
+        }
+        print_json(&list);
     } else {
         let style = Style {
             on: std::io::stdout().is_terminal(),

@@ -404,7 +404,9 @@ otherwise; PATH may start with ~). One quoted command is run by the shell there 
 it may hold && or a pipe; several words are run as one command, each word kept whole. Nothing \
 is passed on stdin. That computer decides whether this one's agents may run commands there \
 (the switch in its row under Settings → Connections), and lpm asks you before each one runs, until you allow \
-them all for the tab or the project. Exits with the command's exit code; stopping lpm exec stops the command there.\n\n\
+them all for the tab or the project. Exits with the command's exit code; stopping lpm exec stops the command there. \
+Don't pipe it, in the command or after lpm exec: through | tail or | grep a command that failed looks like \
+one that worked. --last N prints only its last lines and keeps the exit code.\n\n\
 With --with-changes the command runs on the code you have here: the Git repository this folder is \
 in, uncommitted changes included, goes to a folder lpm keeps there for it, and the command starts \
 in this same folder of it. Files git ignores stay here, and what the command leaves in ignored \
@@ -425,8 +427,7 @@ code, in a folder lpm keeps for it, as it was when you ran lpm exec, and needs n
 and {parts} in it and in --bring replaced by the numbers, e.g. lpm exec --on any --with-changes \
 --parts 4 -- npm test -- --shard={part}/{parts}. lpm asks once for all of them. Each part says how it \
 ended and where, a failed one with all it printed and any other with its last lines, and the last \
-line is the total. Exits with the first failed part's exit code. Don't end the command in a pipe such \
-as | tail: it then passes even when the tests fail."
+line is the total. Exits with the first failed part's exit code."
     )]
     Exec {
         /// The computer, and optionally the folder there: NAME or NAME:PATH. With
@@ -454,6 +455,11 @@ as | tail: it then passes even when the tests fail."
         /// connection to the one that ran it is lost.
         #[arg(long, requires = "with_changes")]
         once: bool,
+        /// Print only the last N lines of what the command prints, once it ends. Its exit
+        /// code still comes through, which a pipe into tail would hide.
+        #[arg(long, value_name = "N", conflicts_with_all = ["json", "parts"],
+            value_parser = clap::value_parser!(u32).range(1..))]
+        last: Option<u32>,
         /// Print one JSON object with the exit code and everything printed, at the end.
         #[arg(long)]
         json: bool,
@@ -718,7 +724,7 @@ or type one yourself."
     /// Archive a project (via the running app): it leaves the app's lists, its
     /// services stop and its automations pause; its config, notes and folder stay.
     Archive {
-        /// Project stem, `name:` field, or unambiguous prefix (required).
+        /// Project stem or `name:` field, in full (required): the start of a name isn't enough.
         name: String,
         /// Emit a single machine-readable JSON object.
         #[arg(long)]
@@ -734,7 +740,7 @@ or type one yourself."
     },
     /// Remove a project (via the running app). Originals, SSH projects and copies with unsaved work require --force.
     Remove {
-        /// Project stem, `name:` field, or unambiguous prefix (required).
+        /// Project stem or `name:` field, in full (required): the start of a name isn't enough.
         name: String,
         /// Also remove an original or SSH project (its folder is kept), or a copy with uncommitted files, ignored files that differ from the original's, stashes or commits found nowhere else (they are deleted for good).
         #[arg(long)]
@@ -997,6 +1003,7 @@ fn main() -> ExitCode {
             prefer,
             parts,
             once,
+            last,
             json,
             command,
         } => {
@@ -1007,7 +1014,7 @@ fn main() -> ExitCode {
                 parts,
                 once,
             };
-            exec::run(&ctx, &on, &command, along, json)
+            exec::run(&ctx, &on, &command, along, last, json)
         }
         Commands::Browser {
             command,

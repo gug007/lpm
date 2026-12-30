@@ -7,17 +7,20 @@ use clap::{Subcommand, ValueEnum};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value as JsonValue};
 use serde_norway::{Mapping, Value};
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::io::Read;
 use std::path::{Path, PathBuf};
 
+mod earlier_errors;
 mod jobs;
 mod labels;
 mod popup;
 mod project_fields;
 mod service_ready;
 mod zones;
+
+use earlier_errors::Earlier;
 
 pub(crate) use jobs::validate_entry as validate_job_entry;
 
@@ -503,17 +506,45 @@ impl Report {
     fn warning(&mut self, path: &str, message: impl AsRef<str>) {
         self.warnings.push(format!("{path}: {}", message.as_ref()));
     }
+
+    fn drop_repeated_warnings(&mut self) {
+        let mut seen = HashSet::new();
+        self.warnings.retain(|warning| seen.insert(warning.clone()));
+    }
 }
 
 fn validate_candidate(ctx: &Ctx, target: &ConfigTarget, path: &Path, source: &str) -> Report {
-    let mut report = source_report(ctx, path, target.layer.kind(), source);
+    let kind = target.layer.kind();
+    let mut report = source_report(ctx, path, kind, source);
+    let earlier = Earlier::of(ctx, path, kind, source);
+    if !report.errors.is_empty() {
+        let own = matches!(target.layer, ConfigLayer::Project | ConfigLayer::Repo);
+        match config::unreadable(source, own) {
+            None => report = earlier.set_aside(&earlier.in_file, report),
+            // lpm would leave out all of it, so nothing past this can be checked
+            // and no error is set aside: this is to be put right first.
+            Some(_) if report.errors.iter().any(|e| e.starts_with("config: ")) => {}
+            Some(error) => report.error("config", error),
+        }
+    }
     if !report.errors.is_empty() {
         return report;
     }
 
     match target.layer {
         ConfigLayer::Project | ConfigLayer::Repo => {
-            validate_effective_candidate(ctx, &target.project, path, source, &mut report);
+            match config::resolve_project_with_override(ctx, &target.project, path, source) {
+                Ok(project) => {
+                    let mut effective = effective_report(&project);
+                    if !effective.errors.is_empty() {
+                        let before = earlier.in_project(ctx, &target.project);
+                        effective = earlier.set_aside(&before, effective);
+                    }
+                    report.merge(effective);
+                    report.drop_repeated_warnings();
+                }
+                Err(error) => report.error("config", error),
+            }
         }
         ConfigLayer::Global | ConfigLayer::Template => {
             for project in config::project_names(ctx) {
@@ -578,16 +609,28 @@ fn validate_effective_candidate(
     report.merge(effective_report(&project));
 }
 
+/// An error without the part that changes as other entries do: which service was
+/// seen last with the port two share, and how a cycle comes back to where it starts.
+fn lasting(error: &str) -> &str {
+    let end = if error.contains(": dependency cycle: ") {
+        error.match_indices(" -> ").nth(1).map(|(at, _)| at)
+    } else {
+        const SHARED: &str = ": duplicates service ";
+        error.find(SHARED).map(|at| at + SHARED.len())
+    };
+    &error[..end.unwrap_or(error.len())]
+}
+
 /// Splits candidate errors into (pre-existing, new), counting occurrences: an
 /// error repeated more often than in the baseline is new each extra time.
 fn partition_new_errors(baseline: &[String], errors: Vec<String>) -> (Vec<String>, Vec<String>) {
     let mut remaining: HashMap<&str, usize> = HashMap::new();
     for error in baseline {
-        *remaining.entry(error.as_str()).or_default() += 1;
+        *remaining.entry(lasting(error)).or_default() += 1;
     }
     errors
         .into_iter()
-        .partition(|error| match remaining.get_mut(error.as_str()) {
+        .partition(|error| match remaining.get_mut(lasting(error)) {
             Some(count) if *count > 0 => {
                 *count -= 1;
                 true
@@ -702,6 +745,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
             "extends",
             "root",
             "label",
+            "about",
             "parent_name",
             "worktree",
             "worktree_branch",
@@ -743,6 +787,7 @@ fn validate_value(ctx: &Ctx, path: &Path, kind: ConfigKind, value: &Value) -> Re
     validate_string_field(root, "name", "config.name", &mut report);
     validate_string_field(root, "root", "config.root", &mut report);
     validate_string_field(root, "label", "config.label", &mut report);
+    validate_string_field(root, "about", "config.about", &mut report);
     validate_string_field(root, "parent_name", "config.parent_name", &mut report);
     validate_string_field(root, "worktree_branch", "config.worktree_branch", &mut report);
     if let Some(value) = root.get(Value::String("worktree".into())) {
@@ -1002,40 +1047,38 @@ fn validate_dependency_graph(
             }
         }
     }
-    fn visit(
-        name: &str,
-        dependencies: &BTreeMap<String, Vec<String>>,
-        done: &mut BTreeSet<String>,
-        stack: &mut Vec<String>,
-    ) -> Option<Vec<String>> {
-        if done.contains(name) {
-            return None;
-        }
-        if let Some(index) = stack.iter().position(|entry| entry == name) {
-            let mut cycle = stack[index..].to_vec();
-            cycle.push(name.to_string());
-            return Some(cycle);
-        }
-        stack.push(name.to_string());
-        for dep in dependencies.get(name).into_iter().flatten() {
-            if let Some(cycle) = visit(dep, dependencies, done, stack) {
-                return Some(cycle);
+    // Each dependency that is part of a cycle, with the way back to its start: an
+    // edit then brings a cycle exactly when it brings one of these.
+    for (name, deps) in dependencies.iter().filter(|(name, _)| names.contains(*name)) {
+        for dep in deps {
+            if let Some(back) = way(dependencies, dep, name) {
+                let cycle = back.join(" -> ");
+                report.error("config.services", format!("dependency cycle: {name} -> {cycle}"));
             }
         }
-        stack.pop();
-        done.insert(name.to_string());
-        None
     }
-    let mut done = BTreeSet::new();
-    for name in names {
-        if let Some(cycle) = visit(name, dependencies, &mut done, &mut Vec::new()) {
-            report.error(
-                "config.services",
-                format!("dependency cycle: {}", cycle.join(" -> ")),
-            );
-            break;
+}
+
+/// The shortest way from one service to another along what they depend on.
+fn way<'a>(
+    dependencies: &'a BTreeMap<String, Vec<String>>,
+    from: &'a str,
+    to: &str,
+) -> Option<Vec<&'a str>> {
+    let mut seen = BTreeSet::from([from]);
+    let mut ways = std::collections::VecDeque::from([vec![from]]);
+    while let Some(way) = ways.pop_front() {
+        let last = way[way.len() - 1];
+        if last == to {
+            return Some(way);
+        }
+        for next in dependencies.get(last).into_iter().flatten() {
+            if seen.insert(next) {
+                ways.push_back(way.iter().copied().chain([next.as_str()]).collect());
+            }
         }
     }
+    None
 }
 
 fn validate_actions_section(

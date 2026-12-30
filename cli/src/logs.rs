@@ -87,6 +87,9 @@ pub fn run(
     let p = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
 
     if !sessions::session_exists(&p.session) {
+        if sessions::blocked() {
+            return Err(crate::control::app_blocked());
+        }
         return Err(RunError::NotFound(format!(
             "project {file_name:?} is not running"
         )));

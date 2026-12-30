@@ -27,6 +27,10 @@ pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(
     } else {
         Vec::new()
     };
+    let blocked = !session_running && sessions::blocked();
+    if blocked {
+        eprintln!("lpm: {}", crate::control::BLOCKED);
+    }
     // Status is keyed by LPM_PROJECT_NAME == the project file-name stem.
     let status = statussock::list_status(&ctx.socket_path(), &project.file_name);
 
@@ -37,14 +41,18 @@ pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(
         } else {
             Vec::new()
         };
-        print_json(&render_json(
+        let mut shown = render_json(
             &project,
             session_running,
             &panes,
             &hist,
             status.as_deref(),
             full,
-        ));
+        );
+        if blocked {
+            shown["blocked"] = json!(true);
+        }
+        print_json(&shown);
     } else {
         let style = Style {
             on: std::io::stdout().is_terminal(),
