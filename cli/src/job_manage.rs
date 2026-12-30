@@ -4,8 +4,8 @@
 use crate::config::Ctx;
 use crate::control;
 use crate::error::RunError;
-use crate::job::{ensure_ok, request_value, value_text};
-use crate::job_edit::{locate, read_body, Locate};
+use crate::job::{ensure_ok, request_value, request_value_within, value_text};
+use crate::job_edit::{copies_opts, locate, read_body, reply_time, Locate};
 use crate::job_runtime::{load_history, projects, target_project, verb_line, Target};
 use crate::statussock::{hex_encode, quote_arg, request_lines};
 use crate::util::print_json;
@@ -23,8 +23,10 @@ pub struct RemoveRunArgs {
         help = "Remove only this message, not the whole conversation it belongs to"
     )]
     message: bool,
-    #[arg(long, help = "Also remove the copy the run worked in")]
+    #[arg(long, help = "Also remove the copy the run worked in; refused when it has unsaved work")]
     delete_copies: bool,
+    #[arg(long, requires = "delete_copies", help = "Remove that copy even with uncommitted files, stashes or commits found nowhere else (they are deleted for good)")]
+    force: bool,
     #[arg(long)]
     json: bool,
 }
@@ -90,12 +92,11 @@ pub fn remove_run(ctx: &Ctx, args: RemoveRunArgs) -> Result<(), RunError> {
     if !args.message {
         rest.push_str(" --thread");
     }
-    if args.delete_copies {
-        rest.push_str(" --delete-copies");
-    }
-    ensure_ok(request_value(
+    rest.push_str(copies_opts(args.delete_copies, args.force));
+    ensure_ok(request_value_within(
         ctx,
         &verb_line("delete_job_history", &project, id, &rest),
+        reply_time(args.delete_copies),
     )?)?;
     let what = if args.message { "message" } else { "run" };
     if args.json {

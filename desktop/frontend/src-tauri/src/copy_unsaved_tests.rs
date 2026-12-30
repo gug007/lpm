@@ -109,3 +109,14 @@ fn the_reply_says_what_and_how_on_one_line() {
     assert!(unknown.contains("couldn't read /shop-2") && unknown.contains("--force"));
     assert!(!several.contains('\n') && !unknown.contains('\n'));
 }
+
+#[test]
+fn among_several_copies_each_says_what_it_has() {
+    let lost = vec!["1 uncommitted file".to_string(), "2 stashes".to_string()];
+    assert_eq!(
+        held("web-a1", "/w", Some(lost)).unwrap(),
+        "web-a1 has 1 uncommitted file and 2 stashes"
+    );
+    assert_eq!(held("web-a1", "/w", Some(vec![])), None);
+    assert!(held("web-a1", "/w", None).unwrap().contains("couldn't read /w"));
+}

@@ -29,13 +29,7 @@ import { JobFrequencyCard } from "./JobFrequencyCard";
 import { JobCheckField } from "./JobCheckField";
 import { CheckAIModal } from "./CheckAIModal";
 import { JobEditorFooter } from "./JobEditorFooter";
-import { ClearJobState } from "../../../../bridge/commands";
-import {
-  clearJobStateGlobal,
-  deleteJob,
-  deleteJobGlobal,
-  readJobPayloadFrom,
-} from "../../../jobsConfig";
+import { readJobPayloadFrom, removeJob } from "../../../jobsConfig";
 import { useJobHost } from "./useJobHost";
 import { useJobComputer } from "./useJobComputer";
 import { listedMachines } from "../../../jobsMachines";
@@ -344,13 +338,7 @@ export function JobEditorModal({
     setConfirmDelete(false);
     setSaving(true);
     try {
-      if (source === "global") {
-        await deleteJobGlobal(editing.job.id, machine.host);
-        await clearJobStateGlobal(editing.job.id, withCopies, machine.host);
-      } else {
-        await deleteJob(editing.project, editing.job.id);
-        await ClearJobState(editing.project, editing.job.id, withCopies);
-      }
+      await removeJob({ source, id: editing.job.id, host: machine.host }, editing.project, withCopies);
       toast.success("Automation deleted");
       onSaved();
       onClose();

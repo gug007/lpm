@@ -3,7 +3,7 @@
 
 use crate::config::{self, Ctx};
 use crate::control;
-use crate::error::{resolve_or_infer, RunError};
+use crate::error::{resolve_run_target, RunError};
 use crate::statussock::quote_arg;
 use serde_json::{json, Value};
 use std::time::Duration;
@@ -17,7 +17,7 @@ pub fn run(
     as_json: bool,
 ) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let file_name = resolve_or_infer(ctx, project)?;
+    let file_name = resolve_run_target(ctx, project)?;
     if let Some(p) = profile.filter(|p| !p.is_empty()) {
         let declared = config::resolve_project(ctx, &file_name)
             .map_err(RunError::Internal)?

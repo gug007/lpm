@@ -14,7 +14,7 @@ export interface InviteNote {
 // that matters, so it always says how Allow control ended up.
 export function cancelledText(withdrawn: boolean, enabled: boolean): string {
   if (!withdrawn)
-    return `That invite was already used or cancelled. Allow control is ${enabled ? "on" : "off"}.`;
+    return `That invite was already used, cancelled or out of time. Allow control is ${enabled ? "on" : "off"}.`;
   return enabled
     ? `Invite cancelled. Allow control is still on, so other ${M.plural} can still ask to connect.`
     : "Invite cancelled. Allow control is off again.";
