@@ -41,8 +41,8 @@ android {
     defaultConfig {
         applicationId = "cx.lpm.mobile"
         // Bumped for every Play upload; the name follows iOS's MARKETING_VERSION.
-        versionCode = 18
-        versionName = "1.111"
+        versionCode = 19
+        versionName = "1.114"
         // The values the google-services plugin would generate, read by Firebase at launch.
         firebase.forEach { (name, value) -> resValue("string", name, value) }
     }

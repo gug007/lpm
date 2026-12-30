@@ -31,8 +31,8 @@ android {
         applicationId = "cx.lpm.mobile"
         minSdk = 30
         // Its own Play track: a watch build's code is the phone's with 1 in front.
-        versionCode = 1_000_018
-        versionName = "1.111"
+        versionCode = 1_000_019
+        versionName = "1.114"
     }
 
     buildTypes {
