@@ -161,7 +161,7 @@ pub(crate) fn entries(dir: &Path) -> Vec<PathBuf> {
     read.flatten().map(|entry| entry.path()).collect()
 }
 
-fn is_real_dir(path: &Path) -> bool {
+pub(crate) fn is_real_dir(path: &Path) -> bool {
     std::fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
 }
 

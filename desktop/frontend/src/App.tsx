@@ -67,6 +67,7 @@ import { useTabSwitcher } from "./hooks/useTabSwitcher";
 import { useProjectsSync } from "./hooks/useProjectsSync";
 import { useGlobalAgentStatusSync } from "./hooks/useGlobalTerminalStatus";
 import { useAgentToasts } from "./hooks/useAgentToasts";
+import { watchTodoDay } from "./todoDayNotice";
 import { watchTodoRuns } from "./todoRunWatch";
 import { useAttentionBadge } from "./hooks/useAttentionBadge";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
@@ -219,6 +220,7 @@ export default function App() {
   useGlobalAgentStatusSync();
   useAgentToasts();
   useEffect(() => watchTodoRuns(), []);
+  useEffect(() => watchTodoDay(), []);
   useAttentionBadge();
   useAppEvents();
   useEffect(() => startSendLaterRunner(), []);

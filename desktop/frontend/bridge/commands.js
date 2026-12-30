@@ -301,6 +301,9 @@ export function ShareOtherSkill(project, name, shared) {
 export function SkillUpdates(project, force) {
   return invoke("skill_updates", { project, force });
 }
+export function SkillChanges(project, name) {
+  return invoke("skill_changes", { project, name });
+}
 export function UpdateSkills(project, names) {
   return invoke("update_skills", { project, names });
 }
@@ -569,6 +572,9 @@ export function OnePasswordItems(projectName) {
 }
 export function OnePasswordFields(projectName, item, vault) {
   return invoke("one_password_fields", { projectName, item, vault });
+}
+export function ForgeProblem(kind, host) {
+  return invoke("forge_problem", { kind, host });
 }
 export function LinearStatus() {
   return invoke("linear_status");
@@ -1108,6 +1114,9 @@ export function StopJobRun(project, jobId) {
 export function TakeOverJobRun(project, jobId) {
   return invoke("take_over_job_run", { project, jobId });
 }
+export function ContinueJobRun(project, jobId, at) {
+  return invoke("continue_job_run", { project, jobId, at });
+}
 export function SendJobFollowup(project, jobId, at, message, agent, model, effort) {
   return invoke("send_job_followup", { project, jobId, at, message, agent, model, effort });
 }
@@ -1146,6 +1155,12 @@ export function MarkJobSeen(project, jobId, at) {
 }
 export function MarkAllJobsSeen() {
   return invoke("mark_all_jobs_seen");
+}
+export function PauseJobs(until) {
+  return invoke("pause_jobs", { until });
+}
+export function ResumeJobs() {
+  return invoke("resume_jobs");
 }
 export function ListSSHHosts() {
   return invoke("list_ssh_hosts");
@@ -1198,8 +1213,11 @@ export function LoadClaudeAccounts() {
 export function SaveClaudeAccounts(a) {
   return invoke("save_claude_accounts", { a });
 }
-export function RemoveClaudeAccount(id) {
-  return invoke("remove_claude_account", { id });
+export function RemoveClaudeAccount(id, keepConversations) {
+  return invoke("remove_claude_account", { id, keepConversations });
+}
+export function ClaudeAccountConversations(id) {
+  return invoke("claude_account_conversations", { id });
 }
 export function ClaudeAccountsStatus() {
   return invoke("claude_accounts_status");
@@ -1213,8 +1231,8 @@ export function StartClaudeLogin(accountId) {
 export function CodexAccounts() {
   return invoke("codex_accounts");
 }
-export function SaveCodexAccounts(accounts) {
-  return invoke("save_codex_accounts", { accounts });
+export function SaveCodexAccounts(accounts, mainLabel) {
+  return invoke("save_codex_accounts", { accounts, mainLabel });
 }
 export function RemoveCodexAccount(id) {
   return invoke("remove_codex_account", { id });
@@ -1254,6 +1272,9 @@ export function TodoUpdate(id, change) {
 }
 export function TodoMove(id, before, after) {
   return invoke("todo_move", { id, before: before ?? null, after: after ?? null });
+}
+export function TodoRunFiles(cwd, session, terminal, since, until) {
+  return invoke("todo_run_files", { cwd, session, terminal, since, until });
 }
 export function TodoRemove(id) {
   return invoke("todo_remove", { id });
@@ -1492,6 +1513,9 @@ export function NotesSaveDraftText(project, chatID, text) {
 }
 export function NotesSearch(project, query, limit) {
   return invoke("notes_search", { project, query, limit });
+}
+export function NotesSearchOthers(project, query, limit) {
+  return invoke("notes_search_others", { project, query, limit });
 }
 export function OpenFileInEditor(editorID, absPath, line, col, edit) {
   return invoke("open_file_in_editor", { editorId: editorID, absPath, line, col, edit });
@@ -1905,23 +1929,24 @@ export function StartService(projectName, paneIndex) {
 }
 // `tab` ({ label, emoji, color, actionName }) names the tab for another Mac that
 // runs the terminal, which adopts it as a tab of its own; locally it's unused.
-// `account`: the Claude account the user moved the tab to.
+// `account`: the Claude account the user moved the tab to or picked for this
+// session; `codexAccount`: the Codex one picked for it.
 // `shell`: a plain terminal's shell, an id from ListShells or "default" (the
 // project's, else this machine's); left out, the login shell every agent uses.
-export function StartTerminal(projectName, sessionId, fixedAccount, tab, account, shell) {
-  return invoke("start_terminal", { projectName, sessionId, fixedAccount, tab, account, shell });
+export function StartTerminal(projectName, sessionId, fixedAccount, tab, account, shell, codexAccount) {
+  return invoke("start_terminal", { projectName, sessionId, fixedAccount, tab, account, shell, codexAccount });
 }
 export function ListShells(projectName) {
   return invoke("list_shells", { projectName });
 }
-export function StartTerminalForConfig(projectName, terminalName, fixedAccount, tab) {
-  return invoke("start_terminal_for_config", { projectName, terminalName, fixedAccount, tab });
+export function StartTerminalForConfig(projectName, terminalName, fixedAccount, tab, account, codexAccount) {
+  return invoke("start_terminal_for_config", { projectName, terminalName, fixedAccount, tab, account, codexAccount });
 }
 export function StartTerminalForRestore(projectName, terminalName, sessionId, account, tab) {
   return invoke("start_terminal_for_restore", { projectName, terminalName, sessionId, account, tab });
 }
-export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell) {
-  return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell });
+export function StartTerminalWithCwdEnv(projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell, account, codexAccount) {
+  return invoke("start_terminal_with_cwd_env", { projectName, cwd, env, sessionId, fixedAccount, tab, keep, quick, shell, account, codexAccount });
 }
 export function SetOpenAIKey(key) {
   return invoke("set_openai_key", { key });

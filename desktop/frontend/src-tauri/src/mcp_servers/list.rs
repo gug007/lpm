@@ -14,6 +14,9 @@ pub struct Problem {
     /// `shadowed` or `twice`.
     pub kind: &'static str,
     pub text: String,
+    /// `approval`: refused in Claude Code, rather than not answered yet.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub turned_down: bool,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -184,7 +187,13 @@ fn differs_in(main: &Def, sources: &[&Found], places: &Places) -> Option<String>
 }
 
 fn problem(sources: &[&Found], shadowed_by_project: bool, places: &Places) -> Option<Problem> {
-    let p = |kind, text: String| Some(Problem { kind, text });
+    let p = |kind, text: String| {
+        Some(Problem {
+            kind,
+            text,
+            turned_down: false,
+        })
+    };
     if let Some(f) = sources.iter().find(|f| f.def.is_err()) {
         let why = f.def.as_ref().err().cloned().unwrap_or_default();
         return p(
@@ -210,8 +219,11 @@ fn problem(sources: &[&Found], shadowed_by_project: bool, places: &Places) -> Op
         );
     }
     if let Some(f) = sources.iter().find(|f| f.problem.is_some()) {
-        let kind = if f.pending { "approval" } else { "trust" };
-        return p(kind, f.problem.clone().unwrap_or_default());
+        return Some(Problem {
+            kind: if f.pending { "approval" } else { "trust" },
+            text: f.problem.clone().unwrap_or_default(),
+            turned_down: f.rejected,
+        });
     }
     let main = main_def(sources).and_then(|f| f.def.as_ref().ok());
     if let Some(main) = main {

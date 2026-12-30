@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import type { DailyUsage } from "../../types";
 import { providerMeta } from "./statsDerive";
-import { type ChartMode, type ProviderFilter, visibleDaily } from "./chartScale";
-import { type Grain, bucketDays, defaultGrain, grainChoices } from "./chartBuckets";
+import { type ProviderFilter, visibleDaily } from "./chartScale";
+import { bucketDays, bucketHours, defaultGrain, grainChoices } from "./chartBuckets";
 import type { DayRange } from "./statsScope";
+import { useStatsChoice } from "./useStatsChoice";
 import { ChartBars } from "./ChartBars";
 import { ActivityCalendar } from "./ActivityCalendar";
 import { ChartSegments } from "./ChartSegments";
@@ -23,6 +24,7 @@ const GRAINS = [
 
 const MODES = [
   { value: "volume", label: "Volume" },
+  { value: "cost", label: "Cost" },
   { value: "share", label: "Share" },
 ] as const;
 
@@ -32,20 +34,29 @@ const CALENDAR_MIN_DAYS = 28;
 interface TokenActivityChartProps {
   /** Every day of the period up to today, the ones without usage as zeros. */
   daily: DailyUsage[];
+  /** Today by the hour, when today is the whole period. */
+  hours?: DailyUsage[];
   pinned: DayRange | null;
   onPin: (range: DayRange, extend: boolean) => void;
 }
 
-export function TokenActivityChart({ daily, pinned, onPin }: TokenActivityChartProps) {
+export function TokenActivityChart({ daily, hours, pinned, onPin }: TokenActivityChartProps) {
   const [filter, setFilter] = useState<ProviderFilter>({ claude: true, codex: true });
-  const [mode, setMode] = useState<ChartMode>("volume");
-  const [grain, setGrain] = useState<Grain | null>(null);
-  const [view, setView] = useState<"bars" | "calendar">("bars");
+  const [choice, pick] = useStatsChoice();
+  const mode = choice.mode ?? "volume";
+  const view = choice.view ?? "bars";
+  const { grain } = choice;
 
-  const visible = useMemo(() => visibleDaily(daily, filter).days, [daily, filter]);
+  const shown = hours ?? daily;
+  const visible = useMemo(() => visibleDaily(shown, filter).days, [shown, filter]);
   const grains = grainChoices(daily.length);
-  const activeGrain = grain && grains.includes(grain) ? grain : defaultGrain(daily.length);
-  const buckets = useMemo(() => bucketDays(visible, activeGrain), [visible, activeGrain]);
+  const usualGrain = defaultGrain(daily.length);
+  const dayGrain = grain && grains.includes(grain) ? grain : usualGrain;
+  const activeGrain = hours ? "hour" : dayGrain;
+  const buckets = useMemo(
+    () => (hours ? bucketHours(visible) : bucketDays(visible, dayGrain)),
+    [hours, visible, dayGrain],
+  );
   const calendarOffered = daily.length >= CALENDAR_MIN_DAYS;
   const calendar = calendarOffered && view === "calendar";
 
@@ -93,18 +104,28 @@ export function TokenActivityChart({ daily, pinned, onPin }: TokenActivityChartP
         </div>
         <div className="flex flex-wrap items-center divide-x divide-[var(--border)] rounded-lg border border-[var(--border)] bg-[var(--bg-primary)]/60 py-0.5">
           {calendarOffered && (
-            <ChartSegments label="Chart view" options={VIEWS} value={view} onChange={setView} />
+            <ChartSegments
+              label="Chart view"
+              options={VIEWS}
+              value={view}
+              onChange={(next) => pick({ view: next })}
+            />
           )}
           {!calendar && grains.length > 1 && (
             <ChartSegments
               label="Group by"
               options={GRAINS}
-              value={activeGrain}
-              onChange={setGrain}
+              value={dayGrain}
+              onChange={(next) => pick({ grain: next === usualGrain ? undefined : next })}
             />
           )}
           {!calendar && (
-            <ChartSegments label="Show as" options={MODES} value={mode} onChange={setMode} />
+            <ChartSegments
+              label="Show as"
+              options={MODES}
+              value={mode}
+              onChange={(next) => pick({ mode: next })}
+            />
           )}
         </div>
       </div>
@@ -118,7 +139,7 @@ export function TokenActivityChart({ daily, pinned, onPin }: TokenActivityChartP
           mode={mode}
           filter={filter}
           pinned={pinned}
-          onPin={onPin}
+          onPin={hours ? undefined : onPin}
         />
       )}
     </div>

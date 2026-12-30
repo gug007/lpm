@@ -21,6 +21,10 @@ function show(drafts: string[]) {
         chats={chats}
         activeId="a"
         drafts={drafts}
+        sharedWith=""
+        namingId={null}
+        onNaming={() => {}}
+        onNamed={() => {}}
         onSelect={onSelect}
         onCreate={() => {}}
         onSearch={() => {}}

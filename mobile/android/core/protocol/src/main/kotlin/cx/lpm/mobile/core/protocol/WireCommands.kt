@@ -29,7 +29,8 @@ sealed interface WireCommands {
         description: String,
         body: String,
         previous: CommandRef?,
-        keepOutOfGit: Boolean? = null
+        keepOutOfGit: Boolean? = null,
+        agentsCanUse: Boolean? = null
     ): String = frame("lpmCommandSave") {
         put("project", project)
         put("reqId", reqId)
@@ -38,6 +39,7 @@ sealed interface WireCommands {
             put("description", description)
             put("body", body)
             if (keepOutOfGit != null) put("keepOutOfGit", keepOutOfGit)
+            if (agentsCanUse != null) put("agentsCanUse", agentsCanUse)
         }
         if (previous != null) {
             putJsonObject("previous") { putRef(previous) }
@@ -113,6 +115,14 @@ sealed interface WireCommands {
         frame("lpmSkillUpdates") {
             put("project", project)
             put("force", force)
+            put("reqId", reqId)
+        }
+
+    /** What [name]'s newer version changes: a Mac whose `features` has "lpmSkillChanges". */
+    fun lpmSkillChanges(project: String, reqId: String, name: String): String =
+        frame("lpmSkillChanges") {
+            put("project", project)
+            put("name", name)
             put("reqId", reqId)
         }
 

@@ -39,7 +39,7 @@ it("leaves a name being typed alone while an input method has the key", () => {
   expect(onCommit).not.toHaveBeenCalled();
   expect(onCancel).not.toHaveBeenCalled();
   press(field, "Enter", 13);
-  expect(onCommit).toHaveBeenCalledWith("かい");
+  expect(onCommit).toHaveBeenCalledWith("かい", true);
 });
 
 it("leaves an account's new name alone while an input method has the key", () => {
@@ -66,7 +66,15 @@ it("leaves an account's new name alone while an input method has the key", () =>
 it("keeps a memory edit open when Escape only closes the word list", () => {
   const onCancel = vi.fn();
   const field = (
-    <MemoryEditor draft="まとめ" baseline="" zoom={1} saving={false} onChange={() => {}} onSave={() => {}} onCancel={onCancel} />
+    <MemoryEditor
+      edit={{ draft: "まとめ", baseline: "", theirs: null, marked: false }}
+      zoom={1}
+      saving={false}
+      onChange={() => {}}
+      onSave={() => {}}
+      onAddMine={() => {}}
+      onCancel={onCancel}
+    />
   );
   press(field, "Escape", IME);
   expect(onCancel).not.toHaveBeenCalled();

@@ -37,6 +37,19 @@ final class TodoDaysTests: XCTestCase {
         XCTAssertEqual(sections([held]), ["later": ["held"]])
     }
 
+    func testOneWhoseAgentAsksComesFirst() {
+        let todos = [todo("asks", ["status": "running", "updatedAt": 1]),
+                     todo("works", ["status": "running", "updatedAt": 2]), todo("done", ["status": "review"])]
+        let shape = { (asking: Set<String>) in
+            TodoListing.sections(todos, .all, asks: { asking.contains($0.id) }).map { "\($0.label): \($0.items.map(\.id))" }
+        }
+        XCTAssertEqual(shape(["asks"]), [#"Needs your answer: ["asks"]"#, #"Needs your review: ["done"]"#,
+                                         #"Running: ["works"]"#])
+        XCTAssertEqual(shape(["asks", "works", "done"]), [#"Needs your answer: ["works", "asks"]"#,
+                                                          #"Needs your review: ["done"]"#])
+        XCTAssertEqual(shape([]), [#"Needs your review: ["done"]"#, #"Running: ["works", "asks"]"#])
+    }
+
     func testADayThatPassedStillWaitsForTheMacToMoveIt() {
         XCTAssertEqual(sections([todo("held", ["nextOn": "2001-01-01"])]), ["later": ["held"]])
     }

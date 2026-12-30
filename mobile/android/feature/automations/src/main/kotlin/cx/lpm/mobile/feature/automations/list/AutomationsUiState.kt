@@ -3,12 +3,14 @@ package cx.lpm.mobile.feature.automations.list
 import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.model.AutomationJob
+import cx.lpm.mobile.core.model.canRunNow
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
 import cx.lpm.mobile.feature.automations.format.AutomationRowAction
 import cx.lpm.mobile.feature.automations.format.AutomationRowChip
 import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.format.NOT_PRESSING
+import cx.lpm.mobile.feature.automations.format.automationCreatedText
 import cx.lpm.mobile.feature.automations.format.automationFailed
 import cx.lpm.mobile.feature.automations.format.automationNeedsAnswer
 import cx.lpm.mobile.feature.automations.format.automationPressing
@@ -19,6 +21,7 @@ import cx.lpm.mobile.feature.automations.format.automationRowStatusText
 import cx.lpm.mobile.feature.automations.format.automationScopeLabel
 import cx.lpm.mobile.feature.automations.format.automationStatusTone
 import cx.lpm.mobile.feature.automations.format.automationsSortedForList
+import cx.lpm.mobile.feature.automations.format.untilText
 
 /** One automation's row: what it is, where it runs, and the line under its name. */
 @Immutable
@@ -43,6 +46,16 @@ data class AutomationRowUi(
     val emoji: String get() = job.emoji.ifEmpty { "⏱️" }
 }
 
+/** The automation just made here, offered to run now. */
+@Immutable
+data class AutomationCreatedUi(
+    val id: String,
+    val name: String,
+    /** "Created. First run today at 9:00 AM." */
+    val text: String,
+    val canRun: Boolean
+)
+
 @Immutable
 data class AutomationsUiState(
     val loaded: Boolean = false,
@@ -61,6 +74,16 @@ data class AutomationsUiState(
     val filter: AutomationListFilter = AutomationListFilter.All,
     /** Unread jobs [filter] hides: "Mark all read" still shows for them and reads them. */
     val hiddenUnread: List<AutomationJob> = emptyList(),
+    /**
+     * Every automation is paused, until when it is known ("until 11:12"), or "". Null while
+     * they aren't, and on a project's page.
+     */
+    val pausedUntil: String? = null,
+    /** Pause all has something to pause. */
+    val pausable: Boolean = false,
+    /** A pause or resume is out. */
+    val pausing: Boolean = false,
+    val created: AutomationCreatedUi? = null,
     val error: String? = null
 ) {
     val isEmpty: Boolean get() = pressing.isEmpty() && unread.isEmpty() && read.isEmpty()
@@ -103,6 +126,7 @@ internal fun AutomationsState.listState(
     clock: AutomationClock,
     filter: AutomationListFilter = AutomationListFilter.All
 ): AutomationsUiState {
+    val nowSecs = clock.now.epochSecond
     val inProject = if (project == null) jobs else jobs.filter { project in it.runTargets }
     val failedCount = inProject.count(AutomationListFilter.Failed.keeps)
     val needsCount = inProject.count(AutomationListFilter.NeedsYou.keeps)
@@ -110,7 +134,7 @@ internal fun AutomationsState.listState(
     val filtering = active != AutomationListFilter.All
     val shown = inProject.filter(active.keeps)
     val rows = automationsSortedForList(shown).map { job ->
-        val chip = automationRowChip(job)
+        val chip = automationRowChip(job, clock)
         val hold = automationRowHold(job, project)
         val held = hold.takeIf { chip == null }
         AutomationRowUi(
@@ -143,6 +167,18 @@ internal fun AutomationsState.listState(
             inProject.filter { it.unread > 0 && !active.keeps(it) }
         } else {
             emptyList()
+        },
+        pausedUntil = pause(nowSecs)?.untilText(clock).takeIf { project == null },
+        pausable = project == null && pausable(nowSecs),
+        pausing = pausing,
+        created = created?.let { made ->
+            val job = jobs.firstOrNull { it.id == made.id }
+            AutomationCreatedUi(
+                id = made.id,
+                name = made.name,
+                text = automationCreatedText(job, machines, clock),
+                canRun = job != null && job.valid && job.canRunNow
+            )
         },
         error = error
     )

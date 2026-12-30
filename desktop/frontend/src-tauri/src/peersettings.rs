@@ -198,6 +198,7 @@ const SHARED: &[(&str, Kind)] = &[
     ("generateVoice", Kind::Name),
     ("generateKeepOutOfGit", Kind::Flag),
     (CLAUDE_LIMITS, Kind::Flag),
+    (crate::limit_reminders::ALWAYS_SETTING, Kind::Flag),
     ("usageInSidebar", Kind::Flag),
     (crate::claude_account_pin::ASK_ORG_KEY, Kind::Flag),
     ("usageSidebarTools", Kind::Ids(&["claude", "codex"])),
@@ -243,9 +244,7 @@ fn write(app: &AppHandle, patch: &Value) -> Result<Value, String> {
         )?;
     }
     crate::config::save_settings(&settings)?;
-    crate::status::seen::nudge();
-    crate::quiethours::recheck();
-    auto::nudge();
+    crate::commands_real::settings_saved(&settings);
     let _ = app.emit("peer-settings-changed", ());
     Ok(shared_view(&settings))
 }

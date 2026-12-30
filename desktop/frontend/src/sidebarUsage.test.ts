@@ -237,6 +237,56 @@ describe("usageRows", () => {
     });
   });
 
+  describe("while a window will run out before its reset", () => {
+    const HOUR = 3600;
+    const nowS = NOW / 1000;
+    // 64% of the 5-hour window and 49% of the week are behind it.
+    const at = (five: number, week: number): AgentLimitsMap => ({
+      claude: {
+        provider: "claude",
+        fiveHour: { usedPercent: five, resetsAt: nowS + 1.8 * HOUR },
+        weekly: { usedPercent: week, resetsAt: nowS + 86.4 * HOUR },
+        updatedAt: NOW,
+      },
+    });
+    const row = (five: number, week: number, now = NOW) => usageRows(at(five, week), null, now)[0];
+
+    it("leads with it, saying when it runs out", () => {
+      expect(row(82, 41)).toMatchObject({ windowShort: "5h", detail: "~42m", percentText: "82%", runsOut: true });
+      expect(row(82, 41).lane?.fraction).toBe(0.41);
+      expect(row(30, 72)).toMatchObject({ windowShort: "", runsOut: true });
+    });
+
+    it("leads with the sooner of two, and a used-up one before both", () => {
+      expect(row(82, 90)).toMatchObject({ windowShort: "5h", runsOut: true });
+      expect(row(82, 100)).toMatchObject({ windowShort: "", reached: true, runsOut: false });
+    });
+
+    it("leaves the chosen window alone below 60%, or once the pace drops or it resets", () => {
+      const early: AgentLimitsMap = {
+        claude: { ...at(55, 41).claude, fiveHour: { usedPercent: 55, resetsAt: nowS + 4 * HOUR } },
+      };
+      expect(usageRows(early, null, NOW)[0]).toMatchObject({ windowShort: "", percentText: "41%", runsOut: false });
+      expect(row(66, 41)).toMatchObject({ windowShort: "", detail: "3d 14h", runsOut: false });
+      expect(row(82, 41, NOW + 2 * HOUR * 1000)).toMatchObject({ windowShort: "", runsOut: false });
+    });
+
+    it("keeps a menu on the chosen window, whose row says so in words", () => {
+      const usage = accountUsage(at(82, 41), "default", NOW, "weekly", "claude", { asChosen: true });
+      expect(usage).toMatchObject({ percentText: "41%", runsOut: false });
+    });
+  });
+
+  it("flags only an account that reported as signed out", () => {
+    const accounts = { claude: [{ id: "default", label: "", signedOut: true }] };
+    const rows = usageRows(limits, null, NOW, { accounts });
+    expect(rows.map((r) => [r.label, r.signedOut])).toEqual([
+      ["Claude", true],
+      ["Codex", false],
+    ]);
+    expect(usageRows({}, stats([["claude", 5]]), NOW, { accounts })[0].signedOut).toBe(false);
+  });
+
   it("reports the day's spend for a tool with no window yet", () => {
     const rows = usageRows({}, stats([["claude", 2_000_000, 3]]), NOW);
     expect(rows).toHaveLength(1);
@@ -394,7 +444,7 @@ describe("usageRows with several Claude accounts", () => {
     expect(usageRows(onlyRemoved, null, NOW).map((r) => r.id)).toEqual([]);
   });
 
-  it("names the unpinned login after the tool and lists it after registered accounts", () => {
+  it("lists the main login after registered accounts, by its name once it has one", () => {
     const withDefault: AgentLimitsMap = {
       ...twoAccounts,
       "claude:default": {
@@ -404,17 +454,19 @@ describe("usageRows with several Claude accounts", () => {
         updatedAt: NOW,
       },
     };
-    expect(usageRows(withDefault, null, NOW, { accounts: { claude: accounts } }).map((r) => r.label)).toEqual([
-      "Work",
-      "Home",
-      "Claude",
-    ]);
+    const labels = (claude: typeof accounts) =>
+      usageRows(withDefault, null, NOW, { accounts: { claude } }).map((r) => r.label);
+    expect(labels(accounts)).toEqual(["Work", "Home", "Main login"]);
+    expect(labels([{ id: "default", label: "Personal" }, ...accounts])).toEqual(["Work", "Home", "Personal"]);
   });
 
   it("keeps the tool's name when only one account is in play", () => {
     const single = { "claude:acc-work": twoAccounts["claude:acc-work"] };
     const [row] = usageRows(single, null, NOW, { accounts: { claude: [accounts[0]] } });
     expect(row.label).toBe("Claude");
+    const main = { "claude:default": { ...twoAccounts["claude:acc-work"], accountId: "default" } };
+    const named = { accounts: { claude: [{ id: "default", label: "Personal" }] } };
+    expect(usageRows(main, null, NOW, named).map((r) => r.label)).toEqual(["Claude"]);
   });
 
   it("does not credit one account with the whole tool's spend", () => {
@@ -435,7 +487,7 @@ describe("usageRows with several Claude accounts", () => {
     expect(rows.map((r) => [r.id, r.label, r.percent])).toEqual([
       ["claude:default", "Claude", 5],
       ["codex:work", "Work", 70],
-      ["codex", "Codex", 40],
+      ["codex", "Main login", 40],
     ]);
     expect(accountUsage(limits, "work", NOW, "weekly", "codex")?.percentText).toBe("70%");
     expect(accountUsage(limits, "work", NOW, "weekly", "claude")).toBeNull();

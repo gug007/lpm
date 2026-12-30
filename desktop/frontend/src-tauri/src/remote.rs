@@ -89,6 +89,7 @@ mod history_input;
 mod icon_count;
 mod issue_start;
 mod issues;
+mod job_pause;
 mod last_turn;
 mod limit_ways;
 mod listener;
@@ -247,6 +248,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::agent_conversation_pins::FEATURE,
     crate::answervideo::FEATURE,
     RESTART_TERMINAL_FEATURE,
+    tab_menu::RESTART_AGENT_FEATURE,
     tab_menu::FEATURE,
     tab_menu::MOVE_FEATURE,
     tab_menu::CONTINUE_IN_FEATURE,
@@ -255,6 +257,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_agents::LAUNCH_FEATURE,
     crate::remote_agents::SESSIONS_FEATURE,
     crate::remote_agents::ACTION_PROMPT_FEATURE,
+    crate::remote_agents::ACCOUNT_FEATURE,
     crate::remote_agents::TYPED_FEATURE,
     crate::remote_chat_search::FEATURE,
     crate::remote_files::FEATURE,
@@ -283,6 +286,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::weekly_recap::PHONE_MONTH_FEATURE,
     crate::remote_seen::FEATURE,
     paused::FEATURE,
+    job_pause::FEATURE,
     crate::remote_pins::FEATURE,
     crate::remote_history::FEATURE,
     crate::remote_history::SEARCH_FEATURE,
@@ -304,6 +308,8 @@ const PHONE_FEATURES: &[&str] = &[
     crate::remote_lpm_commands::NESTED_FOLDERS_FEATURE,
     crate::remote_lpm_commands::COMMAND_USED_FEATURE,
     crate::remote_lpm_commands::SKILL_UPDATES_FEATURE,
+    crate::remote_lpm_commands::SKILL_CHANGES_FEATURE,
+    crate::remote_lpm_commands::AGENT_USE_FEATURE,
     crate::remote_mcp_servers::FEATURE,
     crate::remote_ci::FEATURE,
     crate::remote_ci::COMMITS_FEATURE,
@@ -343,6 +349,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::startcheck::PHONE_FEATURE,
     crate::startcheck::SERVICE_FEATURE,
     crate::remote_notes::PIN_FEATURE,
+    crate::remote_notes::SEARCH_OTHERS_FEATURE,
     crate::remote_memory::SEARCH_FEATURE,
     crate::message_history_undo::PHONE_FEATURE,
     crate::message_history_folders::PHONE_FEATURE,
@@ -3059,7 +3066,8 @@ fn handle_msg(
                 ws,
                 json!({ "t": "jobs", "ok": true, "jobs": phone_jobs::for_phone(jobs, &v),
                 "machines": crate::jobs::machines::known_machines(),
-                "defaultAgent": crate::jobs::default_ai_cli() }),
+                "defaultAgent": crate::jobs::default_ai_cli(),
+                "missingAgents": phone_jobs::missing_agents() }),
             )?,
             Err(e) => send(ws, json!({ "t": "jobs", "ok": false, "error": e }))?,
         },
@@ -3143,6 +3151,23 @@ fn handle_msg(
                 let _ = out.try_send(reply.to_string());
             });
         }
+        // Reading the conversation's file and opening the tab are the Mac's window's.
+        "continueJobRun" => {
+            let project = str_field("project").unwrap_or_default();
+            let job_id = str_field("jobId").unwrap_or_default();
+            let at = v.get("at").and_then(Value::as_u64).unwrap_or_default();
+            let out = out.clone();
+            let app = app.clone();
+            std::thread::spawn(move || {
+                let r = crate::jobs::continue_run::open_in_app(&app, &project, &job_id, at);
+                let mut reply = result_reply("continueJobRun", r);
+                reply["project"] = json!(project);
+                reply["jobId"] = json!(job_id);
+                let _ = out.try_send(reply.to_string());
+            });
+        }
+        "pauseJobs" => send(ws, job_pause::pause(app, &v))?,
+        "resumeJobs" => send(ws, job_pause::resume(app))?,
         "setJobEnabled" => {
             let project = str_field("project").unwrap_or_default();
             let job_id = str_field("jobId").unwrap_or_default();
@@ -3739,6 +3764,9 @@ fn handle_msg(
                     if let Some(prompt) = str_field("prompt").filter(|p| !p.trim().is_empty()) {
                         req["prompt"] = json!(prompt);
                     }
+                    if let Some(account) = crate::remote_agents::action_account(&v) {
+                        req["account"] = account;
+                    }
                     queue_run_action(hub, app, req);
                 }
                 send(ws, json!({ "t": "runAction", "ok": true }))?;
@@ -3892,7 +3920,7 @@ fn handle_msg(
             let op = match t {
                 "closeTerminal" => "close",
                 "renameTerminal" => "rename",
-                "restartTerminal" => "restart",
+                "restartTerminal" => tab_menu::restart(&v),
                 "pinTerminal" => "pin",
                 "switchTerminalAccount" => "account",
                 _ => tab_menu::op(t).unwrap_or_default(),
@@ -5272,6 +5300,7 @@ fn handle_msg(
         | "lpmCommandConvert"
         | "lpmSkillShare"
         | "lpmSkillUpdates"
+        | "lpmSkillChanges"
         | "lpmSkillUpdate" => crate::remote_lpm_commands::handle(app, out, t, &v),
         "lpmCommandUsed" => crate::remote_lpm_commands::command_used(app, &v),
         "mcpServers" | "mcpServer" | "mcpServerSave" | "mcpServerRemove" | "mcpServerEnabled" => {
@@ -5288,7 +5317,7 @@ fn handle_msg(
         }
         "notesChats" | "notesCreateChat" | "notesRenameChat" | "notesPinChat"
         | "notesDeleteChat" | "notesMessages" | "notesAddMessage" | "notesEditMessage"
-        | "notesDeleteMessage" | "notesSearch" | "notesAttachment" => {
+        | "notesDeleteMessage" | "notesSearch" | "notesSearchOthers" | "notesAttachment" => {
             crate::remote_notes::handle(app, out, t, &v)
         }
         "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"

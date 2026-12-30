@@ -6,17 +6,19 @@ import Foundation
 enum ClaudeOrgQuestion {
     case project(String)
     case conversation
+    case session
 
     func title(_ account: String) -> String {
         switch self {
         case .project(let name): return "Use \(account) for \(name)?"
         case .conversation: return "Continue this conversation on \(account)?"
+        case .session: return "Start this session on \(account)?"
         }
     }
 
     func confirm(_ account: String) -> String {
         switch self {
-        case .project: return "Use \(account)"
+        case .project, .session: return "Use \(account)"
         case .conversation: return "Continue on \(account)"
         }
     }

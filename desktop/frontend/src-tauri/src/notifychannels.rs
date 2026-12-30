@@ -21,6 +21,7 @@ pub enum NotificationEvent {
     ServiceCrash,
     DiskCleanup,
     DiskLow,
+    TodoDay,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -74,6 +75,7 @@ const NOTIFICATION_EVENTS: &[(NotificationEvent, &[(NotificationChannel, bool)])
         NotificationEvent::DiskLow,
         &[(InApp, true), (Banner, true)],
     ),
+    (NotificationEvent::TodoDay, &[(InApp, true)]),
 ];
 
 impl NotificationEvent {
@@ -91,6 +93,7 @@ impl NotificationEvent {
             Self::ServiceCrash => "serviceCrash",
             Self::DiskCleanup => "diskCleanup",
             Self::DiskLow => "diskLow",
+            Self::TodoDay => "todoDay",
         }
     }
 
@@ -206,7 +209,7 @@ mod tests {
     use serde_json::json;
     use NotificationEvent::*;
 
-    const EVENTS: [NotificationEvent; 12] = [
+    const EVENTS: [NotificationEvent; 13] = [
         AgentWaiting,
         AgentDone,
         AgentError,
@@ -219,6 +222,7 @@ mod tests {
         ServiceCrash,
         DiskCleanup,
         DiskLow,
+        TodoDay,
     ];
 
     #[test]

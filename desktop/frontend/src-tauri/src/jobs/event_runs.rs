@@ -12,9 +12,9 @@ use super::event_mail::MailWanted;
 use super::event_pulls::{self, PullRequestsWanted};
 use super::events::EventKind;
 use super::{
-    active_runs, config, inflight, load_job_state, machines, max_concurrent, record_capacity_skip,
-    resolve_jobs, resolve_standalone_jobs, spawn_pipeline, state_key, under_way, with_state,
-    JobResolved, Schedule, Trigger,
+    active_runs, config, inflight, load_job_state, machines, max_concurrent, now_secs,
+    record_capacity_skip, resolve_jobs, resolve_standalone_jobs, spawn_pipeline, state_key,
+    state_now, under_way, with_state, JobResolved, Schedule, Trigger,
 };
 use crate::rt::AppHandle;
 use crate::sessionproto::PaneInfo;
@@ -237,6 +237,14 @@ pub(super) fn pending_kind(key: &str) -> Option<EventKind> {
     pending().lock().unwrap().get(key).map(|h| h.kind)
 }
 
+pub(super) fn pending_words(key: &str) -> Option<String> {
+    pending()
+        .lock()
+        .unwrap()
+        .get(key)
+        .map(super::started_by::words)
+}
+
 pub(super) fn take(key: &str) -> Option<Happening> {
     pending().lock().unwrap().remove(key)
 }
@@ -289,7 +297,9 @@ pub(super) fn offer(app: &AppHandle, project: &str, job: JobResolved, h: &Happen
         return;
     };
     let key = state_key(project, &job.id);
-    if !load_job_state(&key).job_on(&job) || !runs_here(&job) {
+    let state = state_now();
+    let paused = state.paused.is_some_and(|p| p.holds(now_secs()));
+    if paused || !state.job(&key).job_on(&job) || !runs_here(&job) {
         return;
     }
     if h.kind.is_external() && !machines::first_on(app, &key, &job) {

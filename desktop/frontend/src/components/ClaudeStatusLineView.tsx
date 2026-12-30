@@ -67,6 +67,7 @@ const DEFAULT_SPEC: CustomSpec = {
   meterWidth: 7,
   icons: true,
   gitStatus: false,
+  resetTimes: false,
 };
 
 function sanitizeSpec(spec: CustomSpec): CustomSpec {

@@ -44,7 +44,7 @@ const todo = (over: Partial<Todo> = {}): Todo => ({
   text: "Fix the cart\nIt drops the last item.",
   status: "todo",
   agent: "",
-  tab: "",
+  tab: "", session: "", ended: "finished", beganAt: 0, endedAt: 0, workedMs: 0,
   createdAt: 1,
   updatedAt: 1,
   runAt: 0,

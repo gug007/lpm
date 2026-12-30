@@ -18,6 +18,7 @@ import type { SkillMenuActions } from "./skillTreeContext";
 
 const foldStore = vi.hoisted(() => ({ folds: null as SkillFolds | null, setSkillFold: vi.fn() }));
 
+vi.mock("../../../bridge/runtime", () => ({ EventsOn: vi.fn(), BrowserOpenURL: vi.fn() }));
 vi.mock("../../store/skillFolds", () => ({
   useSkillFolds: () => foldStore.folds,
   setSkillFold: foldStore.setSkillFold,
@@ -125,6 +126,7 @@ describe("CommandTree", () => {
     foldStore.folds = NO_FOLDS;
     foldStore.setSkillFold.mockReset();
     menu = {
+      projectName: "app",
       lists,
       canOpen: () => true,
       canReveal: () => true,

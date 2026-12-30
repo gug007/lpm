@@ -103,7 +103,7 @@ fn git_raw(cwd: &str, args: &[&str]) -> String {
 
 /// Raw stdout bytes of a successful command, empty otherwise. Bytes (not lossy
 /// UTF-8) so binary content is detectable before it is decoded for display.
-fn git_bytes(cwd: &str, args: &[&str]) -> Vec<u8> {
+pub(crate) fn git_bytes(cwd: &str, args: &[&str]) -> Vec<u8> {
     git_command(cwd, args, &[])
         .output()
         .ok()
@@ -582,6 +582,21 @@ fn tracked_files(cwd: &str, paths: &[&str]) -> Result<HashSet<String>, String> {
         .filter(|p| !p.is_empty())
         .map(String::from)
         .collect())
+}
+
+/// One text's diff to another, "" when they are the same.
+pub(crate) fn text_diff(name: &str, before: &str, after: &str) -> Result<String, String> {
+    let dir = tempfile::tempdir().map_err(|e| e.to_string())?;
+    let at = |side: &str| std::path::Path::new(side).join(name);
+    for (side, text) in [("a", before), ("b", after)] {
+        std::fs::create_dir(dir.path().join(side)).map_err(|e| e.to_string())?;
+        std::fs::write(dir.path().join(at(side)), text).map_err(|e| e.to_string())?;
+    }
+    let (a, b) = (at("a"), at("b"));
+    let verb = [&["diff", "--no-index"], &PLAIN[..]].concat();
+    let files = ["--", &a.to_string_lossy(), &b.to_string_lossy()].map(str::to_string);
+    let files: Vec<&str> = files.iter().map(String::as_str).collect();
+    Ok(git_raw(&dir.path().to_string_lossy(), &[&verb[..], &files].concat()))
 }
 
 /// An untracked file's diff, all of it added.

@@ -58,6 +58,7 @@ const show = async (entries: JobHistoryEntry[], job: Partial<JobInfo> = {}) => {
         zoom={zoom}
         onBack={() => {}}
         onStop={() => {}}
+        onRunAgain={async () => {}}
         onWatch={() => {}}
         onChanged={() => {}}
         onOpenCopy={() => {}}

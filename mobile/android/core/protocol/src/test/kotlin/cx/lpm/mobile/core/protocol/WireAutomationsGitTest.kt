@@ -39,6 +39,13 @@ class WireAutomationsGitTest {
             Wire.takeOverJob("a", "j")
         )
         assertFrame(
+            """{ "t": "continueJobRun", "project": "a", "jobId": "j", "at": 5 }""",
+            Wire.continueJobRun("a", "j", 5)
+        )
+        assertFrame("""{ "t": "pauseJobs", "until": 1700 }""", Wire.pauseJobs(until = 1700))
+        assertFrame("""{ "t": "pauseJobs" }""", Wire.pauseJobs(until = null))
+        assertFrame("""{ "t": "resumeJobs" }""", Wire.resumeJobs())
+        assertFrame(
             """{ "t": "setJobEnabled", "project": "a", "jobId": "j", "enabled": false }""",
             Wire.setJobEnabled("a", "j", enabled = false)
         )

@@ -15,7 +15,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import cx.lpm.mobile.core.designsystem.component.LinkButton
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
-import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.SheetScaffold
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
@@ -37,7 +36,6 @@ internal fun TodoNewSheet(
     var nextOn by remember { mutableStateOf("") }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { focus.requestFocus() }
-    val names = listOf("") + state.projectTitles.keys
     ModalSheet(onDismissRequest = onDismiss, state = sheet) {
         SheetScaffold(
             title = stringResource(R.string.todos_new),
@@ -65,15 +63,7 @@ internal fun TodoNewSheet(
                 )
             }
             ListSection {
-                PickerRow(
-                    title = stringResource(R.string.todo_new_project),
-                    options = names,
-                    selected = picked,
-                    onSelect = { picked = it },
-                    optionLabel = {
-                        state.projectTitle(it)
-                    }
-                )
+                TodoProjectRow(picked, state) { picked = it }
                 if (state.takesDay) TodoNextOnRow(nextOn, today, onPick = { nextOn = it })
             }
         }

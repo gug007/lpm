@@ -1,14 +1,19 @@
 import { useMemo } from "react";
 import type { ContentZoom } from "../hooks/useContentZoom";
+import type { MemoryTab } from "../hooks/useMemoryTabs";
 import { MEMORY_SEARCH_FROM, memoryRows } from "../memorySearch";
+import { stageOf } from "../memoryStage";
 import type { MemorySession } from "../types";
 import { MemoryStamp } from "./MemoryStamp";
 import { SearchHighlight } from "./SearchHighlight";
 import { SquarePenIcon, TrashIcon } from "./icons";
 import { MemorySearchField } from "./memory/MemorySearchField";
+import { SessionTabs } from "./memory/SessionTabs";
 
 interface MemorySessionListProps {
   sessions: MemorySession[];
+  // The open tabs whose agent keeps each session, by its name.
+  tabs: ReadonlyMap<string, MemoryTab[]>;
   zoom: ContentZoom;
   // Kept by the tab, so coming back from a session finds the same results.
   query: string;
@@ -22,6 +27,7 @@ interface MemorySessionListProps {
 // nested in a button is invalid, and the row stays one keyboard stop for opening.
 export function MemorySessionList({
   sessions,
+  tabs,
   zoom,
   query,
   onQuery,
@@ -29,7 +35,14 @@ export function MemorySessionList({
   onRename,
   onDelete,
 }: MemorySessionListProps) {
-  const rows = useMemo(() => memoryRows(sessions, query), [sessions, query]);
+  const rows = useMemo(
+    () =>
+      memoryRows(sessions, query).map((row) => ({
+        ...row,
+        stage: query.trim() ? null : stageOf(row.session.content),
+      })),
+    [sessions, query],
+  );
   const searchable = sessions.length >= MEMORY_SEARCH_FROM || query !== "";
   return (
     <div className="min-h-0 flex-1 overflow-y-auto" ref={zoom.surfaceRef}>
@@ -47,12 +60,16 @@ export function MemorySessionList({
           </p>
         )}
         <ul className="flex flex-col gap-2.5">
-          {rows.map(({ session: s, subtitle, found }) => {
+          {rows.map(({ session: s, subtitle, found, stage }) => {
+            const open = tabs.get(s.name);
             return (
-              <li key={s.name} className="group relative">
+              <li
+                key={s.name}
+                className="group relative rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]/50 transition-colors hover:border-[var(--text-muted)]/40 hover:bg-[var(--bg-hover)]"
+              >
                 <button
                   onClick={() => onOpen(s.name)}
-                  className="flex w-full flex-col gap-1 rounded-xl border border-[var(--border)] bg-[var(--bg-secondary)]/50 px-4 py-3.5 text-left transition-colors hover:border-[var(--text-muted)]/40 hover:bg-[var(--bg-hover)]"
+                  className={`flex w-full flex-col gap-1 rounded-xl px-4 pt-3.5 text-left ${open ? "pb-2" : "pb-3.5"}`}
                 >
                   <span className="flex w-full items-baseline gap-3">
                     <span className="min-w-0 flex-1 truncate text-sm font-semibold text-[var(--text-primary)]">
@@ -65,6 +82,12 @@ export function MemorySessionList({
                   {subtitle && (
                     <span className="line-clamp-1 text-xs leading-5 text-[var(--text-muted)]">
                       <SearchHighlight text={subtitle} query={query} />
+                    </span>
+                  )}
+                  {stage && (
+                    <span className="line-clamp-1 text-xs leading-5 text-[var(--text-secondary)]">
+                      {stage.next && <span className="font-medium text-[var(--text-primary)]">Next: </span>}
+                      {stage.text}
                     </span>
                   )}
                   {found && (
@@ -91,6 +114,7 @@ export function MemorySessionList({
                     <TrashIcon />
                   </button>
                 </span>
+                {open && <SessionTabs tabs={open} className="mx-4 border-t border-[var(--border)] pb-2.5 pt-2" />}
               </li>
             );
           })}

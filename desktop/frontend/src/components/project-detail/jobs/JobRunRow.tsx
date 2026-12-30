@@ -79,6 +79,14 @@ export function JobRunRow({
         >
           {label}
         </span>
+        {root.startedBy && (
+          <span
+            title={root.startedBy}
+            className="min-w-0 shrink-[2] truncate text-[13px] text-[var(--text-secondary)]"
+          >
+            {root.startedBy}
+          </span>
+        )}
         {stats && (
           <span className="min-w-0 shrink-[4] truncate text-[12px] tabular-nums text-[var(--text-muted)]">
             {stats}

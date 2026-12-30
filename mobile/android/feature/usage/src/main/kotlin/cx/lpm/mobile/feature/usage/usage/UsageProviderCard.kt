@@ -38,8 +38,10 @@ import cx.lpm.mobile.feature.usage.ui.groupedCard
  * replaced by nothing.
  *
  * [now] is the phone's clock, for the windows the tools stamped; [macNow] the same
- * moment on the Mac's clock, for the `updatedAt` the Mac stamped. [footer] holds the
- * lines a usage row adds; [fiveHourFirst] leads with the 5-hour meter.
+ * moment on the Mac's clock, for the `updatedAt` the Mac stamped. [plan] is a Claude
+ * account's, left out while it isn't known: its reading names only the model that replied
+ * last, where Codex's has the plan itself. [footer] holds the lines a usage row adds;
+ * [fiveHourFirst] leads with the 5-hour meter.
  */
 @Composable
 internal fun UsageProviderCard(
@@ -49,6 +51,7 @@ internal fun UsageProviderCard(
     title: String,
     modifier: Modifier = Modifier,
     subtitle: String? = null,
+    plan: String? = null,
     footer: List<String> = emptyList(),
     fill: Color = LpmTheme.colors.secondarySystemGroupedBackground,
     fiveHourFirst: Boolean = false,
@@ -57,18 +60,29 @@ internal fun UsageProviderCard(
 ) {
     val stale = macNow - data.updatedAt > STALE_MS
     val old = macNow - data.updatedAt > OLD_MS
+    val tag = (if (data.provider == "claude") plan else data.label)?.ifEmpty { null }
+    // The way to a fresh reading while the one shown is getting old.
+    val rereader = reader?.takeIf { stale && !old }
     Column(
         modifier
             .fillMaxWidth()
             .groupedCard(color = fill)
             .padding(16.dp)
     ) {
-        CardHeader(data, title, subtitle, stale, macNow)
+        CardHeader(data, title, subtitle, tag, stale, macNow, rereader)
         CardDivider()
         if (old) {
             UsageOldReading(data, macNow, reader = reader)
         } else {
             CardMeters(data, now, stale, fiveHourFirst, reminder)
+            rereader?.error?.let {
+                Text(
+                    it,
+                    style = LpmTheme.typography.caption1,
+                    color = LpmTheme.colors.red,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+            }
         }
         if (footer.isNotEmpty()) {
             CardDivider()
@@ -144,8 +158,10 @@ private fun CardHeader(
     data: ProviderLimits,
     title: String,
     subtitle: String?,
+    tag: String?,
     stale: Boolean,
-    macNow: Double
+    macNow: Double,
+    rereader: UsageReader?
 ) {
     val colors = LpmTheme.colors
     Column(
@@ -162,15 +178,20 @@ private fun CardHeader(
                     title,
                     style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold)
                 )
-                val label = data.label
-                if (!label.isNullOrEmpty()) PlanCapsule(label)
+                if (tag != null) PlanCapsule(tag)
             }
-            Text(
-                updatedText(data.updatedAt, macNow),
-                style = LpmTheme.typography.caption2.copy(fontFeatureSettings = "tnum"),
-                color = colors.secondaryLabel,
-                modifier = Modifier.alpha(if (stale) 0.6f else 1f)
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    updatedText(data.updatedAt, macNow),
+                    style = LpmTheme.typography.caption2.copy(fontFeatureSettings = "tnum"),
+                    color = colors.secondaryLabel,
+                    modifier = Modifier.alpha(if (stale) 0.6f else 1f)
+                )
+                if (rereader != null) UsageReadButton(rereader)
+            }
         }
         if (!subtitle.isNullOrEmpty()) {
             Text(

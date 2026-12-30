@@ -3,6 +3,12 @@ import Foundation
 /// The main login's account id, as the Mac names it in lists and usage readings.
 let claudeMainLogin = "default"
 
+/// What the main login goes by until it is named on the Mac.
+let mainLoginName = "Main login"
+
+/// A project that sets no account of its own.
+let sameAsSettings = "Same as Settings"
+
 /// One Claude login the Mac knows: the main login first, then each account
 /// added in the Mac's Settings › Accounts & usage › Claude.
 struct ClaudeAccountInfo: Identifiable {
@@ -14,6 +20,8 @@ struct ClaudeAccountInfo: Identifiable {
     let email: String
     /// "max", "pro", "team", "enterprise", or "" when unknown.
     let plan: String
+    /// The plan as people know it ("Max 20x"); nil when unknown.
+    let planLabel: String?
     /// Confirmed on the Mac as this person's alone, which an account needs
     /// before it takes turns in a list.
     let confirmed: Bool
@@ -26,12 +34,13 @@ struct ClaudeAccountInfo: Identifiable {
         signedIn = o["signedIn"] as? Bool ?? false
         email = o["email"] as? String ?? ""
         plan = o["plan"] as? String ?? ""
+        planLabel = (o["planLabel"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         confirmed = o["confirmed"] as? Bool ?? false
         sameAs = (o["sameAs"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         let named = (o["label"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         name = named
         if id == claudeMainLogin {
-            label = "Main login"
+            label = named ?? mainLoginName
         } else {
             label = named ?? (email.isEmpty ? "Removed account" : email)
         }
@@ -96,7 +105,7 @@ struct ClaudeAccounts {
 
     /// An id's name; "" is the main login, as a pin writes it.
     func label(_ id: String) -> String {
-        if id.isEmpty || id == claudeMainLogin { return "Main login" }
+        if id.isEmpty || id == claudeMainLogin { return account(claudeMainLogin)?.label ?? mainLoginName }
         return account(id)?.label ?? "Removed account"
     }
 
@@ -107,11 +116,17 @@ struct ClaudeAccounts {
         return account(id) == nil
     }
 
-    /// Which login the main accounts give new sessions right now.
-    var mainNow: String {
-        guard switching.active else { return "Main login" }
-        let name = label(switching.current[""] ?? claudeMainLogin)
-        return switching.paused == nil ? name : "Paused · \(name)"
+    /// What "Same as Settings" means right now: the main accounts in their order,
+    /// with the one new sessions are on once they moved past the first.
+    var settingsNow: String {
+        guard switching.active else { return "Switching is off, so \(label(claudeMainLogin))" }
+        let members = switching.members[""].flatMap { $0.isEmpty ? nil : $0 }
+        let current = switching.current[""]
+        let first = members?.first ?? current ?? claudeMainLogin
+        if switching.paused != nil { return "Switching is paused, so \(label(current ?? first))" }
+        let order = (members ?? [first]).map(label).joined(separator: ", then ")
+        guard let current, current != first else { return order }
+        return "\(order) · now \(label(current))"
     }
 
     /// Why an account can't join a list from the phone, or nil when it can.
@@ -126,7 +141,7 @@ struct ClaudeAccounts {
     func describe(_ own: ClaudeOwnChoice) -> String {
         if let account = own.account { return label(account) }
         if !own.list.isEmpty { return own.list.map(label).joined(separator: ", ") }
-        return "Main accounts"
+        return sameAsSettings
     }
 }
 

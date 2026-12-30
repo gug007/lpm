@@ -10,6 +10,9 @@ final class KeepAwakeStore {
     /// When the set time or the after-agents countdown ends, on this phone's clock.
     private(set) var endsAt: Date?
     var error: String?
+    /// What Keep awake was before a limit bar's button started it, by what waits for the
+    /// reset (`KeepAwakeStore+Limit`).
+    var held: [String: LimitAwake.Before] = [:]
     /// Requests from Siri or Shortcuts waiting on the Mac's answer, by request.
     @ObservationIgnored private var waiting: [UUID: CheckedContinuation<String?, Never>] = [:]
 

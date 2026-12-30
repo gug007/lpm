@@ -46,6 +46,10 @@ fun ClaudeOrgQuestionPrompt(
         ClaudeOrgQuestion.Use.Conversation ->
             stringResource(R.string.claudeaccount_org_title_conversation, account) to
                 stringResource(R.string.claudeaccount_org_confirm_conversation, account)
+
+        ClaudeOrgQuestion.Use.Session ->
+            stringResource(R.string.claudeaccount_org_title_session, account) to
+                stringResource(R.string.claudeaccount_org_confirm_project, account)
     }
     LpmAlert(
         title = title,

@@ -37,10 +37,15 @@ import cx.lpm.mobile.feature.automations.R as AutomationsR
 
 /**
  * The name is already in the bar, so the header spends its row on what the bar can't
- * say: where the job runs and what it's doing right now.
+ * say: where the job runs and what it's doing right now, with a shared one's projects to
+ * switch between.
  */
 @Composable
-fun DetailHeader(state: AutomationDetailUiState, modifier: Modifier = Modifier) {
+fun DetailHeader(
+    state: AutomationDetailUiState,
+    onPickProject: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val job = state.job ?: return
     ListSection(modifier = modifier) {
         ListRow(verticalPadding = 14.dp) {
@@ -61,6 +66,9 @@ fun DetailHeader(state: AutomationDetailUiState, modifier: Modifier = Modifier) 
                 tone = state.pillTone,
                 since = state.here.since ?: job.runningSince
             )
+        }
+        if (state.projects.isNotEmpty()) {
+            AutomationProjectSwitch(state.projects, state.project, onPickProject)
         }
         if (!job.valid) InvalidRow(job)
     }
@@ -119,6 +127,7 @@ fun ScheduleGroup(
             valueLines = 3
         )
     }
+    state.lastCheck?.let { TimeRow(stringResource(AutomationsR.string.detail_last_check), it) }
     state.lastRun?.let { TimeRow(stringResource(AutomationsR.string.detail_last_run), it) }
 }
 
@@ -183,7 +192,7 @@ fun RunHistorySection(
     actions: AutomationDetailActions,
     modifier: Modifier = Modifier
 ) {
-    var showAll by rememberSaveable { mutableStateOf(false) }
+    var showAll by rememberSaveable(state.project) { mutableStateOf(false) }
     val runs = state.runs
     val shown = if (showAll) runs else runs.take(HISTORY_PREVIEW)
     ListSection(

@@ -9,7 +9,7 @@ import {
   TerminalTabOp,
 } from "../../../bridge/commands";
 import { agentSessionOf } from "../../agentSession";
-import { accountLabel } from "../../claudePoolText";
+import { claudeAccountName } from "../../store/claudeAccountName";
 import { withClaudeChoices } from "../../claudeChoices";
 import { isClaudeTab } from "../../claudeTab";
 import { forkedSessionOf } from "../../forkSession";
@@ -52,7 +52,7 @@ export function useClaudeAccountSwitch({
   restartTerminal,
 }: UseClaudeAccountSwitchProps) {
   return useCallback(
-    async (oldId: string, account: string, label = accountLabel(account)) => {
+    async (oldId: string, account: string, label = claudeAccountName(projectName, account)) => {
       if (IS_MIRROR_WINDOW) return forward("switchClaudeAccount", oldId, account, label);
       const tab = terminalTabOf(treeRef.current, oldId)?.tab;
       if (!tab || !isClaudeTab(tab)) return;

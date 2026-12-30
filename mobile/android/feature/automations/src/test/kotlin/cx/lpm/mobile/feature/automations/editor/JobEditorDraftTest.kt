@@ -32,6 +32,23 @@ class JobEditorDraftTest {
     )
 
     @Test
+    fun `every project, an answer's run and a job's own project keep their shapes`() {
+        val shared = """{"label":"Docs","schedule":{"at":"09:00"},"run":{"prompt":"Look",""" +
+            """"memory":true},"onAnswer":{"cmd":"make ship"}}"""
+        roundTrip(shared)
+        assertTrue(JobEditorDraft.from(body(shared)).everyProject)
+        val own = JobEditorDraft.from(body(shared), project = "blog")
+        assertFalse(own.everyProject)
+        assertEquals(listOf("blog"), own.targets)
+        val every = JobEditorDraft(targets = listOf("blog")).withEveryProject(true)
+        assertEquals(emptyList<String>(), every.targets)
+        assertFalse("projects" in every.buildJob(writesProjects = true))
+        val one = every.withOnlyTarget("blog")
+        assertFalse(one.everyProject)
+        assertEquals(listOf("blog"), one.targets)
+    }
+
+    @Test
     fun `commands, intervals, manual runs and actions round-trip too`() {
         roundTrip(
             """{"label":"Nightly","schedule":{"at":"03:00"},"run":{"cmd":"npm test"}}""",
@@ -152,7 +169,8 @@ class JobEditorDraftTest {
     @Test
     fun `the form's linked controls move together`() {
         val d = JobEditorDraft()
-        assertEquals(listOf("mon"), d.withRepeat(RepeatChoice.Days).days)
+        assertEquals(RepeatChoice.Days, d.withRepeat(RepeatChoice.Days).repeat)
+        assertEquals(emptyList<String>(), d.withRepeat(RepeatChoice.Days).days)
         assertEquals(
             RepeatChoice.Daily,
             d.withRepeat(RepeatChoice.Days).withRepeat(RepeatChoice.Daily).repeat
@@ -208,6 +226,7 @@ class JobEditorDraftTest {
                 "for you and changes each day.",
             JobEditorDraft(
                 days = listOf("wed", "mon"),
+                weekly = true,
                 randomWindow = true,
                 timesPerDay = 3
             ).scheduleSummary()
@@ -217,6 +236,7 @@ class JobEditorDraftTest {
                 "automations set to the same hour don't all begin at once.",
             JobEditorDraft(
                 days = listOf("mon", "tue", "wed", "thu", "fri"),
+                weekly = true,
                 randomDays = true,
                 pickDays = 2
             ).scheduleSummary()

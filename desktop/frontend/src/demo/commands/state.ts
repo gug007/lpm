@@ -157,6 +157,9 @@ export function project(name: string): Project | undefined {
   return projects.get(name);
 }
 
+/** The project a copy was made from, or the project itself. */
+export const originalName = (name: string): string => projects.get(name)?.parentName ?? name;
+
 export function sshProject(host: string): Project | undefined {
   return [...projects.values()].find((p) => p.sshHost === host) ?? projects.get(host);
 }

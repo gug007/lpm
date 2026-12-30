@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 import { defaultJobDraft, validateJobDraft, type JobDraft } from "./jobsFormat";
-import { actionsReadable, agentIgnoringReadOnly, missingAction, type JobRunFacts } from "./jobRunProblems";
+import {
+  actionsReadable,
+  agentIgnoringReadOnly,
+  everyProjectProblem,
+  missingAction,
+  type JobRunFacts,
+} from "./jobRunProblems";
 import type { ActionInfo } from "./types";
 
 const action = (name: string, children?: ActionInfo[]): ActionInfo => ({
@@ -76,8 +82,31 @@ describe("an action", () => {
     const none = facts({ actions: null });
     expect(validateJobDraft(runs("deploy", { targets: [] }), none)).toBe(wanted);
     expect(validateJobDraft(runs("deploy", { targets: ["web", "api"] }), none)).toBe(wanted);
+    expect(validateJobDraft(runs("deploy", { targets: [], everyProject: true }), none)).toBe(wanted);
     expect(
       validateJobDraft(runs("deploy", { targets: ["web", "api"] }), { ...none, keepsSharedAction: true }),
     ).toBeNull();
+  });
+});
+
+describe("every project", () => {
+  const event = (over: Partial<JobDraft>) => prompt({ scheduleKind: "event", ...over });
+
+  it("suits a prompt on a schedule or an event each project has", () => {
+    expect(everyProjectProblem(prompt())).toBeNull();
+    expect(everyProjectProblem(event({ eventOn: "ciFailed" }))).toBeNull();
+    expect(everyProjectProblem(event({ eventOn: "issueAssigned", eventTracker: "github" }))).toBeNull();
+  });
+
+  it("doesn't suit one project's action, or an email or a Linear issue, which start one run", () => {
+    expect(everyProjectProblem(runs("deploy"))).toBe("An action belongs to one project");
+    expect(everyProjectProblem(event({ eventOn: "mailReceived" }))).toContain("An email starts one run");
+    expect(everyProjectProblem(event({ eventOn: "issueAssigned", eventTracker: "linear" }))).toContain(
+      "A Linear issue starts one run",
+    );
+  });
+
+  it("can always be left", () => {
+    expect(everyProjectProblem(event({ eventOn: "mailReceived", everyProject: true }))).toBeNull();
   });
 });

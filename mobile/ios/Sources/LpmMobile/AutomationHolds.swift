@@ -43,14 +43,9 @@ func automationHoldSince(_ since: Int?, now: Date = Date(), calendar: Calendar =
                          locale: Locale = .current) -> String {
     guard let since else { return "On hold" }
     let date = Date(timeIntervalSince1970: TimeInterval(since))
-    let ago = calendar.dateComponents([.day], from: calendar.startOfDay(for: date),
-                                      to: calendar.startOfDay(for: now)).day ?? 0
-    let when = switch ago {
-    case ...0: date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
-    case 1: "yesterday"
-    case ..<7: date.formatted(.dateTime.weekday(.wide).locale(locale))
-    default: date.formatted(.dateTime.month(.abbreviated).day().locale(locale))
-    }
+    let when = date >= calendar.startOfDay(for: now)
+        ? date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: locale))
+        : automationDayWord(date, now: now, calendar: calendar, locale: locale)
     return "On hold since \(when)"
 }
 

@@ -30,6 +30,12 @@ export function isUnread(job: ListJob): boolean {
   return (job.unread ?? 0) > 0;
 }
 
+// What's new in one of the job's projects. An older lpm only adds them all up.
+export function unreadIn(job: ListJob, project: string): number {
+  if (!job.unreadIn) return job.unread ?? 0;
+  return job.unreadIn.find((entry) => entry.project === project)?.count ?? 0;
+}
+
 // Jobs waiting on the user lead the list: first a question to answer, then a
 // setup that can't run and would otherwise sink for want of a last run.
 function pressing(job: ListJob): number {

@@ -15,7 +15,7 @@ export function IntervalRows({
   draft: JobDraft;
   patch: (values: Partial<JobDraft>) => void;
 }) {
-  const someDays = draft.intervalDays.length > 0;
+  const someDays = draft.certainDays || draft.intervalDays.length > 0;
 
   return (
     <>
@@ -103,7 +103,9 @@ export function IntervalRows({
       <Row label="Days">
         <RowSelect
           value={someDays ? "some" : "all"}
-          onChange={(v) => patch({ intervalDays: v === "some" ? WORKDAYS : [] })}
+          onChange={(v) =>
+            patch(v === "some" ? { certainDays: true, intervalDays: WORKDAYS } : { certainDays: false, intervalDays: [] })
+          }
           options={[
             { value: "all", label: "Every day" },
             { value: "some", label: "Certain days" },
@@ -114,7 +116,7 @@ export function IntervalRows({
         <Row label="On" alignTop>
           <WeekdayPicker
             value={draft.intervalDays}
-            onChange={(intervalDays) => patch({ intervalDays })}
+            onChange={(intervalDays) => patch({ certainDays: true, intervalDays })}
           />
         </Row>
       )}

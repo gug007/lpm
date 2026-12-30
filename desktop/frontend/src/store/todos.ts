@@ -11,7 +11,12 @@ interface Snapshot {
   items: Todo[];
 }
 
-export type TodoChange = Partial<Pick<Todo, "project" | "text" | "status" | "agent" | "tab" | "nextOn">>;
+export type TodoChange = Partial<
+  Pick<Todo, "project" | "text" | "status" | "agent" | "tab" | "session" | "ended" | "nextOn">
+> & {
+  // With status "running": the same run goes on, asked to change something.
+  goesOn?: boolean;
+};
 
 export { useTodos };
 

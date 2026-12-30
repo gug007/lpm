@@ -9,6 +9,7 @@ import type { CommandMap } from "../backend";
 import { emitEvent, replayOnListen } from "../ipc";
 import type { AgentKind, SeedSession } from "../seed/types";
 import { createShell, type Shell } from "../shell/shell";
+import { continuedRun } from "./continuedRuns";
 import { dirEntries } from "./files";
 import { joinAbs, normalizePath, relTo } from "../../path";
 import { announceTurnEnd } from "../tour/turnEnd";
@@ -165,7 +166,7 @@ function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
         const resumed = cmd.resumeId ? seeded.get(cmd.resumeId) : undefined;
         if (resumed) {
           movePaneStatus(name, resumed.pane, id);
-          attachSeededTodoTab(name, id);
+          attachSeededTodoTab(name, id, `${cmd.kind}/${sessionId}`);
         }
         const key = statusKey(cmd.kind, sessionId, id);
         noteTerminalSession(id, sessionId);
@@ -201,7 +202,7 @@ function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
             model: cmd.model,
             effort: cmd.effort,
             sessionId,
-            resume: resumed?.session,
+            resume: resumed?.session ?? continuedRun(cmd.resumeId),
           },
         );
       },

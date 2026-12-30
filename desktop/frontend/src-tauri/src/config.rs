@@ -3318,6 +3318,8 @@ fn global_project_info() -> Value {
 pub struct SpawnInfo {
     pub file_name: String,
     pub session: String,
+    /// The original of a duplicate or a worktree; empty for any other project.
+    pub parent_name: String,
     pub root: String,
     pub is_remote: bool,
     pub ssh: SshSettings, // zero-valued when local
@@ -3356,6 +3358,7 @@ pub fn spawn_info(name: &str) -> Result<SpawnInfo, String> {
         return Ok(SpawnInfo {
             file_name: RESERVED_PROJECT_NAME.to_string(),
             session: RESERVED_PROJECT_NAME.to_string(),
+            parent_name: String::new(),
             root: global_root(),
             is_remote: false,
             ssh: SshSettings::default(),
@@ -3391,6 +3394,7 @@ pub fn spawn_info(name: &str) -> Result<SpawnInfo, String> {
     Ok(SpawnInfo {
         file_name: name.to_string(),
         session,
+        parent_name: y.parent_name,
         root,
         is_remote,
         ssh,

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { DailyUsage, TokenUsage } from "../../types";
-import { nearestIndex, niceMax, stackSegments, visibleDaily } from "./chartScale";
+import {
+  axisMax,
+  barAmounts,
+  formatAmount,
+  nearestIndex,
+  niceMax,
+  niceTicks,
+  stackSegments,
+  visibleDaily,
+} from "./chartScale";
+import { day as usageDay } from "./statsFixtures";
+import { estimateDailyCost } from "./statsCost";
 
 const emptyTokens: TokenUsage = {
   inputTokens: 0,
@@ -57,23 +68,50 @@ describe("stackSegments", () => {
   };
 
   it("scales against niceMax in volume mode", () => {
-    const seg = stackSegments(day, "volume", 200);
+    const seg = stackSegments(barAmounts(day, "volume"), "volume", 200);
     expect(seg.claude).toBeCloseTo(0.45, 6);
     expect(seg.codex).toBeCloseTo(0.3, 6);
   });
 
   it("normalizes to full height in share mode", () => {
-    const seg = stackSegments(day, "share", 200);
+    const seg = stackSegments(barAmounts(day, "share"), "share", 200);
     expect(seg.claude + seg.codex).toBeCloseTo(1, 6);
   });
 
   it("guards a zero-total day in share mode", () => {
-    const seg = stackSegments(
-      { date: "x", claudeTokens: 0, codexTokens: 0, totalTokens: 0, models: [] },
-      "share",
-      200,
-    );
-    expect(seg).toEqual({ claude: 0, codex: 0 });
+    expect(stackSegments({ claude: 0, codex: 0 }, "share", 200)).toEqual({ claude: 0, codex: 0 });
+  });
+});
+
+describe("a chart of dollars", () => {
+  const spent = usageDay("2026-10-13", [
+    { project: "web", total: 40_000_000 },
+    { project: "api", total: 10_000_000, provider: "codex" },
+  ]);
+
+  it("splits a bar's price by agent and adds up to the page's estimate", () => {
+    const bar = barAmounts(spent, "cost");
+    expect(bar.claude).toBeGreaterThan(0);
+    expect(bar.codex).toBeGreaterThan(0);
+    expect(bar.claude + bar.codex).toBeCloseTo(estimateDailyCost(spent.models), 6);
+  });
+
+  it("writes the axis, the peak and the average in dollars", () => {
+    expect(niceTicks(axisMax(247, "cost"), "cost").map((tick) => tick.label)).toEqual([
+      "0",
+      "$250",
+      "$500",
+    ]);
+    expect(formatAmount(247, "cost")).toBe("$247");
+    expect(formatAmount(2_500_000, "volume")).toBe("2.5M");
+  });
+
+  it("keeps an axis of cents readable", () => {
+    expect(niceTicks(axisMax(0.001, "cost"), "cost").map((tick) => tick.label)).toEqual([
+      "0",
+      "$0.01",
+      "$0.02",
+    ]);
   });
 });
 

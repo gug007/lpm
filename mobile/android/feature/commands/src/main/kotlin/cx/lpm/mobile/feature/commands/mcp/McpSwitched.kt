@@ -19,12 +19,9 @@ data class McpSwitched(
  * its own switch was flipped, from the row's menu.
  */
 internal fun Resources.switched(row: McpServerRow, on: Boolean, agent: McpAgent?): McpSwitched {
-    val label = { a: McpAgent ->
-        getString(if (a == McpAgent.Claude) R.string.mcp_agent_claude else R.string.mcp_agent_codex)
-    }
     if (agent != null) {
         val id = if (on) R.string.mcp_on_agent_toast else R.string.mcp_off_agent_toast
-        return McpSwitched(getString(id, row.name, label(agent)))
+        return McpSwitched(getString(id, row.name, agentLabel(agent)))
     }
     val still = row.everywhereAgents.firstOrNull { it.on }?.agent
     if (on || still == null) {
@@ -36,11 +33,11 @@ internal fun Resources.switched(row: McpServerRow, on: Boolean, agent: McpAgent?
         }
         return McpSwitched(getString(id, row.name))
     }
-    val here = row.agents.filter { !it.everywhere }.map { label(it.agent) }
+    val here = row.agents.filter { !it.everywhere }.map { agentLabel(it.agent) }
     return McpSwitched(
         text = getString(R.string.mcp_off_in_here_toast, row.name, andList(here)),
-        detail = getString(R.string.mcp_still_uses, label(still)),
+        detail = getString(R.string.mcp_still_uses, agentLabel(still)),
         still = still,
-        turnOff = getString(R.string.mcp_turn_off_too, label(still))
+        turnOff = getString(R.string.mcp_turn_off_too, agentLabel(still))
     )
 }

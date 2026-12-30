@@ -1,13 +1,17 @@
 package cx.lpm.mobile.feature.automations.editor
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.PickerRow
@@ -63,11 +67,6 @@ private fun NameSection(draft: JobEditorDraft, onEdit: DraftEdit) {
 @Composable
 private fun RunSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
     val draft = state.draft
-    val modes = buildList {
-        add(RunMode.Prompt)
-        add(RunMode.Cmd)
-        if (state.offersAction) add(RunMode.Action)
-    }
     val modeLabels = mapOf(
         RunMode.Prompt to stringResource(R.string.editor_mode_prompt),
         RunMode.Cmd to stringResource(R.string.editor_mode_cmd),
@@ -76,15 +75,15 @@ private fun RunSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
     ListSection(
         header = stringResource(R.string.editor_does),
         headerStyle = ListHeaderStyle.Title,
-        footer = if (draft.runMode == RunMode.Prompt) {
-            stringResource(R.string.editor_access_footer)
+        footerContent = if (draft.runMode == RunMode.Prompt) {
+            { PromptFooter(state.missingAgentNote) }
         } else {
             null
         }
     ) {
         PickerRow(
             title = stringResource(R.string.editor_does),
-            options = modes,
+            options = listOf(RunMode.Prompt, RunMode.Cmd, RunMode.Action),
             selected = draft.runMode,
             onSelect = { mode -> onEdit { it.copy(runMode = mode) } },
             optionLabel = { modeLabels.getValue(it) }
@@ -106,6 +105,23 @@ private fun RunSection(state: AutomationEditorUiState, onEdit: DraftEdit) {
     }
 }
 
+/** What the agent may do, under why its runs can't start when it isn't there. */
+@Composable
+private fun PromptFooter(missingAgentNote: String?) {
+    val colors = LpmTheme.colors
+    val style = LpmTheme.typography.footnote.copy(lineHeight = 16.sp)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (missingAgentNote != null) {
+            Text(missingAgentNote, style = style, color = colors.orange)
+        }
+        Text(
+            stringResource(R.string.editor_access_footer),
+            style = style,
+            color = colors.secondaryLabel
+        )
+    }
+}
+
 @Composable
 private fun PromptRows(state: AutomationEditorUiState, onEdit: DraftEdit) {
     val draft = state.draft
@@ -120,7 +136,13 @@ private fun PromptRows(state: AutomationEditorUiState, onEdit: DraftEdit) {
     val defaultLabel = state.defaultAgent
         ?.let { stringResource(R.string.editor_agent_default_named, agentLabel(it)) }
         ?: stringResource(R.string.editor_agent_default)
-    val agents = mapOf("" to defaultLabel) + AGENT_LABELS
+    val agents = mapOf("" to defaultLabel) + AGENT_LABELS.mapValues { (id, label) ->
+        if (id in state.missingAgents) {
+            stringResource(R.string.editor_agent_missing, label)
+        } else {
+            label
+        }
+    }
     PickerRow(
         title = stringResource(R.string.editor_agent),
         options = agents.keys.toList(),

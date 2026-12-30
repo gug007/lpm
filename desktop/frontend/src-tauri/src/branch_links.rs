@@ -87,7 +87,7 @@ pub fn branch_pulls(cwd: String) -> Vec<BranchPull> {
     })
 }
 
-fn web_repo(cwd: &str) -> Option<(&'static str, String)> {
+pub(crate) fn web_repo(cwd: &str) -> Option<(&'static str, String)> {
     match githost::forge(cwd) {
         Forge::GitLab(repo) => Some(("gitlab", format!("https://{}/{}", repo.host, repo.path))),
         Forge::GitHub => {

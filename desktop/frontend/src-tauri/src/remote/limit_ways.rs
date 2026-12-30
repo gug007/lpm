@@ -4,7 +4,7 @@
 //! happen, as it does for the desktop's bar.
 use super::{agent_screen, queued, RemoteHub};
 use crate::agent_screen_held::{read, Held};
-use crate::claude_limit_stops::{view, Kind, StopView};
+use crate::claude_limit_stops::{alike, view, Kind, StopView};
 use crate::rt::AppHandle;
 use crate::send_later::{SendLaterStore, CHANGED_EVENT};
 use crate::send_later_model::{NewPrompt, PromptState, ScheduledPrompt};
@@ -29,11 +29,11 @@ pub(super) fn available() -> bool {
     queued::available()
 }
 
-/// Another Claude model for one that ran out: what `/model` takes and its name
-/// (otherClaudeModel in aiLimit.ts).
+/// The Claude model to offer first for one that ran out: what `/model` takes and
+/// its name (claudeModelsLeft in limitModels.ts).
 fn other_model(ran_out: &str) -> (&'static str, &'static str) {
     match ran_out.to_lowercase().as_str() {
-        "opus" | "fable" => ("sonnet", "Sonnet"),
+        "opus" => ("sonnet", "Sonnet"),
         _ => ("opus", "Opus"),
     }
 }
@@ -43,11 +43,13 @@ fn waits_for_reset(item: &ScheduledPrompt) -> bool {
 }
 
 /// The stop as the phone lists it. `set` is what already waits for the tab's
-/// reset; `waits_itself`, whether Claude Code is waiting the limit out alone.
+/// reset; `waits_itself`, whether Claude Code is waiting the limit out alone;
+/// `others`, how many more tabs could be continued with this one.
 fn listed(
     stop: &StopView,
     set: Option<&ScheduledPrompt>,
     waits_itself: impl FnOnce() -> bool,
+    others: impl FnOnce() -> usize,
 ) -> Value {
     let mut out = json!(stop);
     match stop.kind {
@@ -61,6 +63,10 @@ fn listed(
             }
             if stop.resets_at > 0 && !waits_itself() {
                 out["continueAt"] = json!(stop.resets_at * 1000 + AFTER_RESET_MS);
+                let others = if set.is_none() { others() } else { 0 };
+                if others > 0 {
+                    out["alike"] = json!(others + 1);
+                }
             }
         }
         Kind::Hold => {}
@@ -79,13 +85,34 @@ fn tab_key(hub: &RemoteHub, terminal: &str) -> Option<String> {
     hub.inner.tab_keys.lock().unwrap().get(terminal).cloned()
 }
 
-fn set_for(app: &AppHandle, project: &str, key: &str) -> Option<ScheduledPrompt> {
-    crate::send_later::send_later_list(app.state::<Arc<SendLaterStore>>())
-        .items
+fn scheduled(app: &AppHandle) -> Vec<ScheduledPrompt> {
+    crate::send_later::send_later_list(app.state::<Arc<SendLaterStore>>()).items
+}
+
+fn set_for<'a>(
+    items: &'a [ScheduledPrompt],
+    project: &str,
+    key: &str,
+) -> Option<&'a ScheduledPrompt> {
+    items.iter().find(|item| {
+        waits_for_reset(item) && item.project_name == project && item.history_key == key
+    })
+}
+
+/// The other tabs `terminal`'s limit stopped that nothing continues yet
+/// (useSameLimitTabs.ts).
+fn others_to_continue(
+    items: &[ScheduledPrompt],
+    hub: &RemoteHub,
+    terminal: &str,
+) -> Vec<(String, String)> {
+    alike(terminal)
         .into_iter()
-        .find(|item| {
-            waits_for_reset(item) && item.project_name == project && item.history_key == key
+        .filter(|(project, id)| {
+            tab_key(hub, id).is_some_and(|key| set_for(items, project, &key).is_none())
+                && !waits_itself(hub, id)
         })
+        .collect()
 }
 
 /// `terminal`'s stop with its ways on, None while it shows none.
@@ -99,8 +126,14 @@ pub(super) fn limit_stop(
     if !available() {
         return Some(json!(stop));
     }
-    let set = tab_key(hub, terminal).and_then(|key| set_for(app, project, &key));
-    Some(listed(&stop, set.as_ref(), || waits_itself(hub, terminal)))
+    let items = scheduled(app);
+    let set = tab_key(hub, terminal).and_then(|key| set_for(&items, project, &key));
+    Some(listed(
+        &stop,
+        set,
+        || waits_itself(hub, terminal),
+        || others_to_continue(&items, hub, terminal).len(),
+    ))
 }
 
 const OVER: &str = "That limit is over. Send a message to go on.";
@@ -124,7 +157,7 @@ fn at_reset(app: &AppHandle, hub: &RemoteHub, project: &str, terminal: &str) -> 
     let stop = view(terminal).filter(|stop| stop.kind == Kind::Limit && stop.resets_at > 0);
     let stop = stop.ok_or(OVER)?;
     let key = tab_key(hub, terminal).ok_or("That tab isn't open on the Mac any more.")?;
-    if set_for(app, project, &key).is_some() {
+    if set_for(&scheduled(app), project, &key).is_some() {
         return Ok(());
     }
     if waits_itself(hub, terminal) {
@@ -145,11 +178,37 @@ fn at_reset(app: &AppHandle, hub: &RemoteHub, project: &str, terminal: &str) -> 
     queued::hold(app, prompt).map(drop)
 }
 
+/// `continueAtReset` with `all`: the same in every tab the limit stopped.
+fn all_at_reset(
+    app: &AppHandle,
+    hub: &RemoteHub,
+    project: &str,
+    terminal: &str,
+) -> Result<(), String> {
+    let others = others_to_continue(&scheduled(app), hub, terminal);
+    at_reset(app, hub, project, terminal)?;
+    let failed: Vec<String> = others
+        .iter()
+        .filter_map(|(project, id)| at_reset(app, hub, project, id).err())
+        .collect();
+    match failed.as_slice() {
+        [] => Ok(()),
+        [one] => Err(format!("Couldn't schedule 1 agent: {one}")),
+        [first, ..] => Err(format!(
+            "Couldn't schedule {} agents: {first}",
+            failed.len()
+        )),
+    }
+}
+
 pub(super) fn handle(hub: &RemoteHub, app: &AppHandle, t: &str, v: &Value) -> Value {
     let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default();
     let (project, terminal) = (field("project"), field("id"));
     let result = match t {
         "continueWithModel" => with_model(app, project, terminal),
+        _ if v.get("all").and_then(Value::as_bool) == Some(true) => {
+            all_at_reset(app, hub, project, terminal)
+        }
         _ => at_reset(app, hub, project, terminal),
     };
     match result {
@@ -229,29 +288,39 @@ mod tests {
 
     #[test]
     fn a_models_limit_names_the_model_to_switch_to() {
-        let v = listed(&stop(Kind::Model, 100), None, || false);
+        let v = listed(&stop(Kind::Model, 100), None, || false, || 2);
         assert_eq!(
             v["switchTo"],
             json!({ "model": "sonnet", "label": "Sonnet" })
         );
-        assert!(v.get("continueAt").is_none());
+        assert!(v.get("continueAt").is_none() && v.get("alike").is_none());
         assert_eq!(other_model("Sonnet"), ("opus", "Opus"));
+        assert_eq!(other_model("Fable"), ("opus", "Opus"));
     }
 
     #[test]
     fn an_accounts_limit_says_when_it_can_continue_and_what_is_set() {
         let set = prompt("s1", "app", KIND_LIMIT, 130_000);
-        let v = listed(&stop(Kind::Limit, 100), Some(&set), || false);
+        let v = listed(&stop(Kind::Limit, 100), Some(&set), || false, || 2);
         assert_eq!(v["continueAt"], 130_000);
         assert_eq!(v["continues"], json!({ "id": "s1", "at": 130_000 }));
         assert_eq!(v["accountLabel"], "Main login");
+        assert!(v.get("alike").is_none());
+    }
+
+    #[test]
+    fn tabs_the_same_limit_stopped_count_with_this_one() {
+        let limit = stop(Kind::Limit, 100);
+        assert_eq!(listed(&limit, None, || false, || 2)["alike"], 3);
+        assert!(listed(&limit, None, || false, || 0).get("alike").is_none());
+        assert!(listed(&limit, None, || true, || 2).get("alike").is_none());
     }
 
     #[test]
     fn nothing_to_set_without_a_reset_or_while_claude_waits_by_itself() {
-        let unknown = listed(&stop(Kind::Limit, 0), None, || false);
-        let itself = listed(&stop(Kind::Limit, 100), None, || true);
-        let hold = listed(&stop(Kind::Hold, 0), None, || false);
+        let unknown = listed(&stop(Kind::Limit, 0), None, || false, || 0);
+        let itself = listed(&stop(Kind::Limit, 100), None, || true, || 0);
+        let hold = listed(&stop(Kind::Hold, 0), None, || false, || 0);
         for v in [unknown, itself, hold] {
             assert!(v.get("continueAt").is_none(), "{v}");
             assert!(v.get("switchTo").is_none(), "{v}");

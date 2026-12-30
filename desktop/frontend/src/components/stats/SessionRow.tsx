@@ -6,6 +6,8 @@ import { relativeTime } from "../../relativeTime";
 import { useAppStore } from "../../store/app";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { providerMeta } from "./statsDerive";
+import { formatPrice, sessionCost } from "./statsCost";
+import { removedName } from "./statsGroups";
 import { usageModelName } from "./modelRows";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
@@ -26,8 +28,11 @@ export function SessionRow({ session, machineName, local }: SessionRowProps) {
   const [open, setOpen] = useState(false);
   const meta = providerMeta(session.provider);
   const total = session.tokens.totalTokens;
-  const project = useAppStore((s) =>
-    local ? displayNameForProjectName(session.project, s.projects) : session.project,
+  const cost = sessionCost(session);
+  const project = useAppStore(
+    (s) =>
+      removedName(session.project) ??
+      (local ? displayNameForProjectName(session.project, s.projects) : session.project),
   );
 
   const meters: { label: string; value: number }[] = [
@@ -60,14 +65,19 @@ export function SessionRow({ session, machineName, local }: SessionRowProps) {
             {usageModelName(session.model)}
           </span>
         </span>
-        <span className="w-11 shrink-0 text-right tabular-nums text-[var(--text-secondary)]">
-          {formatDuration(session.lastAt - session.startedAt)}
-        </span>
         <span className="w-10 shrink-0 text-right tabular-nums text-[var(--text-muted)]">
           {relativeTime(Math.floor(session.lastAt / 1000))}
         </span>
-        <span className="w-14 shrink-0 text-right font-medium tabular-nums">
+        <span className="w-14 shrink-0 text-right tabular-nums text-[var(--text-secondary)]">
           {formatTokenCount(total)}
+        </span>
+        <span
+          title={cost.note}
+          className={`w-[52px] shrink-0 text-right tabular-nums ${
+            cost.usd === null ? "cursor-help text-[var(--text-muted)]" : "font-medium"
+          }`}
+        >
+          {cost.usd === null ? "—" : formatPrice(cost.usd)}
         </span>
         <ChevronDown
           size={13}
@@ -108,7 +118,9 @@ export function SessionRow({ session, machineName, local }: SessionRowProps) {
               ))}
             </div>
             <div className="mt-3 text-[11px] text-[var(--text-muted)]">
-              Started {fullTimestamp(session.startedAt)} · Last {fullTimestamp(session.lastAt)}
+              Started {fullTimestamp(session.startedAt)} · Ran for{" "}
+              {formatDuration(session.lastAt - session.startedAt)} · Last{" "}
+              {fullTimestamp(session.lastAt)}
             </div>
           </div>
         </div>

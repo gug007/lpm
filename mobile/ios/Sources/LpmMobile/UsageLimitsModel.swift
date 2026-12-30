@@ -81,14 +81,18 @@ struct UsageCard: Identifiable {
     /// The earlier account this one shares a login with, which speaks for it.
     var sameAsTitle: String? = nil
     var email: String? = nil
+    /// The account's plan, where its reading doesn't say it.
+    var plan: String? = nil
 
     var id: String { key }
 }
 
-/// An account's card title: its name on the Mac, or its id; the tool's own name
-/// for the main login.
+/// An account's card title: its name on the Mac, or its id. The main login goes by
+/// the tool's name while it has none and no other account is listed.
 private func usageTitle(_ id: String, tool: String, accounts: [any UsageAccount]) -> String {
-    id == claudeMainLogin ? providerMeta(tool).short : (accounts.first { $0.id == id }?.name ?? id)
+    if let name = accounts.first(where: { $0.id == id })?.name { return name }
+    guard id == claudeMainLogin else { return id }
+    return accounts.contains { $0.id != claudeMainLogin } ? mainLoginName : providerMeta(tool).short
 }
 
 /// The Claude cards, one per account, ordered by title then key so the list does
@@ -124,7 +128,7 @@ private func usageCards(_ snapshot: LimitsSnapshot, tool: String, accounts: [any
             let named = id != claudeMainLogin && account?.name != nil
             return UsageCard(key: key, data: data, title: usageTitle(id, tool: tool, accounts: accounts),
                              subtitle: withAlso(email ?? (named ? id : nil)),
-                             account: id, sameAsTitle: sameAsTitle, email: email)
+                             account: id, sameAsTitle: sameAsTitle, email: email, plan: account?.planLabel)
         }
         .sorted { lhs, rhs in
             switch lhs.title.localizedCompare(rhs.title) {

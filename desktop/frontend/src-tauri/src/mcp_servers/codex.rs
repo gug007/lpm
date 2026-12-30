@@ -81,6 +81,7 @@ fn found(name: String, scope: Scope, path: &Path, t: &dyn TableLike) -> Found {
         on: enabled(t).unwrap_or(true),
         per_project: scope == Scope::Project,
         pending: false,
+        rejected: false,
         override_path: None,
         problem: None,
     }

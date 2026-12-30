@@ -113,6 +113,70 @@ class AutomationEditorViewModelTest {
     }
 
     @Test
+    fun `a new job is offered to run right away`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, AutomationEditorTarget.Create())
+        vm.edit { it.copy(label = "Docs check", prompt = "Update the docs") }
+        t.scheduler.runCurrent()
+        vm.save()
+        t.settle()
+        assertEquals("docs-check", t.store<AutomationsStore>().state.value.created?.id)
+    }
+
+    @Test
+    fun `a duplicate opens with every setting under a name of its own, as a shared one`() =
+        runTest {
+            val t = demoSession()
+            val vm = editor(t, AutomationEditorTarget.Duplicate(t.nightly()))
+            val state = vm.uiState.value
+            assertFalse(state.editing)
+            assertFalse(state.deletable)
+            assertFalse(state.unsaved)
+            assertTrue(state.scopeEditable)
+            assertTrue(state.canSave)
+            assertEquals("Nightly tests copy", state.draft.label)
+            assertEquals("npm test", state.draft.cmd)
+            assertEquals(listOf("storefront"), state.draft.targets)
+
+            vm.edit { it.withEveryProject(true) }
+            t.scheduler.runCurrent()
+            vm.save()
+            t.settle()
+            assertTrue(vm.uiState.value.done)
+            val jobs = t.store<AutomationsStore>().state.value.jobs
+            val copy = jobs.single { it.id == "nightly-tests-copy" }
+            assertEquals("global", copy.source)
+            assertTrue(copy.runTargets.size > 1)
+            assertTrue(jobs.any { it.id == "nightly-tests" })
+        }
+
+    @Test
+    fun `certain days with none picked can't be saved yet`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, AutomationEditorTarget.Edit(t.nightly()))
+        vm.edit { it.withRepeat(RepeatChoice.Days) }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.draft.missesDays)
+        assertFalse(vm.uiState.value.canSave)
+        vm.edit { it.toggleDay("mon") }
+        t.scheduler.runCurrent()
+        assertTrue(vm.uiState.value.canSave)
+    }
+
+    @Test
+    fun `an action's project takes the place of every project`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, AutomationEditorTarget.Create())
+        vm.edit { it.withEveryProject(true) }
+        t.scheduler.runCurrent()
+        assertNull(vm.uiState.value.everyProjectProblem)
+        vm.edit { it.copy(runMode = RunMode.Action).withOnlyTarget("storefront") }
+        t.scheduler.runCurrent()
+        assertEquals("An action belongs to one project", vm.uiState.value.everyProjectProblem)
+        assertEquals("storefront", vm.uiState.value.action.project)
+    }
+
+    @Test
     fun `a job started from a project runs there, and can run one of its actions`() = runTest {
         val t = demoSession()
         val vm = editor(t, AutomationEditorTarget.Create(project = "storefront"))
@@ -132,7 +196,6 @@ class AutomationEditorViewModelTest {
     fun `an action can come before its project, and doesn't follow it to another`() = runTest {
         val t = demoSession()
         val vm = editor(t, AutomationEditorTarget.Create())
-        assertTrue(vm.uiState.value.offersAction)
         vm.edit { it.copy(label = "Deploy", runMode = RunMode.Action) }
         t.scheduler.runCurrent()
         assertNull(vm.uiState.value.action.project)

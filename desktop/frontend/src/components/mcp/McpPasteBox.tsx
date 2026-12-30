@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { FIELD_CLASS } from "../ui/fields";
-import { parsePasted, type PastedServer } from "./mcpParse";
+import { NO_SERVER_FOUND, parsePasted, type PastedServer } from "./mcpParse";
 
 interface McpPasteBoxProps {
   onUse: (server: PastedServer) => void;
@@ -45,7 +45,7 @@ export function McpPasteBox({ onUse, onClose }: McpPasteBoxProps) {
       />
       <div className="flex items-center gap-2">
         <p className={`min-w-0 flex-1 text-[11.5px] ${failed ? "text-[var(--accent-amber-text)]" : "text-[var(--text-muted)]"}`}>
-          {failed ? "No server found in that. Paste its JSON or its mcp add command." : "Paste a server's JSON or its mcp add command."}
+          {failed ? NO_SERVER_FOUND : "Paste a server's JSON or its mcp add command."}
         </p>
         <button
           type="button"

@@ -36,6 +36,8 @@ struct AutomationRowChip {
     let label: String
     let color: Color
     let text: String
+    /// What a question does by itself, and when, for the clock it's read at.
+    var deadline: (Date) -> String = { _ in "" }
 
     init?(_ job: AutomationJob) {
         if job.valid, !job.enabled { return nil }
@@ -48,18 +50,29 @@ struct AutomationRowChip {
             label = job.asks.count > 1 ? "\(job.asks.count) questions" : "Needs you"
             color = .orange
             text = job.asks.first?.summary ?? ""
+            if let ask = job.asks.first, ask.expiresAt != nil {
+                deadline = { automationAskDeadlineShort(ask, now: $0) }
+            }
         case .checksFailed:
-            label = automationChecksFailedLabel
+            label = job.failedStreak?.label ?? automationChecksFailedLabel
             color = .red
-            text = automationChecksFailedText(job)
+            text = automationFailingText(job, only: automationChecksFailedText(job))
         case .failed:
-            label = "Failed"
+            label = job.failedStreak?.label ?? "Failed"
             color = .red
-            text = automationFailureText(job)
+            text = automationFailingText(job, only: automationFailureText(job))
         case nil:
             return nil
         }
     }
+}
+
+/// One that keeps failing starts with when it last worked, in place of how the
+/// newest failure went.
+func automationFailingText(_ job: AutomationJob, only: String) -> String {
+    guard let worked = job.failedStreak?.workedText() else { return only }
+    let reason = automationLastRunTrouble(job) == .failed ? job.lastNote.map { automationNoteLine($0) } ?? "" : ""
+    return "\(worked) · \(reason.isEmpty ? only : reason)"
 }
 
 /// The run did its work, but the command that checks it said no: "pnpm test failed

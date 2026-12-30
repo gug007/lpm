@@ -24,8 +24,11 @@ import cx.lpm.mobile.feature.automations.format.automationEntryLabel
 import cx.lpm.mobile.feature.automations.format.automationEntryTone
 import cx.lpm.mobile.feature.automations.format.automationIsCommandOutput
 import cx.lpm.mobile.feature.automations.format.automationMatching
+import cx.lpm.mobile.feature.automations.format.automationOffersRunAgain
 import cx.lpm.mobile.feature.automations.format.automationResultTone
+import cx.lpm.mobile.feature.automations.format.automationRunAgainBlocked
 import cx.lpm.mobile.feature.automations.format.automationRunPlaceText
+import cx.lpm.mobile.feature.automations.format.automationRunStartText
 import cx.lpm.mobile.feature.automations.format.automationStoppingNote
 import cx.lpm.mobile.feature.automations.format.automationThreadAnswered
 import cx.lpm.mobile.feature.automations.format.automationThreads
@@ -43,6 +46,8 @@ data class MessageUi(
     val quiet: Boolean,
     val label: String,
     val tone: AutomationTone,
+    /** What started the run: "Run by hand", "Started by itself". */
+    val startedBy: String? = null,
     /** The computer that made this run when it wasn't this Mac. */
     val ranOn: String? = null,
     val duration: String?,
@@ -68,6 +73,8 @@ data class AutomationConversationUiState(
     val here: AutomationRunHere = AutomationRunHere(),
     /** Opened on the run still going, which hasn't landed in a run of its own yet. */
     val liveRunGoes: Boolean = false,
+    /** When the live run started and what started it. */
+    val liveStarted: String? = null,
     /** What the live run is doing or where it is, or what stopping it comes to. */
     val liveNote: String? = null,
     /** The run going now is another one: this page takes no reply until it ends. */
@@ -76,6 +83,11 @@ data class AutomationConversationUiState(
     val otherRoot: Long? = null,
     /** The run going now is this conversation's, and the Mac says so. */
     val canStop: Boolean = false,
+    /** What the ended run offers; null while its automation or conversation is under way. */
+    val runActions: RunActionsUi? = null,
+    /** The run asked for from here goes: its page is next. */
+    val startedAgain: Boolean = false,
+    val error: String? = null,
     /** The run's output so far. */
     val live: String = "",
     /** Replies wait while one is out or the automation runs. */
@@ -140,7 +152,9 @@ internal fun AutomationsState.conversationState(
     rootAt: Long,
     watch: AutomationReplyWatch,
     clock: AutomationClock,
-    liveSince: Long
+    liveSince: Long,
+    asked: AutomationRunAsked = AutomationRunAsked(),
+    projectLabel: (String) -> String = { it }
 ): AutomationConversationUiState {
     val key = automationKey(project, jobId)
     val job = automationMatching(jobs, project, jobId)
@@ -174,6 +188,7 @@ internal fun AutomationsState.conversationState(
         pendingMessage = pendingMessage,
         here = here,
         liveRunGoes = liveRunGoes,
+        liveStarted = automationRunStartText(here, clock).takeIf { liveRunGoes },
         liveNote = if (here.stopping) {
             automationStoppingNote(here, job?.runKind.orEmpty())
         } else {
@@ -184,6 +199,24 @@ internal fun AutomationsState.conversationState(
             automationThreadAnswered(it, automationThreads(history[key].orEmpty()))?.root?.at
         },
         canStop = here.run != null && (liveRunGoes || scene.live != null),
+        runActions = if (
+            job == null || thread == null || pendingMessage != null || scene.live != null ||
+            here.running
+        ) {
+            null
+        } else {
+            val again = automationOffersRunAgain(automationThreads(history[key].orEmpty()), thread)
+            val terminalIn = thread.tail.terminalIn
+            RunActionsUi(
+                runAgain = again,
+                blocked = if (again) automationRunAgainBlocked(job, project) else null,
+                terminal = terminalIn.isNotEmpty(),
+                continuedIn = projectLabel(terminalIn).takeIf { asked.continued },
+                pending = key in pending
+            ).takeIf { it.runAgain || it.terminal }
+        },
+        startedAgain = asked.started,
+        error = error,
         live = liveOutput[key]?.text.orEmpty(),
         sending = pendingMessage != null || here.running || key in pending,
         followupError = followupError[key],
@@ -220,6 +253,7 @@ private fun AutomationHistoryEntry.message(
     quiet = !isRoot && result == "completed" && !checkFailed,
     label = automationEntryLabel(this),
     tone = automationEntryTone(this),
+    startedBy = startedBy.ifEmpty { null },
     ranOn = ranOn.ifEmpty { null }?.let { "on $it" },
     duration = durationSecs?.let(::automationDurationText),
     cost = costUsd?.let(::automationCurrencyText),

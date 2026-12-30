@@ -13,6 +13,7 @@ import cx.lpm.mobile.feature.commands.folder.CommandFolderHost
 import cx.lpm.mobile.feature.commands.list.CommandsHost
 import cx.lpm.mobile.feature.commands.other.OtherSkillHost
 import cx.lpm.mobile.feature.commands.other.OtherSkillsHost
+import cx.lpm.mobile.feature.commands.other.SkillChangesHost
 import cx.lpm.mobile.feature.commands.ui.BackButton
 
 /** A page of the "Manage commands" sheet: the lists, or what is pushed over them. */
@@ -24,6 +25,8 @@ private sealed interface ManagePage {
     data class Others(val scope: CommandScope) : ManagePage
 
     data class Other(val scope: CommandScope, val name: String) : ManagePage
+
+    data class Changes(val name: String) : ManagePage
 }
 
 /**
@@ -73,7 +76,16 @@ fun ManageCommandsSheet(key: ManageCommandsKey, onDone: () -> Unit, modifier: Mo
                 scope = page.scope,
                 name = page.name,
                 session = key.session,
+                onOpenChanges = { navigator.push(ManagePage.Changes(page.name)) },
                 onClose = navigator::back,
+                leading = { BackButton(navigator::back) },
+                inSheet = true
+            )
+
+            is ManagePage.Changes -> SkillChangesHost(
+                project = key.project,
+                name = page.name,
+                session = key.session,
                 leading = { BackButton(navigator::back) },
                 inSheet = true
             )

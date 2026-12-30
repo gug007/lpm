@@ -58,6 +58,30 @@ class TodoListingTest {
     }
 
     @Test
+    fun `one whose agent asks comes first, and running holds only those at work`() {
+        val asks = todo("asks", 0, status = "running").copy(tab = "web|t-1", updatedAt = 1)
+        val works = todo("works", 0, status = "running").copy(tab = "web|t-2", updatedAt = 2)
+        val review = todo("done", 0, status = "review").copy(tab = "web|t-1")
+        fun shape(vararg tabs: String) = TodoListing.sections(
+            listOf(asks, works, review),
+            TodoScope.All,
+            tabs.map { "web" to it }.toSet()
+        ).map { s -> s.label to s.items.map { it.id } }
+        assertEquals(
+            listOf(
+                "Needs your answer" to listOf("asks"),
+                "Needs your review" to listOf("done"),
+                "Running" to listOf("works")
+            ),
+            shape("t-1")
+        )
+        assertEquals(
+            listOf("Needs your answer", "Needs your review"),
+            shape("t-1", "t-2").map { it.first }
+        )
+    }
+
+    @Test
     fun `only a waiting one is held by its day`() {
         assertTrue(todo("a", 0, nextOn = "2026-12-29").held)
         assertFalse(todo("a", 0).held)

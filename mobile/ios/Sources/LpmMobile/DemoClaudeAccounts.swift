@@ -11,14 +11,15 @@ extension DemoWorld {
             var signedIn: Bool
             var email: String
             var plan: String
+            var planLabel: String
         }
 
         var accounts: [Account] = [
-            Account(id: claudeMainLogin, label: "", signedIn: true, email: "you@example.com", plan: "max"),
-            Account(id: "work", label: "Work", signedIn: true, email: "you@work.example", plan: "max"),
-            Account(id: "personal", label: "Personal", signedIn: true, email: "me@example.com", plan: "pro"),
-            Account(id: "client", label: "Client", signedIn: true, email: "dev@client.example", plan: "team"),
-            Account(id: "laptop", label: "Old laptop", signedIn: false, email: "", plan: ""),
+            Account(id: claudeMainLogin, label: "", signedIn: true, email: "you@example.com", plan: "max", planLabel: "Max 20x"),
+            Account(id: "work", label: "Work", signedIn: true, email: "you@work.example", plan: "max", planLabel: "Max 5x"),
+            Account(id: "personal", label: "Personal", signedIn: true, email: "me@example.com", plan: "pro", planLabel: "Pro"),
+            Account(id: "client", label: "Client", signedIn: true, email: "dev@client.example", plan: "team", planLabel: "Team"),
+            Account(id: "laptop", label: "Old laptop", signedIn: false, email: "", plan: "", planLabel: ""),
         ]
         var confirmed: Set<String> = [claudeMainLogin, "work"]
         var allowed: [String] = []
@@ -71,7 +72,7 @@ extension DemoServer {
             "ok": true,
             "accounts": claude.accounts.map { a -> [String: Any] in
                 ["id": a.id, "label": a.label, "signedIn": a.signedIn, "email": a.email,
-                 "plan": a.plan, "confirmed": claude.confirmed.contains(a.id)]
+                 "plan": a.plan, "planLabel": a.planLabel, "confirmed": claude.confirmed.contains(a.id)]
             },
             "switching": [
                 "enabled": true,

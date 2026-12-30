@@ -5,6 +5,10 @@ name: 254-limit-switch-model
 tags: [demo, terminal, claude]
 ---
 - runFlow: subflows/enter-demo.yaml
+- scrollUntilVisible:
+    element: "design-system"
+    direction: DOWN
+    centerElement: true
 - tapOn: "design-system"
 - extendedWaitUntil:
     visible: "New tab"

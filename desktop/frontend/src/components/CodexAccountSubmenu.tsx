@@ -53,7 +53,7 @@ export function CodexAccountSubmenu({
               label="Same as parent"
               selected={own === undefined}
               icon={<CornerUpLeftIcon />}
-              trailing={<span className="text-[10px]">{codexAccountLabel(parent ?? "", machine.accounts)}</span>}
+              trailing={<span className="text-[10px]">{codexAccountLabel(parent ?? "", machine)}</span>}
               onClick={() => pick(null)}
             />
             <ContextMenuSeparator />

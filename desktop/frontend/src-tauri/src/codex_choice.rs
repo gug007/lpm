@@ -84,22 +84,36 @@ pub fn spawn_for(project: &str, session: Option<&str>) -> CodexSpawn {
     CodexSpawn::on(&account).unwrap_or_else(CodexSpawn::main)
 }
 
+/// What a session is started with on the account picked for it alone: the main
+/// login or one of this machine's accounts.
+pub fn chosen_spawn(project: &str, id: &str) -> Result<CodexSpawn, String> {
+    if account_of(project, &codex_accounts::registered()).is_none() {
+        return Err("this project's sessions run under the remote host's login".into());
+    }
+    if id == MAIN_LOGIN {
+        return Ok(CodexSpawn::main());
+    }
+    codex_accounts::is_registered(id)
+        .then(|| CodexSpawn::on(id))
+        .flatten()
+        .ok_or_else(|| format!("unknown Codex account: {id}"))
+}
+
 /// The account `project`'s new sessions run as, as usage is filed.
 #[tauri::command(async)]
 pub fn codex_limits_account(project: String) -> String {
     account_of(&project, &codex_accounts::registered()).unwrap_or_else(|| MAIN_LOGIN.into())
 }
 
-/// The projects whose sessions run on each added account, by the name each
-/// project shows.
-pub fn projects_by_account() -> BTreeMap<String, Vec<String>> {
+/// The projects whose sessions run on each of the added `accounts`, by the name
+/// each project shows.
+pub fn projects_by_account(accounts: &[CodexAccount]) -> BTreeMap<String, Vec<String>> {
     let mut out: BTreeMap<String, Vec<String>> = BTreeMap::new();
-    let accounts = codex_accounts::registered();
     if accounts.is_empty() {
         return out;
     }
     for file in config::project_names() {
-        if let Some(id) = account_of(&file, &accounts).filter(|id| id != MAIN_LOGIN) {
+        if let Some(id) = account_of(&file, accounts).filter(|id| id != MAIN_LOGIN) {
             out.entry(id)
                 .or_default()
                 .push(config::project_display_name(&file));

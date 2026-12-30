@@ -42,14 +42,14 @@ class UsageViewModelTest {
         t.settle()
         val body = vm.uiState.value.loaded
         assertTrue(body.claudeEnabled)
-        assertEquals(listOf("Claude", "Personal", "Work"), body.claude.map { it.title })
+        assertEquals(listOf("Main login", "Personal", "Work"), body.claude.map { it.title })
         assertEquals(
             listOf("you@example.com", "me@example.com", "you@work.example"),
             body.claude.map {
                 it.subtitle
             }
         )
-        assertEquals(listOf("Codex", "Team"), body.codex.map { it.title })
+        assertEquals(listOf("Main login", "Team"), body.codex.map { it.title })
         assertEquals(listOf("pro", "business"), body.codex.map { it.data.label })
         assertEquals(
             listOf("you@example.com", "you@work.example"),

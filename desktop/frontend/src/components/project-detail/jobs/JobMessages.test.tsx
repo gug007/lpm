@@ -30,18 +30,19 @@ const onStop = vi.fn();
 const onOpenCopy = vi.fn();
 const onOpenTask = vi.fn();
 const onOpenLive = vi.fn();
+const onPickProject = vi.fn();
 const zoom = { zoom: 1, percent: 100, surfaceRef: () => {} } as unknown as ContentZoom;
 
 const RUN: JobHistoryEntry = { at: 100, result: "completed", output: "Bumped 14 packages.", copy: "shop-2" };
 
 let refreshes = 0;
-const show = (fields: Partial<JobInfo>, entries: JobHistoryEntry[] = [RUN]) => {
+const show = (fields: Partial<JobInfo>, entries: JobHistoryEntry[] = [RUN], project = "shop") => {
   refreshes += 1;
   bridge.JobHistory.mockResolvedValue(entries);
   return act(async () => {
     root.render(
       <JobMessages
-        project="shop"
+        project={project}
         job={{ id: "bump", valid: true, enabled: true, targets: ["shop"], ...fields }}
         refreshKey={refreshes}
         zoom={zoom}
@@ -54,6 +55,7 @@ const show = (fields: Partial<JobInfo>, entries: JobHistoryEntry[] = [RUN]) => {
         onOpenTask={onOpenTask}
         onOpenLive={onOpenLive}
         onSeenUpTo={() => {}}
+        onPickProject={onPickProject}
       />,
     );
   });
@@ -150,5 +152,61 @@ describe("an automation running in several projects", () => {
     await act(async () => host.querySelector<HTMLElement>('[title="Open this run"]')!.click());
     expect(onOpenTask).toHaveBeenCalledWith(100);
     expect(onOpenLive).not.toHaveBeenCalled();
+  });
+});
+
+describe("what it does", () => {
+  const box = () => host.querySelector("p.line-clamp-2, p.whitespace-pre-wrap")!;
+
+  it("says who follows the prompt, and opens all of it", async () => {
+    const prompt = "Run the dependency update.\n\nThen fix whatever the upgrade breaks.";
+    await show({ runKind: "prompt", agent: "codex", model: "gpt-9", description: prompt });
+    expect(box().parentElement!.textContent).toContain("Codex · gpt-9");
+    expect(box().className).toContain("line-clamp-2");
+    expect(host.querySelector("[aria-label='Copy']")).toBeNull();
+    await act(async () => (box() as HTMLElement).click());
+    expect(box().className).toContain("whitespace-pre-wrap");
+    expect(box().textContent).toBe(prompt);
+    expect(host.querySelector("[aria-label='Copy']")).not.toBeNull();
+    await act(async () => host.querySelector<HTMLButtonElement>("[aria-label='Show less']")!.click());
+    expect(box().className).toContain("line-clamp-2");
+  });
+
+  it("says a command or an action is one", async () => {
+    await show({ runKind: "cmd", description: "pnpm outdated" });
+    expect(box().parentElement!.textContent).toBe("Commandpnpm outdated");
+    useAppStore.setState({
+      projects: [{ name: "shop", root: "/shop", actions: [{ name: "deploy", label: "Deploy the shop" }] } as unknown as ProjectInfo],
+    });
+    await show({ runKind: "action", description: "deploy" });
+    expect(box().parentElement!.textContent).toBe("ActionDeploy the shop");
+  });
+});
+
+describe("a shared automation", () => {
+  const segments = () => [...host.querySelectorAll<HTMLButtonElement>("[aria-label='Project'] button")];
+  const shared: Partial<JobInfo> = {
+    source: "global",
+    targets: ["shop", "blog", "api"],
+    unread: 1,
+    unreadIn: [{ project: "blog", count: 1 }],
+  };
+
+  it("switches between its projects, and marks the ones with something new", async () => {
+    await show(shared);
+    expect(segments().map((b) => b.textContent)).toEqual(["shop", "blog", "api"]);
+    expect(segments().map((b) => b.querySelector("[role='img']") !== null)).toEqual([false, true, false]);
+    expect(segments()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(host.textContent).toContain("3 projects");
+    await act(async () => segments()[1].click());
+    expect(onPickProject).toHaveBeenCalledWith("blog");
+    await show(shared, [{ at: 200, result: "completed", output: "Moved next to 16.1." }], "blog");
+    expect(bridge.JobHistory).toHaveBeenLastCalledWith("blog", "bump");
+    expect(host.textContent).toContain("Moved next to 16.1.");
+  });
+
+  it("has no switch with one project", async () => {
+    await show({ source: "global" });
+    expect(segments()).toEqual([]);
   });
 });

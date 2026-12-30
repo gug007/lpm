@@ -3,11 +3,8 @@ import { PeerInvoke } from "../../bridge/commands";
 import { readHostClaude, translatePool, type MachineClaudeAccounts } from "../peer/hostClaude";
 import { subscribeEveryPeer, watchConnectedPeers } from "../peer/route";
 import { acceptPools } from "./acceptPools";
-import { announceSwitch, putOff, type ClaudePool, type PoolView, type Switched } from "./claudePool";
+import { putOff, type ClaudePool, type PoolView } from "./claudePool";
 import { MACHINE } from "../machineWords";
-import { prefixName } from "../peer/markers";
-import { useAppStore } from "./app";
-import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 
 // Each connected machine's Claude accounts, read from it and kept current by the
 // pool changes it forwards, so a project's menu, Settings and the sidebar's notes
@@ -94,18 +91,7 @@ const offPool = subscribeEveryPeer("claude-pool-changed", (slug, raw) => {
   useMachineClaudeStore.getState().setPool(slug, translatePool(slug, raw));
 });
 
-const offSwitched = subscribeEveryPeer("claude-account-switched", (slug, raw) => {
-  const s = raw as Switched;
-  const { machines, aliases } = useMachineClaudeStore.getState();
-  const project = s.project
-    ? displayNameForProjectName(prefixName(slug, s.project), useAppStore.getState().projects)
-    : "";
-  const where = `${project ? ` in ${project}` : ""} on ${aliases[slug] ?? MACHINE.anotherMachine}`;
-  announceSwitch(s, machines[slug]?.pool ?? null, where, machines[slug]?.accounts);
-});
-
 import.meta.hot?.dispose(() => {
   offPeers();
   offPool();
-  offSwitched();
 });

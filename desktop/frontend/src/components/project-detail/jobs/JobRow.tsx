@@ -1,23 +1,25 @@
 import { ClockIcon } from "../../icons";
 import { StatusChip } from "../../ui/StatusChip";
 import { hasOnOffSwitch } from "../../../jobsList";
+import type { ScheduledJob } from "../../../hooks/useJobs";
+import type { JobListActions } from "./JobListSections";
 import { JobRowNext } from "./JobRowNext";
 import { JobRowTrailing } from "./JobRowTrailing";
 import { jobRowAction, jobRowChip, jobRowPreview, type JobPreviewTone } from "./jobRowPreview";
-import { relativeAgo } from "../../../relativeTime";
-import { holdsJob, waitingAsks } from "../../../jobAsk";
-import { jobArchived, jobNext, jobOnHold } from "../../../jobStanding";
+import { lastRanPhrase, quietSinceLastRun } from "../../../jobQuiet";
+import { waitingAsks } from "../../../jobAsk";
+import { opensMenu } from "../../../menuKey";
+import { jobArchived, jobNext, runBlocked } from "../../../jobStanding";
 import { useNow } from "../../../hooks/useNow";
 import { isStopping } from "../../../jobLiveRuns";
 import {
   formatRunningFor,
   formatSchedule,
   jobRunPlace,
-  type JobInfo,
 } from "../../../jobsFormat";
 
 interface JobRowProps {
-  job: JobInfo;
+  job: ScheduledJob;
   // Which projects the job runs in, shown on the row itself so the list can
   // stay flat instead of grouping by project.
   scopeLabel?: string;
@@ -25,12 +27,9 @@ interface JobRowProps {
   project?: string;
   // A rule above the row, inset to its text column.
   divider?: boolean;
-  onRunNow: (id: string) => void;
-  onStop: (id: string) => void;
-  onToggleEnabled: (id: string, enabled: boolean) => void;
-  onOpen: (job: JobInfo) => void;
-  onEdit: (job: JobInfo) => void;
-  onRemove: (job: JobInfo) => void;
+  actions: JobListActions;
+  // Right-clicked, or asked for its menu from the keyboard.
+  onMenu: (x: number, y: number) => void;
 }
 
 // The line under the name stays in the body colour; only a warning, which has
@@ -44,14 +43,20 @@ function toneClass(tone: JobPreviewTone): string {
 // when it runs, and the last thing it said. What it needs from the user puts a
 // chip on that line and its button in the row's right-hand column. A list with
 // no room beside the text puts the next run under it instead.
-export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, onToggleEnabled, onOpen, onEdit, onRemove }: JobRowProps) {
-  const now = useNow(job.running === true);
+export function JobRow({
+  job,
+  scopeLabel,
+  project,
+  divider,
+  actions,
+  onMenu,
+}: JobRowProps) {
   const unread = job.unread ?? 0;
   const archived = jobArchived(job);
   const enabled = job.enabled;
   const off = job.valid && (!enabled || archived);
   const asks = waitingAsks(job);
-  const held = asks.some(holdsJob);
+  const now = useNow(job.running === true || asks[0]?.expiresAt !== undefined);
   const switchable = job.valid && hasOnOffSwitch(job);
   // A repo-declared job lives in the repo's own config file, which stays the
   // user's to edit — no delete from here.
@@ -70,16 +75,14 @@ export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, on
       ? `Running in ${job.runningCount ?? 0} of ${job.targetCount}${elapsedSuffix}`
       : runningFor;
   const place = stopping ? "" : jobRunPlace(job);
-  const preview = jobRowPreview(job, place ? `${runningText} · ${place}` : runningText, project);
+  const preview = jobRowPreview(job, place ? `${runningText} · ${place}` : runningText, project, now);
 
   const meta = [
     scopeLabel,
     job.source === "repo" ? "in repo" : "",
     job.valid && job.schedule ? formatSchedule(job.schedule) : "",
-    job.lastRunAt ? `ran ${relativeAgo(job.lastRunAt)}` : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  ].filter(Boolean);
+  const ran = lastRanPhrase(job);
   const next = jobNext(job, project);
 
   const action = jobRowAction(job);
@@ -87,7 +90,19 @@ export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, on
   const chip = jobRowChip(job);
 
   return (
-    <div className="group relative flex items-start gap-3 rounded-xl py-3 pl-1 pr-3 transition-colors focus-within:bg-[var(--bg-secondary)] hover:bg-[var(--bg-secondary)]">
+    <div
+      onContextMenu={(e) => {
+        e.preventDefault();
+        onMenu(e.clientX, e.clientY);
+      }}
+      onKeyDown={(e) => {
+        if (!opensMenu(e)) return;
+        e.preventDefault();
+        const box = e.currentTarget.getBoundingClientRect();
+        onMenu(box.left + box.width / 2, box.top + box.height / 2);
+      }}
+      className="group relative flex items-start gap-3 rounded-xl py-3 pl-1 pr-3 transition-colors focus-within:bg-[var(--bg-secondary)] hover:bg-[var(--bg-secondary)]"
+    >
       {divider && (
         <span aria-hidden className="absolute left-[78px] right-3 top-0 h-px bg-[var(--border)]" />
       )}
@@ -105,7 +120,7 @@ export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, on
       <span className="min-w-0 flex-1">
         <button
           type="button"
-          onClick={() => (job.valid ? onOpen(job) : onEdit(job))}
+          onClick={() => (job.valid ? actions.open(job) : actions.edit(job))}
           className="block w-full min-w-0 text-left"
         >
           <span className="flex min-w-0 items-baseline gap-2">
@@ -116,9 +131,11 @@ export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, on
             >
               {job.label || job.id}
             </span>
-            {meta && (
+            {(meta.length > 0 || ran) && (
               <span className="min-w-0 shrink-[4] truncate text-[12px] text-[var(--text-muted)]">
-                {meta}
+                {meta.join(" · ")}
+                {meta.length > 0 && ran && " · "}
+                <span className={quietSinceLastRun(job) ? "text-[var(--text-secondary)]" : ""}>{ran}</span>
               </span>
             )}
           </span>
@@ -146,7 +163,11 @@ export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, on
             {preview.prefix && !answering && (
               <span className="font-medium text-[var(--text-primary)]">{preview.prefix}</span>
             )}
+            {preview.age && <span className="text-[var(--text-muted)]">{preview.age} · </span>}
             {preview.text}
+            {preview.deadline && (
+              <span className="text-[var(--accent-amber-text)]"> · {preview.deadline}</span>
+            )}
           </span>
           {next && next.kind !== "manual" && (
             <span className="mt-1 hidden truncate text-[12px] leading-[1.5] @max-[40rem]:block">
@@ -161,19 +182,19 @@ export function JobRow({ job, scopeLabel, project, divider, onRunNow, onStop, on
         valid={job.valid}
         enabled={enabled}
         running={job.running === true}
-        held={held}
-        onHold={jobOnHold(job, project)}
+        blocked={runBlocked(job, project)}
         stopping={stopping}
         removable={removable}
         switchable={switchable}
         action={action}
         next={next}
-        onAnswer={() => onOpen(job)}
-        onRunNow={() => onRunNow(job.id)}
-        onStop={() => onStop(job.id)}
-        onEdit={() => onEdit(job)}
-        onRemove={() => onRemove(job)}
-        onToggleEnabled={(next) => onToggleEnabled(job.id, next)}
+        onAnswer={() => actions.open(job)}
+        onRunNow={() => actions.runNow(job)}
+        onStop={() => actions.stop(job)}
+        onEdit={() => actions.edit(job)}
+        onDuplicate={job.valid ? () => actions.duplicate(job) : undefined}
+        onRemove={() => actions.remove(job)}
+        onToggleEnabled={(on) => actions.toggleEnabled(job, on)}
       />
     </div>
   );

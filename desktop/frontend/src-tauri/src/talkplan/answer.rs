@@ -69,6 +69,8 @@ pub(super) struct TodoNow {
     pub project: String,
     pub title: String,
     pub status: TodoStatus,
+    /// Running, and its agent stopped to ask something.
+    pub asks: bool,
 }
 
 /// What this machine knows right now, in the words an answer uses.
@@ -203,13 +205,11 @@ fn todos_answer(q: &Question, now: &Now) -> Value {
     let of = |s: TodoStatus| -> Vec<&TodoNow> {
         mine.iter().copied().filter(|t| t.status == s).collect()
     };
-    let (review, running, waiting) = (
-        of(TodoStatus::Review),
-        of(TodoStatus::Running),
-        of(TodoStatus::Todo),
-    );
+    let (review, waiting) = (of(TodoStatus::Review), of(TodoStatus::Todo));
+    let (asking, running): (Vec<_>, Vec<_>) =
+        of(TodoStatus::Running).into_iter().partition(|t| t.asks);
     let place = now.place(&q.project);
-    if review.is_empty() && running.is_empty() && waiting.is_empty() {
+    if asking.is_empty() && review.is_empty() && running.is_empty() && waiting.is_empty() {
         return reply(format!("No to-dos{place}."), Vec::new());
     }
     let title = match waiting.len() {
@@ -224,6 +224,9 @@ fn todos_answer(q: &Question, now: &Now) -> Value {
             .collect::<Vec<_>>()
             .join("; ")
     };
+    if !asking.is_empty() {
+        lines.push(format!("Needs your answer: {}.", names(&asking)));
+    }
     if !review.is_empty() {
         lines.push(format!("Needs your review: {}.", names(&review)));
     }
@@ -312,12 +315,12 @@ fn gather(app: &AppHandle, ctx: &TalkContext) -> Now {
             (tab.clone(), agent_now(entries, &tab.terminal))
         })
         .collect();
-    let todos = app
-        .state::<crate::todos::TodoStore>()
-        .snapshot()
-        .items
+    let items = app.state::<crate::todos::TodoStore>().snapshot().items;
+    let asking = crate::todos_asking::asking(&store, &items);
+    let todos = items
         .into_iter()
         .map(|t| TodoNow {
+            asks: asking.contains(&t.id),
             title: TalkTodo::title_of(&t.text).to_string(),
             project: t.project,
             status: t.status,

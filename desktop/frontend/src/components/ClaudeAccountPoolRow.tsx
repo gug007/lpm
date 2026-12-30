@@ -35,7 +35,7 @@ interface ClaudeAccountPoolRowProps {
 }
 
 /** One account in "Choose accounts…": its tick and place in the list, or what
- *  it needs before it can be ticked. */
+ *  it needs before it can be ticked. Its usage shows either way, to pick by. */
 export function ClaudeAccountPoolRow({
   label,
   account,
@@ -80,7 +80,7 @@ export function ClaudeAccountPoolRow({
         </span>
         <span className="block text-[11px] wrap-anywhere text-[var(--text-muted)]">{detailOf(account)}</span>
       </span>
-      {usage && <AccountUsageColumn usage={usage} className="w-28" />}
+      {signedIn && !needsAllowing && usage && <AccountUsageColumn usage={usage} className="w-28" />}
       {signedIn && needsAllowing && (
         <span className="flex shrink-0" title={noRoom}>
           <button
@@ -104,7 +104,7 @@ export function ClaudeAccountPoolRow({
           Sign in…
         </button>
       )}
-      {on && (
+      {on ? (
         <span className="flex shrink-0 flex-col">
           <button type="button" className={ARROW} disabled={place === 0} onClick={() => onMove(-1)} aria-label="Move up">
             <ChevronUpIcon />
@@ -113,6 +113,8 @@ export function ClaudeAccountPoolRow({
             <ChevronDownIcon />
           </button>
         </span>
+      ) : (
+        signedIn && !needsAllowing && <span className="w-5 shrink-0" />
       )}
     </div>
   );

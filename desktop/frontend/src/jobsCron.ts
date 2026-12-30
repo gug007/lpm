@@ -96,7 +96,7 @@ export function cronFormPatch(cron: string): Partial<JobDraft> | null {
   // so a full one means every day and two partial ones can't be put as one.
   const either = !domAny && !dowAny;
   if ((allDates && allDays) || (either && (allDates || allDays))) {
-    return { ...base, dayRule: "week", days: [] };
+    return { ...base, dayRule: "week", weekly: false, days: [] };
   }
   if (either) return null;
   if (allDates) {

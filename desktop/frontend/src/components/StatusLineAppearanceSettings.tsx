@@ -3,7 +3,7 @@ import {
   STATUS_LINE_SEPARATORS,
 } from "./statusLineEditorOptions";
 import { statusLineSeparatorError } from "./statusLineValidation";
-import type { CustomSpec } from "./statusLineTypes";
+import { isLimit, type CustomSpec } from "./statusLineTypes";
 import { StatusLineStepper } from "./StatusLineStepper";
 import { StatusLineToggle } from "./StatusLineToggle";
 
@@ -17,9 +17,7 @@ export function StatusLineAppearanceSettings({
   onChange: (spec: CustomSpec) => void;
 }) {
   const hasBranch = spec.segments.some((segment) => segment.id === "branch");
-  const showMeter = spec.segments.some(
-    (segment) => segment.id === "five" || segment.id === "seven",
-  );
+  const showMeter = spec.segments.some(isLimit);
   const separatorError = statusLineSeparatorError(spec.separator);
 
   return (
@@ -42,6 +40,15 @@ export function StatusLineAppearanceSettings({
             description="Add a visual cue to each item"
             onChange={(icons) => onChange({ ...spec, icons })}
           />
+          {showMeter && (
+            <StatusLineToggle
+              checked={spec.resetTimes}
+              disabled={disabled}
+              label="Show reset times"
+              description="End each limit with the time until it resets"
+              onChange={(resetTimes) => onChange({ ...spec, resetTimes })}
+            />
+          )}
           {hasBranch && (
             <StatusLineToggle
               checked={spec.gitStatus}

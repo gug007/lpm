@@ -14,6 +14,8 @@ struct NewTabSheet: View {
     @State private var picked: String
     /// The model, effort and mode a bare agent starts with.
     @State private var pick: NewTabPick
+    /// The account picked for this tab alone; nil leaves it to the project.
+    @State private var account: SessionAccount?
     @State private var prompt = ""
     @State private var detent: PresentationDetent
     @State private var gauntlet = ActionRunGauntlet()
@@ -41,6 +43,7 @@ struct NewTabSheet: View {
     /// The modes the bare agent takes. An SSH project's runs on its host, whose own
     /// version the Mac can't ask.
     private var modes: [AgentModeOption] { project.isRemote ? [] : bareAgent?.modes ?? [] }
+    private var accounts: NewTabAccounts? { option.flatMap { model.newTabAccounts($0.agent, in: project) } }
     /// A remembered agent can't show as picked until the Mac says it still offers it.
     private var awaitingOptions: Bool { options == nil && picked != NewTabLastOption.terminal }
 
@@ -50,6 +53,12 @@ struct NewTabSheet: View {
                 startSection
                 if let bareAgent, !bareAgent.models.isEmpty || !modes.isEmpty {
                     modelSection(bareAgent)
+                } else if let accounts {
+                    Section {
+                        NewTabAccountRow(project: project, accounts: accounts, picked: $account)
+                    } footer: {
+                        Text("Applies to this tab only.")
+                    }
                 }
                 if let option, option.takesTask {
                     Section {
@@ -83,6 +92,7 @@ struct NewTabSheet: View {
         .onAppear {
             fitPick()
             model.agentLaunch.loadOptions()
+            model.loadLaunchAccounts()
         }
         .onChange(of: options) { _, _ in fitPick() }
         // An agent brings its prompt row, and a bare one its model rows, so the
@@ -139,6 +149,7 @@ struct NewTabSheet: View {
                 }
                 .pickerStyle(.menu)
             }
+            if let accounts { NewTabAccountRow(project: project, accounts: accounts, picked: $account) }
         } header: {
             SectionTitle(text: agent.models.isEmpty ? "Mode" : "Model")
         } footer: {
@@ -169,7 +180,8 @@ struct NewTabSheet: View {
             let chosen = pick.resolved(in: options ?? [])
             chosen.save()
             return launch(AgentLaunch(agent: chosen.agent, model: chosen.model, effort: chosen.effort,
-                                      mode: modes.isEmpty ? "" : chosen.mode, prompt: task))
+                                      mode: modes.isEmpty ? "" : chosen.mode, prompt: task,
+                                      account: accounts?.launch(account)?.id ?? ""))
         }
         if !gauntlet.begin(action) { run(inputValues: [:]) }
     }
@@ -193,7 +205,7 @@ struct NewTabSheet: View {
         }
         Haptics.tap()
         model.runAction(project.name, action: action.name, inputValues: inputValues, confirmed: true,
-                        prompt: task, onSpawn: onOpen)
+                        prompt: task, account: accounts?.launch(account), onSpawn: onOpen)
         dismiss()
     }
 }

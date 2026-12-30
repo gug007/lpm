@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type RefObject } from "react";
-import { hiddenSessionKey, type SessionRow } from "../agentSessions";
+import { hiddenSessionKey, historyOf, type SessionRow } from "../agentSessions";
 import { closedSessions, subscribeClosedSessions } from "../closedSessions";
 import type { TerminalViewHandle } from "../components/TerminalView";
 import {
@@ -53,15 +53,7 @@ export function useResumeSession(
     (row: SessionRow) => {
       close();
       showTerminal();
-      terminalRef.current?.resumeFromHistory({
-        label: row.label,
-        sessionTitle: row.title,
-        sessionTitleId: row.sessionTitleId,
-        sessionTitleSource: row.sessionTitleSource,
-        resumeCmd: row.resumeCmd,
-        actionName: row.actionName,
-        closedAt: row.updatedAt,
-      });
+      terminalRef.current?.resumeFromHistory(historyOf(row));
     },
     [close, showTerminal, terminalRef],
   );

@@ -1,5 +1,5 @@
 import { shortUsageDate } from "../../agentUsageFormat";
-import type { ChartBucket, Grain } from "./chartBuckets";
+import { type ChartBucket, type Grain, hourOf } from "./chartBuckets";
 import { monthKey, monthName, rangeLabel, weekdayIndex } from "./statsDates";
 
 export interface AxisLabel {
@@ -13,6 +13,19 @@ function monthYear(date: string): string {
   );
 }
 
+const HOUR_LABEL_STEP = 6;
+
+const twelveHour = new Intl.DateTimeFormat(undefined, { hour: "numeric" }).resolvedOptions().hour12;
+const hourFormat = new Intl.DateTimeFormat(
+  undefined,
+  twelveHour ? { hour: "numeric" } : { hour: "2-digit", minute: "2-digit" },
+);
+
+/** "11 AM", or "11:00" on a 24-hour clock. */
+function hourLabel(bucket: ChartBucket): string {
+  return hourFormat.format(new Date(2026, 0, 1, hourOf(bucket.date)));
+}
+
 function startsMonth(bucket: ChartBucket): string | null {
   if (bucket.date.endsWith("-01")) return bucket.date;
   const nextMonth = `${monthKey(bucket.end)}-01`;
@@ -20,6 +33,11 @@ function startsMonth(bucket: ChartBucket): string | null {
 }
 
 function candidates(buckets: ChartBucket[], grain: Grain): AxisLabel[] {
+  if (grain === "hour") {
+    return buckets.flatMap((bucket, index) =>
+      index % HOUR_LABEL_STEP === 0 ? [{ index, label: hourLabel(bucket) }] : [],
+    );
+  }
   if (buckets.length <= 1 || (grain === "day" && buckets.length <= 8)) {
     return buckets.map((bucket, index) => ({ index, label: shortUsageDate(bucket.date) }));
   }
@@ -55,26 +73,21 @@ export function axisLabels(buckets: ChartBucket[], grain: Grain): AxisLabel[] {
 }
 
 export function bucketLabel(bucket: ChartBucket, grain: Grain): string {
+  if (grain === "hour") return hourLabel(bucket);
   if (grain === "month") return monthName(bucket.date, true);
   if (grain === "week") return rangeLabel(bucket.date, bucket.end);
   return shortUsageDate(bucket.date);
 }
 
 export function peakLabel(bucket: ChartBucket, grain: Grain): string {
+  if (grain === "hour") return hourLabel(bucket);
   if (grain === "month") return monthName(bucket.date);
   if (grain === "week") return `week of ${shortUsageDate(bucket.date)}`;
   return shortUsageDate(bucket.date);
 }
 
-export function peakIndex(buckets: ChartBucket[]): number | null {
-  let peak: number | null = null;
-  buckets.forEach((bucket, index) => {
-    if (
-      bucket.totalTokens > 0 &&
-      (peak === null || bucket.totalTokens > buckets[peak].totalTokens)
-    ) {
-      peak = index;
-    }
-  });
-  return peak;
+/** The tallest bar, the first of equals. */
+export function peakIndex(totals: number[]): number | null {
+  const tallest = Math.max(0, ...totals);
+  return tallest > 0 ? totals.indexOf(tallest) : null;
 }

@@ -2,7 +2,7 @@ import { ClockIcon } from "../../icons";
 import { peerDownCopy, peerStatus } from "../../../peer/peerStatus";
 import { isLinuxHost } from "../../../peer/platform";
 import type { PeerClient } from "../../../peer/usePeerState";
-import { relativeAgo } from "../../../relativeTime";
+import { lastRanPhrase } from "../../../jobQuiet";
 import { formatSchedule } from "../../../jobsFormat";
 import { PeerRecoveryActions } from "../../PeerRecoveryActions";
 import type { ScheduledJob } from "../../../hooks/useJobs";
@@ -50,7 +50,7 @@ export function JobOfflineGroup({ slug, alias, peer, jobs, scopeLabelFor, zoom }
           const meta = [
             scopeLabelFor(job),
             job.valid && job.schedule ? formatSchedule(job.schedule) : "",
-            job.lastRunAt ? `ran ${relativeAgo(job.lastRunAt)}` : "",
+            lastRanPhrase(job),
           ]
             .filter(Boolean)
             .join(" · ");

@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.McpAgent
 import cx.lpm.mobile.core.model.McpFormAction
 import cx.lpm.mobile.core.model.McpServerInput
+import cx.lpm.mobile.core.model.SessionAccount
 import cx.lpm.mobile.core.model.WakeTarget
 import cx.lpm.mobile.core.model.WorkStatusInput
 import cx.lpm.mobile.core.protocol.Wire
@@ -92,8 +93,9 @@ fun LpmClient.runAction(
     action: String,
     inputValues: Map<String, String> = emptyMap(),
     confirmed: Boolean = false,
-    prompt: String = ""
-) = send(Wire.runAction(project, action, inputValues, confirmed, prompt))
+    prompt: String = "",
+    account: SessionAccount? = null
+) = send(Wire.runAction(project, action, inputValues, confirmed, prompt, account))
 
 fun LpmClient.runActionBackground(
     project: String,
@@ -151,6 +153,8 @@ fun LpmClient.pinTerminal(project: String, id: String) = send(Wire.pinTerminal(p
 
 fun LpmClient.restartTerminal(project: String, id: String) = send(Wire.restartTerminal(project, id))
 
+fun LpmClient.restartAgent(project: String, id: String) = send(Wire.restartAgent(project, id))
+
 fun LpmClient.forkTerminal(project: String, id: String, at: String? = null) =
     send(Wire.forkTerminal(project, id, at))
 
@@ -177,7 +181,8 @@ fun LpmClient.dismissLimitStop(project: String, id: String) =
 fun LpmClient.continueWithModel(project: String, id: String) =
     send(Wire.continueWithModel(project, id))
 
-fun LpmClient.continueAtReset(project: String, id: String) = send(Wire.continueAtReset(project, id))
+fun LpmClient.continueAtReset(project: String, id: String, all: Boolean = false) =
+    send(Wire.continueAtReset(project, id, all))
 
 fun LpmClient.reorderTerminals(project: String, order: List<String>) =
     send(Wire.reorderTerminals(project, order))

@@ -70,6 +70,7 @@ mod action_run;
 pub(crate) mod anchor;
 pub(crate) mod ask;
 pub(crate) mod askform;
+pub(crate) mod continue_run;
 pub(crate) mod copies;
 mod event_happening;
 pub(crate) mod event_issues;
@@ -85,12 +86,14 @@ mod keyed;
 mod liverun;
 pub(crate) mod machines;
 pub(crate) mod mail_users;
+pub(crate) mod pause;
 mod reason;
 mod removal;
 mod rowruns;
 mod runstep;
 mod shellline;
 mod signin;
+mod started_by;
 mod stopping;
 pub(crate) mod takeover;
 mod upcoming;
@@ -331,7 +334,7 @@ struct RunDef {
 
 const CLAUDE: &str = "claude";
 const CLAUDE_FULL_ACCESS: &str = " --dangerously-skip-permissions";
-const KNOWN_AGENTS: [&str; 4] = [CLAUDE, "codex", "gemini", "opencode"];
+pub(crate) const KNOWN_AGENTS: [&str; 4] = [CLAUDE, "codex", "gemini", "opencode"];
 
 /// A time-of-day schedule. `at_min` is minutes since local midnight and `days`
 /// are weekday numbers (0 = Mon .. 6 = Sun), empty meaning every day. The three
@@ -1255,6 +1258,9 @@ struct JobState {
         skip_serializing_if = "Option::is_none"
     )]
     schedule_from: Option<u64>,
+    /// When a run of a quiet job last found nothing, which leaves no entry.
+    #[serde(default, rename = "quietAt", skip_serializing_if = "Option::is_none")]
+    quiet_at: Option<u64>,
 }
 
 impl JobState {
@@ -1370,6 +1376,9 @@ struct HistoryEntry {
     /// job's Macs ran it while this one was off.
     #[serde(default, rename = "ranOn", skip_serializing_if = "Option::is_none")]
     ran_on: Option<String>,
+    /// What started it, when that wasn't its schedule: "CI failed on main".
+    #[serde(default, rename = "startedBy", skip_serializing_if = "Option::is_none")]
+    started_by: Option<String>,
 }
 
 impl HistoryEntry {
@@ -1446,6 +1455,9 @@ struct ActiveRun {
     asks: Vec<Ask>,
     #[serde(default, rename = "answerTo", skip_serializing_if = "Option::is_none")]
     answer_to: Option<String>,
+    /// What started it, when that wasn't its schedule: "CI failed on main".
+    #[serde(default, rename = "startedBy", skip_serializing_if = "Option::is_none")]
+    started_by: Option<String>,
     /// The model and effort the agent ran with, for carrying the run on in a
     /// terminal. Kept as values: this file is the run's to write, so the
     /// command is only put together, quoted, when it's used.
@@ -1457,8 +1469,16 @@ struct ActiveRun {
 
 #[derive(Serialize, Deserialize, Default)]
 struct JobsStateFile {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    paused: Option<pause::Pause>,
     #[serde(default)]
     jobs: BTreeMap<String, JobState>,
+}
+
+impl JobsStateFile {
+    fn job(&self, key: &str) -> JobState {
+        self.jobs.get(key).cloned().unwrap_or_default()
+    }
 }
 
 fn state_path() -> PathBuf {
@@ -1509,8 +1529,13 @@ fn try_with_state<T>(f: impl FnOnce(&mut JobsStateFile) -> Result<T, String>) ->
 }
 
 fn load_job_state(key: &str) -> JobState {
+    state_now().job(key)
+}
+
+/// The whole file as it is now, for a caller that needs more than one part of it.
+fn state_now() -> JobsStateFile {
     let _g = state_lock().lock().unwrap();
-    load_state_file().jobs.get(key).cloned().unwrap_or_default()
+    load_state_file()
 }
 
 /// Results whose consecutive repeats collapse into one counted entry: a
@@ -2543,6 +2568,7 @@ struct CaptureSpec {
     /// The question whose answer this run carries on with — the job's own
     /// work resuming, so it reports out like a run, not like a reply.
     answer_to: Option<String>,
+    started_by: Option<String>,
     /// The job's own Claude account; None leaves it to the project.
     account: Option<String>,
     model: String,
@@ -2566,6 +2592,7 @@ impl CaptureSpec {
             quiet: false,
             manual: false,
             answer_to: None,
+            started_by: None,
             account: None,
             model: String::new(),
             effort: String::new(),
@@ -2580,6 +2607,11 @@ impl CaptureSpec {
     fn with_model(mut self, model: &str, effort: &str) -> Self {
         self.model = model.to_string();
         self.effort = effort.to_string();
+        self
+    }
+
+    fn with_started_by(mut self, started_by: Option<String>) -> Self {
+        self.started_by = started_by;
         self
     }
 
@@ -2707,6 +2739,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
         quiet,
         manual,
         answer_to,
+        started_by,
         account: own_account,
         model,
         effort,
@@ -2763,6 +2796,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                     token: Some(token),
                     asks: Vec::new(),
                     answer_to: answer_to.clone(),
+                    started_by: started_by.clone(),
                     model,
                     effort,
                 });
@@ -2861,6 +2895,7 @@ fn spawn_captured(app: &AppHandle, key: &str, root: &str, spec: CaptureSpec) -> 
                     asks: Vec::new(),
                     answer_to,
                     ran_on: None,
+                    started_by,
                 };
                 close_run(&app2, &key2, entry, detail, report);
             });
@@ -2891,6 +2926,7 @@ fn dispatch_run(
     job: &JobResolved,
     env: Vec<(String, String)>,
     trigger: Trigger,
+    started_by: Option<String>,
 ) -> Dispatch {
     let project = key.split_once('/').map(|(p, _)| p).unwrap_or(key);
     let ran_in = (copy.is_none() && target != project).then(|| target.to_string());
@@ -2906,6 +2942,7 @@ fn dispatch_run(
                 &root,
                 CaptureSpec::run(cmd.clone(), None, copy)
                     .with_ran_in(ran_in)
+                    .with_started_by(started_by)
                     .with_verify(&job.verify)
                     .with_env(env),
             )
@@ -2929,7 +2966,7 @@ fn dispatch_run(
                 }
                 emit_or_park(app, key, target, task)
             } else {
-                action_run::start(app, key, target, copy, ran_in, id)
+                action_run::start(app, key, target, copy, ran_in, started_by, id)
             }
         }
         RunTarget::Prompt {
@@ -2984,6 +3021,7 @@ fn dispatch_run(
                 .with_verify(&job.verify)
                 .with_env(env)
                 .with_quiet(*quiet, trigger)
+                .with_started_by(started_by)
                 .with_account(claude_account.as_deref())
                 .with_model(model, effort),
             )
@@ -2997,6 +3035,7 @@ fn pipeline_body(
     job: &JobResolved,
     key: &str,
     trigger: Trigger,
+    started_by: Option<String>,
 ) -> Outcome {
     let st = load_job_state(key);
     // Each issue's work is its own, so a copy made for another doesn't hold it up.
@@ -3143,7 +3182,16 @@ fn pipeline_body(
     let run_root = dispatch_root(&target).unwrap_or_else(|| root.clone());
     let dispatch_env = context(&run_root, (target != project).then_some(target.as_str()));
     dispatch_outcome(
-        dispatch_run(app, key, &target, copy.clone(), job, dispatch_env, trigger),
+        dispatch_run(
+            app,
+            key,
+            &target,
+            copy.clone(),
+            job,
+            dispatch_env,
+            trigger,
+            started_by,
+        ),
         copy,
     )
 }
@@ -3277,6 +3325,7 @@ fn ended_quietly(
     let _ = with_state(|f| {
         if let Some(st) = f.jobs.get_mut(key) {
             st.active_run = None;
+            st.quiet_at = Some(now_secs());
         }
     });
     emit_quiet(app, key, manual);
@@ -3455,6 +3504,7 @@ fn emit_status_detail(
     }
     if let SendOut::Asked(_, ask) = &send_out {
         payload["askId"] = json!(ask.id);
+        payload["ask"] = json!(ask);
     }
     let _ = app.emit("job-status", payload);
     if in_lpm {
@@ -3616,9 +3666,10 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
         return;
     }
 
+    let started_by = started_by::of(trigger, &key);
     runstep::begin(&key, job);
     emit_status(app, project, &job.id, RUNNING, &None);
-    let mut outcome = pipeline_body(app, project, job, &key, trigger);
+    let mut outcome = pipeline_body(app, project, job, &key, trigger, started_by.clone());
     runstep::end(&key);
     // The found-work path hands the cancel flag to the agent watcher; every
     // other exit consumes it here so a Stop pressed mid-pipeline is recorded.
@@ -3631,7 +3682,7 @@ fn run_pipeline(app: &AppHandle, project: &str, job: &JobResolved, trigger: Trig
             record: true,
         };
     }
-    settle_run(app, project, job, &key, trigger, outcome);
+    settle_run(app, project, job, &key, trigger, outcome, started_by);
 }
 
 /// Writes down how a run that got this far went, and tells everyone.
@@ -3642,6 +3693,7 @@ fn settle_run(
     key: &str,
     trigger: Trigger,
     outcome: Outcome,
+    started_by: Option<String>,
 ) {
     let at = now_secs();
     let _ = with_state(|f| {
@@ -3650,7 +3702,9 @@ fn settle_run(
         if let Some(st) = f.jobs.get_mut(key) {
             st.running = None;
             // A quiet job's check finding nothing is a quiet day too.
-            if outcome.record && !(job.quiet() && outcome.result == NOTHING_TO_DO) {
+            if job.quiet() && outcome.result == NOTHING_TO_DO {
+                st.quiet_at = Some(at);
+            } else if outcome.record {
                 push_entry(
                     st,
                     HistoryEntry {
@@ -3658,6 +3712,8 @@ fn settle_run(
                         result: outcome.result.to_string(),
                         copy: outcome.copy.clone(),
                         output: outcome.note.clone(),
+                        // Skips and quiet checks fold into one entry.
+                        started_by: started_by.filter(|_| !is_collapsible(outcome.result)),
                         ..HistoryEntry::default()
                     },
                 );
@@ -3841,6 +3897,7 @@ fn orphan_entry(
         asks: Vec::new(),
         answer_to: run.answer_to.clone(),
         ran_on: None,
+        started_by: run.started_by.clone(),
     }
 }
 
@@ -3993,8 +4050,15 @@ fn prune_job_logs() {
 /// sentinel `""` for a standalone job.
 /// How long a due job has been waiting, or None if it isn't due. Anchors a job
 /// seen for the first time or on a new schedule, so one added or changed while
-/// the app was closed never fires retroactively.
-fn overdue_by(project: &str, id: &str, job: &JobResolved, now: u64) -> Option<u64> {
+/// the app was closed never fires retroactively. A run that came due during
+/// `pause` is skipped.
+fn overdue_by(
+    project: &str,
+    id: &str,
+    job: &JobResolved,
+    now: u64,
+    pause: Option<pause::Pause>,
+) -> Option<u64> {
     let key = state_key(project, id);
     let mut st = load_job_state(&key);
     let schedule = anchor::name_of(&job.schedule);
@@ -4006,12 +4070,15 @@ fn overdue_by(project: &str, id: &str, job: &JobResolved, now: u64) -> Option<u6
         })
         .ok()?;
     }
-    let last = st.counts_from(&schedule, now);
+    let mut last = st.counts_from(&schedule, now);
 
     if !st.job_on(job) {
         return None;
     }
     let seed = job_seed(project, id);
+    if let Some(pause) = pause {
+        last = pause::skip(pause, &key, &job.schedule, last, now, seed);
+    }
     if !is_due(&job.schedule, last, now, seed) {
         return None;
     }
@@ -4085,12 +4152,14 @@ fn tick(app: &AppHandle) {
     let mut due: Vec<(String, JobResolved, u64)> = Vec::new();
     let mut shared: Vec<(String, machines::Machines)> = Vec::new();
     let mut listened = event_runs::Wanted::default();
+    let pause = pause::kept();
+    let paused = pause.is_some_and(|p| p.holds(now));
     let mut consider = |project: &str, id: &str, job: JobResolved| {
         listened.add(project, &job);
         if let Some(m) = &job.machines {
             shared.push((state_key(project, id), m.clone()));
         }
-        if let Some(waited) = overdue_by(project, id, &job, now) {
+        if let Some(waited) = overdue_by(project, id, &job, now, pause) {
             due.push((project.to_string(), job, waited));
         }
     };
@@ -4111,6 +4180,12 @@ fn tick(app: &AppHandle) {
     machines::pull(app, shared);
     event_runs::set_wanted(listened);
     event_runs::scan_services(app);
+    if paused {
+        return;
+    }
+    if let Some(pause) = pause {
+        pause::settle(app, pause);
+    }
     event_runs::drain(app);
 
     // Longest-waiting first. The scan walks projects in a fixed order, so
@@ -4156,7 +4231,7 @@ pub fn start_scheduler(app: AppHandle) {
             tick(&app);
             app.state::<crate::todos::TodoStore>().new_day(&app);
             ticks += 1;
-            anchor::wait(TICK);
+            anchor::wait(pause::sleep(TICK));
         }
     });
 }
@@ -4233,6 +4308,7 @@ fn global_job_row(
     archived: &HashSet<String>,
     now: u64,
     names: &machines::Names,
+    state: &JobsStateFile,
 ) -> Value {
     let standalone = matches!(job_targets(def), JobTargets::Standalone);
     let existing: HashSet<&str> = projects.iter().map(String::as_str).collect();
@@ -4269,18 +4345,22 @@ fn global_job_row(
     let mut last_entry: Option<HistoryEntry> = None;
     let mut next: Option<i64> = None;
     let mut unread: u32 = 0;
+    let mut unread_in: Vec<(String, u32)> = Vec::new();
+    let mut quiet_at: Option<u64> = None;
     let mut latest: Option<(u64, String)> = None;
     let mut waiting: Vec<Value> = Vec::new();
     let mut live: Vec<Value> = Vec::new();
     let mut held: Vec<Value> = Vec::new();
     for t in &run_targets {
         let key = state_key(t, id);
-        let st = load_job_state(&key);
+        let st = state.job(&key);
         live.extend(liverun::of(t, &key, &st));
         if let Ok(job) = &resolved {
             held.extend(holds::of(t, job, &st));
         }
         unread += unread_count(&st);
+        unread_in.push((t.clone(), unread_count(&st)));
+        quiet_at = quiet_at.max(st.quiet_at);
         waiting.extend(ask::waiting_json(&st, t));
         if let Some(msg) = latest_message(&st) {
             if latest.as_ref().map_or(true, |(at, _)| msg.0 > *at) {
@@ -4306,7 +4386,7 @@ fn global_job_row(
         if let Ok(job) = &resolved {
             if job_enabled {
                 let on = !archived.contains(t);
-                if let Some(nf) = upcoming::next_run(job, t, &st, now, on) {
+                if let Some(nf) = upcoming::next_run(job, t, &st, now, on, state.paused) {
                     next = Some(next.map_or(nf, |n: i64| n.min(nf)));
                 }
             }
@@ -4348,6 +4428,8 @@ fn global_job_row(
             });
             rowruns::set_runs(&mut row, recent_runs, runs_since);
             rowruns::set_last_check(&mut row, last_entry.as_ref());
+            rowruns::set_quiet(&mut row, quiet_at);
+            rowruns::set_unread_in(&mut row, unread_in);
             add_waiting(&mut row, waiting);
             liverun::set(&mut row, live);
             holds::set(&mut row, held);
@@ -4393,9 +4475,10 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
     let projects = config::project_names();
     let names = machines::Names::load();
     let archived = crate::project_archive::hidden_names();
+    let state = state_now();
     let mut out: Vec<Value> = Vec::new();
     for project in &projects {
-        for mut row in project_job_rows(project, archived.contains(project), &names) {
+        for mut row in project_job_rows(project, archived.contains(project), &names, &state) {
             if row.get("source") == Some(&json!(SOURCE_GLOBAL)) {
                 continue;
             }
@@ -4407,7 +4490,7 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
     }
     for (id, def) in load_jobs_yaml(&config::global_path()) {
         out.push(match def {
-            Ok(d) => global_job_row(&id, &d, &projects, &archived, now, &names),
+            Ok(d) => global_job_row(&id, &d, &projects, &archived, now, &names, &state),
             Err(e) => json!({
                 "id": id,
                 "valid": false,
@@ -4425,6 +4508,7 @@ pub fn list_all_jobs() -> Result<Vec<Value>, String> {
         out.iter_mut()
             .for_each(|row| mark_archived_targets(row, &archived));
     }
+    pause::mark(&mut out, state.paused);
     Ok(out)
 }
 
@@ -4468,24 +4552,29 @@ pub(crate) fn resume_from_now(project: &str) {
 #[tauri::command(async)]
 pub fn list_jobs(project: String) -> Result<Vec<Value>, String> {
     let archived = crate::project_archive::hidden_names().contains(&project);
-    Ok(project_job_rows(
-        &project,
-        archived,
-        &machines::Names::load(),
-    ))
+    let state = state_now();
+    let mut rows = project_job_rows(&project, archived, &machines::Names::load(), &state);
+    pause::mark(&mut rows, state.paused);
+    Ok(rows)
 }
 
-fn project_job_rows(project: &str, archived: bool, names: &machines::Names) -> Vec<Value> {
+fn project_job_rows(
+    project: &str,
+    archived: bool,
+    names: &machines::Names,
+    state: &JobsStateFile,
+) -> Vec<Value> {
     let now = now_secs();
     resolve_jobs(project)
         .into_iter()
         .map(|(id, source, res)| {
             let key = state_key(&project, &id);
-            let st = load_job_state(&key);
+            let st = state.job(&key);
             match res {
                 Ok(job) => {
                     let enabled = st.job_on(&job);
-                    let next = upcoming::next_run(&job, project, &st, now, enabled && !archived);
+                    let on = enabled && !archived;
+                    let next = upcoming::next_run(&job, project, &st, now, on, state.paused);
                     let since = running_since(&key);
                     let mut row = json!({
                         "id": id,
@@ -4513,6 +4602,7 @@ fn project_job_rows(project: &str, archived: bool, names: &machines::Names) -> V
                     let runs = rowruns::recent_runs(&st);
                     rowruns::set_runs(&mut row, runs, rowruns::runs_known_since(&st));
                     rowruns::set_last_check(&mut row, st.history.last());
+                    rowruns::set_quiet(&mut row, st.quiet_at);
                     runstep::add_row_fields(&mut row, &key, &st);
                     let live = liverun::of(project, &key, &st);
                     liverun::set(&mut row, live.into_iter().collect());
@@ -4617,6 +4707,15 @@ pub(crate) fn stop_live_run(app: &AppHandle, project: &str, job_id: &str) -> boo
 #[tauri::command]
 pub async fn take_over_job_run(project: String, job_id: String) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || takeover::take_over(&project, &job_id))
+        .await
+        .map_err(|e| e.to_string())?
+}
+
+/// Which tab goes on with a finished Claude run, for the window that asked to
+/// open it.
+#[tauri::command]
+pub async fn continue_job_run(project: String, job_id: String, at: u64) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || continue_run::task(&project, &job_id, at))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -4805,6 +4904,7 @@ fn start_followup(
             quiet: false,
             manual: false,
             answer_to: answer_to.clone(),
+            started_by: None,
             account: claude_account.clone(),
             model: model.clone(),
             effort: effort.clone(),
@@ -4831,6 +4931,7 @@ fn start_followup(
             quiet: false,
             manual: false,
             answer_to,
+            started_by: None,
             account: claude_account,
             model,
             effort,
@@ -5122,8 +5223,9 @@ pub fn save_job_body(
 }
 
 /// Fields no editor shows. An editor can't mean to remove what it never
-/// showed, and phones and older Macs write the whole job back.
-const EDITOR_UNSEEN_FIELDS: [&str; 1] = ["onAnswer"];
+/// showed, and phones and older Macs write the whole job back. `enabled` is the
+/// switch's to change (`machines::write_switch`): saving never turns a job on.
+const EDITOR_UNSEEN_FIELDS: [&str; 2] = ["onAnswer", "enabled"];
 
 fn keep_unseen_fields(body: &mut serde_norway::Value, stored: &serde_norway::Value) {
     let Some(map) = body.as_mapping_mut() else {
@@ -5358,10 +5460,18 @@ pub fn job_live_output(project: String, job_id: String) -> Result<Value, String>
 pub fn job_history(project: String, job_id: String) -> Result<Vec<Value>, String> {
     let st = load_job_state(&state_key(&project, &job_id));
     let seen = st.seen_at.unwrap_or(0);
+    let places = continue_run::places(&project, &st.history);
     Ok(st
         .history
         .iter()
-        .map(|h| rowruns::history_json(h, seen))
+        .enumerate()
+        .map(|(i, h)| {
+            let mut row = rowruns::history_json(h, seen);
+            if let Some(place) = places.get(&i) {
+                row["terminalIn"] = json!(place);
+            }
+            row
+        })
         .collect())
 }
 
@@ -6551,6 +6661,7 @@ mod tests {
             token: None,
             asks: Vec::new(),
             answer_to: None,
+            started_by: None,
             model: String::new(),
             effort: String::new(),
         };
@@ -7014,6 +7125,7 @@ mod tests {
             token: None,
             asks: Vec::new(),
             answer_to: None,
+            started_by: None,
             model: String::new(),
             effort: String::new(),
         });

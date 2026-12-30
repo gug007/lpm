@@ -1,5 +1,5 @@
 import { isMac } from "../../platform";
-import { enterHint } from "../../shortcutHints";
+import { TODO_KEYS } from "./todoKeys";
 
 const KEY = "inline-flex h-[18px] min-w-[18px] items-center justify-center rounded border border-[var(--border)] px-1 font-sans text-[10.5px] text-[var(--text-secondary)]";
 
@@ -8,12 +8,12 @@ export function TodoKeyHints({ search }: { search: boolean }) {
   const hints: [string[], string][] = [
     [["↑", "↓"], "move"],
     [[isMac ? "⌥↑↓" : "Alt+↑↓"], "reorder"],
-    [["Space"], "done"],
-    [["↵"], "open"],
-    [[enterHint({ meta: true })], "run"],
+    [[TODO_KEYS.done], "done"],
+    [[TODO_KEYS.open], "open"],
+    [[TODO_KEYS.run], "run"],
     [["N"], "new"],
     ...(search ? ([[["/"], "search"]] as [string[], string][]) : []),
-    [[isMac ? "⌫" : "Del"], "delete"],
+    [[TODO_KEYS.delete], "delete"],
   ];
   return (
     <div aria-hidden className="hidden flex-wrap items-center gap-x-3 gap-y-1 px-2.5 pt-3 text-[11px] text-[var(--text-muted)] group-focus-within/list:flex">

@@ -32,7 +32,7 @@ fn session_in_log(raw: &str) -> Option<String> {
 /// How the tab starts Claude: the run's model and effort, which the run's own
 /// state file holds and so are only ever quoted into the command, and the
 /// automation's own access.
-fn terminal_flags(model: &str, effort: &str, job: Option<&JobResolved>) -> String {
+pub(super) fn terminal_flags(model: &str, effort: &str, job: Option<&JobResolved>) -> String {
     let full_access = matches!(
         job.map(|j| &j.run),
         Some(RunTarget::Prompt {
@@ -52,20 +52,30 @@ fn read_log_head(path: &str) -> String {
 }
 
 /// The tab that carries a run on. It may start on another Claude account than
-/// the run did, so it brings the conversation along the way a fork does, and
-/// tells the agent to go on with the work the run was doing.
-fn resume_task(project: &str, session: &str, flags: &str, label: &str, emoji: &str) -> Value {
+/// the run did, so it brings the conversation along the way a fork does.
+/// `prompt` is what the agent is told once it's there.
+pub(super) fn resume_task(
+    project: &str,
+    session: &str,
+    flags: &str,
+    label: &str,
+    emoji: &str,
+    prompt: Option<&str>,
+) -> Value {
     let command = format!("{CLAUDE} --resume {session}{flags}");
-    json!({
+    let mut task = json!({
         "kind": "fork",
         "command": command,
-        "prompt": CARRY_ON,
         "label": label,
         "emoji": emoji,
         "startCmd": CLAUDE,
         "resumeCmd": command,
         "claudeSession": { "sourceProject": project, "sessionId": session },
-    })
+    });
+    if let Some(prompt) = prompt {
+        task["prompt"] = json!(prompt);
+    }
+    task
 }
 
 /// Ends the job's live run and returns the project to open a tab in and the
@@ -105,21 +115,30 @@ pub(crate) fn take_over(project: &str, job_id: &str) -> Result<Value, String> {
         &terminal_flags(&run.model, &run.effort, job.as_ref()),
         &label_of(job.as_ref(), job_id),
         job.as_ref().map_or("", |j| j.emoji.as_str()),
+        Some(CARRY_ON),
     );
     Ok(json!({ "project": target, "task": task }))
 }
 
-/// `take_over` for a caller with no window of its own to open the tab in.
-pub(crate) fn take_over_in_app(app: &AppHandle, project: &str, job_id: &str) -> Result<(), String> {
+pub(super) fn needs_window(app: &AppHandle) -> Result<(), String> {
     if app.get_window("main").is_none() {
         return Err(format!(
             "Open the lpm app on your {} to carry the run on in a terminal.",
             crate::sys::MACHINE
         ));
     }
-    let mut tab = take_over(project, job_id)?;
+    Ok(())
+}
+
+pub(super) fn open_tab(app: &AppHandle, mut tab: Value) {
     tab["select"] = json!(true);
     let _ = app.emit("remote-run-task", tab);
+}
+
+/// `take_over` for a caller with no window of its own to open the tab in.
+pub(crate) fn take_over_in_app(app: &AppHandle, project: &str, job_id: &str) -> Result<(), String> {
+    needs_window(app)?;
+    open_tab(app, take_over(project, job_id)?);
     Ok(())
 }
 
@@ -161,7 +180,14 @@ mod tests {
     #[test]
     fn the_tab_restores_the_same_conversation_the_way_the_run_had_it() {
         let flags = claude_terminal_flags("opus", "high", true);
-        let task = resume_task("app-x1", "abc-1", &flags, "Sentry triage", "");
+        let task = resume_task(
+            "app-x1",
+            "abc-1",
+            &flags,
+            "Sentry triage",
+            "",
+            Some(CARRY_ON),
+        );
         assert_eq!(task["kind"], "fork");
         assert_eq!(
             task["resumeCmd"],
@@ -177,7 +203,7 @@ mod tests {
 
     #[test]
     fn the_tab_carries_the_run_on_instead_of_waiting_idle() {
-        let task = resume_task("app", "abc-1", "", "Sentry triage", "");
+        let task = resume_task("app", "abc-1", "", "Sentry triage", "", Some(CARRY_ON));
         assert_eq!(task["prompt"], CARRY_ON);
         assert_eq!(
             task["resumeCmd"], "claude --resume abc-1",
@@ -188,8 +214,12 @@ mod tests {
     #[test]
     fn a_run_that_could_not_approve_tools_stays_that_way_in_the_terminal() {
         let flags = claude_terminal_flags("", "", false);
-        let task = resume_task("app", "abc-1", &flags, "x", "🩺");
+        let task = resume_task("app", "abc-1", &flags, "x", "🩺", None);
         assert_eq!(task["command"], "claude --resume abc-1");
         assert_eq!(task["emoji"], "🩺");
+        assert!(
+            task.get("prompt").is_none(),
+            "a finished run waits for what to do next"
+        );
     }
 }

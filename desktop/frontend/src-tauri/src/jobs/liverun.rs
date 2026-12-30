@@ -13,6 +13,9 @@ pub(super) fn of(project: &str, key: &str, st: &JobState) -> Option<Value> {
     }
     runstep::add_row_fields(&mut run, key, st);
     if let Some(active) = &st.active_run {
+        if let Some(started_by) = &active.started_by {
+            run["startedBy"] = json!(started_by);
+        }
         add_reply(&mut run, active);
     }
     Some(run)

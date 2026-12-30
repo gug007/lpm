@@ -26,7 +26,6 @@ import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
-import cx.lpm.mobile.core.designsystem.component.LpmSwitch
 import cx.lpm.mobile.core.designsystem.component.PlainTextField
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -42,6 +41,7 @@ class EditorActions(
     val setBody: (String) -> Unit = {},
     val place: (CommandScope, String?) -> Unit = { _, _ -> },
     val setKeepOutOfGit: (Boolean) -> Unit = {},
+    val setAgentsCanUse: (Boolean) -> Unit = {},
     /** Null when the Mac can't. */
     val convert: (() -> Unit)? = null,
     val delete: () -> Unit = {}
@@ -49,8 +49,8 @@ class EditorActions(
 
 /**
  * The editor's form: the Mac's refusal on top, then Name, the folder picker,
- * Description, Keep out of Git for a project's skill in a repo, Prompt with what its
- * variables do, and Delete command when editing.
+ * Description, Keep out of Git for a project's skill in a repo, whether agents can use it
+ * on their own, Prompt with what its variables do, and Delete command when editing.
  */
 @Composable
 internal fun CommandEditorForm(
@@ -83,6 +83,7 @@ internal fun CommandEditorForm(
         if (state.canKeepOutOfGit) {
             KeepOutOfGitSection(draft.keepOutOfGit, state.warnCommitted, actions.setKeepOutOfGit)
         }
+        if (state.canSetAgentUse) CommandAgentUseSection(draft, actions.setAgentsCanUse)
         ListSection(
             header = stringResource(R.string.command_editor_prompt),
             headerStyle = ListHeaderStyle.Title,
@@ -124,7 +125,6 @@ private fun Section(header: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun KeepOutOfGitSection(checked: Boolean, warn: Boolean, onChange: (Boolean) -> Unit) {
-    val title = stringResource(R.string.command_editor_keep_out_of_git)
     val footnote = LpmTheme.typography.footnote.copy(lineHeight = 16.sp)
     ListSection(
         footerContent = {
@@ -144,17 +144,7 @@ private fun KeepOutOfGitSection(checked: Boolean, warn: Boolean, onChange: (Bool
             }
         }
     ) {
-        ListRow(
-            trailing = {
-                LpmSwitch(
-                    checked = checked,
-                    onCheckedChange = onChange,
-                    contentDescription = title
-                )
-            }
-        ) {
-            Text(title, style = LpmTheme.typography.body, color = LpmTheme.colors.label)
-        }
+        EditorSwitchRow(stringResource(R.string.command_editor_keep_out_of_git), checked, onChange)
     }
 }
 

@@ -18,8 +18,19 @@
     <string name="automations_empty">No automations</string>
     <string name="automations_empty_all">Scheduled tasks that check, duplicate, and run agents on their own.</string>
     <string name="automations_empty_project">Scheduled tasks that run in this project on their own.</string>
+    <string name="automations_pause_all">Pause all</string>
+    <string name="automations_pause_title">Pause all automations</string>
+    <string name="automations_paused">Automations are paused.</string>
+    <string name="automations_paused_until">Automations are paused %1$s.</string>
+    <string name="automations_paused_hint">Nothing starts by itself until you resume them. Run now still works.</string>
+    <string name="automations_paused_until_hint">Nothing starts by itself. Run now still works.</string>
+    <string name="automations_resume">Resume</string>
     <string name="row_in_repo">in repo</string>
     <string name="row_edit">Edit</string>
+    <string name="row_duplicate">Duplicate</string>
+    <string name="automation_remove">Remove…</string>
+    <string name="row_remove_title">Delete “%1$s”?</string>
+    <string name="row_remove_copies">Delete with the copies its runs created</string>
     <string name="row_mark_read">Mark read</string>
     <string name="row_read">Read</string>
     <string name="row_turn_off">Turn off</string>
@@ -40,6 +51,11 @@
     <string name="detail_schedule">Schedule</string>
     <string name="detail_enabled">Automation on</string>
     <string name="detail_next_run">Next run</string>
+    <string name="detail_last_check">Last check</string>
+    <plurals name="detail_project_new">
+        <item quantity="one">%1$s, %2$d new</item>
+        <item quantity="other">%1$s, %2$d new</item>
+    </plurals>
     <string name="detail_last_run">Last run</string>
     <string name="detail_does">Does</string>
     <string name="detail_agent">Agent</string>
@@ -84,6 +100,10 @@
     <string name="chat_replying">Replying…</string>
     <string name="chat_copy">Copy message</string>
     <string name="chat_copy_output">Copy output</string>
+    <string name="chat_run_again">Run again</string>
+    <string name="chat_continue">Continue in terminal</string>
+    <string name="chat_continue_hint">Opens this conversation in a terminal on your computer</string>
+    <string name="chat_continued">It goes on in a new tab in %1$s.</string>
     <string name="chat_stop">Stop</string>
     <string name="chat_watch">Watch it</string>
     <string name="chat_started">It started %1$s.</string>
@@ -126,6 +146,8 @@
     <string name="editor_runs_on">Runs on</string>
     <string name="editor_any_machine">Any available Mac</string>
     <string name="editor_every_project">Every project</string>
+    <string name="editor_every_project_hint">Also the ones you add later</string>
+    <string name="editor_every_project_footer">Runs in every project.</string>
     <string name="editor_standalone_footer">No project selected — runs on its own in your home folder.</string>
     <string name="editor_target_footer">Runs in the selected project.</string>
     <string name="editor_targets_footer">Runs in the selected projects.</string>
@@ -149,6 +171,7 @@
     <string name="editor_agent">Agent</string>
     <string name="editor_agent_default">Default</string>
     <string name="editor_agent_default_named">Default · %1$s</string>
+    <string name="editor_agent_missing">%1$s · Not installed</string>
     <string name="editor_model">Model (optional)</string>
     <string name="editor_effort">Effort</string>
     <string name="editor_effort_low">Low</string>
@@ -171,9 +194,9 @@
     <string name="editor_repeat_days">On certain days</string>
     <string name="editor_repeat_interval">On an interval</string>
     <string name="editor_repeat_manual">Manually</string>
-    <string name="editor_use">Use</string>
-    <string name="editor_use_all">All of them</string>
-    <plurals name="editor_use_random">
+    <string name="editor_days">Days</string>
+    <string name="editor_days_every_picked">Every picked day</string>
+    <plurals name="editor_days_random">
         <item quantity="one">%1$d random day a week</item>
         <item quantity="other">%1$d random days a week</item>
     </plurals>

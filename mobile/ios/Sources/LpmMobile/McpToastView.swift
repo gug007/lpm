@@ -19,20 +19,10 @@ struct McpToastView: View {
                         .font(.caption)
                         .foregroundStyle(.white.opacity(0.75))
                 }
-                if let action = toast.action {
-                    Button {
-                        onDone()
-                        action.run()
-                    } label: {
-                        Text(action.label)
-                            .fontWeight(.semibold)
-                            .foregroundStyle(.black)
-                            .padding(.horizontal, 12)
-                            .padding(.vertical, 5)
-                            .background(.white, in: Capsule())
-                            .contentShape(Rectangle())
+                if !toast.actions.isEmpty {
+                    FlowLayout(spacing: 8) {
+                        ForEach(toast.actions.indices, id: \.self) { button(toast.actions[$0], first: $0 == 0) }
                     }
-                    .buttonStyle(.plain)
                     .padding(.top, 8)
                 }
             }
@@ -43,5 +33,21 @@ struct McpToastView: View {
         .padding(.vertical, toast.detail == nil ? 9 : 12)
         .background(.black.opacity(0.85), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(.white.opacity(0.15)))
+    }
+
+    private func button(_ action: McpToastAction, first: Bool) -> some View {
+        Button {
+            onDone()
+            action.run()
+        } label: {
+            Text(action.label)
+                .fontWeight(.semibold)
+                .foregroundStyle(first ? .black : .white)
+                .padding(.horizontal, 12)
+                .padding(.vertical, 5)
+                .background(.white.opacity(first ? 1 : 0.2), in: Capsule())
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

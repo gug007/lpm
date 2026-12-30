@@ -17,14 +17,16 @@ const HEADER_CLASS =
 // Model and reasoning effort in one picker: the models grouped by agent, with
 // the picked model's effort levels beside them. Picking a model keeps the menu
 // open for its effort; picking an effort closes it. Default names the agent it
-// stands for now, null while that isn't known.
+// stands for now, null while that isn't known. The agents in `missing` aren't on
+// the computer that runs the job: they can still be picked, for one that will be.
 export function RowModelSelect({
   agent,
   model,
   effort,
   defaultAgent,
+  missing = [],
   onChange,
-}: ModelPick & { defaultAgent: string | null; onChange: (pick: ModelPick) => void }) {
+}: ModelPick & { defaultAgent: string | null; missing?: string[]; onChange: (pick: ModelPick) => void }) {
   const efforts = effortsFor(agent || (defaultAgent ?? ""), model);
   const defaultLabel = defaultAgent ? agentName(defaultAgent) : undefined;
   const picked = AI_CLI_OPTIONS.find((o) => o.value === agent);
@@ -77,12 +79,20 @@ export function RowModelSelect({
             />
             {AI_CLI_OPTIONS.map((cli) => (
               <div key={cli.value}>
-                <div className={HEADER_CLASS}>{cli.label}</div>
+                <div className={`${HEADER_CLASS} flex items-baseline justify-between gap-2`}>
+                  {cli.label}
+                  {missing.includes(cli.value) && (
+                    <span className="text-[11px] font-medium normal-case tracking-normal text-[var(--accent-amber-text)]">
+                      Not installed
+                    </span>
+                  )}
+                </div>
                 {(cli.models ? aiModels(cli.value) : [{ value: "", label: "Default" }]).map((m) => (
                   <RowMenuItem
                     key={m.value || "default"}
                     label={m.label}
                     active={agent === cli.value && model === m.value}
+                    dim={missing.includes(cli.value)}
                     onClick={() => pickModel(cli.value, m.value, close)}
                   />
                 ))}

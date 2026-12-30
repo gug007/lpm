@@ -35,6 +35,7 @@ import { useOpenBrowserTab } from "./terminals/useOpenBrowserTab";
 import { useOpenAppTab } from "./terminals/useOpenAppTab";
 import { useOpenPullTab } from "./terminals/useOpenPullTab";
 import { useApplyLayout } from "./terminals/useApplyLayout";
+import { useContinueChat } from "./terminals/useContinueChat";
 import { useDefaultLayout } from "./terminals/useDefaultLayout";
 import { forgetPageTabs } from "../pageTabs";
 
@@ -82,7 +83,8 @@ export function useTerminals(
     applyTree,
     scheduleCmdInject,
   });
-  const restartTerminal = useTerminalRestart({ projectName, treeRef, applyTree, scheduleCmdInject });
+  const restart = useTerminalRestart({ projectName, treeRef, applyTree, scheduleCmdInject });
+  const restartTerminal = useCallback((id: string) => restart(id), [restart]);
 
   const restoring = useSessionRestore({
     projectName,
@@ -133,6 +135,11 @@ export function useTerminals(
       requestMirrorAction(projectName, kind, args);
     },
     [projectName],
+  );
+
+  const restartAgent = useCallback(
+    (id: string, agent: string) => (IS_MIRROR_WINDOW ? forward("restartAgent", id, agent) : void restart(id, agent)),
+    [forward, restart],
   );
 
   const switchClaudeAccount = useClaudeAccountSwitch({
@@ -212,6 +219,14 @@ export function useTerminals(
     applyTree,
     schedulePersist,
     forward,
+  });
+
+  const continueChat = useContinueChat({
+    treeRef,
+    restoreSettled,
+    focusTerminal,
+    resumeFromHistory,
+    scheduleSeedInject,
   });
 
   const applyLayout = useApplyLayout({
@@ -374,6 +389,7 @@ export function useTerminals(
     resumeFromHistory,
     forkTerminal,
     forkTerminalIntoCopy,
+    restartAgent,
     switchClaudeAccount,
     continueSessionOn,
     addTerminalToPane,
@@ -475,6 +491,7 @@ export function useTerminals(
     takeInTerminal,
     moveTerminalOut,
     resumeFromHistory,
+    continueChat,
     forkTerminal,
     forkTerminalIntoCopy,
     addTerminalToPane,
@@ -502,6 +519,7 @@ export function useTerminals(
     closeOtherTerminals: requestCloseOthers,
     keepOpen,
     restartTerminal,
+    restartAgent,
     switchClaudeAccount,
     continueSessionOn,
     focusTerminal,

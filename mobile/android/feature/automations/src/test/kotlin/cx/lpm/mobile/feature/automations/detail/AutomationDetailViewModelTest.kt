@@ -1,5 +1,7 @@
 package cx.lpm.mobile.feature.automations.detail
 
+import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.automations.pauseAll
 import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
@@ -9,6 +11,8 @@ import cx.lpm.mobile.feature.automations.format.AutomationTone
 import cx.lpm.mobile.feature.automations.settle
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -80,6 +84,42 @@ class AutomationDetailViewModelTest {
         val done = vm.uiState.value
         assertFalse(done.job!!.running)
         assertEquals(5, done.runs.size)
+    }
+
+    @Test
+    fun `a shared automation switches between its projects' runs`() = runTest {
+        val t = demoSession()
+        val body = """{"label":"Docs","schedule":{"at":"03:00"},""" +
+            """"projects":["storefront","blog"],"run":{"cmd":"make docs"}}"""
+        t.store<AutomationsStore>()
+            .saveJob("docs", "global", "", Json.parseToJsonElement(body).jsonObject)
+        t.settle()
+        val vm = page(t, jobId = "docs")
+        assertEquals(listOf("storefront", "blog"), vm.uiState.value.projects.map { it.name })
+        vm.pickProject("blog")
+        t.settle()
+        assertEquals("blog", vm.uiState.value.project)
+        assertTrue(vm.uiState.value.runs.isEmpty())
+        val job = vm.uiState.value.job!!
+        t.store<AutomationsStore>().run(job, "blog")
+        t.settle(500)
+        assertTrue(vm.uiState.value.here.running)
+        t.settle(20_000)
+        assertTrue(vm.uiState.value.runs.single().meta.contains(" · Run by hand"))
+        val histories = t.store<AutomationsStore>().state.value.history.keys
+        assertTrue(histories.containsAll(listOf("storefront\ndocs", "blog\ndocs")))
+    }
+
+    @Test
+    fun `a pause takes the place of the next run`() = runTest {
+        val t = demoSession()
+        val vm = page(t)
+        assertTrue(vm.uiState.value.projects.isEmpty())
+        t.store<AutomationsStore>().pauseAll(null)
+        t.settle()
+        assertEquals("Paused", vm.uiState.value.pill)
+        assertEquals("Paused until you resume", vm.uiState.value.nextRun)
+        assertNull(vm.uiState.value.lastCheck)
     }
 
     @Test

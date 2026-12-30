@@ -26,8 +26,9 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.notes.R
 
 /**
- * One search result: the matching snippet over the chat it's in and when. The [first]
- * row carries the list's top separator.
+ * One search result: the matching snippet and the attachments found by name, over the
+ * chat it's in, with its project when that's another one, and when. The [first] row
+ * carries the list's top separator.
  */
 @Composable
 internal fun NoteHitRow(
@@ -51,13 +52,24 @@ internal fun NoteHitRow(
             ),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        Text(
-            text = row.hit.snippet,
-            style = LpmTheme.typography.subheadline,
-            maxLines = 3,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (row.hit.snippet.isNotEmpty()) {
+            Text(
+                text = row.hit.snippet,
+                style = LpmTheme.typography.subheadline,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        row.hit.files.forEach { NoteHitFile(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            row.projectLabel?.let {
+                Text(
+                    text = it,
+                    style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
             Text(
                 text = row.hit.chatTitle.ifEmpty { stringResource(R.string.notes_untitled) },
                 style = LpmTheme.typography.caption1.copy(fontWeight = FontWeight.Medium),

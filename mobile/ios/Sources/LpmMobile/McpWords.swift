@@ -27,6 +27,21 @@ enum McpWords {
     // The folders every account on the computer shares sit beside the homes, and are nobody's.
     private static let home = #"^(/(Users/(?!Shared(/|$))|home/)[^/]+|[A-Za-z]:[\\/]Users[\\/](?!Public([\\/]|$))[^\\/]+)"#
 
+    /// Under pasted text with no server in it.
+    static let nothingPasted = "No server found in that. Paste its JSON or its mcp add command."
+
+    /// Why a server that is set up right isn't used, for the top of its screen.
+    static func blocked(_ problem: McpProblem, runsCommand: Bool) -> String {
+        if problem.kind == "trust" {
+            return "Codex doesn't use it until you trust this folder. Open Codex here and say yes when it asks."
+        }
+        if problem.turnedDown {
+            return "It was turned down in Claude Code, so Claude Code doesn't start it in this project."
+        }
+        return "It came with the project, so Claude Code doesn't start it until you allow it. "
+            + "Check the \(runsCommand ? "command" : "address") below first."
+    }
+
     static func and(_ names: [String]) -> String {
         names.formatted(.list(type: .and).locale(Locale(identifier: "en_US")))
     }
@@ -39,22 +54,20 @@ struct McpSwitched: Equatable {
     /// An agent that still runs it in every project, for a button that turns it off too.
     var still: McpAgent?
 
-    private static let restart = "Restart agents to pick it up."
-
     /// `agent` when only its own switch was flipped, from the row's menu.
     init(_ row: McpServerRow, on: Bool, agent: McpAgent?) {
         let state = on ? "on" : "off"
         if let agent {
-            text = "\(row.name) is \(state) in \(agent.label) in every project. \(Self.restart)"
+            text = "\(row.name) is \(state) in \(agent.label) in every project."
             return
         }
         guard !on, let left = row.everywhereAgents.first(where: \.on)?.agent else {
-            text = "\(row.name) is \(state) \(row.everywhere ? "in every project" : "in this project"). \(Self.restart)"
+            text = "\(row.name) is \(state) \(row.everywhere ? "in every project" : "in this project")."
             return
         }
         let here = McpWords.and(row.agents.filter { !$0.everywhere }.map(\.agent.label))
         text = "\(row.name) is off in \(here) here."
-        detail = "\(left.label) still uses it in every project. \(Self.restart)"
+        detail = "\(left.label) still uses it in every project."
         still = left
     }
 }

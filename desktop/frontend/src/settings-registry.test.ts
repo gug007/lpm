@@ -94,6 +94,12 @@ describe("matchSettings", () => {
     expect(results[1].label).toBe("Theme");
   });
 
+  it("finds the switch that brings the turn order", () => {
+    for (const query of ["turn order", "before switching"]) {
+      expect(ids(matchSettings(withTTS, query))[0], query).toBe("ai.accountSwitching");
+    }
+  });
+
   it("finds the add account rows by their own name and by words people try", () => {
     expect(ids(matchSettings(withTTS, "add account")).slice(0, 2)).toEqual(["ai.addClaudeAccount", "ai.addCodexAccount"]);
     for (const query of ["second login", "new account", "another account"]) {

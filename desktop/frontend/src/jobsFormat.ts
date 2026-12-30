@@ -124,6 +124,9 @@ export interface JobInfo {
   // Null (or absent) for a job that never ran.
   lastRunAt?: number | null;
   lastResult?: string;
+  // When a run last found nothing on an automation that stays quiet then. It's
+  // in no list of runs. Absent from older machines.
+  quietAt?: number;
   // What the last run said about itself (a failure's reason, or the head of its
   // output), and how long it ran. Absent from older machines.
   lastNote?: string;
@@ -141,6 +144,8 @@ export interface JobInfo {
   runsSince?: number;
   // Null (or absent) when nothing is scheduled.
   nextFireAt?: number | null;
+  // Every automation on its computer is paused, until then if it's known when.
+  paused?: { until?: number };
   running?: boolean;
   runningSince?: number;
   // What a run is doing before its own work starts, the copy it works in, and
@@ -170,6 +175,8 @@ export interface JobInfo {
   // Runs that landed since the user last opened the job, folded across its
   // projects for a shared job.
   unread?: number;
+  // A shared job's projects that hold some of them. Absent from older machines.
+  unreadIn?: { project: string; count: number }[];
   // The head of the newest run answer or reply, for the list's preview line.
   lastMessage?: string;
   // The question the job is waiting on the user to answer: the one holding it
@@ -251,6 +258,11 @@ export interface JobHistoryEntry {
   // The computer that made this run when it wasn't this one: another of the
   // job's computers ran it while this one was off.
   ranOn?: string;
+  // What started it: "CI failed on main", "Run by hand". Absent from a run on
+  // its schedule, and from one an older lpm made.
+  startedBy?: string;
+  // On a conversation's last entry: the project a terminal can go on with it in.
+  terminalIn?: string;
 }
 
 // One run and the conversation that grew out of it: the scheduled (or manual)
@@ -724,6 +736,10 @@ export interface JobDraft {
   intervalFrom: string;
   intervalUntil: string;
   intervalDays: Weekday[];
+  // Weekly, or an interval's Certain days, was picked: with no day ticked that
+  // is a choice still to make, not every day.
+  weekly: boolean;
+  certainDays: boolean;
   check: string;
   // Run after the agent exits: it decides whether the run is reported as having
   // worked. Empty = the run is unverified.
@@ -731,6 +747,9 @@ export interface JobDraft {
   // Run when a question asked under a key is answered. No editor control yet,
   // so it is carried through a save untouched.
   onAnswer: string;
+  // What its config says of the switch, carried through a save like `onAnswer`.
+  // An automation is mostly turned off on one computer, outside its config.
+  enabled: boolean;
   // Where the run happens: in the project itself, in a fresh copy of it, or in
   // a Git worktree of it. A standalone job has no project to copy.
   duplicateMode: DuplicateMode;
@@ -763,9 +782,8 @@ export interface JobDraft {
   claudeAccount: string | null;
   // Where the job's results go (see sendTo.ts); lpm alone by default.
   sendTo: string[];
-  // The projects the job runs in (empty = standalone). `everyProject` marks a
-  // legacy job that runs wherever projects exist: the editor preserves it, but
-  // never sets it — the picker only names concrete projects.
+  // The projects the job runs in (empty = standalone), unless `everyProject`
+  // has it run in all of them, ones added later too.
   targets: string[];
   everyProject: boolean;
   // The computers the job may run on, by hostId, best first; "any" last lets
@@ -814,9 +832,12 @@ export function defaultJobDraft(): JobDraft {
     intervalFrom: "09:00",
     intervalUntil: "18:00",
     intervalDays: [],
+    weekly: false,
+    certainDays: false,
     check: "",
     verify: "",
     onAnswer: "",
+    enabled: true,
     duplicateMode: "none",
     duplicatePullLatest: null,
     duplicateReinstallDeps: null,
@@ -945,6 +966,7 @@ export function buildJobPayload(draft: JobDraft): Record<string, unknown> {
   if (draft.check.trim()) payload.check = draft.check.trim();
   if (draft.verify.trim()) payload.verify = draft.verify.trim();
   if (draft.onAnswer.trim()) payload.onAnswer = draft.onAnswer.trim();
+  if (!draft.enabled) payload.enabled = false;
   const duplicate = buildDuplicateValue(draft);
   if (duplicate !== null) payload.duplicate = duplicate;
   payload.run = buildRunBlock(draft);
@@ -963,6 +985,7 @@ export function payloadToDraft(payload: Record<string, unknown>): JobDraft {
   if (typeof payload.emoji === "string") draft.emoji = payload.emoji;
   if (typeof payload.verify === "string") draft.verify = payload.verify;
   if (typeof payload.onAnswer === "string") draft.onAnswer = payload.onAnswer;
+  draft.enabled = payload.enabled !== false;
   readDuplicateInto(draft, payload.duplicate);
   draft.sendTo = readSendTo(payload.sendTo);
   draft.machines = readMachines(payload.machines);

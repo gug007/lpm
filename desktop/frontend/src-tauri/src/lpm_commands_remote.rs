@@ -296,6 +296,21 @@ impl CommandFs for RemoteFs {
         }
     }
 
+    fn read(&self, rel: &str) -> Result<Option<Vec<u8>>, String> {
+        let file = self.quoted(rel);
+        let bytes = self.run(&format!(
+            "if [ -f {file} ]; then printf F; cat {file}; fi\n"
+        ))?;
+        Ok(bytes.strip_prefix(b"F").map(<[u8]>::to_vec))
+    }
+
+    fn remove(&self, rel: &str) -> Result<(), String> {
+        let file = self.quoted(rel);
+        let script =
+            format!("F={file}\nrm -f \"$F\"\nrmdir \"$(dirname \"$F\")\" 2>/dev/null\ntrue\n");
+        self.run(&script).map(|_| ())
+    }
+
     fn link_claude(&self, name: &str) -> Result<(), String> {
         let script = format!(
             "C={claude}

@@ -63,8 +63,13 @@ data class AgentLaunch(
     val model: String = "",
     val effort: String = "",
     val prompt: String = "",
-    val mode: String = ""
+    val mode: String = "",
+    /** The account picked for this session alone; empty leaves it to the project. */
+    val account: String = ""
 )
+
+/** An account of [tool] ("claude" or "codex") picked for one session alone. */
+data class SessionAccount(val tool: String, val id: String)
 
 /** The New Tab sheet's last pick, remembered app-wide. The prompt isn't kept. */
 data class NewTabPick(

@@ -58,6 +58,10 @@ class TerminalSlots(
             onDismiss: () -> Unit
         ) -> Unit
     )? = null,
+    /** The project's to-dos over the screen, where words of its chat were just kept. */
+    val todosSheet: (
+        @Composable (project: String, session: SessionKey, onDismiss: () -> Unit) -> Unit
+    )? = null,
     /**
      * The duplicate options for "Run in duplicates", seeded with what it runs;
      * `onDuplicated` runs the prompt here too, as edited there and with its files.

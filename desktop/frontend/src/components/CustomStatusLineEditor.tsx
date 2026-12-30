@@ -32,11 +32,12 @@ import {
   STATUS_LINE_SEPARATORS,
 } from "./statusLineEditorOptions";
 import { customStatusLineErrorTarget } from "./statusLineValidation";
-import type {
-  CustomSpec,
-  SegColor,
-  Segment,
-  SegmentId,
+import {
+  isLimit,
+  type CustomSpec,
+  type SegColor,
+  type Segment,
+  type SegmentId,
 } from "./statusLineTypes";
 
 export type {
@@ -103,6 +104,7 @@ export function CustomStatusLineEditor({
     segments,
     gitStatus:
       spec.gitStatus && segments.some((segment) => segment.id === "branch"),
+    resetTimes: spec.resetTimes && segments.some(isLimit),
   });
 
   const setSegments = (segments: Segment[]) => {
@@ -170,7 +172,7 @@ export function CustomStatusLineEditor({
     }));
     setUndoSpec(spec);
     onChange({
-      segments,
+      ...withSegments(segments),
       separator: randomItem(STATUS_LINE_SEPARATORS),
       meterStyle: randomItem([
         "bar",

@@ -1,5 +1,6 @@
 import { findActionByPath } from "./actionTree";
 import { agentName } from "./agentHandoff";
+import { isIssueEvent } from "./jobsEvents";
 import type { JobDraft } from "./jobsFormat";
 import type { ActionInfo, ProjectInfo } from "./types";
 
@@ -39,5 +40,17 @@ export function missingAction(draft: JobDraft, actions: ActionInfo[] | null): st
 /** An action belongs to one project, so a draft for none or for several still
  *  has to name it. */
 export function needsActionProject(draft: JobDraft, keepsSharedAction: boolean): boolean {
-  return draft.runMode === "action" && !draft.everyProject && draft.targets.length !== 1 && !keepsSharedAction;
+  return draft.runMode === "action" && (draft.everyProject || draft.targets.length !== 1) && !keepsSharedAction;
+}
+
+/** Why a draft can't run in every project, for one that doesn't already. */
+export function everyProjectProblem(draft: JobDraft): string | null {
+  if (draft.everyProject) return null;
+  if (draft.runMode === "action") return "An action belongs to one project";
+  if (draft.scheduleKind !== "event") return null;
+  if (draft.eventOn === "mailReceived") return "An email starts one run, not one in each project";
+  if (isIssueEvent(draft.eventOn) && draft.eventTracker === "linear") {
+    return "A Linear issue starts one run, not one in each project";
+  }
+  return null;
 }

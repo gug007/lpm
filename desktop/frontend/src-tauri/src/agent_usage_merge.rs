@@ -23,6 +23,12 @@ pub(crate) fn merge(parts: Vec<(String, AgentUsageStats)>, days: i64) -> AgentUs
         .iter()
         .all(|(_, stats)| stats.previous.is_some())
         .then(PreviousUsage::default);
+    // Without a computer's hours, those of the others wouldn't add up to the day.
+    let mut hours = (days == 1
+        && parts
+            .iter()
+            .all(|(_, stats)| stats.hours.is_some() || stats.totals.is_empty()))
+    .then(BTreeMap::new);
     for (machine, stats) in parts {
         if let (Some(into), Some(part)) = (previous.as_mut(), stats.previous) {
             into.sessions += part.sessions;
@@ -37,6 +43,11 @@ pub(crate) fn merge(parts: Vec<(String, AgentUsageStats)>, days: i64) -> AgentUs
         for day in stats.daily {
             add_day(&mut daily, day);
         }
+        if let Some(hours) = hours.as_mut() {
+            for hour in stats.hours.unwrap_or_default() {
+                add_day(hours, hour);
+            }
+        }
         merged
             .recent_sessions
             .extend(stats.recent_sessions.into_iter().map(|mut session| {
@@ -46,11 +57,13 @@ pub(crate) fn merge(parts: Vec<(String, AgentUsageStats)>, days: i64) -> AgentUs
                 session
             }));
         add_sources(&mut merged.sources, stats.sources);
+        merged.copies.extend(stats.copies);
     }
     merged.providers = fold_rows(std::mem::take(&mut merged.providers));
     merged.projects = fold_rows(std::mem::take(&mut merged.projects));
     merged.models = fold_rows(std::mem::take(&mut merged.models));
     merged.daily = daily.into_values().collect();
+    merged.hours = hours.map(|hours| hours.into_values().collect());
     merged.previous = previous.map(|mut previous| {
         previous.projects = fold_rows(previous.projects);
         previous

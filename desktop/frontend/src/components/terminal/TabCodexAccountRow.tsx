@@ -10,6 +10,6 @@ export function TabCodexAccountRow({ projectName, terminalId }: { projectName: s
   const account = useTerminalCodexAccount(terminalId);
   if (!machine || machine.accounts.length === 0 || !account) return null;
   return (
-    <TabAccountRow label={codexAccountLabel(account, machine.accounts)} email={machine.statuses[account]?.email} />
+    <TabAccountRow label={codexAccountLabel(account, machine)} email={machine.statuses[account]?.email} />
   );
 }

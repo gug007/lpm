@@ -18,6 +18,8 @@ struct AutomationConversationView: View {
     @State private var liveSince: Int?
     /// The run going now, opened from the page of another one.
     @State private var watching: Int?
+    /// Run again was pressed, and its run opens once the Mac has started it.
+    @State private var runningAgain = false
 
     private var isLive: Bool { rootAt == Self.liveRun }
     private var key: String { model.automationKey(project, jobId) }
@@ -71,6 +73,16 @@ struct AutomationConversationView: View {
                     AutomationReplyUnderWay(text: reply.text, here: here, live: live)
                 } else if liveRunGoes || (here.running && here.run == nil && !live.isEmpty) {
                     AutomationLiveRunBody(here: here, runKind: job?.runKind ?? "", live: live)
+                }
+                if let job, let thread, reply == nil, scene.live == nil, !here.running {
+                    AutomationRunActions(job: job, project: project, threads: threads, thread: thread) {
+                        runningAgain = true
+                        model.runAutomation(job, in: project)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .font(.subheadline.weight(.medium))
                 }
                 if let job, liveRunGoes || reply != nil {
                     ForEach(job.runningRunAsks(in: project)) { ask in
@@ -132,7 +144,7 @@ struct AutomationConversationView: View {
             // automation's page reads nothing, so its list keeps pointing at what
             // still hasn't been looked at.
             if let job, let thread, automationThreadUnread(thread) {
-                model.markAutomationSeen(job, upTo: thread.tail.at)
+                model.markAutomationSeen(job, upTo: thread.tail.at, in: project)
             }
             model.loadAutomationHistory(project: project, jobId: jobId)
             model.loadAutomationLiveOutput(project: project, jobId: jobId)
@@ -148,6 +160,16 @@ struct AutomationConversationView: View {
         .onChange(of: here.running ? here.since ?? 0 : nil) { old, _ in
             if old != nil { model.loadAutomationHistory(project: project, jobId: jobId) }
         }
+        .onChange(of: here.running) { _, running in
+            guard running, runningAgain else { return }
+            runningAgain = false
+            watching = Self.liveRun
+        }
+        .onChange(of: model.automationError) { _, error in
+            if error != nil { runningAgain = false }
+        }
+        // The page under this one can't show its alert while covered.
+        .automationErrorAlert()
         .onChange(of: scene, initial: true) { _, scene in watch.see(scene) }
         .onChange(of: model.automationFollowupError[key]) { _, error in
             if error != nil { watch.fail() }
@@ -264,6 +286,7 @@ private struct AutomationMessageMeta: View {
         HStack(spacing: 7) {
             Circle().fill(automationEntryColor(entry)).frame(width: 7, height: 7)
             Text(automationEntryLabel(entry))
+            if !entry.startedBy.isEmpty { Text(entry.startedBy).lineLimit(2).layoutPriority(-1) }
             if !entry.ranOn.isEmpty { Text("on \(entry.ranOn)") }
             if let duration = entry.durationSecs { Text(automationDurationText(duration)) }
             if let cost = entry.costUsd { Text(cost.formatted(.currency(code: "USD"))) }

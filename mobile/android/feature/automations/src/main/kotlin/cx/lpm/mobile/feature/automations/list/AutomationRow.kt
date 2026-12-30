@@ -23,7 +23,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -32,8 +31,6 @@ import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
-import cx.lpm.mobile.core.designsystem.component.ContextMenu
-import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
@@ -48,7 +45,7 @@ import cx.lpm.mobile.feature.automations.format.AutomationRowAction
 import cx.lpm.mobile.feature.automations.ui.color
 
 /**
- * One automation in the list: open on tap, Edit / Mark read / Turn off on a long
+ * One automation in the list: open on tap, its menu ([AutomationRowMenu]) on a long
  * press, Run (Retry after a failed run) or Stop swiped from the right, Read or Turn
  * off from the left.
  */
@@ -118,25 +115,7 @@ fun AutomationRow(
             onFix = { actions.edit(job) },
             onRetry = { actions.run(job) }
         )
-        ContextMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            ContextMenuItem(
-                title = stringResource(AutomationsR.string.row_edit),
-                onClick = { actions.edit(job) },
-                icon = painterResource(R.drawable.ic_edit)
-            )
-            if (row.unread) {
-                ContextMenuItem(
-                    title = stringResource(AutomationsR.string.row_mark_read),
-                    onClick = { actions.markRead(job) },
-                    icon = painterResource(R.drawable.ic_drafts)
-                )
-            }
-            ContextMenuItem(
-                title = toggle.label,
-                onClick = toggle.onClick,
-                icon = painterResource(toggle.icon)
-            )
-        }
+        AutomationRowMenu(row, menuOpen, onDismiss = { menuOpen = false }, actions)
     }
 }
 

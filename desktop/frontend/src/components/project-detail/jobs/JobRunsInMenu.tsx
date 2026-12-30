@@ -15,31 +15,42 @@ const HEADER_CLASS =
   "px-2.5 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-[var(--text-muted)]";
 
 // Where the job runs, as one button: the projects in scope (none = standalone,
-// in the home folder) and, once there's a project, whether each run works on
-// the project itself or a throwaway copy of it. Only the projects scroll, so
-// that choice is always in view.
+// in the home folder) or every project, later ones included, and, once there's
+// a project, whether each run works on the project itself or a throwaway copy
+// of it. Only the projects scroll, so the other choices are always in view.
 export function JobRunsInMenu({
   targets,
   onTargets,
+  everyProject,
+  onEveryProject,
+  everyProjectProblem,
   options,
   lockedScope,
   duplicateMode,
   onDuplicateMode,
   canDuplicate,
+  startOpen,
+  startFocused,
 }: {
   targets: string[];
   onTargets: (targets: string[]) => void;
+  everyProject: boolean;
+  onEveryProject: (on: boolean) => void;
+  // Why it can't run in every project; null when it can.
+  everyProjectProblem: string | null;
   options: ProjectOption[];
   // Shown in place of the project list for a scope it can't rewrite.
   lockedScope?: string;
   duplicateMode: DuplicateMode;
   onDuplicateMode: (mode: DuplicateMode) => void;
   canDuplicate: boolean;
+  startOpen?: number;
+  startFocused?: boolean;
 }) {
-  const scope = lockedScope ?? projectsSummary(targets, options);
+  const scope = lockedScope ?? (everyProject ? "Every project" : projectsSummary(targets, options));
   const recap = canDuplicate ? WORKS_ON.find((o) => o.value === duplicateMode)?.recap : "";
-  const toggle = (v: string) =>
-    onTargets(targets.includes(v) ? targets.filter((x) => x !== v) : [...targets, v]);
+  const picked = everyProject ? [] : targets;
+  const toggle = (v: string) => onTargets(picked.includes(v) ? picked.filter((x) => x !== v) : [...picked, v]);
 
   return (
     <RowMenu
@@ -47,9 +58,12 @@ export function JobRunsInMenu({
       icon={<FolderIcon size={13} />}
       label={recap ? `${scope} · ${recap}` : scope}
       ariaLabel={`Runs in ${scope}`}
+      tallest={400}
+      startOpen={startOpen}
+      startFocused={startFocused}
       menuClassName={`flex flex-col overflow-hidden ${
         !lockedScope && options.length > PROJECTS_WITHOUT_SEARCH
-          ? "h-80 w-[min(280px,calc(100vw-32px))]"
+          ? "h-[400px] w-[min(280px,calc(100vw-32px))]"
           : "w-max min-w-[240px] max-w-[min(360px,calc(100vw-32px))]"
       }`}
     >
@@ -61,12 +75,23 @@ export function JobRunsInMenu({
               <p className="px-2.5 py-1.5 text-[13px] text-[var(--text-secondary)]">{lockedScope}</p>
             </div>
           ) : (
-            <ProjectPickList header="Runs in" options={options} picked={targets} onPick={toggle} />
-          )}
-          {!lockedScope && targets.length === 0 && (
-            <p className="shrink-0 px-3.5 pb-2.5 pt-1 text-[11.5px] leading-snug text-[var(--text-muted)]">
-              With none picked it runs standalone, in your home folder.
-            </p>
+            <>
+              <ProjectPickList header="Runs in" options={options} picked={picked} onPick={toggle} />
+              <div className="shrink-0 border-t border-[var(--border)] p-1">
+                <RowMenuItem
+                  label="Every project"
+                  hint={everyProjectProblem ?? "Also the ones you add later"}
+                  active={everyProject}
+                  disabled={everyProjectProblem !== null}
+                  onClick={() => onEveryProject(!everyProject)}
+                />
+              </div>
+              {!everyProject && targets.length === 0 && (
+                <p className="shrink-0 border-t border-[var(--border)] px-3.5 pb-2.5 pt-2 text-[11.5px] leading-snug text-[var(--text-muted)]">
+                  With none picked it runs standalone, in your home folder.
+                </p>
+              )}
+            </>
           )}
           {canDuplicate && (
             <div className="shrink-0 border-t border-[var(--border)] p-1">

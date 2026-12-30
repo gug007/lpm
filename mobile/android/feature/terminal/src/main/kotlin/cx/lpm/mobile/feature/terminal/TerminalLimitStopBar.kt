@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -49,7 +50,8 @@ private const val CLOCK_TICK_MS = 60_000L
  * `TerminalLimitStopBar`), as the desktop's bar: which account ran out, when it resets,
  * and the account the conversation can carry on with, moved only on a tap. With no
  * account to offer, Claude can continue by itself at the reset, or one of `agents` now;
- * where only one model ran out, another model can. `otherAccounts` lists the Mac's
+ * where only one model ran out, another model can. [awakeNote] says whether the Mac will
+ * be awake for what is set. `otherAccounts` lists the Mac's
  * accounts to pick another from.
  */
 @Composable
@@ -63,8 +65,9 @@ internal fun TerminalLimitStopBar(
     agents: List<HandoffAgent> = emptyList(),
     onContinueIn: (HandoffAgent) -> Unit = {},
     onSwitchModel: () -> Unit = {},
-    onContinueAtReset: () -> Unit = {},
-    onCancelContinue: (LimitStop.Continues) -> Unit = {}
+    onContinueAtReset: (all: Boolean) -> Unit = {},
+    onCancelContinue: (LimitStop.Continues) -> Unit = {},
+    awakeNote: @Composable (LimitStop.Continues, now: Long) -> Unit = { _, _ -> }
 ) {
     val now = tickingNow(periodMs = CLOCK_TICK_MS)
     if (!stop.holds(now.toDouble())) return
@@ -118,13 +121,21 @@ internal fun TerminalLimitStopBar(
         stop.switchTo?.let { LimitModelButton(it, onSwitchModel) }
         stop.continues?.let { set ->
             LimitContinuesRow(set.at, now, onCancel = { onCancelContinue(set) })
+            awakeNote(set, now)
         }
         val at = stop.continuesAt(moves = offer != null)
         if (at != null) {
             LimitBarButton(
                 stringResource(R.string.terminal_limit_continue_when, limitWhenWords(at, now)),
-                onClick = onContinueAtReset
+                onClick = { onContinueAtReset(false) }
             )
+            stop.alike?.let {
+                LimitBarButton(
+                    pluralStringResource(R.plurals.terminal_limit_all_agents, it, it),
+                    onClick = { onContinueAtReset(true) },
+                    plain = true
+                )
+            }
         }
         if (offer == null) {
             // A model that can take over leaves the agents all to the menu.

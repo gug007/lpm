@@ -210,3 +210,12 @@ fn an_editor_that_never_showed_on_answer_keeps_it() {
     keep_unseen_fields(&mut changed, &stored);
     assert_eq!(changed["onAnswer"], yaml("other"));
 }
+
+#[test]
+fn saving_from_an_editor_never_turns_a_job_on() {
+    let yaml = |text: &str| serde_norway::from_str::<serde_norway::Value>(text).unwrap();
+    let stored = yaml("label: Replies\nenabled: false\nmachines: [a, b]\n");
+    let mut saved = yaml("label: Renamed\nmachines: [a, b]\n");
+    keep_unseen_fields(&mut saved, &stored);
+    assert_eq!(saved["enabled"], yaml("false"));
+}

@@ -133,6 +133,25 @@ describe("repeat", () => {
     expect(once.onceDate).toBe("2026-10-12");
     expect(repeatOf({ ...once, ...repeatPatch(once, "daily") })).toBe("daily");
   });
+
+  it("stays weekly with no day picked, which can't be saved", () => {
+    const weekly = draft({ weekly: true, days: [] });
+    expect(repeatOf(weekly)).toBe("weekly");
+    expect(validateDraftSchedule(weekly)).toBe("Pick at least one day.");
+    expect(describeDraftSchedule(weekly)).toBe("");
+    const daily = { ...weekly, ...repeatPatch(weekly, "daily") };
+    expect(repeatOf(daily)).toBe("daily");
+    expect(validateDraftSchedule(daily)).toBeNull();
+  });
+
+  it("asks an interval's Certain days for one too", () => {
+    const interval = draft({ scheduleMode: "interval", certainDays: true });
+    expect(validateDraftSchedule(interval)).toBe("Pick at least one day.");
+    expect(validateDraftSchedule({ ...interval, intervalDays: ["sat"] })).toBeNull();
+    expect(validateDraftSchedule({ ...interval, certainDays: false })).toBeNull();
+    // Left for another repeat, it holds nothing back.
+    expect(validateDraftSchedule({ ...interval, scheduleMode: "time" })).toBeNull();
+  });
 });
 
 describe("cron", () => {

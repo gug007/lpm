@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { hasOnOffSwitch } from "../../../jobsList";
+import { hasOnOffSwitch, targetsOfRow } from "../../../jobsList";
 import { toast } from "../../../notifications/toast";
 import { DeleteJobHistory, JobHistory } from "../../../../bridge/commands";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
@@ -23,12 +23,16 @@ import { JobHoldBanner } from "./JobHoldBanner";
 import { JobOffBanner } from "./JobOffBanner";
 import { JobOnOffToggle } from "./JobOnOffToggle";
 import { JobAskCards } from "./JobAskCards";
+import { JobProjectSwitch } from "./JobProjectSwitch";
 import { JobStopButton } from "./JobStopButton";
+import { JobTaskBox } from "./JobTaskBox";
+import { useJobTask } from "./useJobTask";
 import { askWaitingIn, holdsJob, waitingAsks } from "../../../jobAsk";
 import { jobThreadOpens } from "../../../jobCheck";
 import { copyHoldIn } from "../../../jobHolds";
 import { runningRunAsks } from "../../../jobLive";
 import { holdLabel, jobNext } from "../../../jobStanding";
+import { pausedUntil } from "../../../jobsPause";
 import { jobIn, liveRunsOf, liveRunsTitle, stopChoice } from "../../../jobLiveRuns";
 import {
   formatNextRun,
@@ -67,6 +71,8 @@ interface JobMessagesProps {
   // after it stay new. Merely opening this page reads nothing, so the list keeps
   // pointing at what still hasn't been looked at.
   onSeenUpTo: (at: number) => void;
+  // Reads another of a shared job's projects.
+  onPickProject?: (project: string) => void;
 }
 
 // A job's page: its runs, newest activity first — each run opens its own page
@@ -87,23 +93,25 @@ export function JobMessages({
   onOpenTask,
   onOpenLive,
   onSeenUpTo,
+  onPickProject,
 }: JobMessagesProps) {
-  const [entries, setEntries] = useState<JobHistoryEntry[] | null>(null);
+  const [history, setHistory] = useState<{ of: string; entries: JobHistoryEntry[] } | null>(null);
+  const entries = history?.of === project ? history.entries : null;
   // A run pending removal, awaiting confirmation.
   const [removing, setRemoving] = useState<number | null>(null);
   const [removeCopy, setRemoveCopy] = useState(false);
   const [reload, setReload] = useState(0);
   const now = useNow(job.running === true);
+  const task = useJobTask(project, job);
 
   useEffect(() => {
     let cancelled = false;
+    const show = (entries: JobHistoryEntry[]) => {
+      if (!cancelled) setHistory({ of: project, entries });
+    };
     JobHistory(project, job.id)
-      .then((rows) => {
-        if (!cancelled) setEntries((rows as JobHistoryEntry[]) ?? []);
-      })
-      .catch(() => {
-        if (!cancelled) setEntries([]);
-      });
+      .then((rows) => show((rows as JobHistoryEntry[]) ?? []))
+      .catch(() => show([]));
     return () => {
       cancelled = true;
     };
@@ -154,8 +162,16 @@ export function JobMessages({
   const stop = stopChoice(job, project, labelOf);
   const copyHold = here.running ? undefined : copyHoldIn(job, project);
   const next = jobNext(job, project);
-  const nextRunText = !job.enabled ? "Off" : next?.kind === "hold" ? holdLabel(next) : formatNextRun(job.nextFireAt);
-  const meta = [projectLabel, machineLabel, scheduleText, nextRunText].filter(Boolean).join(" · ");
+  const nextRunText = !job.enabled
+    ? "Off"
+    : next?.kind === "hold"
+      ? holdLabel(next)
+      : next?.kind === "paused"
+        ? `Paused ${pausedUntil(next)}`.trim()
+        : formatNextRun(job.nextFireAt);
+  const switchable = onPickProject !== undefined && targetsOfRow(job).length > 1;
+  const scopeLabel = switchable ? `${targetsOfRow(job).length} projects` : projectLabel;
+  const meta = [scopeLabel, machineLabel, scheduleText, nextRunText].filter(Boolean).join(" · ");
   // The run still going shows its own question; the rest wait up here.
   const ownedByRun = new Set(runningRunAsks(here, project).map((ask) => ask.id));
   const waiting = allWaiting.filter((ask) => !ownedByRun.has(ask.id));
@@ -252,6 +268,8 @@ export function JobMessages({
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto pb-6 pt-4"
       >
         {job.valid && !job.enabled && <JobOffBanner onTurnOn={() => onToggleEnabled(true)} />}
+        {task && <JobTaskBox key={job.id} task={task} style={{ zoom: zoom.zoom }} />}
+        {switchable && <JobProjectSwitch job={job} project={project} labelOf={labelOf} onPick={onPickProject!} />}
         {copyHold && <JobHoldBanner hold={copyHold} onOpenCopy={onOpenCopy} />}
         <JobAskCards asks={waiting} project={project} jobId={job.id} className="mb-4" style={{ zoom: zoom.zoom }} />
         {!job.valid ? (

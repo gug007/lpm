@@ -5,15 +5,16 @@ import { projectAccount } from "../claudeProjectPool";
 import { jobDefaultAccount, type JobScope } from "../jobAccount";
 import type { MachineClaudeAccounts } from "../peer/hostClaude";
 import { peerSlugOf } from "../peer/markers";
-import { useAccountsStore } from "./accounts";
 import { useAppStore } from "./app";
-import { useClaudePoolStore } from "./claudePool";
-import { useMachineClaudeStore } from "./machineClaude";
-import { getSettings } from "./settings";
+import { claudeMachine } from "./claudeAccountName";
 
 // What would run on the account: projects' new sessions, one conversation
-// moving over, or an automation.
-export type OrgAccountUse = { kind: "project"; projectNames: string[] } | { kind: "tab" } | { kind: "automation" };
+// moving over, one session about to start, or an automation.
+export type OrgAccountUse =
+  | { kind: "project"; projectNames: string[] }
+  | { kind: "tab" }
+  | { kind: "session" }
+  | { kind: "automation" };
 
 export interface OrgAccountQuestion {
   // The account's name.
@@ -24,17 +25,7 @@ export interface OrgAccountQuestion {
 
 export const useOrgAccountQuestion = create<{ question: OrgAccountQuestion | null }>(() => ({ question: null }));
 
-type Machine = Pick<MachineClaudeAccounts, "accounts" | "pool" | "askOrg">;
-
-// A paired machine's accounts by its slug, or this Mac's.
-function accountsOn(slug: string | null): Machine | undefined {
-  if (slug) return useMachineClaudeStore.getState().machines[slug];
-  return {
-    accounts: useAccountsStore.getState().accounts,
-    pool: useClaudePoolStore.getState().pool,
-    askOrg: getSettings().askOrgAccount,
-  };
-}
+type Machine = Pick<MachineClaudeAccounts, "accounts" | "pool">;
 
 // An account already allowed to take turns is no news. `useOn` says what would
 // start using it there, or null when that already does.
@@ -43,7 +34,7 @@ function ask(
   account: string,
   useOn: (machine: Machine) => OrgAccountUse | null,
 ): Promise<boolean> {
-  const machine = accountsOn(slug);
+  const machine = claudeMachine(slug);
   const pool = machine?.pool;
   if (!machine || !pool || machine.askOrg === false || !needsAllowing(pool, account)) return Promise.resolve(true);
   const use = useOn(machine);
@@ -59,10 +50,14 @@ function ask(
 const registered = (machine: Machine) => machine.accounts.map((a) => a.id);
 
 /** Whether to go on and use `account` in the projects, all on one machine, for
- *  their new sessions or one conversation. An account that can bill the
+ *  their new sessions, one of those or one conversation. An account that can bill the
  *  organization it belongs to is asked about first, once, for the projects whose
  *  sessions don't run on it anyway. */
-export function okToUseAccount(projectNames: string[], account: string, kind: "project" | "tab"): Promise<boolean> {
+export function okToUseAccount(
+  projectNames: string[],
+  account: string,
+  kind: "project" | "tab" | "session",
+): Promise<boolean> {
   return ask(peerSlugOf(projectNames[0]), account, (machine) => {
     const projects = useAppStore.getState().projects;
     const joining = projectNames.filter((name) => {
@@ -71,7 +66,7 @@ export function okToUseAccount(projectNames: string[], account: string, kind: "p
       return (now ?? MAIN_LOGIN) !== account;
     });
     if (joining.length === 0) return null;
-    return kind === "tab" ? { kind } : { kind, projectNames: joining };
+    return kind === "project" ? { kind, projectNames: joining } : { kind };
   });
 }
 

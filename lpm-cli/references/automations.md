@@ -181,6 +181,8 @@ Run `show` first to see the current definition. `edit` changes only the fields y
 
 Pause and resume with `lpm automations disable|enable` instead of editing; the app keeps that choice separately, except for an automation that lists its computers, whose pause is written into its definition so every computer sees it.
 
+`lpm automations pause-all` pauses every automation on this computer without touching those switches, until `resume-all` or for `--for 4h`. While it lasts, `list` shows them as `paused` and says when they resume, and `run` still starts one by hand. An automation that lists its computers isn't handed to the next one while this one is paused: its runs are skipped, as when it is switched off.
+
 ## Remove
 
 ```bash
@@ -199,7 +201,7 @@ lpm automations mark-read --all
 lpm automations test-check <id> [-p proj | --global] [--check CMD]
 ```
 
-- `history` lists each run newest first, with its output. A run of an automation with `--verify` also says `checks passed`, or `checks failed` with the command, its exit code and what it printed; with `--json`, that's `verified`, `verifyCommand`, `verifyExitCode` and `verifyOutput`. There is no exit code when the check ran too long, couldn't start or was ended from outside; what it printed then opens with the reason.
+- `history` lists each run newest first, with its output, and what set it off when it wasn't the clock: `Run by hand`, `CI failed on main`, `PR #212 opened`. A run of an automation with `--verify` also says `checks passed`, or `checks failed` with the command, its exit code and what it printed; with `--json`, that's `verified`, `verifyCommand`, `verifyExitCode` and `verifyOutput`. There is no exit code when the check ran too long, couldn't start or was ended from outside; what it printed then opens with the reason.
 - `remove-run` deletes the conversation the run at `--at` belongs to: the run and the replies that continued it. `--message` deletes only that one message. `--delete-copies` also removes the copy the run worked in. Only when the user asks.
 - `list` shows how many runs the user hasn't read under `NEW`. `mark-read` marks them read, the same as opening them in the app; `--at` stops at that run, so newer ones stay new.
 - `test-check` runs the automation's check in the project (with `--global`, in the first project it runs in) and says whether a scheduled run would go ahead, with the check's output. `--check CMD` tries a command before you save it with `edit`. It runs nothing but the check, which times out after a minute.

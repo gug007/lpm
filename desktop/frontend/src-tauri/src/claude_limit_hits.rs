@@ -33,6 +33,16 @@ pub(crate) enum Stop {
     },
 }
 
+impl Stop {
+    /// Whether it's known when it resets, and that's after `now`.
+    pub(crate) fn resets_after(&self, now: i64) -> bool {
+        match self {
+            Stop::Limit { until, .. } | Stop::Model { until, .. } => *until > now.max(0),
+            Stop::Hold => false,
+        }
+    }
+}
+
 /// What a session's transcript says about its failed turn.
 #[derive(Debug, PartialEq)]
 enum Read {

@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.SkillChanges
 import cx.lpm.mobile.core.model.SkillSource
 import cx.lpm.mobile.core.model.SkillUpdateFailure
 import cx.lpm.mobile.core.model.SkillUpdates
@@ -19,6 +20,10 @@ class SkillUpdatesFrameTest {
         assertFrame(
             """{ "t": "lpmSkillUpdates", "project": "api", "force": false, "reqId": "u1" }""",
             Wire.lpmSkillUpdates("api", "u1")
+        )
+        assertFrame(
+            """{ "t": "lpmSkillChanges", "project": "api", "name": "find-docs", "reqId": "w1" }""",
+            Wire.lpmSkillChanges("api", "w1", "find-docs")
         )
         assertFrame(
             """{ "t": "lpmSkillUpdate", "project": "api", "names": ["find-docs", "lint"], "reqId": "p1" }""",
@@ -54,6 +59,34 @@ class SkillUpdatesFrameTest {
         val updates = reply.updates!!
         assertTrue(updates.updateAvailable("find-docs"))
         assertFalse(updates.updateAvailable("nope"))
+    }
+
+    @Test
+    fun changesDecodeAsTheMacSendsThem() {
+        val read = decode<LpmCommandsInbound.Reply>(
+            """{ "t": "lpmSkillChanges", "project": "api", "ok": true, "reqId": "w1", "changes": {
+                 "diff": "@@ -1 +1 @@", "others": ["a.md", "b.md"],
+                 "url": "https://github.com/acme/skills", "problem": null } }"""
+        )
+        assertEquals(
+            SkillChanges(
+                "@@ -1 +1 @@",
+                listOf("a.md", "b.md"),
+                "https://github.com/acme/skills"
+            ),
+            read.changes
+        )
+        val unread = decode<LpmCommandsInbound.Reply>(
+            """{ "t": "lpmSkillChanges", "ok": true, "reqId": "w2", "changes": {
+                 "diff": null, "others": ["a.md"], "url": null, "problem": "Couldn't reach it." } }"""
+        )
+        assertNull(unread.changes?.diff)
+        assertEquals("Couldn't reach it.", unread.changes?.problem)
+        val refused = decode<LpmCommandsInbound.Reply>(
+            """{ "t": "lpmSkillChanges", "ok": false, "reqId": "w3" }"""
+        )
+        assertNull(refused.changes)
+        assertEquals("Couldn't reach your skills on the Mac.", refused.error)
     }
 
     @Test

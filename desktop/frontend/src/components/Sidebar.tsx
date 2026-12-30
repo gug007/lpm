@@ -62,6 +62,7 @@ import { toggleAwayFolder } from "../peer/awayProjects";
 import { useLastPeerProjects } from "../peer/useLastPeerProjects";
 import { deckKindLabel, deckLabel, deckRunDomId } from "./sidebarDeck";
 import { SidebarAgentRows } from "./SidebarAgentRows";
+import { SidebarJobRows } from "./SidebarJobRows";
 import { SidebarRowVideos } from "./SidebarRowVideos";
 import { SidebarReadingControls } from "./SidebarReadingControls";
 import { SidebarReadingDot } from "./SidebarReadingDot";
@@ -1412,6 +1413,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onOpenAgent={openAgent}
             onAgentAction={runAgentTabAction}
           />
+        )}
+        {!selecting && (!canExpand || isExpanded) && (
+          <SidebarJobRows projectName={project.name} label={displayName} indented={indented} />
         )}
       </>
     );

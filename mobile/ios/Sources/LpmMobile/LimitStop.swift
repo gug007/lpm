@@ -50,6 +50,9 @@ struct LimitStop: Hashable {
     /// With "limit": when `continueAtReset` would go on, in unix millis.
     private(set) var continueAt: Double?
     private(set) var continues: Continues?
+    /// With `continueAt`: how many tabs the limit stopped, this one included, when
+    /// `continueAtReset` can take them all.
+    private(set) var alike: Int?
 
     init?(_ o: [String: Any]?) {
         guard let o, let kind = o["kind"] as? String, !kind.isEmpty else { return nil }
@@ -82,6 +85,7 @@ struct LimitStop: Hashable {
             guard let id = c["id"] as? String, !id.isEmpty, let at = c["at"] as? NSNumber else { return nil }
             return Continues(id: id, at: at.doubleValue)
         }
+        alike = (o["alike"] as? Int).flatMap { $0 > 1 ? $0 : nil }
     }
 
     /// The stop alone, as a Mac without "limitWays" lists it.
@@ -90,6 +94,7 @@ struct LimitStop: Hashable {
         stop.switchTo = nil
         stop.continueAt = nil
         stop.continues = nil
+        stop.alike = nil
         return stop
     }
 

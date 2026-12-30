@@ -101,7 +101,7 @@ pub(crate) fn last(
 
 /// Where the turn left the files, or None while they're still its to change. One
 /// lpm quit during never said its end: it's over by the next turn of any agent.
-fn left_at(turn: &Record, working: bool) -> Option<String> {
+pub(crate) fn left_at(turn: &Record, working: bool) -> Option<String> {
     if working && turn.end.is_none() {
         return None;
     }

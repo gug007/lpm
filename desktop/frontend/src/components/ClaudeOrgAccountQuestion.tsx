@@ -13,12 +13,14 @@ function wording(use: OrgAccountUse, name: string, projects: ProjectInfo[]): { t
       };
     case "tab":
       return { title: `Continue this conversation on ${name}?`, confirm: `Continue on ${name}` };
+    case "session":
+      return { title: `Start this session on ${name}?`, confirm: `Use ${name}` };
     case "automation":
       return { title: `Run this automation on ${name}?`, confirm: `Run on ${name}` };
   }
 }
 
-/** Asked before a project, one conversation or an automation goes onto an
+/** Asked before a project, a session, one conversation or an automation goes onto an
  *  account an organization may pay for: one click in a menu shouldn't put
  *  personal work on the company's bill. */
 export function ClaudeOrgAccountQuestion() {

@@ -38,6 +38,8 @@ const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => chordLabel({ key, me
 interface CommandText {
   id: string;
   title: string;
+  // Muted after the title, and searched: what the place is for.
+  detail?: string;
   keywords?: string;
   shortcut?: string;
 }
@@ -66,8 +68,20 @@ const APP_COMMANDS: CommandDef[] = [
     run: (a) => a.view("disk"),
   },
   { id: "gallery", title: "Gallery", keywords: "images video", run: (a) => a.view("gallery") },
-  { id: "usage", title: "Usage", keywords: "limits tokens cost", run: (a) => a.usage() },
-  { id: "stats", title: "Stats", keywords: "statistics", run: (a) => a.view("stats") },
+  {
+    id: "usage",
+    title: "Usage",
+    detail: "Plan limits",
+    keywords: "5-hour weekly quota reset accounts",
+    run: (a) => a.usage(),
+  },
+  {
+    id: "stats",
+    title: "Stats",
+    detail: "Tokens and cost",
+    keywords: "statistics spend spent price pricing money dollars",
+    run: (a) => a.view("stats"),
+  },
   { id: "settings", title: "Settings", keywords: "preferences", shortcut: cmd(","), run: (a) => a.view("settings") },
   {
     id: "shortcuts",
@@ -124,6 +138,7 @@ export function commandItems(project: CommandProject | null, acts: CommandActs):
     id: `command:${def.id}`,
     kind: "command",
     title: def.title,
+    detail: def.detail,
     keywords: def.keywords,
     shortcut: def.shortcut,
     open: { label: "Open", run: () => def.run(acts) },

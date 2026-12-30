@@ -84,6 +84,7 @@ fn found(name: String, scope: Scope, account: &str, path: &Path, raw: Value) -> 
         on: true,
         per_project: false,
         pending: false,
+        rejected: false,
         override_path: None,
         problem: None,
     }
@@ -146,10 +147,10 @@ pub fn scan(places: &Places, out: &mut Scan) {
     for f in &mut list {
         f.per_project = open;
         if f.scope == Scope::Project {
-            let rejected = ok.rejected.contains(&f.name);
-            f.pending = rejected || !(ok.all || ok.approved.contains(&f.name));
+            f.rejected = ok.rejected.contains(&f.name);
+            f.pending = f.rejected || !(ok.all || ok.approved.contains(&f.name));
             if f.pending {
-                f.problem = Some(if rejected {
+                f.problem = Some(if f.rejected {
                     "Turned down for this project in Claude Code. Switch it on to allow it.".into()
                 } else {
                     "Waiting to be allowed in Claude Code. Switch it on to allow it.".into()

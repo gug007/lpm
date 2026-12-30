@@ -53,6 +53,19 @@ describe("commandItems", () => {
     expect(commandItems(null, a).map((i) => i.id)).not.toContain("command:resume-session");
   });
 
+  it("finds Stats by what things cost and Usage by the plan's limits, each saying which it is", () => {
+    const items = commandItems({ name: "web", label: "Web" }, acts());
+    const found = (word: string) => rankItems(items, queryTokens(word)).map((r) => r.item.id);
+    for (const word of ["cost", "tokens", "spend", "price", "money"]) {
+      expect(found(word)[0], word).toBe("command:stats");
+      expect(found(word), word).not.toContain("command:usage");
+    }
+    expect(found("limits")[0]).toBe("command:usage");
+    expect(found("usage")[0]).toBe("command:usage");
+    expect(items.find((i) => i.id === "command:usage")).toMatchObject({ detail: "Plan limits" });
+    expect(items.find((i) => i.id === "command:stats")).toMatchObject({ detail: "Tokens and cost" });
+  });
+
   it("leaves project places out with no project on screen", () => {
     const titles = commandItems(null, acts()).map((i) => i.title);
     expect(titles).not.toContain("MCP servers");

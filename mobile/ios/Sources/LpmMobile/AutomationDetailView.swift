@@ -5,8 +5,19 @@ import SwiftUI
 /// sits in a pinned bar, so it stays in reach however far the history scrolls.
 struct AutomationDetailView: View {
     @Environment(AppModel.self) private var model
-    let project: String
     let jobId: String
+    /// The project it was opened for.
+    private let opened: String
+    /// Another of a shared automation's projects, picked on the page.
+    @State private var picked: String?
+
+    init(project: String, jobId: String) {
+        opened = project
+        self.jobId = jobId
+    }
+
+    /// The project whose runs it shows.
+    private var project: String { picked ?? opened }
 
     /// How many runs the history shows before it asks to be expanded.
     private static let historyPreview = 8
@@ -106,7 +117,7 @@ struct AutomationDetailView: View {
             await model.refreshAutomations()
             model.loadAutomationHistory(project: project, jobId: jobId)
         }
-        .task {
+        .task(id: project) {
             model.loadAutomations()
             model.loadAutomationHistory(project: project, jobId: jobId)
             model.loadAutomationLiveOutput(project: project, jobId: jobId)
@@ -118,16 +129,14 @@ struct AutomationDetailView: View {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
             }
         }
+        .onChange(of: project) { showAllRuns = false }
+        .onChange(of: opened) { picked = nil }
         .onChange(of: here?.running) { old, new in
             if old == true, new == false {
                 model.loadAutomationHistory(project: project, jobId: jobId)
             }
         }
-        .alert("Couldn't update automation", isPresented: errorPresented) {
-            Button("OK", role: .cancel) { model.automationError = nil }
-        } message: {
-            Text(model.automationError ?? "")
-        }
+        .automationErrorAlert()
     }
 
     // MARK: Sections
@@ -148,6 +157,10 @@ struct AutomationDetailView: View {
                 Spacer(minLength: 8)
                 AutomationStatusPill(job: job, project: project, machines: model.automationMachines)
                     .layoutPriority(1)
+            }
+
+            if job.runTargets.count > 1 {
+                AutomationProjectSwitch(job: job, project: project) { picked = $0 }
             }
 
             if !job.valid {
@@ -173,8 +186,15 @@ struct AutomationDetailView: View {
             }
             if automationOnHold(job, project: project) {
                 LabeledContent("Next run", value: automationHoldLabel(job, project: project))
+            } else if job.isPaused(in: project), let pause = job.pauseNow {
+                let until = pause.untilText()
+                LabeledContent("Next run", value: "Paused \(until.isEmpty ? "until you resume" : until)")
             } else if let next = AutomationNextRun(job, known: model.automationMachines) {
                 LabeledContent("Next run", value: next.onClock())
+            }
+            if automationQuietSinceLastRun(job), let quiet = job.quietAt {
+                AutomationTimeRow(title: "Last check", value: automationClockText(quiet),
+                                  detail: "Nothing new · \(automationDateText(quiet))")
             }
             if let last = job.lastRunAt {
                 AutomationTimeRow(title: "Last run",
@@ -284,12 +304,5 @@ struct AutomationDetailView: View {
                 if !all.isEmpty { Text(all.count.formatted()) }
             }
         }
-    }
-
-    private var errorPresented: Binding<Bool> {
-        Binding(
-            get: { model.automationError != nil },
-            set: { if !$0 { model.automationError = nil } }
-        )
     }
 }

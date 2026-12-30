@@ -1,0 +1,39 @@
+appId: cx.lpm.mobile
+name: 47-automation-pause
+tags: [demo, automations]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Nightly tests"
+          timeout: 5000
+- tapOn: "Pause all"
+- extendedWaitUntil:
+    visible: "For an hour.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-pause-choices
+- tapOn: "Until I resume them.*"
+- extendedWaitUntil:
+    visible: "Automations are paused."
+    timeout: 5000
+- assertVisible: "Nothing starts by itself until you resume them. Run now still works."
+- assertVisible: ".* · Paused"
+- assertNotVisible: "Pause all"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-paused
+# The page says so in place of the next run, and still runs it when asked.
+- tapOn: "Nightly tests"
+- extendedWaitUntil:
+    visible: "Run history"
+    timeout: 5000
+- assertVisible: "Paused"
+- assertVisible: "Run now"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-paused-page

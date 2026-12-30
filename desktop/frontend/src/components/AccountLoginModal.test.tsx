@@ -48,6 +48,7 @@ function render(
   refresh = vi.fn(() => Promise.resolve()),
   onClose = vi.fn(),
   startLogin: (id: string) => Promise<string> = () => new Promise(() => {}),
+  projects?: string[],
 ) {
   act(() =>
     root.render(
@@ -56,6 +57,7 @@ function render(
         account={account}
         startLogin={startLogin}
         status={status}
+        projects={projects}
         refresh={refresh}
         onClose={onClose}
       />,
@@ -154,8 +156,37 @@ describe("AccountLoginModal", () => {
     expect(document.body.textContent).toContain("Signed in as ada@example.com now. Waiting for the browser…");
     expect(button("Done")).toBeUndefined();
     render({ ...SIGNED_IN, email: "grace@example.com" }, undefined, undefined, startLogin);
-    expect(document.body.textContent).toContain("Signed in as grace@example.com · Max 20x");
+    expect(button("Use this one")).toBeDefined();
+  });
+
+  it("warns when the account comes back as someone else, and starts over from there", async () => {
+    let n = 0;
+    const startLogin = vi.fn(() => Promise.resolve(`claude-login-${++n}`));
+    const other = { ...SIGNED_IN, email: "grace@example.com" };
+    const show = (status: AccountLoginStatus) => render(status, undefined, undefined, startLogin, ["shop", "docs"]);
+    show(SIGNED_IN);
+    await act(async () => {});
+    show(other);
+    expect(document.body.textContent).toContain("Work was ada@example.com and is now grace@example.com");
+    expect(document.body.textContent).toContain(
+      "shop and docs will run on this login. Switch accounts on claude.ai to go back to the old one.",
+    );
+    expect(button("Done")).toBeUndefined();
+    expect(button("Use this one")).toBeDefined();
+
+    await act(async () => button("Sign in again")!.click());
+    expect(startLogin).toHaveBeenCalledTimes(2);
+    expect(document.body.textContent).toContain("Signed in as grace@example.com now. Waiting for the browser…");
+    expect(button("Cancel")).toBeDefined();
+    show(SIGNED_IN);
+    expect(document.body.textContent).toContain("Signed in as ada@example.com · Max 20x");
     expect(button("Done")).toBeDefined();
+  });
+
+  it("knows a signed-out account by the email it still has", () => {
+    render({ ...WAITING, email: "ada@example.com" });
+    render({ ...SIGNED_IN, email: "grace@example.com" });
+    expect(document.body.textContent).toContain("Work was ada@example.com and is now grace@example.com");
   });
 
   it("is done when the same account signs in again", async () => {

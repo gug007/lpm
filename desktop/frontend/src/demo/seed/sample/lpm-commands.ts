@@ -44,6 +44,7 @@ export const SAMPLE_LPM_COMMANDS: NonNullable<Seed["lpmCommands"]> = {
       body: "Fix {{ticket}} on branch {{branch}}. Read the issue first and tell me your plan before editing. Keep the diff small and add a test.",
       runs: 4,
       ranAgo: 3 * DAY,
+      only: ["saas-app", "docs-site"],
     },
   ],
   others: {
@@ -92,4 +93,11 @@ export const SAMPLE_LPM_COMMANDS: NonNullable<Seed["lpmCommands"]> = {
     { name: "find-docs", kind: "skills", label: "acme/agent-skills", updateAvailable: true },
     { name: "playwright-cli", kind: "git", label: "~/code/agent-skills", updateAvailable: false },
   ],
+  newer: {
+    "find-docs": {
+      preview: "Find the official docs for the version this project uses.\nQuote the relevant section and link to it.",
+      others: ["references/sites.md"],
+      url: "https://github.com/acme/agent-skills/tree/HEAD/skills/find-docs",
+    },
+  },
 };

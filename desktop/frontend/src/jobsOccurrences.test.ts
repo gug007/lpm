@@ -322,7 +322,7 @@ describe("jobOccurrences", () => {
       now,
       "k",
     );
-    expect(occurrences.every((o) => o.state === "paused")).toBe(true);
+    expect(occurrences.every((o) => o.state === "off")).toBe(true);
   });
 
   it("shows no run for a job that never ran", () => {

@@ -101,7 +101,7 @@ class UsageRowFoldTest {
         val snapshot = LimitsSnapshot(entries, true, null)
         val rows = usageRows(snapshot, null, emptyList(), now, now, codex)
         assertEquals(listOf("codex:team", "codex:side", "codex"), rows.map { it.id })
-        assertEquals(listOf("Team", "Side", "Codex"), rows.map { it.label })
+        assertEquals(listOf("Team", "Side", "Main login"), rows.map { it.label })
         assertEquals(listOf("team", "side", "default"), rows.map { it.codexAccount })
         assertEquals(listOf(null, null, null), rows.map { it.account })
 

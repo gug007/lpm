@@ -2,6 +2,7 @@ use crate::config::Ctx;
 use crate::control;
 use crate::job_edit;
 use crate::job_open;
+use crate::job_pause;
 use crate::job_runtime::{self, Target};
 use crate::error::{resolve_or_infer, RunError};
 use crate::statussock::quote_arg;
@@ -64,6 +65,18 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    #[command(
+        name = "pause-all",
+        about = "Pause every automation at once, each keeping its own on/off switch"
+    )]
+    PauseAll(job_pause::PauseAllArgs),
+    #[command(name = "resume-all", about = "Resume the automations `pause-all` paused")]
+    ResumeAll {
+        #[arg(long)]
+        json: bool,
+    },
+    #[command(about = "Carry a finished Claude run's conversation on in a terminal")]
+    Continue(crate::job_continue::ContinueArgs),
     #[command(about = "Show an automation's run and conversation history")]
     History {
         #[command(flatten)]
@@ -147,6 +160,9 @@ pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
         Command::Disable { target, json } => {
             job_runtime::mutate(ctx, "set_job_enabled", "disabled", &target, "false", json)
         }
+        Command::PauseAll(args) => job_pause::pause_all(ctx, args),
+        Command::ResumeAll { json } => job_pause::resume_all(ctx, json),
+        Command::Continue(args) => crate::job_continue::continue_run(ctx, args),
         Command::History {
             target,
             limit,
@@ -229,7 +245,11 @@ fn list(ctx: &Ctx, project: Option<&str>, all: bool, as_json: bool) -> Result<()
         let style = Style {
             on: std::io::stdout().is_terminal(),
         };
-        print!("{}", render_table(&style, &jobs, now_millis() / 1000));
+        let now = now_millis() / 1000;
+        print!("{}", render_table(&style, &jobs, now));
+        if let Some(note) = job_pause::list_note(&jobs, now) {
+            println!("\n{note}");
+        }
     }
     Ok(())
 }
@@ -315,7 +335,7 @@ fn render_table(style: &Style, jobs: &[Value], now_secs: i64) -> String {
                 "waiting"
             } else if job.get("running").and_then(Value::as_bool).unwrap_or(false) {
                 "running"
-            } else if enabled {
+            } else if enabled && !job_pause::is_paused(job) {
                 "enabled"
             } else {
                 "paused"
@@ -392,6 +412,9 @@ pub(crate) fn render_history(style: &Style, entries: &[Value], now_ms: i64) -> S
         let at = entry.get("at").and_then(Value::as_i64).unwrap_or_default();
         let result = value_text(entry, "result");
         let mut meta = vec![relative(at * 1000, now_ms)];
+        if let Some(why) = entry.get("startedBy").and_then(Value::as_str) {
+            meta.push(why.to_string());
+        }
         if let Some(project) = entry.get("project").and_then(Value::as_str) {
             meta.push(project.to_string());
         }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -51,10 +52,9 @@ internal fun UsageMeter(
 ) {
     val meter = meterState(win, windowMs, now)
     Box(modifier.fillMaxWidth()) {
-        MeterBody(label, meter, stale, reminder?.set == true)
-        if (reminder != null && meter.hasData) {
-            ReminderBell(label, reminder, Modifier.align(Alignment.TopEnd))
-        }
+        val bell = reminder?.takeIf { meter.hasData }
+        MeterBody(label, meter, stale, reminder?.set == true, bell = bell != null)
+        if (bell != null) ReminderBell(label, bell, Modifier.align(Alignment.TopEnd))
     }
 }
 
@@ -80,7 +80,13 @@ private fun ReminderBell(label: String, reminder: MeterReminder, modifier: Modif
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MeterBody(label: String, meter: MeterState, stale: Boolean, reminderSet: Boolean) {
+private fun MeterBody(
+    label: String,
+    meter: MeterState,
+    stale: Boolean,
+    reminderSet: Boolean,
+    bell: Boolean
+) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
     val description = stringResource(R.string.usage_meter_label, label)
@@ -98,11 +104,24 @@ private fun MeterBody(label: String, meter: MeterState, stale: Boolean, reminder
             },
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Text(
-            label.uppercase(),
-            style = type.caption2.copy(fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
-            color = colors.secondaryLabel
-        )
+        Row(
+            Modifier.padding(end = if (bell) BellSpace else 0.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                label.uppercase(),
+                style = type.caption2.copy(
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp
+                ),
+                color = colors.secondaryLabel
+            )
+            if (meter.tick != null) {
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) {
+                    UsageEvenPace(meter.elapsedPercent, dim = stale)
+                }
+            }
+        }
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -163,3 +182,6 @@ private fun MeterBody(label: String, meter: MeterState, stale: Boolean, reminder
         }
     }
 }
+
+/** What the bell takes of the limit's own line. */
+private val BellSpace = 44.dp

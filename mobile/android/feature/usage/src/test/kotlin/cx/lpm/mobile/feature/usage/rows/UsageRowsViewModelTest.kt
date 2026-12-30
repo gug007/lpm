@@ -40,28 +40,28 @@ class UsageRowsViewModelTest {
     private val List<UsageRowItem>.labels get() = map { it.row.label }
 
     private fun UsageRowsUiState.row(label: String) =
-        (rows + folded).single { it.row.label == label }
+        (rows + folded).single { it.row.label == label || it.row.id == label }
 
     @Test
     fun `the projects list leads with the accounts at a limit and the ones in use`() =
         runTest(main.dispatcher) {
             val t = demoSession()
             val state = shown(t).uiState.value
-            assertEquals(listOf("Personal", "Codex", "Claude"), state.rows.labels)
+            assertEquals(listOf("Personal", "Main login", "Main login"), state.rows.labels)
             assertEquals(
                 listOf("Work", "Client", "Old laptop", "Team"),
                 state.folded.labels
             )
-            assertTrue(state.row("Codex").row.nearLimit)
+            assertTrue(state.row("codex").row.nearLimit)
             val personal = state.row("Personal").row
             assertTrue(personal.reached)
             assertEquals("5h", personal.windowShort)
             assertEquals("1h 32m", personal.detail)
             assertEquals("100%", personal.percentText)
             assertEquals(UsageAccountMark.Standby, state.row("Work").mark)
-            assertEquals(UsageAccountMark.Current, state.row("Claude").mark)
+            assertEquals(UsageAccountMark.Current, state.row("claude:default").mark)
             assertNull(state.row("Personal").mark)
-            assertEquals(UsageAccountMark.Current, state.row("Codex").mark)
+            assertEquals(UsageAccountMark.Current, state.row("codex").mark)
             assertNull(state.row("Team").mark)
             assertEquals("4d 10h", state.row("Work").row.detail)
             assertEquals("11%", state.row("Work").row.percentText)
@@ -104,7 +104,7 @@ class UsageRowsViewModelTest {
         assertEquals("work", state.inUse?.current)
         assertEquals(true, state.inUse?.pinned)
         assertEquals(UsageAccountMark.Current, state.row("Work").mark)
-        assertEquals(listOf("Personal", "Codex", "Work"), state.rows.labels)
+        assertEquals(listOf("Personal", "Main login", "Work"), state.rows.labels)
 
         vm.switchTo("default")
         assertEquals(
@@ -118,14 +118,14 @@ class UsageRowsViewModelTest {
         runTest(main.dispatcher) {
             val t = demoSession()
             val vm = shown(t, project = "storefront")
-            assertEquals(UsageAccountMark.Current, vm.uiState.value.row("Codex").mark)
+            assertEquals(UsageAccountMark.Current, vm.uiState.value.row("codex").mark)
 
             t.store<CodexAccountsStore>().setCodexAccount("storefront", "team")
             t.settle()
             val state = vm.uiState.value
             assertEquals(UsageAccountMark.Current, state.row("Team").mark)
-            assertNull(state.row("Codex").mark)
-            assertEquals(listOf("Personal", "Codex", "Claude", "Team"), state.rows.labels)
+            assertNull(state.row("codex").mark)
+            assertEquals(listOf("Personal", "Main login", "Main login", "Team"), state.rows.labels)
         }
 
     @Test

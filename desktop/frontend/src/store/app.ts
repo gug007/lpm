@@ -158,6 +158,7 @@ export type RemoteTerminalOp =
   | "reorder"
   | "title"
   | "restart"
+  | "restartAgent"
   | "fork"
   | "forkCopy"
   | "closeOthers"

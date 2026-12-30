@@ -57,6 +57,24 @@ pub(super) fn set_last_check(row: &mut Value, last: Option<&HistoryEntry>) {
     }
 }
 
+/// When a quiet job last looked and found nothing: no run lists it, so the row
+/// says it.
+pub(super) fn set_quiet(row: &mut Value, at: Option<u64>) {
+    if let Some(at) = at {
+        row["quietAt"] = json!(at);
+    }
+}
+
+/// Which of a shared job's projects hold what was never read, as `unread` adds
+/// them all up. Set even when none does: an older lpm sends no `unreadIn`.
+pub(super) fn set_unread_in(row: &mut Value, unread: Vec<(String, u32)>) {
+    row["unreadIn"] = unread
+        .into_iter()
+        .filter(|(_, count)| *count > 0)
+        .map(|(project, count)| json!({ "project": project, "count": count }))
+        .collect();
+}
+
 /// The job's first sighting, or the oldest entry of a full history: a slot
 /// before it can't be said to have been missed.
 pub(super) fn runs_known_since(st: &JobState) -> Option<u64> {

@@ -10,6 +10,7 @@
     <string name="memory_title">Memory</string>
     <string name="memory_new_session">New session</string>
     <string name="memory_shared_with">Shared with %1$s</string>
+    <string name="memory_stage_next">Next:</string>
     <string name="memory_stamp">%1$s · %2$s</string>
     <string name="memory_load_failed">Couldn\'t load memory</string>
     <string name="memory_empty">No memory yet</string>
@@ -58,7 +59,7 @@
 
     <!-- MemoryEditorSheet -->
     <string name="memory_editor_save">Save</string>
-    <string name="memory_editor_conflict_title">Session changed on your Mac</string>
+    <string name="memory_editor_conflict_title">This session changed</string>
     <string name="memory_editor_save_failed">Couldn\'t save session</string>
 
     <!-- ComposerMemorySheet -->

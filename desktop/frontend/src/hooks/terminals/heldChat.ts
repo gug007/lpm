@@ -16,7 +16,7 @@ interface HeldChatOptions {
 
 // Bringing back a tab whose agent was quit, or whose terminal ended, would
 // continue nothing: that chat starts again in a new one.
-const mayStillRun = (tab: TerminalInstance) => !tab.agentEnded && !isInteractivePaneSessionDead(tab.id);
+export const mayStillRun = (tab: TerminalInstance) => !tab.agentEnded && !isInteractivePaneSessionDead(tab.id);
 
 function heldCloseOf(projectName: string, resumeCmd: string): PendingClose | undefined {
   const sessionId = resumableSessionRefOf(resumeCmd)?.sessionId;
@@ -38,7 +38,7 @@ function shownAs(tree: PaneNode, before: PaneNode): PaneNode {
 
 /** Undoes the close that still holds the chat `resumeCmd` continues and shows its
  *  tab: its agent runs on until the toast ends, and another one would write to the
- *  same conversation. False when no close holds it. */
+ *  same conversation. The tab, or null when no close holds it. */
 export function bringBackHeldChat({
   projectName,
   resumeCmd,
@@ -46,20 +46,20 @@ export function bringBackHeldChat({
   treeRef,
   focusedRef,
   applyTree,
-}: HeldChatOptions): boolean {
+}: HeldChatOptions): string | null {
   const held = heldCloseOf(projectName, resumeCmd);
-  if (!held) return false;
+  if (!held) return null;
   const before = treeRef.current;
   const focused = focusedRef.current;
   held.undo();
   const tree = treeRef.current;
   const at = tree && findTerminalLocation(tree, held.tab.id);
-  if (!at) return false;
+  if (!at) return null;
   if (background && before) {
     applyTree(shownAs(tree, before), focused);
-    return true;
+    return held.tab.id;
   }
   const next = mapPane(tree, at.paneId, (p) => ({ ...p, activeTabIdx: at.tabIdx, activeServiceName: undefined }));
   applyTree(next, at.paneId);
-  return true;
+  return held.tab.id;
 }

@@ -41,14 +41,10 @@ fn advice(name: &str, command: &str, said: &str) -> String {
 }
 
 fn account_name(id: &str) -> String {
-    let name = if id == MAIN_LOGIN {
-        "the main login".to_string()
-    } else {
-        let labels = crate::remote_claude::labels();
-        format!(
-            "the account \"{}\"",
-            labels.get(id).map_or(id, String::as_str)
-        )
+    let name = match crate::remote_claude::labels().get(id) {
+        Some(label) => format!("the account \"{label}\""),
+        None if id == MAIN_LOGIN => "the main login".to_string(),
+        None => format!("the account \"{id}\""),
     };
     match crate::claude_pool_members::ident_of(id).email {
         email if email.is_empty() => name,

@@ -44,6 +44,10 @@ data class NotesState(
 ) {
     fun chatList(project: String): List<NoteChat> = chats[project].orEmpty()
 
+    /** What a chat is called now, once the list has it. */
+    fun title(project: String, chatId: String): String? =
+        chatList(project).firstOrNull { it.id == chatId }?.title
+
     /** The chat's notes oldest-first, the order a transcript reads in. */
     fun orderedMessages(project: String, chatId: String): List<NoteMessage> =
         messages[notesKey(project, chatId)].orEmpty()

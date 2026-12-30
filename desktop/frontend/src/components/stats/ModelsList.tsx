@@ -2,14 +2,10 @@ import { useState } from "react";
 import { formatPercent } from "../../agentUsageFormat";
 import { TEXT_ACTION } from "../ui/buttons";
 import type { ModelRow } from "./modelRows";
-import { formatUsd, standInFor } from "./statsCost";
+import { formatPrice, unpricedNote } from "./statsCost";
 import { providerMeta } from "./statsDerive";
 
 const COLLAPSED_COUNT = 4;
-
-function unpricedTitle(row: ModelRow): string {
-  return `lpm doesn't know what this model costs. The API cost above counts it at ${standInFor(row.provider).name} prices.`;
-}
 
 interface ModelsListProps {
   rows: ModelRow[];
@@ -43,7 +39,7 @@ export function ModelsList({ rows }: ModelsListProps) {
               </span>
               {row.cost === null ? (
                 <span
-                  title={unpricedTitle(row)}
+                  title={unpricedNote(row.provider)}
                   className="cursor-help text-right text-[var(--text-muted)]"
                 >
                   No known price
@@ -53,7 +49,7 @@ export function ModelsList({ rows }: ModelsListProps) {
                   title="Estimated at API list prices"
                   className="text-right font-medium tabular-nums text-[var(--text-primary)]"
                 >
-                  {row.cost < 0.005 ? "<$0.01" : formatUsd(row.cost)}
+                  {formatPrice(row.cost)}
                 </span>
               )}
             </li>

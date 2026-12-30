@@ -883,7 +883,7 @@ function PaneViewImpl(props: PaneViewProps) {
           allowLeft={services.length === 0}
           canSplitOff={splitOff}
         />
-        {searchActive && (
+        {searchActive && activeTerm?.kind !== "notes" && (
           <TerminalSearchBar
             key={`${pane.id}:${activeServiceName ?? activeTerm?.id ?? "empty"}`}
             filterMode={filterMode}
@@ -1046,11 +1046,11 @@ function PaneViewImpl(props: PaneViewProps) {
                 </ErrorBoundary>
               ) : t.kind === "todos" ? (
                 <ErrorBoundary resetKey={t.id} scope="todos">
-                  <ProjectTodosTab projectName={projectName} projectLabel={projectLabel} />
+                  <ProjectTodosTab projectName={projectName} projectLabel={projectLabel} visible={visible && isActive} />
                 </ErrorBoundary>
               ) : t.kind === "notes" ? (
                 <ErrorBoundary resetKey={t.id} scope="notes">
-                  <NotesView projectName={projectName} visible={visible && isActive} />
+                  <NotesView projectName={projectName} visible={visible && isActive} focused={visible && focused && isActive} />
                 </ErrorBoundary>
               ) : t.kind === "pulls" ? (
                 <ErrorBoundary resetKey={t.id} scope="pulls">
@@ -1163,6 +1163,7 @@ function PaneViewImpl(props: PaneViewProps) {
           terminalId={composerTab.id}
           onContinue={switchAccount ? (account, label) => switchAccount(composerTab.id, account, label) : undefined}
           inConversation={showsConversation}
+          visible={visible}
           onContinueIn={
             onContinueInAgent && handoffSourceOf(composerTab)
               ? (agent) => onContinueInAgent(composerTab.id, agent)

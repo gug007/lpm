@@ -1,5 +1,5 @@
 import { RemoveProjects } from "../../bridge/commands";
-import { activeChatStorageKey } from "../components/NotesView";
+import { activeChatStorageKey } from "../components/notes/activeChat";
 import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import { type SidebarLayout, forgetProjects, layoutsEqual } from "../components/sidebarLayout";
 import { closeProjectPages } from "../keptPages";

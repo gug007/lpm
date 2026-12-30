@@ -481,6 +481,8 @@ export interface AgentSessionUsage {
   startedAt: number;
   lastAt: number;
   tokens: TokenUsage;
+  // What each of its models used. Absent from an older computer's stats.
+  models?: DailyModelUsage[];
   // The computer that ran it ("local" or a paired one's slug), set when several
   // computers' sessions are listed together.
   machine?: string;
@@ -500,9 +502,14 @@ export interface AgentUsageStats {
   projects: UsageBreakdown[];
   models: UsageBreakdown[];
   daily: DailyUsage[];
+  // Today's usage by the hour, each `date` ending in "T09". Only for today, and
+  // absent when a computer with an older lpm is counted.
+  hours?: DailyUsage[];
   recentSessions: AgentSessionUsage[];
   sources: UsageSource[];
   previous?: PreviousUsage;
+  // The duplicates and worktrees among the projects, each with its original.
+  copies?: Record<string, string>;
 }
 
 // A computer the Stats page can show: this one ("local") or a paired one.

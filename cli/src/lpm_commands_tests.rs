@@ -15,6 +15,7 @@ fn saved(scope: Scope, folder: Option<&str>, name: &str) -> Saved {
         argument_hint: String::new(),
         kept_out_of_git: false,
         keep_out_of_git: None,
+        agents_can_use: None,
     }
 }
 
@@ -313,6 +314,44 @@ fn an_app_that_skipped_the_switch_is_an_error_not_a_success() {
         "projectError": null,
     });
     let asked = Saved { keep_out_of_git: Some(true), ..saved(Scope::Project, None, "mine") };
-    assert!(confirm_git(&reply, &asked).is_err());
-    assert!(confirm_git(&reply, &saved(Scope::Project, None, "mine")).is_ok());
+    assert!(confirm_saved(&reply, &asked).is_err());
+    assert!(confirm_saved(&reply, &saved(Scope::Project, None, "mine")).is_ok());
+}
+
+#[test]
+fn agent_flags_say_what_to_do_and_alone_count_as_a_change() {
+    let on = edit_args(&["--agents-can-use"]);
+    assert_eq!(on.agents.choice(), Some(true));
+    assert!(!changes_nothing(&on, false));
+    let off = edit_args(&["--only-by-name", "--global"]);
+    assert_eq!(off.agents.choice(), Some(false));
+    assert!(!changes_nothing(&off, false));
+    assert_eq!(edit_args(&["--description", "x"]).agents.choice(), None);
+    assert!(Cli::try_parse_from(["lpm", "edit", "x", "--agents-can-use", "--only-by-name"]).is_err());
+}
+
+#[test]
+fn an_edit_that_says_nothing_about_agents_leaves_it_out() {
+    let current = Saved { agents_can_use: Some(true), ..saved(Scope::Project, None, "mine") };
+    let plain = edited(&current, &edit_args(&["--description", "x"]), None);
+    assert!(serde_json::to_value(&plain).unwrap().get("agentsCanUse").is_none());
+    let asked = edited(&current, &edit_args(&["--only-by-name"]), None);
+    assert_eq!(serde_json::to_value(&asked).unwrap()["agentsCanUse"], false);
+}
+
+#[test]
+fn an_app_that_skipped_the_agents_choice_is_an_error_not_a_success() {
+    let reply = |more: Value| {
+        let mut command = json!({
+            "name": "mine", "folder": null, "description": "", "body": "x",
+            "scope": "project", "argumentHint": ""
+        });
+        command.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        json!({ "global": { "commands": [] }, "project": { "commands": [command] }, "projectError": null })
+    };
+    let asked = Saved { agents_can_use: Some(false), ..saved(Scope::Project, None, "mine") };
+    assert!(confirm_saved(&reply(json!({})), &asked).is_err());
+    assert!(confirm_saved(&reply(json!({ "agentsCanUse": true })), &asked).is_err());
+    assert!(confirm_saved(&reply(json!({ "agentsCanUse": false })), &asked).is_ok());
+    assert!(confirm_saved(&reply(json!({})), &saved(Scope::Project, None, "mine")).is_ok());
 }

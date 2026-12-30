@@ -25,6 +25,19 @@ tags: [demo, stats]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-7-days
+# A copy counts under its original, and a folder no longer in lpm under one row.
+- scrollUntilVisible:
+    element: "Removed projects"
+    direction: DOWN
+    centerElement: true
+- tapOn: "\\+ 1 copy"
+- extendedWaitUntil:
+    visible: "storefront-redesign"
+    timeout: 5000
+- takeScreenshot: 5-projects
+- scrollUntilVisible:
+    element: "All time"
+    direction: UP
 - tapOn: "All time"
 - waitForAnimationToEnd:
     timeout: 3000

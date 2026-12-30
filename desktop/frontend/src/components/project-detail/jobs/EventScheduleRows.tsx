@@ -5,6 +5,8 @@ import { IssueEventRows } from "./IssueEventRows";
 import { MailEventRows } from "./MailEventRows";
 import { useJobMailAccounts } from "./useJobMailAccounts";
 import { THIS_COMPUTER, type JobComputer } from "./useJobComputer";
+import { ForgeSignInRow } from "./ForgeSignInRow";
+import type { ForgeTrouble } from "./useEventForge";
 import { Card, Row } from "./JobFormRows";
 import { branchesOf } from "./eventChoices";
 import { useAppStore } from "../../../store/app";
@@ -14,6 +16,7 @@ import {
   EVENT_OPTIONS,
   eventLimitOptions,
   eventNote,
+  heardFromAnyProject,
   isIssueEvent,
   splitNames,
   type JobEventKind,
@@ -42,7 +45,7 @@ const NAMES: Partial<Record<JobEventKind, Names>> = {
 // the project's branches, services and labels, or typed), an email's search
 // and account, and how often one may start it. `project` is the one project
 // the job runs in, `host` the paired computer it lives on, `computer` the one
-// that runs it.
+// that runs it, and `forge` what keeps GitHub or GitLab from being asked there.
 export function EventScheduleRows({
   draft,
   patch,
@@ -50,7 +53,9 @@ export function EventScheduleRows({
   project,
   host,
   computer = THIS_COMPUTER,
+  forge,
   canDuplicate,
+  onPickProject,
 }: {
   draft: JobDraft;
   patch: (values: Partial<JobDraft>) => void;
@@ -58,12 +63,16 @@ export function EventScheduleRows({
   project?: string;
   host?: string;
   computer?: JobComputer;
+  forge?: ForgeTrouble | null;
   canDuplicate: boolean;
+  // Opens the picker of the projects it runs in.
+  onPickProject?: () => void;
 }) {
   const projects = useAppStore((s) => s.projects);
   const info = project ? projects.find((p) => p.name === project) : undefined;
   const root = info?.root ?? "";
   const names = NAMES[draft.eventOn];
+  const standalone = !draft.everyProject && draft.targets.length === 0;
   const noMail = useJobMailAccounts(computer)?.length === 0;
 
   // The names the job's own computer knows them by.
@@ -97,6 +106,7 @@ export function EventScheduleRows({
             options={EVENT_OPTIONS}
           />
         </Row>
+        {forge && <ForgeSignInRow forge={forge} computer={computer} />}
         {names && (
           <Row label={names.label}>
             <NamePicker
@@ -104,7 +114,7 @@ export function EventScheduleRows({
               ariaLabel={names.label}
               value={splitNames(draft[names.field])}
               onChange={(picked) => patch({ [names.field]: picked.join(", ") } as Partial<JobDraft>)}
-              anyLabel={names.any}
+              anyLabel={names.field === "eventFrom" && standalone ? "Any project" : names.any}
               noun={names.noun}
               load={load(names.field)}
             />
@@ -131,10 +141,24 @@ export function EventScheduleRows({
           />
         </Row>
       </Card>
-      <p className="mt-2 px-1 text-[12px] leading-snug text-[var(--text-muted)]">{eventNote(draft.eventOn, noMail)}</p>
-      {problem && (
-        <p className="mt-1 px-1 text-[12px] leading-snug text-[var(--accent-amber-text)]">{problem}</p>
-      )}
+      <div className="mt-2 space-y-1 px-1 text-[12px] leading-snug">
+        {heardFromAnyProject(draft) && (
+          <p className="text-[var(--accent-amber-text)]">
+            It starts for any of your projects, and runs in your home folder.{" "}
+            {onPickProject && (
+              <button
+                type="button"
+                onClick={onPickProject}
+                className="font-medium text-[var(--accent-cyan-text)] hover:underline"
+              >
+                Pick a project
+              </button>
+            )}
+          </p>
+        )}
+        <p className="text-[var(--text-muted)]">{eventNote(draft.eventOn, noMail)}</p>
+        {problem && <p className="text-[var(--accent-amber-text)]">{problem}</p>}
+      </div>
     </>
   );
 }

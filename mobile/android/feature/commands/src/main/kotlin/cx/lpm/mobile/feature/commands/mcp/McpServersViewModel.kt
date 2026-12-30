@@ -1,11 +1,11 @@
 package cx.lpm.mobile.feature.commands.mcp
 
+import android.content.res.Resources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.commands.McpOutcome
 import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.commands.McpToast
-import cx.lpm.mobile.core.data.commands.McpToastAction
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.McpAgent
@@ -112,32 +112,12 @@ class McpServersViewModel @AssistedInject constructor(
         store?.dismiss(id)
     }
 
-    /**
-     * The row's switch, or with [agent] only that agent's; [say] words what it did from the
-     * row as it is afterwards. An agent it leaves on gets a button that turns it off too.
-     */
-    fun setOn(
-        row: McpServerRow,
-        on: Boolean,
-        agent: McpAgent?,
-        say: (McpServerRow, Boolean, McpAgent?) -> McpSwitched
-    ) {
+    /** The row's switch, or with [agent] only that agent's; [words] say what it did. */
+    fun setOn(row: McpServerRow, on: Boolean, agent: McpAgent?, words: Resources) {
         val store = store ?: return
         if (agent == null) flipping.value += row.key to on
         viewModelScope.launch {
-            when (val outcome = store.setOn(project, row, on, agent)) {
-                is McpOutcome.Done -> {
-                    val now = store.state.value.lists[project]?.servers
-                        ?.firstOrNull { it.key == row.key } ?: row
-                    val said = say(now, on, agent)
-                    val action = said.turnOff?.let { label ->
-                        McpToastAction(label) { setOn(now, on = false, said.still, say) }
-                    }
-                    store.show(McpToast(said.text, detail = said.detail, action = action))
-                }
-
-                is McpOutcome.Failed -> store.show(outcome.error, failed = true)
-            }
+            McpChanges(store, project, words).flip(row, on, agent, viewModelScope)
             if (agent == null) flipping.value -= row.key
         }
     }
@@ -157,11 +137,11 @@ class McpServersViewModel @AssistedInject constructor(
         }
     }
 
-    fun remove(row: McpServerRow, done: String) {
+    fun remove(row: McpServerRow, words: Resources) {
         val store = store ?: return
         viewModelScope.launch {
             when (val outcome = store.remove(project, row)) {
-                is McpOutcome.Done -> store.show(done)
+                is McpOutcome.Done -> McpChanges(store, project, words).removed(row)
                 is McpOutcome.Failed -> store.show(outcome.error, failed = true)
             }
         }

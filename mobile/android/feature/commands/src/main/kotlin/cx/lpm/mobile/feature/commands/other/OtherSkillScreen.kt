@@ -39,6 +39,7 @@ import cx.lpm.mobile.core.model.OtherSpot
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SkillSource
 import cx.lpm.mobile.core.navigation.OtherSkillKey
+import cx.lpm.mobile.core.navigation.SkillChangesKey
 import cx.lpm.mobile.core.ui.HapticEffect
 import cx.lpm.mobile.feature.commands.R
 import cx.lpm.mobile.feature.commands.ui.BackButton
@@ -48,12 +49,18 @@ import cx.lpm.mobile.feature.commands.ui.rememberCommandsPage
 
 /** One other skill pushed over its list. */
 @Composable
-fun OtherSkillRoute(key: OtherSkillKey, onBack: () -> Unit, modifier: Modifier = Modifier) {
+fun OtherSkillRoute(
+    key: OtherSkillKey,
+    onOpenChanges: (SkillChangesKey) -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     OtherSkillHost(
         project = key.project,
         scope = key.scope,
         name = key.name,
         session = key.session,
+        onOpenChanges = { onOpenChanges(SkillChangesKey(key.project, key.name, key.session)) },
         onClose = onBack,
         leading = { BackButton(onBack) },
         modifier = modifier
@@ -62,8 +69,8 @@ fun OtherSkillRoute(key: OtherSkillKey, onBack: () -> Unit, modifier: Modifier =
 
 /**
  * A skill not made in lpm: what it does and which agents can use it, to read only. A
- * global one also shows where it came from, can be updated from there, and can be shared
- * with the person's other computers.
+ * global one also shows where it came from, what an update changes, can be updated from
+ * there, and can be shared with the person's other computers.
  */
 @Composable
 internal fun OtherSkillHost(
@@ -71,6 +78,7 @@ internal fun OtherSkillHost(
     scope: CommandScope,
     name: String,
     session: SessionKey,
+    onOpenChanges: () -> Unit,
     onClose: () -> Unit,
     leading: @Composable RowScope.() -> Unit,
     modifier: Modifier = Modifier,
@@ -118,6 +126,7 @@ internal fun OtherSkillHost(
                         sharing = on
                         viewModel.share(name, on) { sharing = null }
                     },
+                    changes = onOpenChanges.takeIf { viewModel.canSeeChanges },
                     update = { viewModel.update(listOf(name)) }
                 )
             )
@@ -142,6 +151,8 @@ internal class OtherSkillActions(
     val move: (OtherSpot) -> Unit,
     val convert: () -> Unit,
     val share: (Boolean) -> Unit,
+    /** Null when the Mac can't say what an update changes. */
+    val changes: (() -> Unit)?,
     val update: () -> Unit
 )
 
@@ -169,7 +180,7 @@ internal fun OtherSkillDetail(
         item(key = "agents") { Agents(skill) }
         global?.source?.let { source ->
             item(key = "source") {
-                OtherSkillSourceSection(source, global.updating, actions.update)
+                OtherSkillSourceSection(source, global.updating, actions.changes, actions.update)
             }
         }
         if (global != null) {

@@ -120,12 +120,20 @@ final class NotesStore {
         }
     }
 
+    /// What a chat made without a name is called until its first note names it, on
+    /// every device (`NEW_CHAT_TITLE`).
+    nonisolated static let newChatTitle = "New chat"
+
+    func title(_ project: String, chatId: String) -> String? {
+        chatList(project).first { $0.id == chatId }?.title
+    }
+
     func createChat(_ project: String, title: String) {
         let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, !chatMutating.contains(project) else { return }
+        guard !chatMutating.contains(project) else { return }
         chatMutating.insert(project)
         chatError[project] = nil
-        client?.notesCreateChat(project: project, title: trimmed)
+        client?.notesCreateChat(project: project, title: trimmed.isEmpty ? Self.newChatTitle : trimmed)
         armTimeout("createChat", project, seconds: 30) { [weak self] in
             guard let self, self.chatMutating.remove(project) != nil else { return }
             self.chatError[project] = "Creating the chat timed out. Try again."
@@ -316,6 +324,8 @@ final class NotesStore {
         }
         if messages[k] != nil { messages[k]?.insert(message, at: 0) }
         touchChat(project, chatId: chatId, at: message.ts)
+        // The Mac names it after this note, when it's the first.
+        if self.title(project, chatId: chatId) == Self.newChatTitle { loadChats(project) }
     }
 
     func finishEditNote(_ project: String, id: String, error: String?) {

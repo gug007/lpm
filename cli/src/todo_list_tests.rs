@@ -7,15 +7,18 @@ fn todos() -> Vec<Todo> {
         json!({ "id": id, "project": project, "text": format!("{id} title\nmore"),
                 "status": status, "rank": rank, "nextOn": next_on, "createdAt": 1 })
     };
-    read(&json!([
-        todo("held0000-1", "app", "todo", 5, "2026-12-29"),
-        todo("dddd0000-1", "app", "todo", 3, ""),
-        todo("aaaa0000-1", "app", "todo", 0, ""),
-        todo("bbbb0000-1", "", "todo", 1, ""),
-        todo("cccc0000-1", "api", "todo", 2, ""),
-        todo("rrrr0000-1", "app", "review", 0, ""),
-        todo("done0000-1", "app", "done", 0, ""),
-    ]))
+    read(
+        &json!([
+            todo("held0000-1", "app", "todo", 5, "2026-12-29"),
+            todo("dddd0000-1", "app", "todo", 3, ""),
+            todo("aaaa0000-1", "app", "todo", 0, ""),
+            todo("bbbb0000-1", "", "todo", 1, ""),
+            todo("cccc0000-1", "api", "todo", 2, ""),
+            todo("rrrr0000-1", "app", "review", 0, ""),
+            todo("done0000-1", "app", "done", 0, ""),
+        ]),
+        &Value::Null,
+    )
 }
 
 fn shape(sections: &[Section]) -> Vec<(&'static str, Vec<String>)> {
@@ -105,13 +108,51 @@ fn a_todo_waiting_in_a_tabs_prompt_box_says_so() {
         json!({ "id": "aaaa0000-1", "project": "app", "text": "Fix the cart", "status": status,
                 "agent": "claude", "tab": tab, "createdAt": 1, "runAt": 1 })
     };
-    let todos = read(&json!([
-        item("todo", "app|app-3"),
-        item("todo", ""),
-        item("running", "app|app-3"),
-    ]));
+    let todos = read(
+        &json!([
+            item("todo", "app|app-3"),
+            item("todo", ""),
+            item("running", "app|app-3"),
+        ]),
+        &Value::Null,
+    );
     let states: Vec<String> = todos.iter().map(|t| t.state(TODAY, 1)).collect();
     assert_eq!(states[0], "waiting in a tab");
     assert!(states[1].starts_with("added "), "{}", states[1]);
     assert!(states[2].starts_with("claude started "), "{}", states[2]);
+}
+
+#[test]
+fn one_whose_agent_asks_comes_first_and_says_so() {
+    let item = |id: &str, status: &str| {
+        json!({ "id": id, "project": "app", "text": "Fix the cart", "status": status,
+                "agent": "claude", "createdAt": 1, "runAt": 1 })
+    };
+    let items = json!([
+        item("rrrr0000-1", "review"),
+        item("asks0000-1", "running"),
+        item("work0000-1", "running"),
+    ]);
+    let todos = read(&items, &json!(["asks0000-1"]));
+    assert_eq!(
+        shape(&sections(&todos, &Scope::All, false)),
+        [
+            ("answer", ids(&["asks"])),
+            ("review", ids(&["rrrr"])),
+            ("running", ids(&["work"])),
+        ]
+    );
+    assert_eq!(todos[1].state(TODAY, 1), "claude needs you");
+}
+
+#[test]
+fn a_run_says_how_it_ended() {
+    let said = |ended: Value| {
+        let item = json!({ "id": "a", "status": "review", "agent": "codex", "ended": ended });
+        read(&json!([item]), &Value::Null)[0].state(TODAY, 1)
+    };
+    assert_eq!(said(json!("finished")), "codex finished");
+    assert_eq!(said(json!("stopped")), "codex stopped");
+    assert_eq!(said(json!("error")), "codex hit a problem");
+    assert_eq!(said(Value::Null), "codex finished");
 }

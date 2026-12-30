@@ -48,6 +48,14 @@ const BEFORE: Record<string, number> = {
   "mobile-app": 1.43,
 };
 
+// How today's tokens fell over its hours, in millions of Claude's and Codex's.
+const CLAUDE_HOURS = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 1.3, 2.5, 2.7, 1.2, 2.0, 2.6, 1.9, 1.7, 1.1, 0.4, 0.2, 0.6, 0.5, 0.2, 0,
+];
+const CODEX_HOURS = [
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0.7, 1.3, 1.5, 0.5, 1.6, 1.4, 1.4, 1.2, 0.8, 0.2, 0.1, 0.4, 0.3, 0.1, 0,
+];
+
 type Share = { name: string; share: number };
 
 // Each session's last turn `ago` before now, after running for `ran`.
@@ -159,6 +167,42 @@ function daily(ago: number, shares: Share[]): DailyUsage {
   };
 }
 
+// `total` over the hours gone by, all of it in the running one before work starts.
+function byHour(total: number, weights: number[], now: number): number[] {
+  const past = weights.slice(0, now + 1);
+  const whole = past.reduce((n, weight) => n + weight, 0);
+  if (whole === 0) return past.map((_, hour) => (hour === now ? total : 0));
+  const last = past.reduce((at, weight, hour) => (weight > 0 ? hour : at), 0);
+  let left = total;
+  return past.map((weight, hour) => {
+    const part = hour === last ? left : Math.round((total * weight) / whole);
+    left -= hour > last ? 0 : part;
+    return hour > last ? 0 : part;
+  });
+}
+
+function hourly(today: DailyUsage, shares: Share[]): DailyUsage[] {
+  const now = new Date().getHours();
+  const parts = today.models.map((m) =>
+    byHour(m.tokens.totalTokens, m.provider === "claude" ? CLAUDE_HOURS : CODEX_HOURS, now),
+  );
+  return Array.from({ length: now + 1 }, (_, hour) => {
+    const models = today.models
+      .map((m, i) => ({ ...m, tokens: tokens(parts[i][hour]) }))
+      .filter((m) => m.tokens.totalTokens > 0);
+    const claudeTokens = modelsTotal(models.filter((m) => m.provider === "claude"));
+    const totalTokens = modelsTotal(models);
+    return {
+      date: `${today.date}T${pad(hour)}`,
+      claudeTokens,
+      codexTokens: totalTokens - claudeTokens,
+      totalTokens,
+      models,
+      projects: projectDays(models, shares),
+    };
+  }).filter((usage) => usage.totalTokens > 0);
+}
+
 function breakdown(
   key: string,
   label: string,
@@ -198,15 +242,18 @@ function previous(days: number, shares: Share[]): PreviousUsage | undefined {
   return { sessions: sessionsFor(total), totals: tokens(total), projects: rows.sort(byTokens) };
 }
 
+const providerOf = (model: string) => (model === CODEX_MODEL ? "codex" : "claude");
+
 function recent(since: number, omit: readonly string[]): AgentSessionUsage[] {
   const now = Date.now();
   return RECENT.filter((s) => now - s.ago >= since && !omit.includes(s.project)).map((s) => ({
-    provider: s.model === CODEX_MODEL ? "codex" : "claude",
+    provider: providerOf(s.model),
     project: s.project,
     model: s.model,
     startedAt: now - s.ago - s.ran * MINUTE,
     lastAt: now - s.ago,
     tokens: tokens(s.tokens),
+    models: [{ provider: providerOf(s.model), model: s.model, tokens: tokens(s.tokens) }],
   }));
 }
 
@@ -238,6 +285,7 @@ export function sampleStats(days: number, omit: readonly string[] = []): AgentUs
     projects: projects(window, shares),
     models: modelRows.sort(byTokens),
     daily: window,
+    ...(days === 1 ? { hours: hourly(window[0], shares) } : {}),
     recentSessions: recent(since, omit),
     sources: providers.map((p) => ({ provider: p.key, files: p.sessions })),
     previous: previous(days, shares),

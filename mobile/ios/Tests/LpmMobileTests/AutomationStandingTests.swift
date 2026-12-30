@@ -120,4 +120,39 @@ final class AutomationStandingTests: XCTestCase {
         XCTAssertFalse(automationOnHold(manual))
         XCTAssertEqual(automationRowHold(manual), "On hold until you remove web-2, the last run's copy")
     }
+
+    func testOneThatKeepsFailingSaysHowOftenAndWhenItLastWorked() {
+        func chip(_ streak: [String: Any], _ more: [String: Any] = [:]) -> AutomationRowChip? {
+            AutomationRowChip(job(["lastResult": "error", "lastNote": "No space left", "failedStreak": streak]
+                .merging(more) { $1 }))
+        }
+        let never = chip(["count": 4, "workedAt": NSNull()])
+        XCTAssertEqual(never?.label, "Failed 4 times in a row")
+        XCTAssertEqual(never?.text, "Has never worked · No space left")
+        let now = Int(Date().timeIntervalSince1970)
+        XCTAssertTrue(chip(["count": 2, "workedAt": now])!.text.hasPrefix("Last worked today "))
+        XCTAssertEqual(chip(["count": 2])?.text, "Problem during the run · No space left")
+        XCTAssertEqual(chip(["count": 1, "workedAt": 1])?.label, "Failed")
+        XCTAssertEqual(chip(["count": 3, "workedAt": NSNull()], checksFailed)?.text,
+                       "Has never worked · pnpm test failed after the run · Updated zod to 4.2 for #431")
+    }
+
+    func testACheckThatFoundNothingSinceMeansItWorksAgain() {
+        let failed: [String: Any] = ["lastResult": "error", "lastRunAt": 100]
+        XCTAssertNil(automationStanding(job(failed.merging(["quietAt": 200]) { $1 })))
+        XCTAssertEqual(automationStanding(job(failed.merging(["quietAt": 50]) { $1 })), .failed)
+        XCTAssertEqual(automationStanding(job(failed)), .failed)
+    }
+
+    func testAQuestionThatDecidesItselfSaysWhen() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        func deadline(_ question: [String: Any], _ expiresAt: Int = 1_000 + 2_400) -> String {
+            AutomationRowChip(job(["ask": ask(["expiresAt": expiresAt, "questions": [question]])]))!.deadline(now)
+        }
+        let confirm: [String: Any] = ["id": "1", "type": "confirm", "text": "Delete 6 previews?", "yes": "Delete"]
+        XCTAssertEqual(deadline(confirm.merging(["default": true]) { $1 }), "Goes with Delete in 40m")
+        XCTAssertEqual(deadline(confirm.merging(["default": false]) { $1 }, 1_000 + 3 * 3_600), "Goes with No in 3h")
+        XCTAssertEqual(deadline(confirm), "Closes in 40m")
+        XCTAssertEqual(AutomationRowChip(job(["ask": ask()]))?.deadline(now), "")
+    }
 }

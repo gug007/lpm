@@ -5,7 +5,16 @@ import { InlineNameEditor } from "./InlineNameEditor";
 
 export interface AccountChip {
   text: string;
-  tone: "claude" | "red" | "amber" | "muted";
+  tone: "claude" | "red" | "amber" | "muted" | "plain";
+}
+
+export interface AccountRename {
+  // The name to start from, and what stands in when it is cleared, for an
+  // account that can go without one; the shown name otherwise.
+  initial?: string;
+  placeholder?: string;
+  onCommit: (label: string) => void;
+  onCancel: () => void;
 }
 
 const TONES: Record<AccountChip["tone"], string> = {
@@ -13,6 +22,7 @@ const TONES: Record<AccountChip["tone"], string> = {
   red: "bg-[color-mix(in_srgb,var(--accent-red)_14%,transparent)] text-[var(--accent-red-text)]",
   amber: "bg-[color-mix(in_srgb,var(--accent-amber)_16%,transparent)] text-[var(--accent-amber-text)]",
   muted: "bg-[var(--bg-active)] text-[var(--text-muted)]",
+  plain: "bg-[var(--bg-active)] text-[var(--text-secondary)]",
 };
 
 // Without room for one line, the usage goes on its own under the name.
@@ -35,7 +45,7 @@ interface AccountListRowProps {
   handle?: ReactNode;
   // Leaves room for the handle and place so names line up with rotation rows.
   indent?: boolean;
-  rename?: { onCommit: (label: string) => void; onCancel: () => void };
+  rename?: AccountRename;
   actions?: ReactNode;
   menu?: ReactNode;
 }
@@ -77,7 +87,9 @@ export function AccountListRow({
           {rename ? (
             <span className="flex items-center gap-2">
               <InlineNameEditor
-                initial={label}
+                initial={rename.initial ?? label}
+                placeholder={rename.placeholder}
+                clearable={rename.initial !== undefined}
                 commitTitle="Save (Esc to cancel)"
                 onCommit={rename.onCommit}
                 onCancel={rename.onCancel}

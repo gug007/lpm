@@ -2,6 +2,10 @@ import type { notes } from "../../../bridge/models";
 
 export const TEXTAREA_MAX_HEIGHT_PX = 216;
 
+/** A chat's name until it gets one of its own: typed, or the first words of its
+ *  first note, which lpm gives it (notes_store/naming.rs). */
+export const NEW_CHAT = "New chat";
+
 export interface DayGroup {
   key: string;
   label: string;

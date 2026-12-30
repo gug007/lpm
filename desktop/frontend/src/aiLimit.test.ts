@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { agentLabel, aiLimitStop, autoRetry, limitAgents, otherClaudeModel, retryNoteReason } from "./aiLimit";
+import { agentLabel, aiLimitStop, autoRetry, limitAgents, retryNoteReason } from "./aiLimit";
 import { AILimitError, liftAILimit } from "./aiLimitError";
 import { aiLimitActions } from "./aiLimitToast";
 import { limitStopDetail, limitStopHeadline, type LimitStop } from "./claudeLimitStop";
@@ -55,8 +55,6 @@ describe("trying again without asking", () => {
   it("leaves a model limit to the user", () => {
     const model: LimitStop = { kind: "model", account: "default", accountLabel: "Main login", model: "Opus", resetsAt: 0 };
     expect(autoRetry(model, "switch", "codex", installed, agentLabel)).toBeNull();
-    expect(otherClaudeModel("Opus")).toEqual({ value: "sonnet", label: "Sonnet" });
-    expect(otherClaudeModel("Sonnet")).toEqual({ value: "opus", label: "Opus" });
   });
 
   it("says when the account that ran out is back", () => {

@@ -41,6 +41,10 @@ pub(crate) struct Saved {
     /// What a save asks for; left out, the skill stays as it is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) keep_out_of_git: Option<bool>,
+    /// What the app reports, None from an older one, and what a save asks for;
+    /// left out of a save, the skill stays as it is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) agents_can_use: Option<bool>,
 }
 
 impl Saved {
@@ -216,4 +220,26 @@ pub(crate) fn render_columns(head: [&str; 4], rows: &[[String; 4]]) -> String {
         })
         .collect::<Vec<_>>()
         .join("\n")
+}
+
+/// An older app saves the skill and skips what it doesn't know, which must not pass
+/// as done.
+pub(crate) fn confirm_saved(reply: &Value, command: &Saved) -> Result<(), RunError> {
+    let (git, agents) = (command.keep_out_of_git, command.agents_can_use);
+    if git.is_none() && agents.is_none() {
+        return Ok(());
+    }
+    let name = &command.name;
+    let lists = parse_lists(reply)?;
+    let saved = find_in(&lists, command.scope, name)?;
+    let missed = if git.is_some_and(|want| saved.kept_out_of_git != want) {
+        format!("whether Git sees /{name}")
+    } else if agents.is_some() && saved.agents_can_use != agents {
+        format!("whether agents can use /{name} on their own")
+    } else {
+        return Ok(());
+    };
+    Err(RunError::Internal(format!(
+        "the skill was saved, but the app didn't change {missed}; update the lpm app"
+    )))
 }

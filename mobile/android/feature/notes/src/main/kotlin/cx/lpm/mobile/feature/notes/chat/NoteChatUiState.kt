@@ -65,7 +65,7 @@ internal fun noteChatUiState(
         ?: notes.messagesError[key]
         ?: ordered.firstNotNullOfOrNull { notes.noteError[notesKey(project, it.id)] }
     return NoteChatUiState(
-        title = title,
+        title = notes.title(project, chatId) ?: title,
         items = transcript(project, ordered, notes, clock).asReversed(),
         newestId = ordered.lastOrNull()?.id,
         canLoadMore = notes.canLoadMore(project, chatId),

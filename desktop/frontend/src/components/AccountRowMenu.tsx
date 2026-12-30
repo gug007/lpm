@@ -10,14 +10,15 @@ import { ContextMenuShell } from "./ui/ContextMenuShell";
 interface AccountRowMenuProps {
   account: ClaudeAccount;
   onRename: () => void;
-  onRemove: () => void;
+  // Unset for the main login, which can't be removed.
+  onRemove?: () => void;
 }
 
 async function copyId(id: string) {
   if (await copyToClipboard(id)) toast.success("Account id copied");
 }
 
-/** The ⋯ menu on an added account. */
+/** The ⋯ menu on an account. */
 export function AccountRowMenu({ account, onRename, onRemove }: AccountRowMenuProps) {
   const [anchor, setAnchor] = useState<HTMLElement | null>(null);
   const close = () => setAnchor(null);
@@ -45,9 +46,13 @@ export function AccountRowMenu({ account, onRename, onRemove }: AccountRowMenuPr
       {anchor && (
         <ContextMenuShell anchor={anchor} align="end" onClose={close}>
           <ContextMenuItem label="Rename" onClick={pick(onRename)} />
-          <ContextMenuItem label="Copy account id" onClick={pick(() => void copyId(account.id))} />
-          <ContextMenuSeparator />
-          <ContextMenuItem label="Remove…" destructive onClick={pick(onRemove)} />
+          {onRemove && (
+            <>
+              <ContextMenuItem label="Copy account id" onClick={pick(() => void copyId(account.id))} />
+              <ContextMenuSeparator />
+              <ContextMenuItem label="Remove…" destructive onClick={pick(onRemove)} />
+            </>
+          )}
         </ContextMenuShell>
       )}
     </>

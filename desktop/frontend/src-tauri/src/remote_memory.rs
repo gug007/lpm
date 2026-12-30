@@ -16,6 +16,7 @@ use serde_json::{json, Value};
 use std::sync::mpsc::SyncSender;
 
 mod search;
+mod stage;
 pub(crate) use search::FEATURE as SEARCH_FEATURE;
 
 /// Enough to show the goal line and the top of the timeline under a list row.
@@ -73,10 +74,22 @@ fn run(
         // from the last path segment exactly as the desktop pane does.
         "memory" => match read(project) {
             Ok(mut state) => {
+                // Where the work stands sits at the end of a session, past the preview.
+                let stages: Vec<Value> = state
+                    .sessions
+                    .iter()
+                    .map(|s| stage::of(&s.content))
+                    .collect();
                 for session in &mut state.sessions {
                     session.content = preview(&session.content);
                 }
-                flatten(&state)
+                let mut reply = flatten(&state);
+                if let Some(sessions) = reply["sessions"].as_array_mut() {
+                    for (session, stage) in sessions.iter_mut().zip(stages) {
+                        session["stage"] = stage;
+                    }
+                }
+                reply
             }
             Err(e) => err(e),
         },

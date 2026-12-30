@@ -48,6 +48,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.ClaudeInUse
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.core.ui.tint
+import cx.lpm.mobile.core.ui.warnTextColor
 import cx.lpm.mobile.feature.usage.R
 import cx.lpm.mobile.feature.usage.ui.usagePalette
 import cx.lpm.mobile.feature.usage.usage.UsageLanes
@@ -68,6 +69,7 @@ internal fun UsageRowView(
     macNow: Double,
     onToggle: () -> Unit,
     onSwitch: ((String) -> Unit)?,
+    claudeOff: Boolean,
     modifier: Modifier = Modifier
 ) {
     val row = item.row
@@ -120,7 +122,8 @@ internal fun UsageRowView(
                     now = now,
                     macNow = macNow,
                     onSwitch = onSwitch,
-                    modifier = Modifier.padding(top = 8.dp, bottom = 6.dp)
+                    modifier = Modifier.padding(top = 8.dp, bottom = 6.dp),
+                    claudeOff = claudeOff
                 )
             }
         }
@@ -140,16 +143,21 @@ internal fun UsageRowView(
 /**
  * One line while the whole name fits; then the numbers move under it, so they never cut
  * an account's name. A limit that is used up reads "5h back in 1h 12m", or "5h 1h 12m"
- * where that keeps it to one line.
+ * where that keeps it to one line, and one about to be "5h out in ~42m", or "5h ~42m".
  */
 @Composable
 private fun RowHeader(row: UsageRow, mark: UsageAccountMark?, expanded: Boolean) {
-    val back = row.reached && row.detail.isNotEmpty()
+    val spelled = when {
+        row.signedOut || row.detail.isEmpty() -> null
+        row.reached -> stringResource(R.string.rows_back_in, row.detail)
+        row.runsOut -> stringResource(R.string.rows_out_in, row.detail)
+        else -> null
+    }
     Layout(
         content = {
             Identity(row, mark)
             Chevron(expanded)
-            if (back) Numbers(row, stringResource(R.string.rows_back_in, row.detail))
+            if (spelled != null) Numbers(row, spelled)
             Numbers(row, row.detail)
         },
         modifier = Modifier.fillMaxWidth()
@@ -198,8 +206,12 @@ private fun Identity(row: UsageRow, mark: UsageAccountMark?) {
         verticalAlignment = Alignment.CenterVertically
     ) {
         StatusDot(
-            providerMeta(row.provider).tint,
-            Modifier.alpha(if (row.stale) 0.5f else 1f)
+            if (row.signedOut) {
+                LpmTheme.colors.secondaryLabel
+            } else {
+                providerMeta(row.provider).tint
+            },
+            Modifier.alpha(if (row.stale && !row.signedOut) 0.5f else 1f)
         )
         Text(
             row.label,
@@ -218,11 +230,20 @@ private fun Numbers(row: UsageRow, detail: String) {
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        val detailStyle = type.footnote.copy(fontFeatureSettings = "tnum")
-        if (row.windowShort.isNotEmpty()) {
-            Text(row.windowShort, style = detailStyle, color = colors.secondaryLabel)
+        val warns = row.runsOut || row.signedOut
+        val detailStyle = type.footnote.copy(
+            fontWeight = if (warns) FontWeight.Medium else FontWeight.Normal,
+            fontFeatureSettings = "tnum"
+        )
+        val detailColor = if (warns) warnTextColor else colors.secondaryLabel
+        if (row.signedOut) {
+            Text(stringResource(R.string.rows_signed_out), style = detailStyle, color = detailColor)
+            return@Row
         }
-        Text(detail, style = detailStyle, color = colors.secondaryLabel, maxLines = 1)
+        if (row.windowShort.isNotEmpty()) {
+            Text(row.windowShort, style = detailStyle, color = detailColor)
+        }
+        Text(detail, style = detailStyle, color = detailColor, maxLines = 1)
         if (row.percentText.isNotEmpty()) {
             Text(
                 row.percentText,
@@ -264,16 +285,17 @@ private fun Chevron(expanded: Boolean) {
 private fun RowBar(row: UsageRow) {
     val fill = if (row.windowed) usagePalette.fill else providerMeta(row.provider).tint
     val lane = row.lane
+    val dim = row.stale || row.signedOut
     if (lane != null) {
         UsageLanes(
             upper = UsageLane(row.fraction),
             upperFill = fill,
             pace = row.pace,
             lower = lane,
-            dim = row.stale
+            dim = dim
         )
     } else {
-        UsagePaceBar(fraction = row.fraction, fill = fill, pace = row.pace, dim = row.stale)
+        UsagePaceBar(fraction = row.fraction, fill = fill, pace = row.pace, dim = dim)
     }
 }
 
@@ -313,11 +335,16 @@ private fun accessibilityLabel(row: UsageRow, mark: UsageAccountMark?): String {
 
 @Composable
 private fun accessibilityValue(row: UsageRow): String {
+    if (row.signedOut) return stringResource(R.string.rows_signed_out)
     if (row.percentText.isEmpty()) return row.detail
-    val main = if (row.detail.isEmpty()) {
-        stringResource(R.string.rows_value_no_reset, row.percentText, row.windowLabel)
-    } else {
-        stringResource(R.string.rows_value, row.percentText, row.windowLabel, row.detail)
+    val main = when {
+        row.detail.isEmpty() ->
+            stringResource(R.string.rows_value_no_reset, row.percentText, row.windowLabel)
+
+        row.runsOut ->
+            stringResource(R.string.rows_value_out, row.percentText, row.windowLabel, row.detail)
+
+        else -> stringResource(R.string.rows_value, row.percentText, row.windowLabel, row.detail)
     }
     return if (row.laneText.isEmpty()) {
         main

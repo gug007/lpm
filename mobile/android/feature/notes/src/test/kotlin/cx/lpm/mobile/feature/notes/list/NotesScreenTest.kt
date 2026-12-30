@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.NoteChat
+import cx.lpm.mobile.core.model.NoteFile
 import cx.lpm.mobile.core.model.NoteSearchHit
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -116,6 +117,36 @@ class NotesScreenTest {
         compose.onNodeWithText("Search notes").assertDoesNotExist()
         compose.onNodeWithText("mock").performTextReplacement("mocks")
         assertEquals(listOf("hit c1", "begin", "search mocks"), events)
+    }
+
+    @Test
+    fun aHitNamesTheFilesFoundAndTheProjectItsIn() {
+        val hit = NoteSearchHit(
+            "n8",
+            "c2",
+            "General",
+            1,
+            snippet = "",
+            files = listOf(NoteFile("invoice.pdf", 2_048)),
+            project = "api"
+        )
+        show(
+            NotesUiState(
+                project = "storefront",
+                search = "invoice",
+                others = listOf(NoteHitRowUi(hit, "3d ago", projectLabel = "API Gateway"))
+            )
+        )
+        compose.onNodeWithText("In other projects").assertExists()
+        compose.onNodeWithText("API Gateway", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("invoice.pdf", useUnmergedTree = true).performClick()
+        assertEquals(listOf("hit c2"), events)
+    }
+
+    @Test
+    fun aCopySaysWhoseNotesTheseAre() {
+        show(NotesUiState(project = "copy", chats = listOf(checkout), sharedWith = "Storefront"))
+        compose.onNodeWithText("Shared with Storefront").assertExists()
     }
 
     @Test

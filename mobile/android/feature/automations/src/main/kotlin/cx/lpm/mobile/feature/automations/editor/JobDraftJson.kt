@@ -19,14 +19,19 @@ import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 
-/** The form for a job's stored YAML body (`jobConfig`), as the desktop reads it. */
-fun JobEditorDraft.Companion.from(body: JsonObject): JobEditorDraft {
+/**
+ * The form for a job's stored YAML body (`jobConfig`), as the desktop reads it. Only the
+ * shared layer carries `projects`, where leaving it out means every project; any other job
+ * runs in [project], the one whose config declares it.
+ */
+fun JobEditorDraft.Companion.from(body: JsonObject, project: String? = null): JobEditorDraft {
     var d = JobEditorDraft(
         label = body.string("label") ?: "",
         emoji = body.string("emoji") ?: "",
         check = body.string("check") ?: "",
         verify = body.string("verify") ?: "",
         sendTo = body["sendTo"],
+        onAnswer = body["onAnswer"],
         machines = AutomationMachines.read(body["machines"])
     )
     val options = body.obj("duplicate")
@@ -47,10 +52,11 @@ fun JobEditorDraft.Companion.from(body: JsonObject): JobEditorDraft {
     body.obj("schedule")?.let { d = d.withSchedule(it) }
     body.obj("run")?.let { d = d.withRun(it) }
     val projects = body["projects"] as? JsonArray
-    if (projects != null) {
-        d = d.copy(targets = projects.map(::describing), hasProjectsKey = true)
+    return when {
+        project != null -> d.copy(targets = listOf(project))
+        projects != null -> d.copy(targets = projects.map(::describing))
+        else -> d.copy(everyProject = true)
     }
-    return d
 }
 
 private fun JobEditorDraft.withSchedule(schedule: JsonObject): JobEditorDraft {
@@ -68,7 +74,7 @@ private fun JobEditorDraft.withSchedule(schedule: JsonObject): JobEditorDraft {
             intervalMaxValue = longest ?: intervalMaxValue
         )
     }
-    var d = copy(scheduleMode = ScheduleMode.Time)
+    var d = copy(scheduleMode = ScheduleMode.Time, weekly = schedule["days"] != null)
     schedule.string("at")?.trimmingWhitespace()?.takeIf { it.isNotEmpty() }?.let {
         d = d.copy(time = it)
     }
@@ -114,8 +120,8 @@ private fun JobEditorDraft.withRun(run: JsonObject): JobEditorDraft {
 /**
  * The full YAML body for `saveJob`, in the shape the desktop's buildJobPayload writes.
  * The Mac replaces the job's whole mapping, so every key read is written back.
- * [writesProjects]: a global job whose scope is editable keeps its `projects` list; an
- * every-project global job keeps that meaning by leaving it out.
+ * [writesProjects]: only a global job carries the `projects` list, and one that runs in
+ * every project leaves it out.
  */
 fun JobEditorDraft.buildJob(writesProjects: Boolean): JsonObject = buildJsonObject {
     put("label", label.trimmingWhitespace())
@@ -128,12 +134,15 @@ fun JobEditorDraft.buildJob(writesProjects: Boolean): JsonObject = buildJsonObje
     buildDuplicate()?.let { put("duplicate", it) }
     put("run", buildRun())
     sendTo?.let { put("sendTo", it) }
+    onAnswer?.let { put("onAnswer", it) }
     if (machines.isNotEmpty()) {
         putJsonArray("machines") {
             machines.forEach { add(JsonPrimitive(it)) }
         }
     }
-    if (writesProjects) putJsonArray("projects") { targets.forEach { add(JsonPrimitive(it)) } }
+    if (writesProjects && !everyProject) {
+        putJsonArray("projects") { targets.forEach { add(JsonPrimitive(it)) } }
+    }
 }
 
 private fun JobEditorDraft.buildSchedule(): JsonObject {
@@ -162,7 +171,7 @@ private fun JsonObjectBuilder.putTimeSchedule(d: JobEditorDraft) {
         put("until", d.untilTime)
         if (d.timesPerDay > 1) put("times", d.timesPerDay)
     }
-    val ordered = WEEKDAYS.filter { it in d.days }
+    val ordered = if (d.weekly) WEEKDAYS.filter { it in d.days } else emptyList()
     if (ordered.isNotEmpty() && ordered.size < WEEKDAYS.size) {
         putJsonArray("days") { ordered.forEach { add(JsonPrimitive(it)) } }
     }

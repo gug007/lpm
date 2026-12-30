@@ -24,6 +24,8 @@ final class LpmCommandsStore {
     @ObservationIgnored private let requests = MacRequests<LpmCommandReply>(timeout: .seconds(30))
     // An update runs the source's own tool, which can take minutes.
     private static let updateTimeout: Duration = .seconds(10 * 60)
+    // It asks the skill's source, over the Mac's network.
+    private static let changesTimeout: Duration = .seconds(90)
     @ObservationIgnored private var updatesLoading = false
     // Projects a screen is showing (counted, as a screen and its editor overlap),
     // so a change push or a reconnect refreshes just those.
@@ -65,10 +67,10 @@ final class LpmCommandsStore {
     /// Create a command, or with `previous` edit one: a new name, folder or list
     /// moves its file.
     func save(_ project: String, place: LpmCommandRef, description: String, body: String, keepOutOfGit: Bool?,
-              previous: LpmCommandRef?) async throws {
+              agentsCanUse: Bool?, previous: LpmCommandRef?) async throws {
         try await change(project) {
             Wire.lpmCommandSave(project: project, command: place, description: description, body: body,
-                                keepOutOfGit: keepOutOfGit, previous: previous, reqId: $0)
+                                keepOutOfGit: keepOutOfGit, agentsCanUse: agentsCanUse, previous: previous, reqId: $0)
         }
     }
 
@@ -113,6 +115,15 @@ final class LpmCommandsStore {
     /// Shares a global skill not made in lpm with the person's other computers, or stops.
     func share(_ project: String, name: String, shared: Bool) async throws {
         try await change(project) { Wire.lpmSkillShare(project: project, name: name, shared: shared, reqId: $0) }
+    }
+
+    /// What a skill's newer version changes, read from its source by the Mac.
+    func changes(_ project: String, name: String) async throws -> LpmSkillChanges {
+        let reply = try await request(timeout: Self.changesTimeout) {
+            Wire.lpmSkillChanges(project: project, name: name, reqId: $0)
+        }
+        guard let changes = reply.changes else { throw MacRequestError.disconnected }
+        return changes
     }
 
     /// Gets the newest version of each named skill from its source, and throws the

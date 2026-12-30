@@ -70,7 +70,8 @@ internal fun ConversationAnswer(
                 onQuote = { onCompose(quoted(it)) },
                 onAskAside = at?.let { id ->
                     actions.onAskAside?.let { ask -> { words -> ask(id, words) } }
-                }
+                },
+                onTodo = actions.onTodo
             )
         )
         if (media.made.isNotEmpty()) {

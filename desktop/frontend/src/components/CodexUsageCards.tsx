@@ -1,4 +1,4 @@
-import { MAIN_LOGIN } from "../claudePoolText";
+import { MAIN_LOGIN, cardTitle } from "../claudePoolText";
 import type { AgentLimitsMap } from "../hooks/useAgentLimits";
 import { useCodexAccountsOn } from "../hooks/useCodexAccountsOf";
 import type { LimitRemindersState } from "../hooks/useLimitReminders";
@@ -17,20 +17,18 @@ interface CodexUsageCardsProps {
   reminders?: LimitRemindersState;
 }
 
-const MAIN_TITLE = "Codex";
-
 /** The Usage window's Codex cards: one for the main login, then one for each
  *  account added in Settings. */
 export function CodexUsageCards({ host, limits, now, reminders }: CodexUsageCardsProps) {
   const machine = useCodexAccountsOn(host);
   const accounts = machine?.accounts ?? [];
   const statuses = machine?.statuses ?? {};
-  const titleOf = (id: string) => accounts.find((a) => a.id === id)?.label ?? MAIN_TITLE;
+  const titleOf = (id: string) => cardTitle("Codex", id, machine?.mainLabel, accounts);
 
   return (
     <>
       {!limits.codex && accounts.length === 0 && (
-        <UsageEmptyPanel dot={providerMeta("codex").dot} dim name={MAIN_TITLE}>
+        <UsageEmptyPanel dot={providerMeta("codex").dot} dim name="Codex">
           <p className="text-[13px] leading-relaxed text-[var(--text-secondary)]">
             Codex usage appears here automatically the first time you run Codex in a project.
           </p>

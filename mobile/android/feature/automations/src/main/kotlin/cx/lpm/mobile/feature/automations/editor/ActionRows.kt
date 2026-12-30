@@ -52,7 +52,7 @@ private fun ProjectPick(state: AutomationEditorUiState, onEdit: DraftEdit) {
         options = listOf("") + state.projects.map { it.name },
         selected = "",
         onSelect = { name ->
-            if (name.isNotEmpty()) onEdit { it.copy(targets = listOf(name)) }
+            if (name.isNotEmpty()) onEdit { it.withOnlyTarget(name) }
         },
         optionLabel = { labels[it] ?: choose }
     )

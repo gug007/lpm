@@ -23,13 +23,25 @@ data class Todo(
     /** The day it waits for, "YYYY-MM-DD"; "" for any day. The Mac's clock says when it has come. */
     val nextOn: String = "",
     /** The day the Mac moved it to the top, its own having come; "" when it never waited. */
-    val cameUp: String = ""
+    val cameUp: String = "",
+    /** A Mac on an older lpm doesn't say, so it reads as finished. */
+    val ended: End = End.Finished,
+    val endedAt: Long = 0,
+    /** How long its agent was at it, in milliseconds. */
+    val workedMs: Long = 0
 ) {
     enum class Status(val wire: String) {
         Todo("todo"),
         Running("running"),
         Review("review"),
         Done("done")
+    }
+
+    /** How a run ended: stopped before its agent was done, or on a problem it hit. */
+    enum class End(val wire: String) {
+        Finished("finished"),
+        Stopped("stopped"),
+        Error("error")
     }
 
     private val lines: List<String> get() = text.split("\n", limit = 2)
@@ -84,7 +96,12 @@ data class Todo(
                 doneAt = o.numberLong("doneAt") ?: 0,
                 rank = o.int("rank") ?: 0,
                 nextOn = o.string("nextOn").orEmpty(),
-                cameUp = o.string("cameUp").orEmpty()
+                cameUp = o.string("cameUp").orEmpty(),
+                ended = o.string("ended").let { said ->
+                    End.entries.firstOrNull { it.wire == said } ?: End.Finished
+                },
+                endedAt = o.numberLong("endedAt") ?: 0,
+                workedMs = o.numberLong("workedMs") ?: 0
             )
         }
     }
@@ -108,9 +125,9 @@ sealed interface TodoScope {
 data class TodoSection(val id: String, val label: String, val items: List<Todo>)
 
 /**
- * The desktop's rules for listing them (todos.ts, iOS `TodoListing`): what needs
- * review, what's running, then the waiting ones by place, the first few that wait for
- * no day as Up next.
+ * The desktop's rules for listing them (todos.ts, iOS `TodoListing`): what waits for
+ * your answer, what needs review, what's running, then the waiting ones by place, the
+ * first few that wait for no day as Up next.
  */
 object TodoListing {
     const val UP_NEXT = 3
@@ -122,15 +139,22 @@ object TodoListing {
     fun waiting(todos: List<Todo>, scope: TodoScope): List<Todo> =
         todos.filter { it.status == Todo.Status.Todo && scope.holds(it) }.sortedWith(byPlace)
 
-    fun sections(todos: List<Todo>, scope: TodoScope): List<TodoSection> {
+    /** [asking] are the tabs whose agent stopped to ask something, as (project, terminal). */
+    fun sections(
+        todos: List<Todo>,
+        scope: TodoScope,
+        asking: Set<Pair<String, String>> = emptySet()
+    ): List<TodoSection> {
         val shown = todos.filter(scope::holds)
         fun of(status: Todo.Status) =
             shown.filter { it.status == status }.sortedByDescending { it.updatedAt }
+        val (answer, running) = of(Todo.Status.Running).partition { it.needsYou(asking) }
         val waiting = waiting(todos, scope)
         val next = waiting.filterNot { it.held }.take(UP_NEXT)
         return listOf(
+            TodoSection("answer", "Needs your answer", answer),
             TodoSection("review", "Needs your review", of(Todo.Status.Review)),
-            TodoSection("running", "Running", of(Todo.Status.Running)),
+            TodoSection("running", "Running", running),
             TodoSection("next", "Up next", next),
             TodoSection("later", "Later", waiting - next.toSet())
         ).filter { it.items.isNotEmpty() }
@@ -165,4 +189,12 @@ fun todoAge(millis: Long, nowMs: Long): String {
         secs < 7 * 86_400 -> "${secs / 86_400}d"
         else -> "${secs / (7 * 86_400)}w"
     }
+}
+
+/** "6 min", "1h 5m": how long an agent was at a to-do. Empty when nobody knows (iOS `todoRanFor`). */
+fun todoRanFor(millis: Long): String {
+    if (millis <= 0) return ""
+    val mins = maxOf(1L, Math.round(millis / 60_000.0))
+    if (mins < 60) return "$mins min"
+    return if (mins % 60 == 0L) "${mins / 60}h" else "${mins / 60}h ${mins % 60}m"
 }

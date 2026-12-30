@@ -7,26 +7,28 @@ package cx.lpm.mobile.core.demo
  * enough that paging and a short final page both happen.
  *
  * Notes have no change push on a real Mac either (screens refetch), so nothing here
- * pushes.
+ * pushes. A duplicate reads and writes its original's notebook, as on a Mac.
  */
 internal fun DemoServer.registerNotesHandlers() {
     seedNotesFixtures()
 
     register("notesChats") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         pushAfter(0.4) {
-            ensureNotebook(project)
+            ensureNotebook(notebook)
             mapOf(
                 "t" to "notesChats",
                 "project" to project,
                 "ok" to true,
-                "chats" to sortedChats(project).map(::noteChatDict)
+                "chats" to sortedChats(notebook).map(::noteChatDict)
             )
         }
     }
 
     register("notesCreateChat") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val title = (o.string("title") ?: "").trimmingWhitespacesAndNewlines()
         pushAfter(0.4) {
             if (title.isEmpty()) {
@@ -37,8 +39,8 @@ internal fun DemoServer.registerNotesHandlers() {
                     "error" to "Give this chat a name."
                 )
             }
-            ensureNotebook(project)
-            val chat = newChat(project, title)
+            ensureNotebook(notebook)
+            val chat = newChat(notebook, title)
             mapOf(
                 "t" to "notesCreateChat",
                 "project" to project,
@@ -50,6 +52,7 @@ internal fun DemoServer.registerNotesHandlers() {
 
     register("notesRenameChat") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val chatId = o.string("chatId") ?: return@register
         val title = (o.string("title") ?: "").trimmingWhitespacesAndNewlines()
         pushAfter(0.35) {
@@ -58,7 +61,7 @@ internal fun DemoServer.registerNotesHandlers() {
                 "project" to project,
                 "chatId" to chatId
             )
-            val chat = world.noteChats[project]?.firstOrNull { it.id == chatId }
+            val chat = world.noteChats[notebook]?.firstOrNull { it.id == chatId }
             if (chat == null) {
                 reply["ok"] = false
                 reply["error"] = "That chat is no longer on your Mac."
@@ -72,6 +75,7 @@ internal fun DemoServer.registerNotesHandlers() {
 
     register("notesPinChat") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val chatId = o.string("chatId") ?: return@register
         val pinned = o.bool("pinned") ?: false
         pushAfter(0.35) {
@@ -81,7 +85,7 @@ internal fun DemoServer.registerNotesHandlers() {
                 "chatId" to chatId,
                 "pinned" to pinned
             )
-            val chat = world.noteChats[project]?.firstOrNull { it.id == chatId }
+            val chat = world.noteChats[notebook]?.firstOrNull { it.id == chatId }
             if (chat == null) {
                 reply["ok"] = false
                 reply["error"] = "That chat is no longer on your Mac."
@@ -95,10 +99,11 @@ internal fun DemoServer.registerNotesHandlers() {
 
     register("notesDeleteChat") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val chatId = o.string("chatId") ?: return@register
         pushAfter(0.4) {
-            world.noteChats[project]?.removeAll { it.id == chatId }
-            world.noteMessages[project]?.removeAll { it.chatId == chatId }
+            world.noteChats[notebook]?.removeAll { it.id == chatId }
+            world.noteMessages[notebook]?.removeAll { it.chatId == chatId }
             sweepNoteBlobs()
             mapOf("t" to "notesDeleteChat", "project" to project, "chatId" to chatId, "ok" to true)
         }
@@ -106,11 +111,12 @@ internal fun DemoServer.registerNotesHandlers() {
 
     register("notesMessages") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val chatId = o.string("chatId") ?: return@register
         val limit = o["limit"].numberValue()?.toInt() ?: 50
         val beforeId = o.string("beforeId") ?: ""
         pushAfter(if (beforeId.isEmpty()) 0.35 else 0.5) {
-            val page = notePage(project, chatId, limit, beforeId)
+            val page = notePage(notebook, chatId, limit, beforeId)
             mapOf(
                 "t" to "notesMessages",
                 "project" to project,
@@ -124,6 +130,7 @@ internal fun DemoServer.registerNotesHandlers() {
 
     register("notesAddMessage") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val chatId = o.string("chatId") ?: return@register
         val text = o.string("text") ?: ""
         val drafts = o.dicts("attachments") ?: emptyList()
@@ -133,7 +140,7 @@ internal fun DemoServer.registerNotesHandlers() {
                 "project" to project,
                 "chatId" to chatId
             )
-            when (val result = addNote(project, chatId, text, drafts)) {
+            when (val result = addNote(notebook, chatId, text, drafts)) {
                 is AddNoteResult.Success -> {
                     reply["ok"] = true
                     reply["message"] = noteDict(result.note)
@@ -154,6 +161,7 @@ internal fun DemoServer.registerNotesHandlers() {
 private fun DemoServer.registerNoteEditHandlers() {
     register("notesEditMessage") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val id = o.string("id") ?: return@register
         val text = o.string("text") ?: ""
         pushAfter(0.4) {
@@ -162,7 +170,7 @@ private fun DemoServer.registerNoteEditHandlers() {
                 "project" to project,
                 "id" to id
             )
-            val note = world.noteMessages[project]?.firstOrNull { it.id == id }
+            val note = world.noteMessages[notebook]?.firstOrNull { it.id == id }
             if (note == null) {
                 reply["ok"] = false
                 reply["error"] = "That note is no longer on your Mac."
@@ -177,9 +185,10 @@ private fun DemoServer.registerNoteEditHandlers() {
 
     register("notesDeleteMessage") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val id = o.string("id") ?: return@register
         pushAfter(0.35) {
-            world.noteMessages[project]?.removeAll { it.id == id }
+            world.noteMessages[notebook]?.removeAll { it.id == id }
             sweepNoteBlobs()
             mapOf("t" to "notesDeleteMessage", "project" to project, "id" to id, "ok" to true)
         }
@@ -187,6 +196,7 @@ private fun DemoServer.registerNoteEditHandlers() {
 
     register("notesSearch") { o ->
         val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
         val query = o.string("query") ?: return@register
         val limit = o["limit"].numberValue()?.toInt() ?: 50
         pushAfter(0.35) {
@@ -195,7 +205,29 @@ private fun DemoServer.registerNoteEditHandlers() {
                 "project" to project,
                 "query" to query,
                 "ok" to true,
-                "hits" to noteHits(project, query, limit)
+                "hits" to noteHits(notebook, query, limit)
+            )
+        }
+    }
+
+    register("notesSearchOthers") { o ->
+        val project = o.string("project") ?: return@register
+        val notebook = world.originalName(project)
+        val query = o.string("query") ?: return@register
+        val limit = o["limit"].numberValue()?.toInt() ?: 50
+        pushAfter(0.45) {
+            val hits = world.noteChats.keys
+                .filter { it != notebook }
+                .flatMap { other ->
+                    noteHits(other, query, limit).map { it + ("project" to other) }
+                }
+                .sortedByDescending { it["ts"] as Long }
+            mapOf(
+                "t" to "notesSearchOthers",
+                "project" to project,
+                "query" to query,
+                "ok" to true,
+                "hits" to hits.take(maxOf(limit, 1))
             )
         }
     }

@@ -188,6 +188,17 @@ enum Wire {
     static func takeOverJob(project: String, jobId: String) -> String {
         json(["t": "takeOverJob", "project": project, "jobId": jobId])
     }
+    static func continueJobRun(project: String, jobId: String, at: Int) -> String {
+        json(["t": "continueJobRun", "project": project, "jobId": jobId, "at": at])
+    }
+    /// Only for a Mac whose `features` has "pauseJobs"; without `until` the pause
+    /// lasts until `resumeJobs`.
+    static func pauseJobs(until: Int?) -> String {
+        var o: [String: Any] = ["t": "pauseJobs"]
+        if let until { o["until"] = until }
+        return json(o)
+    }
+    static func resumeJobs() -> String { json(["t": "resumeJobs"]) }
     static func setJobEnabled(project: String, jobId: String, enabled: Bool) -> String {
         json(["t": "setJobEnabled", "project": project, "jobId": jobId, "enabled": enabled])
     }
@@ -255,10 +266,14 @@ enum Wire {
     /// the action opens.
     static func runAction(project: String, action: String,
                           inputValues: [String: String] = [:], confirmed: Bool = false,
-                          prompt: String = "") -> String {
+                          prompt: String = "", account: SessionAccount? = nil) -> String {
         var o: [String: Any] = ["t": "runAction", "project": project, "action": action,
                                 "inputValues": inputValues, "confirmed": confirmed]
         if !prompt.isEmpty { o["prompt"] = prompt }
+        if let account {
+            o["agent"] = account.tool
+            o["account"] = account.id
+        }
         return json(o)
     }
     static func runActionBackground(project: String, action: String,
@@ -284,7 +299,7 @@ enum Wire {
         if !launch.agent.isEmpty {
             o["agent"] = launch.agent
             for (key, value) in [("model", launch.model), ("effort", launch.effort), ("mode", launch.mode),
-                                 ("prompt", launch.prompt)]
+                                 ("prompt", launch.prompt), ("account", launch.account)]
             where !value.isEmpty {
                 o[key] = value
             }
@@ -338,6 +353,11 @@ enum Wire {
     static func restartTerminal(project: String, id: String) -> String {
         json(["t": "restartTerminal", "project": project, "id": id])
     }
+    /// Restart the agent running in a tab: it's stopped once its turn is over and its
+    /// chat goes on in the tab. A Mac whose `features` has "restartAgent".
+    static func restartAgent(project: String, id: String) -> String {
+        json(["t": "restartTerminal", "project": project, "id": id, "running": true])
+    }
     /// The tab menu's fork / title / close-others. Only for a Mac whose `features`
     /// has "tabMenu". With `at`, a Claude conversation's entry: the fork ends with its turn.
     static func forkTerminal(project: String, id: String, at: String? = nil) -> String {
@@ -379,8 +399,11 @@ enum Wire {
     static func continueWithModel(project: String, id: String) -> String {
         json(["t": "continueWithModel", "project": project, "id": id])
     }
-    static func continueAtReset(project: String, id: String) -> String {
-        json(["t": "continueAtReset", "project": project, "id": id])
+    /// `all`: in every tab the same limit stopped, too.
+    static func continueAtReset(project: String, id: String, all: Bool = false) -> String {
+        var o: [String: Any] = ["t": "continueAtReset", "project": project, "id": id]
+        if all { o["all"] = true }
+        return json(o)
     }
     static func reorderTerminals(project: String, order: [String]) -> String {
         json(["t": "reorderTerminals", "project": project, "order": order])
@@ -935,6 +958,9 @@ enum Wire {
     static func todoUpdate(id: String, status: String) -> String {
         json(["t": "todoUpdate", "id": id, "status": status])
     }
+    static func todoUpdate(id: String, project: String) -> String {
+        json(["t": "todoUpdate", "id": id, "project": project])
+    }
     static func todoUpdate(id: String, nextOn: String) -> String {
         json(["t": "todoUpdate", "id": id, "nextOn": nextOn])
     }
@@ -1250,10 +1276,11 @@ enum Wire {
         case dictation(DictationEvent)
         /// `scheduled` is nil from a Mac that doesn't send it here.
         case status(project: String, [StatusEntry], seen: [StatusEntry], scheduled: [String]?)
-        case jobs([AutomationJob], machines: [AutomationMachine], defaultAgent: String?, error: String?)
+        case jobs([AutomationJob], machines: [AutomationMachine], defaultAgent: String?, missingAgents: [String], error: String?)
         case jobHistory(project: String, jobId: String, entries: [AutomationHistoryEntry], error: String?)
         case jobLiveOutput(project: String, jobId: String, live: AutomationLiveOutput?, error: String?)
         case automationMutation(project: String, jobId: String, error: String?)
+        case automationsPause(error: String?)
         case automationFollowup(project: String, jobId: String, error: String?)
         case automationAnswer(project: String, jobId: String, error: String?)
         case jobConfig(project: String, jobId: String, job: [String: Any]?, error: String?)
@@ -1532,6 +1559,7 @@ enum Wire {
         case notesEditMessage(project: String, id: String, error: String?)
         case notesDeleteMessage(project: String, id: String, error: String?)
         case notesSearch(project: String, query: String, hits: [NoteSearchHit], error: String?)
+        case notesSearchOthers(project: String, query: String, hits: [NoteSearchHit])
         // `data` is the attachment's bytes as base64 (nil on failure).
         case notesAttachment(project: String, hash: String, data: String?, error: String?)
         // Updating lpm on the Mac. `updateInstall` only answers an install that
@@ -1719,6 +1747,7 @@ enum Wire {
                 return .jobs(ok ? (obj["jobs"] as? [[String: Any]] ?? []).map(AutomationJob.init) : [],
                              machines: (obj["machines"] as? [[String: Any]] ?? []).map(AutomationMachine.init),
                              defaultAgent: (obj["defaultAgent"] as? String).flatMap { $0.isEmpty ? nil : $0 },
+                             missingAgents: obj["missingAgents"] as? [String] ?? [],
                              error: ok ? nil : (obj["error"] as? String ?? "Couldn't load automations."))
             case "jobHistory":
                 let ok = obj["ok"] as? Bool ?? false
@@ -1732,7 +1761,10 @@ enum Wire {
                                       jobId: obj["jobId"] as? String ?? "",
                                       live: ok ? AutomationLiveOutput(obj["live"] as? [String: Any]) : nil,
                                       error: ok ? nil : (obj["error"] as? String ?? "Couldn't load live output."))
-            case "runJob", "stopJob", "takeOverJob", "setJobEnabled":
+            case "pauseJobs", "resumeJobs":
+                let ok = obj["ok"] as? Bool ?? false
+                return .automationsPause(error: ok ? nil : (obj["error"] as? String ?? "Couldn't update the automations."))
+            case "runJob", "stopJob", "takeOverJob", "continueJobRun", "setJobEnabled":
                 let ok = obj["ok"] as? Bool ?? false
                 return .automationMutation(project: obj["project"] as? String ?? "",
                                            jobId: obj["jobId"] as? String ?? "",
@@ -2376,7 +2408,7 @@ enum Wire {
             case "memory-changed": return .memoryChanged(project: obj["project"] as? String ?? "")
             case "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
                  "lpmCommandOtherFolder", "lpmCommandConvert", "lpmCommandExpand",
-                 "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate":
+                 "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate", "lpmSkillChanges":
                 return .lpmCommandReply(LpmCommandReply(obj))
             case "lpmCommandsChanged": return .lpmCommandsChanged(project: obj["project"] as? String ?? "")
             case "notesChats":
@@ -2434,6 +2466,10 @@ enum Wire {
                                     query: obj["query"] as? String ?? "",
                                     hits: ok ? (obj["hits"] as? [[String: Any]] ?? []).map(NoteSearchHit.init) : [],
                                     error: ok ? nil : (obj["error"] as? String ?? "Couldn't search notes."))
+            case "notesSearchOthers":
+                return .notesSearchOthers(project: obj["project"] as? String ?? "",
+                                          query: obj["query"] as? String ?? "",
+                                          hits: (obj["hits"] as? [[String: Any]] ?? []).map(NoteSearchHit.init))
             case "notesAttachment":
                 let ok = obj["ok"] as? Bool ?? false
                 return .notesAttachment(project: obj["project"] as? String ?? "",
@@ -2542,6 +2578,13 @@ struct AutomationJob: Identifiable {
     /// it. Absent for a run without one, and from older Macs.
     let lastVerified: Bool?
     let lastVerifyCommand: String
+    /// How many of the last runs failed in a row, once there are several. Older
+    /// Macs don't count.
+    let failedStreak: AutomationStreak?
+    /// When a run last found nothing on an automation that keeps such runs to itself.
+    let quietAt: Int?
+    /// Every automation is paused; this one starts again with the rest.
+    let paused: AutomationsPause?
     let nextFireAt: Int?
     let running: Bool
     let runningSince: Int?
@@ -2571,6 +2614,8 @@ struct AutomationJob: Identifiable {
     /// Runs that landed since this automation was last read, folded across every
     /// project it runs in. Older servers omit it, which reads as nothing new.
     let unread: Int
+    /// Where they landed, by project. Nil when the Mac only adds them up.
+    let unreadIn: [String: Int]?
     /// The question the automation is waiting on the user to answer: the one
     /// holding it up, or else the first asked under a key.
     let ask: AutomationAsk?
@@ -2628,6 +2673,9 @@ struct AutomationJob: Identifiable {
         lastDurationSecs = o["lastDurationSecs"] as? Int
         lastVerified = o["lastVerified"] as? Bool
         lastVerifyCommand = o["lastVerifyCommand"] as? String ?? ""
+        failedStreak = AutomationStreak(o["failedStreak"])
+        quietAt = o["quietAt"] as? Int
+        paused = AutomationsPause(o["paused"])
         nextFireAt = o["nextFireAt"] as? Int
         running = o["running"] as? Bool ?? false
         runningSince = o["runningSince"] as? Int
@@ -2640,6 +2688,9 @@ struct AutomationJob: Identifiable {
         model = o["model"] as? String ?? ""
         effort = o["effort"] as? String ?? ""
         unread = o["unread"] as? Int ?? 0
+        unreadIn = (o["unreadIn"] as? [[String: Any]]).map { rows in
+            Dictionary(rows.map { ($0["project"] as? String ?? "", $0["count"] as? Int ?? 0) }) { $0 + $1 }
+        }
         targets = o["targets"] as? [String] ?? []
         archivedTargets = o["archivedTargets"] as? [String] ?? []
         targetCount = o["targetCount"] as? Int ?? 0
@@ -2731,11 +2782,17 @@ struct AutomationHistoryEntry: Identifiable {
     let ranOn: String
     /// The automation's onAnswer command, run for the keyed question in `asks`.
     let onAnswer: Bool
+    /// "CI failed on main", when it wasn't its schedule. Empty from older Macs.
+    let startedBy: String
+    /// The project whose terminal can go on with the conversation, or empty.
+    let terminalIn: String
 
     init(_ o: [String: Any]) {
         at = o["at"] as? Int ?? 0
         ranOn = o["ranOn"] as? String ?? ""
         onAnswer = o["onAnswer"] as? Bool ?? false
+        startedBy = o["startedBy"] as? String ?? ""
+        terminalIn = o["terminalIn"] as? String ?? ""
         asks = (o["asks"] as? [Any] ?? []).compactMap(AutomationAsk.init)
         answerTo = o["answerTo"] as? String ?? ""
         result = o["result"] as? String ?? ""
@@ -3799,6 +3856,8 @@ struct UsageSession: Identifiable {
     let startedAt: Int
     let lastAt: Int
     let tokens: UsageTokens
+    /// What each of its models used, which prices it; empty from an older Mac.
+    let models: [UsageDailyModel]
     /// The computer that ran it ("local" or a paired one's slug), set when
     /// several computers' sessions are listed together.
     let machine: String?
@@ -3812,6 +3871,7 @@ struct UsageSession: Identifiable {
         startedAt = statInt(o, "startedAt")
         lastAt = statInt(o, "lastAt")
         tokens = UsageTokens(o["tokens"] as? [String: Any] ?? [:])
+        models = (o["models"] as? [[String: Any]] ?? []).map(UsageDailyModel.init)
         machine = o["machine"] as? String
     }
 }
@@ -3868,6 +3928,11 @@ struct AgentStats {
     let projects: [UsageBreakdown]
     let models: [UsageBreakdown]
     let daily: [UsageDaily]
+    /// Today by the hour, dated "2026-10-01T09" and without models; nil for a longer
+    /// period, and from a computer too old to say.
+    let hours: [UsageDaily]?
+    /// The project each copy was made from, by name.
+    let copies: [String: String]
     let recentSessions: [UsageSession]
     let sources: [UsageSource]
     /// Whose usage this is ("all", "local" or a slug); nil from a Mac that
@@ -3885,6 +3950,8 @@ struct AgentStats {
         projects = (o["projects"] as? [[String: Any]] ?? []).map(UsageBreakdown.init)
         models = (o["models"] as? [[String: Any]] ?? []).map(UsageBreakdown.init)
         daily = (o["daily"] as? [[String: Any]] ?? []).map(UsageDaily.init)
+        hours = (o["hours"] as? [[String: Any]])?.map(UsageDaily.init)
+        copies = o["copies"] as? [String: String] ?? [:]
         recentSessions = (o["recentSessions"] as? [[String: Any]] ?? []).map(UsageSession.init)
         sources = (o["sources"] as? [[String: Any]] ?? []).map(UsageSource.init)
         machine = reply["machine"] as? String

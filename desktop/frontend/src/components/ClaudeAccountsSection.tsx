@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "../notifications/toast";
-import { MAIN_LOGIN, accountLabel } from "../claudePoolText";
+import { MAIN_LOGIN, MAIN_LOGIN_NAME, accountLabel } from "../claudePoolText";
 import { useAccountUsage } from "../hooks/useAccountUsage";
 import { rowProps } from "../settings-registry";
 import type { ClaudeAccount } from "../types";
@@ -9,18 +9,20 @@ import { AccountListRow } from "./AccountListRow";
 import { AccountRowMenu } from "./AccountRowMenu";
 import { ClaudeAccountsSetupGuide } from "./ClaudeAccountsSetupGuide";
 import { AddAccountModal } from "./AddAccountModal";
+import { ClaudeAccountProjects } from "./ClaudeAccountProjects";
 import { ClaudeAccountSignIn } from "./ClaudeAccountSignIn";
 import { ClaudeOrgAskRow } from "./ClaudeOrgAskRow";
 import { ClaudeOtherMachinesNote } from "./ClaudeOtherMachinesNote";
+import { RemoveClaudeAccountDialog } from "./RemoveClaudeAccountDialog";
 import { SameLoginNotice } from "./SameLoginNotice";
 import { ClaudeSwitchingControls } from "./ClaudeSwitchingControls";
 import { ClaudeTurnOrder, type ClaudeAccountSummary } from "./ClaudeTurnOrder";
 import { PlusIcon } from "./icons";
+import { mainLoginRow } from "./mainLoginRow";
 import { SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
 import { ShellProfileNote } from "./ShellProfileNote";
 import { BTN_SECONDARY, BTN_SECONDARY_SM, BTN_SIGN_IN } from "./ui/buttons";
-import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { useRowReach } from "./settings/settingsTarget";
 import type { ClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { sameLoginOf, sharedLogins } from "../store/accounts";
@@ -63,7 +65,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   const extraAccount = (id: string) => accounts.find((a) => a.id === id);
   const signedInOf = (id: string) => poolAccount(id)?.signedIn ?? statuses[id]?.signedIn ?? false;
 
-  const nameOf = (id: string) => accountLabel(id, pool, accounts);
+  const nameOf = useCallback((id: string) => accountLabel(id, pool, accounts), [pool, accounts]);
   const sameAsName = (id: string) => {
     const other = sameLoginOf(id, statuses);
     return other && nameOf(other);
@@ -73,7 +75,7 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
     <AccountDetail
       signedIn={signedInOf(id)}
       email={poolAccount(id)?.email || statuses[id]?.email}
-      projects={usage[id]}
+      projects={id !== MAIN_LOGIN && <ClaudeAccountProjects id={id} host={source.host} nameOf={nameOf} />}
       sameAsName={sharedWith}
     />
   );
@@ -88,25 +90,29 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
   const accountProps = (id: string) => {
     const extra = extraAccount(id);
     const sameAs = statuses[id]?.sameAs;
+    const { canRename, chips, naming } = mainLoginRow(id, pool?.mainLabel);
     return {
       ...summary(id),
+      chips,
       detail: detailFor(id, sameAs && nameOf(sameAs)),
       usage: signedInOf(id) ? usageOf(id) : null,
       rename:
-        extra && renaming === id
+        renaming === id
           ? {
+              ...naming,
               onCommit: (label: string) => {
                 setRenaming(null);
-                source.rename(id, label).catch((err) => toast.error(`Failed to rename account: ${err}`));
+                if (id === MAIN_LOGIN) void run(() => source.updatePool({ mainLabel: label }));
+                else source.rename(id, label).catch((err) => toast.error(`Failed to rename account: ${err}`));
               },
               onCancel: () => setRenaming(null),
             }
           : undefined,
-      menu: extra ? (
+      menu: canRename ? (
         <AccountRowMenu
-          account={extra}
+          account={{ id, label: nameOf(id) }}
           onRename={() => setRenaming(id)}
-          onRemove={() => setConfirmDelete(extra)}
+          onRemove={extra && (() => setConfirmDelete(extra))}
         />
       ) : undefined,
     };
@@ -142,7 +148,6 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
             <AccountListRow
               key={id}
               {...accountProps(id)}
-              chips={[]}
               actions={signInButton(id)}
             />
           ))}
@@ -160,14 +165,16 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
         {switching && shows("ai.accountSwitching") && (
           <>
             <ClaudeSwitchingControls pool={switching} source={source} busy={busy} run={run} />
-            <ClaudeTurnOrder
-              pool={switching}
-              source={source}
-              busy={busy}
-              run={run}
-              account={summary}
-              signInButton={(id) => (signedInOf(id) ? null : signInButton(id))}
-            />
+            {switching.enabled && (
+              <ClaudeTurnOrder
+                pool={switching}
+                source={source}
+                busy={busy}
+                run={run}
+                account={summary}
+                signInButton={(id) => (signedInOf(id) ? null : signInButton(id))}
+              />
+            )}
           </>
         )}
       </SettingsSection>
@@ -178,47 +185,27 @@ export function ClaudeAccountsSection({ source }: { source: ClaudeAccountsSource
         </ShellProfileNote>
       )}
 
-      <ConfirmDialog
-        open={confirmDelete !== null}
-        title="Remove account"
-        variant="destructive"
-        confirmLabel="Remove"
-        body={
-          <>
-            Remove <span className="font-medium text-[var(--text-primary)]">{confirmDelete?.label}</span>? It will be
-            signed out, and{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              the Claude conversations on it will be deleted
-            </span>{" "}
-            from {source.host ? "that computer" : "this computer"}. They can't be brought back.{" "}
-            {confirmDelete && (usage[confirmDelete.id]?.length ?? 0) > 0 ? (
-              <>
-                Used by{" "}
-                <span className="font-medium text-[var(--text-primary)]">{usage[confirmDelete.id].join(", ")}</span>.
-                Projects that always use it will use your main Claude login instead. Projects with a list of accounts
-                keep the others.
-              </>
-            ) : (
-              <>Projects assigned to it will use your main Claude login instead.</>
-            )}
-          </>
-        }
-        onCancel={() => setConfirmDelete(null)}
-        onConfirm={() => {
-          if (confirmDelete) {
+      {confirmDelete && (
+        <RemoveClaudeAccountDialog
+          account={confirmDelete}
+          host={source.host}
+          nameOf={nameOf}
+          conversations={source.conversations}
+          onCancel={() => setConfirmDelete(null)}
+          onRemove={(keepConversations) => {
             source
-              .remove(confirmDelete.id)
+              .remove(confirmDelete.id, keepConversations)
               .then(refresh)
               .catch((err) => toast.error(`Failed to remove account: ${err}`));
-          }
-          setConfirmDelete(null);
-        }}
-      />
+            setConfirmDelete(null);
+          }}
+        />
+      )}
 
       {adding && (
         <AddAccountModal
           tool="claude"
-          takenNames={["Main login", ...accounts.map((a) => a.label)]}
+          takenNames={[MAIN_LOGIN_NAME, ...logins.map(nameOf)]}
           onClose={() => setAdding(false)}
           onAdd={async (label) => {
             try {

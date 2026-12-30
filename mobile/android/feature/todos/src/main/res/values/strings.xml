@@ -20,6 +20,8 @@
     <string name="todos_error_title">Couldn\'t Change the To-do</string>
     <string name="todos_ok">OK</string>
     <string name="todos_finished">%1$s finished</string>
+    <string name="todos_stopped">%1$s stopped</string>
+    <string name="todos_problem">%1$s hit a problem</string>
     <string name="todos_agent_age">%1$s · %2$s</string>
     <string name="todos_needs_you">%1$s needs you</string>
     <string name="todos_deleted">Deleted “%1$s”</string>
@@ -40,7 +42,9 @@
     <string name="todo_copy">Duplicate</string>
     <string name="todo_worktree">Worktree</string>
     <string name="todo_run_on">Run on %1$s</string>
-    <string name="todo_no_project">Pick a project for this to-do on the Mac before running it.</string>
+    <string name="todo_pick_project">Pick a project to run it in.</string>
+    <string name="todo_did_it">%1$s did it</string>
+    <string name="todo_was_stopped">%1$s was stopped</string>
     <string name="todo_open_tab">Open Tab</string>
     <string name="todo_needs_you_body">It stopped to ask you something. Answer in its tab and it carries on.</string>
     <string name="todo_send_to">Send To</string>

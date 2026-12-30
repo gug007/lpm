@@ -44,6 +44,28 @@ data class SkillUpdates(val sources: List<SkillSource> = emptyList(), val checke
     }
 }
 
+/**
+ * What a skill's newer version changes, its files read and nothing updated. [diff] holds
+ * the lines of SKILL.md as a unified diff: "" when none change, null when its source
+ * couldn't be read. [others]: its other files that differ; [problem]: why the source
+ * couldn't be read, or read again.
+ */
+data class SkillChanges(
+    val diff: String?,
+    val others: List<String> = emptyList(),
+    val url: String? = null,
+    val problem: String? = null
+) {
+    companion object {
+        fun parse(o: JsonObject): SkillChanges = SkillChanges(
+            diff = o.string("diff"),
+            others = o.strings("others").orEmpty(),
+            url = o.string("url")?.ifEmpty { null },
+            problem = o.string("problem")?.ifEmpty { null }
+        )
+    }
+}
+
 /** A skill `lpmSkillUpdate` couldn't update, and the sentence to show. */
 data class SkillUpdateFailure(val name: String, val error: String) {
     companion object {

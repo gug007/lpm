@@ -100,6 +100,43 @@ class AutomationConversationViewModelTest {
     }
 
     @Test
+    fun `a stopped run goes again on a page of its own, or on in a terminal`() = runTest {
+        val t = demoSession()
+        val store = t.store<AutomationsStore>()
+        fun job() = store.state.value.jobs.single { it.id == "weekly-deps" }
+        store.setEnabled(job(), true)
+        t.settle()
+        store.run(job())
+        t.settle(500)
+        store.stop(job())
+        t.settle()
+        val vm = conversation(t, runs(t, "blog", "weekly-deps").max(), "blog", "weekly-deps")
+        val message = vm.uiState.value.messages.last()
+        assertEquals("Stopped", message.label)
+        assertEquals("Run by hand", message.startedBy)
+        val offered = vm.uiState.value.runActions!!
+        assertTrue(offered.runAgain)
+        assertNull(offered.blocked)
+
+        vm.runAgain()
+        t.settle(500)
+        assertTrue(vm.uiState.value.startedAgain)
+        assertNull(vm.uiState.value.runActions)
+        vm.openedStarted()
+        t.settle(20_000)
+        assertFalse(vm.uiState.value.startedAgain)
+
+        val done = conversation(t, runs(t, "blog", "weekly-deps").max(), "blog", "weekly-deps")
+        val actions = done.uiState.value.runActions!!
+        assertFalse(actions.runAgain)
+        assertTrue(actions.terminal)
+        assertNull(actions.continuedIn)
+        done.continueInTerminal()
+        t.settle()
+        assertEquals("blog", done.uiState.value.runActions?.continuedIn)
+    }
+
+    @Test
     fun `a failed check goes back to the agent until something follows it`() = runTest {
         val t = demoSession()
         val oldest = runs(t, "blog", "release-notes").min()

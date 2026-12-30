@@ -2,6 +2,7 @@ import { type RefObject } from "react";
 import { type AdoptedTabOpts, type AppTabSeed, type CloseReach, type PaneNode, type PaneLeaf, type PullTabSeed, type SplitDirection, type TerminalInstance } from "../../paneTree";
 import { type PersistedHistoryEntry } from "../../terminals";
 import { type TerminalMemoryRef } from "../../terminalMemory";
+import type { SessionAccount } from "../../accountTools";
 import type { LaunchMode } from "../../agentLaunchMode";
 import type { ModelPick } from "../../agentModelSwitch";
 import type { SavedLayoutNode } from "../../savedLayouts";
@@ -36,6 +37,9 @@ export interface TerminalStartOpts {
   launchMode?: LaunchMode;
   // A scheduled job's terminal: stays on the project's fixed Claude account.
   fixedAccount?: boolean;
+  // The account picked for this session alone, whatever the project uses. It
+  // always gets a new tab: one already open runs on an account of its own.
+  account?: SessionAccount;
   // Opened for someone else (a phone): added behind the tab in view, which stays.
   background?: boolean;
   // The pane the tab opens in; the focused one when unset or gone.
@@ -81,7 +85,10 @@ export interface UseTerminalsResult {
   // A tab moved here from another project, and one of ours sent to `dest`.
   takeInTerminal: (tab: TerminalInstance, root: string) => Promise<void>;
   moveTerminalOut: (termId: string, dest: string) => Promise<void>;
-  resumeFromHistory: (entry: PersistedHistoryEntry, background?: boolean) => Promise<void>;
+  // The tab it runs in, unless none could start; `prompt` is what it's asked next.
+  resumeFromHistory: (entry: PersistedHistoryEntry, background?: boolean, prompt?: string) => Promise<string | undefined>;
+  // The same, in the tab that has the chat open when one does.
+  continueChat: (entry: PersistedHistoryEntry, background?: boolean, prompt?: string) => Promise<string | undefined>;
   // Null when it couldn't start.
   forkTerminal: (
     paneId: string,
@@ -119,6 +126,8 @@ export interface UseTerminalsResult {
   unpinAndClose: (termId: string) => void;
   // Start a terminal whose process has ended again in its own tab.
   restartTerminal: (terminalId: string) => Promise<void>;
+  // Run the agent of a tab again there, with the same chat, though it still runs.
+  restartAgent: (terminalId: string, agent: string) => void;
   // Continue a Claude tab's conversation on another Claude account.
   switchClaudeAccount: (terminalId: string, account: string, accountLabel?: string) => Promise<void>;
   // Continue a Claude tab's session on another computer, or bring one here.

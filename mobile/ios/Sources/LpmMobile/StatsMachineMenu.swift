@@ -11,7 +11,7 @@ struct StatsMachineMenu: View {
         let current = machines.first { $0.id == model.statsMachine }
         Menu {
             Button {
-                model.loadStats(days: model.statsDays, machine: StatsMachines.all)
+                model.pickStats(machine: StatsMachines.all)
             } label: {
                 Text(StatsMachines.allLabel(machines))
                 Text(StatsMachines.allDetail(machines))
@@ -20,7 +20,7 @@ struct StatsMachineMenu: View {
             Divider()
             ForEach(machines) { machine in
                 Button {
-                    model.loadStats(days: model.statsDays, machine: machine.id)
+                    model.pickStats(machine: machine.id)
                 } label: {
                     Text(machine.name)
                     Text(StatsMachines.detail(machine))

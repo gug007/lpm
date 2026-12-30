@@ -109,7 +109,7 @@ export function ClaudeAccountPoolDialog() {
               last={i === ticked.length - 1}
               full={ticked.length >= max ? `Up to ${max} accounts. Untick one first` : undefined}
               current={current === id}
-              usage={on ? usageOf(id) : null}
+              usage={usageOf(id)}
               onToggle={(next) => toggle(id, next)}
               onMove={(delta) => move(i, delta)}
               onAllow={() => allow(id)}

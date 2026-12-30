@@ -12,11 +12,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 
+mod adopt;
 mod drafts;
 mod keyfit;
+mod naming;
 mod pins;
+mod search;
 pub(crate) use drafts::{Draft, DraftFile};
 pub(crate) use keyfit::{databases, key_fits};
+pub(crate) use search::SearchHit;
 
 pub const DEFAULT_CHAT_TITLE: &str = "General";
 
@@ -54,19 +58,6 @@ pub struct Chat {
     pub created_at: i64,
     pub updated_at: i64,
     pub pinned: bool,
-}
-
-#[derive(Serialize, Debug)]
-pub struct SearchHit {
-    #[serde(rename = "id")]
-    pub message_id: String,
-    #[serde(rename = "chatId")]
-    pub chat_id: String,
-    #[serde(rename = "chatTitle")]
-    pub chat_title: String,
-    #[serde(rename = "ts")]
-    pub timestamp: i64,
-    pub snippet: String,
 }
 
 pub struct Store {
@@ -425,6 +416,8 @@ impl Store {
                 kept.push(att.clone());
             }
         }
+        naming::name_after_first_note(&tx, chat_id, text, kept.first().map(|f| f.name.as_str()))
+            .map_err(|e| format!("notes: name chat: {e}"))?;
         tx.commit().map_err(|e| e.to_string())?;
 
         Ok(Message {
@@ -566,53 +559,6 @@ impl Store {
         }
         Ok(out)
     }
-
-    // --- search --------------------------------------------------------------
-
-    pub fn search(&self, query: &str, limit: i64) -> Result<Vec<SearchHit>, String> {
-        let limit = if limit <= 0 || limit > 200 { 50 } else { limit };
-        let tokens: Vec<&str> = query.split_whitespace().collect();
-        if tokens.is_empty() {
-            return Ok(Vec::new());
-        }
-        let conn = self.conn.lock().unwrap();
-        let lower = crate::agent_sessions_fold::lower_fn(&conn);
-        let mut conds = Vec::with_capacity(tokens.len());
-        let mut args: Vec<rusqlite::types::Value> = Vec::with_capacity(tokens.len() + 1);
-        for t in &tokens {
-            conds.push(format!(r"{lower}(m.text) LIKE ? ESCAPE '\'"));
-            args.push(format!("%{}%", escape_like(&t.to_lowercase())).into());
-        }
-        args.push(limit.into());
-        let sql = format!(
-            "SELECT m.id, m.chat_id, c.title, m.ts, m.text \
-             FROM messages m JOIN chats c ON c.id = m.chat_id \
-             WHERE {} ORDER BY m.ts DESC LIMIT ?",
-            conds.join(" AND ")
-        );
-
-        let mut stmt = conn
-            .prepare(&sql)
-            .map_err(|e| format!("notes: search: {e}"))?;
-        let first = tokens[0];
-        let rows = stmt
-            .query_map(params_from_iter(args.iter()), |r| {
-                let text: String = r.get(4)?;
-                Ok(SearchHit {
-                    message_id: r.get(0)?,
-                    chat_id: r.get(1)?,
-                    chat_title: r.get(2)?,
-                    timestamp: r.get(3)?,
-                    snippet: build_snippet(&text, first),
-                })
-            })
-            .map_err(|e| format!("notes: search: {e}"))?;
-        let mut out = Vec::new();
-        for h in rows {
-            out.push(h.map_err(|e| e.to_string())?);
-        }
-        Ok(out)
-    }
 }
 
 fn load_attachments(conn: &Connection, msgs: &mut [Message]) -> Result<(), String> {
@@ -682,73 +628,6 @@ fn orphans_among(tx: &rusqlite::Transaction, candidates: &[String]) -> Result<Ve
         .filter(|h| !still_ref.contains(*h))
         .cloned()
         .collect())
-}
-
-/// Backslash escapes itself because the SQL uses ESCAPE '\'.
-fn escape_like(s: &str) -> String {
-    s.replace('\\', "\\\\")
-        .replace('%', "\\%")
-        .replace('_', "\\_")
-}
-
-fn build_snippet(text: &str, term: &str) -> String {
-    let text = &crate::notes_plain::plain(text);
-    const BEFORE: usize = 80;
-    const AFTER: usize = 160;
-    let lower_text = text.to_lowercase();
-    let lower_term = term.to_lowercase();
-    let idx = match lower_text.find(&lower_term) {
-        Some(i) => i,
-        None => return head_snippet(text, BEFORE + AFTER),
-    };
-    // idx is a byte offset in the lowercased text; lowercasing can shift offsets
-    // (rare Unicode case-folding). Clamp + align to char boundaries of the
-    // original text; if anything still looks off, fall back to the head.
-    let mut start = idx.saturating_sub(BEFORE).min(text.len());
-    let mut end = (idx + term.len() + AFTER).min(text.len());
-    start = align_start(text, start);
-    end = align_end(text, end);
-    if start > end || !text.is_char_boundary(start) || !text.is_char_boundary(end) {
-        return head_snippet(text, BEFORE + AFTER);
-    }
-    let mut out = String::new();
-    if start > 0 {
-        out.push('…');
-    }
-    out.push_str(&text[start..end]);
-    if end < text.len() {
-        out.push('…');
-    }
-    out
-}
-
-fn head_snippet(text: &str, n: usize) -> String {
-    if text.len() <= n {
-        return text.to_string();
-    }
-    let mut end = align_end(text, n);
-    while end < text.len() && !text.is_char_boundary(end) {
-        end += 1;
-    }
-    format!("{}…", &text[..end])
-}
-
-/// Walks left off UTF-8 continuation bytes so text[i..] starts on a rune.
-fn align_start(text: &str, mut i: usize) -> usize {
-    let b = text.as_bytes();
-    while i > 0 && i < b.len() && (b[i] & 0xC0) == 0x80 {
-        i -= 1;
-    }
-    i
-}
-
-/// Walks right off UTF-8 continuation bytes so text[..i] ends on a rune.
-fn align_end(text: &str, mut i: usize) -> usize {
-    let b = text.as_bytes();
-    while i < b.len() && (b[i] & 0xC0) == 0x80 {
-        i += 1;
-    }
-    i
 }
 
 #[cfg(test)]
@@ -958,6 +837,7 @@ mod tests {
 
     #[test]
     fn escape_like_matches_go() {
+        use super::search::escape_like;
         assert_eq!(escape_like("a%b_c\\d"), "a\\%b\\_c\\\\d");
     }
 

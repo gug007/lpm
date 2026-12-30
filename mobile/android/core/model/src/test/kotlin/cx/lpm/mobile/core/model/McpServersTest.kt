@@ -61,7 +61,7 @@ class McpServersTest {
                               {"agent": "gemini", "on": true, "everywhere": true, "scope": "user"}],
                    "sources": [{"id": "claude:user:default", "agent": "claude", "scope": "user",
                                 "account": "default", "path": "~/.claude.json", "on": true, "fingerprint": "v1"}],
-                   "problem": {"kind": "approval", "text": "Claude Code hasn't allowed it yet."}, "editable": true
+                   "problem": {"kind": "approval", "text": "Refused.", "turnedDown": true}, "editable": true
                  }]}
                 """
             )
@@ -73,7 +73,7 @@ class McpServersTest {
         assertEquals(McpTransport.Http, row.transport)
         assertEquals(listOf(McpAgent.Claude, McpAgent.Codex), row.agents.map { it.agent })
         assertEquals(listOf(McpAgent.Codex), row.everywhereAgents.map { it.agent })
-        assertEquals("approval", row.problem?.kind)
+        assertEquals(McpProblem("approval", "Refused.", turnedDown = true), row.problem)
         assertEquals(mapOf("claude:user:default" to "v1"), row.base)
         assertEquals(McpSwitch.OnHere, row.switch(hasProject = true))
         assertTrue(row.matches("AUTHOR"))
@@ -293,6 +293,56 @@ class McpServersTest {
         assertEquals(emptyList<String>(), McpDraft.of(form).committedSecrets)
         assertTrue(McpEntryDraft.blank("API_KEY", "x").looksSecret)
         assertFalse(McpEntryDraft.blank("API_KEY", "\${X}").looksSecret)
+    }
+
+    @Test
+    fun aKeyKeptAsTextIsNamedWithItsFiles() {
+        val secret = { key: String, value: String -> McpEntryDraft.blank(key, value).isSecretText }
+        assertTrue(secret("API_KEY", "abc"))
+        assertTrue(secret("BLOB", "x".repeat(24)))
+        assertFalse(secret("API_KEY", ""))
+        assertFalse(secret("API_KEY", "\${API_KEY}"))
+        assertFalse(secret("MODE", "dev"))
+        assertFalse(shell("API_KEY", "API_KEY").isSecretText)
+        assertTrue("a value the Mac kept in the file", McpDraft.of(form).env[0].isSecretText)
+
+        assertEquals(listOf(".mcp.json", ".codex/config.toml"), stdio().savedFiles)
+        assertTrue(stdio().inProjectFiles)
+        val private = stdio { copy(private = true, agents = listOf(McpAgent.Claude)) }
+        assertEquals(listOf("~/.claude.json"), private.savedFiles)
+        assertFalse(private.inProjectFiles)
+        assertFalse(stdio { copy(group = McpGroup.Global) }.inProjectFiles)
+        assertEquals(emptyList<String>(), stdio { copy(agents = emptyList()) }.savedFiles)
+    }
+
+    @Test
+    fun readingFromTheShellNamesAVariableItTakes() {
+        val key = McpEntryDraft.blank("API_KEY", "abc").readFromShell()
+        assertTrue(key.fromShell)
+        assertEquals("API_KEY", key.value)
+        assertEquals("X_API_KEY", McpEntryDraft.blank("X-Api-Key").shellName)
+        assertEquals("_1PASSWORD", McpEntryDraft.blank("1Password").shellName)
+        assertEquals("", McpEntryDraft.blank().shellName)
+    }
+
+    @Test
+    fun aSwitchReachesTheAgentsItCovers() {
+        val row = { everywhere: Boolean ->
+            McpServerList.parse(
+                obj(
+                    """{"servers": [{"key": "global:context7", "everywhere": $everywhere, "agents": [
+                         {"agent": "claude", "on": true, "everywhere": false},
+                         {"agent": "codex", "on": true, "everywhere": true}]}]}"""
+                )
+            ).servers.single()
+        }
+        val both = listOf(McpAgent.Claude, McpAgent.Codex)
+        assertEquals(McpReach(listOf(McpAgent.Claude), false), row(false).switchReaches(null))
+        assertEquals(McpReach(both, true), row(true).switchReaches(null))
+        assertEquals(
+            McpReach(listOf(McpAgent.Codex), true),
+            row(false).switchReaches(McpAgent.Codex)
+        )
     }
 
     @Test

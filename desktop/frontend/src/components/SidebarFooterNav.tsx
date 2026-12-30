@@ -128,7 +128,7 @@ export function SidebarFooterNav({
   const todosToReview = useTodos((s) => s.items.filter((t) => t.status === "review").length);
   const reviewDot = <span className="h-1.5 w-1.5 rounded-full bg-[var(--accent-blue)]" />;
   const showRecap = useWeeklyRecapStore((s) => s.show);
-  const { running, unread, waiting } = useJobsAmbient();
+  const { running, unread, waiting, paused } = useJobsAmbient();
   const [rowMenu, setRowMenu] = useState<RowMenu | null>(null);
   const footerRef = useRef<HTMLDivElement>(null);
   // The sidebar row's popup; in More, the row opens the same panel beside it.
@@ -196,6 +196,11 @@ export function SidebarFooterNav({
       <span className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--accent-cyan)]">
         <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--accent-cyan)]" />
         Running
+      </span>
+    ) : paused ? (
+      <span className="flex items-center gap-1.5 text-[10px] font-medium text-[var(--text-muted)]">
+        Paused
+        <CountBadge count={unread} label="unread automations" />
       </span>
     ) : (
       <CountBadge count={unread} label="unread automations" />

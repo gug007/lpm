@@ -34,8 +34,8 @@ import cx.lpm.mobile.feature.memory.R
 import cx.lpm.mobile.feature.memory.search.MemoryFoundLine
 
 /**
- * One session: title and stamp on a line, the goal under them, and where its text says
- * what the [query] asks; Delete swiped from the right. The [first] row carries the
+ * One session: title and stamp on a line, the goal under them, then where the work
+ * stands, or in a search where its text says what the [query] asks; Delete swiped from the right. The [first] row carries the
  * list's top separator.
  */
 @Composable
@@ -105,6 +105,7 @@ internal fun MemorySessionRow(
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+                row.stage?.let { MemoryStageLine(it) }
                 if (row.found.isNotEmpty()) MemoryFoundLine(row.found, query)
             }
             Spacer(Modifier.width(8.dp))

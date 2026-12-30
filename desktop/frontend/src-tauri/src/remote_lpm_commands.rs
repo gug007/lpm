@@ -29,6 +29,12 @@ pub const COMMAND_USED_FEATURE: &str = "lpmCommandUsed";
 /// The phone may send `lpmSkillShare`, `lpmSkillUpdates` and `lpmSkillUpdate`.
 pub const SKILL_UPDATES_FEATURE: &str = "lpmSkillUpdates";
 
+/// The phone may send `lpmSkillChanges`.
+pub const SKILL_CHANGES_FEATURE: &str = "lpmSkillChanges";
+
+/// A save takes `agentsCanUse`, and every skill says it.
+pub const AGENT_USE_FEATURE: &str = "lpmSkillAgentUse";
+
 fn kind(verb: &str, v: &Value) -> &'static str {
     match verb {
         "lpmCommands" => "list",
@@ -39,6 +45,7 @@ fn kind(verb: &str, v: &Value) -> &'static str {
         "lpmCommandConvert" => "convert",
         "lpmSkillShare" => "share",
         "lpmSkillUpdates" => "updates",
+        "lpmSkillChanges" => "changes",
         "lpmSkillUpdate" => "update",
         _ => match v.get("op").and_then(Value::as_str) {
             Some("create") => "createFolder",
@@ -67,6 +74,8 @@ pub fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
                 Reply::Updates(_) => reply
                     .to_value()
                     .map(|updates| json!({ "updates": updates })),
+                Reply::Changes(changes) => crate::lpm_skill_changes::for_phone(&changes)
+                    .map(|changes| json!({ "changes": changes })),
                 _ => reply.to_value().map(|lists| json!({ "lists": lists })),
             });
         let mut reply = match answer {

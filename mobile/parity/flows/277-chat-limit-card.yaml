@@ -5,6 +5,10 @@ name: 277-chat-limit-card
 tags: [demo, terminal, conversation, claude]
 ---
 - runFlow: subflows/enter-demo.yaml
+- scrollUntilVisible:
+    element: "design-system"
+    direction: DOWN
+    centerElement: true
 - tapOn: "design-system"
 - extendedWaitUntil:
     visible: "New tab"

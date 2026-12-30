@@ -99,6 +99,24 @@ class StatsScreenTest {
     }
 
     @Test
+    fun aProjectListsItsCopiesAndASessionItsCost() {
+        val projects = listOf("storefront", "storefront-fix", "Removed projects/old-api").map {
+            UsageBreakdown(it, it, 2, tokens(3_000_000), null, false)
+        }
+        val loaded = stats.copy(
+            projects = projects,
+            copies = mapOf("storefront-fix" to "storefront")
+        )
+        show(StatsUiState(days = 7, body = StatsBody.Loaded(loaded, dimmed = false), now = now))
+        compose.onNodeWithText("Across 2 projects · 1 model").assertExists()
+        compose.onNodeWithText("storefront-fix").assertDoesNotExist()
+        compose.onNodeWithText("+ 1 copy").performScrollTo().performClick()
+        compose.onNodeWithText("storefront-fix").assertExists()
+        compose.onNodeWithText("2 sessions · old-api").assertExists()
+        compose.onNodeWithContentDescription("$0.01 API cost").assertExists()
+    }
+
+    @Test
     fun picksAPeriodAndGoesBack() {
         show(StatsUiState(days = 7, body = StatsBody.Loaded(stats, dimmed = false), now = now))
         compose.onNodeWithText("Today").performClick()

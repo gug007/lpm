@@ -27,6 +27,18 @@ pub enum TodoStatus {
     Done,
 }
 
+/// How a run ended.
+#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum TodoEnd {
+    #[default]
+    Finished,
+    /// Its tab was closed before the agent was done.
+    Stopped,
+    /// The agent hit a problem it couldn't get past.
+    Error,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct Todo {
@@ -41,14 +53,31 @@ pub struct Todo {
     /// The agent it last ran with ("claude", "codex"…).
     #[serde(default)]
     pub agent: String,
-    /// The tab its agent ran in, while it runs and waits for review.
+    /// The tab its agent ran in, from the run on; or the one whose prompt box a
+    /// waiting to-do sits in.
     #[serde(default)]
     pub tab: String,
+    /// The chat its agent ran in, "claude/<session id>", to read its answer and
+    /// pick it up again once the tab is closed.
+    #[serde(default)]
+    pub session: String,
+    #[serde(default)]
+    pub ended: TodoEnd,
     pub created_at: i64,
     #[serde(default)]
     pub updated_at: i64,
+    /// When its agent's last turn on it began.
     #[serde(default)]
     pub run_at: i64,
+    /// When its run began, with every turn since that asked for changes; 0 for
+    /// one that hasn't run.
+    #[serde(default)]
+    pub began_at: i64,
+    #[serde(default)]
+    pub ended_at: i64,
+    /// How long its agent worked on it, over every turn of the run.
+    #[serde(default)]
+    pub worked_ms: i64,
     #[serde(default)]
     pub done_at: i64,
     /// Its place in To do, lowest first. A list saved before to-dos had places
@@ -73,6 +102,11 @@ pub struct TodoChange {
     pub agent: Option<String>,
     pub tab: Option<String>,
     pub next_on: Option<String>,
+    pub session: Option<String>,
+    pub ended: Option<TodoEnd>,
+    /// With `status` running: the same run goes on, asked to change something.
+    #[serde(default)]
+    pub goes_on: bool,
 }
 
 /// The list as windows see it. `rev` orders snapshots, so one that arrives
@@ -102,9 +136,14 @@ pub fn new_todo(id: String, project: &str, text: &str, now: i64) -> Result<Todo,
         status: TodoStatus::Todo,
         agent: String::new(),
         tab: String::new(),
+        session: String::new(),
+        ended: TodoEnd::Finished,
         created_at: now,
         updated_at: now,
         run_at: 0,
+        began_at: 0,
+        ended_at: 0,
+        worked_ms: 0,
         done_at: 0,
         rank: 0,
         next_on: String::new(),
@@ -113,8 +152,8 @@ pub fn new_todo(id: String, project: &str, text: &str, now: i64) -> Result<Todo,
 }
 
 /// Applies an edit. Starting a run stamps when it began; finishing stamps when
-/// it was done. The run's tab is kept while its work waits for review, and
-/// forgotten once the to-do is done or back to do.
+/// it was done. The run, with its tab and chat, stays on the to-do until it goes
+/// back to do or runs anew.
 pub fn apply(todo: &mut Todo, change: TodoChange, now: i64) -> Result<(), String> {
     let mut next = todo.clone();
     if let Some(text) = change.text {
@@ -142,15 +181,41 @@ pub fn apply(todo: &mut Todo, change: TodoChange, now: i64) -> Result<(), String
         if status == TodoStatus::Running && next.project.is_empty() {
             return Err("Pick a project for this to-do before running it.".into());
         }
-        if status == TodoStatus::Running && next.status != TodoStatus::Running {
-            next.run_at = now;
-            next.next_on.clear();
-        }
-        if status == TodoStatus::Todo || status == TodoStatus::Done {
-            next.tab.clear();
+        let was = next.status;
+        match status {
+            TodoStatus::Running if was != TodoStatus::Running => {
+                if !change.goes_on || next.began_at == 0 {
+                    next.began_at = now;
+                    next.session.clear();
+                    next.worked_ms = 0;
+                }
+                next.run_at = now;
+                next.next_on.clear();
+                next.ended = TodoEnd::Finished;
+                next.ended_at = 0;
+            }
+            TodoStatus::Todo => {
+                next.tab.clear();
+                next.session.clear();
+                next.ended = TodoEnd::Finished;
+                next.began_at = 0;
+                next.ended_at = 0;
+                next.worked_ms = 0;
+            }
+            TodoStatus::Review | TodoStatus::Done if was == TodoStatus::Running => {
+                next.ended = change.ended.unwrap_or_default();
+                next.ended_at = now;
+                next.worked_ms += now - next.run_at;
+            }
+            // Ticked in a tab's prompt box, unsent.
+            TodoStatus::Done if was == TodoStatus::Todo => next.tab.clear(),
+            _ => {}
         }
         next.done_at = if status == TodoStatus::Done { now } else { 0 };
         next.status = status;
+    }
+    if let Some(session) = change.session {
+        next.session = session;
     }
     next.updated_at = now;
     *todo = next;

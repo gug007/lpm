@@ -33,7 +33,7 @@ const listsWith = (c: LpmCommand, inRepo = true): LpmCommandLists => ({
   projectError: null,
 });
 
-describe("the Keep out of Git switch", () => {
+describe("a skill's switches", () => {
   let host: HTMLDivElement;
   let root: Root;
 
@@ -182,5 +182,32 @@ describe("a problem with the draft", () => {
     show(draftOf(c), listsWith(c));
     expect(host.querySelector('[role="alert"]')).toBeNull();
     expect(host.textContent).not.toContain("Unsaved");
+  });
+
+  const own = () =>
+    [...host.querySelectorAll<HTMLElement>('[role="switch"]')].find((el) => el.textContent?.includes("Agents can use it"));
+
+  it("lets agents use it only once that's switched on", () => {
+    const c = skill({ agentsCanUse: false });
+    const onChange = show(draftOf(c), listsWith(c));
+    expect(own()?.getAttribute("aria-checked")).toBe("false");
+    expect(own()?.textContent).toContain("Off: it runs only when you type /mine.");
+    act(() => own()!.click());
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ agentsCanUse: true }));
+  });
+
+  it("asks for a description to choose by, and says who fills in the values", () => {
+    const c = skill({ agentsCanUse: true, body: "Fix {{ticket}} in {{area}}." });
+    show(draftOf(c), listsWith(c));
+    expect(host.textContent).toContain("Agents choose by the description");
+    expect(host.textContent).toContain("it fills in ticket and area itself");
+    show({ ...draftOf(c), description: "Fix a ticket" }, listsWith(c));
+    expect(host.textContent).not.toContain("Agents choose by the description");
+  });
+
+  it("hides the switch for a computer whose lpm can't change it", () => {
+    const c = skill();
+    show(draftOf(c), listsWith(c));
+    expect(own()).toBeUndefined();
   });
 });

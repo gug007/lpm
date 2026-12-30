@@ -1,8 +1,9 @@
 import { Fragment } from "react";
 import type { JobInfo } from "../../../../jobsFormat";
-import type { Board, BoardCell, BoardDay } from "../../../../scheduleBoard";
+import type { Board, BoardBand, BoardCell, BoardDay } from "../../../../scheduleBoard";
 import { formatClock } from "../../../../scheduleBoard";
 import { ScheduleBlock } from "./ScheduleBlock";
+import { ScheduleMore } from "./ScheduleMore";
 
 type BoardJob = JobInfo & { project?: string };
 
@@ -41,8 +42,8 @@ export function ScheduleGrid({ board, now, scopeLabelFor, onOpen }: ScheduleGrid
 
   const nowHour = new Date(now * 1000).getHours();
 
-  const renderCell = (cell: BoardCell, showNowLine: boolean) => {
-    const total = cell.items.length + cell.hidden;
+  const renderCell = (cell: BoardCell, band: BoardBand, showNowLine: boolean) => {
+    const total = cell.items.length + cell.hidden.length;
     return (
       <div
         key={cell.day.start}
@@ -65,10 +66,14 @@ export function ScheduleGrid({ board, now, scopeLabelFor, onOpen }: ScheduleGrid
             onOpen={() => onOpen(occurrence.job)}
           />
         ))}
-        {cell.hidden > 0 && (
-          <span className="block truncate pl-1 text-[10px] text-[var(--text-muted)]">
-            +{cell.hidden} more
-          </span>
+        {cell.hidden.length > 0 && (
+          <ScheduleMore
+            cell={cell}
+            title={`${WEEKDAY.format(cell.day.date)} ${cell.day.date.getDate()}, ${hourLabel(band.fromHour)} to ${hourLabel(band.toHour)}`}
+            now={now}
+            scopeLabelFor={scopeLabelFor}
+            onOpen={onOpen}
+          />
         )}
         {showNowLine && (
           <span className="relative mt-auto block h-px bg-[var(--text-primary)]">
@@ -147,7 +152,7 @@ export function ScheduleGrid({ board, now, scopeLabelFor, onOpen }: ScheduleGrid
               {hourLabel(row.band.fromHour)}
               <span className="block">{hourLabel(row.band.toHour)}</span>
             </div>
-            {row.cells.map((cell) => renderCell(cell, holdsNow && cell.day.isToday))}
+            {row.cells.map((cell) => renderCell(cell, row.band, holdsNow && cell.day.isToday))}
           </Fragment>
         );
       })}

@@ -2,13 +2,15 @@ import type { DailyUsage } from "../../types";
 import { addDay, emptyDay } from "./usageFold";
 import { addDays, localDate, monthKey, weekStart } from "./statsDates";
 
-export type Grain = "day" | "week" | "month";
+export type Grain = "hour" | "day" | "week" | "month";
 
 export interface ChartBucket extends DailyUsage {
   /** The bucket's last day; `date` is its first. */
   end: string;
-  /** Holds today, which isn't over yet. */
+  /** Holds today, or the hour running now, which isn't over yet. */
   partial: boolean;
+  /** An hour of today still to come. */
+  ahead?: boolean;
 }
 
 // Past this many days a bar per day gets too thin to read.
@@ -29,8 +31,32 @@ export function calendarDays(
   return days;
 }
 
+/** Today from midnight, an hour to a bar. Computers in other time zones each
+ *  count by their own clock. */
+export function bucketHours(hours: DailyUsage[], now = new Date()): ChartBucket[] {
+  const today = localDate(now);
+  const buckets: ChartBucket[] = Array.from({ length: 24 }, (_, hour) => {
+    const date = `${today}T${String(hour).padStart(2, "0")}`;
+    return { ...emptyDay(date), end: date, partial: hour === now.getHours() };
+  });
+  for (const usage of hours) {
+    const bucket = buckets[hourOf(usage.date)];
+    if (bucket) addDay(bucket, usage);
+  }
+  for (const bucket of buckets) {
+    bucket.ahead = hourOf(bucket.date) > now.getHours() && bucket.totalTokens === 0;
+  }
+  return buckets;
+}
+
+export function hourOf(date: string): number {
+  return Number(date.slice(-2));
+}
+
+export const DAY_GRAINS: Grain[] = ["day", "week", "month"];
+
 export function grainChoices(dayCount: number): Grain[] {
-  return dayCount >= 28 ? ["day", "week", "month"] : ["day"];
+  return dayCount >= 28 ? DAY_GRAINS : ["day"];
 }
 
 export function defaultGrain(dayCount: number): Grain {

@@ -97,6 +97,8 @@ const JOBS: ScheduledJob[] = [
 let container: HTMLDivElement;
 let root: Root;
 
+const onOpen = vi.fn();
+
 function render(jobs: ScheduledJob[] = JOBS) {
   act(() => {
     root.render(
@@ -105,7 +107,7 @@ function render(jobs: ScheduledJob[] = JOBS) {
         scopeLabelFor={(j) => j.targets?.[0] ?? "No project"}
         keyOf={(j) => `${j.project ?? ""}/${j.id}`}
         projectLabel={(name) => name}
-        onOpen={() => {}}
+        onOpen={onOpen}
         onRunNow={() => {}}
         onStop={() => {}}
       />,
@@ -132,6 +134,7 @@ afterEach(() => {
   act(() => root.unmount());
   container.remove();
   vi.useRealTimers();
+  onOpen.mockClear();
 });
 
 describe("ScheduleWeekView", () => {
@@ -236,5 +239,79 @@ describe("ScheduleWeekView", () => {
     act(() => next?.click());
     expect(container.textContent).toContain("Week of");
     expect(container.querySelector("[aria-label='Previous week']")).not.toBeNull();
+  });
+});
+
+describe("a day part with more runs than fit", () => {
+  const run = (id: string, hour: number, min: number, last: Partial<ScheduledJob> = {}) =>
+    job({
+      id,
+      label: id,
+      project: "lpm",
+      targets: ["lpm"],
+      schedule: { mode: "calendar", atMinutes: hour * 60 + min, days: ["mon"] },
+      lastRunAt: at(0, hour, min),
+      lastResult: "completed",
+      recentRuns: [{ at: at(0, hour, min), result: "completed", unread: 0 }],
+      ...last,
+    });
+  const busy = (last: Partial<ScheduledJob> = {}) => [
+    run("Security advisories", 11, 0, last),
+    run("Morning triage", 9, 0),
+    run("Docs link check", 9, 30),
+    run("Stale branches", 10, 30),
+    run("Support inbox", 10, 0),
+  ];
+  const more = () => [...grid()!.querySelectorAll("button")].find((b) => b.textContent === "+2 more")!;
+  const rows = () => [...document.querySelectorAll<HTMLButtonElement>("[role='menuitem']")];
+  const press = (keyboard = false) =>
+    act(() => {
+      more().dispatchEvent(new MouseEvent("click", { bubbles: true, detail: keyboard ? 0 : 1 }));
+    });
+  const escape = () =>
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+
+  it("lists all of its runs in order and opens the one picked", () => {
+    render(busy());
+    press();
+    expect(document.querySelector("[role='menu']")?.getAttribute("aria-label")).toBe("Mon 24, 09:00 to 12:00");
+    expect(rows().map((r) => r.textContent!.slice(0, 5))).toEqual(["09:00", "09:30", "10:00", "10:30", "11:00"]);
+    expect(rows()[3].textContent).toContain("Done");
+    act(() => rows()[3].click());
+    expect(onOpen.mock.calls[0][0].id).toBe("Stale branches");
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("takes the focus from the keyboard and gives it back on Escape", () => {
+    render(busy());
+    press(true);
+    expect(document.activeElement).toBe(rows()[0]);
+    escape();
+    expect(rows()).toHaveLength(0);
+    expect(document.activeElement).toBe(more());
+  });
+
+  it("closes on a click elsewhere", () => {
+    render(busy());
+    press();
+    act(() => {
+      document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+    });
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("is red over a failed run it hides, and blue over one nobody has read", () => {
+    render(busy());
+    expect(more().className).not.toMatch(/accent-(red|blue)/);
+    const last = (result: string, unread: number) =>
+      busy({ lastResult: result, unread, recentRuns: [{ at: at(0, 11), result, unread }] });
+    render(last("completed", 1));
+    expect(more().className).toContain("accent-blue");
+    render(last("error", 1));
+    expect(more().className).toContain("accent-red");
+    press();
+    expect(rows()[4].textContent).toContain("Failed");
   });
 });

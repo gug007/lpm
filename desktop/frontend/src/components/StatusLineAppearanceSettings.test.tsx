@@ -15,6 +15,7 @@ const baseSpec: CustomSpec = {
   meterWidth: 7,
   icons: true,
   gitStatus: false,
+  resetTimes: false,
 };
 
 let container: HTMLDivElement;
@@ -72,6 +73,9 @@ describe("StatusLineAppearanceSettings", () => {
     await act(async () => separator?.click());
     expect(onChange).toHaveBeenCalledWith({ ...baseSpec, separator: "|" });
 
+    await act(async () => buttonWithText("Show reset times").click());
+    expect(onChange).toHaveBeenCalledWith({ ...baseSpec, resetTimes: true });
+
     await act(async () => buttonWithText("Blocks").click());
     expect(onChange).toHaveBeenCalledWith({
       ...baseSpec,
@@ -95,6 +99,7 @@ describe("StatusLineAppearanceSettings", () => {
     });
 
     expect(container.textContent).not.toContain("Usage display");
+    expect(container.textContent).not.toContain("Show reset times");
     expect(container.textContent).toContain("Show Git status");
     expect(
       container.querySelector('[aria-label="Meter width controls"]'),

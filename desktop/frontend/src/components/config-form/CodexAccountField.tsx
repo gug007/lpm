@@ -1,4 +1,5 @@
 import { useCodexAccountsOf } from "../../hooks/useCodexAccountsOf";
+import { codexAccountLabel } from "../../store/codexAccounts";
 import type { ConfigForm } from "../../visualConfigYaml";
 import { accountOptions, INHERIT_OPTION } from "./accountOptions";
 import { ConfigField } from "./ConfigField";
@@ -33,7 +34,7 @@ export function CodexAccountField({
           invalid={unlisted && machine !== null}
           options={[
             ...(form.parentName ? [{ value: INHERIT_OPTION, label: "Inherit from parent" }] : []),
-            { value: "", label: "Main login" },
+            { value: "", label: codexAccountLabel("", machine) },
             ...accountOptions(machine),
             ...(unlisted ? [{ value: own, label: machine ? "Removed account" : "Own account" }] : []),
           ]}

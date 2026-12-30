@@ -100,6 +100,38 @@ afterEach(() => {
   act(() => root.unmount());
 });
 
+describe("a session's own account", () => {
+  const start = (opts: Parameters<typeof tabs.createTerminalWithCmd>[2], cmd = "claude") =>
+    act(async () => void (await tabs.createTerminalWithCmd("Agent", cmd, opts)));
+
+  it("goes to whichever command starts the terminal", async () => {
+    bridge.StartTerminal.mockResolvedValue("t1");
+    bridge.StartTerminalWithCwdEnv.mockResolvedValue("t2");
+    bridge.StartTerminalForConfig.mockResolvedValue({ id: "t3", startCmd: "claude", resumeCmd: "" });
+    await start({ account: { tool: "claude", id: "work" } });
+    expect(bridge.StartTerminal.mock.calls[0][4]).toBe("work");
+    expect(bridge.StartTerminal.mock.calls[0][6]).toBeUndefined();
+    await start({ account: { tool: "codex", id: "studio" } }, "codex");
+    expect(bridge.StartTerminal.mock.calls[1][4]).toBeUndefined();
+    expect(bridge.StartTerminal.mock.calls[1][6]).toBe("studio");
+    await start({ cwd: "api", account: { tool: "claude", id: "work" } });
+    expect(bridge.StartTerminalWithCwdEnv.mock.calls[0].slice(9)).toEqual(["work", undefined]);
+    await start({ configName: "claude", account: { tool: "claude", id: "work" } });
+    expect(bridge.StartTerminalForConfig.mock.calls[0].slice(4)).toEqual(["work", undefined]);
+  });
+
+  it("opens a new tab where the action would reuse one", async () => {
+    bridge.StartTerminalForConfig.mockResolvedValueOnce({ id: "a", startCmd: "claude", resumeCmd: "" });
+    bridge.StartTerminalForConfig.mockResolvedValueOnce({ id: "b", startCmd: "claude", resumeCmd: "" });
+    const claude = { configName: "claude", actionName: "claude", reuse: true };
+    await start(claude);
+    await start(claude);
+    expect(bridge.StartTerminalForConfig).toHaveBeenCalledTimes(1);
+    await start({ ...claude, account: { tool: "claude", id: "work" } });
+    expect(tabStrip().map(([id]) => id)).toEqual(["a", "b"]);
+  });
+});
+
 describe("useTabCreation", () => {
   it("keeps every tab when several launches finish before a render", async () => {
     act(() => core.applyTree(makePaneLeaf("p1", [makeTerminal("pty-1", "Claude")]), "p1"));
@@ -370,10 +402,10 @@ describe("useTabCreation", () => {
 });
 
 describe("resumeFromHistory", () => {
-  const resumed = async (resumeCmd: string) => {
+  const resumed = async (resumeCmd: string, prompt?: string) => {
     bridge.StartTerminal.mockResolvedValueOnce("pty-9");
-    await act(() => tabs.resumeFromHistory({ label: "Claude", resumeCmd, closedAt: 1 }));
-    return scheduleCmdInject.mock.lastCall;
+    await act(async () => void (await tabs.resumeFromHistory({ label: "Claude", resumeCmd, closedAt: 1 }, false, prompt)));
+    return scheduleCmdInject.mock.lastCall?.filter((arg: unknown) => arg !== undefined);
   };
 
   it("brings a Claude conversation back on the model and level set in it", async () => {
@@ -388,5 +420,9 @@ describe("resumeFromHistory", () => {
     bridge.ClaudeSessionChoices.mockClear();
     expect(await resumed("codex resume abc")).toEqual(["pty-9", "codex resume abc"]);
     expect(bridge.ClaudeSessionChoices).not.toHaveBeenCalled();
+  });
+
+  it("asks what it is given as the chat comes back", async () => {
+    expect((await resumed("codex resume abc", "Link it from the menu"))?.join(" ")).toContain("Link it from the menu");
   });
 });

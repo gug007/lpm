@@ -11,7 +11,7 @@ type BoardJob = JobInfo & { project?: string };
 export const BAND_HOURS = 3;
 const BANDS = 24 / BAND_HOURS;
 
-// Beyond this a day cell shows a count instead of every block.
+// Beyond this a day cell's runs wait behind a "+2 more".
 export const MAX_BLOCKS_PER_CELL = 3;
 
 export interface BoardDay {
@@ -31,7 +31,8 @@ export interface BoardBand {
 export interface BoardCell {
   day: BoardDay;
   items: JobOccurrence[];
-  hidden: number;
+  // The later ones it has no room for.
+  hidden: JobOccurrence[];
 }
 
 export type BoardRow =
@@ -189,7 +190,7 @@ export function buildBoard({
         return {
           day: days[dayIndex],
           items: sorted.slice(0, MAX_BLOCKS_PER_CELL),
-          hidden: Math.max(0, sorted.length - MAX_BLOCKS_PER_CELL),
+          hidden: sorted.slice(MAX_BLOCKS_PER_CELL),
         };
       }),
     });

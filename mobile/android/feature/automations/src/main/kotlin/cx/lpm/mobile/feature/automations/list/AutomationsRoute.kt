@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.automations.list
 
+import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -13,6 +15,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation3.runtime.NavKey
+import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.navigation.AutomationKey
 import cx.lpm.mobile.core.navigation.AutomationsKey
 import cx.lpm.mobile.feature.automations.editor.AutomationEditorSheet
@@ -37,10 +40,15 @@ fun AutomationsRoute(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var editor by remember { mutableStateOf<AutomationEditorTarget?>(null) }
+    var removing by remember { mutableStateOf<AutomationJob?>(null) }
     var refreshing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(key) { viewModel.load() }
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.dismissCreated() }
+    }
 
     AutomationsScreen(
         state = state,
@@ -72,12 +80,37 @@ fun AutomationsRoute(
             },
             toggleEnabled = viewModel::toggleEnabled,
             run = viewModel::run,
-            stop = viewModel::stop
+            stop = viewModel::stop,
+            duplicate = { editor = AutomationEditorTarget.Duplicate(it) },
+            remove = { removing = it },
+            pauseAll = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.pauseAll(it)
+            },
+            resumeAll = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.resumeAll()
+            },
+            runCreated = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.runCreated()
+            },
+            dismissCreated = viewModel::dismissCreated
         )
     )
 
     editor?.let { target ->
         AutomationEditorSheet(target = target, session = key.session, onDismiss = { editor = null })
+    }
+    removing?.let { job ->
+        AutomationRemoveQuestion(
+            job = job,
+            onRemove = { copies ->
+                haptics.performHapticFeedback(HapticFeedbackType.Reject)
+                viewModel.remove(job, copies)
+            },
+            onDismiss = { removing = null }
+        )
     }
     state.error?.let { UpdateFailedAlert(it, viewModel::dismissError) }
 }

@@ -92,6 +92,13 @@ fun automationStoppingNote(here: AutomationRunHere, runKind: String): String? {
     return "It ends as soon as the project is copied. The $worker won't start."
 }
 
+/** What started the run, at its page's top: "Run started 09:00 · CI failed on main". */
+fun automationRunStartText(here: AutomationRunHere, now: AutomationClock): String? {
+    val since = here.since?.takeIf { it > 0 } ?: return null
+    val by = here.run?.startedBy.orEmpty()
+    return "Run started ${now.time(since)}" + if (by.isEmpty()) "" else " · $by"
+}
+
 /** What a live run is doing or where it is, above what it has said so far. */
 fun automationRunPlaceText(here: AutomationRunHere): String? = when (here.step) {
     "check" -> "Checking for work…"

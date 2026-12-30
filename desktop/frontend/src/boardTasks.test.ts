@@ -23,7 +23,6 @@ vi.mock("./store/todos", () => ({
 }));
 const run = vi.hoisted(() => ({ answer: async (): Promise<boolean> => true }));
 vi.mock("./todoRun", () => ({
-  rememberTodoAgent: vi.fn(),
   runTodoIn: vi.fn((todo: { id: string }, agent: string, place: string) => {
     calls.push(`run ${todo.id} with ${agent} in ${place}`);
     return run.answer();

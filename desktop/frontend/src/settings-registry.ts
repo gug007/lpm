@@ -905,7 +905,7 @@ export const ROWS = {
     reach: "any",
     label: "Switch accounts automatically",
     description: "New Claude sessions move to the next account as one nears its 5-hour or weekly limit",
-    keywords: ["switch", "rotate", "rotation", "turn order", "limit", "usage", "pool", "accounts", "claude", "5-hour", "weekly"],
+    keywords: ["switch", "rotate", "rotation", "turn order", "before switching", "ask me first", "limit", "usage", "pool", "accounts", "claude", "5-hour", "weekly"],
     parent: "ai.accounts",
   },
   "accounts.readClaudeUsage": {
@@ -916,6 +916,15 @@ export const ROWS = {
     label: "Read Claude usage",
     description: "Adds lpm to Claude Code's status line so it can see your 5-hour and weekly limits. Switching accounts needs it",
     keywords: ["usage meters", "claude usage meters", "limits", "rate limit", "quota", "5-hour", "weekly", "status line"],
+  },
+  "accounts.remindLimitResets": {
+    kind: "row",
+    tab: "accounts",
+    id: "accounts.remindLimitResets",
+    reach: "any",
+    label: "Tell me when a used-up limit resets",
+    description: "A notification here and on your phone, for every Claude and Codex account",
+    keywords: ["reminder", "remind", "bell", "limit", "reset", "notification", "5-hour", "weekly", "used up"],
   },
   "accounts.sidebarUsage": {
     kind: "row",

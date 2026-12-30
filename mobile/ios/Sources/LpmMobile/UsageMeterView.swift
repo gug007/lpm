@@ -26,6 +26,7 @@ struct UsageMeterView: View {
                     .kerning(0.6)
                     .foregroundStyle(.secondary)
                 Spacer(minLength: 8)
+                if meter.showTick { UsageEvenPace(percent: meter.elapsedPercent, dim: stale) }
                 if let reminder, meter.hasData {
                     Button(action: reminder.toggle) {
                         Image(systemName: reminder.set ? "bell.fill" : "bell")
@@ -154,7 +155,7 @@ struct UsageMeterView: View {
             elapsedFraction = max(0, min(1, pace.elapsedPercent / 100))
             elapsedPercent = Int(pace.elapsedPercent.rounded())
             showTick = hasData && pace.verdict != .early && pace.verdict != .unknown
-            if hasData, pace.verdict == .over, let exhaustsInMs = pace.exhaustsInMs {
+            if let exhaustsInMs = runsOutIn(pace) {
                 runsOut = "runs out in ~\(durationShort(exhaustsInMs)), before reset"
             }
         }
@@ -187,6 +188,7 @@ struct UsageMeterView: View {
             verdictColor: verdictColor(pace?.verdict, expired: expired),
             barFraction: hasData ? clamped / 100 : 0,
             elapsedFraction: elapsedFraction,
+            elapsedPercent: elapsedPercent,
             showTick: showTick,
             resetLine: resetLine,
             runsOut: runsOut,
@@ -212,6 +214,7 @@ private struct MeterState {
     let verdictColor: Color
     let barFraction: Double
     let elapsedFraction: Double
+    let elapsedPercent: Int
     let showTick: Bool
     let resetLine: String
     let runsOut: String

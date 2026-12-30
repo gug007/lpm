@@ -1,14 +1,12 @@
 import type { CSSProperties } from "react";
-import {
-  formatRunningFor,
-  formatSchedule,
-  TONE_DOT_CLASS,
-} from "../../../../jobsFormat";
+import { formatRunningFor, formatSchedule } from "../../../../jobsFormat";
 import { CHECKS_FAILED_LABEL, runOutcomeLabel, runOutcomeTone, runTrouble } from "../../../../jobRunOutcome";
 import type { JobOccurrence } from "../../../../jobsOccurrences";
 import { formatClock, jobName, untilLabel } from "../../../../scheduleBoard";
 import { accentTextVar, accentVar, colorProject } from "../../../../scheduleColors";
+import { slotOutcome, slotTime } from "../../../../scheduleOutcome";
 import { relativeTime } from "../../../../relativeTime";
+import { SlotUnread } from "./SlotUnread";
 
 interface ScheduleBlockProps {
   occurrence: JobOccurrence;
@@ -63,18 +61,19 @@ function statePhrase(occurrence: JobOccurrence, now: number): string {
     case "past":
       return "Was due — no run recorded";
     case "paused":
+      return "Paused — won't run here";
+    case "off":
       return "Off — would have run here";
   }
 }
 
 export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleBlockProps) {
   const { job, state, at, untilAt, approximate, count, unread } = occurrence;
-  const tone = runOutcomeTone(occurrence.result, occurrence.verified);
-  const checksFailed = state === "ran" && runTrouble(occurrence.result, occurrence.verified) === "checks-failed";
   // A finished run wears its outcome rather than its project: a failure has to
   // read as one wherever it sits on the board.
-  const failed = state === "ran" && tone === "error";
-  const inert = state === "paused";
+  const { dot, failed } = slotOutcome(occurrence, now);
+  const checksFailed = state === "ran" && runTrouble(occurrence.result, occurrence.verified) === "checks-failed";
+  const inert = state === "paused" || state === "off";
 
   const accent = failed
     ? "var(--accent-red)"
@@ -111,10 +110,6 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
     borderLeftColor: accent,
   } as CSSProperties;
 
-  const timeText =
-    untilAt !== undefined
-      ? `${formatClock(at)}–${formatClock(untilAt)}`
-      : `${approximate ? "~" : ""}${formatClock(at)}`;
   // Too long for a badge beside the time, a failed check has a line of its own.
   const badge = failed
     ? checksFailed
@@ -123,8 +118,8 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
     : state === "running"
       ? "running"
       : inert
-        ? "off"
-        : state === "ran" && tone === "warning"
+        ? state
+        : state === "ran" && runOutcomeTone(occurrence.result, occurrence.verified) === "warning"
           ? "held"
           : "";
 
@@ -157,25 +152,15 @@ export function ScheduleBlock({ occurrence, scopeLabel, now, onOpen }: ScheduleB
       }`}
     >
       <span className="flex min-w-0 items-center gap-1 whitespace-nowrap text-[10px] font-bold tabular-nums text-[var(--blk-text)]">
-        {state === "running" ? (
-          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-cyan)] motion-safe:animate-pulse" />
-        ) : (
-          state === "ran" && (
-            <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${TONE_DOT_CLASS[tone]}`} />
-          )
-        )}
-        <span className="truncate">{timeText}</span>
+        {dot && <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${dot}`} />}
+        <span className="truncate">{slotTime(occurrence)}</span>
         {badge && (
           <span className="shrink-0 rounded-[3px] bg-[color-mix(in_srgb,var(--text-primary)_10%,var(--bg-primary))] px-1 text-[10px] uppercase tracking-[0.08em] text-[var(--text-secondary)]">
             {badge}
           </span>
         )}
         {count > 1 && <span className="shrink-0 font-semibold">× {count}</span>}
-        {unread > 0 && (
-          <span className="ml-auto shrink-0 rounded-full bg-[var(--accent-blue)] px-1 text-[10px] font-bold text-[var(--bg-primary)]">
-            {unread > 9 ? "9+" : unread}
-          </span>
-        )}
+        <SlotUnread count={unread} className="ml-auto" />
       </span>
       <span
         className={`block truncate text-[11px] leading-tight ${

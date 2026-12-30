@@ -2,10 +2,13 @@ import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { isoDate } from "../../jobsScheduleRules";
 import { heldTodo } from "../../todoDay";
+import type { TodoChange } from "../../store/todos";
+import { seedTodoRun, todoRunCommands, TOKENIZER_CHAT, TOKENIZER_TODO } from "./todoRuns";
 import { byPlace, todoTabRef, UP_NEXT, type Todo, type TodoStatus } from "../../todos";
 
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
+const RAN_FOR = 6 * 60 * 1000;
 
 function todo(id: string, project: string, text: string, at: number, status: TodoStatus = "todo", agent = "", rank = 0, nextOn = ""): Todo {
   return {
@@ -15,9 +18,14 @@ function todo(id: string, project: string, text: string, at: number, status: Tod
     status,
     agent,
     tab: "",
+    session: "",
+    ended: "finished",
     createdAt: at,
     updatedAt: at,
     runAt: status === "todo" ? 0 : at + HOUR,
+    beganAt: status === "todo" ? 0 : at + HOUR,
+    endedAt: status === "todo" ? 0 : at + HOUR + RAN_FOR,
+    workedMs: status === "todo" ? 0 : RAN_FOR,
     doneAt: status === "done" ? at + DAY : 0,
     rank,
     nextOn,
@@ -63,6 +71,7 @@ function bringUpDue(): void {
 
 function seed(): Todo[] {
   const now = Date.now();
+  seedTodoRun(now - 6 * DAY + HOUR);
   return [
     todo("t1", "saas-app", "Add CSV export to invoices\nExport button on Invoices: one row per line item, respecting the date filter.", now - 2 * DAY, "review", "codex"),
     todo("t2", "saas-app", "Add retries to the Stripe webhook handler\nCalls fail when Postgres is busy. Retry 3 times with backoff, and add a test.", now - 3 * HOUR, "todo", "", 0),
@@ -72,7 +81,7 @@ function seed(): Todo[] {
     todo("t6", "docs-site", "Add a dark-mode screenshot to Getting started", now - 9 * DAY, "todo", "", 5),
     todo("t9", "docs-site", "Turn off the holiday banner\nRemove it from the header and the footer, then delete the images.", now - 4 * DAY, "todo", "", 6, isoDate(new Date(now + 18 * DAY))),
     todo("t7", "", "Try Postgres 18 async I/O on staging\nMeasure query latency before and after.", now - 2 * HOUR, "todo", "", 2),
-    todo("t8", "ml-pipeline", "Cache the tokenizer between runs", now - 6 * DAY, "done", "claude"),
+    { ...todo("t8", "ml-pipeline", TOKENIZER_TODO, now - 6 * DAY, "done", "claude"), tab: "ml-pipeline|gone", session: TOKENIZER_CHAT },
     todo("t10", "docs-site", "Regenerate the API reference docs from the current routes\nThe routes moved to header auth and gained webhooks. Bring every API page up to date.", now - DAY, "review", "claude"),
   ];
 }
@@ -110,17 +119,20 @@ function cleanText(text: unknown): string {
 // once the project reopens it, as a run's new tab does on the Mac.
 const RAN_IN_SEEDED_TAB: Record<string, string> = { "docs-site": "t10" };
 
-export function attachSeededTodoTab(project: string, terminalId: string): void {
+export function attachSeededTodoTab(project: string, terminalId: string, session: string): void {
   const t = list().find((x) => x.id === RAN_IN_SEEDED_TAB[project]);
   const tab = todoTabRef(project, terminalId);
   if (!t || t.status !== "review" || t.tab === tab) return;
   t.tab = tab;
+  t.session = session;
+  t.endedAt = Date.now();
   changed(() => null);
 }
 
 // The sample Mac keeps its to-dos for the visit, with todos_model.rs's rules
 // for what each change does.
 export const todoCommands: CommandMap = {
+  ...todoRunCommands,
   todos_list: () => ({ rev, items: structuredClone(list()) }),
   todo_add: ({ project, text, nextOn }) => {
     const added = todo(`t${Date.now()}`, String(project ?? "").trim(), cleanText(text), Date.now(), "todo", "", 0, String(nextOn ?? ""));
@@ -129,7 +141,7 @@ export const todoCommands: CommandMap = {
   },
   todo_update: ({ id, change }) => {
     const t = find(id);
-    const c = (change ?? {}) as Partial<Todo>;
+    const c = (change ?? {}) as TodoChange;
     const now = Date.now();
     if (c.text !== undefined) t.text = cleanText(c.text);
     if (c.project !== undefined) t.project = String(c.project).trim();
@@ -142,14 +154,19 @@ export const todoCommands: CommandMap = {
     }
     if (c.status !== undefined) {
       if (c.status === "running" && !t.project) throw new Error("Pick a project for this to-do before running it.");
-      if (c.status === "running" && t.status !== "running") {
-        t.runAt = now;
-        t.nextOn = "";
-      }
-      if (c.status === "todo" || c.status === "done") t.tab = "";
+      const was = t.status;
+      if (c.status === "running" && was !== "running") {
+        if (!c.goesOn || !t.beganAt) Object.assign(t, { beganAt: now, session: "", workedMs: 0 });
+        Object.assign(t, { runAt: now, nextOn: "", ended: "finished", endedAt: 0 });
+      } else if (c.status === "todo") {
+        Object.assign(t, { tab: "", session: "", ended: "finished", beganAt: 0, endedAt: 0, workedMs: 0 });
+      } else if ((c.status === "review" || c.status === "done") && was === "running") {
+        Object.assign(t, { ended: c.ended ?? "finished", endedAt: now, workedMs: t.workedMs + now - t.runAt });
+      } else if (c.status === "done" && was === "todo") t.tab = "";
       t.doneAt = c.status === "done" ? now : 0;
       t.status = c.status;
     }
+    if (c.session !== undefined) t.session = c.session;
     t.updatedAt = now;
     return changed(() => structuredClone(t));
   },

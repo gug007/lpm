@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.AgentLaunch
+import cx.lpm.mobile.core.model.SessionAccount
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.put
 
@@ -68,6 +69,7 @@ sealed interface WireTerminals {
             putNonEmpty("effort", launch.effort)
             putNonEmpty("mode", launch.mode)
             putNonEmpty("prompt", launch.prompt)
+            putNonEmpty("account", launch.account)
         }
     }
 
@@ -148,6 +150,16 @@ sealed interface WireTerminals {
     }
 
     /**
+     * Restarts the agent running in a tab: it's stopped once its turn is over and its chat
+     * goes on in the tab. Only for a Mac whose `features` has "restartAgent".
+     */
+    fun restartAgent(project: String, id: String): String = frame("restartTerminal") {
+        put("project", project)
+        put("id", id)
+        put("running", true)
+    }
+
+    /**
      * The tab menu's fork / title / close-others. Only for a Mac whose `features` has
      * "tabMenu". With [at], a Claude conversation's entry: the fork ends with its turn.
      */
@@ -218,30 +230,43 @@ sealed interface WireTerminals {
         put("id", id)
     }
 
-    /** Carry it on once its limit resets; only when `features` has "limitWays". */
-    fun continueAtReset(project: String, id: String): String = frame("continueAtReset") {
-        put("project", project)
-        put("id", id)
-    }
+    /**
+     * Carry it on once its limit resets; only when `features` has "limitWays". [all]: in
+     * every tab the same limit stopped, too.
+     */
+    fun continueAtReset(project: String, id: String, all: Boolean = false): String =
+        frame("continueAtReset") {
+            put("project", project)
+            put("id", id)
+            if (all) put("all", true)
+        }
 
     fun reorderTerminals(project: String, order: List<String>): String = frame("reorderTerminals") {
         put("project", project)
         putStrings("order", order)
     }
 
-    /** [prompt] only for a Mac with "actionPrompt": the first prompt for the agent the action opens. */
+    /**
+     * [prompt] only for a Mac with "actionPrompt": the first prompt for the agent the action
+     * opens. [account] only for one with "launchAccount": what that agent starts on.
+     */
     fun runAction(
         project: String,
         action: String,
         inputValues: Map<String, String> = emptyMap(),
         confirmed: Boolean = false,
-        prompt: String = ""
+        prompt: String = "",
+        account: SessionAccount? = null
     ): String = frame("runAction") {
         put("project", project)
         put("action", action)
         putStringMap("inputValues", inputValues)
         put("confirmed", confirmed)
         putNonEmpty("prompt", prompt)
+        if (account != null) {
+            put("agent", account.tool)
+            put("account", account.id)
+        }
     }
 
     fun runActionBackground(

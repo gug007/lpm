@@ -3,15 +3,16 @@ import { isImeComposing } from "../imeComposing";
 
 interface RenameInputProps {
   initialValue: string;
-  onCommit: (value: string) => void;
+  // `entered`: with Enter, rather than by leaving the field.
+  onCommit: (value: string, entered: boolean) => void;
   onCancel: () => void;
 }
 
 export function RenameInput({ initialValue, onCommit, onCancel }: RenameInputProps) {
   const [value, setValue] = useState(initialValue);
-  // Escape unmounts this input synchronously, which fires onBlur right after
-  // and would otherwise commit the value the user just abandoned.
-  const cancelledRef = useRef(false);
+  // Enter and Escape unmount this input synchronously, which fires onBlur right
+  // after and would otherwise commit once more, or what was just abandoned.
+  const settledRef = useRef(false);
   return (
     <input
       autoFocus
@@ -23,16 +24,17 @@ export function RenameInput({ initialValue, onCommit, onCancel }: RenameInputPro
         if (isImeComposing(e)) return;
         if (e.key === "Enter") {
           e.preventDefault();
-          onCommit(value);
+          settledRef.current = true;
+          onCommit(value, true);
         } else if (e.key === "Escape") {
           e.preventDefault();
-          cancelledRef.current = true;
+          settledRef.current = true;
           onCancel();
         }
       }}
       onBlur={() => {
-        if (cancelledRef.current) return;
-        onCommit(value);
+        if (settledRef.current) return;
+        onCommit(value, false);
       }}
       onFocus={(e) => e.currentTarget.select()}
       className="min-w-0 flex-1 rounded border border-[var(--accent-cyan)] bg-[var(--bg-primary)] px-1 py-0 text-sm text-[var(--text-primary)] outline-none"

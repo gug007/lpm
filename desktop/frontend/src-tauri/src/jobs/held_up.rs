@@ -49,7 +49,7 @@ pub(super) fn skip(app: &AppHandle, project: &str, job: &JobResolved) -> bool {
     let skipped = held.is_some();
     let news = held.filter(|h| h.result != SKIPPED_PENDING_COPY || !holds::on_record(&st));
     match news {
-        Some(held) => settle_run(app, project, job, &key, Trigger::Schedule, held),
+        Some(held) => settle_run(app, project, job, &key, Trigger::Schedule, held, None),
         None => clear_inflight(&key),
     }
     skipped

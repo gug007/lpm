@@ -182,6 +182,7 @@ internal fun ConversationRoute(
             }
         }
     }
+    val onTodo = rememberKeepAsTodo(viewModel)
     val actions = remember(
         viewModel,
         agent,
@@ -203,6 +204,7 @@ internal fun ConversationRoute(
         onFork,
         onForkCopy,
         onAskAside,
+        onTodo,
         onRunCommand,
         onOpenTerminal,
         reading,
@@ -249,6 +251,7 @@ internal fun ConversationRoute(
             onFork = onFork,
             onForkCopy = onForkCopy,
             onAskAside = onAskAside,
+            onTodo = onTodo,
             onRunCommand = onRunCommand,
             onPick = { option, adding -> ask?.let { viewModel.pick(it, option, adding) } },
             onAnswerInComposer = { option ->

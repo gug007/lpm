@@ -7,6 +7,7 @@ struct AutomationsView: View {
     var project: String? = nil
     @State private var editor: AutomationEditorContext?
     @State private var filter: AutomationListFilter = .all
+    @State private var removing: AutomationJob?
 
     private var shown: [AutomationJob] {
         guard let project else { return model.automations }
@@ -16,6 +17,11 @@ struct AutomationsView: View {
     var body: some View {
         let list = AutomationListSnapshot(shown, picked: filter)
         List {
+            if project == nil, let pause = model.automationsPause {
+                Section {
+                    AutomationPauseBanner(pause: pause, busy: model.automationsPausing) { model.resumeAutomations() }
+                }
+            }
             if list.waitingCount > 0 || list.failedCount > 0 {
                 Section {
                     filterPicker(list)
@@ -43,6 +49,12 @@ struct AutomationsView: View {
         .navigationTitle("Automations")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            if project == nil, model.automationsPausable {
+                ToolbarItem(placement: .topBarTrailing) {
+                    AutomationPauseMenu { model.pauseAutomations(until: $0) }
+                        .disabled(model.automationsPausing)
+                }
+            }
             ToolbarItem(placement: .primaryAction) {
                 Button {
                     editor = .create(project: project)
@@ -65,6 +77,8 @@ struct AutomationsView: View {
             AutomationEditorSheet(context: context)
                 .environment(model)
         }
+        .automationCreatedNotice()
+        .modifier(AutomationRemoveConfirm(removing: $removing))
         .refreshable { await model.refreshAutomations() }
         .overlay {
             if !model.automationsLoaded {
@@ -82,11 +96,7 @@ struct AutomationsView: View {
             }
         }
         .task { model.loadAutomations() }
-        .alert("Couldn't update automation", isPresented: automationErrorPresented) {
-            Button("OK", role: .cancel) { model.automationError = nil }
-        } message: {
-            Text(model.automationError ?? "")
-        }
+        .automationErrorAlert()
     }
 
     private func filterPicker(_ list: AutomationListSnapshot) -> some View {
@@ -144,24 +154,9 @@ struct AutomationsView: View {
     private func row(_ job: AutomationJob) -> some View {
         link(job)
         .contextMenu {
-            Button {
-                editor = .edit(job)
-            } label: {
-                Label("Edit", systemImage: "pencil")
-            }
-            if job.unread > 0 {
-                Button {
-                    model.markAutomationSeen(job)
-                } label: {
-                    Label("Mark read", systemImage: "envelope.open")
-                }
-            }
-            Button {
-                model.setAutomationEnabled(job, enabled: !job.enabled)
-            } label: {
-                Label(job.enabled ? "Turn off" : "Turn on",
-                      systemImage: job.enabled ? "pause.fill" : "power")
-            }
+            AutomationRowMenu(job: job, onEdit: { editor = .edit(job) },
+                              onDuplicate: { editor = .duplicate(job, project: project) },
+                              onRemove: { removing = job })
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
             if job.running {
@@ -206,13 +201,6 @@ struct AutomationsView: View {
         } else {
             unread.forEach { model.markAutomationSeen($0) }
         }
-    }
-
-    private var automationErrorPresented: Binding<Bool> {
-        Binding(
-            get: { model.automationError != nil },
-            set: { if !$0 { model.automationError = nil } }
-        )
     }
 }
 

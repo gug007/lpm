@@ -30,6 +30,10 @@ let usageTint = accentCyan
 /// The use past a bar's pace tick — the desktop's `--accent-red`.
 let usageAheadTint = Color(light: "#EF4444", dark: "#F87171")
 
+/// Words that warn: a window about to run out, a signed-out account — the desktop's
+/// `--accent-amber-text`.
+let usageWarnTint = Color(light: "#B45309", dark: "#FBBF24")
+
 extension Color {
     init(light: String, dark: String) {
         let light = UIColor(Color(hex: light))

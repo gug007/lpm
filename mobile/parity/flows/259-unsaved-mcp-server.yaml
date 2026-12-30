@@ -28,12 +28,9 @@ tags: [demo, commands]
 - extendedWaitUntil:
     visible: "New MCP server"
     timeout: 5000
-- tapOn: "Paste JSON"
-- extendedWaitUntil:
-    visible: "Paste a server's JSON or its mcp add command."
-    timeout: 5000
+- tapOn: "Paste JSON or a claude mcp add command"
 - inputText: "claude mcp add github --env GITHUB_TOKEN=not-a-real-one -- npx -y github-mcp"
-- tapOn: "Fill in"
+- pressKey: Enter
 - extendedWaitUntil:
     visible: "Unsaved"
     timeout: 3000

@@ -85,6 +85,7 @@ private fun DemoServer.registerTerminalLifecycleHandlers() {
         val list = world.terminals[project] ?: return@register
         val index = list.indexOfFirst { it.id == id }.takeIf { it >= 0 } ?: return@register
         val old = list[index]
+        if (o.bool("running") == true) return@register demoRestartAgent(old)
         if (!old.exited) return@register
         list[index] = DemoWorld.Terminal(
             id = nextTerminalId(project).second,

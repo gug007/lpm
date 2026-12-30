@@ -3,6 +3,7 @@ import { toast } from "../notifications/toast";
 import { CheckActionPortConflict, RunAction, StopCommand } from "../../bridge/commands";
 import type { TerminalViewHandle } from "../components/TerminalView";
 import type { ActionInfo } from "../types";
+import type { SessionAccount } from "../accountTools";
 import { substituteText } from "../components/project-detail/actionInputs";
 import { substituteCommand } from "../components/project-detail/commandInputs";
 import { confirmCommand } from "../components/project-detail/confirmCommand";
@@ -67,6 +68,8 @@ export interface RunActionOpts {
   launchModel?: ModelPick;
   // A scheduled job's run: stays on the project's fixed Claude account.
   fixedAccount?: boolean;
+  // The account picked for the agent it launches, for this run alone.
+  account?: SessionAccount;
   // Run for someone else (a phone): its tab opens behind the one in view.
   background?: boolean;
   // Opens its terminal in this pane rather than the focused one.
@@ -183,6 +186,7 @@ export function useProjectActions({
           prompt,
           launchModel: opts.launchModel,
           fixedAccount: opts.fixedAccount,
+          account: opts.account,
           background: opts.background,
           paneId: opts.paneId,
         });

@@ -31,7 +31,8 @@ export type NotificationEvent =
   | "ci"
   | "serviceCrash"
   | "diskCleanup"
-  | "diskLow";
+  | "diskLow"
+  | "todoDay";
 
 export interface ToastOptions {
   id?: ToastId;

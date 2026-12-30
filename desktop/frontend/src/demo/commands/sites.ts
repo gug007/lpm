@@ -1,7 +1,7 @@
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { wait } from "../wait";
-import { projects, record } from "./state";
+import { originalName, projects, record } from "./state";
 import type { SignInLogin, SignInRequest } from "../../signin";
 import type { SignInOutcome } from "./signin";
 import {
@@ -63,12 +63,8 @@ function row(project: string, site: string, more: Partial<SiteRow>): SiteRow {
   };
 }
 
-function owner(project: string): string {
-  return projects.get(project)?.parentName ?? project;
-}
-
 function family(project: string): Family {
-  const name = owner(project);
+  const name = originalName(project);
   let found = families.get(name);
   if (found) return found;
   const t = now();
@@ -102,7 +98,7 @@ function family(project: string): Family {
 }
 
 function changed(project: string) {
-  emitEvent(SITES_EVENT, { project: owner(project) });
+  emitEvent(SITES_EVENT, { project: originalName(project) });
 }
 
 function input(args: Record<string, unknown>): LoginInput {
@@ -153,7 +149,7 @@ export function recordSignIn(
     if (always && found.mine) found.rule = "always";
   }
   const login = result === "signed_in" && how !== "self" && found?.loginId ? found.belongs : "";
-  f.activity.unshift({ ts: now(), project: owner(project), site, agent, result, how, login });
+  f.activity.unshift({ ts: now(), project: originalName(project), site, agent, result, how, login });
   if (result === "signed_in") record("signin", project, site);
   changed(project);
 }
@@ -168,8 +164,8 @@ export const sitesCommands: CommandMap = {
       sites: structuredClone(f.sites),
       activity: structuredClone(f.activity),
       browser: structuredClone(f.browser),
-      family: all.filter((p) => p.parentName === owner(name)).map((p) => p.name),
-      projects: all.filter((p) => !p.parentName && p.name !== owner(name)).map((p) => p.name),
+      family: all.filter((p) => p.parentName === originalName(name)).map((p) => p.name),
+      projects: all.filter((p) => !p.parentName && p.name !== originalName(name)).map((p) => p.name),
       touchId: true,
       machine: "",
     };
@@ -185,7 +181,7 @@ export const sitesCommands: CommandMap = {
     if (!found || !found.loginId || found.rule === "self") return { how: "opened", note: "" };
     await wait(1200);
     markIn(found, "");
-    f.activity.unshift({ ts: now(), project: owner(String(project)), site: found.site, agent: "", result: "signed_in", how: "you", login: found.belongs });
+    f.activity.unshift({ ts: now(), project: originalName(String(project)), site: found.site, agent: "", result: "signed_in", how: "you", login: found.belongs });
     changed(String(project));
     return { how: "done", note: "" };
   },
@@ -198,7 +194,7 @@ export const sitesCommands: CommandMap = {
     const f = family(String(project));
     const found = f.sites.find((s) => s.site === site);
     if (found) Object.assign(found, { status: "out", outSince: now(), checked: now() });
-    f.activity.unshift({ ts: now(), project: owner(String(project)), site: String(site), agent: "", result: "signed_out", how: "you", login: "" });
+    f.activity.unshift({ ts: now(), project: originalName(String(project)), site: String(site), agent: "", result: "signed_out", how: "you", login: "" });
     changed(String(project));
   },
   site_remove: ({ project, site }) => {
@@ -206,7 +202,7 @@ export const sitesCommands: CommandMap = {
     const found = f.sites.find((s) => s.site === site && s.belongs === "none");
     if (!found) return;
     if (found.status === "in" && f.browser.mode !== "my-chrome") {
-      f.activity.unshift({ ts: now(), project: owner(String(project)), site: found.site, agent: "", result: "signed_out", how: "you", login: "" });
+      f.activity.unshift({ ts: now(), project: originalName(String(project)), site: found.site, agent: "", result: "signed_out", how: "you", login: "" });
     }
     f.sites = f.sites.filter((s) => s !== found);
     changed(String(project));
@@ -223,7 +219,7 @@ export const sitesCommands: CommandMap = {
     };
   },
   login_add: (args) => {
-    const name = owner(String(args.project));
+    const name = originalName(String(args.project));
     const login = input(args);
     const f = family(name);
     const replaced = replacedLogin(f.sites, login.site, login.username);
@@ -286,7 +282,7 @@ export const sitesCommands: CommandMap = {
   },
   chrome_import_save: async ({ project, picks, rule }) => {
     await wait(600);
-    const name = owner(String(project));
+    const name = originalName(String(project));
     const f = family(name);
     const chosen = picks as { site: string; username: string }[];
     for (const pick of chosen) {

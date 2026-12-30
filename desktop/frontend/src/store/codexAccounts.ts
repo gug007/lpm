@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { accountLabel, MAIN_LOGIN } from "../claudePoolText";
+import { accountLabel, MAIN_LOGIN, MAIN_LOGIN_NAME } from "../claudePoolText";
 import {
   readCodexAccounts,
   removeCodexAccount,
@@ -7,6 +7,8 @@ import {
   type MachineCodexAccounts,
 } from "../peer/hostCodex";
 import type { CodexAccount } from "../types";
+
+type CodexNames = Pick<MachineCodexAccounts, "accounts" | "mainLabel">;
 
 // This computer's place among `machines`.
 const HERE = "";
@@ -17,6 +19,7 @@ interface CodexAccountsState {
   machines: Record<string, MachineCodexAccounts>;
   load: (host: string | null) => Promise<void>;
   add: (host: string | null, label: string) => Promise<CodexAccount>;
+  // The main login takes a name too, "" taking it away.
   rename: (host: string | null, id: string, label: string) => Promise<void>;
   remove: (host: string | null, id: string) => Promise<void>;
 }
@@ -66,6 +69,7 @@ export const useCodexAccountsStore = create<CodexAccountsState>((set, get) => {
         saveCodexAccounts(
           host,
           codexAccountsOn(host).map((a) => (a.id === id ? { ...a, label } : a)),
+          id === MAIN_LOGIN ? label : undefined,
         ),
       ),
 
@@ -73,15 +77,21 @@ export const useCodexAccountsStore = create<CodexAccountsState>((set, get) => {
   };
 });
 
+export function codexMachine(host: string | null): MachineCodexAccounts | null {
+  return useCodexAccountsStore.getState().machines[host ?? HERE] ?? null;
+}
+
 export function codexAccountsOn(host: string | null): CodexAccount[] {
-  return useCodexAccountsStore.getState().machines[host ?? HERE]?.accounts ?? [];
+  return codexMachine(host)?.accounts ?? [];
 }
 
 export function useMachineCodexAccounts(host: string | null): MachineCodexAccounts | null {
   return useCodexAccountsStore((s) => s.machines[host ?? HERE]) ?? null;
 }
 
-// An account by name; "" is the main login, as a project's choice of it is.
-export function codexAccountLabel(id: string, accounts: CodexAccount[]): string {
-  return accountLabel(id || MAIN_LOGIN, null, accounts);
+// An account of `machine` by name; "" is the main login, as a project's choice
+// of it is.
+export function codexAccountLabel(id: string, machine: CodexNames | null): string {
+  if (!id || id === MAIN_LOGIN) return machine?.mainLabel || MAIN_LOGIN_NAME;
+  return accountLabel(id, null, machine?.accounts ?? []);
 }

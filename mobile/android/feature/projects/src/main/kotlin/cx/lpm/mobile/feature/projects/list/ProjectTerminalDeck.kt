@@ -48,6 +48,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentDialogOption
 import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
+import cx.lpm.mobile.core.model.AutomationAtWork
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.name
 import cx.lpm.mobile.core.model.reading
@@ -71,6 +72,8 @@ import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
  * row's long-press menu offers that. On the live Mac ([asking] set), a waiting agent's row
  * carries the question it waits on, to answer from here, and one stopped on a problem
  * ([problems] set) what went wrong, with the ways on.
+ *
+ * The [automations] at work in the project close the card.
  */
 @Composable
 fun ProjectTerminalDeck(
@@ -87,7 +90,10 @@ fun ProjectTerminalDeck(
     onToggleFold: () -> Unit = {},
     actions: AgentRowActions? = null,
     asking: DeckAsking? = null,
-    problems: DeckProblems? = null
+    problems: DeckProblems? = null,
+    automations: List<AutomationAtWork> = emptyList(),
+    onOpenAutomation: (AutomationAtWork) -> Unit = {},
+    onStopAutomation: (AutomationAtWork) -> Unit = {}
 ) {
     val shape = RoundedCornerShape(10.dp)
     Column(
@@ -127,6 +133,16 @@ fun ProjectTerminalDeck(
         if (folded > 0) {
             if (rows.isNotEmpty()) DeckRule()
             SeenAgentsFoldLine(folded = folded, expanded = expanded, onToggle = onToggleFold)
+        }
+        automations.forEachIndexed { index, line ->
+            key(line.project, line.jobId) {
+                if (index > 0 || rows.isNotEmpty() || folded > 0) DeckRule()
+                ProjectAutomationRow(
+                    line = line,
+                    onOpen = { onOpenAutomation(line) },
+                    onStop = { onStopAutomation(line) }
+                )
+            }
         }
     }
 }

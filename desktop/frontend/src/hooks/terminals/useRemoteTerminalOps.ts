@@ -1,5 +1,6 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { claudeModelChoice } from "../../aiLimit";
+import { restartTabAgent } from "../../agentRestarts";
+import { claudeModelChoice } from "../../limitModels";
 import type { TerminalViewHandle } from "../../components/TerminalView";
 import { continueWithModel } from "../../limitModelSwitch";
 import { useAppStore } from "../../store/app";
@@ -24,6 +25,7 @@ export function useRemoteTerminalOps(projectName: string, terminalRef: RefObject
     else if (op === "pin") view?.remoteTogglePin(id);
     else if (op === "reorder") view?.remoteReorderTerminals(ids);
     else if (op === "restart") view?.remoteRestartTerminal(id);
+    else if (op === "restartAgent") restartTabAgent(projectName, id);
     else if (op === "fork") view?.remoteForkTerminal(id, at);
     else if (op === "forkCopy") view?.remoteForkIntoCopy(id, at);
     else if (op === "closeOthers") view?.remoteCloseOthers(id);

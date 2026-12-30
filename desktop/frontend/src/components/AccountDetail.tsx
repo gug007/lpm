@@ -1,25 +1,25 @@
+import type { ReactNode } from "react";
+
 interface AccountDetailProps {
   signedIn: boolean;
   email?: string;
-  // The projects set to use it, by name.
-  projects?: string[];
+  // How many projects always use it, with a way to change which.
+  projects?: ReactNode;
   // The earlier account it shares a login with, by name.
   sameAsName?: string;
 }
 
-/** Under an account's name in Settings → Accounts & usage: its email, and how
- *  many projects use it. */
-export function AccountDetail({ signedIn, email, projects = [], sameAsName }: AccountDetailProps) {
+/** Under an account's name in Settings → Accounts & usage: its email, and the
+ *  projects that use it. */
+export function AccountDetail({ signedIn, email, projects, sameAsName }: AccountDetailProps) {
   if (!signedIn) return "Not signed in";
   return (
     <>
       {email || "Signed in"}
-      {projects.length > 0 && (
+      {projects && (
         <>
           {" · "}
-          <span title={`Used by ${projects.join(", ")}`}>
-            {projects.length} project{projects.length === 1 ? "" : "s"}
-          </span>
+          {projects}
         </>
       )}
       {sameAsName && <span className="text-[var(--accent-amber-text)]"> · same login as {sameAsName}</span>}

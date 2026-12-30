@@ -269,11 +269,18 @@ fn a_cloned_mcp_json_server_waits_until_switched_on() {
     );
     let row = sb.row("project:cloned");
     assert!(!row.on);
-    assert_eq!(row.problem.as_ref().unwrap().kind, "approval");
+    let problem = row.problem.unwrap();
+    assert_eq!((problem.kind, problem.turned_down), ("approval", false));
     assert!(
         !sb.root().join(".claude").exists(),
         "nothing approved by listing"
     );
+    sb.write(
+        &sb.root().join(".claude").join("settings.local.json"),
+        "{ \"disabledMcpjsonServers\": [\"cloned\"] }",
+    );
+    let problem = sb.row("project:cloned").problem.unwrap();
+    assert_eq!((problem.kind, problem.turned_down), ("approval", true));
     save::set_enabled(&sb.places(), "project:cloned", true, None).unwrap();
     let local = sb.json(&sb.root().join(".claude").join("settings.local.json"));
     assert_eq!(local["enabledMcpjsonServers"], json!(["cloned"]));

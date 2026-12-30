@@ -10,10 +10,12 @@ import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.commands.commands
 import cx.lpm.mobile.feature.commands.demoSession
 import cx.lpm.mobile.feature.commands.folder.editorKey
+import cx.lpm.mobile.feature.commands.liveSession
 import cx.lpm.mobile.feature.commands.settle
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -84,6 +86,35 @@ class CommandEditorViewModelTest {
             .single { it.name == "ship-it" }
         assertEquals("Git", saved.folder)
         assertEquals("Ships", saved.description)
+    }
+
+    @Test
+    fun `whether agents may use it on their own is saved and read back`() = runTest {
+        val t = demoSession()
+        val vm = editor(t, CommandEditorKey("storefront", body = "Ship the release"))
+        assertTrue(vm.uiState.value.canSetAgentUse)
+        assertFalse(vm.uiState.value.draft.agentsCanUse)
+        vm.setName("ship-it")
+        vm.setAgentsCanUse(true)
+        vm.save()
+        t.settle()
+        val saved = t.commands.state.value.lists.getValue("storefront").project!!.commands
+            .single { it.name == "ship-it" }
+        assertEquals(true, saved.agentsCanUse)
+        assertTrue(saved.editorKey("storefront", SessionKey.Live).agentsCanUse)
+    }
+
+    @Test
+    fun `an older Mac is never sent whether agents may use it`() = runTest {
+        val t = liveSession()
+        val socket = t.connectReady(features = listOf("lpmCommands"))
+        val vm = editor(t, CommandEditorKey("api", scope = CommandScope.Global, body = "x"))
+        assertFalse(vm.uiState.value.canSetAgentUse)
+        vm.setName("ship")
+        vm.save()
+        t.settle()
+        val command = socket.sentOf("lpmCommandSave").single().getValue("command").jsonObject
+        assertFalse("agentsCanUse" in command)
     }
 
     @Test

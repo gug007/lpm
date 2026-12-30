@@ -98,8 +98,8 @@ describe("ClaudeAccountSubmenu", () => {
 
   it("checks the main accounts for a project on them", () => {
     open();
-    expect(checked("Main accounts")).toBe(true);
-    expect(checked("Main login only")).toBe(false);
+    expect(checked("Same as Settings")).toBe(true);
+    expect(checked("Main login")).toBe(false);
     expect(checked("Work")).toBe(false);
     expect(host.textContent).not.toContain("Same as parent");
   });
@@ -107,15 +107,15 @@ describe("ClaudeAccountSubmenu", () => {
   it("checks the pinned account and flags one that is signed out", () => {
     open({ own: { kind: "pin", id: "side" } });
     expect(checked("Side")).toBe(true);
-    expect(checked("Main accounts")).toBe(false);
-    expect(row("Side").textContent).toContain("Not signed in");
+    expect(checked("Same as Settings")).toBe(false);
+    expect(row("Side").textContent).toContain("Sign in…Signed out. Sign in, then use it here");
   });
 
   it("shows a pin whose account was removed, and what it uses now", () => {
     const { onPick, onClose } = open({ own: { kind: "pin", id: "gone" } });
     expect(checked("Removed account")).toBe(true);
     expect(row("Removed account").textContent).toContain("uses main login");
-    expect(checked("Main login only")).toBe(false);
+    expect(checked("Main login")).toBe(false);
     act(() => row("Removed account").click());
     expect(onPick).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
@@ -128,16 +128,16 @@ describe("ClaudeAccountSubmenu", () => {
 
   it("checks the main login when it is pinned", () => {
     const { onPick } = open({ own: { kind: "pin", id: "" } });
-    expect(checked("Main login only")).toBe(true);
-    expect(checked("Main accounts")).toBe(false);
-    act(() => row("Main accounts").click());
+    expect(checked("Main login")).toBe(true);
+    expect(checked("Same as Settings")).toBe(false);
+    act(() => row("Same as Settings").click());
     expect(onPick).toHaveBeenCalledWith({ kind: "main" });
   });
 
   it("lets a copy follow its parent", () => {
     const { onPick, onClose } = open({ isCopy: true, own: { kind: "parent" }, parent: { kind: "pin", id: "work" } });
     expect(checked("Same as parent")).toBe(true);
-    expect(checked("Main accounts")).toBe(false);
+    expect(checked("Same as Settings")).toBe(false);
     expect(row("Same as parent").textContent).toContain("Work");
     act(() => row("Same as parent").click());
     expect(onPick).toHaveBeenCalledWith({ kind: "parent" });
@@ -146,7 +146,7 @@ describe("ClaudeAccountSubmenu", () => {
 
   it("checks the main accounts on a copy that left its parent's choice", () => {
     open({ isCopy: true, own: { kind: "main" } });
-    expect(checked("Main accounts")).toBe(true);
+    expect(checked("Same as Settings")).toBe(true);
     expect(checked("Same as parent")).toBe(false);
   });
 
@@ -178,7 +178,7 @@ describe("ClaudeAccountSubmenu", () => {
     const text = row("Work").textContent ?? "";
     expect(text).toContain("2d96%");
     expect(text).toContain("weekly 96% used · 5-hour 41% used");
-    expect(row("Main login only").textContent).toContain("—");
+    expect(row("Main login").textContent).toContain("—");
     limits.current = {};
   });
 
@@ -196,7 +196,7 @@ describe("ClaudeAccountSubmenu", () => {
     open();
     expect(row("Work").textContent).toContain("4d30%");
     expect(row("Work").textContent).toContain("5-hour limit hit, resets in 1h 45m");
-    expect(row("Main login only").textContent).not.toContain("limit");
+    expect(row("Main login").textContent).not.toContain("limit");
     limits.current = {};
   });
 

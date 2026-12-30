@@ -9,7 +9,7 @@ const todo = (id: string, project: string, rank: number, more: Partial<Todo> = {
   text: id,
   status: "todo",
   agent: "",
-  tab: "",
+  tab: "", session: "", ended: "finished", beganAt: 0, endedAt: 0, workedMs: 0,
   createdAt: 0,
   updatedAt: 0,
   runAt: 0,

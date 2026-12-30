@@ -17,6 +17,8 @@ data class MeterState(
     val barFraction: Double,
     /** Where the pace tick sits (0…1), or null when there's nothing to judge yet. */
     val tick: Double?,
+    /** The share of the window gone by, which even use would have taken by now. */
+    val elapsedPercent: Long,
     val resetLine: String,
     val runsOut: String,
     val accessibilityValue: String
@@ -46,10 +48,7 @@ fun meterState(win: LimitWindow?, windowMs: Double, now: Double): MeterState {
         if (hasData && pace.verdict != PaceVerdict.Early && pace.verdict != PaceVerdict.Unknown) {
             tick = (pace.elapsedPercent / 100).coerceIn(0.0, 1.0)
         }
-        val exhaustsInMs = pace.exhaustsInMs
-        if (hasData && pace.verdict == PaceVerdict.Over && exhaustsInMs != null) {
-            runsOut = "runs out in ~${durationShort(exhaustsInMs)}, before reset"
-        }
+        runsOutIn(pace)?.let { runsOut = "runs out in ~${durationShort(it)}, before reset" }
     }
 
     val verdict = if (expired) "window reset · awaiting new data" else paceLabel(pace)
@@ -83,6 +82,7 @@ fun meterState(win: LimitWindow?, windowMs: Double, now: Double): MeterState {
         },
         barFraction = if (hasData) raw.coerceIn(0.0, 100.0) / 100 else 0.0,
         tick = tick,
+        elapsedPercent = elapsedPercent,
         resetLine = resetLine,
         runsOut = runsOut,
         accessibilityValue = spoken

@@ -22,6 +22,13 @@ fun LiveRunBody(state: AutomationConversationUiState, modifier: Modifier = Modif
         if (command) automationCommandLog(state.live) else null
     }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        state.liveStarted?.let {
+            Text(
+                text = it,
+                style = LpmTheme.typography.caption1,
+                color = LpmTheme.colors.secondaryLabel
+            )
+        }
         if (here.run != null) RunLine(here, note = state.liveNote)
         if (printed != null) {
             CommandBox(printed)

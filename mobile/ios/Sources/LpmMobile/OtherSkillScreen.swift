@@ -50,7 +50,8 @@ struct OtherSkillScreen: View {
                 }
                 if updatable {
                     if let source = store.updates?.source(name) {
-                        OtherSkillSourceSection(source: source, updating: store.updating.contains(name)) { update() }
+                        OtherSkillSourceSection(project: project, source: source,
+                                                updating: store.updating.contains(name)) { update() }
                     }
                     Section {
                         Toggle("Share with my computers", isOn: shareBinding(skill))

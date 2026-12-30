@@ -138,7 +138,9 @@ data class ComposerState(
     /** Counts the asks to focus the field from elsewhere: the agent was told no. */
     val focusAsked: Int = 0,
     /** A prompt closed a moment ago, while its toast offers it back. */
-    val closed: ClosedPrompt? = null
+    val closed: ClosedPrompt? = null,
+    /** Words of the chat just went to the project's to-dos, or couldn't. */
+    val todoNotice: TodoNotice? = null
 ) {
     /** Every attachment a prompt holds, the one closed a moment ago's among them. */
     val heldAttachments: List<Attachment>

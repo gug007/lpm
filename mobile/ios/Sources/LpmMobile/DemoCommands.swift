@@ -8,6 +8,7 @@ extension DemoWorld {
         var body: String
         var keptOutOfGit = false
         var tracked = true
+        var agentsCanUse = false
         /// How often it ran, and when last: `lastRunAt` once it runs here, else
         /// `ranAgo` ms before the moment the list is read.
         var runs = 0
@@ -248,7 +249,7 @@ extension DemoServer {
              var row: [String: Any] = [
                  "name": c.name, "folder": c.folder ?? NSNull(), "description": c.description, "body": c.body,
                  "scope": scope, "argumentHint": argumentHint(c.body), "keptOutOfGit": c.keptOutOfGit,
-                 "tracked": scope == "project" && c.tracked,
+                 "tracked": scope == "project" && c.tracked, "agentsCanUse": c.agentsCanUse,
                  "path": "\(skillsDir(scope, project))/\(c.name)/SKILL.md"]
              if c.runs > 0 {
                  row["runs"] = c.runs
@@ -317,6 +318,7 @@ extension DemoServer {
             list.commands.append(DemoWorld.Command(name: name, folder: place, description: description, body: body,
                                                    keptOutOfGit: keptOut,
                                                    tracked: !keptOut && stays && before?.tracked == true,
+                                                   agentsCanUse: input["agentsCanUse"] as? Bool ?? before?.agentsCanUse ?? false,
                                                    runs: before?.runs ?? 0, lastRunAt: before?.lastRunAt,
                                                    ranAgo: before?.ranAgo))
         }

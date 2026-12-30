@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -50,7 +51,7 @@ internal fun McpToastHost(
     val dismiss by rememberUpdatedState(onDismiss)
     LaunchedEffect(toast?.id) {
         val shown = toast ?: return@LaunchedEffect
-        delay(if (shown.action == null) VISIBLE_MS else ACTION_VISIBLE_MS)
+        delay(if (shown.actions.isEmpty()) VISIBLE_MS else ACTION_VISIBLE_MS)
         dismiss(shown.id)
     }
     Box(modifier) {
@@ -69,7 +70,7 @@ internal fun McpToastHost(
     }
 }
 
-/** What an MCP server change says, and a button for what it left to do (iOS `McpToastView`). */
+/** What an MCP server change says, and the buttons for what it left to do (iOS `McpToastView`). */
 @Composable
 private fun McpToastView(toast: McpToast, onDone: () -> Unit) {
     val colors = LpmTheme.colors
@@ -109,20 +110,29 @@ private fun McpToastView(toast: McpToast, onDone: () -> Unit) {
                     color = Color.White.copy(alpha = DETAIL_ALPHA)
                 )
             }
-            toast.action?.let { ToastButton(it, onDone) }
+            if (toast.actions.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier.padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    toast.actions.forEachIndexed { i, action ->
+                        ToastButton(action, first = i == 0, onDone)
+                    }
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun ToastButton(action: McpToastAction, onDone: () -> Unit) {
+private fun ToastButton(action: McpToastAction, first: Boolean, onDone: () -> Unit) {
     Text(
         text = action.label,
         style = LpmTheme.typography.footnote.copy(fontWeight = FontWeight.SemiBold),
-        color = Color.Black,
+        color = if (first) Color.Black else Color.White,
         modifier = Modifier
-            .padding(top = 8.dp)
-            .background(Color.White, CircleShape)
+            .background(Color.White.copy(alpha = if (first) 1f else REST_ALPHA), CircleShape)
             .clickableNoIndication(onClick = {
                 onDone()
                 action.run()
@@ -143,3 +153,6 @@ private const val MAX_LINES = 8
 private const val GROUND_ALPHA = 0.85f
 private const val BORDER_ALPHA = 0.15f
 private const val DETAIL_ALPHA = 0.75f
+
+/** A button after the first. */
+private const val REST_ALPHA = 0.2f

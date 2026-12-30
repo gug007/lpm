@@ -27,10 +27,20 @@ struct McpServerFormScreen: View {
     @State private var draft: McpDraft?
     @State private var saving = false
     @State private var pasting = false
+    @State private var filled: Bool
     @State private var confirm: McpConfirm?
     @State private var asking = false
     /// The save being asked about closes the form once it worked.
     @State private var leaving = false
+
+    init(project: String, projectLabel: String, editing: McpEditing) {
+        self.project = project
+        self.projectLabel = projectLabel
+        self.editing = editing
+        var isNew = false
+        if case .new = editing { isNew = true }
+        _filled = State(initialValue: !isNew)
+    }
 
     private var store: McpServersStore { model.mcpServers }
     private var list: McpServerList? { store.lists[project] }
@@ -43,7 +53,8 @@ struct McpServerFormScreen: View {
         NavigationStack {
             Group {
                 if let binding = Binding($draft) {
-                    McpServerFormFields(draft: binding, pasting: $pasting, list: list, projectLabel: projectLabel)
+                    McpServerFormFields(draft: binding, pasting: $pasting, filled: $filled, list: list,
+                                        projectLabel: projectLabel, onAllow: allow)
                         .mcpToast(store)
                         .safeAreaInset(edge: .bottom, spacing: 0) { footer(binding.wrappedValue) }
                 } else {
@@ -57,11 +68,13 @@ struct McpServerFormScreen: View {
                     Button("Cancel") { close() }
                         .disabled(saving)
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { withAnimation { pasting.toggle() } } label: {
-                        Label("Paste JSON", systemImage: "doc.on.clipboard")
+                if filled {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button { withAnimation { pasting.toggle() } } label: {
+                            Label("Paste JSON", systemImage: "doc.on.clipboard")
+                        }
+                        .disabled(draft == nil)
                     }
-                    .disabled(draft == nil)
                 }
             }
         }
@@ -169,9 +182,7 @@ struct McpServerFormScreen: View {
             defer { saving = false }
             do {
                 try await store.save(project, input)
-                let hint = input.group == .project
-                    ? "Restart the agents in this project to use it." : "Restart your agents to use it."
-                store.show("Saved \(input.name). \(hint)")
+                store.saySaved(project, input, had: d.original)
                 if leaving { dismiss() } else { await reopen("\(input.group.rawValue):\(input.name)") }
             } catch {
                 let text = McpServersStore.errorText(error)
@@ -197,11 +208,16 @@ struct McpServerFormScreen: View {
         store.show(gone ? McpServersStore.editKeptGone : McpServersStore.editKept, failed: true)
     }
 
+    private func allow() {
+        guard let row = list?.servers.first(where: { $0.key == draft?.original?.key }) else { return }
+        Task { await store.flip(project, row, on: true) }
+    }
+
     private func remove(_ row: McpServerRow) {
         Task {
             do {
                 try await store.remove(project, row)
-                store.show("Removed \(row.name).")
+                store.sayRemoved(project, row)
                 dismiss()
             } catch {
                 store.show(McpServersStore.errorText(error), failed: true)

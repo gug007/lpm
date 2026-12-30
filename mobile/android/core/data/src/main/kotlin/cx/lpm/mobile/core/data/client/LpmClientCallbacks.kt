@@ -191,6 +191,7 @@ abstract class LpmClientCallbacks {
             jobs: List<AutomationJob>,
             machines: List<AutomationMachine>,
             defaultAgent: String?,
+            missingAgents: List<String>,
             error: String?
         ) -> Unit
     )? = null
@@ -205,6 +206,7 @@ abstract class LpmClientCallbacks {
     var onJobLiveOutput: (
         (project: String, jobId: String, live: AutomationLiveOutput?, error: String?) -> Unit
     )? = null
+    var onAutomationsPause: ((error: String?) -> Unit)? = null
     var onAutomationMutation: ((project: String, jobId: String, error: String?) -> Unit)? = null
     var onAutomationFollowup: ((project: String, jobId: String, error: String?) -> Unit)? = null
     var onAutomationAnswer: ((project: String, jobId: String, error: String?) -> Unit)? = null
@@ -622,6 +624,9 @@ abstract class LpmClientCallbacks {
     var onNotesDeleteMessage: ((project: String, id: String, error: String?) -> Unit)? = null
     var onNotesSearch: (
         (project: String, query: String, hits: List<NoteSearchHit>, error: String?) -> Unit
+    )? = null
+    var onNotesSearchOthers: (
+        (project: String, query: String, hits: List<NoteSearchHit>) -> Unit
     )? = null
     var onNotesAttachment: (
         (

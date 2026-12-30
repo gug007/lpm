@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.data.client.expandLpmCommand
 import cx.lpm.mobile.core.data.client.moveOtherSkill
 import cx.lpm.mobile.core.data.client.noteCommandUsed
 import cx.lpm.mobile.core.data.client.requestLpmCommands
+import cx.lpm.mobile.core.data.client.requestSkillChanges
 import cx.lpm.mobile.core.data.client.requestSkillUpdates
 import cx.lpm.mobile.core.data.client.saveLpmCommand
 import cx.lpm.mobile.core.data.client.shareSkill
@@ -19,6 +20,7 @@ import cx.lpm.mobile.core.model.CommandScope
 import cx.lpm.mobile.core.model.ExpandedCommand
 import cx.lpm.mobile.core.model.LpmCommandLists
 import cx.lpm.mobile.core.model.OtherSpot
+import cx.lpm.mobile.core.model.SkillChanges
 import cx.lpm.mobile.core.model.SkillUpdates
 import cx.lpm.mobile.core.protocol.CommandFolderOp
 import cx.lpm.mobile.core.protocol.LpmCommandsInbound
@@ -82,6 +84,14 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     /** The Mac can share the global list's other skills and update them from their source. */
     val skillUpdatesAvailable: Boolean
         get() = client?.hostFeatures?.contains(LpmClient.LPM_SKILL_UPDATES_FEATURE) == true
+
+    /** The Mac can say what a skill's newer version changes. */
+    val skillChangesAvailable: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.LPM_SKILL_CHANGES_FEATURE) == true
+
+    /** The Mac keeps whether agents may use a skill on their own. */
+    val skillAgentUseAvailable: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.LPM_SKILL_AGENT_USE_FEATURE) == true
 
     /** The Mac keeps lpm commands: its `features` has "lpmCommands". */
     val available: Boolean
@@ -157,9 +167,19 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
         description: String,
         body: String,
         previous: CommandRef?,
-        keepOutOfGit: Boolean? = null
+        keepOutOfGit: Boolean? = null,
+        agentsCanUse: Boolean? = null
     ): CommandOutcome<Unit> = change(project) { c, reqId ->
-        c.saveLpmCommand(project, reqId, place, description, body, previous, keepOutOfGit)
+        c.saveLpmCommand(
+            project,
+            reqId,
+            place,
+            description,
+            body,
+            previous,
+            keepOutOfGit,
+            agentsCanUse
+        )
     }
 
     suspend fun delete(project: String, target: CommandRef): CommandOutcome<Unit> =
@@ -206,6 +226,18 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
     /** Shares a global skill not made in lpm with the person's other computers, or stops. */
     suspend fun share(project: String, name: String, shared: Boolean): CommandOutcome<Unit> =
         change(project) { c, reqId -> c.shareSkill(project, reqId, name, shared) }
+
+    /** What a skill's newer version changes, read from its source by the Mac. */
+    suspend fun changes(project: String, name: String): CommandOutcome<SkillChanges> = when (
+        val outcome = request(CHANGES_TIMEOUT_MS) { c, reqId ->
+            c.requestSkillChanges(project, reqId, name)
+        }
+    ) {
+        is CommandOutcome.Done -> outcome.value.changes?.let { CommandOutcome.Done(it) }
+            ?: CommandOutcome.Failed(DISCONNECTED)
+
+        is CommandOutcome.Failed -> outcome
+    }
 
     /**
      * Gets the newest version of each of [names] from its source; fails with the first one
@@ -329,6 +361,9 @@ class LpmCommandsStore(private val session: MacSession) : SessionStore {
 
         // An update runs the source's own tool, which can take minutes.
         private const val UPDATE_TIMEOUT_MS = 10 * 60_000L
+
+        // It asks the skill's source, over the Mac's network.
+        private const val CHANGES_TIMEOUT_MS = 90_000L
 
         private val REFUSED = Regex(
             "permission denied|access is denied|operation not permitted",

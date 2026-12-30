@@ -52,7 +52,7 @@ struct TodoRowView: View {
                         .font(.footnote)
                         .fontWeight(asks ? .semibold : nil)
                         .foregroundStyle(asks ? AgentState.needsYou.tint
-                                            : todo.status == .review ? Color.accentColor : .secondary)
+                                            : todo.status == .review ? todo.ended.tint : .secondary)
                         .lineLimit(1)
                         .layoutPriority(1)
                 }
@@ -87,7 +87,7 @@ struct TodoRowView: View {
             Button(action: onTick) {
                 Image(systemName: markSymbol)
                     .font(.system(size: 20))
-                    .foregroundStyle(todo.status == .review ? Color.accentColor : .secondary)
+                    .foregroundStyle(todo.status == .review ? todo.ended.tint : .secondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(done ? "Not Done" : "Mark Done")
@@ -117,7 +117,7 @@ struct TodoRowView: View {
 
     private var meta: String {
         switch todo.status {
-        case .review: "\(agentLabel(todo.agent)) finished"
+        case .review: "\(agentLabel(todo.agent)) \(todo.ended.said)"
         case .running: asks ? "\(agentLabel(todo.agent)) needs you" : "\(agentLabel(todo.agent)) · \(todoAge(todo.runAt))"
         case .done: todoAge(todo.doneAt)
         case .todo: todo.waitingTab == nil ? todoAge(todo.createdAt) : "Waiting in a tab"

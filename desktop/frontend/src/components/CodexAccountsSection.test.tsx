@@ -18,6 +18,8 @@ vi.mock("./AccountLoginModal", () => ({
 
 import type { MachineCodexAccounts } from "../peer/hostCodex";
 import { LOCAL_MACHINE } from "../settingsMachine";
+import { useAppStore } from "../store/app";
+import type { ProjectInfo } from "../types";
 import { CodexAccountsSection } from "./CodexAccountsSection";
 import { SettingsTargetContext, type SettingsTarget } from "./settings/settingsTarget";
 
@@ -44,6 +46,9 @@ beforeEach(async () => {
   document.body.appendChild(host);
   root = createRoot(host);
   calls.remove.mockClear();
+  useAppStore.setState({
+    projects: [{ name: "api", codexAccount: "work" }, { name: "web", codexAccount: "work" }, { name: "docs" }] as ProjectInfo[],
+  });
   const target = { machine: LOCAL_MACHINE, settings: {}, update: vi.fn() } as unknown as SettingsTarget;
   await act(async () =>
     root.render(

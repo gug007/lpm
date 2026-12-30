@@ -1,0 +1,102 @@
+appId: cx.lpm.mobile
+name: 48-automation-duplicate
+tags: [demo, automations]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Nightly tests"
+          timeout: 5000
+- longPressOn: "Nightly tests"
+- extendedWaitUntil:
+    visible: "Duplicate"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-row-menu
+- tapOn: "Duplicate"
+- extendedWaitUntil:
+    visible: "Nightly tests copy"
+    timeout: 5000
+- assertVisible: "New Automation"
+# iOS flips it at the switch, not its title (as a Settings switch does); Android's
+# whole row flips it.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          text: "Every project,.*"
+          point: "90%,50%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: "Every project"
+- extendedWaitUntil:
+    visible: "Runs in every project."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-every-project
+# A week with no day picked can't be saved.
+- scrollUntilVisible:
+    element: "Every day"
+    centerElement: true
+- tapOn: "Repeat.*"
+- tapOn: "On certain days"
+- extendedWaitUntil:
+    visible: "Pick at least one day."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-pick-a-day
+- tapOn: "Repeat.*"
+- tapOn: "Every day"
+- tapOn: "Save"
+# The new one offers to run right away.
+- extendedWaitUntil:
+    visible: "Created. First run .*"
+    timeout: 5000
+- takeScreenshot: 4-created
+- tapOn:
+    text: "Run now"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    notVisible: "Created. First run .*"
+    timeout: 5000
+# The list moves it up when it starts and again when it's done, so the tap waits.
+- extendedWaitUntil:
+    visible:
+      text: ".*1 new message.*"
+      below: "Nightly tests copy"
+    timeout: 20000
+- extendedWaitUntil:
+    notVisible: ".*Running.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+# One that several projects share switches between their runs.
+- tapOn: "Nightly tests copy"
+- extendedWaitUntil:
+    visible: ".*Run by hand.*"
+    timeout: 20000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-project-switch
+- tapOn: "Back|Automations"
+# An automation at work sits under its project, as an agent's tab does.
+- tapOn: "Projects.*"
+- extendedWaitUntil:
+    visible: "Release notes, automation, Waiting for your answer"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-under-its-project
+- tapOn: "Release notes, automation, Waiting for your answer"
+- extendedWaitUntil:
+    visible: "Publish the v2.4 release notes to the blog?"
+    timeout: 5000

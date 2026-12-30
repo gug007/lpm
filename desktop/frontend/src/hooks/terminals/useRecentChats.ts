@@ -1,5 +1,5 @@
 import { useMemo, useRef } from "react";
-import type { SessionRow } from "../../agentSessions";
+import { historyOf, type SessionRow } from "../../agentSessions";
 import type { RecentChats } from "../../components/conversation/conversationScope";
 import type { PersistedHistoryEntry } from "../../terminals";
 
@@ -24,15 +24,7 @@ export function useRecentChats(deps: RecentChatsDeps): RecentChats {
         const { liveAgentSessions, focusTerminalById, resumeFromHistory } = latest.current;
         const open = row.sessionId ? liveAgentSessions().get(row.sessionId) : undefined;
         if (open) return focusTerminalById(open);
-        void resumeFromHistory({
-          label: row.label,
-          sessionTitle: row.title,
-          sessionTitleId: row.sessionTitleId,
-          sessionTitleSource: row.sessionTitleSource,
-          resumeCmd: row.resumeCmd,
-          actionName: row.actionName,
-          closedAt: row.updatedAt,
-        });
+        void resumeFromHistory(historyOf(row));
       },
     }),
     [],

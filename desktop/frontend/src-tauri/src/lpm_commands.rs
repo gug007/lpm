@@ -56,6 +56,8 @@ pub struct LpmCommand {
     pub tracked: bool,
     /// Kept out, but the last commit still holds it until the removal is committed.
     pub awaiting_commit: bool,
+    /// Agents may start it themselves when a task fits its description.
+    pub agents_can_use: bool,
     /// Its SKILL.md, as the computer holding the list names it.
     pub path: String,
     /// How many times it ran on this computer (lpm_commands_usage), and when it
@@ -136,6 +138,10 @@ pub struct CommandInput {
     /// None leaves it as it is, which is what an older phone or a move sends.
     #[serde(default)]
     pub keep_out_of_git: Option<bool>,
+    /// Whether agents may start it themselves; None leaves it as it is, and a new
+    /// skill waits for its name.
+    #[serde(default)]
+    pub agents_can_use: Option<bool>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -152,6 +158,10 @@ pub struct CommandRef {
 pub(crate) trait CommandFs {
     fn snapshot(&self) -> Result<Snapshot, String>;
     fn write(&self, rel: &str, content: &str) -> Result<(), String>;
+    /// None when it isn't there.
+    fn read(&self, rel: &str) -> Result<Option<Vec<u8>>, String>;
+    /// The folder it was in goes too when that leaves it empty.
+    fn remove(&self, rel: &str) -> Result<(), String>;
     /// Gives Claude Code its way to the skill. Writes nothing over an entry
     /// that isn't lpm's, which `Snapshot::others` has already ruled out.
     fn link_claude(&self, name: &str) -> Result<(), String>;
@@ -379,6 +389,7 @@ fn read_scope(fs: &dyn CommandFs, scope: Scope) -> Result<ScopeList, String> {
             runs: None,
             last_run_at: None,
             recent_runs: None,
+            agents_can_use: !f.doc.is_manual(),
             description: f.doc.shown_description(&f.name),
             argument_hint: crate::lpm_commands_expand::argument_hint(&f.doc.body),
             folder: f.folder,

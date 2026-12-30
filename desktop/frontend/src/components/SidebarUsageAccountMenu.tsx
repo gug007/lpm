@@ -1,57 +1,65 @@
+import { ACCOUNT_TOOLS, type AccountTool } from "../accountTools";
 import { MAIN_LOGIN } from "../claudePoolText";
-import { projectPinned } from "../claudeProjectPool";
 import type { AgentLimitsMap } from "../hooks/useAgentLimits";
 import { useNow } from "../hooks/useNow";
-import type { ProjectClaudeAccounts } from "../hooks/useProjectClaudeAccounts";
 import { accountMeters } from "../sidebarUsage";
 import { useAppStore } from "../store/app";
-import { pickClaudeAccount } from "../store/claudeAccountPick";
-import { openClaudeAccountSettings } from "../store/claudeAccountPin";
-import { SettingsIcon, StatsIcon, UserIcon } from "./icons";
+import type { ProjectInfo } from "../types";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
+import { SettingsIcon, StatsIcon, UserIcon } from "./icons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 import { MenuCheck } from "./ui/MenuCheck";
 
-interface SidebarUsageAccountMenuProps {
+/** Which row was right-clicked and where, whatever its tool. */
+export interface SidebarUsageMenuProps {
   // The account's limits key; "default" is the main login.
   account: string;
   label: string;
-  // The machine the selected project is on (null for this Mac), its accounts'
-  // limits, and the account the project's new sessions use there.
+  // The machine the selected project is on (null for this Mac), and its
+  // accounts' limits.
   host: string | null;
   limits: AgentLimitsMap;
-  inUse: ProjectClaudeAccounts | null;
   x: number;
   y: number;
   onOpenUsage: () => void;
   onClose: () => void;
 }
 
-/** Right-click on a Claude account's usage row: pin the selected project's
- *  new sessions to that account, on the machine the project is on, and offer
- *  to move its selected Claude tab there too. */
+interface SidebarUsageAccountMenuProps extends SidebarUsageMenuProps {
+  tool: AccountTool;
+  // The account the new sessions of the project on screen use on that machine.
+  inUse: string | null;
+  // Whether that is because the project itself is set to it.
+  isPinned: (project: ProjectInfo, projects: ProjectInfo[]) => boolean;
+  // `choice`: the account as a project keeps it, "" for the main login.
+  onSwitch: (projectName: string, choice: string) => void;
+  onManage: () => void;
+}
+
+/** Right-click on an account's usage row: how much is gone, switching the
+ *  project on screen to it, and where its accounts are kept. */
 export function SidebarUsageAccountMenu({
+  tool,
   account,
   label,
-  host,
   limits,
   inUse,
+  isPinned,
   x,
   y,
+  onSwitch,
+  onManage,
   onOpenUsage,
   onClose,
 }: SidebarUsageAccountMenuProps) {
   const selected = useAppStore((s) => s.selected);
   const projects = useAppStore((s) => s.projects);
-  const now = useNow(true, 60_000);
-
   const project = projects.find((p) => p.name === selected && !p.isRemote);
-  const where = project ? displayNameForProjectName(project.name, projects) : null;
-  const usedHere = inUse?.current === account;
-  const pinnedHere = usedHere && !!project && projectPinned(project, projects);
-  const used = accountMeters(limits, account, now)
+  const usedHere = inUse === account;
+  const now = useNow(true, 60_000);
+  const used = accountMeters(limits, account, now, tool)
     .map((m) => `${m.label} ${m.percentText}`)
     .join(" · ");
 
@@ -69,18 +77,17 @@ export function SidebarUsageAccountMenu({
       <ContextMenuSeparator />
       <ContextMenuItem
         label={`Switch to ${label}`}
-        description={where ? `New sessions in ${where}` : "Select a local project first"}
+        description={
+          project ? `New sessions in ${displayNameForProjectName(project.name, projects)}` : "Select a local project first"
+        }
         icon={<UserIcon />}
         trailing={<MenuCheck on={usedHere} />}
-        disabled={!project || pinnedHere}
-        onClick={then(() => {
-          if (project)
-            void pickClaudeAccount([project.name], { kind: "pin", id: account === MAIN_LOGIN ? "" : account });
-        })}
+        disabled={!project || (usedHere && isPinned(project, projects))}
+        onClick={then(() => project && onSwitch(project.name, account === MAIN_LOGIN ? "" : account))}
       />
       <ContextMenuSeparator />
       <ContextMenuItem label="Open usage" icon={<StatsIcon />} onClick={then(onOpenUsage)} />
-      <ContextMenuItem label="Claude accounts…" icon={<SettingsIcon />} onClick={then(() => openClaudeAccountSettings(host))} />
+      <ContextMenuItem label={`${ACCOUNT_TOOLS[tool].name} accounts…`} icon={<SettingsIcon />} onClick={then(onManage)} />
     </ContextMenuShell>
   );
 }

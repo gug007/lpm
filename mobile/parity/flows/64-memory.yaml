@@ -23,6 +23,7 @@ tags: [demo, memory]
 - assertVisible: "Payments module"
 - assertVisible: "Cart badge not updating"
 - assertVisible: "claude · 2 hours ago"
+- assertVisible: "Next: Warm the mock in the test setup.*"
 - assertVisible: "New session"
 - waitForAnimationToEnd:
     timeout: 3000

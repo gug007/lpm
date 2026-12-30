@@ -172,9 +172,14 @@ describe("sample automations", () => {
 
   it("count their unread runs from their history", () => {
     for (const job of SAMPLE.jobs as { id: string; unread: number; lastMessage: string; lastRunAt: number }[]) {
-      const runs = SAMPLE.jobHistory?.[job.id] as { at: number; unread?: boolean; output: string }[];
+      type Run = { at: number; unread?: boolean; output: string };
+      const history = SAMPLE.jobHistory ?? {};
+      const runs = history[job.id] as Run[];
+      const everywhere = Object.keys(history)
+        .filter((key) => key === job.id || key.startsWith(`${job.id}/`))
+        .flatMap((key) => history[key] as Run[]);
       expect(runs.length).toBeGreaterThan(0);
-      expect(runs.filter((r) => r.unread).length).toBe(job.unread);
+      expect(everywhere.filter((r) => r.unread).length).toBe(job.unread);
       expect(runs[runs.length - 1].output).toBe(job.lastMessage);
       expect(job.lastRunAt * 1000).toBeLessThan(Date.now());
     }

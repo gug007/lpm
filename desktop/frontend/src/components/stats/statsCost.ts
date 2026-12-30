@@ -1,4 +1,9 @@
-import type { DailyModelUsage, TokenUsage, UsageBreakdown } from "../../types";
+import type {
+  AgentSessionUsage,
+  DailyModelUsage,
+  TokenUsage,
+  UsageBreakdown,
+} from "../../types";
 
 export interface Rate {
   input: number;
@@ -33,6 +38,9 @@ function openai(
 ): Rate {
   return { input, cacheWrite, cacheWrite1h: cacheWrite, cacheRead, output, fast, longContext: 1 };
 }
+
+// What agent_usage.rs calls the model of a session that used more than one.
+const SEVERAL_MODELS = "Multiple models";
 
 const OPUS_RATE = anthropic(5, 25);
 const CODEX_RATE = openai(4, 0.4, 20, 5);
@@ -93,6 +101,10 @@ export function standInFor(provider?: string): { name: string; rate: Rate } {
     : { name: "Claude Opus", rate: OPUS_RATE };
 }
 
+export function unpricedNote(provider?: string): string {
+  return `lpm doesn't know what this model costs. The API cost above counts it at ${standInFor(provider).name} prices.`;
+}
+
 /** Whether the table prices the model itself, rather than a stand-in for it. */
 export function hasListedRate(modelId: string): boolean {
   return listedRate(modelId) !== undefined;
@@ -151,6 +163,31 @@ export function estimateDailyCost(models: DailyModelUsage[], provider?: string):
           ),
     0,
   );
+}
+
+export interface SessionCost {
+  /** Null when one of its models has no known price. */
+  usd: number | null;
+  /** Why there's no price. */
+  note?: string;
+}
+
+/** What a session cost at API prices, each of its models priced on its own. */
+export function sessionCost(session: AgentSessionUsage): SessionCost {
+  const { provider, model, tokens } = session;
+  const known = session.models?.length ? session.models : null;
+  const models = known ?? [{ provider, model, tokens }];
+  if (!known && model === SEVERAL_MODELS) {
+    return { usd: null, note: "The computer it ran on needs a newer lpm to say what it cost." };
+  }
+  const unpriced = models.find((entry) => !hasListedRate(entry.model));
+  if (unpriced) return { usd: null, note: unpricedNote(unpriced.provider) };
+  return { usd: estimateDailyCost(models) };
+}
+
+/** A price in a list, where one too small to show still isn't free. */
+export function formatPrice(value: number): string {
+  return value > 0 && value < 0.005 ? "<$0.01" : formatUsd(value);
 }
 
 export function formatUsd(value: number): string {

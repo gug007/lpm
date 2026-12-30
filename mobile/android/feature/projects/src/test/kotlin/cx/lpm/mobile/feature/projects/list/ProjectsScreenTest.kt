@@ -11,6 +11,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AppTip
+import cx.lpm.mobile.core.model.AutomationAtWork
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.feature.projects.project
 import cx.lpm.mobile.feature.projects.talk.TalkButton
@@ -74,7 +75,9 @@ class ProjectsScreenTest {
                     open = { events += "open ${it.name}" },
                     duplicate = { events += "duplicate ${it.name}" },
                     move = { p, f -> events += "move ${p.name} to $f" },
-                    setPinned = { p, on -> events += "pin ${p.name} $on" }
+                    setPinned = { p, on -> events += "pin ${p.name} $on" },
+                    openAutomation = { events += "open ${it.jobId}" },
+                    stopAutomation = { events += "stop ${it.jobId}" }
                 ),
                 folderActions = FolderActions(
                     toggle = { f, open -> events += "toggle ${f.name} $open" }
@@ -123,6 +126,30 @@ class ProjectsScreenTest {
         compose.onNodeWithText("blog").performTouchInput { longClick() }
         compose.onNodeWithText("Duplicate").performClick()
         assertEquals(listOf("move blog to null", "duplicate blog"), events)
+    }
+
+    @Test
+    fun anAutomationAtWorkSitsUnderItsProject() {
+        val nightly = AutomationAtWork(
+            jobId = "nightly",
+            name = "Nightly tests",
+            project = "storefront",
+            needsYou = false,
+            since = System.currentTimeMillis() / 1_000,
+            running = true,
+            stopping = false
+        )
+        val asking = nightly.copy(jobId = "ask", name = "Notes", needsYou = true, running = false)
+        show(state.copy(rows = listOf(entry("blog").copy(automations = listOf(asking, nightly)))))
+        val waiting = "Notes, automation, Waiting for your answer"
+        compose.onNodeWithContentDescription(waiting).performClick()
+        compose.onNodeWithContentDescription(waiting).performTouchInput { longClick() }
+        compose.onNodeWithText("Stop").assertDoesNotExist()
+        compose.onNodeWithText("Open").performClick()
+        compose.onNodeWithContentDescription("Nightly tests, automation, Running")
+            .performTouchInput { longClick() }
+        compose.onNodeWithText("Stop").performClick()
+        assertEquals(listOf("open ask", "open ask", "stop nightly"), events)
     }
 
     @Test

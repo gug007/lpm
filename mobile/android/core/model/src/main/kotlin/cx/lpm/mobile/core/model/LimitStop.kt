@@ -29,7 +29,12 @@ data class LimitStop(
     val switchTo: SwitchTo? = null,
     /** With "limit": when `continueAtReset` would go on, in unix millis. */
     val continueAt: Long? = null,
-    val continues: Continues? = null
+    val continues: Continues? = null,
+    /**
+     * With [continueAt]: how many tabs the limit stopped, this one included, when
+     * `continueAtReset` can take them all.
+     */
+    val alike: Int? = null
 ) {
     data class Offer(
         val account: String,
@@ -49,7 +54,8 @@ data class LimitStop(
     data class Continues(val id: String, val at: Long)
 
     /** The stop alone, as a Mac without "limitWays" lists it. */
-    val plain: LimitStop get() = copy(switchTo = null, continueAt = null, continues = null)
+    val plain: LimitStop
+        get() = copy(switchTo = null, continueAt = null, continues = null, alike = null)
 
     /** "Main login hit its weekly limit", "Main login was put on hold". */
     val headline: String
@@ -146,7 +152,8 @@ data class LimitStop(
                 continues = o.obj("continues")?.let { c ->
                     val id = c.string("id")?.takeIf { it.isNotEmpty() } ?: return@let null
                     Continues(id, c.numberLong("at") ?: return@let null)
-                }
+                },
+                alike = o.int("alike")?.takeIf { it > 1 }
             )
         }
 

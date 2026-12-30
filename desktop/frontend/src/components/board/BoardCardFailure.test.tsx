@@ -63,6 +63,7 @@ const buttons = () => [...host.querySelectorAll("button")];
 const labels = () => buttons().map((b) => b.textContent);
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"], now: NOW });
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Object.assign(world, { limit: null, offer: null, shell: false });
   for (const fn of [world.send, world.schedule, world.cancel, world.move]) fn.mockReset();
@@ -76,6 +77,7 @@ beforeEach(() => {
 afterEach(() => {
   act(() => root.unmount());
   document.body.innerHTML = "";
+  vi.useRealTimers();
 });
 
 describe("a card with a problem", () => {

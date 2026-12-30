@@ -56,6 +56,9 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
     private val pendingSave = mutableMapOf<String, String>()
     private val changedWork = mutableMapOf<String, Job>()
 
+    // Refused saves whose newer document is still on its way.
+    private val conflicted = mutableSetOf<String>()
+
     override fun wire(client: LpmClient) {
         client.onMemory = ::applyList
         client.onMemorySession = ::applySession
@@ -75,6 +78,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
         editingKeys.clear()
         creatingKeys.clear()
         pendingSave.clear()
+        conflicted.clear()
         search.reset()
         mutable.value = MemoryState()
     }
@@ -257,11 +261,17 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
     private fun applySession(project: String, name: String, doc: MemorySession?, error: String?) {
         val k = memoryKey(project, name)
         timeout.cancel(timeoutKey(DOC, k))
+        val lostSave = conflicted.remove(k)
         mutable.update {
             val loading = it.documentLoading - k
             if (doc != null) {
                 it.copy(
                     documentLoading = loading,
+                    conflictNotice = if (lostSave) {
+                        it.conflictNotice + (k to conflictText(doc))
+                    } else {
+                        it.conflictNotice
+                    },
                     documents = it.documents + (k to doc),
                     documentRevision = it.documentRevision + (k to it.documentRevision.bump(k)),
                     documentError = it.documentError - k
@@ -273,6 +283,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
                 )
             }
         }
+        if (doc == null && lostSave) setSaveError(k, NEWER_UNREAD)
     }
 
     private fun finishSave(project: String, name: String, error: String?) {
@@ -282,15 +293,10 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
         val wasCreate = creatingKeys.remove(k)
         val saved = pendingSave.remove(k)
         // The Mac reports a lost compare-and-swap as the bare literal "modified"; the
-        // user never sees that word — the draft is dropped and the latest reloaded.
+        // user never sees that word — the edit stays, over the latest version.
         if (error == MODIFIED) {
-            editingKeys -= k
-            mutable.update {
-                it.copy(
-                    conflictNotice = it.conflictNotice + (k to CONFLICT),
-                    feedback = it.feedback.next(Haptic.Error)
-                )
-            }
+            conflicted += k
+            mutable.update { it.copy(feedback = it.feedback.next(Haptic.Error)) }
             openSession(project, name)
             load(project)
             return
@@ -399,6 +405,7 @@ class MemoryStore(private val session: MacSession, private val clock: Clock = Cl
         const val OPEN_FAILED = "Couldn't open this session. Try again."
         const val LIST_FAILED = "Couldn't load session memory."
         const val DOC_FAILED = "Couldn't open this session."
-        const val CONFLICT = "Changed on your Mac by an agent — reloaded the latest version."
+        const val NEWER_UNREAD =
+            "It changed while you were editing, and couldn't be read again. Your text is still here."
     }
 }

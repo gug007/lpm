@@ -41,6 +41,14 @@ data class OtherSkillKey(
     val session: SessionKey = SessionKey.Live
 ) : NavKey
 
+/** What updating the global skill `name` changes. */
+@Serializable
+data class SkillChangesKey(
+    val project: String,
+    val name: String,
+    val session: SessionKey = SessionKey.Live
+) : NavKey
+
 /**
  * The command editor in a sheet: `original` when editing one, else a new command. A
  * null `scope` puts a new one in the project's own list when it has one.
@@ -55,5 +63,6 @@ data class CommandEditorKey(
     val description: String = "",
     val body: String = "",
     val session: SessionKey = SessionKey.Live,
-    val keepOutOfGit: Boolean = false
+    val keepOutOfGit: Boolean = false,
+    val agentsCanUse: Boolean = false
 ) : NavKey

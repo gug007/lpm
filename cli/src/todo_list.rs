@@ -37,6 +37,8 @@ pub struct Todo {
     pub run_at: i64,
     done_at: i64,
     rank: i64,
+    /// Running, and its agent stopped to ask something.
+    asks: bool,
     pub raw: Value,
 }
 
@@ -46,7 +48,15 @@ pub struct Section<'a> {
     todos: Vec<&'a Todo>,
 }
 
-pub fn read(items: &Value) -> Vec<Todo> {
+/// The app's list. `asking` is the ids of the ones whose agent stopped to ask
+/// something, which an older app doesn't send.
+pub fn read(items: &Value, asking: &Value) -> Vec<Todo> {
+    let asking: Vec<&str> = asking
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
     items
         .as_array()
         .into_iter()
@@ -68,6 +78,7 @@ pub fn read(items: &Value) -> Vec<Todo> {
                 run_at: num("runAt"),
                 done_at: num("doneAt"),
                 rank: num("rank"),
+                asks: asking.contains(&text("id").as_str()),
                 raw: raw.clone(),
             }
         })
@@ -110,9 +121,18 @@ impl Todo {
         }
     }
 
+    fn ended(&self) -> &'static str {
+        match self.raw["ended"].as_str() {
+            Some("stopped") => "stopped",
+            Some("error") => "hit a problem",
+            _ => "finished",
+        }
+    }
+
     fn state(&self, today: &str, now: i64) -> String {
         match self.status.as_str() {
-            "review" => format!("{} finished", self.agent),
+            "review" => format!("{} {}", self.agent, self.ended()),
+            "running" if self.asks => format!("{} needs you", self.agent),
             "running" => format!("{} started {}", self.agent, relative(self.run_at, now)),
             "done" => format!("done {}", relative(self.done_at, now)),
             _ if self.waits_in_tab() => "waiting in a tab".into(),
@@ -196,14 +216,18 @@ pub fn sections<'a>(todos: &'a [Todo], scope: &Scope, done: bool) -> Vec<Section
             later.push(todo);
         }
     }
+    let (asking, running) = of("running", |t| t.updated_at)
+        .into_iter()
+        .partition(|t| t.asks);
     let section = |key, label, todos| Section { key, label, todos };
     let mut all = vec![
+        section("answer", "Needs your answer", asking),
         section(
             "review",
             "Needs your review",
             of("review", |t| t.updated_at),
         ),
-        section("running", "Running", of("running", |t| t.updated_at)),
+        section("running", "Running", running),
         section("upNext", "Up next", next),
         section("later", "Later", later),
     ];

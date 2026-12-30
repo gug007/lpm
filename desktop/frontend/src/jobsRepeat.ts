@@ -20,7 +20,13 @@ export function repeatOf(draft: JobDraft): Repeat {
   if (draft.scheduleMode === "interval") return "interval";
   if (draft.dayRule === "dates" || draft.dayRule === "nth") return "monthly";
   if (draft.dayRule === "once") return "once";
-  return draft.days.length > 0 ? "weekly" : "daily";
+  return draft.weekly || draft.days.length > 0 ? "weekly" : "daily";
+}
+
+// Whether days are to be ticked and none is.
+export function missesDays(draft: JobDraft): boolean {
+  if (draft.scheduleMode === "interval") return draft.certainDays && draft.intervalDays.length === 0;
+  return repeatOf(draft) === "weekly" && draft.days.length === 0;
 }
 
 export function repeatPatch(
@@ -33,11 +39,12 @@ export function repeatPatch(
     case "interval":
       return { scheduleMode: next };
     case "daily":
-      return { scheduleMode: "time", dayRule: "week", days: [] };
+      return { scheduleMode: "time", dayRule: "week", weekly: false, days: [] };
     case "weekly":
       return {
         scheduleMode: "time",
         dayRule: "week",
+        weekly: true,
         days: draft.days.length > 0 ? draft.days : ["mon"],
       };
     case "monthly":

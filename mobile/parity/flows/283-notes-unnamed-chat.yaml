@@ -1,0 +1,50 @@
+# A chat made without a name: it's called New chat until its first note, whose words
+# then name it, in its title and in the list.
+appId: cx.lpm.mobile
+name: 283-notes-unnamed-chat
+tags: [demo, notes]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- tapOn: "More"
+- extendedWaitUntil:
+    visible: "Notes"
+    timeout: 5000
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Notes"
+      - extendedWaitUntil:
+          visible: "Checkout redesign"
+          timeout: 5000
+- tapOn: "New Chat"
+- extendedWaitUntil:
+    visible: "Create"
+    timeout: 3000
+- assertVisible: "Leave it empty to name it after its first note."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-new-chat
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "No notes here yet"
+    timeout: 5000
+- assertVisible: "New chat"
+- tapOn: "Write a note…"
+- inputText: "Ask the bank about the refund limits before Monday"
+- tapOn: "Send"
+- extendedWaitUntil:
+    visible: "Ask the bank about the refund…"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-named
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Checkout redesign"
+    timeout: 5000
+- assertVisible: "Ask the bank about the refund…"
+- takeScreenshot: 3-in-the-list

@@ -9,13 +9,38 @@
 
 import { askWaitingIn, holdsJob, waitingAsks } from "./jobAsk";
 import { nextRunLabel } from "./jobNextRun";
+import { quietSinceLastRun } from "./jobQuiet";
 import { runTrouble, type RunTrouble } from "./jobRunOutcome";
-import type { JobInfo } from "./jobsFormat";
+import { jobResultTone, type JobInfo } from "./jobsFormat";
 
 export type JobStanding = "cant-run" | "needs-you" | RunTrouble;
 
+// One that has since looked and found nothing works again.
 export function lastRunTrouble(job: JobInfo): RunTrouble | null {
-  return runTrouble(job.lastResult, job.lastVerified);
+  return quietSinceLastRun(job) ? null : runTrouble(job.lastResult, job.lastVerified);
+}
+
+export interface FailedStreak {
+  count: number;
+  // When it last worked: null if it never has, absent when the runs known don't
+  // go back that far.
+  workedAt?: number | null;
+}
+
+// How many of its last runs failed one after another. A skipped run isn't among
+// the runs, and one stopped by hand or out of room says neither.
+export function failedStreak(job: JobInfo): FailedStreak {
+  const runs = [...(job.recentRuns ?? [])].sort((a, b) => b.at - a.at);
+  let count = 0;
+  for (const run of runs) {
+    if (job.quietAt && job.quietAt > run.at) return { count, workedAt: job.quietAt };
+    if (runTrouble(run.result, run.verified)) count++;
+    else if (run.result !== "canceled" && jobResultTone(run.result) !== "warning") return { count, workedAt: run.at };
+  }
+  if (job.quietAt) return { count, workedAt: job.quietAt };
+  const oldest = runs[runs.length - 1];
+  const all = oldest !== undefined && job.runsSince !== undefined && oldest.at > job.runsSince;
+  return all ? { count, workedAt: null } : { count };
 }
 
 // A failed last run is news on an automation that is on and not doing anything
@@ -56,7 +81,16 @@ export function jobOnHold(job: JobInfo, project?: string): boolean {
   );
 }
 
-export type JobNext = { kind: "hold"; byCopy?: boolean } | { kind: "run"; when: string } | { kind: "manual" };
+/** Why Run now can't start it, in the words its button says. */
+export function runBlocked(job: JobInfo, project?: string): string | undefined {
+  if (!job.valid) return "Fix its settings first";
+  const asked = waitingAsks(job).some((ask) => holdsJob(ask) && (!project || askWaitingIn(ask, project)));
+  if (asked) return "Answer or skip its question first";
+  if (jobOnHold(job, project)) return "Remove the last run's copy first";
+  return job.enabled ? undefined : "Turn it on to run it";
+}
+
+export type JobNext = { kind: "hold"; byCopy?: boolean } | { kind: "paused"; until?: number } | { kind: "run"; when: string } | { kind: "manual" };
 
 /** An on-hold job's words where its next run would stand. */
 export function holdLabel(next: JobNext & { kind: "hold" }): string {
@@ -73,6 +107,7 @@ export function jobNext(job: JobInfo, project?: string): JobNext | null {
     const asked = waitingAsks(job).some((ask) => holdsJob(ask) && (!project || askWaitingIn(ask, project)));
     return asked ? { kind: "hold" } : { kind: "hold", byCopy: true };
   }
+  if (job.paused) return { kind: "paused", until: job.paused.until };
   const when = nextRunLabel(job.nextFireAt);
   return when ? { kind: "run", when } : null;
 }

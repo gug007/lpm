@@ -11,7 +11,6 @@ import {
   sameCommand,
   scopeList,
 } from "../../lpmCommands";
-import { useCommandsOpen } from "../../store/commandsOpen";
 import { useSkillsUnsaved } from "../../store/skillsUnsaved";
 import { useToolkitOpen } from "../../store/toolkitOpen";
 import {
@@ -66,6 +65,7 @@ import type { SkillMenuActions } from "./skillTreeContext";
 import { loadSkillSort, saveSkillSort, type SkillSort } from "./skillUsage";
 import { TwoSides } from "./TwoSides";
 import { useSkillFiles } from "./useSkillFiles";
+import { useSkillRequests } from "./useSkillRequests";
 import { useUnsavedGuard } from "./useUnsavedGuard";
 
 export interface CommandsViewProps {
@@ -93,7 +93,6 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
   const [sort, setSort] = useState<SkillSort>(loadSkillSort);
   const [picked, setPicked] = useState<ReadonlySet<string>>(NO_PICKS);
   const files = useSkillFiles(projectName);
-  const pendingDraft = useCommandsOpen((s) => (s.draft?.project === projectName ? s.draft.seq : null));
   const dirty = !!draft && !!lists && isDirty(draft, lists);
   const latest = useRef(draft);
   latest.current = draft;
@@ -126,17 +125,24 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
   const guard = useUnsavedGuard({ dirty, save });
   const { leave } = guard;
 
-  // Save as skill, from an input: a new skill holding that prompt, beside
-  // the one open.
-  useEffect(() => {
-    if (pendingDraft === null || !lists) return;
-    const body = useCommandsOpen.getState().takeDraft(projectName);
-    if (body === null) return;
-    leave(() => {
-      setViewing(null);
-      setDraft((open) => newDraft(open, lists, body));
-    });
-  }, [pendingDraft, lists, projectName, leave]);
+  // Opens `c`, as it is once `saved` is in place.
+  const openSkill = (c: CommandRef, saved: SavedSkill | null) => {
+    const now = skillAfterSave(projectName, c, saved);
+    if (!now) return;
+    setViewing(null);
+    setDraft(draftOf(now));
+  };
+
+  useSkillRequests(
+    projectName,
+    lists,
+    (body) =>
+      leave(() => {
+        setViewing(null);
+        setDraft((open) => lists && newDraft(open, lists, body));
+      }),
+    (skill) => leave(() => openSkill(skill, null)),
+  );
 
   // An untouched editor follows its file when the list is read again (a phone
   // or another window changed it), and closes once the file is gone.
@@ -168,14 +174,6 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
   const other = viewing ? findOther(lists, viewing) : null;
   const ops = skillOps({ projectName, lists, draft, setDraft });
   const pickedSkills = () => allCommands(lists).filter((c) => picked.has(commandKey(c)));
-
-  // Opens `c`, as it is once `saved` is in place.
-  const openSkill = (c: CommandRef, saved: SavedSkill | null) => {
-    const now = skillAfterSave(projectName, c, saved);
-    if (!now) return;
-    setViewing(null);
-    setDraft(draftOf(now));
-  };
 
   const moveOther = (scope: CommandScope, name: string, spot: OtherSpot) => {
     void attempt(() => moveOtherSkill(projectName, scope, name, spot.folder, spot.root));
@@ -236,6 +234,7 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
   };
 
   const menu: SkillMenuActions = {
+    projectName,
     lists,
     canOpen: (c) => !!c.path && canOpenSkillFile(files.reachOf(c.path, c.scope)),
     canReveal: (c) => !!c.path && canRevealSkillFile(files.reachOf(c.path, c.scope)),
@@ -252,7 +251,7 @@ export function CommandsView({ tabId, projectName, projectLabel, visible, focuse
       void ops.move(cs, to).then((landed) => {
         if (cs.length > 1) setPicked(new Set(landed));
       }),
-    copyTo: (cs, scope) => void ops.copyTo(cs, scope),
+    copyTo: (cs, to) => void ops.copyTo(cs, to),
     keepOut: (cs, keep) => void ops.keepOut(cs, keep),
     reveal: (c) => c.path && void revealInFinder(c.path),
     open: (c) => c.path && files.open(c.path),

@@ -94,7 +94,7 @@ internal fun McpServersHost(
                     viewModel.show(row.problem?.text ?: resources.getString(R.string.mcp_cant_edit))
                 }
             },
-            setOn = { row, on, agent -> viewModel.setOn(row, on, agent, resources::switched) },
+            setOn = { row, on, agent -> viewModel.setOn(row, on, agent, resources) },
             copyJson = { row ->
                 viewModel.copyJson(row, resources.getString(R.string.mcp_copied)) { json ->
                     scope.launch {
@@ -141,14 +141,7 @@ internal fun McpServersHost(
     editing?.let { McpServerFormSheet(project, session, it, onDismiss = { editing = null }) }
     McpConfirmAlert(
         confirm = confirm,
-        onConfirm = { c ->
-            if (c is McpConfirm.Remove) {
-                viewModel.remove(
-                    c.row,
-                    resources.getString(R.string.mcp_removed, c.row.name)
-                )
-            }
-        },
+        onConfirm = { c -> if (c is McpConfirm.Remove) viewModel.remove(c.row, resources) },
         onDismiss = { confirm = null }
     )
     problem?.let { p ->

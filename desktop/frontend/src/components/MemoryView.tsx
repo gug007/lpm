@@ -1,17 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "../notifications/toast";
-import {
-  DeleteMemorySession,
-  ReadMemorySessions,
-  RenameMemorySession,
-  WriteMemorySession,
-} from "../../bridge/commands";
-import { EventsOn } from "../../bridge/runtime";
-import { MEMORY_CHANGED_EVENT, type MemorySession } from "../types";
+import { DeleteMemorySession, RenameMemorySession, WriteMemorySession } from "../../bridge/commands";
+import type { MemorySession } from "../types";
 import { useAppStore } from "../store/app";
+import { useMemoryTabs } from "../hooks/useMemoryTabs";
 import { useNow } from "../hooks/useNow";
 import { useContentZoom } from "../hooks/useContentZoom";
-import { memoryOwner } from "../memoryOwner";
 import { memorySlug } from "../memorySlug";
 import { MemoryCreateForm } from "./MemoryCreateForm";
 import { MemoryEditor } from "./MemoryEditor";
@@ -21,7 +15,11 @@ import { MessageMarkdown } from "./MessageMarkdown";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { MemoryEmptyState } from "./memory/MemoryEmptyState";
 import { MemoryToolbar } from "./memory/MemoryToolbar";
+import { MemoryUnavailable } from "./memory/MemoryUnavailable";
+import { SessionTabs } from "./memory/SessionTabs";
 import { SharedMemoryNote } from "./memory/SharedMemoryNote";
+import { useMemoryEdit } from "./memory/useMemoryEdit";
+import { useMemoryFolder } from "./memory/useMemoryFolder";
 
 interface MemoryViewProps {
   projectName: string;
@@ -47,90 +45,35 @@ const SKELETON = (title: string) =>
 // follows the memory watcher. A duplicate shows its original's memory — the
 // backend decides that, so the folder it answers with names the owner.
 export function MemoryView({ projectName, visible, focused, target }: MemoryViewProps) {
-  const [sessions, setSessions] = useState<MemorySession[]>([]);
-  const [dir, setDir] = useState("");
-  const [loaded, setLoaded] = useState(false);
+  const { sessions, owner, loaded, error, refresh } = useMemoryFolder(projectName, visible);
   const [view, setView] = useState<View>({ kind: "list" });
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [baseline, setBaseline] = useState("");
   const [newTitle, setNewTitle] = useState("");
   const [query, setQuery] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [creating, setCreating] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<MemorySession | null>(null);
   const [pendingRename, setPendingRename] = useState<MemorySession | null>(null);
   const zoom = useContentZoom(visible && focused, ZOOM_KEY);
+  const tabs = useMemoryTabs(projectName);
+  const sshHost = useAppStore((s) => {
+    const project = s.projects.find((p) => p.name === projectName);
+    return project?.isRemote ? project.sshHost || "another computer" : "";
+  });
   useNow(visible, 30000);
 
-  const refresh = useCallback(async () => {
-    try {
-      const state = await ReadMemorySessions(projectName);
-      setSessions(state.sessions);
-      setDir(state.dir);
-    } catch {
-      setSessions([]);
-    } finally {
-      setLoaded(true);
-    }
-  }, [projectName]);
-
-  // Whoever owns the folder the backend answered with: the project itself, or
-  // the original this project is a copy of. Saves are announced under the
-  // owner's name, so the watcher needs no knowledge of copies.
-  const owner = memoryOwner(projectName, dir);
   const shared = owner !== "" && owner !== projectName;
   const ownerLabel = useAppStore((s) =>
     shared ? s.projects.find((p) => p.name === owner)?.label?.trim() || owner : "",
   );
 
-  useEffect(() => {
-    if (visible) void refresh();
-  }, [visible, refresh]);
-
-  useEffect(() => {
-    if (!visible) return;
-    const off = EventsOn(MEMORY_CHANGED_EVENT, (changed: string) => {
-      if (changed === projectName || changed === owner) void refresh();
-    });
-    return () => {
-      if (typeof off === "function") off();
-    };
-  }, [visible, projectName, owner, refresh]);
+  const detail = view.kind === "detail" ? sessions.find((s) => s.name === view.name) : undefined;
+  const { edit, saving, start: startEdit, stop: stopEdit, ...editing } = useMemoryEdit(projectName, detail, refresh);
 
   useEffect(() => {
     if (!target) return;
-    setEditing(false);
+    stopEdit();
     setView({ kind: "detail", name: target.name });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new request moves the page
   }, [target]);
-
-  const detail =
-    view.kind === "detail" ? sessions.find((s) => s.name === view.name) : undefined;
-
-  const startEdit = (session: MemorySession) => {
-    setDraft(session.content);
-    setBaseline(session.content);
-    setEditing(true);
-  };
-
-  const saveEdit = async () => {
-    if (!detail) return;
-    setSaving(true);
-    try {
-      await WriteMemorySession(projectName, detail.name, draft, baseline);
-      setEditing(false);
-      await refresh();
-    } catch (err) {
-      if (String(err).includes("modified")) {
-        toast.error("Changed on disk by an agent — reloaded the latest version");
-        setEditing(false);
-        await refresh();
-      } else {
-        toast.error(`Save memory: ${String(err)}`);
-      }
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const create = async () => {
     const name = memorySlug(newTitle);
@@ -140,7 +83,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
       setNewTitle("");
       return;
     }
-    setSaving(true);
+    setCreating(true);
     try {
       await WriteMemorySession(projectName, name, SKELETON(newTitle.trim()), undefined);
       await refresh();
@@ -149,12 +92,12 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
     } catch (err) {
       toast.error(`Create memory: ${String(err)}`);
     } finally {
-      setSaving(false);
+      setCreating(false);
     }
   };
 
   const backToList = () => {
-    setEditing(false);
+    stopEdit();
     setView({ kind: "list" });
   };
 
@@ -186,18 +129,20 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
     }
   };
 
+  const unavailable = view.kind !== "create" && !detail && (error !== "" || sshHost !== "");
   const empty = view.kind === "list" && sessions.length === 0;
+  const kept = detail && tabs.get(detail.name);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-primary)]">
-      {!empty && (
+      {!empty && !unavailable && (
         <MemoryToolbar
           projectName={projectName}
           view={view.kind}
           count={sessions.length}
           sharedWith={shared ? ownerLabel : ""}
           detail={detail}
-          editing={editing}
+          editing={edit !== null}
           zoom={zoom}
           onBack={backToList}
           onCreate={() => setView({ kind: "create" })}
@@ -207,13 +152,16 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
         />
       )}
 
-      {empty && loaded && (
+      {unavailable && <MemoryUnavailable sshHost={sshHost} error={error} onRetry={() => void refresh()} />}
+
+      {empty && loaded && !unavailable && (
         <MemoryEmptyState onCreate={() => setView({ kind: "create" })} />
       )}
 
-      {view.kind === "list" && sessions.length > 0 && (
+      {view.kind === "list" && sessions.length > 0 && !unavailable && (
         <MemorySessionList
           sessions={sessions}
+          tabs={tabs}
           zoom={zoom}
           query={query}
           onQuery={setQuery}
@@ -223,13 +171,15 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
         />
       )}
 
-      {view.kind === "detail" && !detail && loaded && (
+      {view.kind === "detail" && !detail && loaded && !unavailable && (
         <div className="flex min-h-0 flex-1 items-center justify-center px-6 pb-16 text-sm text-[var(--text-muted)]">
           This session was removed.
         </div>
       )}
 
-      {detail && !editing && (
+      {kept && !edit && <SessionTabs tabs={kept} className="shrink-0 border-b border-[var(--border)] px-4 py-1.5" />}
+
+      {detail && !edit && (
         <div
           className="min-h-0 flex-1 cursor-text overflow-y-auto"
           onDoubleClick={() => startEdit(detail)}
@@ -241,15 +191,15 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
         </div>
       )}
 
-      {detail && editing && (
+      {edit && (
         <MemoryEditor
-          draft={draft}
-          baseline={baseline}
+          edit={edit}
           saving={saving}
           zoom={zoom.zoom}
-          onChange={setDraft}
-          onCancel={() => setEditing(false)}
-          onSave={() => void saveEdit()}
+          onChange={editing.change}
+          onCancel={stopEdit}
+          onSave={() => void editing.save()}
+          onAddMine={() => void editing.addMine()}
         />
       )}
 
@@ -258,7 +208,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
           title={newTitle}
           slug={memorySlug(newTitle)}
           owner={owner || projectName}
-          saving={saving}
+          saving={creating}
           onChange={setNewTitle}
           onSubmit={() => void create()}
         />

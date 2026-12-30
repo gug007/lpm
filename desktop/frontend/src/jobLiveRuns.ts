@@ -17,6 +17,8 @@ export interface JobLiveRun {
   follows?: number;
   question?: string;
   answerTo?: string;
+  // What started it, as its history entry will say.
+  startedBy?: string;
   // Worked out from the row of an older lpm, which doesn't say if it's a reply.
   unexplained?: boolean;
 }

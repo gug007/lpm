@@ -48,5 +48,6 @@ export namespace notes {
   export type Draft = any;
   export type DraftFile = any;
   export type Message = any;
+  export type OtherHit = any;
   export type SearchHit = any;
 }

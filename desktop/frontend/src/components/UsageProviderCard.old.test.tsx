@@ -66,4 +66,35 @@ describe("UsageProviderCard with an old reading", () => {
     );
     expect(container.textContent).toContain("This account isn't signed in.");
   });
+
+  const minutes = (n: number) => n * 60 * 1000;
+  const card = (data: ProviderLimits, props: Partial<Parameters<typeof UsageProviderCard>[0]> = {}) => {
+    act(() => root.render(<UsageProviderCard data={data} now={NOW} title="Claude" {...props} />));
+    return [...container.querySelectorAll("button")].find((b) => /Read it now|Reading…/.test(b.textContent ?? ""));
+  };
+
+  it("offers a fresh reading beside the age of one past 15 minutes, keeping its numbers", () => {
+    const onRead = vi.fn();
+    expect(card(reading(minutes(10)), { reader: { busy: false, onRead } })).toBeUndefined();
+    expect(card(reading(minutes(40)))).toBeUndefined();
+    const button = card(reading(minutes(40)), { reader: { busy: false, onRead } })!;
+    expect(button.previousElementSibling?.textContent).toBe("updated 40m ago");
+    expect(container.textContent).toContain("limit reached");
+    act(() => button.click());
+    expect(onRead).toHaveBeenCalledOnce();
+    expect(card(reading(minutes(40)), { reader: { busy: true, onRead } })!.disabled).toBe(true);
+    card(reading(minutes(40)), { reader: { busy: false, onRead, error: "Claude didn't answer" } });
+    expect(container.textContent).toContain("Claude didn't answer");
+  });
+
+  it("tags Claude with its plan, never its last model, and Codex with its reading's", () => {
+    const now = { ...reading(0), label: "Opus 5.5" };
+    card(now, { plan: "Max 20x" });
+    expect(container.textContent).toContain("Max 20x");
+    expect(container.textContent).not.toContain("Opus");
+    card(now);
+    expect(container.textContent).not.toContain("Opus");
+    card({ ...now, provider: "codex", label: "Pro" });
+    expect(container.textContent).toContain("Pro");
+  });
 });

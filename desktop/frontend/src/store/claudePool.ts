@@ -7,11 +7,8 @@ import {
   SetClaudePool,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
-import { accountLabel, skipSentence } from "../claudePoolText";
 import { acceptPools } from "./acceptPools";
 import { useSettingsStore } from "./settings";
-import { useAppStore } from "./app";
-import { displayNameForProjectName } from "../components/ProjectNameDisplay";
 import type { ClaudeAccount } from "../types";
 
 export const MAIN_POOL = "__main__";
@@ -64,6 +61,9 @@ export interface ClaudePool {
   maxMembers: number;
   main: string[];
   allowed: string[];
+  // The main login's name, "" until it has one; unset from a machine too old
+  // to keep it.
+  mainLabel?: string;
   accounts: PoolAccount[];
   pools: PoolView[];
 }
@@ -75,6 +75,8 @@ export interface PoolPatch {
   allowed?: string[];
   consent?: boolean;
   confirm?: string[];
+  // "" takes the main login's name away.
+  mainLabel?: string;
 }
 
 // What the consent dialog is confirming: the settings change it unlocks, the
@@ -204,33 +206,7 @@ const offSettings = useSettingsStore.subscribe((s, prev) => {
   if (s.claudeLimitsEnabled !== prev.claudeLimitsEnabled) void useClaudePoolStore.getState().hydrate();
 });
 
-/** Automatic mode moved a pool's new sessions; say where and why. Sessions
- *  already running stay where they are, so the toast speaks of new ones.
- *  `where` names the pool's project or machine; `accounts` label a paired
- *  machine's accounts. */
-export function announceSwitch(
-  s: Switched,
-  pool: ClaudePool | null,
-  where: string,
-  accounts?: ClaudeAccount[],
-): void {
-  const to = accountLabel(s.to, pool, accounts);
-  const reason = s.pick.skipped.find((k) => k.id === s.from);
-  toast(`New Claude sessions${where} now use ${to}`, {
-    description: reason
-      ? `${skipSentence(s.from, reason.skip, pool, Date.now(), accounts)}.`
-      : `${to} is first in the list and has room.`,
-  });
-}
-
-const offSwitched = EventsOn("claude-account-switched", (raw) => {
-  const s = raw as Switched;
-  const project = s.project ? displayNameForProjectName(s.project, useAppStore.getState().projects) : "";
-  announceSwitch(s, useClaudePoolStore.getState().pool, project ? ` in ${project}` : "");
-});
-
 import.meta.hot?.dispose(() => {
   if (typeof offChanged === "function") offChanged();
-  if (typeof offSwitched === "function") offSwitched();
   offSettings();
 });

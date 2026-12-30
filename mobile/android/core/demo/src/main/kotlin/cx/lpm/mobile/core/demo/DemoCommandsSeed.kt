@@ -11,6 +11,7 @@ internal data class DemoCommand(
     val body: String,
     val keptOutOfGit: Boolean = false,
     val tracked: Boolean = true,
+    val agentsCanUse: Boolean = false,
     var runs: Int = 0,
     var lastRunAt: Long? = null,
     var ranAgo: Long? = null
@@ -20,7 +21,7 @@ internal data class DemoCommand(
 internal data class DemoOther(
     val name: String,
     val description: String,
-    val preview: String,
+    var preview: String,
     val agents: List<String>,
     val path: String,
     var folder: String? = null,

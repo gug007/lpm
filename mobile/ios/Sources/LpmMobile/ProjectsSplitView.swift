@@ -58,6 +58,7 @@ struct ProjectRoutes: ViewModifier {
 struct ProjectsStackDestinations: ViewModifier {
     let enabled: Bool
     @Binding var openTerminal: TerminalTarget?
+    @Binding var openAutomation: AutomationAtWork?
     @Binding var visiting: MachineVisit?
 
     func body(content: Content) -> some View {
@@ -66,6 +67,9 @@ struct ProjectsStackDestinations: ViewModifier {
                 .modifier(ProjectRoutes())
                 .navigationDestination(item: $openTerminal) { target in
                     NotificationTerminalDestination(projectName: target.project, terminalId: target.terminalId)
+                }
+                .navigationDestination(item: $openAutomation) { line in
+                    AutomationDetailView(project: line.project, jobId: line.jobId)
                 }
                 .navigationDestination(item: $visiting) { MachineVisitScreen(visit: $0) }
         } else {

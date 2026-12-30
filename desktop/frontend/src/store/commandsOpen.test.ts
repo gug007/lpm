@@ -11,19 +11,19 @@ describe("useCommandsOpen", () => {
 
   it("turns the Skills tab back to its skills for a request, even after MCP servers were shown", () => {
     useCommandsOpen.getState().request("web", undefined, "mcp");
-    expect(useCommandsOpen.getState().takeView("web")).toBe("mcp");
+    expect(useCommandsOpen.getState().take("view", "web")).toBe("mcp");
     expect(loadSkillsTabView()).toBe("mcp");
 
     useCommandsOpen.getState().request("web", "Summarize the diff");
     expect(loadSkillsTabView()).toBe("skills");
-    expect(useCommandsOpen.getState().takeView("web")).toBe("skills");
-    expect(useCommandsOpen.getState().takeDraft("web")).toBe("Summarize the diff");
+    expect(useCommandsOpen.getState().take("view", "web")).toBe("skills");
+    expect(useCommandsOpen.getState().take("draft", "web")).toBe("Summarize the diff");
   });
 
   it("hands the view to its own project's tab once", () => {
     useCommandsOpen.getState().request("web", undefined, "mcp");
-    expect(useCommandsOpen.getState().takeView("api")).toBeNull();
-    expect(useCommandsOpen.getState().takeView("web")).toBe("mcp");
-    expect(useCommandsOpen.getState().takeView("web")).toBeNull();
+    expect(useCommandsOpen.getState().take("view", "api")).toBeNull();
+    expect(useCommandsOpen.getState().take("view", "web")).toBe("mcp");
+    expect(useCommandsOpen.getState().take("view", "web")).toBeNull();
   });
 });

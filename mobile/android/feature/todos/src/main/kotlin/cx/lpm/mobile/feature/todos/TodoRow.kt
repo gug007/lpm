@@ -150,7 +150,7 @@ private fun StandingText(todo: Todo, asks: Boolean, now: Long) {
     val colors = LpmTheme.colors
     val agent = providerMeta(todo.agent).short
     val text = when (todo.status) {
-        Todo.Status.Review -> stringResource(R.string.todos_finished, agent)
+        Todo.Status.Review -> stringResource(todo.ended.said, agent)
 
         Todo.Status.Running -> if (asks) {
             stringResource(R.string.todos_needs_you, agent)
@@ -173,7 +173,7 @@ private fun StandingText(todo: Todo, asks: Boolean, now: Long) {
         },
         color = when {
             asks -> AgentState.NeedsYou.tint
-            todo.status == Todo.Status.Review -> colors.tint
+            todo.status == Todo.Status.Review -> todo.ended.tint
             else -> colors.secondaryLabel
         },
         maxLines = 1
@@ -249,7 +249,7 @@ private fun TodoMark(todo: Todo, onTick: () -> Unit) {
                 if (done) R.string.todos_not_done else R.string.todos_mark_done
             ),
             tint = if (todo.status == Todo.Status.Review) {
-                LpmTheme.colors.tint
+                todo.ended.tint
             } else {
                 LpmTheme.colors.secondaryLabel
             },

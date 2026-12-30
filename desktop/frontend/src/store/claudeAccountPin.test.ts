@@ -10,6 +10,7 @@ import type { ProjectInfo } from "../types";
 import { useAccountsStore } from "./accounts";
 import { useAppStore } from "./app";
 import { setClaudeAccountChoice } from "./claudeAccountPin";
+import { useClaudePoolStore, type ClaudePool } from "./claudePool";
 
 const work = { kind: "pin", id: "work" } as const;
 
@@ -36,4 +37,17 @@ it("sets the rest when one fails, and names that one", async () => {
   expect(await setClaudeAccountChoice(["web", "api", "docs"], work)).toEqual(["web", "docs"]);
   expect(mocks.error).toHaveBeenCalledExactlyOnceWith("Failed to change the Claude account for api: no file");
   expect(mocks.success).toHaveBeenCalledExactlyOnceWith("New Claude sessions in 2 projects use Work");
+});
+
+it("says what going by Settings means now", async () => {
+  useClaudePoolStore.setState({ pool: { active: false, mainLabel: "Personal", pools: [] } as unknown as ClaudePool });
+  await setClaudeAccountChoice(["web"], { kind: "main" });
+  expect(mocks.success).toHaveBeenLastCalledWith("New Claude sessions in web use the same as Settings", {
+    description: "Switching is off, so Personal.",
+  });
+  await setClaudeAccountChoice(["web"], { kind: "pin", id: "" });
+  expect(mocks.success).toHaveBeenLastCalledWith("New Claude sessions in web use Personal");
+  useClaudePoolStore.setState({ pool: null });
+  await setClaudeAccountChoice(["web"], { kind: "pin", id: "" });
+  expect(mocks.success).toHaveBeenLastCalledWith("New Claude sessions in web use your main login");
 });

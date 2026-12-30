@@ -63,9 +63,9 @@ private fun statSessions(zone: ZoneId, now: Instant): List<StatSession> {
         "storefront",
         "storefront",
         "api-gateway",
-        "storefront",
+        "storefront-redesign",
         "mobile-app",
-        "storefront",
+        "Removed projects/landing-page",
         "blog",
         "design-system"
     )
@@ -142,6 +142,18 @@ private fun breakdownDicts(
     }
 }
 
+/** Each agent's tokens under [date], a day's or an hour's. */
+private fun activityDict(date: String, sessions: List<StatSession>): Dict {
+    val claude = sessions.filter { it.provider == "claude" }.sumOf { it.input + it.output }
+    val codex = sessions.filter { it.provider == "codex" }.sumOf { it.input + it.output }
+    return mapOf(
+        "date" to date,
+        "claudeTokens" to claude,
+        "codexTokens" to codex,
+        "totalTokens" to claude + codex
+    )
+}
+
 internal fun DemoServer.statsPayload(days: Int): Dict {
     val zone = clock.zone
     val now = clock.instant()
@@ -157,16 +169,16 @@ internal fun DemoServer.statsPayload(days: Int): Dict {
         val daySessions = included.filter { it.dayIndex == d }
         if (daySessions.isEmpty()) return@mapNotNull null
         val day = today.minusDays(d.toLong())
-        val claude = daySessions.filter { it.provider == "claude" }.sumOf { it.input + it.output }
-        val codex = daySessions.filter { it.provider == "codex" }.sumOf { it.input + it.output }
-        mapOf(
-            // ISO yyyy-MM-dd, as the Mac writes it.
-            "date" to day.toString(),
-            "claudeTokens" to claude,
-            "codexTokens" to codex,
-            "totalTokens" to claude + codex
-        )
+        // ISO yyyy-MM-dd, as the Mac writes it.
+        activityDict(day.toString(), daySessions)
     }
+    val lastDay = daily.lastOrNull()?.get("date") ?: ""
+    val hours = included
+        .groupBy { Instant.ofEpochMilli(it.lastAt).atZone(zone).hour }
+        .toSortedMap()
+        .map { (hour, sessions) ->
+            activityDict("${lastDay}T${hour.toString().padStart(2, '0')}", sessions)
+        }
 
     val recent = included.sortedByDescending { it.lastAt }.take(12).map { s ->
         mapOf(
@@ -175,32 +187,38 @@ internal fun DemoServer.statsPayload(days: Int): Dict {
             "model" to s.model,
             "startedAt" to s.startedAt,
             "lastAt" to s.lastAt,
-            "tokens" to sessionTokensDict(s)
+            "tokens" to sessionTokensDict(s),
+            "models" to listOf(
+                mapOf(
+                    "provider" to s.provider,
+                    "model" to s.model,
+                    "tokens" to sessionTokensDict(s)
+                )
+            )
         )
     }
 
     val providerLabels = mapOf("claude" to "Claude Code", "codex" to "Codex")
     val modelProviders = included.associate { it.model to it.provider }
-    return mapOf(
-        "t" to "stats",
-        "ok" to true,
-        "stats" to mapOf(
-            "generatedAt" to nowMs,
-            // Echo the requested period: the phone drops a reply whose days don't match
-            // the current selection.
-            "days" to days,
-            "sessions" to included.size,
-            "totals" to totals.tokensDict,
-            "providers" to breakdownDicts(included, { it.provider }) { providerLabels[it] ?: it },
-            "projects" to breakdownDicts(included, { it.project }) { it },
-            "models" to breakdownDicts(included, { it.model }) { it }
-                .map { it + ("provider" to modelProviders[it["key"] as String]) },
-            "daily" to daily,
-            "recentSessions" to recent,
-            "sources" to listOf(
-                mapOf("provider" to "claude", "files" to all.count { it.provider == "claude" }),
-                mapOf("provider" to "codex", "files" to all.count { it.provider == "codex" })
-            )
+    val stats = mutableMapOf<String, Any?>(
+        "generatedAt" to nowMs,
+        // Echo the requested period: the phone drops a reply whose days don't match
+        // the current selection.
+        "days" to days,
+        "sessions" to included.size,
+        "totals" to totals.tokensDict,
+        "providers" to breakdownDicts(included, { it.provider }) { providerLabels[it] ?: it },
+        "projects" to breakdownDicts(included, { it.project }) { it },
+        "models" to breakdownDicts(included, { it.model }) { it }
+            .map { it + ("provider" to modelProviders[it["key"] as String]) },
+        "daily" to daily,
+        "copies" to mapOf("storefront-redesign" to "storefront"),
+        "recentSessions" to recent,
+        "sources" to listOf(
+            mapOf("provider" to "claude", "files" to all.count { it.provider == "claude" }),
+            mapOf("provider" to "codex", "files" to all.count { it.provider == "codex" })
         )
     )
+    if (days == 1) stats["hours"] = hours
+    return mapOf("t" to "stats", "ok" to true, "stats" to stats)
 }

@@ -596,8 +596,8 @@ class TerminalViewModel @AssistedInject constructor(
         terminals?.continueWithModel(uiState.value.terminal ?: return)
     }
 
-    fun continueAtReset() {
-        terminals?.continueAtReset(uiState.value.terminal ?: return)
+    fun continueAtReset(all: Boolean) {
+        terminals?.continueAtReset(uiState.value.terminal ?: return, all)
     }
 
     fun cancelContinue(continues: LimitStop.Continues) {

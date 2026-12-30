@@ -5,8 +5,8 @@ import SwiftUI
 /// dashes and would quietly rewrite the markdown as the user types.
 ///
 /// Saving is compare-and-swap against the text this sheet loaded, so an agent that
-/// wrote the same session first is caught instead of overwritten: the store
-/// reloads the newer version and this sheet reseeds from it.
+/// wrote the same session first is caught instead of overwritten: the edit stays,
+/// over the newer version the store then reads.
 struct MemoryEditorSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -57,7 +57,7 @@ struct MemoryEditorSheet: View {
         .onChange(of: model.memory.savedTick[key]) { _, tick in
             if tick != nil { dismiss() }
         }
-        .alert("Session changed on your Mac", isPresented: conflictPresented) {
+        .alert("This session changed", isPresented: conflictPresented) {
             Button("OK", role: .cancel) { model.memory.consumeConflict(project, name: name) }
         } message: {
             Text(model.memory.conflictNotice[key] ?? "")
@@ -69,12 +69,17 @@ struct MemoryEditorSheet: View {
         }
     }
 
-    /// Reseed from the held document whenever a newer one arrives — the first
-    /// load, a live refresh, or the reload that follows a lost compare-and-swap.
+    /// Reseed from the held document whenever a newer one arrives — the first load or
+    /// a live refresh. An edit stays: a save that was refused, and said so, goes over
+    /// the newer text next; any other keeps the text it started from.
     private func seed() {
         guard seededRevision != revision,
               let content = model.memory.document(project, name: name)?.content else { return }
         seededRevision = revision
+        guard !dirty else {
+            if model.memory.conflictNotice[key] != nil { baseline = content }
+            return
+        }
         draft = content
         baseline = content
     }

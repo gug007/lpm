@@ -97,6 +97,17 @@ func computePace(_ win: LimitWindow?, windowMs: Double, now: Double) -> Pace? {
                 verdict: verdict, exhaustsInMs: exhaustsInMs)
 }
 
+/// How long a window burning faster than it refills has left; nil when it lasts
+/// until its reset.
+func runsOutIn(_ pace: Pace?) -> Double? {
+    guard let pace, !pace.expired, pace.verdict == .over else { return nil }
+    return pace.exhaustsInMs
+}
+
+/// Below this a fast start is just a start: it says little about where the window
+/// ends up. The desktop's `WARN_FROM_PERCENT`.
+private let warnFromPercent = 60.0
+
 /// When a window turns over, as a bare duration ("4d 10h", "now"); empty when
 /// the tool did not say. The desktop sidebar's `resetDurationShort`.
 func resetShort(_ resetsAt: Int, now: Double) -> String {
@@ -130,30 +141,41 @@ struct PickedWindow {
     let label: String
     let short: String
     let windowMs: Double
+
+    fileprivate func timeLeft(_ now: Double) -> Double? {
+        guard let win, win.usedPercent > warnFromPercent else { return nil }
+        return runsOutIn(computePace(win, windowMs: windowMs, now: now))
+    }
 }
 
 /// A tool's or account's use as of `now`, as a usage row reads it: the weekly
 /// window — the one that actually runs out on people, and the desktop sidebar's
 /// default — falling back to the 5-hour one, with the other one for the row's
 /// lower lane. A 5-hour limit that is used up takes the row until it resets, unless
-/// the weekly one is too and keeps the account waiting longer. A window past its
+/// the weekly one is too and keeps the account waiting longer. Where it `warns`, a
+/// window about to run out before its reset takes it too, the sooner of two. A window past its
 /// reset describes one that no longer exists and is left out. A plan without a
 /// 5-hour window has the weekly one alone.
 struct UsageReading {
     let main: PickedWindow
     let other: PickedWindow?
+    /// How long `main` has left when it runs out before its reset; only where it warns.
+    let outIn: Double?
     let now: Double
 
-    init(weekly: LimitWindow?, fiveHour: LimitWindow?, noFiveHour: Bool = false, now: Double) {
+    init(weekly: LimitWindow?, fiveHour: LimitWindow?, noFiveHour: Bool = false, warns: Bool = false, now: Double) {
         let week = PickedWindow(win: liveWindow(weekly, now: now), label: "weekly", short: "", windowMs: weeklyMs)
         let five = PickedWindow(win: liveWindow(fiveHour, now: now), label: "5-hour", short: "5h",
                                 windowMs: fiveHourMs)
+        let wait = (five: blockedUntil(five.win), week: blockedUntil(week.win))
+        let left = !warns || wait.five > 0 || wait.week > 0
+            ? (five: nil, week: nil) : (five: five.timeLeft(now), week: week.timeLeft(now))
         if noFiveHour {
-            (main, other) = (week, nil)
-        } else if week.win == nil || blockedUntil(five.win) > blockedUntil(week.win) {
-            (main, other) = (five, week)
+            (main, other, outIn) = (week, nil, left.week)
+        } else if week.win == nil || wait.five > wait.week || (left.five ?? .infinity) < (left.week ?? .infinity) {
+            (main, other, outIn) = (five, week, left.five)
         } else {
-            (main, other) = (week, five)
+            (main, other, outIn) = (week, five, left.week)
         }
         self.now = now
     }

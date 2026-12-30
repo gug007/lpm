@@ -18,7 +18,7 @@ import {
   saveJob,
   saveJobGlobal,
 } from "./jobsConfig";
-import { saveJobDraft, scopeProject } from "./jobsSave";
+import { draftFolders, saveJobDraft, scopeProject } from "./jobsSave";
 
 function draftWith(scope: Partial<JobDraft>): JobDraft {
   return { ...defaultJobDraft(), label: "Nightly", cmd: "make", runMode: "cmd", ...scope };
@@ -41,7 +41,24 @@ describe("scopeProject", () => {
   });
 });
 
+describe("draftFolders", () => {
+  it("names the folders the commands act on", () => {
+    const all = ["api", "web", "docs"];
+    expect(draftFolders(draftWith({ targets: ["api", "web"] }), all)).toEqual(["api", "web"]);
+    expect(draftFolders(draftWith({ everyProject: true }), all)).toEqual(all);
+    expect(draftFolders(draftWith({}), all)).toEqual([""]);
+    expect(draftFolders(draftWith({}), all, "abcdef01")).toEqual(["peer-abcdef01-"]);
+  });
+});
+
 describe("saveJobDraft", () => {
+  it("keeps what the config says of the switch", async () => {
+    await saveJobDraft(draftWith({ targets: ["api"], enabled: false }), { project: "api", id: "n", source: "project" }, []);
+    expect(saveJob).toHaveBeenLastCalledWith("api", "n", expect.objectContaining({ enabled: false }));
+    await saveJobDraft(draftWith({ targets: ["api"] }), { project: "api", id: "n", source: "project" }, []);
+    expect(saveJob).toHaveBeenLastCalledWith("api", "n", expect.not.objectContaining({ enabled: expect.anything() }));
+  });
+
   it("writes a one-project job into that project's config", async () => {
     const id = await saveJobDraft(draftWith({ targets: ["api"] }), null, []);
     expect(id).toBe("nightly");

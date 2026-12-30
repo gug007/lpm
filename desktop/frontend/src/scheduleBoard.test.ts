@@ -105,7 +105,9 @@ describe("buildBoard", () => {
     const band = board.rows.find((r) => r.kind === "band");
     if (band?.kind !== "band") throw new Error("expected a band row");
     expect(band.cells[0].items).toHaveLength(3);
-    expect(band.cells[0].hidden).toBe(3);
+    expect(band.cells[0].hidden).toHaveLength(3);
+    const shown = [...band.cells[0].items, ...band.cells[0].hidden].map((slot) => slot.at);
+    expect(shown).toEqual([...shown].sort((a, b) => a - b));
   });
 
   it("keeps manual and invalid jobs off the grid but not out of the view", () => {

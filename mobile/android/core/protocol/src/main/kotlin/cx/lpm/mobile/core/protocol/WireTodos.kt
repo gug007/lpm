@@ -23,12 +23,17 @@ sealed interface WireTodos {
     }
 
     /** Changes what's given; [nextOn] "" is any day, only where `features` has "todosNextOn". */
-    fun todoUpdate(id: String, status: String? = null, nextOn: String? = null): String =
-        frame("todoUpdate") {
-            put("id", id)
-            if (status != null) put("status", status)
-            if (nextOn != null) put("nextOn", nextOn)
-        }
+    fun todoUpdate(
+        id: String,
+        status: String? = null,
+        nextOn: String? = null,
+        project: String? = null
+    ): String = frame("todoUpdate") {
+        put("id", id)
+        if (status != null) put("status", status)
+        if (nextOn != null) put("nextOn", nextOn)
+        if (project != null) put("project", project)
+    }
 
     fun todoMove(id: String, before: String?, after: String?): String = frame("todoMove") {
         put("id", id)

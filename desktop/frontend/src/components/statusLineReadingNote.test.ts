@@ -9,6 +9,7 @@ const spec = (ids: SegmentId[]): CustomSpec => ({
   meterWidth: 7,
   icons: false,
   gitStatus: false,
+  resetTimes: false,
 });
 
 describe("statusLineReadingNote", () => {

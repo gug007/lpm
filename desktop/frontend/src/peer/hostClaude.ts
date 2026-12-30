@@ -60,8 +60,15 @@ export async function saveHostAccounts(slug: string, accounts: ClaudeAccount[]):
   await PeerInvoke(slug, "save_claude_accounts", { a: { accounts } });
 }
 
-export async function removeHostAccount(slug: string, id: string): Promise<void> {
-  await PeerInvoke(slug, "remove_claude_account", { id });
+export async function removeHostAccount(slug: string, id: string, keepConversations: boolean): Promise<void> {
+  await PeerInvoke(slug, "remove_claude_account", { id, keepConversations });
+}
+
+// Null from a machine whose lpm can't move them: it would delete them whatever
+// was picked here.
+export async function hostAccountConversations(slug: string, id: string): Promise<number | null> {
+  const count: unknown = await PeerInvoke(slug, "claude_account_conversations", { id }).catch(() => null);
+  return typeof count === "number" ? count : null;
 }
 
 export async function updateHostPool(slug: string, patch: PoolPatch): Promise<ClaudePool | null> {

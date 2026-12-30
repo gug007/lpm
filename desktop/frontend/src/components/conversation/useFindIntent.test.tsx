@@ -4,7 +4,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LookedBack, Sought } from "../../conversation/useConversationFeed";
 import type { ConversationItem } from "../../conversation/types";
-import { setFindIntent } from "../../store/conversationFindIntent";
+import { findIntents } from "../../store/conversationFindIntent";
 import type { ConversationFind } from "./useConversationFind";
 import { useFindIntent } from "./useFindIntent";
 
@@ -36,7 +36,7 @@ afterEach(() => act(() => root.unmount()));
 const finds = (id: string | undefined, entries: number) => lookBack.mockResolvedValue({ id, entries, show: say("load") as () => void });
 
 it("opens find on the words at the entry picked, once the chat is loaded", async () => {
-  setFindIntent("s1", "gift card", "b");
+  findIntents.set("s1", { query: "gift card", item: "b" });
   await draw(false);
   expect(did).toEqual([]);
   await draw(true, ["a", "b"]);
@@ -47,7 +47,7 @@ it("opens find on the words at the entry picked, once the chat is loaded", async
 });
 
 it("loads back to an entry further back than what the chat shows first", async () => {
-  setFindIntent("s1", "gift card", "a");
+  findIntents.set("s1", { query: "gift card", item: "a" });
   finds("a", 40);
   await draw(true, ["z"]);
   expect(lookBack.mock.calls).toEqual([[{ entry: "a" }]]);
@@ -55,20 +55,20 @@ it("loads back to an entry further back than what the chat shows first", async (
 });
 
 it("goes to one far back with find shut, which would draw everything on the way", async () => {
-  setFindIntent("s1", "gift card", "a");
+  findIntents.set("s1", { query: "gift card", item: "a" });
   finds("a", 3000);
   await draw(true, ["z"]);
   expect(did).toEqual(['goFar "a"', "load"]);
 });
 
 it("goes to the latest match when no line was picked", async () => {
-  setFindIntent("s1", "gift card");
+  findIntents.set("s1", { query: "gift card" });
   await draw(true, ["z"]);
   expect(did).toEqual(["show", 'search "gift card"', 'aim "latest"', "focus"]);
 });
 
 it("goes to the latest match when the entry is gone", async () => {
-  setFindIntent("s1", "lamp", "gone");
+  findIntents.set("s1", { query: "lamp", item: "gone" });
   finds(undefined, 40);
   await draw(true, ["z"]);
   expect(did).toEqual(["show", 'search "lamp"', 'aim "latest"', "focus"]);
@@ -76,6 +76,6 @@ it("goes to the latest match when the entry is gone", async () => {
 
 it("finds in a chat that's on screen already, in another pane", async () => {
   await draw(true, ["a"]);
-  await act(async () => setFindIntent("s1", "gift card", "a"));
+  await act(async () => findIntents.set("s1", { query: "gift card", item: "a" }));
   expect(did).toEqual(["show", 'search "gift card"', 'aim {"entry":"a"}', "focus"]);
 });

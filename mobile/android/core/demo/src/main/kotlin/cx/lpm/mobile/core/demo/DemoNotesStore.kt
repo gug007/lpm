@@ -103,15 +103,43 @@ internal fun DemoServer.addNote(
     )
     world.noteMessages.getOrPut(project) { mutableListOf() }.add(note)
     chat.updatedAt = now
+    nameAfterFirstNote(project, chat, text, attachments.firstOrNull()?.name)
     return AddNoteResult.Success(note)
 }
 
+/** A chat made without a name takes the first words of its first note. */
+private fun DemoServer.nameAfterFirstNote(
+    project: String,
+    chat: DemoWorld.NoteChatRec,
+    text: String,
+    file: String?
+) {
+    if (chat.title != NEW_CHAT_TITLE) return
+    if (world.noteMessages[project].orEmpty().count { it.chatId == chat.id } != 1) return
+    val words = text.split("\n").map { it.trimmingWhitespaces() }.firstOrNull { it.isNotEmpty() }
+        ?: file ?: return
+    chat.title = if (words.graphemeCount() <= LONGEST_TITLE) {
+        words
+    } else {
+        words.graphemePrefix(LONGEST_TITLE).substringBeforeLast(" ") + "…"
+    }
+}
+
+/** What a phone calls a chat made without a name (`NotesStore.NEW_CHAT_TITLE`). */
+private const val NEW_CHAT_TITLE = "New chat"
+private const val LONGEST_TITLE = 32
+
 internal fun DemoServer.noteHits(project: String, query: String, limit: Int): List<Dict> {
-    val term = query.trimmingWhitespacesAndNewlines()
-    if (term.isEmpty()) return emptyList()
+    val words = query.lowercase().split(whitespace).filter { it.isNotEmpty() }
+    if (words.isEmpty()) return emptyList()
     val titles = (world.noteChats[project] ?: emptyList()).associate { it.id to it.title }
     return (world.noteMessages[project] ?: emptyList())
-        .filter { it.text.contains(term, ignoreCase = true) }
+        .filter { note ->
+            words.all {
+                note.text.holds(it) ||
+                    note.filesNamed(listOf(it)).isNotEmpty()
+            }
+        }
         // Newest first across every chat, so this orders on the timestamp rather than
         // the per-chat paging seq.
         .sortedWith(compareByDescending<DemoWorld.NoteRec> { it.ts }.thenByDescending { it.seq })
@@ -122,10 +150,22 @@ internal fun DemoServer.noteHits(project: String, query: String, limit: Int): Li
                 "chatId" to note.chatId,
                 "chatTitle" to (titles[note.chatId] ?: ""),
                 "ts" to note.ts,
-                "snippet" to noteSnippet(note.text, term)
+                "snippet" to noteSnippet(
+                    note.text,
+                    words.firstOrNull { note.text.holds(it) } ?: words.first()
+                ),
+                "files" to
+                    note.filesNamed(words).map { mapOf("name" to it.name, "size" to it.size) }
             )
         }
 }
+
+private val whitespace = Regex("\\s+")
+
+private fun String.holds(word: String): Boolean = contains(word, ignoreCase = true)
+
+private fun DemoWorld.NoteRec.filesNamed(words: List<String>): List<DemoWorld.NoteAttachmentRec> =
+    attachments.filter { file -> words.any { file.name.holds(it) } }
 
 /**
  * Drop the bytes of attachments no note references any more, the way a chat delete

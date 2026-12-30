@@ -8,6 +8,8 @@ const notes = vi.hoisted(() => ({
   list: vi.fn(),
   create: vi.fn(),
   search: vi.fn(),
+  others: vi.fn(),
+  read: vi.fn(),
   rename: vi.fn(),
   pin: vi.fn(),
   add: vi.fn(),
@@ -24,6 +26,7 @@ vi.mock("../../bridge/commands", () => ({
   NotesListChats: notes.list,
   NotesCreateChat: notes.create,
   NotesSearch: notes.search,
+  NotesSearchOthers: notes.others,
   NotesRenameChat: notes.rename,
   NotesSetChatPinned: notes.pin,
   NotesAddMessage: notes.add,
@@ -35,7 +38,7 @@ vi.mock("../../bridge/commands", () => ({
   NotesAddDraftFile: (_project: string, _chat: string, id: string, file: object) =>
     Promise.resolve({ ...file, id, hash: `hash-${id}` }),
   NotesRemoveDraftFiles: () => Promise.resolve(null),
-  NotesReadAttachment: () => Promise.resolve("eA=="),
+  NotesReadAttachment: notes.read,
   SetClipboardText: notes.copy,
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
@@ -74,7 +77,8 @@ vi.mock("./ChatList", () => ({
   ),
 }));
 
-import { NotesView, activeChatStorageKey } from "./NotesView";
+import { NotesView } from "./NotesView";
+import { activeChatStorageKey } from "./notes/activeChat";
 
 const hit = (snippet: string) => ({ id: snippet, chatId: "a", chatTitle: "General", snippet, ts: "2026-12-21T10:00:00Z" });
 
@@ -99,6 +103,8 @@ beforeEach(() => {
   notes.remove.mockResolvedValue(null);
   notes.removeChat.mockResolvedValue(null);
   notes.copy.mockResolvedValue(null);
+  notes.others.mockResolvedValue([]);
+  notes.read.mockResolvedValue("eA==");
   client = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000, retry: false } } });
   host = document.createElement("div");
   document.body.appendChild(host);

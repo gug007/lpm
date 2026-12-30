@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.demo
 
+import java.time.Instant
 import java.time.LocalTime
 import java.time.ZonedDateTime
 import java.util.Locale
@@ -7,11 +8,18 @@ import java.util.Locale
 // Automation schedules (next fire times) and the editor's YAML-shaped job body.
 
 internal fun DemoServer.refreshNextFires() {
+    if (world.jobsPause?.until?.let { it <= nowSeconds() } == true) world.jobsPause = null
     for (j in world.jobs) j.nextFireAt = if (j.enabled) nextFire(j) else null
 }
 
+/**
+ * The first run by the schedule, once a pause is over; none while nobody knows when that
+ * is.
+ */
 internal fun DemoServer.nextFire(j: DemoWorld.Job): Long? {
-    val now = clock.instant()
+    val pause = world.jobsPause
+    if (pause != null && pause.until == null) return null
+    val now = maxOf(clock.instant(), Instant.ofEpochSecond(pause?.until ?: 0))
     when (j.scheduleMode) {
         "manual" -> return null
 
@@ -86,6 +94,7 @@ internal fun applyBody(body: Dict, j: DemoWorld.Job) {
     j.label = body.string("label") ?: ""
     j.emoji = body.string("emoji") ?: ""
     j.duplicate = body.bool("duplicate") == true
+    j.targets = body.list("projects")?.map(::describing)
 
     val schedule = body.dict("schedule") ?: emptyMap()
     val every = schedule["every"]
@@ -106,18 +115,23 @@ internal fun applyBody(body: Dict, j: DemoWorld.Job) {
     }
 
     val run = body.dict("run") ?: emptyMap()
-    if (!run.string("action").isNullOrEmpty()) {
+    val action = run.string("action")
+    val cmd = run.string("cmd")
+    if (!action.isNullOrEmpty()) {
         j.runKind = "action"
+        j.summary = action
         j.agent = ""
         j.model = ""
         j.effort = ""
-    } else if (!run.string("cmd").isNullOrEmpty()) {
+    } else if (!cmd.isNullOrEmpty()) {
         j.runKind = "cmd"
+        j.summary = cmd
         j.agent = ""
         j.model = ""
         j.effort = ""
     } else {
         j.runKind = "prompt"
+        j.summary = run.string("prompt") ?: ""
         j.agent = (run.string("agent") ?: "").lowercase()
         j.model = run.string("model") ?: ""
         j.effort = (run.string("effort") ?: "").lowercase()

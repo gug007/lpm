@@ -74,7 +74,7 @@ private struct McpToastHost: ViewModifier {
                         .padding(.bottom, 12)
                         .id(toast.id)
                         .transition(.opacity.combined(with: .offset(y: 8)))
-                        .allowsHitTesting(toast.action != nil)
+                        .allowsHitTesting(!toast.actions.isEmpty)
                         .task(id: toast.id) {
                             UIAccessibility.post(notification: .announcement,
                                                  argument: [toast.text, toast.detail].compactMap { $0 }

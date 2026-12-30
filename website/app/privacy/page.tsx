@@ -87,7 +87,8 @@ export default function PrivacyPage() {
             skills.sh or linked in from a git clone, the Skills tab asks its
             source for a newer version at most once an hour: GitHub&rsquo;s API,
             without your account, or the clone&rsquo;s own remote through git.
-            Update runs npx skills update or git pull for you.
+            What changed reads the skill&rsquo;s newer files the same way, when
+            you click it. Update runs npx skills update or git pull for you.
           </li>
           <li>
             <strong>Link icons</strong>: when a project&rsquo;s About holds a

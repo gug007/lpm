@@ -18,6 +18,8 @@ struct ConversationRowActions {
     let onForkCopy: ((String) -> Void)?
     /// Asks about words of an entry, by its id, in a fork; nil for an agent that can't fork.
     var onAskAside: ((String, String) -> Void)?
+    /// Keeps words of an entry as a to-do of the project; nil on a Mac without them.
+    var onTodo: ((String) -> Void)?
     /// Opens a new terminal with a shell block's commands typed; nil where the Mac can't.
     var onRunCommand: ((String) -> Void)?
     /// The work rows opened, finished turns' and runs of steps', by row.
@@ -87,6 +89,7 @@ struct ConversationRowView: View, Equatable {
             && (a.actions.onRewind == nil) == (b.actions.onRewind == nil)
             && (a.actions.onForkCopy == nil) == (b.actions.onForkCopy == nil)
             && (a.actions.onAskAside == nil) == (b.actions.onAskAside == nil)
+            && (a.actions.onTodo == nil) == (b.actions.onTodo == nil)
             && (a.actions.onRunCommand == nil) == (b.actions.onRunCommand == nil)
             && (a.actions.onOpenTab == nil) == (b.actions.onOpenTab == nil)
     }
@@ -180,6 +183,7 @@ struct ConversationRowView: View, Equatable {
                            onCompose: actions.onCompose, pin: pin, onFork: actions.onFork.map { fork in { fork(at) } },
                            onForkCopy: actions.onForkCopy.map { fork in { fork(at) } },
                            onAskAside: actions.onAskAside.map { ask in { ask(at, $0) } },
+                           onTodo: actions.onTodo,
                            onRunCommand: actions.onRunCommand)
             .equatable()
     }

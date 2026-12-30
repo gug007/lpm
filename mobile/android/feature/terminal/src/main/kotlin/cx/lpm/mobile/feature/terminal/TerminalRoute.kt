@@ -280,13 +280,21 @@ internal fun TerminalRoute(
                                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 viewModel.continueWithModel()
                             },
-                            onContinueAtReset = {
+                            onContinueAtReset = { all ->
                                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                viewModel.continueAtReset()
+                                viewModel.continueAtReset(all)
                             },
                             onCancelContinue = { continues ->
                                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                                 viewModel.cancelContinue(continues)
+                            },
+                            awakeNote = { continues, now ->
+                                val awake = limitAwakeViewModel(key.session)
+                                val awakeState by awake.state.collectAsStateWithLifecycle()
+                                LimitAwakeNote(awakeState, continues, now) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    awake.hold(continues)
+                                }
                             }
                         )
                     }

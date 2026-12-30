@@ -18,8 +18,15 @@ struct UsageRow: Identifiable {
     let fraction: Double
     /// How far through its window the clock is (0…1), where the pace tick sits.
     let pace: Double?
-    /// When the window resets, today's spend without a window, or a dash.
+    /// When the window resets, or runs out before it does; today's spend without a
+    /// window, or a dash.
     let detail: String
+    /// `detail` is when it runs out, ahead of its reset.
+    let runsOut: Bool
+    /// Nobody is signed in to the account on the Mac, so nothing it says is news.
+    let signedOut: Bool
+    /// The account's plan, for the expanded card.
+    let plan: String?
     let percentText: String
     /// The window in `percentText` is nearly used up.
     let nearLimit: Bool
@@ -55,8 +62,7 @@ struct UsageRow: Identifiable {
     /// "1.2M spent today · 3 sessions", or nil when nothing was spent.
     var spentLine: String? {
         guard tokens > 0 else { return nil }
-        let count = sessions == 1 ? "1 session" : "\(sessions) sessions"
-        return "\(formatTokenCount(tokens)) spent today · \(count)"
+        return "\(formatTokenCount(tokens)) spent today · \(sessionCount(sessions))"
     }
 }
 
@@ -78,6 +84,8 @@ private struct UsageIdentity {
     let id: String
     let name: String
     var subtitle: String?
+    var plan: String?
+    var signedOut = false
     var data: ProviderLimits?
 }
 
@@ -110,7 +118,7 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
         let spent: UsageBreakdown? = split ? nil : today?.providers.first { $0.key == provider }
         for identity in identities {
             let reading = UsageReading(weekly: identity.data?.weekly, fiveHour: identity.data?.fiveHour,
-                                       noFiveHour: identity.data?.noFiveHour ?? false, now: now)
+                                       noFiveHour: identity.data?.noFiveHour ?? false, warns: true, now: now)
             let candidate = Candidate(provider: provider, identity: identity, split: split, reading: reading,
                                       tokens: spent?.tokens.totalTokens ?? 0, sessions: spent?.sessions ?? 0)
             // An account row stays even with nothing to show — a row that vanished
@@ -129,7 +137,7 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
         let windowed = reading.hasWindow
         let detail: String
         if windowed {
-            detail = reading.reset
+            detail = reading.outIn.map { "~\(durationShort($0))" } ?? reading.reset
         } else {
             detail = c.tokens > 0 ? "\(formatTokenCount(c.tokens)) today" : "—"
         }
@@ -144,8 +152,11 @@ func usageRows(_ snapshot: LimitsSnapshot?, today: AgentStats?, accounts: [Claud
             fraction: reading.fraction ?? (peak > 0 ? Double(c.tokens) / Double(peak) : 0),
             pace: reading.pace,
             detail: detail,
+            runsOut: reading.outIn != nil,
+            signedOut: c.identity.signedOut,
+            plan: c.identity.plan,
             percentText: reading.percentText,
-            nearLimit: (reading.used ?? 0) >= usageNearLimit,
+            nearLimit: !c.identity.signedOut && (reading.used ?? 0) >= usageNearLimit,
             reached: reading.reached,
             windowLabel: windowed ? reading.main.label : "",
             windowShort: windowed ? reading.main.short : "",
@@ -183,11 +194,13 @@ private func identitiesFor(_ provider: String, entries: [ProviderLimits],
     var ids = registered.map(\.id)
     if reported[claudeMainLogin] != nil { ids.append(claudeMainLogin) }
     return ids.map { id in
-        let account = registered.first { $0.id == id }
+        let account = accounts.first { $0.id == id }
         return UsageIdentity(
             id: limitsKey(provider, account: id),
-            name: id == claudeMainLogin ? providerMeta(provider).short : account?.name ?? id,
-            subtitle: account.flatMap { $0.email.isEmpty ? nil : $0.email },
+            name: account?.name ?? (id == claudeMainLogin ? mainLoginName : id),
+            subtitle: id == claudeMainLogin ? nil : account.flatMap { $0.email.isEmpty ? nil : $0.email },
+            plan: account?.planLabel,
+            signedOut: account?.signedIn == false,
             data: reported[id]
         )
     }

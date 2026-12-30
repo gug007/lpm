@@ -1,4 +1,4 @@
-import { PencilIcon, RefreshIcon, StopIcon, TrashIcon } from "../../icons";
+import { CopyIcon, PencilIcon, RefreshIcon, StopIcon, TrashIcon } from "../../icons";
 import { PlayIcon } from "../icons";
 import { BTN_SECONDARY } from "../../ui/buttons";
 import { Switch } from "../../ui/Switch";
@@ -14,11 +14,8 @@ interface JobRowTrailingProps {
   valid: boolean;
   enabled: boolean;
   running: boolean;
-  // A question asked without a key holds every run until it's answered.
-  held: boolean;
-  // Every project a run would start in waits for an answer, or for the copy its
-  // last run left there to be removed.
-  onHold: boolean;
+  // Why a run can't start now.
+  blocked?: string;
   // Every run it has going was asked to stop.
   stopping: boolean;
   removable: boolean;
@@ -30,6 +27,8 @@ interface JobRowTrailingProps {
   onRunNow: () => void;
   onStop: () => void;
   onEdit: () => void;
+  // Absent for one that can't be read well enough to copy.
+  onDuplicate?: () => void;
   onRemove: () => void;
   onToggleEnabled: (enabled: boolean) => void;
 }
@@ -45,8 +44,7 @@ export function JobRowTrailing({
   valid,
   enabled,
   running,
-  held,
-  onHold,
+  blocked,
   stopping,
   removable,
   switchable,
@@ -56,15 +54,11 @@ export function JobRowTrailing({
   onRunNow,
   onStop,
   onEdit,
+  onDuplicate,
   onRemove,
   onToggleEnabled,
 }: JobRowTrailingProps) {
   const onAction = { answer: onAnswer, fix: onEdit, retry: onRunNow };
-  const blocked = held
-    ? "Answer or skip its question first"
-    : onHold
-      ? "Remove the last run's copy first"
-      : undefined;
   return (
     <span className="relative flex shrink-0 items-center gap-3 self-center @max-[40rem]:self-stretch">
       {action !== null && (
@@ -106,6 +100,11 @@ export function JobRowTrailing({
           <HoverActionButton label="Edit automation" title="Edit" onClick={onEdit}>
             <PencilIcon size={13} />
           </HoverActionButton>
+          {onDuplicate && (
+            <HoverActionButton label="Duplicate automation" title="Duplicate" onClick={onDuplicate}>
+              <CopyIcon size={13} />
+            </HoverActionButton>
+          )}
           {removable && (
             <HoverActionButton label="Remove automation" title="Remove" danger onClick={onRemove}>
               <TrashIcon size={13} />

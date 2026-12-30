@@ -3,10 +3,11 @@ import { Trash2 } from "lucide-react";
 import { allCommands, commandKey, promptVariables, sameCommand, shadowNote, type LpmCommandLists } from "../../lpmCommands";
 import { isMac } from "../../platform";
 import { FIELD_CLASS } from "../ui/fields";
+import { CommandAgentUseSwitch } from "./CommandAgentUseSwitch";
 import { CommandFieldIssue } from "./CommandFieldIssue";
 import { CommandGitSwitch } from "./CommandGitSwitch";
 import { CommandPlaceSelect } from "./CommandPlaceSelect";
-import { canKeepOutOfGit, commandPath, draftFile, draftIssue, isDirty, keptOutNote, type Draft } from "./commandsModel";
+import { canKeepOutOfGit, canLetAgentsUse, commandPath, draftFile, draftIssue, isDirty, keptOutNote, type Draft } from "./commandsModel";
 import type { SkillFiles } from "./skillFile";
 import { SkillPathButton } from "./SkillPathButton";
 import { SkillPromptEditor } from "./SkillPromptEditor";
@@ -128,6 +129,15 @@ export function CommandEditor({ draft, lists, projectName, projectLabel, files, 
             className={`${FIELD_CLASS} px-2.5 py-1.5`}
           />
         </label>
+        {canLetAgentsUse(lists) && (
+          <CommandAgentUseSwitch
+            name={draft.name}
+            checked={draft.agentsCanUse}
+            described={draft.description.trim() !== ""}
+            asks={asks}
+            onChange={(agentsCanUse) => set({ agentsCanUse })}
+          />
+        )}
         {canKeepOutOfGit(draft, lists) && (
           <CommandGitSwitch
             checked={draft.keepOutOfGit}

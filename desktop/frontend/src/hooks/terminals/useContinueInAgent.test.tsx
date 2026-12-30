@@ -13,7 +13,7 @@ vi.mock("../../../bridge/commands", () => bridge);
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../components/InteractivePane", () => ({ disposeInteractivePaneSession: vi.fn() }));
 vi.mock("../../notifications/toast", () => ({ toast: toasts }));
-const cancelScheduled = vi.hoisted(() => vi.fn());
+const cancelScheduled = vi.hoisted(() => vi.fn(async () => {}));
 vi.mock("../../sendLater/actions", () => ({ cancelScheduled, scheduleWithUndo: vi.fn() }));
 
 import { makePaneLeaf, makeTerminal, type PaneNode } from "../../paneTree";

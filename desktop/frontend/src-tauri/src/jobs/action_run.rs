@@ -45,6 +45,7 @@ pub(super) fn start(
     target: &str,
     copy: Option<String>,
     ran_in: Option<String>,
+    started_by: Option<String>,
     action: &str,
 ) -> Dispatch {
     let started = now_secs();
@@ -58,8 +59,10 @@ pub(super) fn start(
         .unwrap()
         .insert(key.to_string(), started);
     let _ = with_state(|f| {
-        f.jobs.entry(key.to_string()).or_default().active_run =
-            Some(under_way_entry(started, copy.clone(), ran_in.clone()));
+        f.jobs.entry(key.to_string()).or_default().active_run = Some(ActiveRun {
+            started_by: started_by.clone(),
+            ..under_way_entry(started, copy.clone(), ran_in.clone())
+        });
     });
     let (app, key) = (app.clone(), key.to_string());
     let (target, action) = (target.to_string(), action.to_string());
@@ -82,6 +85,7 @@ pub(super) fn start(
             ran_in,
             output,
             duration_secs: Some(at.saturating_sub(started)),
+            started_by,
             ..HistoryEntry::default()
         };
         let detail = notification_detail(entry.output.as_deref(), None);

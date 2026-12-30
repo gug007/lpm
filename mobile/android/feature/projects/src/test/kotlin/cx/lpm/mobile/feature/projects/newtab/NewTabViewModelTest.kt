@@ -3,9 +3,14 @@ package cx.lpm.mobile.feature.projects.newtab
 import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
+import cx.lpm.mobile.core.data.claude.ClaudeAccountsStore
+import cx.lpm.mobile.core.data.claude.ClaudeOrgQuestion
 import cx.lpm.mobile.core.data.client.LpmClient
+import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.data.usage.StatsStore
+import cx.lpm.mobile.core.data.usage.UsageStore
 import cx.lpm.mobile.core.model.NewTabPick
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -62,7 +67,14 @@ class NewTabViewModelTest {
     ): Pair<TestSession, FakeSocket> {
         val t = TestSession(
             this,
-            setOf(SessionStore.Factory(::AgentLaunchStore), SessionStore.Factory(::ActionsStore))
+            setOf(
+                SessionStore.Factory(::AgentLaunchStore),
+                SessionStore.Factory(::ActionsStore),
+                SessionStore.Factory(::ClaudeAccountsStore),
+                SessionStore.Factory(::CodexAccountsStore),
+                SessionStore.Factory(::UsageStore),
+                SessionStore.Factory(::StatsStore)
+            )
         )
         val socket = t.connectReady(features = features)
         socket.receive(
@@ -79,7 +91,8 @@ class NewTabViewModelTest {
             SessionKey.Live,
             t.sessions,
             NewTabPickMemory(t.prefs),
-            ActionMemory(t.prefs)
+            ActionMemory(t.prefs),
+            t.clock
         )
         backgroundScope.launch { vm.uiState.collect() }
         vm.onAppear()
@@ -145,6 +158,61 @@ class NewTabViewModelTest {
             testScheduler.runCurrent()
             assertEquals(listOf("t9"), spawned.map { it.id })
         }
+
+    private val claudeAccounts =
+        """{"t":"claudeAccounts","ok":true,"accounts":[""" +
+            """{"id":"default","label":"","signedIn":true,"plan":"max"},""" +
+            """{"id":"work","label":"Work","signedIn":true,"plan":"max"},""" +
+            """{"id":"client","label":"Client","signedIn":true,"plan":"team"}],""" +
+            """"switching":{"enabled":false,"active":false,"allowed":[],"pools":[]}}"""
+
+    @Test
+    fun `an agent starts on the account picked for its tab alone`() = runTest {
+        val features = listOf(LpmClient.AGENT_LAUNCH_FEATURE, LpmClient.LAUNCH_ACCOUNT_FEATURE)
+        val (t, socket) = connected(features)
+        val vm = subscribed(t)
+        ready(socket)
+        assertEquals(1, socket.sentOf("claudeAccounts").size)
+        socket.receive(claudeAccounts)
+        testScheduler.runCurrent()
+        assertNull(vm.uiState.value.accounts)
+
+        vm.pickOption(vm.option("claude"))
+        testScheduler.runCurrent()
+        assertEquals("default", vm.uiState.value.accounts?.current(null))
+        assertEquals("Main login", vm.uiState.value.accounts?.label("default"))
+
+        vm.chooseAccount("work")
+        testScheduler.runCurrent()
+        vm.open {}
+        assertEquals(JsonPrimitive("work"), socket.sentOf("newTerminal").single()["account"])
+
+        // An organization's account is asked about first.
+        vm.chooseAccount("client")
+        testScheduler.runCurrent()
+        assertEquals("work", vm.uiState.value.account?.id)
+        val accounts = t.session.store<ClaudeAccountsStore>()
+        assertEquals(ClaudeOrgQuestion.Use.Session, accounts.state.value.question?.use)
+        accounts.answerQuestion(true)
+        testScheduler.runCurrent()
+        assertEquals("client", vm.uiState.value.account?.id)
+
+        vm.pickOption(vm.option("codex"))
+        testScheduler.runCurrent()
+        assertNull(vm.uiState.value.accounts)
+    }
+
+    @Test
+    fun `an older Mac is asked for no account`() = runTest {
+        val (t, socket) = connected()
+        val vm = subscribed(t)
+        ready(socket)
+        socket.receive(claudeAccounts)
+        vm.pickOption(vm.option("claude"))
+        testScheduler.runCurrent()
+        assertEquals(0, socket.sentOf("claudeAccounts").size)
+        assertNull(vm.uiState.value.accounts)
+    }
 
     @Test
     fun `an agent's mode goes with it and is remembered`() = runTest {

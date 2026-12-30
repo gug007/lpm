@@ -23,19 +23,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import cx.lpm.mobile.core.data.prefs.TodoRunChoice
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
-import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.SheetScaffold
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentOption
 import cx.lpm.mobile.core.model.ConversationMedia
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.needsYou
@@ -43,7 +42,6 @@ import cx.lpm.mobile.core.model.waitingTab
 import cx.lpm.mobile.core.ui.media.ConversationMediaActions
 import cx.lpm.mobile.core.ui.media.ConversationMediaShots
 import cx.lpm.mobile.core.ui.providerMeta
-import java.time.LocalDate
 
 /** What the to-do's sheet does; [media] shows its images and opens one. */
 internal class TodoSheetActions(
@@ -54,37 +52,39 @@ internal class TodoSheetActions(
     val loadTabs: (project: String) -> Unit,
     val setDone: (Boolean) -> Unit,
     val setNextOn: (day: String) -> Unit,
+    val setProject: (project: String) -> Unit,
     val openTab: (project: String, terminalId: String) -> Unit,
     val media: ConversationMediaActions = ConversationMediaActions()
 )
 
-private val places = listOf("here", "copy", "worktree")
 private const val OPEN_TAB_PLACE = "tab"
 
 /**
- * One to-do, opened from the list (iOS `TodoSheet`): its prompt, and Run with the
- * agent and place picked, or Send to a tab that's open — or, once it has run, its
- * tab and Done.
+ * One to-do, opened from the list (iOS `TodoSheet`): its prompt, its project, and Run
+ * with the agent and place picked, the last ones to begin with, or Send to a tab that's
+ * open — or, once it has run, how that went, its tab and Done.
  */
 @Composable
 internal fun TodoSheet(
     todo: Todo,
     state: TodosUiState,
-    today: LocalDate,
+    now: Long,
     actions: TodoSheetActions,
     onDismiss: () -> Unit
 ) {
     val sheet = rememberModalSheetState()
     val close: () -> Unit = { sheet.dismiss(onDismiss) }
+    val today = localDay(now)
     val agents = state.agents.orEmpty()
-    var agent by remember { mutableStateOf("") }
-    var place by remember { mutableStateOf(places.first()) }
+    var picked by remember { mutableStateOf("") }
+    // The agent picked here, else the one a to-do ran with last, while the Mac has it.
+    val agent = listOf(picked, state.lastRun.agent)
+        .firstOrNull { id -> agents.any { it.id == id } } ?: agents.firstOrNull()?.id ?: "claude"
+    var place by remember { mutableStateOf(state.lastRun.place) }
     var openTab by remember { mutableStateOf("") }
     var sendNow by remember { mutableStateOf(false) }
-    LaunchedEffect(agents.map { it.id }) {
-        if (agents.none { it.id == agent }) agent = agents.firstOrNull()?.id ?: "claude"
-    }
-    val offered = if (state.sendsToOpenTabs) places + OPEN_TAB_PLACE else places
+    val offered =
+        if (state.sendsToOpenTabs) TodoRunChoice.places + OPEN_TAB_PLACE else TodoRunChoice.places
     val toOpenTab = place == OPEN_TAB_PLACE
     val agentTabs = state.agentTabs(todo.project)
     LaunchedEffect(agentTabs?.map { it.id }) {
@@ -93,8 +93,8 @@ internal fun TodoSheet(
     }
     // Only once they're needed: the Mac answers by starting the project's saved
     // tabs again when it hasn't yet.
-    LaunchedEffect(toOpenTab) {
-        if (toOpenTab) actions.loadTabs(todo.project)
+    LaunchedEffect(toOpenTab, todo.project) {
+        if (toOpenTab && todo.project.isNotEmpty()) actions.loadTabs(todo.project)
     }
     val waitsIn = todo.waitingTab?.first
     LaunchedEffect(waitsIn) {
@@ -165,6 +165,9 @@ internal fun TodoSheet(
                         }
                     }
                 }
+                if (todo.status == Todo.Status.Todo) {
+                    TodoProjectSection(todo.project, state, actions.setProject)
+                }
                 if (state.takesDay && todo.status == Todo.Status.Todo) {
                     ListSection {
                         TodoNextOnRow(
@@ -174,6 +177,10 @@ internal fun TodoSheet(
                             cameToday = todo.cameUpOn(today)
                         )
                     }
+                }
+                val ended = todo.status == Todo.Status.Review || todo.status == Todo.Status.Done
+                if (ended && todo.agent.isNotEmpty()) {
+                    TodoRunLine(todo, now)
                 }
                 val asks = todo.needsYou(state.asking)
                 if (asks) {
@@ -197,7 +204,7 @@ internal fun TodoSheet(
                                 onSendNow = { sendNow = it }
                             )
                         } else {
-                            RunWithSection(agents, agent) { agent = it }
+                            TodoRunWithSection(agents, agent) { picked = it }
                         }
                         ListSection(
                             header = stringResource(R.string.todo_where),
@@ -212,15 +219,7 @@ internal fun TodoSheet(
                         }
                     }
 
-                    todo.status == Todo.Status.Todo -> ListSection {
-                        Text(
-                            stringResource(R.string.todo_no_project),
-                            color = LpmTheme.colors.secondaryLabel,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
-
-                    else -> ListSection {
+                    todo.status != Todo.Status.Todo -> ListSection {
                         val ref = todo.tabRef
                         val ran = todo.status == Todo.Status.Running ||
                             todo.status == Todo.Status.Review
@@ -269,8 +268,7 @@ internal fun TodoSheet(
                             DesignR.drawable.ic_play_arrow_fill
                         }
                     ),
-                    enabled = (if (toOpenTab) openTab.isNotEmpty() else agent.isNotEmpty()) &&
-                        state.ready,
+                    enabled = (!toOpenTab || openTab.isNotEmpty()) && state.ready,
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 10.dp)
@@ -285,26 +283,6 @@ private fun placeLabel(place: String): Int = when (place) {
     "worktree" -> R.string.todo_worktree
     OPEN_TAB_PLACE -> R.string.todo_open_tab
     else -> R.string.todo_here
-}
-
-@Composable
-private fun RunWithSection(agents: List<AgentOption>, agent: String, onSelect: (String) -> Unit) {
-    ListSection(
-        header = stringResource(R.string.todo_run_with),
-        headerStyle = ListHeaderStyle.Title
-    ) {
-        if (agents.isEmpty()) {
-            LoadingRow()
-        } else {
-            PickerRow(
-                title = stringResource(R.string.todo_agent),
-                options = agents.map { it.id },
-                selected = agent,
-                onSelect = onSelect,
-                optionLabel = { id -> agents.firstOrNull { it.id == id }?.label ?: id }
-            )
-        }
-    }
 }
 
 @Composable

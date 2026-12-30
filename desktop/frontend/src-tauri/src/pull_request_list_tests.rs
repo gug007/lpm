@@ -170,9 +170,18 @@ fn counts_each_check_once_by_its_newest_run() {
 
 #[test]
 fn tells_a_signed_out_cli_from_any_other_failure() {
-    assert!(signed_out(
-        "To get started with GitHub CLI, please run:  gh auth login"
-    ));
-    assert!(signed_out("gh: Bad credentials (HTTP 401)"));
-    assert!(!signed_out("error connecting to api.github.com"));
+    for signed_out_error in [
+        "To get started with GitHub CLI, please run:  gh auth login",
+        "gh: Bad credentials (HTTP 401)",
+        r#"glab: {"message":"401 Unauthorized"} (HTTP 401)"#,
+    ] {
+        assert!(signed_out(signed_out_error), "{signed_out_error}");
+    }
+    for other in [
+        "error connecting to api.github.com",
+        "gh: Resource not accessible by integration (HTTP 403)",
+        "",
+    ] {
+        assert!(!signed_out(other), "{other}");
+    }
 }

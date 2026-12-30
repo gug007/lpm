@@ -58,6 +58,8 @@ class AutomationConversationScreenTest {
                 onBack = {},
                 onStop = { sent += "stop" },
                 onWatch = { runs += it },
+                onRunAgain = { sent += "run again" },
+                onContinue = { sent += "continue" },
                 onSendCheck = { sent += it },
                 composer = {
                     ReplyBar(
@@ -99,6 +101,37 @@ class AutomationConversationScreenTest {
         compose.onNode(hasSetTextAction()).performTextInput("  Run it again  ")
         compose.onNodeWithContentDescription("Send").performClick()
         assertEquals(listOf("Run it again"), sent)
+    }
+
+    @Test
+    fun anEndedRunGoesAgainOrOnInATerminal() {
+        show(
+            AutomationConversationUiState(
+                job = job(),
+                messages = listOf(message(1).copy(label = "Stopped", startedBy = "Run by hand")),
+                runActions = RunActionsUi(runAgain = true, terminal = true, continuedIn = "blog")
+            )
+        )
+        compose.onNodeWithText("Run by hand").assertExists()
+        compose.onNodeWithText("Run again").performClick()
+        compose.onNodeWithText("Continue in terminal").performClick()
+        compose.onNodeWithText("It goes on in a new tab in blog.").assertExists()
+        assertEquals(listOf("run again", "continue"), sent)
+    }
+
+    @Test
+    fun aRunThatCantGoAgainSaysWhy() {
+        val blocked = "Turn it on to run it"
+        show(
+            AutomationConversationUiState(
+                job = job(),
+                messages = listOf(message(1)),
+                runActions = RunActionsUi(runAgain = true, blocked = blocked)
+            )
+        )
+        compose.onNodeWithText("Run again").assertIsNotEnabled()
+        compose.onNodeWithText(blocked).assertExists()
+        compose.onNodeWithText("Continue in terminal").assertDoesNotExist()
     }
 
     @Test

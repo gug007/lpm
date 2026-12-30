@@ -1,29 +1,24 @@
 package cx.lpm.mobile.feature.commands.mcp
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.focus.focusTarget
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
@@ -33,12 +28,25 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.McpDraft
 import cx.lpm.mobile.core.model.McpField
 import cx.lpm.mobile.core.model.McpIssue
+import cx.lpm.mobile.core.model.McpPastedServer
+import cx.lpm.mobile.core.model.McpProblem
 import cx.lpm.mobile.core.model.McpServerList
 import cx.lpm.mobile.core.model.McpTransport
 import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.commands.R
 
-private val Spaces = Regex("\\s+")
+/** What the form's fields and buttons do. */
+@Immutable
+internal class McpFormActions(
+    val edit: ((McpDraft) -> McpDraft) -> Unit,
+    val setName: (String) -> Unit,
+    val setCommand: (String) -> Unit,
+    /** Fills the form in from a pasted server. */
+    val use: (McpPastedServer) -> Unit,
+    val closePaste: () -> Unit,
+    /** Lets the saved server start in this project, leaving the form as it is. */
+    val allow: () -> Unit
+)
 
 /**
  * The fields of an MCP server's edit screen (iOS `McpServerFormFields`). What's wrong
@@ -49,35 +57,38 @@ internal fun McpServerFormFields(
     draft: McpDraft,
     list: McpServerList?,
     pasting: Boolean,
-    onEdit: ((McpDraft) -> McpDraft) -> Unit,
-    onPasting: (Boolean) -> Unit,
+    filled: Boolean,
+    actions: McpFormActions,
     modifier: Modifier = Modifier
 ) {
+    val onEdit = actions.edit
     val shown = if (draft.isDirty || draft.missingAccounts(list)) draft.issue(list) else null
-    val nameFocus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { if (draft.isNew) runCatching { nameFocus.requestFocus() } }
+    val secretNote = LocalResources.current.secretNote(draft)
+    val form = remember { FocusRequester() }
+    // The field a server was pasted in leaves as the others fill in. Leaving with the focus,
+    // it hands it to one whose new text isn't laid out yet, which crashes Compose.
+    val use = { server: McpPastedServer ->
+        form.requestFocus()
+        actions.use(server)
+    }
     Column(
         modifier
             .fillMaxSize()
+            .focusRequester(form)
+            .focusTarget()
             .verticalScroll(rememberScrollState())
             .padding(top = ListDefaults.ContentTopPadding - 12.dp, bottom = 16.dp)
     ) {
-        noteText(draft, list)?.let { WarningSection(it) }
-        if (pasting) {
-            McpPasteBox(
-                onUse = { server ->
-                    onPasting(false)
-                    onEdit { it.withPasted(server) }
-                },
-                onClose = { onPasting(false) }
-            )
-        }
-        NameSection(draft, shown, nameFocus, onEdit)
+        if (!filled) McpPasteField(use)
+        draft.problem(list)?.let { BlockedSection(it, draft, actions.allow) }
+        noteText(draft, list)?.let { NoteSection(it) }
+        if (pasting) McpPasteBox(onUse = use, onClose = actions.closePaste)
+        NameSection(draft, shown, actions)
         if (draft.transport == McpTransport.Stdio) {
             McpFormSection(stringResource(R.string.mcp_command), shown?.field == McpField.Command) {
                 McpTextRow(
                     value = draft.command,
-                    onChange = { next -> onEdit { it.withCommand(next) } },
+                    onChange = actions.setCommand,
                     placeholder = stringResource(R.string.mcp_command_placeholder),
                     label = stringResource(R.string.mcp_command)
                 )
@@ -97,6 +108,7 @@ internal fun McpServerFormFields(
                 header = false,
                 entries = draft.env,
                 invalid = shown?.field == McpField.Env,
+                secretNote = secretNote,
                 onChange = { next -> onEdit { it.copy(env = next) } }
             )
         } else {
@@ -114,29 +126,24 @@ internal fun McpServerFormFields(
                 header = true,
                 entries = draft.headers,
                 invalid = shown?.field == McpField.Headers,
+                secretNote = secretNote,
                 onChange = { next -> onEdit { it.copy(headers = next) } }
             )
         }
         McpPlaceSection(draft, hasProject = list?.hasProject == true, onEdit = onEdit)
         McpAgentsSection(draft, invalid = shown?.field == McpField.Agents, onEdit = onEdit)
-        shown?.let { WarningSection(issueText(it.text)) }
+        shown?.let { NoteSection(issueText(it.text)) }
     }
 }
 
 @Composable
-private fun NameSection(
-    draft: McpDraft,
-    shown: McpIssue?,
-    focus: FocusRequester,
-    onEdit: ((McpDraft) -> McpDraft) -> Unit
-) {
+private fun NameSection(draft: McpDraft, shown: McpIssue?, actions: McpFormActions) {
     McpFormSection(stringResource(R.string.mcp_name), shown?.field == McpField.Name) {
         McpTextRow(
             value = draft.name,
-            onChange = { next -> onEdit { it.copy(name = next.replace(Spaces, "-")) } },
+            onChange = actions.setName,
             placeholder = stringResource(R.string.mcp_name_placeholder),
-            label = stringResource(R.string.mcp_name),
-            modifier = Modifier.focusRequester(focus)
+            label = stringResource(R.string.mcp_name)
         )
         val transports = McpTransport.entries
         val describe = stringResource(R.string.mcp_transport)
@@ -144,7 +151,7 @@ private fun NameSection(
             SegmentedControl(
                 options = transports.map { transportLabel(it) },
                 selectedIndex = transports.indexOf(draft.transport),
-                onSelect = { i -> onEdit { it.copy(transport = transports[i]) } },
+                onSelect = { i -> actions.edit { it.copy(transport = transports[i]) } },
                 modifier = Modifier
                     .weight(1f)
                     .semantics { contentDescription = describe }
@@ -154,24 +161,22 @@ private fun NameSection(
 }
 
 @Composable
-private fun WarningSection(text: String) {
-    val orange = LpmTheme.colors.orange
+private fun NoteSection(text: String) {
+    ListSection { ListRow { McpNote(text) } }
+}
+
+/** Why an agent doesn't use a server that is set up right, and Allow when that's the way out. */
+@Composable
+private fun BlockedSection(problem: McpProblem, draft: McpDraft, onAllow: () -> Unit) {
+    if (problem.kind != "approval" && problem.kind != "trust") return
+    val runsCommand = draft.transport == McpTransport.Stdio
     ListSection {
         ListRow {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    painterResource(DesignR.drawable.ic_warning_fill),
-                    contentDescription = null,
-                    tint = orange,
-                    modifier = Modifier.size(16.dp)
-                )
-                Spacer(Modifier.size(8.dp))
-                Text(
-                    text = text,
-                    style = LpmTheme.typography.footnote,
-                    color = orange
-                )
-            }
+            McpNote(
+                text = LocalResources.current.blocked(problem, runsCommand),
+                action = stringResource(R.string.mcp_allow).takeIf { problem.kind == "approval" },
+                onAction = onAllow
+            )
         }
     }
 }

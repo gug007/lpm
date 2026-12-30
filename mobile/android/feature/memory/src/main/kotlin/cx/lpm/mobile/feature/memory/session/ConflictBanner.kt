@@ -21,7 +21,7 @@ import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.memory.R
 
-/** "Changed on your Mac by an agent — reloaded the latest version." with "Dismiss". */
+/** Who saved the session while it was being edited here, with "Dismiss". */
 @Composable
 internal fun ConflictBanner(notice: String, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors

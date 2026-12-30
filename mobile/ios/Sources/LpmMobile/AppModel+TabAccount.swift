@@ -74,15 +74,18 @@ extension AppModel {
         client?.continueWithModel(project: term.project, id: term.id)
     }
 
-    /// Have the Mac tell Claude to continue once its limit resets.
-    func continueAtReset(_ term: TerminalInfo) {
+    /// Have the Mac tell Claude to continue once its limit resets, here or in `all` the
+    /// tabs that limit stopped.
+    func continueAtReset(_ term: TerminalInfo, all: Bool = false) {
         Haptics.tap()
-        client?.continueAtReset(project: term.project, id: term.id)
+        client?.continueAtReset(project: term.project, id: term.id, all: all)
     }
 
     func cancelContinue(_ continues: LimitStop.Continues) {
         Haptics.tap()
         client?.queuedRemove(id: continues.id)
+        let others = terminals.values.joined().compactMap(\.limitStop?.continues)
+        keepAwake.release(continues.id, waiting: others.filter { $0.id != continues.id }.map(\.at))
     }
 
     /// Put the bar away here at once; the Mac drops the stop and lists the tab again.

@@ -2,7 +2,8 @@ import { GitShowPrefix } from "../bridge/commands";
 import { useAppStore } from "./store/app";
 import { useBoardTasks } from "./store/boardTasks";
 import { addTodo, moveTodo } from "./store/todos";
-import { rememberTodoAgent, runTodoIn, type TodoPlace } from "./todoRun";
+import { runTodoIn } from "./todoRun";
+import { rememberTodoAgent, type TodoPlace } from "./todoRunChoices";
 import type { Todo } from "./todos";
 
 // How long a started task keeps its own card while its agent has none yet. An

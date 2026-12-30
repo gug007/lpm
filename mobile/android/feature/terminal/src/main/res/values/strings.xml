@@ -27,6 +27,11 @@
     <string name="terminal_limit_switch_to">Switch to %1$s</string>
     <string name="terminal_limit_switching">Switching model…</string>
     <string name="terminal_limit_continue_when">Continue %1$s</string>
+    <plurals name="terminal_limit_all_agents">
+        <item quantity="one">All %1$d agent</item>
+        <item quantity="other">All %1$d agents</item>
+    </plurals>
+    <string name="terminal_limit_keep_awake">Keep awake until then</string>
     <string name="terminal_limit_dismiss">Dismiss</string>
 
     <string name="terminal_last_answer">Last answer</string>
@@ -219,6 +224,7 @@
     <string name="conversation_read_aloud">Read aloud</string>
     <string name="conversation_share">Share</string>
     <string name="conversation_ask_aside">Ask Aside</string>
+    <string name="conversation_to_todo">To-do</string>
     <string name="conversation_fork">Fork Session</string>
     <string name="conversation_fork_copy">Fork into Copy</string>
     <string name="conversation_video">Explain in a Video</string>
@@ -527,6 +533,9 @@
     <string name="composer_dropped_failures">Some attachments failed to upload and were left out.</string>
     <string name="composer_saved_to_drafts">Saved to your drafts</string>
     <string name="composer_open_drafts">Open Drafts</string>
+    <string name="composer_todo_saved">Saved to %1$s\'s to-dos</string>
+    <string name="composer_todo_offline">Couldn\'t save the to-do. Lost the connection to the Mac.</string>
+    <string name="composer_open_todos">Open</string>
     <string name="composer_added_after_draft">Added after your draft</string>
     <string name="composer_slow_link">Slow link, %1$d ms. Typing in the terminal may lag. The message field sends whole lines.</string>
     <string name="composer_undo">Undo</string>

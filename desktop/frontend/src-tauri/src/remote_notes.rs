@@ -10,6 +10,7 @@
 // notes_save_attachment opens a native folder picker and notes_read_file_as_input
 // takes a Mac filesystem path — neither means anything on a phone, which sends
 // bytes inline and saves through its own share sheet.
+use crate::notes_cmds::others::notes_search_others;
 use crate::notes_cmds::{
     notes_add_message, notes_create_chat, notes_delete_chat, notes_delete_message,
     notes_edit_message, notes_list_chats, notes_list_messages, notes_read_attachment,
@@ -34,6 +35,9 @@ const MAX_WS_ATTACHMENT_BYTES: usize = 8 * 1024 * 1024;
 
 /// The phone may send `notesPinChat`, and chats carry `pinned`.
 pub(crate) const PIN_FEATURE: &str = "notesPin";
+
+/// The phone may send `notesSearchOthers`.
+pub(crate) const SEARCH_OTHERS_FEATURE: &str = "notesSearchOthers";
 
 fn too_large_to_send() -> String {
     format!("That file is too large to send from your phone. Add it from your {MACHINE} instead.")
@@ -116,6 +120,15 @@ fn run(app: &AppHandle, verb: &str, v: &Value) -> Value {
         "notesSearch" => wrap(
             "hits",
             notes_search(
+                state,
+                project,
+                string_at(v, "query"),
+                int_at(v, "limit", 50),
+            ),
+        ),
+        "notesSearchOthers" => wrap(
+            "hits",
+            notes_search_others(
                 state,
                 project,
                 string_at(v, "query"),

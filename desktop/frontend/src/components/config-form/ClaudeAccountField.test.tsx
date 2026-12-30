@@ -39,8 +39,9 @@ async function options(projectName: string, yaml = "name: web\n"): Promise<strin
 }
 
 it("offers the accounts of the computer the project is on", async () => {
-  expect(await options("web")).toEqual(["Main accounts", "Main login only", "This Mac's"]);
-  expect(await options(prefixName("abcdef12", "web"))).toEqual(["Main accounts", "Main login only", "Studio's"]);
+  const settings = "Same as Settings — Main login";
+  expect(await options("web")).toEqual([settings, "Main login", "This Mac's"]);
+  expect(await options(prefixName("abcdef12", "web"))).toEqual([settings, "Main login", "Studio's"]);
 });
 
 it("calls an account removed only once the computer's accounts are known", async () => {

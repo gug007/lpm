@@ -40,9 +40,30 @@ struct McpEntryDraft: Identifiable, Equatable {
     }
 
     /// Typed into a field that hides it: kept in the file, or named like a secret.
-    var looksSecret: Bool {
-        hidden || (key.range(of: "key|token|secret|pass|auth", options: [.regularExpression, .caseInsensitive]) != nil
-            && !value.contains("${"))
+    var looksSecret: Bool { hidden || (namedSecret && !value.contains("${")) }
+
+    /// A key, token or password that is, or on saving would be, in the file as text.
+    var isSecretText: Bool {
+        if fromShell || (value.isEmpty && !hidden) || value.contains("${") { return false }
+        return namedSecret || value.mcpMatches("^\\S{20,}$")
+    }
+
+    private var namedSecret: Bool {
+        key.range(of: "key|token|secret|pass|auth|credential|cookie|pat\\b|^pat|sk_",
+                  options: [.regularExpression, .caseInsensitive]) != nil
+    }
+
+    /// The variable it reads from the shell unless told another: its own name, spelled
+    /// the way a shell takes one.
+    var shellName: String {
+        if key.isEmpty || key.mcpMatches("^[A-Za-z_][A-Za-z0-9_]*$") { return key }
+        let spelled = key.replacingOccurrences(of: "[^A-Za-z0-9_]", with: "_", options: .regularExpression)
+        return (spelled.first?.isNumber == true ? "_" + spelled : spelled).uppercased()
+    }
+
+    mutating func readFromShell() {
+        value = shellName
+        fromShell = true
     }
 }
 
@@ -249,25 +270,33 @@ struct McpDraft: Equatable {
     /// form asks about before saving.
     var committedSecrets: [String] {
         guard group == .project, !isPrivate else { return [] }
-        let secretish = "key|token|secret|pass|auth|credential|cookie|pat\\b|^pat|sk_"
         return (transport == .stdio ? env : headers)
-            .filter { !$0.fromShell && !$0.value.isEmpty && !$0.value.contains("${") }
-            .filter {
-                $0.key.range(of: secretish, options: [.regularExpression, .caseInsensitive]) != nil
-                    || $0.value.mcpMatches("^\\S{20,}$")
-            }
+            .filter { !$0.value.isEmpty && $0.isSecretText }
             .map(\.key.mcpTrimmed)
             .filter { !$0.isEmpty }
     }
 
-    /// The files a save writes, for the form's footer.
-    var savedIn: String {
-        let files = agents.map { agent -> String in
+    /// The files a save writes, as the project or ~ names them.
+    var savedFiles: [String] {
+        agents.map { agent in
             if group == .global { return agent == .claude ? "~/.claude.json" : "~/.codex/config.toml" }
             if agent == .codex { return ".codex/config.toml" }
-            return isPrivate ? "~/.claude.json (this folder)" : ".mcp.json"
+            return isPrivate ? "~/.claude.json" : ".mcp.json"
         }
+    }
+
+    var savedIn: String {
+        let files = savedFiles.map { group == .project && $0 == "~/.claude.json" ? "\($0) (this folder)" : $0 }
         return files.isEmpty ? "" : "Saved in \(files.joined(separator: " and "))"
+    }
+
+    /// What a key, token or password written as text says under it; nil where a save
+    /// writes no file.
+    var secretNote: String? {
+        let files = savedFiles
+        guard !files.isEmpty else { return nil }
+        let committed = group == .project && !isPrivate ? ", which \(files.count == 1 ? "is" : "are") usually committed" : ""
+        return "Plain text in \(McpWords.and(files))\(committed)."
     }
 }
 

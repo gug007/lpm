@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 const openTab = vi.hoisted(() => vi.fn());
-vi.mock("../../todoRun", () => ({ openTodoTab: openTab }));
+vi.mock("../../todoChat", () => ({ openTodoChat: openTab }));
 vi.mock("../../store/app", async () => {
   const { create } = await import("zustand");
   return { useAppStore: create(() => ({ projects: [] as unknown[] })) };

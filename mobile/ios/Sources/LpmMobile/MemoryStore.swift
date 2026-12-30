@@ -44,9 +44,11 @@ final class MemoryStore {
     var deleting: Set<String> = []
     var deleteError: [String: String] = [:]
     var deletedTick: [String: Int] = [:]
-    // Set when the Mac refused a save because the file moved under us; the
-    // document has already been reloaded by the time this appears.
+    // Set when the Mac refused a save because the file moved under us, once the
+    // document it holds now is here: who saved it, and that the edit stays.
     var conflictNotice: [String: String] = [:]
+    // Refused saves whose newer document is still on its way.
+    @ObservationIgnored private var conflicted: Set<String> = []
     // project -> the session name a create just produced, for the list to open.
     var createdName: [String: String] = [:]
 
@@ -79,11 +81,6 @@ final class MemoryStore {
     /// The folder these sessions live in — a duplicate resolves to its original,
     /// so this is not always the project name. Empty until the first load lands.
     func owner(_ project: String) -> String { lists[project]?.owner ?? "" }
-    /// True when this project reads and writes another project's sessions.
-    func isShared(_ project: String) -> Bool {
-        let o = owner(project)
-        return !o.isEmpty && o != project
-    }
     /// False when the folder doesn't exist yet (the empty state) or nothing has
     /// loaded; a list with sessions is always `true`.
     func folderExists(_ project: String) -> Bool { lists[project]?.exists ?? false }
@@ -193,12 +190,15 @@ final class MemoryStore {
         let k = key(project, name)
         clearTimeout("doc", k)
         documentLoading.remove(k)
+        let lostSave = conflicted.remove(k) != nil
         if let session {
+            if lostSave { conflictNotice[k] = Self.conflictText(session) }
             documents[k] = session
             documentRevision[k, default: 0] += 1
             documentError[k] = nil
         } else {
             documentError[k] = error ?? "Couldn't open this session."
+            if lostSave { saveError[k] = "It changed while you were editing, and couldn't be read again. Your text is still here." }
         }
     }
 
@@ -209,11 +209,9 @@ final class MemoryStore {
         let wasCreate = creatingKeys.remove(k) != nil
         let saved = pendingSave.removeValue(forKey: k)
         // The Mac reports a lost compare-and-swap as the bare literal "modified";
-        // the user never sees that word — the draft is dropped and the latest
-        // version reloaded underneath the editor.
+        // the user never sees that word — the edit stays, over the latest version.
         if error == "modified" {
-            conflictNotice[k] = "Changed on your Mac by an agent — reloaded the latest version."
-            editingKeys.remove(k)
+            conflicted.insert(k)
             Haptics.error()
             openSession(project, name: name)
             load(project)
@@ -229,6 +227,13 @@ final class MemoryStore {
         if let saved, let old = documents[k] { documents[k] = old.replacingContent(saved) }
         if wasCreate { createdName[project] = name }
         load(project)
+    }
+
+    /// Who saved the session while it was being edited here.
+    static func conflictText(_ theirs: MemorySession) -> String {
+        let agent = memoryLastAgent(theirs.content)
+        return "\(agent.isEmpty ? "An agent" : providerMeta(agent).short) saved to this session while you were editing. "
+            + "Your text is still here: save again to replace what's there now."
     }
 
     func finishDelete(_ project: String, name: String, error: String?) {

@@ -5,6 +5,7 @@
 // upstream that touch the skill's folder.
 use crate::lpm_commands::{LocalFs, Snapshot};
 use serde::{Deserialize, Serialize};
+use sha1::{Digest, Sha1};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -175,20 +176,29 @@ pub(crate) fn found(fs: &LocalFs, snap: &Snapshot) -> Vec<Found> {
     snap.listed_others
         .iter()
         .filter_map(|other| {
-            let origin = match (lock.get(&other.name), fs.real_dir(&other.name)) {
-                (Some(entry), Some((_, false))) => Origin::Skills(entry.clone()),
-                (_, Some((dir, true))) => {
-                    let (top, rel) = clone_of(&dir)?;
-                    Origin::Git { top, rel }
-                }
-                _ => return None,
-            };
             Some(Found {
                 name: other.name.clone(),
-                origin,
+                origin: origin_in(fs, &lock, &other.name)?,
             })
         })
         .collect()
+}
+
+/// The source of that one alone.
+pub(crate) fn origin_of(fs: &LocalFs, snap: &Snapshot, name: &str) -> Option<Origin> {
+    snap.listed_others.iter().find(|other| other.name == name)?;
+    origin_in(fs, &read_lock(), name)
+}
+
+fn origin_in(fs: &LocalFs, lock: &BTreeMap<String, LockEntry>, name: &str) -> Option<Origin> {
+    match (lock.get(name), fs.real_dir(name)?) {
+        (Some(entry), (_, false)) => Some(Origin::Skills(entry.clone())),
+        (_, (dir, true)) => {
+            let (top, rel) = clone_of(&dir)?;
+            Some(Origin::Git { top, rel })
+        }
+        _ => None,
+    }
 }
 
 /// The hash GitHub gives a repository's folder, from its whole tree: the top's own
@@ -207,6 +217,35 @@ pub(crate) fn folder_hash(tree: &serde_json::Value, folder: &str) -> Option<Stri
         .and_then(|e| e.get("sha")?.as_str().map(str::to_string))
 }
 
+/// The files under `folder` in a whole tree from GitHub, by their place in it, each
+/// with its hash; all of them for "".
+pub(crate) fn files_in(tree: &serde_json::Value, folder: &str) -> BTreeMap<String, String> {
+    let text = |e: &serde_json::Value, key: &str| Some(e.get(key)?.as_str()?.to_string());
+    let entries = tree.get("tree").and_then(|t| t.as_array());
+    entries
+        .into_iter()
+        .flatten()
+        .filter(|e| e.get("type").and_then(|t| t.as_str()) == Some("blob"))
+        .filter_map(|e| {
+            let path = text(e, "path")?;
+            let rel = if folder.is_empty() {
+                path
+            } else {
+                path.strip_prefix(folder)?.strip_prefix('/')?.to_string()
+            };
+            Some((rel, text(e, "sha")?))
+        })
+        .collect()
+}
+
+/// The name git gives a file's contents.
+pub(crate) fn blob_hash(bytes: &[u8]) -> String {
+    let mut hash = Sha1::new();
+    hash.update(format!("blob {}\0", bytes.len()));
+    hash.update(bytes);
+    hex::encode(hash.finalize())
+}
+
 pub(crate) fn github_client() -> Result<&'static reqwest::blocking::Client, String> {
     static CLIENT: std::sync::OnceLock<Option<reqwest::blocking::Client>> =
         std::sync::OnceLock::new();
@@ -222,8 +261,35 @@ pub(crate) fn github_client() -> Result<&'static reqwest::blocking::Client, Stri
         .ok_or_else(|| "GitHub couldn't be reached.".to_string())
 }
 
-/// The repository's whole tree at `git_ref`, or at its default branch. Asked
-/// without credentials, so GitHub's hourly limit for anyone applies.
+/// GitHub's answer to `path`, None when it has no such thing. Asked without
+/// credentials, so GitHub's hourly limit for anyone applies.
+fn ask_github(path: &str, accept: &str) -> Result<Option<reqwest::blocking::Response>, String> {
+    let response = github_client()?
+        .get(format!("https://api.github.com/repos/{path}"))
+        .header("Accept", accept)
+        .send()
+        .map_err(|_| "GitHub couldn't be reached.".to_string())?;
+    match response.status().as_u16() {
+        200 => Ok(Some(response)),
+        403 | 429 => {
+            Err("GitHub's limit for checks is used up for now. lpm tries again later.".into())
+        }
+        _ => Ok(None),
+    }
+}
+
+/// A file's bytes, by the hash a tree gives it.
+pub(crate) fn github_blob(source: &str, sha: &str) -> Result<Vec<u8>, String> {
+    let path = format!("{source}/git/blobs/{}", urlencoding::encode(sha));
+    ask_github(&path, "application/vnd.github.raw+json")?
+        .ok_or("GitHub couldn't send the new version.")?
+        .bytes()
+        .map(|bytes| bytes.to_vec())
+        .map_err(|_| "GitHub couldn't be reached.".to_string())
+}
+
+/// The repository's whole tree at `git_ref`, or at its default branch. A folder's
+/// hash is a ref too, and gives that folder alone.
 pub(crate) fn github_tree(
     source: &str,
     git_ref: Option<&str>,
@@ -231,26 +297,14 @@ pub(crate) fn github_tree(
     if !is_owner_repo(source) {
         return Err(format!("{source} isn't a GitHub repository."));
     }
-    let client = github_client()?;
     let refs = git_ref.map_or(vec!["HEAD", "main", "master"], |r| vec![r]);
     for git_ref in refs {
-        let url = format!(
-            "https://api.github.com/repos/{source}/git/trees/{}?recursive=1",
+        let path = format!(
+            "{source}/git/trees/{}?recursive=1",
             urlencoding::encode(git_ref)
         );
-        let response = client
-            .get(url)
-            .header("Accept", "application/vnd.github+json")
-            .send()
-            .map_err(|_| "GitHub couldn't be reached.".to_string())?;
-        match response.status().as_u16() {
-            200 => return response.json().map_err(|e| e.to_string()),
-            403 | 429 => {
-                return Err(
-                    "GitHub's limit for checks is used up for now. lpm tries again later.".into(),
-                )
-            }
-            _ => continue,
+        if let Some(response) = ask_github(&path, "application/vnd.github+json")? {
+            return response.json().map_err(|e| e.to_string());
         }
     }
     Err(format!("GitHub has no {source} that lpm can read."))

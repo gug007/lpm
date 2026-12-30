@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { isAccountTool, type SessionAccount } from "../accountTools";
 import { toast } from "../notifications/toast";
 import { composerValueToText } from "../composerValue";
 import { EMPTY_COMPOSER, type ComposerValue } from "../components/InputComposer";
@@ -45,6 +46,8 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
   // (LaunchpadComposer).
   const [value, setValue] = useState<ComposerValue>(EMPTY_COMPOSER);
   const [shell, setShell] = useState<string | null>(null);
+  // The account picked for the next session alone; the project's own otherwise.
+  const [accountPick, setAccountPick] = useState<{ project: string; account: SessionAccount } | null>(null);
 
   const tabs = useMemo(() => launchpadTabs(project.actions, project.name), [project.actions, project.name]);
   const options = useMemo(() => tabs.flatMap((t) => t.options), [tabs]);
@@ -75,6 +78,12 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
   const option = useMemo(() => options.find((o) => o.id === picked) ?? null, [options, picked]);
   const pick = option && !option.action ? memory[option.agent] : null;
   const command = composerValueToText(value);
+  const account =
+    accountPick?.project === project.name && accountPick.account.tool === option?.agent ? accountPick.account : null;
+  const pickAccount = (id: string | null) =>
+    setAccountPick(
+      id && isAccountTool(option?.agent) ? { project: project.name, account: { tool: option.agent, id } } : null,
+    );
 
   // Picking an agent after typing for a terminal takes the text and pictures
   // along when the agent's own input is empty. The terminal keeps its copy, for
@@ -148,13 +157,12 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
     const prompt = promptWithImagePaths(text, images) || undefined;
     const { action, group } = option;
     if (!action) {
-      targets.onOpenAgent({ ...memory[option.agent], prompt });
-    } else if (group) {
-      noteChildRun(project.name, group, action);
-      targets.onRunAction(inGroupColor(group, action), { prompt });
+      targets.onOpenAgent({ ...memory[option.agent], prompt, ...(account && { account: account.id }) });
     } else {
-      targets.onRunAction(action, { prompt });
+      if (group) noteChildRun(project.name, group, action);
+      targets.onRunAction(group ? inGroupColor(group, action) : action, { prompt, ...(account && { account }) });
     }
+    setAccountPick(null);
     return true;
   };
 
@@ -172,6 +180,8 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
     seedKey,
     shell,
     setShell,
+    account: account?.id ?? null,
+    pickAccount,
   };
 }
 

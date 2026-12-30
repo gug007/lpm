@@ -5,9 +5,20 @@ import { RunJobNow, SetJobEnabled } from "../../bridge/commands";
 
 export { errorText };
 
-/** Runs a job now; a refusal (job off, waiting on an answer) is told as a toast. */
+/** Runs a job now, and says whether it started; a refusal (job off, waiting on
+ * an answer) is told as a toast. */
+export async function startJobRun(project: string, id: string): Promise<boolean> {
+  try {
+    await RunJobNow(project, id);
+    return true;
+  } catch (err) {
+    toast.error(errorText(err));
+    return false;
+  }
+}
+
 export function runJobNow(project: string, id: string): void {
-  RunJobNow(project, id).catch((err) => toast.error(errorText(err)));
+  void startJobRun(project, id);
 }
 
 // Automations row buttons, for one job in one project. They fire-and-forget; a

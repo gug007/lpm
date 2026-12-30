@@ -96,7 +96,7 @@ fn new_projects_or_a_new_day_parse_again() {
     let path = dir.path().join("session.jsonl");
     let kept = Kept::default();
     append(&path, &format!("{}\n", record(dir.path(), "a", 5)));
-    let nobody = ProjectMatcher { roots: Vec::new() };
+    let nobody = ProjectMatcher::default();
     assert!(parse_files_in(&kept, vec![path.clone()], &nobody, None).is_empty());
     let matcher = test_matcher(dir.path());
     assert_eq!(parse_files_in(&kept, vec![path.clone()], &matcher, None).len(), 1);
@@ -133,13 +133,17 @@ fn a_project_moving_changes_the_fingerprint() {
         roots: vec![ProjectRoot {
             name: "lpm".into(),
             root: "/a".into(),
+            ..Default::default()
         }],
+        ..Default::default()
     };
     let b = ProjectMatcher {
         roots: vec![ProjectRoot {
             name: "lpm".into(),
             root: "/b".into(),
+            ..Default::default()
         }],
+        ..Default::default()
     };
     assert_ne!(a.fingerprint(), b.fingerprint());
     assert_eq!(a.fingerprint(), a.fingerprint());

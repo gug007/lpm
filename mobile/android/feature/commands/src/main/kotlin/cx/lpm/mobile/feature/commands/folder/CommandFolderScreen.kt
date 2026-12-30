@@ -223,5 +223,6 @@ internal fun LpmCommand.editorKey(project: String, session: SessionKey) = Comman
     description = description,
     body = body,
     session = session,
-    keepOutOfGit = keptOutOfGit
+    keepOutOfGit = keptOutOfGit,
+    agentsCanUse = agentsCanUse == true
 )

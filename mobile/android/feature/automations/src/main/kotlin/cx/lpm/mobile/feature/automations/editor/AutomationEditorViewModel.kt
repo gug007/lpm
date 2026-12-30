@@ -7,14 +7,17 @@ import cx.lpm.mobile.core.data.agents.AgentLaunchState
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsState
 import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.automations.create
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.AgentOption
+import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.automations.format.AutomationClock
 import cx.lpm.mobile.feature.automations.format.AutomationMachines
 import cx.lpm.mobile.feature.automations.format.automationScheduleText
@@ -32,6 +35,7 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.serialization.json.JsonObject
 
 /** A project the job can run in, or an action it can run. */
 @Immutable
@@ -61,18 +65,22 @@ data class AutomationEditorUiState(
     val loading: Boolean = false,
     val saving: Boolean = false,
     val canSave: Boolean = false,
-    /** Creating, or a global job that picks its projects: the projects show as a checklist. */
+    /** A shared job picks its projects; any other runs in the one whose config holds it. */
     val scopeEditable: Boolean = true,
-    /** What a fixed scope reads as ("Every project", the project's name). */
+    /** The project a fixed scope reads as. */
     val scopeLabel: String = "",
+    /** Why it can't run in every project; null when it can. */
+    val everyProjectProblem: String? = null,
     val projects: List<EditorChoice> = emptyList(),
-    /** "Action" can be picked: not for a job whose every project can't be changed here. */
-    val offersAction: Boolean = true,
     val action: ActionField = ActionField(),
     /** The agent "Default" stands for; null while that isn't known. */
     val defaultAgent: String? = null,
     /** The agent that would run this read-only prompt with full access anyway. */
     val ignoresReadOnly: String? = null,
+    /** The agents that aren't installed where it runs. */
+    val missingAgents: List<String> = emptyList(),
+    /** Why its runs can't start, when the agent of its prompt is one of them. */
+    val missingAgentNote: String? = null,
     /** A schedule set on the Mac: the form says what it is rather than offer controls. */
     val keptSchedule: Boolean = false,
     /** That schedule in words; null says only that it was set on the Mac. */
@@ -113,11 +121,14 @@ class AutomationEditorViewModel @AssistedInject constructor(
     private val projects: ProjectsStore? = session?.store()
     private val agentLaunch: AgentLaunchStore? = session?.store()
     private val editingJob = (target as? AutomationEditorTarget.Edit)?.job
+
+    /** The saved automation the form starts from. */
+    private val savedJob = editingJob ?: (target as? AutomationEditorTarget.Duplicate)?.job
     private val source = editingJob?.source ?: "global"
     private val draft = MutableStateFlow(JobEditorDraft())
 
-    /** The form as it opened; null while an edited job's body is on its way. */
-    private val base = MutableStateFlow(JobEditorDraft().takeIf { editingJob == null })
+    /** The form as it opened; null while a saved job's body is on its way. */
+    private val base = MutableStateFlow(JobEditorDraft().takeIf { savedJob == null })
 
     // The done-token at the last Save/Delete; a higher one means that write landed.
     private var pendingToken: Int? = null
@@ -151,20 +162,31 @@ class AutomationEditorViewModel @AssistedInject constructor(
                 base.value = draft.value
             }
 
-            is AutomationEditorTarget.Edit -> if (s != null) {
-                // Always a fresh body: one left from an earlier edit is another job's.
-                s.loadJobConfig(target.job.project, target.job.id, target.job.source)
-                s.state
-                    .onEach { a ->
-                        val body = a.jobConfigBody
-                        if (base.value == null && body != null) {
-                            draft.value = JobEditorDraft.from(body)
-                            base.value = draft.value
-                        }
-                    }
-                    .launchIn(viewModelScope)
-            }
+            is AutomationEditorTarget.Edit -> s?.let { startFrom(target.job, it) }
+
+            is AutomationEditorTarget.Duplicate -> s?.let { startFrom(target.job, it) }
         }
+    }
+
+    private fun startFrom(job: AutomationJob, s: AutomationsStore) {
+        // Always a fresh body: one left from an earlier edit is another job's.
+        s.loadJobConfig(job.project, job.id, job.source)
+        s.state
+            .onEach { a ->
+                val body = a.jobConfigBody
+                if (base.value == null && body != null) {
+                    draft.value = opened(body, job, a)
+                    base.value = draft.value
+                }
+            }
+            .launchIn(viewModelScope)
+    }
+
+    private fun opened(body: JsonObject, job: AutomationJob, a: AutomationsState): JobEditorDraft {
+        val saved = JobEditorDraft.from(body, job.project.takeIf { job.source != "global" })
+        if (editingJob != null) return saved
+        val name = saved.label.trimmingWhitespace().ifEmpty { job.displayName }
+        return saved.copy(label = automationCopyName(name, a.jobs.map { it.displayName }))
     }
 
     private fun state(
@@ -173,17 +195,13 @@ class AutomationEditorViewModel @AssistedInject constructor(
         a: AutomationsState,
         p: ProjectsState
     ): AutomationEditorUiState {
-        val scopeEditable = editingJob == null || (source == "global" && d.hasProjectsKey)
+        val here = a.machines.firstOrNull { it.here }
         val loading = opened == null && a.jobConfigError == null
         val runProject = runProject(d)
-        val everyProject = !scopeEditable && source == "global"
-        val shared = d.keepsSharedAction(opened, everyProject)
+        val shared = d.keepsSharedAction(opened, d.everyProject)
+        val missingAgents = missingAgentsFor(a.missingAgents, d.machines, here?.id)
         val facts = JobRunFacts(
-            defaultAgent = defaultAgentFor(
-                a.defaultAgent,
-                d.machines,
-                a.machines.firstOrNull { it.here }?.id
-            ),
+            defaultAgent = defaultAgentFor(a.defaultAgent, d.machines, here?.id),
             actions = knownActions(runProject?.let(p::project)),
             needsProject = d.runMode == RunMode.Action && runProject == null && !shared
         )
@@ -195,17 +213,23 @@ class AutomationEditorViewModel @AssistedInject constructor(
             loading = loading,
             saving = a.mutationInFlight,
             canSave = error == null && !loading && !a.mutationInFlight,
-            scopeEditable = scopeEditable,
+            scopeEditable = source == "global",
             scopeLabel = scopeLabel(p),
+            everyProjectProblem = d.everyProjectProblem(
+                savedJob?.eventOn.orEmpty(),
+                savedJob?.eventTracker.orEmpty()
+            ),
             projects = p.projects.filterNot { it.isRemote }.map {
                 EditorChoice(it.name, it.label)
             },
-            offersAction = !everyProject || opened?.runMode == RunMode.Action,
             action = actionField(d, opened, facts, p).copy(shared = shared),
             defaultAgent = facts.defaultAgent,
             ignoresReadOnly = d.agentIgnoringReadOnly(facts.defaultAgent),
+            missingAgents = missingAgents,
+            missingAgentNote = d.missingAgent(missingAgents, facts.defaultAgent)
+                ?.let { missingAgentNote(it, here?.name) },
             keptSchedule = d.keptSchedule != null,
-            keptScheduleText = editingJob?.let(::automationScheduleText),
+            keptScheduleText = savedJob?.let(::automationScheduleText),
             deletable = editingJob != null && source != "repo",
             offersDeleteCopies = editingJob?.duplicate == true,
             global = source == "global",
@@ -213,7 +237,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
             configError = a.jobConfigError,
             done = pendingToken?.let { a.mutationDoneToken > it } == true,
             machines = a.machines,
-            machineNames = editingJob?.machines.orEmpty(),
+            machineNames = savedJob?.machines.orEmpty(),
             showsMachines = a.machines.size > 1 ||
                 AutomationMachines.listed(d.machines).any { id ->
                     a.machines.none {
@@ -223,7 +247,7 @@ class AutomationEditorViewModel @AssistedInject constructor(
                 },
             clockNote = editorClockNote(
                 d,
-                editingJob,
+                savedJob,
                 a.machines,
                 AutomationClock(clock.instant(), clock.zone)
             )
@@ -231,7 +255,6 @@ class AutomationEditorViewModel @AssistedInject constructor(
     }
 
     private fun scopeLabel(p: ProjectsState): String {
-        if (source == "global") return "Every project"
         val job = editingJob ?: return ""
         return p.project(job.project)?.label ?: job.project
     }
@@ -284,15 +307,14 @@ class AutomationEditorViewModel @AssistedInject constructor(
         val state = uiState.value
         if (!state.canSave) return
         pendingToken = s.state.value.mutationDoneToken
-        val writesProjects = source == "global" && state.scopeEditable
-        val body = state.draft.buildJob(writesProjects)
+        val body = state.draft.buildJob(writesProjects = source == "global")
         val job = editingJob
         if (job != null) {
             s.saveJob(job.id, source, job.project, body)
         } else {
             // New jobs live in the global layer under a fresh id.
             val id = uniqueJobId(state.draft.label, s.state.value.jobs.map { it.id }.toSet())
-            s.saveJob(id, "global", "", body)
+            s.create(id, body)
         }
     }
 

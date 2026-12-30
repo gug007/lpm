@@ -34,7 +34,7 @@ class UsageCardsTest {
     @Test
     fun `claude cards are titled by the Mac's names and sorted`() {
         val cards = claudeCards(readings, accounts)
-        assertEquals(listOf("Claude", "Work", "zed"), cards.map { it.title })
+        assertEquals(listOf("Main login", "Work", "zed"), cards.map { it.title })
         assertEquals(listOf("you@example.com", "you@work.example", null), cards.map { it.subtitle })
     }
 
@@ -60,7 +60,15 @@ class UsageCardsTest {
         val main = cards.first { it.account == "default" }
         assertEquals("you@example.com · also on Zed", main.subtitle)
         assertNull(main.sameAsTitle)
-        assertEquals("Claude", cards.first { it.account == "zed" }.sameAsTitle)
+        assertEquals("Main login", cards.first { it.account == "zed" }.sameAsTitle)
+    }
+
+    @Test
+    fun `the main login goes by its name, or by the tool while it is alone`() {
+        val named = accounts.map { if (it.id == "default") it.copy(name = "Personal") else it }
+        assertEquals("Personal", claudeCards(readings, named).first().title)
+        val alone = claudeCards(readings, accounts.take(1)).first { it.account == "default" }
+        assertEquals("Claude", alone.title)
     }
 
     @Test
@@ -78,7 +86,7 @@ class UsageCardsTest {
     fun `a codex card per account, without one removed on the Mac`() {
         val cards = codexCards(readings, CodexAccounts(codex))
         assertEquals(listOf("codex", "codex:team"), cards.map { it.key })
-        assertEquals(listOf("Codex", "Team"), cards.map { it.title })
+        assertEquals(listOf("Main login", "Team"), cards.map { it.title })
         assertEquals(listOf("you@example.com", "you@work.example"), cards.map { it.subtitle })
         assertEquals(emptyList<UsageCard>(), codexCards(snapshot("""{"limits": {}}"""), null))
     }
@@ -95,7 +103,7 @@ class UsageCardsTest {
         val shared = listOf(codex[0], codex[1].copy(sameAs = "default"))
         val (main, team) = codexCards(readings, CodexAccounts(shared))
         assertEquals("you@example.com · also on Team", main.subtitle)
-        assertEquals("Codex", team.sameAsTitle)
+        assertEquals("Main login", team.sameAsTitle)
     }
 
     @Test

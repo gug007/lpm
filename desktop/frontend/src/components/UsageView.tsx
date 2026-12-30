@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { LoaderCircle, RefreshCw, X } from "lucide-react";
 import { useAgentLimits } from "../hooks/useAgentLimits";
 import { useUsageMachine } from "../hooks/useUsageMachine";
@@ -10,7 +10,8 @@ import type { ProviderLimits } from "../hooks/useAgentLimits";
 import { useNow } from "../hooks/useNow";
 import { useTokensToday } from "../hooks/useTokensToday";
 import { useSettingsStore } from "../store/settings";
-import { sameLoginOf, useAccountsStore, type ClaudeAccountStatus } from "../store/accounts";
+import { useAccountsStore, type ClaudeAccountStatus } from "../store/accounts";
+import { MAIN_LOGIN, cardTitle } from "../claudePoolText";
 import { tokensToday } from "../sidebarUsage";
 import { providerMeta } from "./stats/limitsFormat";
 import { CodexUsageCards } from "./CodexUsageCards";
@@ -23,7 +24,7 @@ import { UsageMachineMenu } from "./UsageMachineMenu";
 import { MACHINE } from "../machineWords";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
 import { UsageSameLoginCard } from "./UsageSameLoginCard";
-import { AccountLoginModal } from "./AccountLoginModal";
+import { ClaudeAccountSignIn } from "./ClaudeAccountSignIn";
 import { useClaudeAccountsSource } from "./settings/useClaudeAccountsSource";
 import { useClaudeReadingsOn } from "./settings/useClaudeReadings";
 import type { ClaudeAccount } from "../types";
@@ -36,18 +37,13 @@ interface ClaudeCard {
   account: string;
 }
 
-const MAIN_TITLE = "Claude";
 const NO_CLAUDE: MachineClaudeAccounts = { accounts: [], statuses: {}, usage: {}, pool: null };
 
-function titleOf(id: string, accounts: ClaudeAccount[]): string {
-  return id === "default" ? MAIN_TITLE : accounts.find((a) => a.id === id)?.label || id;
-}
-
 // The profiles signed in as the same account as `id`, which its card speaks for.
-function alsoOn(id: string, accounts: ClaudeAccount[], statuses: Record<string, ClaudeAccountStatus>): string[] {
+function alsoOn(id: string, titleOf: (id: string) => string, statuses: Record<string, ClaudeAccountStatus>): string[] {
   return Object.entries(statuses)
     .filter(([, s]) => s.sameAs === id)
-    .map(([other]) => titleOf(other, accounts));
+    .map(([other]) => titleOf(other));
 }
 
 interface UsageViewProps {
@@ -69,7 +65,12 @@ export function UsageView({ onClose }: UsageViewProps) {
   const turnReadings = useClaudeReadingsOn(host, host ? updateHost : undefined);
   const { stats: todayStats } = useTokensToday(true, host);
   const claude = useClaudeAccountsSource(host);
-  const { accounts, statuses, usage: pinned } = claude ?? NO_CLAUDE;
+  const { accounts, statuses, usage: pinned, pool } = claude ?? NO_CLAUDE;
+  const mainLabel = pool?.mainLabel;
+  const titleOf = useCallback(
+    (id: string) => cardTitle("Claude", id, mainLabel, accounts),
+    [accounts, mainLabel],
+  );
   const hydrateAccounts = useAccountsStore((s) => s.hydrate);
   const [busy, setBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
@@ -93,22 +94,22 @@ export function UsageView({ onClose }: UsageViewProps) {
     return Object.entries(map)
       .filter(([, v]) => v.provider === "claude")
       .map(([key, data]) => {
-        const id = data.accountId || "default";
-        const also = alsoOn(id, accounts, statuses);
+        const id = data.accountId || MAIN_LOGIN;
+        const also = alsoOn(id, titleOf, statuses);
         const withAlso = (text?: string) =>
           also.length ? [text, `also on ${also.join(", ")}`].filter(Boolean).join(" · ") : text;
         const email = statuses[id]?.email;
-        const named = id !== "default" && !!accounts.find((a) => a.id === id)?.label;
+        const named = id !== MAIN_LOGIN && !!accounts.find((a) => a.id === id)?.label;
         return {
           key,
           data,
-          title: titleOf(id, accounts),
+          title: titleOf(id),
           subtitle: withAlso(email || (named ? id : undefined)),
           account: id,
         };
       })
       .sort((a, b) => a.title.localeCompare(b.title) || a.key.localeCompare(b.key));
-  }, [enabled, map, accounts, statuses]);
+  }, [enabled, map, accounts, statuses, titleOf]);
 
   // An account the user added but has not run yet still gets a panel, so a
   // second account never looks like it went missing.
@@ -125,11 +126,6 @@ export function UsageView({ onClose }: UsageViewProps) {
   const hasSnapshot = Object.keys(map).length > 0;
 
   // Only an added account signs in here; the main login is Claude Code's own.
-  const sameAsNameOf = (id: string) => {
-    const other = sameLoginOf(id, statuses);
-    return other ? titleOf(other, accounts) : undefined;
-  };
-
   const signInAgain = (id: string) => {
     const account = accounts.find((a) => a.id === id);
     return account ? () => setLoginAccount(account) : undefined;
@@ -145,7 +141,7 @@ export function UsageView({ onClose }: UsageViewProps) {
         tool="claude"
         name={name}
         email={statuses[id]?.email}
-        sameAsName={titleOf(sameAs, accounts)}
+        sameAsName={titleOf(sameAs)}
         onSignIn={signInAgain(id)}
       />
     );
@@ -252,6 +248,7 @@ export function UsageView({ onClose }: UsageViewProps) {
                     now={now}
                     title={c.title}
                     subtitle={c.subtitle}
+                    plan={pool?.accounts.find((a) => a.id === c.account)?.planLabel}
                     reminders={reminders}
                     limitKey={c.key}
                     reader={
@@ -315,17 +312,9 @@ export function UsageView({ onClose }: UsageViewProps) {
       </div>
 
       {loginAccount && claude && (
-        <AccountLoginModal
-          tool="claude"
+        <ClaudeAccountSignIn
+          source={claude}
           account={loginAccount}
-          startLogin={claude.startLogin}
-          status={{
-            signedIn: statuses[loginAccount.id]?.signedIn ?? false,
-            email: statuses[loginAccount.id]?.email ?? "",
-            planLabel: "",
-            sameAsName: sameAsNameOf(loginAccount.id),
-          }}
-          refresh={claude.refresh}
           onClose={() => {
             setLoginAccount(null);
             void reads.refresh();

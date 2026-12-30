@@ -22,6 +22,8 @@ struct LpmCommand: Identifiable, Equatable {
     let keptOutOfGit: Bool
     /// Git holds some of its files. False from a Mac on an older lpm.
     let tracked: Bool
+    /// Agents may use it on their own; nil from a Mac on an older lpm.
+    let agentsCanUse: Bool?
     /// How often it ran on the Mac and when last (unix millis); 0 and nil before
     /// its first run, and from a Mac on an older lpm.
     let runs: Int
@@ -45,6 +47,7 @@ struct LpmCommand: Identifiable, Equatable {
         argumentHint = o["argumentHint"] as? String ?? ""
         keptOutOfGit = o["keptOutOfGit"] as? Bool ?? false
         tracked = o["tracked"] as? Bool ?? false
+        agentsCanUse = o["agentsCanUse"] as? Bool
         runs = (o["runs"] as? NSNumber)?.intValue ?? 0
         lastRunAt = (o["lastRunAt"] as? NSNumber)?.intValue
     }
@@ -208,6 +211,7 @@ struct LpmCommandDraft: Identifiable, Equatable {
     var description: String
     var body: String
     var keepOutOfGit = false
+    var agentsCanUse = false
 
     static func new(scope: LpmCommandScope, folder: String? = nil, body: String = "") -> LpmCommandDraft {
         LpmCommandDraft(original: nil, scope: scope, folder: folder, name: "", description: "", body: body)
@@ -215,7 +219,8 @@ struct LpmCommandDraft: Identifiable, Equatable {
 
     static func editing(_ c: LpmCommand) -> LpmCommandDraft {
         LpmCommandDraft(original: c.ref, scope: c.scope, folder: c.folder, name: c.name,
-                        description: c.description, body: c.body, keepOutOfGit: c.keptOutOfGit)
+                        description: c.description, body: c.body, keepOutOfGit: c.keptOutOfGit,
+                        agentsCanUse: c.agentsCanUse == true)
     }
 
     var place: LpmCommandRef { LpmCommandRef(scope: scope, folder: folder, name: name) }
@@ -248,6 +253,7 @@ struct LpmCommandReply {
     let expansion: LpmCommandExpansion?
     let updates: LpmSkillUpdates?
     let updateResult: LpmSkillUpdateResult?
+    let changes: LpmSkillChanges?
     let error: String?
 
     init(_ o: [String: Any]) {
@@ -259,6 +265,7 @@ struct LpmCommandReply {
             : nil
         updates = ok ? (o["updates"] as? [String: Any]).map(LpmSkillUpdates.init) : nil
         updateResult = ok && o["t"] as? String == "lpmSkillUpdate" ? LpmSkillUpdateResult(o) : nil
+        changes = ok ? (o["changes"] as? [String: Any]).map(LpmSkillChanges.init) : nil
         error = ok ? nil : (o["error"] as? String ?? "Couldn't reach your skills on the Mac.")
     }
 }
@@ -316,11 +323,13 @@ extension Wire {
     }
 
     static func lpmCommandSave(project: String, command: LpmCommandRef, description: String, body: String,
-                               keepOutOfGit: Bool?, previous: LpmCommandRef?, reqId: String) -> String {
+                               keepOutOfGit: Bool?, agentsCanUse: Bool?, previous: LpmCommandRef?,
+                               reqId: String) -> String {
         var input = command.wire
         input["description"] = description
         input["body"] = body
         if let keepOutOfGit { input["keepOutOfGit"] = keepOutOfGit }
+        if let agentsCanUse { input["agentsCanUse"] = agentsCanUse }
         return json(["t": "lpmCommandSave", "project": project, "command": input,
                      "previous": previous?.wire ?? NSNull(), "reqId": reqId])
     }

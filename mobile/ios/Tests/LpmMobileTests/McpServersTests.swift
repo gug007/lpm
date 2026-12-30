@@ -187,6 +187,31 @@ final class McpServersTests: XCTestCase {
         XCTAssertEqual(McpDraft(form).committedSecrets, [])
     }
 
+    func testAKeyKeptAsTextIsNamedWithItsFiles() {
+        XCTAssertTrue(McpEntryDraft.blank("API_KEY", "abc").isSecretText)
+        XCTAssertTrue(McpEntryDraft.blank("BLOB", String(repeating: "x", count: 24)).isSecretText)
+        XCTAssertFalse(McpEntryDraft.blank("API_KEY", "").isSecretText)
+        XCTAssertFalse(McpEntryDraft.blank("API_KEY", "${API_KEY}").isSecretText)
+        XCTAssertFalse(McpEntryDraft.blank("MODE", "dev").isSecretText)
+        XCTAssertFalse(shell("API_KEY", "API_KEY").isSecretText)
+        XCTAssertTrue(McpDraft(form).env[0].isSecretText, "a value the Mac kept in the file")
+
+        XCTAssertEqual(stdio { $0.agents = [.claude] }.secretNote, "Plain text in .mcp.json, which is usually committed.")
+        XCTAssertEqual(stdio().secretNote, "Plain text in .mcp.json and .codex/config.toml, which are usually committed.")
+        XCTAssertEqual(stdio { $0.group = .global; $0.agents = [.claude] }.secretNote, "Plain text in ~/.claude.json.")
+        XCTAssertNil(stdio { $0.agents = [] }.secretNote)
+    }
+
+    func testReadingFromTheShellNamesAVariableItTakes() {
+        var key = McpEntryDraft.blank("API_KEY", "abc")
+        key.readFromShell()
+        XCTAssertTrue(key.fromShell)
+        XCTAssertEqual(key.value, "API_KEY")
+        XCTAssertEqual(McpEntryDraft.blank("X-Api-Key", "").shellName, "X_API_KEY")
+        XCTAssertEqual(McpEntryDraft.blank("1Password", "").shellName, "_1PASSWORD")
+        XCTAssertEqual(McpEntryDraft.blank("", "").shellName, "")
+    }
+
     func testAPastedServerFillsTheForm() {
         let d = McpDraft.new(hasProject: true).withPasted(McpPastedServer(
             name: "my.server", transport: .sse, command: "", args: [], url: "https://a.dev/sse", env: [],

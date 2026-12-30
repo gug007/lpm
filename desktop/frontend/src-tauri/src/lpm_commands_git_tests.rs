@@ -118,6 +118,7 @@ fn input(name: &str, keep: Option<bool>) -> CommandInput {
         description: String::new(),
         body: "Do it.".to_string(),
         keep_out_of_git: keep,
+        agents_can_use: None,
     }
 }
 

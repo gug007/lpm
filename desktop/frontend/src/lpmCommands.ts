@@ -18,6 +18,9 @@ export interface LpmCommand {
   keptOutOfGit?: boolean;
   // Git holds some of its files. Absent from a computer on an older lpm.
   tracked?: boolean;
+  // Agents may start it themselves when a task fits its description. Absent from
+  // a computer on an older lpm.
+  agentsCanUse?: boolean;
   // Its SKILL.md on the computer that holds the list. Absent from an older lpm.
   path?: string;
   // How often it ran on that computer and when last (unix millis); absent
@@ -55,6 +58,18 @@ export interface SkillSource {
   updateAvailable: boolean;
   // Why its source couldn't be asked.
   problem?: string;
+}
+
+// What a skill's newer version would change, read from its source.
+export interface SkillChanges {
+  // SKILL.md as it is installed, and at its source when that could be read.
+  installed: string;
+  latest: string | null;
+  // The skill's other files that differ, by their place in its folder.
+  others: string[];
+  // The skill's folder, or its repository, on the web.
+  url: string | null;
+  problem: string | null;
 }
 
 export interface SkillUpdates {
@@ -118,6 +133,8 @@ export interface CommandInput extends CommandRef {
   body: string;
   // Left out, the skill stays as it is.
   keepOutOfGit?: boolean;
+  // Left out, the skill stays as it is and a new one waits for its name.
+  agentsCanUse?: boolean;
 }
 
 export interface ExpandedCommand {

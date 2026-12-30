@@ -29,7 +29,7 @@ fn an_empty_or_huge_todo_is_refused() {
 }
 
 #[test]
-fn running_stamps_its_start_and_keeps_its_tab_until_done() {
+fn running_stamps_its_start_and_the_run_stays_once_done() {
     let mut t = todo(TodoStatus::Todo);
     let change = TodoChange {
         tab: Some("t-3".into()),
@@ -48,7 +48,68 @@ fn running_stamps_its_start_and_keeps_its_tab_until_done() {
     );
     assert_eq!(t.agent, "claude");
     apply(&mut t, to(TodoStatus::Done), 30).unwrap();
-    assert_eq!(t.tab, "");
+    assert_eq!(
+        (t.tab.as_str(), t.began_at, t.ended_at, t.worked_ms),
+        ("t-3", 10, 20, 10)
+    );
+    apply(&mut t, to(TodoStatus::Todo), 40).unwrap();
+    assert_eq!((t.tab.as_str(), t.began_at, t.ended_at), ("", 0, 0));
+}
+
+#[test]
+fn a_run_says_how_it_ended_until_it_runs_again() {
+    let mut t = todo(TodoStatus::Todo);
+    let named = TodoChange {
+        session: Some("claude/s-1".into()),
+        ..to(TodoStatus::Running)
+    };
+    apply(&mut t, named, 10).unwrap();
+    let stopped = TodoChange {
+        ended: Some(TodoEnd::Stopped),
+        ..to(TodoStatus::Review)
+    };
+    apply(&mut t, stopped, 20).unwrap();
+    assert_eq!(
+        (t.ended, t.session.as_str()),
+        (TodoEnd::Stopped, "claude/s-1")
+    );
+    apply(&mut t, to(TodoStatus::Running), 30).unwrap();
+    assert_eq!(
+        (t.ended, t.session.as_str(), t.began_at),
+        (TodoEnd::Finished, "", 30)
+    );
+}
+
+#[test]
+fn a_run_asked_to_change_something_is_still_the_same_run() {
+    let mut t = todo(TodoStatus::Todo);
+    let named = TodoChange {
+        session: Some("claude/s-1".into()),
+        tab: Some("saas-app|t-3".into()),
+        ..to(TodoStatus::Running)
+    };
+    apply(&mut t, named, 10).unwrap();
+    apply(&mut t, to(TodoStatus::Review), 20).unwrap();
+    let more = TodoChange {
+        goes_on: true,
+        ..to(TodoStatus::Running)
+    };
+    apply(&mut t, more, 50).unwrap();
+    assert_eq!((t.began_at, t.run_at, t.ended_at), (10, 50, 0));
+    assert_eq!(
+        (t.session.as_str(), t.tab.as_str()),
+        ("claude/s-1", "saas-app|t-3")
+    );
+    apply(&mut t, to(TodoStatus::Review), 55).unwrap();
+    assert_eq!((t.ended_at, t.worked_ms), (55, 15));
+}
+
+#[test]
+fn a_todo_ticked_without_a_run_keeps_nothing_of_one() {
+    let mut t = todo(TodoStatus::Todo);
+    t.tab = "saas-app|t-2".into();
+    apply(&mut t, to(TodoStatus::Done), 10).unwrap();
+    assert_eq!((t.tab.as_str(), t.began_at), ("", 0));
 }
 
 #[test]

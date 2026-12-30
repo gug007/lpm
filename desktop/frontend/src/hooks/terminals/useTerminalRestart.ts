@@ -1,6 +1,6 @@
 import { useCallback, type RefObject } from "react";
 import { toast } from "../../notifications/toast";
-import { MovePaneStatus, TerminalExists, TerminalTabOp } from "../../../bridge/commands";
+import { MovePaneStatus, StopTerminal, TerminalExists, TerminalTabOp } from "../../../bridge/commands";
 import { agentRelaunchCmd } from "../../agentRelaunch";
 import { accountSessionId } from "../../agentSession";
 import { isPeerName } from "../../peer/markers";
@@ -21,7 +21,8 @@ interface UseTerminalRestartProps {
 // A tab on a paired machine is restarted there, in the tab tree it keeps, and
 // comes back here with its next listing. One still running is left alone: a
 // phone or another Mac can ask after it came back, and swapping it out would
-// leave it running with no tab.
+// leave it running with no tab. Unless `runningAgent` names the agent in it: that
+// one is stopped, and its chat goes on in the tab.
 export function useTerminalRestart({
   projectName,
   treeRef,
@@ -29,9 +30,11 @@ export function useTerminalRestart({
   scheduleCmdInject,
 }: UseTerminalRestartProps) {
   return useCallback(
-    async (oldId: string) => {
-      if (await TerminalExists(oldId).catch(() => false)) return;
+    async (oldId: string, runningAgent?: string) => {
+      const running = await TerminalExists(oldId).catch(() => false);
+      if (running && !runningAgent) return;
       if (isPeerName(oldId)) {
+        if (running) await StopTerminal(oldId).catch(() => {});
         await TerminalTabOp(projectName, "restart", oldId, null, null, null).catch((err) =>
           toast.error(`Couldn't restart the terminal: ${tabOpRefusal(err, "restart its terminals")}`),
         );
@@ -39,7 +42,7 @@ export function useTerminalRestart({
       }
       const tab = terminalTabOf(treeRef.current, oldId)?.tab;
       if (!tab) return;
-      const cmd = tab.resumeCmd ?? tab.startCmd;
+      const cmd = tab.resumeCmd ?? tab.startCmd ?? runningAgent;
       // A conversation comes back on the account holding it, which may not be
       // the one the project's new sessions use.
       const sessionId = accountSessionId(cmd);
@@ -53,7 +56,9 @@ export function useTerminalRestart({
         return;
       }
       // The tab's agent and its finish stay with the tab, under its new terminal.
-      if (newId) MovePaneStatus(projectName, oldId, newId).catch(() => {});
+      if (newId) await MovePaneStatus(projectName, oldId, newId).catch(() => {});
+      // Last, so its final output and its exit never show in the tab.
+      if (newId && running) await StopTerminal(oldId).catch(() => {});
       const run = newId ? await agentRelaunchCmd(projectName, cmd, tab.startCmd) : undefined;
       if (newId && run) scheduleCmdInject(newId, run);
     },

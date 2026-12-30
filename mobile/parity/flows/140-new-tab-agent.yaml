@@ -26,7 +26,13 @@ tags: [demo, terminal, agents]
 - extendedWaitUntil:
     visible: "Applies to this tab only."
     timeout: 5000
-- assertVisible: "Resume a Past Session…"
+- scrollUntilVisible:
+    element: "Resume a Past Session…"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Model"
+    direction: UP
+    centerElement: true
 # The Model picker shows its value, "Default"; the first one is the model's.
 - tapOn:
     text: "Default"
@@ -37,6 +43,19 @@ tags: [demo, terminal, agents]
 - tapOn: "Opus"
 - extendedWaitUntil:
     visible: "Effort.*"
+    timeout: 5000
+# The account is for this tab alone: the project keeps its own.
+- tapOn: "Account.*"
+- extendedWaitUntil:
+    visible: "Start this session on"
+    timeout: 5000
+- assertVisible: ".*5h (62|71)% · 7d (27|28)%.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-accounts
+- tapOn: "Work.*"
+- extendedWaitUntil:
+    notVisible: "Start this session on"
     timeout: 5000
 - tapOn: "Task for Claude Code \\(optional\\)"
 - inputText: "Fix the failing checkout test"

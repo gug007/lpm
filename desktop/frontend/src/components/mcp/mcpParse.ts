@@ -3,6 +3,8 @@ import type { McpTransport } from "../../mcpServers";
 // Reading what people paste into the MCP server form: a whole command line,
 // as a README shows it, and a server's JSON from any agent's docs.
 
+export const NO_SERVER_FOUND = "No server found in that. Paste its JSON or its mcp add command.";
+
 export interface PastedEntry {
   key: string;
   value: string;

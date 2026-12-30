@@ -1,8 +1,5 @@
 package cx.lpm.mobile.core.model
 
-import kotlin.math.ceil
-import kotlin.math.max
-import kotlin.math.roundToInt
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -206,31 +203,4 @@ fun automationAskDisplay(q: AutomationAskQuestion, answer: JsonElement?): String
     }
 
     else -> ""
-}
-
-/** "If nobody answers in 3h, it goes with No" for a question with a deadline. */
-fun automationAskDeadlineNote(ask: AutomationAsk, nowSecs: Long): String {
-    val expiresAt = ask.expiresAt ?: return ""
-    val left = max(0L, expiresAt - nowSecs)
-    val mins = max(1, ceil(left / 60.0).toInt())
-    val span = when {
-        mins < 60 -> "${mins}m"
-        mins < 1440 -> "${(mins / 60.0).roundToInt()}h"
-        else -> "${(mins / 1440.0).roundToInt()}d"
-    }
-    val lead = "If nobody answers in $span"
-    val only = ask.questions.singleOrNull()
-    val default = only?.defaultAnswer
-    if (only != null && default != null) {
-        return "$lead, it goes with ${automationAskDisplay(only, default)}"
-    }
-    return when {
-        !ask.questions.all {
-            it.defaultAnswer != null || it.optional
-        } -> "$lead, the question closes"
-
-        ask.questions.any { it.defaultAnswer != null } -> "$lead, it goes on with the defaults"
-
-        else -> "$lead, it goes on without an answer"
-    }
 }

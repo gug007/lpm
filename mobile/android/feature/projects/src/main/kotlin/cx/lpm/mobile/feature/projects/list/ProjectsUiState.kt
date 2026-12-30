@@ -18,6 +18,7 @@ import cx.lpm.mobile.core.data.projects.sidebarItems
 import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.AgentTabFacts
 import cx.lpm.mobile.core.model.AppTip
+import cx.lpm.mobile.core.model.AutomationAtWork
 import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.DuplicateOptions
 import cx.lpm.mobile.core.model.FoldedAgents
@@ -164,7 +165,9 @@ sealed interface ProjectsListRow {
         /** The project's tabs, once the live Mac has listed them. */
         val tabs: List<TerminalInfo> = emptyList(),
         /** What stands under each stopped agent, by status key. */
-        val problems: Map<String, AgentProblem> = emptyMap()
+        val problems: Map<String, AgentProblem> = emptyMap(),
+        /** The automations at work in it, or in a run's copy listed as it. */
+        val automations: List<AutomationAtWork> = emptyList()
     ) : ProjectsListRow {
         override val key: String get() = (if (pinLink) "pin:" else "p:") + project.name
 
@@ -311,7 +314,9 @@ data class RowInputs(
     /** The live Mac writes answers in its dialogs' text boxes. */
     val dialogInput: Boolean = false,
     /** It moves through a question form's tabs. */
-    val dialogForm: Boolean = false
+    val dialogForm: Boolean = false,
+    /** The automations at work, by the project they show under. */
+    val automations: Map<String, List<AutomationAtWork>> = emptyMap()
 )
 
 /**
@@ -401,7 +406,8 @@ private fun ProjectsState.projectEntry(
         pinned = if (inputs.canPin) name in pins else null,
         asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput, inputs.dialogForm) },
         tabs = tabs,
-        problems = agents.rows.problems(tabs, inputs.problems)
+        problems = agents.rows.problems(tabs, inputs.problems),
+        automations = inputs.automations[name].orEmpty()
     )
 }
 

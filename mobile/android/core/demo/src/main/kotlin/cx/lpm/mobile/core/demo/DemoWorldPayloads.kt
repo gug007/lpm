@@ -232,16 +232,17 @@ internal fun DemoWorld.gitSnapshotPayload(project: String): Dict {
     return d
 }
 
-private fun liveRunDict(j: DemoWorld.Job): Dict {
-    val o = mutableMapOf<String, Any?>("project" to j.project)
+private fun liveRunDict(j: DemoWorld.Job, project: String): Dict {
+    val o = mutableMapOf<String, Any?>("project" to project)
     j.runningSince?.let { o["since"] = it }
-    if (j.runKind == "prompt" && j.agent == "claude") o["takeOverIn"] = j.project
+    if (j.runKind == "prompt" && j.agent == "claude") o["takeOverIn"] = project
+    if (j.liveStartedBy.isNotEmpty()) o["startedBy"] = j.liveStartedBy
     j.liveFollows?.let { o["follows"] = it }
     if (j.liveQuestion.isNotEmpty()) o["question"] = j.liveQuestion
     return o
 }
 
-internal fun jobDict(j: DemoWorld.Job): Dict {
+internal fun DemoWorld.jobDict(j: DemoWorld.Job): Dict {
     val schedule = mutableMapOf<String, Any?>("mode" to j.scheduleMode)
     when (j.scheduleMode) {
         "interval" -> {
@@ -287,7 +288,16 @@ internal fun jobDict(j: DemoWorld.Job): Dict {
     j.nextFireAt?.let { o["nextFireAt"] = it }
     j.runningSince?.let { o["runningSince"] = it }
     if (j.running && j.runKind == "prompt" && j.agent == "claude") o["takeOverIn"] = j.project
-    if (j.running) o["liveRuns"] = listOf(liveRunDict(j))
+    val targets = jobTargets(j)
+    if (j.running) o["liveRuns"] = targets.map { liveRunDict(j, it) }
+    if (j.source == "global") {
+        val standalone = targets == listOf("")
+        o["targets"] = if (standalone) emptyList() else targets
+        o["standalone"] = standalone
+    }
+    jobsPause?.let { pause ->
+        o["paused"] = pause.until?.let { mapOf("until" to it) } ?: emptyMap<String, Any?>()
+    }
     o["holds"] = emptyList<Dict>()
     o["unread"] = jobUnreadCount(j)
     openAsk(j)?.let { o["ask"] = it }
@@ -295,10 +305,10 @@ internal fun jobDict(j: DemoWorld.Job): Dict {
 }
 
 /** The question the job is waiting on, as its row carries it: with the project it waits in and the run that asked. */
-internal fun openAsk(j: DemoWorld.Job): Dict? {
+internal fun DemoWorld.openAsk(j: DemoWorld.Job): Dict? {
     for (run in j.history.asReversed()) {
         val ask = run.asks.firstOrNull { it.string("status") == "open" } ?: continue
-        return ask + mapOf("project" to j.project, "at" to run.at)
+        return ask + mapOf("project" to jobTargets(j)[0], "at" to run.at)
     }
     return null
 }
@@ -334,6 +344,7 @@ internal fun jobRunDict(r: DemoWorld.JobRun, seenAt: Long = 0): Dict {
     if (r.question.isNotEmpty()) o["question"] = r.question
     if (r.asks.isNotEmpty()) o["asks"] = r.asks
     if (r.answerTo.isNotEmpty()) o["answerTo"] = r.answerTo
+    if (r.startedBy.isNotEmpty()) o["startedBy"] = r.startedBy
     r.failedCheck?.let {
         o["verified"] = false
         o["verifyCommand"] = it.command

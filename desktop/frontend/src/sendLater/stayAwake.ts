@@ -1,5 +1,12 @@
 import { KeepAwakeSet } from "../../bridge/commands";
-import { keepAwakePowerNote, keepAwakeStopped, MAX_MINUTES, readKeepAwake, type KeepAwakeState } from "../keepAwake";
+import {
+  keepAwakeNow,
+  keepAwakePowerNote,
+  keepAwakeStopped,
+  MAX_MINUTES,
+  type KeepAwakeNow,
+  type KeepAwakeState,
+} from "../keepAwake";
 import { LID_UNKNOWN, type Lid } from "../keepAwakeLid";
 import { MACHINE } from "../machineWords";
 import { toast } from "../notifications/toast";
@@ -13,11 +20,6 @@ const SOON_MS = 30 * MINUTE;
 // How late a prompt may still go out (GRACE_MS in send_later_model.rs), so how
 // long past its time the machine stays awake.
 const LATE_MS = 5 * MINUTE;
-
-export interface KeepAwakeNow {
-  state: KeepAwakeState;
-  endsAt: number | null;
-}
 
 const minutesFor = (at: number, now: number) => Math.ceil((at + LATE_MS - now) / MINUTE);
 
@@ -53,12 +55,16 @@ export function heldWords(state: KeepAwakeState, lid: Lid | null, onPower: boole
   return words.join(" ");
 }
 
-export async function stayAwakeUntil(at: number): Promise<void> {
+/** Has this machine stay awake for a prompt set for `at`; how Keep awake is
+ *  then, or null when that failed. */
+export async function stayAwakeUntil(at: number): Promise<KeepAwakeNow | null> {
   try {
-    const state = readKeepAwake(await KeepAwakeSet("atLeast", minutesFor(at, Date.now())));
-    const note = state && keepAwakePowerNote(state, MACHINE.thisMachine);
+    const now = keepAwakeNow(await KeepAwakeSet("atLeast", minutesFor(at, Date.now())));
+    const note = now && keepAwakePowerNote(now.state, MACHINE.thisMachine);
     if (note) toast.warning(`${MACHINE.ThisMachine} may sleep before the prompt goes out`, { description: note });
+    return now;
   } catch (err) {
     toast.error(`Couldn't keep ${MACHINE.thisMachine} awake: ${String(err)}`);
+    return null;
   }
 }

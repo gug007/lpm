@@ -79,13 +79,26 @@ data class NoteAttachment(val hash: String, val name: String, val size: Int, val
     }
 }
 
-/** One search result. `id` is the **message** id, not the chat's. */
+/** An attachment a search found by its name. */
+data class NoteFile(val name: String, val size: Int) {
+    companion object {
+        fun parse(o: JsonObject): NoteFile =
+            NoteFile(name = o.string("name").orEmpty(), size = o.int("size") ?: 0)
+    }
+}
+
+/**
+ * One search result. `id` is the **message** id, not the chat's; `project` the other
+ * project it's in, "" on this one's own search.
+ */
 data class NoteSearchHit(
     val id: String,
     val chatId: String,
     val chatTitle: String,
     val ts: Long,
-    val snippet: String
+    val snippet: String,
+    val files: List<NoteFile> = emptyList(),
+    val project: String = ""
 ) {
     companion object {
         fun parse(o: JsonObject): NoteSearchHit = NoteSearchHit(
@@ -93,7 +106,9 @@ data class NoteSearchHit(
             chatId = o.string("chatId").orEmpty(),
             chatTitle = o.string("chatTitle").orEmpty(),
             ts = o.long("ts") ?: 0,
-            snippet = o.string("snippet").orEmpty()
+            snippet = o.string("snippet").orEmpty(),
+            files = o.list("files", NoteFile::parse),
+            project = o.string("project").orEmpty()
         )
     }
 }

@@ -231,6 +231,8 @@ struct DemoWorld {
         var forkRoot: String?
         // Waits for its agent, then closes.
         var closesWhenDone = false
+        // Waits for its agent, then starts it again.
+        var restartsWhenDone = false
     }
 
     var terminals: [String: [Terminal]] = [:] // project -> terminals
@@ -379,6 +381,8 @@ struct DemoWorld {
         // Questions the run put to the user, in the Mac's JobAsk shape.
         var asks: [[String: Any]] = []
         var answerTo: String = ""
+        // What started it, when it wasn't its schedule.
+        var startedBy: String = ""
         // The check that failed after the run: its command, exit code and output.
         var failedCheck: (command: String, exitCode: Int, said: String)? = nil
     }
@@ -386,6 +390,8 @@ struct DemoWorld {
     struct Job {
         var id: String
         var project: String
+        // A global job's projects: nil is every one, and none is standalone.
+        var targets: [String]? = []
         var label: String
         var emoji: String = ""
         var enabled: Bool = true
@@ -409,6 +415,7 @@ struct DemoWorld {
         // The entry the run is a reply to, with its message unless that's an answer.
         var liveFollows: Int? = nil
         var liveQuestion: String = ""
+        var liveStartedBy: String = ""
         var agent: String = ""
         var model: String = ""
         var effort: String = ""
@@ -426,6 +433,17 @@ struct DemoWorld {
     }
 
     var jobs: [Job] = []
+    /// Every automation paused, until then when it's known.
+    struct JobsPause { var until: Int? = nil }
+    var jobsPause: JobsPause? = nil
+
+    /// The folders a job runs in; the home folder is "".
+    func jobTargets(_ j: Job) -> [String] {
+        guard j.source == "global" else { return [j.project] }
+        let all = projects.filter { !$0.isRemote }.map(\.name)
+        let targets = j.targets ?? all
+        return targets.isEmpty ? [""] : targets
+    }
 
     // MARK: Config
 
@@ -744,10 +762,11 @@ struct DemoWorld {
                            durationSecs: 94, costUsd: 0.21, session: "demo-release-notes",
                            asks: [[
                                "id": "release-notes-v24", "askedAt": t0 - 3600, "status": "open",
+                               "expiresAt": t0 + 86400,
                                "questions": [[
                                    "id": "q1", "type": "confirm",
                                    "text": "Publish the v2.4 release notes to the blog?",
-                                   "yes": "Publish", "no": "Not yet",
+                                   "yes": "Publish", "no": "Not yet", "default": false,
                                ]],
                            ]]),
                 ],
@@ -1050,10 +1069,11 @@ extension DemoWorld {
         return d
     }
 
-    private func liveRunDict(_ j: Job) -> [String: Any] {
-        var o: [String: Any] = ["project": j.project]
+    private func liveRunDict(_ j: Job, in project: String) -> [String: Any] {
+        var o: [String: Any] = ["project": project]
         if let v = j.runningSince { o["since"] = v }
-        if j.runKind == "prompt", j.agent == "claude" { o["takeOverIn"] = j.project }
+        if j.runKind == "prompt", j.agent == "claude" { o["takeOverIn"] = project }
+        if !j.liveStartedBy.isEmpty { o["startedBy"] = j.liveStartedBy }
         if let v = j.liveFollows { o["follows"] = v }
         if !j.liveQuestion.isEmpty { o["question"] = j.liveQuestion }
         return o
@@ -1090,7 +1110,15 @@ extension DemoWorld {
         if let v = j.nextFireAt { o["nextFireAt"] = v }
         if let v = j.runningSince { o["runningSince"] = v }
         if j.running, j.runKind == "prompt", j.agent == "claude" { o["takeOverIn"] = j.project }
-        if j.running { o["liveRuns"] = [liveRunDict(j)] }
+        let targets = jobTargets(j)
+        if j.running { o["liveRuns"] = targets.map { liveRunDict(j, in: $0) } }
+        if j.source == "global" {
+            o["targets"] = targets == [""] ? [] : targets
+            o["standalone"] = targets == [""]
+        }
+        if let pause = jobsPause {
+            o["paused"] = pause.until.map { ["until": $0] } ?? [:]
+        }
         o["holds"] = [[String: Any]]()
         o["unread"] = jobUnreadCount(j)
         if let ask = openAsk(j) { o["ask"] = ask }
@@ -1102,7 +1130,7 @@ extension DemoWorld {
     func openAsk(_ j: Job) -> [String: Any]? {
         for run in j.history.reversed() {
             if var ask = run.asks.first(where: { $0["status"] as? String == "open" }) {
-                ask["project"] = j.project
+                ask["project"] = jobTargets(j)[0]
                 ask["at"] = run.at
                 return ask
             }
@@ -1138,6 +1166,7 @@ extension DemoWorld {
         if !r.question.isEmpty { o["question"] = r.question }
         if !r.asks.isEmpty { o["asks"] = r.asks }
         if !r.answerTo.isEmpty { o["answerTo"] = r.answerTo }
+        if !r.startedBy.isEmpty { o["startedBy"] = r.startedBy }
         if let check = r.failedCheck {
             o["verified"] = false
             o["verifyCommand"] = check.command

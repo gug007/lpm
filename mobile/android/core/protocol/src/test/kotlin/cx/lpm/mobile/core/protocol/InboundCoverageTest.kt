@@ -11,7 +11,8 @@ class InboundCoverageTest {
         "paired", "pairPending", "pairDenied", "ready", "bye", "error", "projects", "sidebar",
         "ttsSpeak", "stats", "limits", "terminals", "slash", "mentions", "history", "upload",
         "uploadBegin", "uploadChunk", "uploadDone", "status", "jobs", "jobHistory", "jobLiveOutput",
-        "runJob", "stopJob", "takeOverJob", "setJobEnabled", "sendJobFollowup", "answerJobQuestion",
+        "runJob", "stopJob", "takeOverJob", "continueJobRun", "pauseJobs", "resumeJobs",
+        "setJobEnabled", "sendJobFollowup", "answerJobQuestion",
         "dismissJobQuestion", "jobConfig", "saveJob",
         "deleteJob", "jobs-changed", "limits-changed", "seed", "control", "size", "o",
         "exit",
@@ -38,7 +39,8 @@ class InboundCoverageTest {
         "memorySave", "memoryDelete", "memorySearch", "memory-changed", "notesChats",
         "notesCreateChat",
         "notesRenameChat", "notesPinChat", "notesDeleteChat", "notesMessages", "notesAddMessage",
-        "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesAttachment", "updateCheck",
+        "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesSearchOthers",
+        "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "updateScheduled", "updateSchedule",
         "updateUnschedule", "pong", "restartService",
         "stopRestarting",
@@ -58,7 +60,7 @@ class InboundCoverageTest {
         "launchLpm",
         "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
         "lpmCommandExpand", "lpmCommandOtherFolder", "lpmCommandConvert",
-        "lpmSkillShare", "lpmSkillUpdates", "lpmSkillUpdate",
+        "lpmSkillShare", "lpmSkillUpdates", "lpmSkillChanges", "lpmSkillUpdate",
         "lpmCommandsChanged", "dictation", "gitDiscardFiles", "agentDialog", "actionPopup",
         "actionApp",
         "gitScanSecrets", "gitFileParts", "gitBranchFiles", "gitBranchDiffs", "gitPrDiscussion",
@@ -91,7 +93,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(293, iosTypes.size)
+        assertEquals(298, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

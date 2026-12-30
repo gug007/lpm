@@ -108,3 +108,38 @@ describe("scopeStats", () => {
     expect(scoped.sessions).toBe(1);
   });
 });
+
+describe("a focused project with copies", () => {
+  const gone = "Removed projects/web-old";
+  const worked = {
+    ...stats,
+    copies: { "web-billing": "web" },
+    daily: [
+      day("2026-10-13", [
+        { project: "web", total: 100 },
+        { project: "web-billing", total: 40 },
+        { project: "api", total: 7 },
+        { project: gone, total: 3 },
+      ]),
+    ],
+    recentSessions: ["web", "web-billing", "api", gone].map((project) =>
+      session(project, "2026-10-13T09:00:00", "2026-10-13T10:00:00"),
+    ),
+  } as AgentUsageStats;
+  const focus = (project: string) => {
+    const scoped = scopeStats(worked, { range: null, project });
+    return [scoped.totals.totalTokens, scoped.recentSessions.map((s) => s.project)];
+  };
+
+  it("narrows the page to it and its copies", () => {
+    expect(focus("web")).toEqual([140, ["web", "web-billing"]]);
+  });
+
+  it("narrows to one copy when that copy is picked", () => {
+    expect(focus("web-billing")).toEqual([40, ["web-billing"]]);
+  });
+
+  it("narrows to every removed project together", () => {
+    expect(focus("Removed projects")).toEqual([3, [gone]]);
+  });
+});

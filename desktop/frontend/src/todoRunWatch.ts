@@ -3,12 +3,14 @@ import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
 import { useAppStore } from "./store/app";
 import { useTerminalTargets } from "./store/terminalTargets";
 import { knownTabTitles, useTerminalTitles } from "./store/terminalTitles";
-import { updateTodo, useTodos } from "./store/todos";
+import { updateTodo, useTodos, type TodoChange } from "./store/todos";
+import { sessionKey } from "./todoSession";
 import { tabHoldingTodo } from "./todoTab";
 import { readTodoTabRef, todoTabClosed, type Todo } from "./todos";
 
 // A run whose agent never got a tab (the project couldn't open it) goes back
-// to To do after this long.
+// to To do after this long, and one whose tab was never seen open, as when its
+// chat is coming back in a new one, counts as stopped.
 const NO_TAB_MS = 2 * 60 * 1000;
 // A closed tab isn't taken for a finished run until the run is this old, nor
 // does a to-do waiting in one let go before: the tab list can lag the moment a
@@ -43,21 +45,24 @@ export interface RunSighting {
   tabOpen: boolean | null;
   // Whether the agent was seen at work in this run.
   sawWork: boolean;
+  // Whether that tab was seen open in this run.
+  sawOpen: boolean;
 }
 
-// What a running to-do should become: Needs your review once its agent
-// finished its turn (or its tab was closed), To do when it never started.
-export function runVerdict(todo: Todo, seen: RunSighting | null, now: number): "review" | "todo" | null {
+// What a running to-do should become: Needs your review once its agent finished
+// its turn, hit a problem or lost its tab, To do when it never started.
+export function runVerdict(todo: Todo, seen: RunSighting | null, now: number): TodoChange | null {
   if (todo.status !== "running") return null;
-  if (!seen) return now - todo.runAt > NO_TAB_MS ? "todo" : null;
-  const { state, tabOpen, sawWork } = seen;
-  if (state === "done" || state === "error") return "review";
-  if (state === "idle" && sawWork) return "review";
-  if (state === null && tabOpen === false && now - todo.runAt > CLOSED_GRACE_MS) return "review";
+  if (!seen) return now - todo.runAt > NO_TAB_MS ? { status: "todo" } : null;
+  const { state, tabOpen, sawWork, sawOpen } = seen;
+  if (state === "error") return { status: "review", ended: "error" };
+  if (state === "done" || (state === "idle" && sawWork)) return { status: "review", ended: "finished" };
+  if (state === null && tabOpen === false && now - todo.runAt > (sawOpen ? CLOSED_GRACE_MS : NO_TAB_MS))
+    return { status: "review", ended: "stopped" };
   return null;
 }
 
-function sighting(todo: Todo, worked: Set<string>, now: number): RunSighting | null {
+function sighting(todo: Todo, worked: Set<string>, opened: Set<string>, now: number): RunSighting | null {
   const ref = readTodoTabRef(todo.tab);
   if (!ref) return null;
   const project = useAppStore.getState().projects.find((p) => p.name === ref.project);
@@ -65,7 +70,17 @@ function sighting(todo: Todo, worked: Set<string>, now: number): RunSighting | n
   const row = project ? projectAgentRows(project, now, titles ?? {}).find((r) => r.terminalId === ref.tab) : undefined;
   const state = row ? runState(row, todo.runAt, now, worked.has(todo.id)) : null;
   if (state === "working" || state === "needs-you") worked.add(todo.id);
-  return { state, tabOpen: titles ? ref.tab in titles : null, sawWork: worked.has(todo.id) };
+  const tabOpen = titles ? ref.tab in titles : null;
+  if (tabOpen) opened.add(todo.id);
+  return { state, tabOpen, sawWork: worked.has(todo.id), sawOpen: opened.has(todo.id) };
+}
+
+// The chat in a running to-do's tab, once the to-do doesn't name it yet.
+function newSession(todo: Todo): string | null {
+  const ref = readTodoTabRef(todo.tab);
+  const chat = ref && useTerminalTargets.getState().byProject[ref.project]?.find((t) => t.id === ref.tab)?.chat;
+  const session = chat ? sessionKey(chat) : "";
+  return session && session !== todo.session ? session : null;
 }
 
 // The to-dos waiting unsent in the prompt box of a tab that is no longer open.
@@ -80,7 +95,9 @@ export function strandedTodos(items: Todo[], openTabs: Record<string, Record<str
 // with time alone.
 export function watchTodoRuns(): () => void {
   const worked = new Set<string>();
+  const opened = new Set<string>();
   const asked = new Set<string>();
+  const naming = new Set<string>();
   // When each stranded to-do was first seen so, and those being placed anew.
   const stranded = new Map<string, number>();
   const placing = new Set<string>();
@@ -90,18 +107,28 @@ export function watchTodoRuns(): () => void {
     place(items);
     const running = items.filter((t) => t.status === "running");
     const live = new Set(running.map((t) => t.id));
-    for (const set of [worked, asked]) for (const id of set) if (!live.has(id)) set.delete(id);
+    for (const set of [worked, opened, asked]) for (const id of set) if (!live.has(id)) set.delete(id);
     if (running.length === 0) return;
     const { projects } = useAppStore.getState();
     const titles = useTerminalTitles.getState().byProject;
-    if (!force && items === inputs[0] && projects === inputs[1] && titles === inputs[2]) return;
-    inputs = [items, projects, titles];
+    const targets = useTerminalTargets.getState().byProject;
+    const seen = [items, projects, titles, targets];
+    if (!force && seen.every((input, i) => input === inputs[i])) return;
+    inputs = seen;
     const now = Date.now();
     for (const todo of running) {
-      const verdict = runVerdict(todo, sighting(todo, worked, now), now);
-      if (!verdict || asked.has(todo.id)) continue;
-      asked.add(todo.id);
-      void updateTodo(todo.id, { status: verdict }).catch(() => asked.delete(todo.id));
+      const verdict = runVerdict(todo, sighting(todo, worked, opened, now), now);
+      const session = newSession(todo);
+      if (verdict && !asked.has(todo.id)) {
+        asked.add(todo.id);
+        const change = session && verdict.status === "review" ? { ...verdict, session } : verdict;
+        void updateTodo(todo.id, change).catch(() => asked.delete(todo.id));
+      } else if (session && !asked.has(todo.id) && !naming.has(todo.id)) {
+        naming.add(todo.id);
+        void updateTodo(todo.id, { session })
+          .catch(() => undefined)
+          .finally(() => naming.delete(todo.id));
+      }
     }
   };
   const place = (items: Todo[]) => {

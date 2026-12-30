@@ -11,14 +11,24 @@ data class PickedWindow(
     val label: String,
     val short: String,
     val windowMs: Double
-)
+) {
+    internal fun timeLeft(now: Double): Double? = win?.takeIf { it.usedPercent > WARN_FROM_PERCENT }
+        ?.let { runsOutIn(computePace(it, windowMs, now)) }
+}
+
+/**
+ * Below this a fast start is just a start: it says little about where the window ends up.
+ * The desktop's `WARN_FROM_PERCENT`.
+ */
+private const val WARN_FROM_PERCENT = 60.0
 
 /**
  * A tool's or account's use as of [now], as a usage row reads it (iOS `UsageReading`):
  * the weekly window — the one that actually runs out on people, and the desktop
  * sidebar's default — falling back to the 5-hour one, with the other one for the row's
  * lower lane. A 5-hour limit that is used up takes the row until it resets, unless the
- * weekly one is too and keeps the account waiting longer. A window past its reset
+ * weekly one is too and keeps the account waiting longer. Where it [warns], a window about
+ * to run out before its reset takes it too, the sooner of two. A window past its reset
  * describes one that no longer exists and is left out. A plan without a 5-hour window has
  * the weekly one alone.
  */
@@ -26,24 +36,35 @@ class UsageReading(
     weekly: LimitWindow?,
     fiveHour: LimitWindow?,
     private val now: Double,
-    noFiveHour: Boolean = false
+    noFiveHour: Boolean = false,
+    warns: Boolean = false
 ) {
     val main: PickedWindow
     val other: PickedWindow?
 
+    /** How long [main] has left when it runs out before its reset; only where it warns. */
+    val outIn: Double?
+
     init {
         val week = PickedWindow(weekly?.takeIfLive(now), "weekly", "", WEEKLY_MS)
         val five = PickedWindow(fiveHour?.takeIfLive(now), "5-hour", "5h", FIVE_HOUR_MS)
+        val fiveWait = blockedUntil(five.win)
+        val weekWait = blockedUntil(week.win)
+        val warning = warns && fiveWait == 0.0 && weekWait == 0.0
+        val fiveLeft = if (warning) five.timeLeft(now) else null
+        val weekLeft = if (warning) week.timeLeft(now) else null
+        val fiveFirst = fiveLeft != null && fiveLeft < (weekLeft ?: Double.POSITIVE_INFINITY)
         if (noFiveHour) {
             main = week
             other = null
-        } else if (week.win == null || blockedUntil(five.win) > blockedUntil(week.win)) {
+        } else if (week.win == null || fiveWait > weekWait || fiveFirst) {
             main = five
             other = week
         } else {
             main = week
             other = five
         }
+        outIn = if (main === five) fiveLeft else weekLeft
     }
 
     val hasWindow: Boolean get() = main.win != null

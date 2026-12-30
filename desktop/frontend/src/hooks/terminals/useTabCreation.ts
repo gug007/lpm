@@ -209,10 +209,12 @@ export function useTabCreation({
       const pinned = (launch: string) =>
         withAgentFolders(pinLaunchCommand(pinLaunchMode(launch, opts?.launchMode), opts?.launchModel), folders);
       cmd = pinned(cmd);
+      const claudeAccount = opts?.account?.tool === "claude" ? opts.account.id : undefined;
+      const codexAccount = opts?.account?.tool === "codex" ? opts.account.id : undefined;
       // When reuse is requested, find an existing live terminal tagged with
       // the same actionName. A dead session (process exited) falls through
       // so the user gets a fresh PTY instead of typing into a dead tab.
-      if (opts?.reuse && opts?.actionName && treeRef.current) {
+      if (opts?.reuse && !opts.account && opts.actionName && treeRef.current) {
         for (const pane of collectPanes(treeRef.current)) {
           const idx = pane.tabs.findIndex(
             (t) =>
@@ -255,7 +257,14 @@ export function useTabCreation({
         const tab = { label, emoji: opts.emoji, color: opts.color, actionName: opts.actionName };
         let started: Awaited<ReturnType<typeof StartTerminalForConfig>>;
         try {
-          started = await StartTerminalForConfig(projectName, opts.configName, opts.fixedAccount, tab);
+          started = await StartTerminalForConfig(
+            projectName,
+            opts.configName,
+            opts.fixedAccount,
+            tab,
+            claudeAccount,
+            codexAccount,
+          );
         } catch (err) {
           terminalStartFailed(err, label);
           return undefined;
@@ -299,8 +308,21 @@ export function useTabCreation({
                 sessionId,
                 opts.fixedAccount,
                 tab,
+                undefined,
+                undefined,
+                undefined,
+                claudeAccount,
+                codexAccount,
               )
-            : await StartTerminal(projectName, sessionId, opts?.fixedAccount, tab, undefined, opts?.shell);
+            : await StartTerminal(
+                projectName,
+                sessionId,
+                opts?.fixedAccount,
+                tab,
+                claudeAccount,
+                opts?.shell,
+                codexAccount,
+              );
       } catch (err) {
         terminalStartFailed(err, label);
         return undefined;
@@ -336,10 +358,17 @@ export function useTabCreation({
   );
 
   const resumeFromHistory = useCallback(
-    async (entry: PersistedHistoryEntry, background = false) => {
-      if (IS_MIRROR_WINDOW) return forward("resumeFromHistory", entry, background);
+    async (entry: PersistedHistoryEntry, background = false, prompt?: string): Promise<string | undefined> => {
+      if (IS_MIRROR_WINDOW) {
+        forward("resumeFromHistory", entry, background, prompt);
+        return undefined;
+      }
       const { resumeCmd } = entry;
-      if (bringBackHeldChat({ projectName, resumeCmd, background, treeRef, focusedRef, applyTree })) return;
+      const held = bringBackHeldChat({ projectName, resumeCmd, background, treeRef, focusedRef, applyTree });
+      if (held) {
+        scheduleSeedInject(held, prompt);
+        return held;
+      }
       let id: string;
       const sessionId = accountSessionId(entry.resumeCmd);
       try {
@@ -350,7 +379,7 @@ export function useTabCreation({
           : await StartTerminal(projectName, sessionId, undefined, look);
       } catch (err) {
         terminalStartFailed(err, "Couldn't resume the session");
-        return;
+        return undefined;
       }
       const stateAfterRemove = removeHistoryEntry(
         getProjectTerminals(projectName),
@@ -372,9 +401,12 @@ export function useTabCreation({
       });
       addTerminal(term, undefined, background);
       const claude = claudeResumeSessionId(entry.resumeCmd);
-      scheduleCmdInject(id, claude ? await withClaudeChoices(projectName, claude, entry.resumeCmd) : entry.resumeCmd);
+      const cmd = claude ? await withClaudeChoices(projectName, claude, entry.resumeCmd) : entry.resumeCmd;
+      const folded = foldAgentPrompt(cmd, prompt);
+      scheduleCmdInject(id, folded.cmd, folded.prompt);
+      return id;
     },
-    [projectName, addTerminal, applyTree, scheduleCmdInject, forward],
+    [projectName, addTerminal, applyTree, scheduleCmdInject, scheduleSeedInject, forward],
   );
 
   // Fork a live agent session into a sibling tab: the new terminal continues

@@ -8,10 +8,10 @@ struct McpToast: Equatable, Identifiable {
     /// A line under `text` that says more.
     var detail: String?
     var failed = false
-    var action: McpToastAction?
+    var actions: [McpToastAction] = []
 
     /// One with a button stays long enough to reach it, as the desktop's does.
-    var visibleFor: Duration { action == nil ? .seconds(6) : .seconds(10) }
+    var visibleFor: Duration { actions.isEmpty ? .seconds(6) : .seconds(10) }
 
     static func == (a: McpToast, b: McpToast) -> Bool { a.id == b.id }
 }
@@ -54,6 +54,7 @@ final class McpServersStore {
     func open(_ project: String) {
         watched[project, default: 0] += 1
         load(project)
+        model?.loadMcpAgents(project)
     }
 
     func close(_ project: String) {
@@ -113,8 +114,10 @@ final class McpServersStore {
     }
 
     /// `setOn`, then what it did. An agent the row's switch leaves on in every project
-    /// gets a button that turns it off too.
-    func flip(_ project: String, _ row: McpServerRow, on: Bool, agent: McpAgent? = nil) async {
+    /// gets a button that turns it off too. `before` are the agents the last switch left
+    /// waiting for a restart.
+    func flip(_ project: String, _ row: McpServerRow, on: Bool, agent: McpAgent? = nil,
+              before: [McpRunningAgent] = []) async {
         do {
             try await setOn(project, row, on: on, agent: agent)
         } catch {
@@ -122,11 +125,40 @@ final class McpServersStore {
         }
         let now = lists[project]?.servers.first { $0.key == row.key } ?? row
         let said = McpSwitched(now, on: on, agent: agent)
-        toast = McpToast(text: said.text, detail: said.detail, action: said.still.map { left in
-            McpToastAction(label: "Turn off in \(left.label) too") { [weak self] in
-                Task { await self?.flip(project, now, on: false, agent: left) }
-            }
-        })
+        let reach = now.switchReaches(agent)
+        let reached = before + (model?.mcpRunningAgents(project, reach.agents, everywhere: reach.everywhere) ?? [])
+        sayChanged(said.text, detail: said.detail, agents: reached, uses: on, more: said.still.map { left in
+            [McpToastAction(label: "Turn off in \(left.label) too") { [weak self] in
+                Task { await self?.flip(project, now, on: false, agent: left, before: reached) }
+            }]
+        } ?? [])
+    }
+
+    /// Says `text`, and when agents run that the change reaches, offers to restart
+    /// them. `uses` is whether they have the server afterwards.
+    func sayChanged(_ text: String, detail: String? = nil, agents: [McpRunningAgent], uses: Bool,
+                    more: [McpToastAction] = []) {
+        let offer = McpRestartOffer(agents, uses: uses)
+        let lines = [detail, offer?.text].compactMap { $0 }
+        let restart = offer.flatMap { offer in
+            model?.mcpRestart(agents).map { McpToastAction(label: offer.label, run: $0) }
+        }
+        toast = McpToast(text: text, detail: lines.isEmpty ? nil : lines.joined(separator: " "),
+                         actions: (restart.map { [$0] } ?? []) + more)
+    }
+
+    /// What saving `input` did, over `had` when it was already there.
+    func saySaved(_ project: String, _ input: McpServerInput, had: McpServerForm?) {
+        let agents = McpAgent.allCases.filter { input.agents.contains($0) || had?.agents.contains($0) == true }
+        let everywhere = input.group == .global || had?.group == .global
+        sayChanged("Saved \(input.name).",
+                   agents: model?.mcpRunningAgents(project, agents, everywhere: everywhere) ?? [], uses: true)
+    }
+
+    func sayRemoved(_ project: String, _ row: McpServerRow) {
+        sayChanged("Removed \(row.name).",
+                   agents: model?.mcpRunningAgents(project, row.agents.map(\.agent),
+                                                   everywhere: row.group == .global) ?? [], uses: false)
     }
 
     func show(_ text: String, failed: Bool = false) {

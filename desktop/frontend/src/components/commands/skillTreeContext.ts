@@ -1,6 +1,7 @@
 import { createContext, useContext, type MouseEvent } from "react";
-import type { CommandScope, LpmCommand, LpmCommandLists } from "../../lpmCommands";
+import type { LpmCommand, LpmCommandLists } from "../../lpmCommands";
 import type { FolderKey } from "./commandFolders";
+import type { CopyPlace } from "./skillCopy";
 
 // What every row of the Skills tree reads without each folder passing it down:
 // the search, the keyboard's row, the skills picked for a bulk action, and what
@@ -8,6 +9,7 @@ import type { FolderKey } from "./commandFolders";
 
 // What the menu of a skill made in lpm can do, to one skill or several.
 export interface SkillMenuActions {
+  projectName: string;
   lists: LpmCommandLists;
   // Open needs a file lpm can read; Reveal one on this computer.
   canOpen: (c: LpmCommand) => boolean;
@@ -15,7 +17,7 @@ export interface SkillMenuActions {
   copyName: (c: LpmCommand) => void;
   duplicate: (c: LpmCommand) => void;
   move: (cs: LpmCommand[], to: FolderKey) => void;
-  copyTo: (cs: LpmCommand[], scope: CommandScope) => void;
+  copyTo: (cs: LpmCommand[], to: CopyPlace) => void;
   keepOut: (cs: LpmCommand[], keep: boolean) => void;
   reveal: (c: LpmCommand) => void;
   open: (c: LpmCommand) => void;
@@ -54,6 +56,7 @@ const IDLE: SkillTreeState = {
   pick: () => false,
   clearPicks: none,
   menu: {
+    projectName: "",
     lists: EMPTY_LISTS,
     canOpen: () => false,
     canReveal: () => false,

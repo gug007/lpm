@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { formatTokenCount } from "../../agentUsageFormat";
-import { providerMeta } from "./statsDerive";
 import {
   type ChartMode,
   type ProviderFilter,
+  axisMax,
+  barAmounts,
+  formatAmount,
   nearestIndex,
-  niceMax,
   niceTicks,
   stackSegments,
 } from "./chartScale";
@@ -13,14 +13,13 @@ import type { ChartBucket, Grain } from "./chartBuckets";
 import { axisLabels, bucketLabel, peakIndex, peakLabel } from "./chartAxis";
 import { isWeekend } from "./statsDates";
 import type { DayRange } from "./statsScope";
+import { WEEKEND_SHADE } from "./chartHatch";
+import { ChartBar } from "./ChartBar";
+import { ChartLegend } from "./ChartLegend";
 import { ChartTooltip } from "./ChartTooltip";
 import { usePrefersReducedMotion } from "./usePrefersReducedMotion";
 
-const SHADE = "color-mix(in srgb, var(--text-primary) 5%, transparent)";
 const PIN = "color-mix(in srgb, var(--accent-blue) 16%, transparent)";
-
-const hatch = (color: string) =>
-  `repeating-linear-gradient(135deg, ${color} 0 3px, color-mix(in srgb, ${color} 35%, transparent) 3px 6px)`;
 
 function barWidthFor(count: number): number | undefined {
   if (count === 1) return 48;
@@ -42,7 +41,8 @@ interface ChartBarsProps {
   mode: ChartMode;
   filter: ProviderFilter;
   pinned: DayRange | null;
-  onPin: (range: DayRange, extend: boolean) => void;
+  /** Absent for hours: the page can't be narrowed to one. */
+  onPin?: (range: DayRange, extend: boolean) => void;
 }
 
 export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: ChartBarsProps) {
@@ -64,50 +64,49 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
 
   useEffect(() => setCursor(null), [count, grain]);
 
-  const total = useMemo(
-    () => buckets.reduce((sum, bucket) => sum + bucket.totalTokens, 0),
-    [buckets],
-  );
-  const maxValue = useMemo(
-    () => niceMax(Math.max(0, ...buckets.map((b) => b.totalTokens))),
-    [buckets],
-  );
+  const amounts = useMemo(() => buckets.map((b) => barAmounts(b, mode)), [buckets, mode]);
+  const totals = useMemo(() => amounts.map((bar) => bar.claude + bar.codex), [amounts]);
+  const total = useMemo(() => totals.reduce((sum, bar) => sum + bar, 0), [totals]);
+  const maxValue = useMemo(() => axisMax(Math.max(0, ...totals), mode), [totals, mode]);
   const ticks = useMemo(() => niceTicks(maxValue, mode), [maxValue, mode]);
   const labels = useMemo(() => axisLabels(buckets, grain), [buckets, grain]);
-  const peak = useMemo(() => peakIndex(buckets), [buckets]);
+  const peak = useMemo(() => peakIndex(totals), [totals]);
   const pinnedIndexes = buckets.flatMap((bucket, index) =>
     pinned && bucket.end >= pinned.from && bucket.date <= pinned.to ? [index] : [],
   );
   const barWidth = barWidthFor(count);
   const gutter = count > 90 ? 0.5 : count > 45 ? 1 : 2;
-  const trends = mode === "volume" && count > 1 && total > 0;
+  // Hours to come can't be pointed at, and would only drag an average down.
+  const reach = buckets.filter((bucket) => !bucket.ahead).length;
+  const marksPeak = mode !== "share" && count > 1 && total > 0;
+  const trends = marksPeak && grain !== "hour";
   const average = total / Math.max(1, count);
-  const lastPartial = count > 1 && buckets[count - 1]?.partial;
   const weekends = grain === "day" && count > 1 && buckets.some((b) => isWeekend(b.date));
 
   const indexAt = (clientX: number) => {
     const element = plotRef.current;
     if (!element || count === 0) return null;
     const rect = element.getBoundingClientRect();
-    return nearestIndex(clientX, rect.left, rect.width, count);
+    const index = nearestIndex(clientX, rect.left, rect.width, count);
+    return index < reach ? index : null;
   };
 
   const pin = (index: number, extend: boolean) => {
     const bucket = buckets[index];
-    if (bucket) onPin({ from: bucket.date, to: bucket.end }, extend);
+    if (bucket) onPin?.({ from: bucket.date, to: bucket.end }, extend);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (count === 0) return;
+    if (reach === 0) return;
     if (event.key === "ArrowRight") {
       event.preventDefault();
-      setCursor((current) => Math.min(count - 1, (current ?? -1) + 1));
+      setCursor((current) => Math.min(reach - 1, (current ?? -1) + 1));
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
-      setCursor((current) => Math.max(0, (current ?? count) - 1));
+      setCursor((current) => Math.max(0, (current ?? reach) - 1));
     } else if (event.key === "Enter" || event.key === " ") {
       event.preventDefault();
-      pin(cursor ?? count - 1, event.shiftKey);
+      pin(cursor ?? reach - 1, event.shiftKey);
     } else if (event.key === "Escape") {
       setCursor(null);
     }
@@ -115,7 +114,6 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
 
   const active = cursor !== null ? buckets[cursor] : null;
   const centerFraction = cursor !== null ? (cursor + 0.5) / count : 0;
-  const peakBucket = peak !== null ? buckets[peak] : null;
   const peakFraction = peak !== null ? (peak + 0.5) / count : 0;
 
   return (
@@ -137,7 +135,11 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
           ref={plotRef}
           tabIndex={0}
           role="group"
-          aria-label="Token usage over time. Arrow keys move, Enter focuses the page on a bar."
+          aria-label={
+            onPin
+              ? "Token usage over time. Arrow keys move, Enter focuses the page on a bar."
+              : "Token usage over time. Arrow keys move."
+          }
           onMouseMove={(event) => setCursor(indexAt(event.clientX))}
           onMouseLeave={() => setCursor(null)}
           onMouseDown={(event) => event.shiftKey && event.preventDefault()}
@@ -146,7 +148,9 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
             if (index !== null) pin(index, event.shiftKey);
           }}
           onKeyDown={onKeyDown}
-          className="relative flex-1 cursor-pointer rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)]/50"
+          className={`relative flex-1 rounded-md outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-blue)]/50 ${
+            onPin ? "cursor-pointer" : ""
+          }`}
         >
           {ticks.map((tick) => (
             <div
@@ -178,21 +182,16 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
 
           <div className="absolute inset-0 flex items-end overflow-hidden">
             {buckets.map((bucket, index) => {
-              const seg = stackSegments(bucket, mode, maxValue);
-              const claude = Math.max(0, seg.claude * 100);
-              const codex = Math.max(0, seg.codex * 100);
               const dimmed = pinned
                 ? !pinnedIndexes.includes(index)
                 : cursor !== null && cursor !== index;
-              const claudeColor = providerMeta("claude").color;
-              const codexColor = providerMeta("codex").color;
               return (
                 <div
                   key={bucket.date}
                   className="flex h-full min-w-0 flex-1 flex-col justify-end"
                   style={{
                     paddingInline: gutter,
-                    backgroundColor: weekends && isWeekend(bucket.date) ? SHADE : undefined,
+                    backgroundColor: weekends && isWeekend(bucket.date) ? WEEKEND_SHADE : undefined,
                   }}
                 >
                   <div
@@ -207,34 +206,12 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
                         : `transform 240ms ease-out ${Math.min(index * 8, 240)}ms, opacity 120ms ease-out`,
                     }}
                   >
-                    {claude === 0 && codex === 0 ? (
-                      <div className="h-px w-full bg-[var(--border)]" />
-                    ) : (
-                      <>
-                        {codex > 0 && (
-                          <div
-                            className="w-full shrink-0 rounded-t-[2px]"
-                            style={{
-                              height: `${codex}%`,
-                              minHeight: 2,
-                              background: bucket.partial ? hatch(codexColor) : codexColor,
-                            }}
-                          />
-                        )}
-                        {codex > 0 && claude > 0 && (
-                          <div className="shrink-0" style={{ height: count > 90 ? 1 : 2 }} />
-                        )}
-                        {claude > 0 && (
-                          <div
-                            className={`w-full shrink-0 ${codex > 0 ? "" : "rounded-t-[2px]"}`}
-                            style={{
-                              height: `${claude}%`,
-                              minHeight: 2,
-                              background: bucket.partial ? hatch(claudeColor) : claudeColor,
-                            }}
-                          />
-                        )}
-                      </>
+                    {!bucket.ahead && (
+                      <ChartBar
+                        parts={stackSegments(amounts[index], mode, maxValue)}
+                        partial={bucket.partial}
+                        gap={count > 90 ? 1 : 2}
+                      />
                     )}
                   </div>
                 </div>
@@ -249,16 +226,16 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
             />
           )}
 
-          {trends && peakBucket && cursor === null && (
+          {marksPeak && peak !== null && cursor === null && (
             <span
               className="pointer-events-none absolute whitespace-nowrap rounded bg-[var(--bg-active)] px-1.5 py-px text-[11px] font-medium tabular-nums text-[var(--text-primary)]"
               style={{
                 left: `${peakFraction * 100}%`,
-                top: `max(0px, calc(${(1 - peakBucket.totalTokens / maxValue) * 100}% - 20px))`,
-                transform: edgeShift(peakFraction),
+                top: `max(0px, calc(${(1 - totals[peak] / maxValue) * 100}% - 20px))`,
+                transform: `translateX(${-peakFraction * 100}%)`,
               }}
             >
-              peak {formatTokenCount(peakBucket.totalTokens)} · {peakLabel(peakBucket, grain)}
+              peak {formatAmount(totals[peak], mode)} · {peakLabel(buckets[peak], grain)}
             </span>
           )}
 
@@ -299,40 +276,16 @@ export function ChartBars({ buckets, grain, mode, filter, pinned, onPin }: Chart
         </div>
       </div>
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 whitespace-nowrap pl-[52px] text-[11px] text-[var(--text-muted)]">
-        {count === 1 ? (
-          <span>Single day — pick a longer range for trends</span>
-        ) : (
-          <>
-            {weekends && (
-              <span className="flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-[2px]" style={{ backgroundColor: SHADE }} />
-                weekend
-              </span>
-            )}
-            {trends && (
-              <span className="flex items-center gap-1.5">
-                <span className="w-3.5 border-t border-dashed border-[var(--text-secondary)]" />
-                average {formatTokenCount(average)} / {grain}
-              </span>
-            )}
-            {lastPartial && (
-              <span className="flex items-center gap-1.5">
-                <span
-                  className="h-2.5 w-2.5 rounded-[2px]"
-                  style={{ background: hatch("var(--text-muted)") }}
-                />
-                so far
-              </span>
-            )}
-            <span className="ml-auto">
-              {pinned
-                ? "Shift-click to stretch · Esc to clear"
-                : "Click a bar to focus the page on it"}
-            </span>
-          </>
-        )}
-      </div>
+      <ChartLegend
+        single={count === 1}
+        weekends={weekends}
+        average={trends ? `${formatAmount(average, mode)} / ${grain}` : undefined}
+        soFar={buckets.some((bucket) => bucket.partial)}
+        hint={
+          onPin &&
+          (pinned ? "Shift-click to stretch · Esc to clear" : "Click a bar to focus the page on it")
+        }
+      />
     </>
   );
 }

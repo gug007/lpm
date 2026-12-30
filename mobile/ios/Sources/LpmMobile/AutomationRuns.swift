@@ -8,11 +8,15 @@ struct AutomationLiveRun: Equatable {
     let stopping: Bool
     let runningStep: String
     let runningInName: String
+    /// The copy the run works in, or empty.
+    let runningIn: String
     let takeOverIn: String
     /// On a reply: the entry it follows, with the message it answers, or nothing
     /// when it carries on from an answer, which its question already shows.
     let follows: Int?
     let question: String
+    /// "CI failed on main", when it wasn't its schedule.
+    let startedBy: String
 
     init(_ o: [String: Any]) {
         project = o["project"] as? String ?? ""
@@ -20,9 +24,11 @@ struct AutomationLiveRun: Equatable {
         stopping = o["stopping"] as? Bool ?? false
         runningStep = o["runningStep"] as? String ?? ""
         runningInName = o["runningInName"] as? String ?? ""
+        runningIn = o["runningIn"] as? String ?? ""
         takeOverIn = o["takeOverIn"] as? String ?? ""
         follows = o["follows"] as? Int
         question = o["question"] as? String ?? ""
+        startedBy = o["startedBy"] as? String ?? ""
     }
 }
 
@@ -117,6 +123,14 @@ func automationStoppingNote(_ here: AutomationRunHere, runKind: String) -> Strin
     default: "agent"
     }
     return "It ends as soon as the project is copied. The \(worker) won't start."
+}
+
+/// What started the run at its page's top: "Run started 09:00 · CI failed on main".
+func automationRunStartText(_ here: AutomationRunHere) -> String? {
+    guard let since = here.since, since > 0 else { return nil }
+    let at = Date(timeIntervalSince1970: TimeInterval(since)).formatted(date: .omitted, time: .shortened)
+    let by = here.run?.startedBy ?? ""
+    return "Run started \(at)\(by.isEmpty ? "" : " · \(by)")"
 }
 
 /// What a live run is doing or where it is, above what it has said so far.

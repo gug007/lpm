@@ -1,3 +1,4 @@
+import { pausedUntil } from "../../../jobsPause";
 import { holdLabel, type JobNext } from "../../../jobStanding";
 import { StatusChip } from "../../ui/StatusChip";
 
@@ -21,6 +22,16 @@ export function JobRowNext({ next }: { next: JobNext }) {
         className="font-medium text-[var(--text-secondary)]"
       >
         {holdLabel(next)}
+      </span>
+    );
+  }
+  if (next.kind === "paused") {
+    return (
+      <span
+        title={`Every automation is paused ${pausedUntil(next) || "until you resume them"}`}
+        className="font-medium text-[var(--text-secondary)]"
+      >
+        Paused
       </span>
     );
   }

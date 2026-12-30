@@ -4,11 +4,11 @@ import androidx.compose.runtime.Composable
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.mac.KeepAwakeState
+import cx.lpm.mobile.core.data.mac.KeepAwakeStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.MacKeepAwake
 import cx.lpm.mobile.core.model.SessionKey
-import cx.lpm.mobile.feature.mac.data.KeepAwakeState
-import cx.lpm.mobile.feature.mac.data.KeepAwakeStore
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject

@@ -69,6 +69,15 @@ struct NoteSearchHit: Identifiable {
     let chatTitle: String
     let ts: Int          // unix millis
     let snippet: String
+    /// Its attachments the search found by name.
+    let files: [NoteFile]
+    /// The project it's in; "" on this one's own search.
+    let project: String
+
+    struct NoteFile: Equatable {
+        let name: String
+        let size: Int
+    }
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
@@ -76,6 +85,10 @@ struct NoteSearchHit: Identifiable {
         chatTitle = o["chatTitle"] as? String ?? ""
         ts = o["ts"] as? Int ?? 0
         snippet = o["snippet"] as? String ?? ""
+        files = (o["files"] as? [[String: Any]] ?? []).map {
+            NoteFile(name: $0["name"] as? String ?? "", size: $0["size"] as? Int ?? 0)
+        }
+        project = o["project"] as? String ?? ""
     }
 }
 
@@ -117,6 +130,11 @@ extension Wire {
     /// reply from a superseded keystroke can be dropped.
     static func notesSearch(project: String, query: String, limit: Int) -> String {
         json(["t": "notesSearch", "project": project, "query": query, "limit": limit])
+    }
+    /// The same in the notes of the Mac's other projects: a Mac whose `features` has
+    /// "notesSearchOthers".
+    static func notesSearchOthers(project: String, query: String, limit: Int) -> String {
+        json(["t": "notesSearchOthers", "project": project, "query": query, "limit": limit])
     }
     static func notesAttachment(project: String, hash: String) -> String {
         json(["t": "notesAttachment", "project": project, "hash": hash])

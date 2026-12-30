@@ -1,4 +1,4 @@
-import { agentName } from "../../agentHandoff";
+import type { Todo, TodoEnd } from "../../todos";
 import { BTN_PRIMARY, BTN_PRIMARY_TONE, BTN_SECONDARY_SM } from "../ui/buttons";
 
 // The looks every to-do view shares, so a row reads the same on the To-dos
@@ -28,6 +28,8 @@ export const TODO_CARD = "flex flex-col rounded-lg border border-[var(--accent-b
 export const TODO_CARD_ASKS =
   "flex flex-col rounded-lg border border-[var(--accent-amber)]/50 bg-[var(--accent-amber)]/10 p-3";
 
+export const TODO_FILE_COUNTS = "shrink-0 font-mono text-[11px] font-semibold";
+
 export const TODO_RUN = `${BTN_PRIMARY} inline-flex h-7 shrink-0 items-center gap-1.5`;
 
 export const TODO_SMALL = `${BTN_SECONDARY_SM} inline-flex h-7 shrink-0 items-center gap-1.5`;
@@ -36,5 +38,33 @@ export const TODO_RUN_FACE = `${BTN_PRIMARY_TONE} inline-flex items-center gap-1
 
 export const TODO_RUN_CARET = `${BTN_PRIMARY_TONE} inline-flex w-6 items-center justify-center rounded-r-md border-l border-[var(--bg-primary)]/25`;
 
-// "Claude", not "Claude Code", so a row's Run stays short.
-export const shortAgent = (id: string) => agentName(id).split(" ")[0];
+// How a to-do that waits for review reads by how its run ended: the words after
+// the agent's name, and their colour and its box's.
+const TODO_ENDED: Record<TodoEnd, { said: string; tone: string; edge: string; fill: string; card: string; rule: string }> = {
+  finished: {
+    said: "finished",
+    tone: "text-[var(--accent-blue)]",
+    edge: "border-[var(--accent-blue)] hover:bg-[var(--accent-blue)]/20",
+    fill: "bg-[var(--accent-blue)]",
+    card: TODO_CARD,
+    rule: "border-[var(--accent-blue)]/25",
+  },
+  stopped: {
+    said: "stopped",
+    tone: "text-[var(--accent-amber-text)]",
+    edge: "border-[var(--accent-amber)] hover:bg-[var(--accent-amber)]/20",
+    fill: "bg-[var(--accent-amber)]",
+    card: TODO_CARD_ASKS,
+    rule: "border-[var(--accent-amber)]/30",
+  },
+  error: {
+    said: "hit a problem",
+    tone: "text-[var(--accent-red-text)]",
+    edge: "border-[var(--accent-red)] hover:bg-[var(--accent-red)]/20",
+    fill: "bg-[var(--accent-red)]",
+    card: "flex flex-col rounded-lg border border-[var(--accent-red)]/40 bg-[var(--accent-red)]/10 p-3",
+    rule: "border-[var(--accent-red)]/25",
+  },
+};
+
+export const todoEnded = (todo: Todo) => TODO_ENDED[todo.ended] ?? TODO_ENDED.finished;

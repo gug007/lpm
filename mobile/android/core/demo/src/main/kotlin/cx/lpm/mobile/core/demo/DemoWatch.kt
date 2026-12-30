@@ -63,7 +63,7 @@ private fun choices(dialog: DemoDialog): Dict? {
 }
 
 private fun DemoServer.automationAlerts(): List<Dict> = world.jobs.mapNotNull { job ->
-    val open = openAsk(job) ?: return@mapNotNull null
+    val open = world.openAsk(job) ?: return@mapNotNull null
     val ask = ask(open) ?: return@mapNotNull null
     val at = open.long("askedAt") ?: open.long("at") ?: 0L
     mapOf(

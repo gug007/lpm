@@ -51,12 +51,13 @@ function fromSeed(seeded: SeedLpmCommand[], scope: CommandScope, root = ""): Lis
   const loaded = Date.now();
   return {
     folders: withParents(seeded.flatMap((c) => (c.folder ? [c.folder] : []))),
-    commands: seeded.map(({ runs, ranAgo, ...c }) => ({
+    commands: seeded.map(({ runs, ranAgo, only: _only, ...c }) => ({
       ...c,
       scope,
       argumentHint: hint(c.body),
       keptOutOfGit: false,
       tracked: scope === "project",
+      agentsCanUse: false,
       ...(runs ? { runs, recentRuns: runs, lastRunAt: loaded - (ranAgo ?? 0) } : {}),
     })),
     others: (seedData().lpmCommands?.others?.[scope] ?? []).map((o) => ({
@@ -78,15 +79,16 @@ function projectList(project: string): List | null {
   if (!project || project === GLOBAL || !projects.has(project)) return null;
   let list = byProject.get(project);
   if (!list) {
-    list = fromSeed(seedData().lpmCommands?.project ?? [], "project", projects.get(project)?.root);
+    const seeded = (seedData().lpmCommands?.project ?? []).filter((c) => !c.only || c.only.includes(project));
+    list = fromSeed(seeded, "project", projects.get(project)?.root);
     byProject.set(project, list);
   }
   return list;
 }
 
 // The global skills not made in lpm, which are the ones a source can belong to.
-export function globalOtherNames(): string[] {
-  return globalList().others.map((o) => o.name);
+export function globalOthers(): OtherSkill[] {
+  return globalList().others;
 }
 
 function listOf(project: string, scope: CommandScope): List {
@@ -132,15 +134,18 @@ function lists(project: string): LpmCommandLists {
   };
 }
 
+const skillFile = (name: string, description: string, body: string, ours: boolean, manual = false) =>
+  `---\nname: ${name}\ndescription: ${description || name}\n${manual ? "disable-model-invocation: true\n" : ""}${ours ? 'metadata:\n  lpm-created: "true"\n' : ""}---\n\n${body}\n`;
+
+export const otherSkillFile = (o: OtherSkill): string => skillFile(o.name, o.description, o.preview, false);
+
 // A demo skill has no file, so the viewer gets one made from what the list holds.
 export function demoSkillFile(path: string): string | undefined {
   const shown = lists(projectAt(path)?.name ?? "");
-  const doc = (name: string, description: string, body: string, ours: boolean) =>
-    `---\nname: ${name}\ndescription: ${description || name}\n${ours ? 'metadata:\n  lpm-created: "true"\n' : ""}---\n\n${body}\n`;
   const own = allCommands(shown).find((c) => c.path === path);
-  if (own) return doc(own.name, own.description, own.body, true);
+  if (own) return skillFile(own.name, own.description, own.body, true, !own.agentsCanUse);
   const other = [shown.project, shown.global].flatMap((l) => l?.others ?? []).find((o) => o.path === path);
-  return other && doc(other.name, other.description, other.preview, false);
+  return other && otherSkillFile(other);
 }
 
 // "" when the global list changed, which every project shows; else the project.
@@ -192,6 +197,7 @@ function save(project: string, input: CommandInput, previous: CommandRef | null)
     argumentHint: hint(input.body),
     keptOutOfGit,
     tracked: list.inRepo && !keptOutOfGit && !!before?.tracked,
+    agentsCanUse: input.agentsCanUse ?? !!before?.agentsCanUse,
     runs: before?.runs,
     lastRunAt: before?.lastRunAt,
   });
@@ -309,6 +315,7 @@ export const lpmCommandCommands: CommandMap = {
         body: other.preview,
         scope: scope as CommandScope,
         argumentHint: hint(other.preview),
+        agentsCanUse: false,
       });
     } else {
       const command = list.commands.find((c) => c.name === name);

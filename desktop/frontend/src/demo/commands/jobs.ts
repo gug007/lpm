@@ -1,4 +1,5 @@
 import type { CommandMap } from "../backend";
+import { continueRun } from "./continuedRuns";
 import { jobsChanged as changed, liveFields, liveOutput, startRun, stopRun } from "./jobRuns";
 import { projects, seedData } from "./state";
 
@@ -21,7 +22,12 @@ function jobs(): JobRow[] {
 
 const targetsOf = (job: JobRow) => (job.project ? [job.project] : (job.targets ?? []));
 
-const rows = () => jobs().map((job) => ({ ...job, ...liveFields(job.id, targetsOf(job)) }));
+let paused: { until?: number } | undefined;
+
+const rows = () => {
+  if (paused?.until !== undefined && paused.until * 1000 <= Date.now()) paused = undefined;
+  return jobs().map((job) => ({ ...job, ...liveFields(job.id, targetsOf(job)), ...(paused && { paused }) }));
+};
 
 // The automations an email starts, by the account each names ("" for any).
 export function mailJobs() {
@@ -53,11 +59,37 @@ interface DemoEntry {
   [key: string]: unknown;
 }
 
+// The job's runs in `project`: a shared job keeps those of its other projects
+// apart from its first one's.
+function historyOf(jobId: unknown, project: unknown): DemoEntry[] {
+  const all = (seedData().jobHistory ??= {});
+  const elsewhere = `${String(jobId)}/${String(project)}`;
+  return (all[elsewhere in all ? elsewhere : String(jobId)] ??= []) as DemoEntry[];
+}
+
+// Where a run's conversation goes on: only a Claude one can.
+const resumable = (job: JobRow | undefined, project: unknown) =>
+  job?.agent === "claude" ? { terminalIn: String(project) } : {};
+
+function continueJobRun(project: unknown, jobId: unknown, at: unknown) {
+  const job = jobs().find((j) => j.id === jobId);
+  const entry = historyOf(jobId, project).find((e) => e.at === at);
+  if (!job || !entry) throw new Error("That conversation isn't available anymore.");
+  return continueRun({
+    project: String(project),
+    label: String(job.label || job.id),
+    emoji: job.emoji as string | undefined,
+    prompt: String(entry.question ?? job.description ?? ""),
+    output: String(entry.output ?? ""),
+    ageMs: (entry.durationSecs ?? 0) * 1000,
+  });
+}
+
 // Settle the job's open question, and for an answer, the run carrying on.
-function settleAsk(jobId: unknown, askId: unknown, answers: unknown): null {
+function settleAsk(project: unknown, jobId: unknown, askId: unknown, answers: unknown): null {
   const job = jobs().find((j) => j.id === jobId);
   if (job) delete job.ask;
-  const history = (seedData().jobHistory?.[String(jobId)] ?? []) as DemoEntry[];
+  const history = historyOf(jobId, project);
   const asking = history.find((e) => e.asks?.some((a) => a.id === askId));
   const ask = asking?.asks?.find((a) => a.id === askId);
   if (!asking || !ask) return changed();
@@ -71,6 +103,7 @@ function settleAsk(jobId: unknown, askId: unknown, answers: unknown): null {
       answerTo: ask.id,
       output: "Got it — carrying on from here.",
       durationSecs: 41,
+      ...resumable(job, project),
     });
   }
   return changed();
@@ -83,7 +116,14 @@ function runNow(jobId: unknown, project: unknown): null {
   return startRun(job.id, String(project), (result, durationSecs) => {
     const at = Math.floor(Date.now() / 1000);
     const output = result === "completed" ? "Nothing new since the last run." : undefined;
-    ((seedData().jobHistory ?? {})[job.id] ??= []).push({ at, result, output, durationSecs });
+    historyOf(job.id, project).push({
+      at,
+      result,
+      output,
+      durationSecs,
+      startedBy: "Run by hand",
+      ...(output && resumable(job, project)),
+    });
     Object.assign(job, { lastRunAt: at, lastResult: result, lastNote: output, lastDurationSecs: durationSecs });
     delete job.lastVerified;
     if (output) job.lastMessage = output;
@@ -93,7 +133,7 @@ function runNow(jobId: unknown, project: unknown): null {
 // The run carrying on with what it was told, as a reply under it.
 function followUp(project: unknown, jobId: unknown, at: unknown, message: unknown): null {
   const job = jobs().find((j) => j.id === jobId);
-  const history = (seedData().jobHistory?.[String(jobId)] ?? []) as DemoEntry[];
+  const history = historyOf(jobId, project);
   const asked = history.find((e) => e.at === at);
   if (!job || !asked) return null;
   const reply = { follows: asked.at, question: String(message) };
@@ -108,18 +148,22 @@ function followUp(project: unknown, jobId: unknown, at: unknown, message: unknow
         ...reply,
         output: result === "completed" ? answer : undefined,
         durationSecs,
+        ...(result === "completed" && resumable(job, project)),
       }),
     reply,
   );
 }
 
 // A run is read up to the one opened; without `at`, all of them are.
-function markSeen(job: JobRow, at: unknown): void {
+function markSeen(job: JobRow, project: string, at: unknown): void {
   const upTo = typeof at === "number" ? at : Infinity;
-  const history = (seedData().jobHistory?.[job.id] ?? []) as DemoEntry[];
-  for (const entry of history) if (entry.at <= upTo) entry.unread = false;
-  const left = history.filter((entry) => entry.unread);
-  job.unread = left.length;
+  for (const entry of historyOf(job.id, project)) if (entry.at <= upTo) entry.unread = false;
+  const newIn = (name: string) => historyOf(job.id, name).filter((entry) => entry.unread);
+  const unread = targetsOf(job).map((name) => ({ project: name, count: newIn(name).length }));
+  job.unread = unread.reduce((sum, { count }) => sum + count, 0);
+  if (job.unreadIn) job.unreadIn = unread.filter(({ count }) => count > 0);
+  if (project !== targetsOf(job)[0]) return;
+  const left = newIn(project);
   const started = new Set(left.map((entry) => entry.at - (entry.durationSecs ?? 0)));
   for (const run of job.recentRuns ?? []) run.unread = started.has(run.at) ? 1 : 0;
 }
@@ -127,20 +171,29 @@ function markSeen(job: JobRow, at: unknown): void {
 export const jobCommands: CommandMap = {
   list_all_jobs: () => rows(),
   list_jobs: ({ project }) => rows().filter((j) => j.project === project || j.targets?.includes(String(project))),
-  job_history: ({ jobId }) => [...(seedData().jobHistory?.[String(jobId)] ?? [])],
-  mark_job_seen: ({ jobId, at }) => {
+  job_history: ({ project, jobId }) => [...historyOf(jobId, project)],
+  mark_job_seen: ({ project, jobId, at }) => {
     const job = jobs().find((j) => j.id === jobId);
-    if (job) markSeen(job, at);
+    if (job) markSeen(job, String(project), at);
     return changed();
   },
   mark_all_jobs_seen: () => {
-    for (const job of jobs()) markSeen(job, undefined);
+    for (const job of jobs()) for (const project of targetsOf(job)) markSeen(job, project, undefined);
     return changed();
   },
-  answer_job_question: ({ jobId, askId, answers }) => settleAsk(jobId, askId, answers ?? {}),
-  dismiss_job_question: ({ jobId, askId }) => settleAsk(jobId, askId, null),
+  pause_jobs: ({ until }) => {
+    paused = typeof until === "number" ? { until } : {};
+    return changed();
+  },
+  resume_jobs: () => {
+    paused = undefined;
+    return changed();
+  },
+  answer_job_question: ({ project, jobId, askId, answers }) => settleAsk(project, jobId, askId, answers ?? {}),
+  dismiss_job_question: ({ project, jobId, askId }) => settleAsk(project, jobId, askId, null),
   send_job_followup: ({ project, jobId, at, message }) => followUp(project, jobId, at, message),
   run_job_now: ({ project, jobId }) => runNow(jobId, project),
+  continue_job_run: ({ project, jobId, at }) => continueJobRun(project, jobId, at),
   stop_job_run: ({ project, jobId }) => stopRun(String(jobId), String(project)),
   job_live_output: ({ project, jobId }) => liveOutput(String(jobId), String(project)),
   set_job_enabled: ({ jobId, enabled }) => {

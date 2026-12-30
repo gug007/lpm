@@ -9,7 +9,7 @@ import { JobAccountMenu } from "./JobAccountMenu";
 import type { JobAccountDialog } from "./JobAccountDialogs";
 import type { JobDraft } from "../../../jobsFormat";
 import { isIssueEvent } from "../../../jobsEvents";
-import { agentIgnoringReadOnly } from "../../../jobRunProblems";
+import { agentIgnoringReadOnly, everyProjectProblem } from "../../../jobRunProblems";
 import { namesInShort } from "../../../namesInShort";
 import type { ProjectOption } from "../../../projectOptions";
 import {
@@ -47,7 +47,6 @@ const REPORT: { value: "every" | "found"; label: string }[] = [
 export function JobScopeRow({
   draft,
   patch,
-  onScope,
   options,
   lockedScope,
   canDuplicate,
@@ -59,10 +58,11 @@ export function JobScopeRow({
   machines,
   host,
   sendToOpen,
+  runsInOpen,
+  runsInFocused,
 }: {
   draft: JobDraft;
   patch: (values: Partial<JobDraft>) => void;
-  onScope: (targets: string[]) => void;
   options: ProjectOption[];
   lockedScope?: string;
   canDuplicate: boolean;
@@ -80,6 +80,10 @@ export function JobScopeRow({
   host: string | null;
   // Starts with its Send to menu open.
   sendToOpen?: boolean;
+  // Opens its Runs in menu each time this goes up.
+  runsInOpen?: number;
+  // Puts the focus on Runs in, for a copy that's mostly made to run elsewhere.
+  runsInFocused?: boolean;
   // The computers the job runs on, where there is more than one to pick from.
   machines?: ComponentProps<typeof JobMachinesMenu>;
 }) {
@@ -120,12 +124,17 @@ export function JobScopeRow({
         {machines && <JobMachinesMenu {...machines} />}
         <JobRunsInMenu
           targets={draft.targets}
-          onTargets={onScope}
+          onTargets={(targets) => patch({ targets, everyProject: false })}
+          everyProject={draft.everyProject}
+          onEveryProject={(everyProject) => patch({ targets: [], everyProject })}
+          everyProjectProblem={everyProjectProblem(draft)}
           options={options}
           lockedScope={lockedScope}
           duplicateMode={draft.duplicateMode}
           onDuplicateMode={(duplicateMode) => patch({ duplicateMode })}
           canDuplicate={canDuplicate}
+          startOpen={runsInOpen}
+          startFocused={runsInFocused}
         />
         {account && (
           <JobAccountMenu

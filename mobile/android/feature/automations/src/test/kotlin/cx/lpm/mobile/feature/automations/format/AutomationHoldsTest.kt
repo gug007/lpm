@@ -58,8 +58,7 @@ class AutomationHoldsTest {
         val now = LocalDateTime.of(2026, 12, 25, 14, 0).atZone(zone)
         fun since(daysAgo: Long) = automationHoldSince(
             now.minusDays(daysAgo).toEpochSecond(),
-            AutomationClock(now.toInstant(), zone),
-            Locale.UK
+            AutomationClock(now.toInstant(), zone, Locale.UK)
         )
         assertEquals("On hold", automationHoldSince(null, AutomationClock(now.toInstant(), zone)))
         assertEquals("On hold since 14:00", since(0))

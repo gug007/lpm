@@ -36,8 +36,11 @@ pub(super) fn ensure_preview_repo(dir: &Path) -> Option<String> {
 pub(super) fn preview_payload(dir: &Path) -> String {
     let cwd = ensure_preview_repo(dir).unwrap_or_else(|| "/Users/dev/my-project".to_string());
     let cwd = Value::String(cwd).to_string();
+    let now = crate::agent_limits::now_secs();
+    let five = now + (2 * 60 + 14) * 60;
+    let seven = now + 3 * 24 * 60 * 60;
     format!(
-        r#"{{"model":{{"display_name":"Opus 4.8"}},"cwd":{cwd},"workspace":{{"current_dir":{cwd}}},"context_window":{{"remaining_percentage":72}},"rate_limits":{{"five_hour":{{"used_percentage":34,"resets_at":"2026-07-20T22:00:00Z"}},"seven_day":{{"used_percentage":62,"resets_at":"2026-07-25T00:00:00Z"}}}},"cost":{{"total_cost_usd":4.2}}}}"#
+        r#"{{"model":{{"display_name":"Opus 4.8"}},"cwd":{cwd},"workspace":{{"current_dir":{cwd}}},"context_window":{{"remaining_percentage":72}},"rate_limits":{{"five_hour":{{"used_percentage":34,"resets_at":{five}}},"seven_day":{{"used_percentage":62,"resets_at":{seven}}}}},"cost":{{"total_cost_usd":4.2}}}}"#
     )
 }
 

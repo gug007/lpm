@@ -122,7 +122,8 @@ data class UsageDailyModel(
 /**
  * One recent agent session (`startedAt`/`lastAt` are unix **milliseconds**). [machine]
  * is the computer that ran it ("local" or a paired one's slug), set when several
- * computers' sessions are listed together.
+ * computers' sessions are listed together. [models] is what each of its models used,
+ * for its cost; empty from a Mac that doesn't say.
  */
 data class UsageSession(
     val provider: String,
@@ -131,7 +132,8 @@ data class UsageSession(
     val startedAt: Long,
     val lastAt: Long,
     val tokens: UsageTokens,
-    val machine: String? = null
+    val machine: String? = null,
+    val models: List<UsageDailyModel> = emptyList()
 ) {
     val id: String get() = provider + "\n" + project + "\n" + model + "\n" + startedAt
 
@@ -143,7 +145,8 @@ data class UsageSession(
             startedAt = o.stat("startedAt"),
             lastAt = o.stat("lastAt"),
             tokens = o.tokens("tokens"),
-            machine = o.string("machine")
+            machine = o.string("machine"),
+            models = o.list("models", UsageDailyModel::parse)
         )
     }
 }
@@ -196,7 +199,8 @@ data class UsageSource(val provider: String, val files: Int) {
  * The full stats snapshot for a period. `models` drives the cost estimate;
  * `providers`/`projects` the breakdowns; `daily` the chart. [machine] is whose usage
  * it is ("all", "local" or a slug; null from a Mac that predates picking, which only
- * answers for itself), picked from [machines], this Mac first.
+ * answers for itself), picked from [machines], this Mac first. [hours] is today by the
+ * hour ("YYYY-MM-DDTHH"), from a `days: 1` answer; [copies] names each copy's original.
  */
 data class AgentStats(
     val generatedAt: Long,
@@ -210,7 +214,9 @@ data class AgentStats(
     val recentSessions: List<UsageSession>,
     val sources: List<UsageSource>,
     val machine: String? = null,
-    val machines: List<UsageMachine> = emptyList()
+    val machines: List<UsageMachine> = emptyList(),
+    val hours: List<UsageDaily> = emptyList(),
+    val copies: Map<String, String> = emptyMap()
 ) {
     companion object {
         fun parse(o: JsonObject, reply: JsonObject = JsonObject(emptyMap())): AgentStats =
@@ -226,7 +232,9 @@ data class AgentStats(
                 recentSessions = o.list("recentSessions", UsageSession::parse),
                 sources = o.list("sources", UsageSource::parse),
                 machine = reply.string("machine"),
-                machines = reply.list("machines", UsageMachine::parse)
+                machines = reply.list("machines", UsageMachine::parse),
+                hours = o.list("hours", UsageDaily::parse),
+                copies = o.stringMap("copies").orEmpty()
             )
     }
 }

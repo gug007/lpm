@@ -46,7 +46,8 @@ class AutomationsViewModelTest {
             AutomationRowChip(
                 "Needs you",
                 AutomationTone.Orange,
-                "Publish the v2.4 release notes to the blog?"
+                "Publish the v2.4 release notes to the blog?",
+                release.job.ask
             ),
             release.chip
         )

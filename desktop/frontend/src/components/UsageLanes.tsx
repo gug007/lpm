@@ -1,4 +1,4 @@
-import type { UsageLane } from "../sidebarUsage";
+import type { UsageLane } from "../usageWindows";
 import { PaceTick } from "./PaceTick";
 import { paceFill } from "./stats/limitsFormat";
 

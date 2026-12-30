@@ -40,6 +40,7 @@ internal fun NotesPrompts(
     when (prompt) {
         NotesPrompt.Create -> LpmAlert(
             title = stringResource(R.string.notes_chat_new_title),
+            message = stringResource(R.string.notes_chat_new_message),
             textField = { AlertTextField(title, { title = it }, field) },
             buttons = listOf(
                 cancel,

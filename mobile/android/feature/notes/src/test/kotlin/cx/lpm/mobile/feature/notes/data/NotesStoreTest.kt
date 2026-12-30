@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.notes.data
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.string
 import cx.lpm.mobile.feature.notes.liveSession
@@ -78,6 +79,33 @@ class NotesStoreTest {
         t.notes.search.search("p", "  ")
         assertNull(t.notes.search.state.value.hits["p"])
         assertNull(t.notes.search.state.value.query["p"])
+    }
+
+    @Test
+    fun `the other projects are asked only on a Mac that can, and answer on their own`() = runTest {
+        val older = liveSession()
+        val olderSocket = older.connectReady()
+        older.notes.search.search("p", "mock")
+        assertTrue(olderSocket.sentOf("notesSearchOthers").isEmpty())
+
+        val t = liveSession()
+        val socket = t.connectReady(features = listOf(LpmClient.NOTES_SEARCH_OTHERS_FEATURE))
+        t.notes.search.search("p", "mock")
+        assertEquals("mock", socket.sentOf("notesSearchOthers").single().string("query"))
+        fun reply(query: String, id: String) =
+            """{"t":"notesSearchOthers","project":"p","query":"$query","ok":true,""" +
+                """"hits":[{"id":"$id","chatId":"c","snippet":"x","project":"api"}]}"""
+        socket.receive(reply("mo", "old"))
+        t.settle(0)
+        assertNull(t.notes.search.state.value.others["p"])
+        socket.receive(reply("mock", "new"))
+        t.settle(0)
+        val s = t.notes.search.state.value
+        assertEquals(listOf("new" to "api"), s.others["p"]?.map { it.id to it.project })
+        assertTrue("p" in s.loading)
+
+        t.notes.search.search("p", "")
+        assertNull(t.notes.search.state.value.others["p"])
     }
 
     @Test

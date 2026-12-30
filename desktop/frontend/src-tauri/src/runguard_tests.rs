@@ -39,6 +39,7 @@ fn only_answering_pairing_starting_tasks_prompting_tabs_and_reaching_other_compu
         "peer_pair",
         "run_task",
         "take_over_job",
+        "continue_job",
         "agent_cp",
         "agent_exec",
         "agent_exec_code",

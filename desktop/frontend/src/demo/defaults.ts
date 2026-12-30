@@ -16,7 +16,7 @@ const NULL: string[] = [
   "delete_branch", "delete_job_history", "delete_memory_session", "delete_remote_tracking_ref",
   "delete_template", "detach_project", "dismiss_claude_limit_stop", "dismiss_port_suggestion", "download_project_file",
   "drain_pending_job_tasks", "finish_paused_agent",
-  "focus_main_window", "follow_pause", "ignored_sync_cancel", "ignored_sync_forget",
+  "focus_main_window", "forge_problem", "follow_pause", "ignored_sync_cancel", "ignored_sync_forget",
   "ignored_sync_save", "ignored_sync_saved", "ignored_sync_set", "follow_resume", "follow_stop", "follow_put_back", "generate_agent_skill",
   "get_claude_statusline_state", "get_codex_statusline_state", "get_msys_mounts",
   "git_abort_merge", "git_auto_pull", "git_auto_pull_last", "git_auto_pull_undo", "git_continue_merge",
@@ -78,7 +78,7 @@ const EMPTY_LIST: string[] = [
   "take_peer_removals",
   "peer_discovery_start",
   "remote_tab_phones",
-  "agent_mention_computers", "agent_recent_answers", "check_action_port_conflict", "check_start",
+  "agent_mention_computers", "check_action_port_conflict", "check_start",
   "duplicate_projects", "follow_list", "get_suggested_ports",
   "git_changed_files_staged", "git_discarded", "git_recent_commits", "git_merge_conflicts",
   "list_agent_commands", "list_detached_projects", "list_monospace_fonts", "list_terminal_looks", "list_open_in_targets",
@@ -104,7 +104,7 @@ const EMPTY_STRING: string[] = [
   "generate_action_yaml", "generate_claude_statusline",
   "generate_project_config", "get_platform", "github_set_star",
   "get_version", "move_terminal", "wsl_home", "git_show_prefix", "git_show_commit", "media_http_base",
-  "notes_read_attachment", "notes_save_attachment", "notes_save_attachment_data",
+  "notes_save_attachment", "notes_save_attachment_data",
   "peer_update_mac", "peer_upload_file", "pick_audio_file", "pick_image_file",
   "preview_claude_statusline", "read_clipboard_text", "read_file",
   "read_template", "resolve_merge_conflicts_with_ai", "save_clipboard_image", "save_png_image",
@@ -114,7 +114,7 @@ const EMPTY_STRING: string[] = [
 ];
 
 const ZERO: string[] = [
-  "audio_output_latency", "git_commit_count", "peer_port_forward",
+  "audio_output_latency", "claude_account_conversations", "git_commit_count", "peer_port_forward",
 ];
 
 const EMPTY_MAP: string[] = [

@@ -48,12 +48,12 @@ class AutomationConversationViewModel @AssistedInject constructor(
     private val store: AutomationsStore? get() = session?.store()
 
     /** The project as the projects list names it, for a reply read aloud. */
-    val projectLabel: String
-        get() = session?.store<ProjectsStore>()?.state?.value?.projectLabel(key.project)
-            ?: key.project
+    val projectLabel: String get() = label(key.project)
 
     /** The reply to show at the end: sent from here, or under way when the page opened. */
     private val watch = MutableStateFlow(AutomationReplyWatch())
+
+    private val asked = MutableStateFlow(AutomationRunAsked())
 
     /** When the run opened on [AUTOMATION_LIVE_RUN] started; the run it lands in ends after it. */
     private val liveSince: Long = store?.state?.value
@@ -80,6 +80,15 @@ class AutomationConversationViewModel @AssistedInject constructor(
                 watch.update {
                     (if (failure in a.followupError) it.failed() else it).seeing(scene)
                 }
+                val here = automationMatching(a.jobs, key.project, key.jobId)?.runHere(key.project)
+                asked.update {
+                    it.seeing(
+                        running = here?.running == true,
+                        pending = failure in a.pending,
+                        failed = a.error != null,
+                        reached = session?.state?.value?.isReady == true
+                    )
+                }
             }
             ?.launchIn(viewModelScope)
         // A run that ends lands in the history, which the page then shows.
@@ -98,17 +107,23 @@ class AutomationConversationViewModel @AssistedInject constructor(
 
     private fun conversationState(s: MacSession) = combine(
         s.store<AutomationsStore>().state,
-        watch
-    ) { a, watch ->
+        watch,
+        asked
+    ) { a, watch, asked ->
         a.conversationState(
             key.project,
             key.jobId,
             key.rootAt,
             watch,
             AutomationClock(clock.instant(), clock.zone),
-            liveSince
+            liveSince,
+            asked,
+            ::label
         )
     }
+
+    private fun label(project: String): String =
+        session?.store<ProjectsStore>()?.state?.value?.projectLabel(project) ?: project
 
     /**
      * Opening a run reads it, and everything under it. Arriving on the automation's
@@ -119,7 +134,9 @@ class AutomationConversationViewModel @AssistedInject constructor(
         val state = s.state.value
         val job = automationMatching(state.jobs, key.project, key.jobId)
         val thread = state.thread(key.project, key.jobId, key.rootAt, liveSince)
-        if (job != null && thread != null && thread.unread) s.markSeen(job, upTo = thread.tail.at)
+        if (job != null && thread != null && thread.unread) {
+            s.markSeen(job, upTo = thread.tail.at, project = key.project)
+        }
         s.loadHistory(key.project, key.jobId)
         s.loadLiveOutput(key.project, key.jobId)
     }
@@ -149,6 +166,33 @@ class AutomationConversationViewModel @AssistedInject constructor(
     /** Stops the run going here: this conversation's own. */
     fun stop() {
         uiState.value.job?.let { store?.stop(it, key.project) }
+    }
+
+    /** Another go at a run that went wrong or was stopped, in this project only. */
+    fun runAgain() {
+        val job = uiState.value.job ?: return
+        asked.update { it.copy(again = true) }
+        store?.run(job, key.project)
+    }
+
+    /** The page of the run started from here has been opened. */
+    fun openedStarted() {
+        asked.update { it.copy(started = false) }
+    }
+
+    /** Opens the conversation in a terminal on the Mac. */
+    fun continueInTerminal() {
+        val s = store ?: return
+        val state = s.state.value
+        val job = automationMatching(state.jobs, key.project, key.jobId) ?: return
+        val thread = state.thread(key.project, key.jobId, key.rootAt, liveSince) ?: return
+        s.continueRun(job, key.project, thread.tail.at)
+        val sent = automationKey(key.project, key.jobId) in s.state.value.pending
+        asked.update { it.copy(continuing = sent, continued = false) }
+    }
+
+    fun dismissError() {
+        store?.dismissError()
     }
 
     /** Answer the run's question; the first answer from any device wins. */

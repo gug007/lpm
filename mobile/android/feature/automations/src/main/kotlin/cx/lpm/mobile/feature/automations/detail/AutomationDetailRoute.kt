@@ -59,6 +59,10 @@ fun AutomationDetailRoute(
         actions = AutomationDetailActions(
             back = onBack,
             edit = { state.job?.let { editor = AutomationEditorTarget.Edit(it) } },
+            pickProject = {
+                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                viewModel.pickProject(it)
+            },
             setEnabled = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 viewModel.setEnabled(it)
@@ -66,7 +70,7 @@ fun AutomationDetailRoute(
             toggleSchedule = { viewModel.setScheduleOpen(!state.scheduleOpen) },
             toggleSetup = { viewModel.setSetupOpen(!state.setupOpen) },
             markRead = viewModel::markRead,
-            openRun = { onNavigate(AutomationRunKey(key.project, key.jobId, it, key.session)) },
+            openRun = { onNavigate(AutomationRunKey(state.project, key.jobId, it, key.session)) },
             runBar = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
                 viewModel.runBarTapped()

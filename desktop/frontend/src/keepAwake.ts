@@ -72,6 +72,17 @@ export function readKeepAwake(raw: unknown): KeepAwakeState | null {
   };
 }
 
+/** Keep awake as it is now, with when its time ends on this clock. */
+export interface KeepAwakeNow {
+  state: KeepAwakeState;
+  endsAt: number | null;
+}
+
+export function keepAwakeNow(raw: unknown): KeepAwakeNow | null {
+  const state = readKeepAwake(raw);
+  return state && { state, endsAt: state.endsIn === null ? null : Date.now() + state.endsIn };
+}
+
 /** "4:32" or "1:29:58", rounded up so it reads 0:01 until the very end. */
 export function clock(ms: number): string {
   const total = Math.max(0, Math.ceil(ms / 1000));

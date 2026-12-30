@@ -34,7 +34,7 @@ vi.mock("./store/terminalTargets", () => ({
 
 import { whileSwitching } from "./hooks/modelSwitchLock";
 import { continueWithModel } from "./limitModelSwitch";
-import { claudeModelChoice, otherClaudeModel } from "./aiLimit";
+import { claudeModelChoice, claudeModelsLeft } from "./limitModels";
 import { agentModelPick, setAgentModelPick } from "./store/agentModelPicks";
 
 const SONNET = { value: "sonnet", label: "Sonnet" };
@@ -61,9 +61,8 @@ describe("continuing with a model that has room", () => {
   });
 
   it("knows the model a phone names", () => {
-    for (const ranOut of ["Opus", "Sonnet"]) {
-      const other = otherClaudeModel(ranOut);
-      expect(claudeModelChoice(other.value)).toEqual(other);
+    for (const ranOut of ["Fable", "Opus", "Sonnet"]) {
+      for (const other of claudeModelsLeft(ranOut)) expect(claudeModelChoice(other.value)).toEqual(other);
     }
   });
 

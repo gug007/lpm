@@ -47,7 +47,7 @@ fn session(project: &str, last_at: i64) -> AgentSessionUsage {
         started_at: last_at - 10,
         last_at,
         tokens: tokens(1),
-        machine: None,
+        ..Default::default()
     }
 }
 
@@ -293,4 +293,49 @@ fn the_period_before_adds_up_only_when_every_computer_has_it() {
         30,
     );
     assert!(older.previous.is_none());
+}
+
+#[test]
+fn today_has_hours_only_when_every_computer_that_worked_sent_them() {
+    let with_hours = |total| AgentUsageStats {
+        hours: Some(vec![day("2026-10-01T09", "claude-opus", total)]),
+        ..stats(vec![row("lpm", 1, total, false)], vec![], vec![])
+    };
+    let merged = merge(
+        vec![
+            ("local".into(), with_hours(30)),
+            ("mini".into(), with_hours(12)),
+            ("idle".into(), stats(vec![], vec![], vec![])),
+        ],
+        1,
+    );
+    let hours = merged.hours.expect("both computers that worked sent them");
+    assert_eq!(hours.len(), 1);
+    assert_eq!(hours[0].total_tokens, 42);
+
+    let older = stats(vec![row("lpm", 1, 5, false)], vec![], vec![]);
+    let merged = merge(
+        vec![("local".into(), with_hours(30)), ("old".into(), older)],
+        1,
+    );
+    assert!(merged.hours.is_none());
+}
+
+#[test]
+fn copies_keep_their_original_when_computers_are_added_together() {
+    let with_copy = |copy: &str| AgentUsageStats {
+        copies: [(copy.to_string(), "web".to_string())].into(),
+        ..stats(vec![], vec![], vec![])
+    };
+    let merged = merge(
+        vec![
+            ("local".into(), with_copy("web-a")),
+            ("mini".into(), with_copy("web-b")),
+        ],
+        30,
+    );
+    assert_eq!(
+        merged.copies.into_keys().collect::<Vec<_>>(),
+        vec!["web-a", "web-b"]
+    );
 }

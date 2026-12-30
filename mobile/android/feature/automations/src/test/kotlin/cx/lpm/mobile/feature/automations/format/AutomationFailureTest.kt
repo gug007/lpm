@@ -125,13 +125,16 @@ class AutomationFailureTest {
     fun `a row's chip names what it needs from you, and an automation that's off has none`() {
         assertEquals(
             AutomationRowChip("Failed", AutomationTone.Red, "Problem during the run after 4m 30s"),
-            automationRowChip(job(""""lastResult":"error","lastDurationSecs":270"""))
+            automationRowChip(job(""""lastResult":"error","lastDurationSecs":270"""), clock)
         )
         assertEquals(
             AutomationRowChip("Can't run", AutomationTone.Red, "bad cron"),
-            automationRowChip(job(""""valid":false,"error":"bad cron""""))
+            automationRowChip(job(""""valid":false,"error":"bad cron""""), clock)
         )
-        assertEquals(null, automationRowChip(job(""""enabled":false,"lastResult":"error"""")))
-        assertEquals(null, automationRowChip(job(""""lastResult":"completed"""")))
+        assertEquals(
+            null,
+            automationRowChip(job(""""enabled":false,"lastResult":"error""""), clock)
+        )
+        assertEquals(null, automationRowChip(job(""""lastResult":"completed""""), clock))
     }
 }

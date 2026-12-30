@@ -13,7 +13,7 @@ import {
   saveJobGlobal,
 } from "./jobsConfig";
 import { buildJobPayload, type JobDraft, type JobSourceLayer } from "./jobsFormat";
-import { stripMarker } from "./peer/markers";
+import { prefixName, stripMarker } from "./peer/markers";
 import { slugify } from "./slugify";
 import { uniqueKey } from "./uniqueKey";
 
@@ -30,6 +30,13 @@ export function scopeProject(draft: JobDraft): string | undefined {
   return !draft.everyProject && draft.targets.length === 1
     ? draft.targets[0]
     : undefined;
+}
+
+// The folders a saved draft runs in, as the commands that act on it name them.
+// `everywhere` is every project of the machine holding it.
+export function draftFolders(draft: JobDraft, everywhere: string[], host?: string): string[] {
+  if (draft.everyProject) return everywhere;
+  return draft.targets.length > 0 ? draft.targets : [host ? prefixName(host, "") : ""];
 }
 
 // The job is written to its new home before it is dropped from the old one, and

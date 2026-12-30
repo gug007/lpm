@@ -11,16 +11,23 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.ListRow
+import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SkillSource
 import cx.lpm.mobile.feature.commands.R
 
 /**
  * Where a global skill not made in lpm came from, with Update when its source has a
- * newer version, and why the source couldn't be asked under it.
+ * newer version, what that changes ([onChanges], null when the Mac can't say), and why
+ * the source couldn't be asked under it.
  */
 @Composable
-internal fun OtherSkillSourceSection(source: SkillSource, updating: Boolean, onUpdate: () -> Unit) {
+internal fun OtherSkillSourceSection(
+    source: SkillSource,
+    updating: Boolean,
+    onChanges: (() -> Unit)?,
+    onUpdate: () -> Unit
+) {
     val colors = LpmTheme.colors
     val typography = LpmTheme.typography
     val kind = if (source.isGit) R.string.commands_source_git else R.string.commands_source_skills
@@ -38,6 +45,9 @@ internal fun OtherSkillSourceSection(source: SkillSource, updating: Boolean, onU
                         )
                     }
                 }
+            }
+            if (source.updateAvailable && onChanges != null) {
+                NavigationRow(stringResource(R.string.commands_what_changed), onClick = onChanges)
             }
             if (source.updateAvailable) {
                 ButtonRow(

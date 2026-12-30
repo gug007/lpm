@@ -37,8 +37,7 @@ struct McpPasteBox: View {
             }
             .buttonStyle(.borderless)
         } footer: {
-            Text(failed ? "No server found in that. Paste its JSON or its mcp add command."
-                        : "Paste a server's JSON or its mcp add command.")
+            Text(failed ? McpWords.nothingPasted : "Paste a server's JSON or its mcp add command.")
                 .foregroundStyle(failed ? Color.orange : Color.secondary)
         }
         .onAppear { focused = true }

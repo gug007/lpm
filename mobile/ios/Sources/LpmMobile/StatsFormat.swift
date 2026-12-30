@@ -202,6 +202,24 @@ func estimateDailyCost(_ models: [UsageDailyModel]) -> Double {
     }
 }
 
+/// What the Mac names a session that used several models.
+private let severalModels = "Multiple models"
+
+/// Estimated USD for one session, each of its models priced on its own (matches
+/// `sessionCost` in statsCost.ts); nil when a model has no known price.
+func estimateSessionCost(_ session: UsageSession) -> Double? {
+    guard session.models.isEmpty else {
+        return session.models.allSatisfy { hasListedRate($0.model) } ? estimateDailyCost(session.models) : nil
+    }
+    guard session.model != severalModels, hasListedRate(session.model) else { return nil }
+    return estimateModelCost(session.tokens, session.model, provider: session.provider)
+}
+
+/// A price in a list, where one too small to show still isn't free.
+func formatPrice(_ usd: Double) -> String {
+    usd > 0 && usd < 0.005 ? "<$0.01" : formatUsd(usd)
+}
+
 // MARK: - Color(hex:)
 
 extension Color {

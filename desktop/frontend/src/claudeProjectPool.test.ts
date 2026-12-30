@@ -15,7 +15,7 @@ vi.mock("../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),
 }));
 
-import { effectiveChoice, ownChoice, projectAccount, projectPool } from "./claudeProjectPool";
+import { effectiveChoice, mainAccountsText, ownChoice, projectAccount, projectPool } from "./claudeProjectPool";
 import type { ClaudePool, PoolView } from "./store/claudePool";
 import type { ProjectInfo } from "./types";
 
@@ -76,6 +76,23 @@ describe("projectPool", () => {
 
   it("falls back to the main accounts when a list has no pool", () => {
     expect(projectPool(project({ name: "web", claudeAccounts: ["gone"] }), [], pool)).toBe(MAIN);
+  });
+});
+
+describe("mainAccountsText", () => {
+  const names: Record<string, string> = { default: "Main login", work: "Work" };
+  const text = (over: Partial<ClaudePool>, current = "default") =>
+    mainAccountsText({ ...pool, pools: [{ ...MAIN, current }], ...over } as ClaudePool, (id) => names[id]);
+
+  it("lists the turn order, and where it is once past the first", () => {
+    expect(text({})).toBe("Main login, then Work");
+    expect(text({}, "work")).toBe("Main login, then Work · now Work");
+  });
+
+  it("says why there is one account while switching doesn't run", () => {
+    expect(text({ active: false })).toBe("Switching is off, so Main login");
+    expect(text({ paused: "hold" }, "work")).toBe("Switching is paused, so Work");
+    expect(mainAccountsText(null, (id) => names[id])).toBe("Main login");
   });
 });
 

@@ -8,6 +8,11 @@ struct TodoItem: Identifiable, Equatable {
         case todo, running, review, done
     }
 
+    /// How a run ended: stopped before its agent was done, or on a problem it hit.
+    enum End: String {
+        case finished, stopped, error
+    }
+
     let id: String
     let project: String
     let text: String
@@ -18,6 +23,11 @@ struct TodoItem: Identifiable, Equatable {
     let updatedAt: Double
     let runAt: Double
     let doneAt: Double
+    /// A Mac on an older lpm says neither, so it reads as finished.
+    let ended: End
+    let endedAt: Double
+    /// How long its agent was at it, in milliseconds.
+    let workedMs: Double
     let rank: Int
     /// The day it waits for, "YYYY-MM-DD"; "" for any day.
     let nextOn: String
@@ -36,6 +46,9 @@ struct TodoItem: Identifiable, Equatable {
         updatedAt = (o["updatedAt"] as? NSNumber)?.doubleValue ?? 0
         runAt = (o["runAt"] as? NSNumber)?.doubleValue ?? 0
         doneAt = (o["doneAt"] as? NSNumber)?.doubleValue ?? 0
+        ended = End(rawValue: o["ended"] as? String ?? "") ?? .finished
+        endedAt = (o["endedAt"] as? NSNumber)?.doubleValue ?? 0
+        workedMs = (o["workedMs"] as? NSNumber)?.doubleValue ?? 0
         rank = (o["rank"] as? NSNumber)?.intValue ?? 0
         nextOn = o["nextOn"] as? String ?? ""
         cameUp = o["cameUp"] as? String ?? ""
@@ -89,8 +102,8 @@ struct TodoSection: Identifiable {
     let items: [TodoItem]
 }
 
-/// The desktop's rules for listing them (todos.ts): what needs review, what's
-/// running, then the waiting ones by place, the first few as Up next. One that
+/// The desktop's rules for listing them (todos.ts): what waits for your answer,
+/// what needs review, what's running, then the waiting ones by place, the first few as Up next. One that
 /// waits for a day is never up next.
 enum TodoListing {
     static let upNext = 3
@@ -105,17 +118,22 @@ enum TodoListing {
         todos.filter { $0.status == .todo && scope.holds($0) }.sorted(by: byPlace)
     }
 
-    static func sections(_ todos: [TodoItem], _ scope: TodoScope) -> [TodoSection] {
+    /// `asks` is whether a running one's agent stopped to ask something.
+    static func sections(_ todos: [TodoItem], _ scope: TodoScope,
+                         asks: (TodoItem) -> Bool = { _ in false }) -> [TodoSection] {
         let shown = todos.filter(scope.holds)
         let of = { (status: TodoItem.Status) in
             shown.filter { $0.status == status }.sorted { $0.updatedAt > $1.updatedAt }
         }
+        let running = of(.running)
+        let asking = Set(running.filter(asks).map(\.id))
         let waiting = waiting(todos, scope)
         let next = waiting.filter(\.nextOn.isEmpty).prefix(upNext)
         let planned = Set(next.map(\.id))
         return [
+            TodoSection(id: "answer", label: "Needs your answer", items: running.filter { asking.contains($0.id) }),
             TodoSection(id: "review", label: "Needs your review", items: of(.review)),
-            TodoSection(id: "running", label: "Running", items: of(.running)),
+            TodoSection(id: "running", label: "Running", items: running.filter { !asking.contains($0.id) }),
             TodoSection(id: "next", label: "Up next", items: Array(next)),
             TodoSection(id: "later", label: "Later", items: waiting.filter { !planned.contains($0.id) }),
         ].filter { !$0.items.isEmpty }

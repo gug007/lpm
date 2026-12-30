@@ -1,7 +1,9 @@
 import { Clock } from "lucide-react";
 import type { ContentZoom } from "../hooks/useContentZoom";
+import type { JobInfo } from "../jobsFormat";
 import { GLOBAL_COLUMN, GlobalPageHeader } from "./GlobalPageHeader";
 import { PlusIcon } from "./icons";
+import { JobPauseMenu } from "./project-detail/jobs/JobPauseMenu";
 import type { JobListFilter } from "./project-detail/jobs/useJobListFilter";
 import { BTN_PRIMARY, BTN_SECONDARY } from "./ui/buttons";
 import { PageHeader } from "./ui/PageHeader";
@@ -28,6 +30,9 @@ interface AutomationsHeaderProps {
   onFilterChange: (filter: JobListFilter) => void;
   zoom: ContentZoom;
   onMarkAllSeen: () => void;
+  // The ones Pause all would hold; none leaves the button out.
+  pausable: JobInfo[];
+  onPauseAll: (until: number | undefined) => void;
   onNewJob: () => void;
 }
 
@@ -78,6 +83,8 @@ export function AutomationsHeader({
   onFilterChange,
   zoom,
   onMarkAllSeen,
+  pausable,
+  onPauseAll,
   onNewJob,
 }: AutomationsHeaderProps) {
   // The reader zoom stays on ⌘+ / ⌘− in the list; its stepper shows there only
@@ -104,6 +111,7 @@ export function AutomationsHeader({
             Mark all read
           </button>
         )}
+        {pausable.length > 0 && <JobPauseMenu jobs={pausable} onPause={onPauseAll} />}
         <button
           type="button"
           onClick={onNewJob}

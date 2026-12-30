@@ -84,6 +84,17 @@ export function resumeCmdFor(session: AgentSessionSummary): string {
   }
 }
 
+/** A row as the tab history keeps it, to open it again from there. */
+export const historyOf = (row: SessionRow): PersistedHistoryEntry => ({
+  label: row.label,
+  sessionTitle: row.title,
+  sessionTitleId: row.sessionTitleId,
+  sessionTitleSource: row.sessionTitleSource,
+  resumeCmd: row.resumeCmd,
+  actionName: row.actionName,
+  closedAt: row.updatedAt,
+});
+
 function historyLabel(entry: PersistedHistoryEntry): string {
   return entry.sessionTitle || entry.label;
 }

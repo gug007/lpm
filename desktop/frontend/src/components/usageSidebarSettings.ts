@@ -1,4 +1,5 @@
-import { DEFAULT_USAGE_WINDOW, USAGE_TOOLS, type UsageWindowChoice } from "../sidebarUsage";
+import { DEFAULT_USAGE_WINDOW, USAGE_TOOLS } from "../sidebarUsage";
+import type { UsageWindowChoice } from "../usageWindows";
 import type { Settings } from "../store/settings";
 
 // Store selectors shared by the sidebar block and the Usage window's controls.

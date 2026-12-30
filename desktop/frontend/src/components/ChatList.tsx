@@ -3,14 +3,21 @@ import { Pin, PinOff } from "lucide-react";
 import type { notes } from "../../bridge/models";
 import { PlusIcon, PencilIcon, TrashIcon, SidebarIcon, SearchIcon } from "./icons";
 import { NoteDraftMark } from "./notes/NoteDraftMark";
-import { RenameInput } from "./RenameInput";
-import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { ChatNameInput } from "./notes/ChatNameInput";
+import { DeleteChatDialog } from "./notes/DeleteChatDialog";
+import { SharedNotesChip } from "./notes/SharedNotesChip";
 
 interface ChatListProps {
   chats: notes.Chat[];
   activeId: string | null;
   // Chats with a note started and not sent.
   drafts: readonly string[];
+  // The original whose notes a copy shows, when this project is a copy.
+  sharedWith: string;
+  // The chat whose name is being typed.
+  namingId: string | null;
+  onNaming: (id: string) => void;
+  onNamed: (typed: boolean) => void;
   onSelect: (id: string) => void;
   onCreate: () => void;
   onSearch: () => void;
@@ -25,6 +32,10 @@ export function ChatList({
   chats,
   activeId,
   drafts,
+  sharedWith,
+  namingId,
+  onNaming,
+  onNamed,
   onSelect,
   onCreate,
   onSearch,
@@ -34,15 +45,10 @@ export function ChatList({
   onCollapse,
   canDelete,
 }: ChatListProps) {
-  const [renamingId, setRenamingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const confirmChat = confirmDeleteId
-    ? chats.find((c) => c.id === confirmDeleteId)
-    : null;
-
   return (
-    <div className="-ml-2 flex w-52 shrink-0 flex-col border-r border-[var(--border)] pr-2 @max-[36rem]/notes:hidden">
+    <div className="-ml-2 flex w-52 shrink-0 flex-col border-r border-[var(--border)] pr-2">
       <div className="flex items-center justify-between px-2 pb-2 pt-3">
         <span className="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">
           Chats
@@ -74,10 +80,15 @@ export function ChatList({
           </button>
         </div>
       </div>
+      {sharedWith && (
+        <div className="flex min-w-0 px-2 pb-2">
+          <SharedNotesChip sharedWith={sharedWith} />
+        </div>
+      )}
       <div className="flex-1 overflow-y-auto pb-2">
         {chats.map((c) => {
           const active = c.id === activeId;
-          const renaming = c.id === renamingId;
+          const renaming = c.id === namingId;
           // Row holds nested interactive children (rename input, pencil,
           // trash), which is why this isn't a <button> — role+key handler
           // gives keyboard parity without breaking HTML nesting rules.
@@ -102,15 +113,7 @@ export function ChatList({
               }`}
             >
               {renaming ? (
-                <RenameInput
-                  initialValue={c.title}
-                  onCommit={(v) => {
-                    const trimmed = v.trim();
-                    if (trimmed && trimmed !== c.title) onRename(c.id, trimmed);
-                    setRenamingId(null);
-                  }}
-                  onCancel={() => setRenamingId(null)}
-                />
+                <ChatNameInput chat={c} onRename={onRename} onDone={onNamed} />
               ) : (
                 <>
                   {c.pinned && <Pin size={11} aria-label="Pinned" className="shrink-0 text-[var(--text-muted)]" />}
@@ -133,7 +136,7 @@ export function ChatList({
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
-                        setRenamingId(c.id);
+                        onNaming(c.id);
                       }}
                       className="flex h-5 w-5 items-center justify-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-primary)] hover:text-[var(--text-primary)]"
                       title="Rename"
@@ -162,25 +165,10 @@ export function ChatList({
         })}
       </div>
 
-      <ConfirmDialog
-        open={confirmDeleteId !== null}
-        title="Delete chat?"
-        body={
-          <>
-            This will permanently delete{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {confirmChat?.title}
-            </span>{" "}
-            and every message inside it.
-          </>
-        }
-        confirmLabel="Delete"
-        variant="destructive"
+      <DeleteChatDialog
+        chat={chats.find((c) => c.id === confirmDeleteId) ?? null}
         onCancel={() => setConfirmDeleteId(null)}
-        onConfirm={() => {
-          if (confirmDeleteId) onDelete(confirmDeleteId);
-          setConfirmDeleteId(null);
-        }}
+        onDelete={onDelete}
       />
     </div>
   );

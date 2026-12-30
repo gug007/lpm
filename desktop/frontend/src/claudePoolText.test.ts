@@ -2,8 +2,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../bridge/commands", () => ({}));
 
-import { accountLabel, skipChip, skipSentence } from "./claudePoolText";
+import { accountLabel, cardTitle, skipChip, skipSentence } from "./claudePoolText";
 import { useAccountsStore } from "./store/accounts";
+import type { ClaudePool } from "./store/claudePool";
 
 const NOW = 1_800_000_000_000;
 
@@ -12,8 +13,18 @@ beforeEach(() => {
 });
 
 describe("claudePoolText", () => {
+  it("titles the main login's card by the tool only while it is alone and unnamed", () => {
+    const work = [{ id: "work", label: "Work" }];
+    expect(cardTitle("Claude", "default", undefined, [])).toBe("Claude");
+    expect(cardTitle("Claude", "default", "", work)).toBe("Main login");
+    expect(cardTitle("Claude", "default", "Personal", [])).toBe("Personal");
+    expect(cardTitle("Codex", "work", "Personal", work)).toBe("Work");
+  });
+
   it("names the main login, registered accounts and removed ones", () => {
     expect(accountLabel("default")).toBe("Main login");
+    expect(accountLabel("default", { mainLabel: "" } as ClaudePool)).toBe("Main login");
+    expect(accountLabel("default", { mainLabel: "Personal" } as ClaudePool)).toBe("Personal");
     expect(accountLabel("work")).toBe("Work");
     expect(accountLabel("gone")).toBe("Removed account");
   });

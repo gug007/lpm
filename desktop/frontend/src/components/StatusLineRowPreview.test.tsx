@@ -59,6 +59,7 @@ describe("StatusLineRowPreview", () => {
         meterWidth: 7,
         icons: false,
         gitStatus: false,
+        resetTimes: false,
       },
     });
     commands.PreviewClaudeStatusline.mockResolvedValue("my-project");

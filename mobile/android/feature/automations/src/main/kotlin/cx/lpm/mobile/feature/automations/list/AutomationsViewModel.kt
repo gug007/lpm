@@ -3,6 +3,10 @@ package cx.lpm.mobile.feature.automations.list
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.automations.AutomationsStore
+import cx.lpm.mobile.core.data.automations.dismissCreated
+import cx.lpm.mobile.core.data.automations.pauseAll
+import cx.lpm.mobile.core.data.automations.remove
+import cx.lpm.mobile.core.data.automations.resumeAll
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
@@ -88,6 +92,32 @@ class AutomationsViewModel @AssistedInject constructor(
 
     fun stop(job: AutomationJob) {
         store?.stop(job)
+    }
+
+    /** Until [until] (unix seconds), or until somebody resumes them. */
+    fun pauseAll(until: Long?) {
+        store?.pauseAll(until)
+    }
+
+    fun resumeAll() {
+        store?.resumeAll()
+    }
+
+    fun remove(job: AutomationJob, copies: Boolean) {
+        store?.remove(job, copies)
+    }
+
+    /** The notice's Run now: it goes, and the automation starts unless it already has. */
+    fun runCreated() {
+        val s = store ?: return
+        val state = s.state.value
+        val job = state.jobs.firstOrNull { it.id == state.created?.id }
+        s.dismissCreated()
+        if (job != null && !job.running) s.run(job)
+    }
+
+    fun dismissCreated() {
+        store?.dismissCreated()
     }
 
     fun dismissError() {

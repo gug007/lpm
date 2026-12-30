@@ -29,7 +29,14 @@ export function useStatsScope(stats: AgentUsageStats | null, days: number) {
     () => (stats ? calendarDays(stats.daily, days, today) : []),
     [stats, days, today],
   );
-  const chartDaily = useMemo(() => projectDaily(periodDays, project), [periodDays, project]);
+  const chartDaily = useMemo(
+    () => projectDaily(periodDays, project, stats?.copies),
+    [periodDays, project, stats],
+  );
+  const chartHours = useMemo(
+    () => stats?.hours && projectDaily(stats.hours, project, stats.copies),
+    [stats, project],
+  );
   const tileDays = useMemo(
     () => (range ? chartDaily.filter((day) => inRange(day.date, range)) : chartDaily),
     [chartDaily, range],
@@ -66,6 +73,7 @@ export function useStatsScope(stats: AgentUsageStats | null, days: number) {
     scoped,
     periodDays,
     chartDaily,
+    chartHours,
     tileDays,
     rangeDays,
     pin,

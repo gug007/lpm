@@ -7,15 +7,27 @@ import SwiftUI
 enum AutomationEditorContext: Identifiable {
     case create(project: String? = nil)
     case edit(AutomationJob)
+    /// A new one with every setting of this one, from `project`'s page or the
+    /// list of them all.
+    case duplicate(AutomationJob, project: String? = nil)
 
     var id: String {
         switch self {
         case .create: return "create"
         case .edit(let job): return "edit:\(job.key)"
+        case .duplicate(let job, _): return "duplicate:\(job.key)"
         }
     }
 
     var isEditing: Bool { if case .edit = self { return true } else { return false } }
+
+    /// The saved automation the form starts from.
+    var saved: AutomationJob? {
+        switch self {
+        case .create: return nil
+        case .edit(let job), .duplicate(let job, _): return job
+        }
+    }
 }
 
 private let CODEX_MAX_MODELS: Set<String> = [
@@ -27,12 +39,10 @@ private let CODEX_ULTRA_MODELS: Set<String> = [
     "gpt-6.1-sol", "gpt-6-astra", "gpt-6-sol", "gpt-5.6-sol", "gpt-5.6-terra",
 ]
 
-private let WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+let WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
 /// The scheduler's floor, and the least room a single run needs in a window
 /// (jobs.rs MIN_INTERVAL_SECS).
 private let MIN_INTERVAL_SECS = 300
-private let DAY_LETTER = ["mon": "M", "tue": "T", "wed": "W", "thu": "T",
-                          "fri": "F", "sat": "S", "sun": "S"]
 
 /// Something set on the Mac that a save writes back as it was read. The form can
 /// only drop it, so that is the one change to it that counts.
@@ -52,6 +62,9 @@ struct JobEditorDraft: Equatable {
     var scheduleMode = "time"       // time | interval | manual
     var time = "09:00"
     var days: [String] = []
+    /// "On certain days" was picked: with no day ticked that is a choice still to
+    /// make, not every day.
+    var weekly = false
     // Randomized timing. Each is gated by its own flag so turning one off and
     // back on doesn't lose what was set: `randomWindow` draws the run time from
     // `time`..`untilTime` and spreads `timesPerDay` runs across it, `randomDays`
@@ -84,7 +97,9 @@ struct JobEditorDraft: Equatable {
     var memory = true               // each run recalls and saves the job's memory (set on the Mac)
     var claudeAccount: String?      // the Claude account its runs use (set on the Mac); nil = the project's
     @Carried var sendTo: Any? = nil // where results go (set on the Mac); nil = lpm alone
-    var targets: [String] = []      // "runs in"; empty = standalone
+    @Carried var onAnswer: Any? = nil // what an answered question runs (set on the Mac)
+    var targets: [String] = []      // "runs in"; empty = standalone, unless `everyProject`
+    var everyProject = false        // runs in every project, ones added later too
     var machines: [String] = []     // "runs on": hostIds, best first, "any" last; empty = every Mac that has it
     /// A schedule set on the Mac that this editor has no controls for (several
     /// times a day, dates of the month, a one-off date, an interval held to some
@@ -126,7 +141,6 @@ struct AutomationEditorSheet: View {
     @State private var discarding = false
     @State private var seeded = false
     @State private var didRequest = false
-    @State private var scopeHasProjectsKey = false
     @State private var confirmDelete = false
     @State private var deleteCopies = false
     @State private var pendingToken: Int?
@@ -134,6 +148,8 @@ struct AutomationEditorSheet: View {
     private var editingJob: AutomationJob? {
         if case .edit(let job) = context { return job } else { return nil }
     }
+
+    private var savedJob: AutomationJob? { context.saved }
 
     private var source: String { editingJob?.source ?? "global" }
     private var unsaved: Bool { draft != base }
@@ -160,16 +176,24 @@ struct AutomationEditorSheet: View {
     // An action the Mac set for several projects stays as it is until the action
     // or the projects change: this editor only offers one project's.
     private var keepsSharedAction: Bool {
-        draft.keepsSharedAction(of: base, everyProject: !scopeEditable && source == "global")
+        draft.keepsSharedAction(of: base, everyProject: draft.everyProject)
     }
 
-    // Scope is editable when creating, or when editing a global job that picks
-    // specific projects / is standalone (its body carries a `projects` list). A
-    // project/repo job is bound to its project; an every-project global job can't
-    // be expressed by the multi-select, so both show read-only.
-    private var scopeEditable: Bool {
-        if editingJob == nil { return true }
-        return source == "global" && scopeHasProjectsKey
+    // A project/repo job is bound to its project, so its scope is read-only.
+    private var scopeEditable: Bool { source == "global" }
+
+    private var everyProjectProblem: String? {
+        draft.everyProjectProblem(on: savedJob?.eventOn ?? "", tracker: savedJob?.eventTracker ?? "")
+    }
+
+    /// The agent its prompt would run with, where it runs, when it isn't there.
+    private var missingAgent: String? {
+        draft.missingAgent(among: missingAgents, defaultAgent: facts.defaultAgent)
+    }
+
+    private var missingAgents: [String] {
+        let here = model.automationMachines.first { $0.here }?.id
+        return AutomationMachines.listed(draft.machines).allSatisfy { $0 == here } ? model.automationMissingAgents : []
     }
 
     // Like the desktop, only once there's another computer to name.
@@ -180,13 +204,14 @@ struct AutomationEditorSheet: View {
     }
 
     private var loading: Bool {
-        context.isEditing && !seeded && model.jobConfigError == nil
+        savedJob != nil && !seeded && model.jobConfigError == nil
     }
 
     private var validationError: String? {
         if draft.label.trimmed.isEmpty { return "Give this automation a name." }
         if facts.needsProject { return "Choose the project the action belongs to." }
         if draft.keptSchedule == nil, draft.scheduleMode == "time" {
+            if draft.missesDays { return automationPickADay }
             guard let at = parseTimeMinutes(draft.time) else { return "Pick a valid time." }
             if draft.randomWindow {
                 guard let until = parseTimeMinutes(draft.untilTime) else {
@@ -264,9 +289,7 @@ struct AutomationEditorSheet: View {
             Button("Delete", role: .destructive) { remove() }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text(source == "global"
-                 ? "Remove it from every project. This can't be undone."
-                 : "Remove it from this project. This can't be undone.")
+            Text(automationRemoveNote(source: source))
         }
     }
 
@@ -276,7 +299,7 @@ struct AutomationEditorSheet: View {
             if showsMachines {
                 AutomationMachinesSection(machines: $draft.machines,
                                           choices: model.automationMachines,
-                                          names: editingJob?.machines ?? [])
+                                          names: savedJob?.machines ?? [])
             }
             scopeSection
             runSection
@@ -303,7 +326,8 @@ struct AutomationEditorSheet: View {
 
     @ViewBuilder private var scopeSection: some View {
         if scopeEditable {
-            AutomationScopeSection(targets: $draft.targets, projects: localProjects)
+            AutomationScopeSection(targets: $draft.targets, everyProject: $draft.everyProject,
+                                   everyProjectProblem: everyProjectProblem, projects: localProjects)
         } else {
             Section("Runs in") { LabeledContent("Runs in", value: scopeReadOnlyLabel) }
         }
@@ -315,7 +339,7 @@ struct AutomationEditorSheet: View {
             Picker("Does", selection: $draft.runMode) {
                 Text("AI prompt").tag("prompt")
                 Text("Command").tag("cmd")
-                if scopeEditable || source != "global" || base.runMode == "action" { Text("Action").tag("action") }
+                Text("Action").tag("action")
             }
 
             switch draft.runMode {
@@ -331,7 +355,10 @@ struct AutomationEditorSheet: View {
                     .lineLimit(2...8)
                 Picker("Agent", selection: $draft.agent) {
                     Text(AutomationRunRules.defaultLabel(facts.defaultAgent)).tag("")
-                    ForEach(AutomationRunRules.agents, id: \.id) { Text($0.label).tag($0.id) }
+                    ForEach(AutomationRunRules.agents, id: \.id) { agent in
+                        Text(missingAgents.contains(agent.id) ? "\(agent.label) · Not installed" : agent.label)
+                            .tag(agent.id)
+                    }
                 }
                 TextField("Model (optional)", text: $draft.model)
                     .autocorrectionDisabled()
@@ -350,7 +377,13 @@ struct AutomationEditorSheet: View {
             Text("Does")
         } footer: {
             if draft.runMode == "prompt" {
-                Text(AutomationAccessRows.lines)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let missingAgent {
+                        Text(automationMissingAgentNote(missingAgent, on: model.automationMachines.first { $0.here }?.name))
+                            .foregroundStyle(.orange)
+                    }
+                    Text(AutomationAccessRows.lines)
+                }
             }
         }
         .onChange(of: draft.agent) { _, _ in clampEffort() }
@@ -368,7 +401,10 @@ struct AutomationEditorSheet: View {
             actions: facts.actions,
             missing: missing,
             ranIt: missing != nil && base.runMode == "action" && base.action == draft.action && runProject(base) == project
-        ) { draft.targets = [$0] }
+        ) { name in
+            draft.targets = [name]
+            draft.everyProject = false
+        }
     }
 
     // Only Claude and Codex expose reasoning effort (default agent is Claude).
@@ -427,13 +463,13 @@ struct AutomationEditorSheet: View {
     @ViewBuilder private var frequencySection: some View {
         if draft.keptSchedule != nil {
             Section {
-                Text(editingJob.map(automationScheduleText) ?? "Set on your Mac")
+                Text(savedJob.map(automationScheduleText) ?? "Set on your Mac")
             } header: {
                 Text("Frequency")
             } footer: {
                 VStack(alignment: .leading, spacing: 4) {
                     Text("This schedule was set on your Mac. Change it there; everything else can be edited here.")
-                    AutomationClockNote(draft: draft, job: editingJob, known: model.automationMachines)
+                    AutomationClockNote(draft: draft, job: savedJob, known: model.automationMachines)
                 }
             }
         } else {
@@ -451,12 +487,10 @@ struct AutomationEditorSheet: View {
             }
 
             if draft.scheduleMode == "time" {
-                if !draft.days.isEmpty || repeatBinding.wrappedValue == "days" {
-                    weekdayRow
-                }
+                if draft.weekly { AutomationWeekdayRow(days: $draft.days) }
                 if dayPool > 1 {
-                    Picker("Use", selection: pickDaysBinding) {
-                        Text("All of them").tag(0)
+                    Picker("Days", selection: pickDaysBinding) {
+                        Text(draft.weekly ? "Every picked day" : "Every day").tag(0)
                         ForEach(1..<dayPool, id: \.self) { n in
                             Text("\(n) random day\(n == 1 ? "" : "s") a week").tag(n)
                         }
@@ -507,31 +541,14 @@ struct AutomationEditorSheet: View {
             Text("Frequency")
         } footer: {
             VStack(alignment: .leading, spacing: 4) {
-                Text(scheduleSummary)
-                AutomationClockNote(draft: draft, job: editingJob, known: model.automationMachines)
-            }
-        }
-    }
-
-    private var weekdayRow: some View {
-        HStack(spacing: 8) {
-            ForEach(WEEKDAYS, id: \.self) { day in
-                let on = draft.days.contains(day)
-                Button {
-                    if on { draft.days.removeAll { $0 == day } } else { draft.days.append(day) }
-                } label: {
-                    Text(DAY_LETTER[day] ?? "?")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(width: 34, height: 34)
-                        .background(on ? Color.accentColor : Color(.secondarySystemFill))
-                        .foregroundStyle(on ? Color.white : Color.primary)
-                        .clipShape(Circle())
+                if draft.missesDays, draft.scheduleMode == "time" {
+                    Text(automationPickADay).foregroundStyle(.orange)
+                } else {
+                    Text(scheduleSummary)
                 }
-                .buttonStyle(.plain)
+                AutomationClockNote(draft: draft, job: savedJob, known: model.automationMachines)
             }
         }
-        .frame(maxWidth: .infinity)
-        .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
     }
 
     @ViewBuilder private var advancedSection: some View {
@@ -587,17 +604,15 @@ struct AutomationEditorSheet: View {
                 switch draft.scheduleMode {
                 case "manual": return "manual"
                 case "interval": return "interval"
-                default: return draft.days.isEmpty ? "daily" : "days"
+                default: return draft.weekly ? "days" : "daily"
                 }
             },
             set: { next in
                 switch next {
                 case "manual": draft.scheduleMode = "manual"
                 case "interval": draft.scheduleMode = "interval"
-                case "daily": draft.scheduleMode = "time"; draft.days = []
-                default:
-                    draft.scheduleMode = "time"
-                    if draft.days.isEmpty { draft.days = ["mon"] }
+                case "daily": draft.scheduleMode = "time"; draft.weekly = false; draft.days = []
+                default: draft.scheduleMode = "time"; draft.weekly = true
                 }
             }
         )
@@ -624,7 +639,7 @@ struct AutomationEditorSheet: View {
     }
 
     /// The days a random pick draws from: the ones selected, or all seven.
-    private var dayPool: Int { draft.days.isEmpty ? 7 : draft.days.count }
+    private var dayPool: Int { draft.weekly ? draft.days.count : 7 }
 
     /// 0 = use every day the job has, which is what no pick at all means.
     private var pickDaysBinding: Binding<Int> {
@@ -648,7 +663,6 @@ struct AutomationEditorSheet: View {
     }
 
     private var scopeReadOnlyLabel: String {
-        if source == "global" { return "Every project" }
         if let job = editingJob,
            let project = model.projects.first(where: { $0.name == job.project }) {
             return project.label
@@ -735,7 +749,7 @@ struct AutomationEditorSheet: View {
             model.jobConfigBody = nil
             base = draft
             seeded = true
-        case .edit(let job):
+        case .edit(let job), .duplicate(let job, _):
             // Always fetch a fresh body — a body left over from a previous edit
             // would belong to a different job. loadJobConfig clears it and requests;
             // the reply lands via onJobConfig and re-runs this to seed.
@@ -780,6 +794,7 @@ struct AutomationEditorSheet: View {
                 }
             } else {
                 d.scheduleMode = "time"
+                d.weekly = schedule["days"] != nil
                 if let at = (schedule["at"] as? String)?.trimmed, !at.isEmpty { d.time = at }
                 if let days = schedule["days"] as? [Any] {
                     let set = Set(days.map { String(describing: $0).lowercased() })
@@ -821,10 +836,20 @@ struct AutomationEditorSheet: View {
         if let check = body["check"] as? String { d.check = check }
         if let verify = body["verify"] as? String { d.verify = verify }
         d.sendTo = body["sendTo"]
+        d.onAnswer = body["onAnswer"]
         d.machines = AutomationMachines.read(body["machines"])
-        if let projects = body["projects"] as? [Any] {
+        // Only the shared layer carries `projects`: its absence there means every
+        // project, while any other job runs in the one whose config declares it.
+        if let job = savedJob, job.source != "global" {
+            d.targets = [job.project]
+        } else if let projects = body["projects"] as? [Any] {
             d.targets = projects.map { String(describing: $0) }
-            scopeHasProjectsKey = true
+        } else {
+            d.everyProject = true
+        }
+        if case .duplicate(let job, _) = context {
+            d.label = automationCopyName(d.label.trimmed.isEmpty ? job.displayName : d.label.trimmed,
+                                         taken: model.automations.map(\.displayName))
         }
         draft = d
         base = d
@@ -862,11 +887,11 @@ struct AutomationEditorSheet: View {
         if let duplicate = buildDuplicate() { payload["duplicate"] = duplicate }
         payload["run"] = buildRun()
         if let sendTo = draft.sendTo { payload["sendTo"] = sendTo }
+        if let onAnswer = draft.onAnswer { payload["onAnswer"] = onAnswer }
         if !draft.machines.isEmpty { payload["machines"] = draft.machines }
         // The "runs in" list lives only on global-layer jobs; a project/repo job
-        // is bound to its file. An every-project global job (scope read-only)
-        // keeps that meaning by omitting `projects`.
-        if source == "global", scopeEditable { payload["projects"] = draft.targets }
+        // is bound to its file. Leaving `projects` out means every project.
+        if source == "global", !draft.everyProject { payload["projects"] = draft.targets }
         return payload
     }
 
@@ -891,7 +916,7 @@ struct AutomationEditorSheet: View {
                 block["until"] = draft.untilTime
                 if draft.timesPerDay > 1 { block["times"] = draft.timesPerDay }
             }
-            let ordered = WEEKDAYS.filter { draft.days.contains($0) }
+            let ordered = draft.weekly ? WEEKDAYS.filter { draft.days.contains($0) } : []
             if !ordered.isEmpty, ordered.count < 7 { block["days"] = ordered }
             // Picking every day it has is what using all of them already means,
             // so nothing random is written down for it. A pick left wider than
@@ -941,7 +966,7 @@ struct AutomationEditorSheet: View {
             // shadow any existing job's saved history (mirrors the desktop's
             // uniqueKey over slugify(label)).
             let id = uniqueJobId(from: draft.label, taken: Set(model.automations.map(\.id)))
-            model.saveJob(id: id, source: "global", project: "", job: job)
+            model.createAutomation(id: id, job: job)
         }
     }
 

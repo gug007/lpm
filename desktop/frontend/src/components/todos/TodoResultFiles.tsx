@@ -1,51 +1,45 @@
+import { Check } from "lucide-react";
 import { count } from "../../count";
-import { joinPath } from "../../path";
-import { openFileViewer } from "../../store/fileViewer";
-import { lineTotals, shownFiles, type FileLines } from "../../todoResult";
+import { lineTotals, splitFiles, type FileLines, type RunFiles } from "../../todoResult";
 import { LineCounts } from "../LineCounts";
+import { TodoEarlierFiles } from "./TodoEarlierFiles";
+import { TodoFileRows } from "./TodoFileRows";
+import { TODO_FILE_COUNTS } from "./todoStyles";
 
-const COUNTS = "shrink-0 font-mono text-[11px] font-semibold";
+interface TodoResultFilesProps {
+  // The uncommitted files where the to-do ran.
+  files: FileLines[];
+  // What its run changed; null when lpm can't tell.
+  run: RunFiles | null;
+  root: string;
+}
 
-// The files left changed where the to-do ran, the most changed first, each
-// opening on its diff.
-export function TodoResultFiles({ files, root }: { files: FileLines[]; root: string }) {
-  if (files.length === 0) return <p className="text-[12px] text-[var(--text-muted)]">No uncommitted changes.</p>;
-  const { shown, more } = shownFiles(files);
-  const total = lineTotals(files);
-  const openDiff = (path: string) =>
-    openFileViewer({ absPath: joinPath(root, path), line: 0, col: 0, projectRoot: root, diff: true });
+// The files a to-do's run changed, apart from those that were already changed
+// where it ran; every uncommitted one when lpm can't tell the two.
+export function TodoResultFiles({ files, run, root }: TodoResultFilesProps) {
+  const { own, others, before } = splitFiles(files, run);
+  if (!run && own.length === 0) return <p className="text-[12px] text-[var(--text-muted)]">No uncommitted changes.</p>;
+  const total = lineTotals(own);
+  const uncommitted = new Set(files.map((f) => f.path));
   return (
-    <div className="flex flex-col gap-1">
-      <div className="flex items-baseline gap-2 text-[11.5px] text-[var(--text-muted)]">
-        <span className="flex-1">Uncommitted · {count(files.length, "file", "files")}</span>
-        <LineCounts added={total.added} removed={total.removed} className={COUNTS} />
-      </div>
-      <ul className="overflow-hidden rounded-md border border-[var(--border)] bg-[var(--bg-primary)]">
-        {shown.map((file) => {
-          const cut = file.path.lastIndexOf("/");
-          return (
-            <li key={file.path} className="border-t border-[var(--border)] first:border-t-0">
-              <button
-                type="button"
-                title={`What changed in ${file.path}`}
-                onClick={() => openDiff(file.path)}
-                className="flex h-7 w-full min-w-0 items-center gap-2 px-2.5 text-left hover:bg-[var(--bg-hover)]"
-              >
-                <span className="flex min-w-0 flex-1 font-mono text-[11.5px]">
-                  {cut > 0 && (
-                    <span dir="rtl" className="min-w-0 shrink truncate text-[var(--text-muted)]">
-                      <bdi>{file.path.slice(0, cut + 1)}</bdi>
-                    </span>
-                  )}
-                  <span className="shrink-0 text-[var(--text-primary)]">{file.path.slice(cut + 1)}</span>
-                </span>
-                <LineCounts added={file.added} removed={file.removed} className={COUNTS} />
-              </button>
-            </li>
-          );
-        })}
-        {more > 0 && <li className="border-t border-[var(--border)] px-2.5 py-1 text-[11.5px] text-[var(--text-muted)]">… {more} more</li>}
-      </ul>
+    <div className="flex flex-col gap-1.5">
+      {own.length === 0 ? (
+        <p className="flex items-center gap-1.5 text-[12px] text-[var(--text-secondary)]">
+          <Check size={13} aria-hidden />
+          This run changed no files.
+        </p>
+      ) : (
+        <div className="flex flex-col gap-1">
+          <div className="flex items-baseline gap-2 text-[11.5px] text-[var(--text-muted)]">
+            <span className="flex-1">
+              {run ? `This run changed ${count(own.length, "file", "files")}` : `Uncommitted · ${count(own.length, "file", "files")}`}
+            </span>
+            <LineCounts added={total.added} removed={total.removed} className={TODO_FILE_COUNTS} />
+          </div>
+          <TodoFileRows files={own} root={root} uncommitted={uncommitted} />
+        </div>
+      )}
+      {others.length > 0 && <TodoEarlierFiles files={others} root={root} before={before} />}
     </div>
   );
 }

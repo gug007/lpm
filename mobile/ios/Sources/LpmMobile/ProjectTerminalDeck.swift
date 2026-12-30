@@ -13,6 +13,8 @@ import SwiftUI
 /// (`finishesPaused`), a paused row's long-press menu marks it finished. On the live
 /// Mac that menu also renames the row's tab and stops an agent at work, and under one
 /// stopped on a problem is what went wrong, with the ways on.
+///
+/// The automations at work in the project close the card, each opening its page.
 struct ProjectTerminalDeck: View {
     @Environment(AppModel.self) private var model
     let project: String
@@ -26,18 +28,26 @@ struct ProjectTerminalDeck: View {
     var finishesPaused = false
     /// Renames a row's tab; absent for a project on another machine.
     var renaming: Binding<TabRename?>?
+    var automations: [AutomationAtWork] = []
+    var openAutomation: (AutomationAtWork) -> Void = { _ in }
     let indent: CGFloat
     let open: (ProjectAgentRow) -> Void
 
     var body: some View {
         ForEach(pieces) { piece in
             agentRow(piece.row)
-                .deckPiece(first: piece.index == 0, last: piece.index == rows.count - 1 && folded == 0, indent: indent)
+                .deckPiece(first: piece.index == 0, last: piece.index == rows.count - 1 && folded == 0 && automations.isEmpty,
+                           indent: indent)
                 .tracksListRow(piece.id)
         }
         if folded > 0 {
             SeenAgentsFoldLine(folded: folded, expanded: expanded, toggle: toggleFold)
-                .deckPiece(first: rows.isEmpty, last: true, indent: indent)
+                .deckPiece(first: rows.isEmpty, last: automations.isEmpty, indent: indent)
+        }
+        ForEach(automations) { line in
+            ProjectAutomationRow(line: line) { openAutomation(line) }
+                .deckPiece(first: rows.isEmpty && folded == 0 && line == automations.first,
+                           last: line == automations.last, indent: indent)
         }
     }
 

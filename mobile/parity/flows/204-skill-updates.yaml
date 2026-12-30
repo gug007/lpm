@@ -1,5 +1,5 @@
 # Global skills not made in lpm: Update available on a row and Update all over the
-# list; a skill's Source (skills.sh), Share with my computers, then Update. One linked
+# list; a skill's Source (skills.sh), Share with my computers, What changed, then Update. One linked
 # in from a clone has no Convert to lpm skill.
 appId: cx.lpm.mobile
 name: 204-skill-updates
@@ -69,6 +69,19 @@ tags: [demo, commands]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-other-skill
+- tapOn: "What changed"
+- extendedWaitUntil:
+    visible: "Open on GitHub"
+    timeout: 8000
+- assertVisible: "SKILL.md"
+- assertVisible: "1 more file: references/sites.md"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2b-what-changed
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Works in|skills.sh"
+    timeout: 5000
 - tapOn: "Update"
 - extendedWaitUntil:
     notVisible: "Update available"

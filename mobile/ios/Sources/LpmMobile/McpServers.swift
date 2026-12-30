@@ -34,6 +34,8 @@ enum McpTransport: String, CaseIterable, Identifiable {
 struct McpProblem: Equatable {
     let kind: String
     let text: String
+    /// Refused in Claude Code, not just waiting to be allowed.
+    var turnedDown = false
 
     /// The chip's few words for the kind, as the desktop's McpProblemChip.
     var short: String {
@@ -198,7 +200,8 @@ extension McpServerRow {
             }
         }
         problem = (o["problem"] as? [String: Any]).map {
-            McpProblem(kind: $0["kind"] as? String ?? "", text: $0["text"] as? String ?? "")
+            McpProblem(kind: $0["kind"] as? String ?? "", text: $0["text"] as? String ?? "",
+                       turnedDown: $0["turnedDown"] as? Bool ?? false)
         }
         editable = o["editable"] as? Bool ?? false
     }

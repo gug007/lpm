@@ -6,6 +6,7 @@ use serde_norway::Value;
 pub(crate) const CREATED_KEY: &str = "lpm-created";
 pub(crate) const MAX_DESCRIPTION_CHARS: usize = 1024;
 /// Claude's and Cursor's switch for a skill only the user starts.
+const MANUAL_KEY: &str = "disable-model-invocation:";
 const MANUAL_ONLY: &str = "disable-model-invocation: true";
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -34,14 +35,31 @@ impl Doc {
     /// The same text as a skill of lpm's, for a file that wasn't one.
     pub(crate) fn made_by_lpm(mut self) -> Self {
         self.created_with_lpm = true;
-        if !self
-            .extra
-            .iter()
-            .any(|l| l.starts_with("disable-model-invocation:"))
-        {
+        if !self.extra.iter().any(|l| l.starts_with(MANUAL_KEY)) {
             self.extra.insert(0, MANUAL_ONLY.to_string());
         }
         self
+    }
+
+    /// Whether only the user starts it, by typing its name.
+    pub(crate) fn is_manual(&self) -> bool {
+        self.extra
+            .iter()
+            .filter_map(|l| l.strip_prefix(MANUAL_KEY))
+            .filter_map(|value| serde_norway::from_str::<Value>(value).ok())
+            .any(|value| crate::agent_caps::yaml_truthy(&value))
+    }
+
+    /// Says so in the file, or takes it out. A file that already says it is left
+    /// as it was written.
+    pub(crate) fn set_manual(&mut self, manual: bool) {
+        if manual == self.is_manual() {
+            return;
+        }
+        self.extra.retain(|l| !l.starts_with(MANUAL_KEY));
+        if manual {
+            self.extra.insert(0, MANUAL_ONLY.to_string());
+        }
     }
 
     /// The whole SKILL.md for a skill called `name`. The standard requires a

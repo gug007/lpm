@@ -12,6 +12,9 @@ final class NotesSearchStore {
     private var client: LpmClient? { model?.client }
 
     var hits: [String: [NoteSearchHit]] = [:]
+    /// What the same words find in the other projects' notes. It comes on its own, so
+    /// this project's results never wait for it.
+    var others: [String: [NoteSearchHit]] = [:]
     var loading: Set<String> = []
     var error: [String: String] = [:]
 
@@ -29,6 +32,7 @@ final class NotesSearchStore {
         loading.insert(project)
         error[project] = nil
         client?.notesSearch(project: project, query: trimmed, limit: limit)
+        if searchesOthers { client?.notesSearchOthers(project: project, query: trimmed, limit: limit) }
         timeout.arm(project, seconds: 25) { [weak self] in
             guard let self, self.loading.remove(project) != nil else { return }
             self.error[project] = "Search timed out. Try again."
@@ -40,7 +44,15 @@ final class NotesSearchStore {
         pendingQuery[project] = nil
         loading.remove(project)
         hits[project] = nil
+        others[project] = nil
         error[project] = nil
+    }
+
+    private var searchesOthers: Bool { client?.hostFeatures.contains(LpmClient.notesSearchOthersFeature) == true }
+
+    func applyOthers(_ project: String, query: String, hits results: [NoteSearchHit]) {
+        guard pendingQuery[project] == query else { return }
+        others[project] = results
     }
 
     /// Drop a hit whose note was deleted, so results don't offer a dead row.

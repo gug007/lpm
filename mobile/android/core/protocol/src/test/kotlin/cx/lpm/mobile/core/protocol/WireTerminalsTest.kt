@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.protocol
 import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.ChangedPicture
 import cx.lpm.mobile.core.model.PictureReview
+import cx.lpm.mobile.core.model.SessionAccount
 import org.junit.Test
 
 class WireTerminalsTest {
@@ -73,12 +74,20 @@ class WireTerminalsTest {
             Wire.restartTerminal("api", "api-2")
         )
         assertFrame(
+            """{ "t": "restartTerminal", "project": "api", "id": "api-2", "running": true }""",
+            Wire.restartAgent("api", "api-2")
+        )
+        assertFrame(
             """{ "t": "continueWithModel", "project": "api", "id": "api-2" }""",
             Wire.continueWithModel("api", "api-2")
         )
         assertFrame(
             """{ "t": "continueAtReset", "project": "api", "id": "api-2" }""",
             Wire.continueAtReset("api", "api-2")
+        )
+        assertFrame(
+            """{ "t": "continueAtReset", "project": "api", "id": "api-2", "all": true }""",
+            Wire.continueAtReset("api", "api-2", all = true)
         )
         assertFrame(
             """{ "t": "reorderTerminals", "project": "api", "order": ["api-2", "api-1"] }""",
@@ -99,6 +108,10 @@ class WireTerminalsTest {
         assertFrame(
             """{ "t": "runAction", "project": "api", "action": "claude", "inputValues": {}, "confirmed": true, "prompt": "Fix it" }""",
             Wire.runAction("api", "claude", confirmed = true, prompt = "Fix it")
+        )
+        assertFrame(
+            """{ "t": "runAction", "project": "api", "action": "review", "inputValues": {}, "confirmed": false, "agent": "codex", "account": "team" }""",
+            Wire.runAction("api", "review", account = SessionAccount("codex", "team"))
         )
     }
 
@@ -204,6 +217,10 @@ class WireTerminalsTest {
         assertFrame(
             """{ "t": "newTerminal", "project": "api", "agent": "gemini", "mode": "plan" }""",
             Wire.newTerminal("api", AgentLaunch(agent = "gemini", mode = "plan"))
+        )
+        assertFrame(
+            """{ "t": "newTerminal", "project": "api", "agent": "claude", "account": "work" }""",
+            Wire.newTerminal("api", AgentLaunch(agent = "claude", account = "work"))
         )
         // A shell sends no agent fields, whatever else the launch holds.
         assertFrame(

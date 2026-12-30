@@ -5,6 +5,8 @@ import SwiftUI
 struct NoteChatRoute: Hashable {
     let id: String
     let title: String
+    /// The other project a search found it in.
+    var project: String?
 }
 
 /// The Notes screen: a project's notebook as a list of chats, pinned ones and
@@ -29,14 +31,23 @@ struct NotesScreen: View {
     private var hits: [NoteSearchHit] {
         (notes.search.hits[project] ?? []).filter { !notes.isDeleted(project, id: $0.id) }
     }
+    private var others: [NoteSearchHit] { notes.search.others[project] ?? [] }
     private var trimmedSearch: String { search.trimmingCharacters(in: .whitespacesAndNewlines) }
     private var isSearching: Bool { !trimmedSearch.isEmpty }
 
     var body: some View {
         List {
             if isSearching {
-                ForEach(hits) { hit in hitRow(hit) }
+                ForEach(hits) { hit in NoteHitRow(hit: hit) { open(hit) } }
+                if !others.isEmpty {
+                    Section("In other projects") {
+                        ForEach(others) { hit in
+                            NoteHitRow(hit: hit, projectLabel: model.projectLabel(hit.project)) { open(hit) }
+                        }
+                    }
+                }
             } else {
+                SharedWithLabel(project: project)
                 ForEach(chats) { chat in chatRow(chat) }
             }
         }
@@ -80,7 +91,7 @@ struct NotesScreen: View {
         .onDisappear { notes.screenDidClose(project) }
         .onChange(of: notes.createdChatId[project]) { _, id in openCreated(id) }
         .navigationDestination(item: $route) { target in
-            NotesChatView(project: project, chatId: target.id, title: target.title)
+            NotesChatView(project: target.project ?? project, chatId: target.id, title: target.title)
                 .environment(model)
         }
         .modifier(NotesChatPrompts(
@@ -116,7 +127,7 @@ struct NotesScreen: View {
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(.orange)
                 } else {
-                    Text(Self.relativeTime(chat.updatedAt))
+                    Text(noteTime(chat.updatedAt))
                         .font(.system(size: 12))
                         .foregroundStyle(.secondary)
                 }
@@ -151,32 +162,15 @@ struct NotesScreen: View {
         }
     }
 
-    @ViewBuilder private func hitRow(_ hit: NoteSearchHit) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(hit.snippet)
-                .font(.system(size: 15))
-                .lineLimit(3)
-            HStack(spacing: 6) {
-                Text(hit.chatTitle.isEmpty ? "Untitled" : hit.chatTitle)
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
-                Spacer(minLength: 4)
-                Text(Self.relativeTime(hit.ts))
-                    .font(.system(size: 12))
-                    .foregroundStyle(.tertiary)
-            }
-        }
-        .padding(.vertical, 4)
-        .contentShape(Rectangle())
-        .onTapGesture { route = NoteChatRoute(id: hit.chatId, title: hit.chatTitle) }
+    private func open(_ hit: NoteSearchHit) {
+        route = NoteChatRoute(id: hit.chatId, title: hit.chatTitle, project: hit.project.isEmpty ? nil : hit.project)
     }
 
     // MARK: states
 
     @ViewBuilder private var emptyState: some View {
         if isSearching {
-            if !hits.isEmpty {
+            if !hits.isEmpty || !others.isEmpty {
                 EmptyView()
             } else if notes.search.loading.contains(project) {
                 ProgressView()
@@ -235,19 +229,6 @@ struct NotesScreen: View {
             route = NoteChatRoute(id: chat.id, title: chat.title)
         }
     }
-
-    private static let relativeFormatter: RelativeDateTimeFormatter = {
-        let f = RelativeDateTimeFormatter()
-        f.unitsStyle = .abbreviated
-        return f
-    }()
-
-    /// `millis`, not seconds — every notes timestamp is unix milliseconds.
-    private static func relativeTime(_ millis: Int) -> String {
-        guard millis > 0 else { return "" }
-        let date = Date(timeIntervalSince1970: Double(millis) / 1000)
-        return relativeFormatter.localizedString(for: date, relativeTo: Date())
-    }
 }
 
 /// The chat list's three prompts — create, rename, delete — factored out of the
@@ -271,6 +252,8 @@ private struct NotesChatPrompts: ViewModifier {
                     newTitle = ""
                 }
                 Button("Cancel", role: .cancel) { newTitle = "" }
+            } message: {
+                Text("Leave it empty to name it after its first note.")
             }
             .alert("Rename chat", isPresented: Binding(
                 get: { renaming != nil }, set: { if !$0 { renaming = nil } }),

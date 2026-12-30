@@ -380,7 +380,9 @@ pub fn claude_limits_account(project: String) -> String {
 pub const CHANGED_EVENT: &str = "agent-limits-changed";
 
 pub(crate) fn emit_snapshot(app: &AppHandle, store: &AgentLimitsStore) {
-    let _ = app.emit(CHANGED_EVENT, store.snapshot());
+    let snapshot = store.snapshot();
+    crate::limit_reminders::note(app, &snapshot);
+    let _ = app.emit(CHANGED_EVENT, snapshot);
 }
 
 /// Fold in Claude readings a connected computer took of accounts signed in

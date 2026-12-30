@@ -64,6 +64,8 @@ export function RowMenu({
   tone = "normal",
   ariaLabel,
   startOpen = false,
+  startFocused = false,
+  tallest = 320,
   children,
 }: {
   label: string;
@@ -72,8 +74,13 @@ export function RowMenu({
   icon?: ReactNode;
   tone?: keyof typeof PILL_TONES;
   ariaLabel?: string;
-  // Opens by itself, scrolled into view, once this turns true.
-  startOpen?: boolean;
+  // Opens by itself, scrolled into view, once this turns true, and again each
+  // time a count goes up.
+  startOpen?: boolean | number;
+  // Takes the focus once it's there, closed.
+  startFocused?: boolean;
+  // The most height the menu takes, where the window has it.
+  tallest?: number;
   children: (close: () => void) => ReactNode;
 }) {
   const [open, setOpen] = useState(false);
@@ -97,8 +104,8 @@ export function RowMenu({
     const above = r.top - 18;
     const next: Place =
       below >= 200 || below >= above
-        ? { top: r.bottom + 6, ...side, maxHeight: Math.min(320, below) }
-        : { bottom: window.innerHeight - r.top + 6, ...side, maxHeight: Math.min(320, above) };
+        ? { top: r.bottom + 6, ...side, maxHeight: Math.min(tallest, below) }
+        : { bottom: window.innerHeight - r.top + 6, ...side, maxHeight: Math.min(tallest, above) };
     setPos((prev) => (prev && samePlace(prev, next) ? prev : next));
   };
 
@@ -113,6 +120,13 @@ export function RowMenu({
     btnRef.current?.focus({ preventScroll: true });
     setOpen(true);
   }, [startOpen]);
+
+  // After the dialog around it has taken the focus for itself.
+  useEffect(() => {
+    if (!startFocused) return;
+    const timer = setTimeout(() => btnRef.current?.focus(), 50);
+    return () => clearTimeout(timer);
+  }, [startFocused]);
 
   // Each redraw, since a pick can move the trigger, and the menu's own width,
   // which keeps a wide one inside the window, is only known once it's there.

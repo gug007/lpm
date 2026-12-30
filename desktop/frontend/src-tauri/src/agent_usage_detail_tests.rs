@@ -1,5 +1,5 @@
 use super::*;
-use crate::agent_usage::aggregate_for_test;
+use crate::agent_usage::aggregate_for_days;
 use serde_json::json;
 
 fn event(project: &str, session: &str, timestamp: i64, total: u64) -> UsageEvent {
@@ -32,13 +32,16 @@ fn noon(days: i64) -> i64 {
 
 #[test]
 fn each_day_splits_by_project_and_counts_sessions_once() {
-    let stats = aggregate_for_test(vec![
-        event("lpm", "a", noon(0), 10),
-        event("lpm", "a", noon(0) + 1_000, 5),
-        event("web", "b", noon(0), 7),
-        event("lpm", "a", noon(1), 3),
-        event("lpm", "c", noon(1), 4),
-    ]);
+    let stats = aggregate_for_days(
+        vec![
+            event("lpm", "a", noon(0), 10),
+            event("lpm", "a", noon(0) + 1_000, 5),
+            event("web", "b", noon(0), 7),
+            event("lpm", "a", noon(1), 3),
+            event("lpm", "c", noon(1), 4),
+        ],
+        0,
+    );
     let first = &stats.daily[0];
     assert_eq!(first.date, "2026-10-01");
     let lpm = first.projects.iter().find(|p| p.project == "lpm").unwrap();
@@ -64,9 +67,14 @@ fn the_phone_gets_neither_project_days_nor_the_period_before() {
         "totals": {},
         "previous": { "sessions": 1 },
         "daily": [{ "date": "2026-10-01", "models": [], "projects": [{ "project": "lpm" }] }],
+        "hours": [{ "date": "2026-10-01T09", "totalTokens": 7, "models": [], "projects": [] }],
     });
     strip_for_phone(&mut stats);
     assert!(stats.get("previous").is_none());
     assert!(stats["daily"][0].get("projects").is_none());
     assert!(stats["daily"][0].get("models").is_some());
+    assert_eq!(
+        stats["hours"],
+        json!([{ "date": "2026-10-01T09", "totalTokens": 7 }])
+    );
 }
