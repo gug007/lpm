@@ -1,0 +1,53 @@
+# A command's run that failed says why in the run history, and its page hands it to an
+# agent: each Fix with … opens a new tab in the project with the command and what it
+# printed. The sample command fails because it ends with "exit 1".
+appId: cx.lpm.mobile
+name: 286-automation-fix-agent
+tags: [demo, automations, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+- retry:
+    maxRetries: 2
+    commands:
+      - tapOn: "Automations.*"
+      - extendedWaitUntil:
+          visible: "Nightly tests"
+          timeout: 5000
+- tapOn: "Nightly tests"
+- extendedWaitUntil:
+    visible: "Run history"
+    timeout: 5000
+- tapOn: "Edit automation"
+- extendedWaitUntil:
+    visible: "npm test"
+    timeout: 5000
+- tapOn: "npm test"
+- eraseText: 20
+- inputText: "npm run lint; exit 1"
+- tapOn: "Save"
+- extendedWaitUntil:
+    visible: "Run now"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Run now"
+- extendedWaitUntil:
+    visible: "Error: 2 checks failed"
+    timeout: 15000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-history
+- tapOn: "Error: 2 checks failed"
+- extendedWaitUntil:
+    visible: "Fix with Claude Code"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-fix-rows
+- tapOn: "Fix with Claude Code"
+- extendedWaitUntil:
+    notVisible: "Fix with Claude Code"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-new-tab

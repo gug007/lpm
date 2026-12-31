@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- lpm updates: the bar under the projects list -->
     <string name="mac_update_checking_for_updates">Checking for updates…</string>
     <string name="mac_update_up_to_date_title">lpm is up to date</string>
@@ -66,6 +66,18 @@
     <string name="mac_machines_needs_update">Update lpm on it to add it here</string>
     <string name="mac_machines_pair_directly">Pair Directly with %1$s</string>
     <string name="mac_machines_pair_directly_detail">Get its notifications and open it while this Mac sleeps</string>
+    <!-- Disk space -->
+    <string name="disk_close">Close</string>
+    <string name="disk_sheet_title">Free Up Space</string>
+    <string name="disk_ask_footer">All of it comes back by itself when it\'s needed. Nothing that is in use goes.</string>
+    <string name="disk_adding_up">Adding up what comes back by itself…</string>
+    <string name="disk_free">Free %1$s</string>
+    <string name="disk_starting">Starting…</string>
+    <string name="disk_goes_on">This goes on when you close the app.</string>
+    <string name="disk_freed">Freed %1$s</string>
+    <string name="disk_freed_nothing">Nothing was freed</string>
+    <string name="disk_free_now">%1$s is free now.</string>
+
     <!-- Keep awake -->
     <string name="keep_awake_section">Keep awake</string>
     <string name="keep_awake_off">Off</string>
@@ -75,7 +87,8 @@
     <string name="keep_awake_always">Until I turn it off</string>
     <string name="keep_awake_lid">Closing a laptop\'s lid still puts it to sleep.</string>
     <string name="keep_awake_counts">Counts every agent on %1$s that is working or waiting for an answer.</string>
-    <string name="keep_awake_custom_footer">Stays awake for %1$s, then sleeps on its usual schedule.</string>
+    <string name="keep_awake_counts_working">Counts every agent on %1$s that is working.</string>
+    <string name="keep_awake_custom_footer">Stays awake for %1$s, %2$s.</string>
     <string name="keep_awake_hours">Hours</string>
     <string name="keep_awake_minutes">Minutes</string>
     <string name="keep_awake_for">For</string>
@@ -83,8 +96,8 @@
     <string name="keep_awake_until_time">Time</string>
     <string name="keep_awake_until_ok">OK</string>
     <string name="keep_awake_until_cancel">Cancel</string>
-    <string name="keep_awake_until_today_footer">Stays awake until %1$s today, then sleeps on its usual schedule.</string>
-    <string name="keep_awake_until_tomorrow_footer">Stays awake until %1$s tomorrow, then sleeps on its usual schedule.</string>
+    <string name="keep_awake_until_today_footer">Stays awake until %1$s today, %2$s.</string>
+    <string name="keep_awake_until_tomorrow_footer">Stays awake until %1$s tomorrow, %2$s.</string>
     <string name="keep_awake_menu">Keep Awake</string>
     <string name="keep_awake_menu_agents">While Agents Work</string>
     <string name="keep_awake_menu_always">Until Turned Off</string>
@@ -112,6 +125,14 @@
     <string name="generate_just_once">Just this once</string>
     <string name="generate_cancel">Cancel</string>
     <string name="generate_deny">Deny</string>
+    <string name="generate_raise" tools:ignore="PluralsCandidate">Allow up to $%1$d today</string>
+    <string name="generate_deny_all">Deny all</string>
+    <string name="generate_just_these">Just these %1$d</string>
+    <string name="generate_allow_these">Allow these %1$d</string>
+    <string name="generate_allow_in">Allow in %1$s</string>
+    <string name="generate_leave_out">Don\'t make %1$s</string>
+    <string name="generate_edit_prompt">Edit the prompt of %1$s</string>
+    <string name="generate_open_source">Open %1$s</string>
     <string name="generate_over_limit">This goes past today\'s limit. %1$s</string>
     <string name="generate_place">%1$s on %2$s</string>
     <plurals name="generate_more_waiting">
@@ -158,6 +179,14 @@
     <string name="signin_always_sensitive">This account can reach your email, money or other accounts. Any agent in %1$s could then sign in to it with no one watching.</string>
     <string name="signin_approve">Approve</string>
     <string name="signin_approve_screen_lock">Approve with screen lock</string>
+    <string name="signin_new_password">New password</string>
+    <string name="signin_save_and_try_again">Save and try again</string>
+    <string name="signin_other_accounts">Sign in with another account</string>
+    <string name="signin_account_on">Selected</string>
+    <string name="signin_more_ways_to_deny">More ways to deny</string>
+    <string name="signin_deny_this_time">Deny this time</string>
+    <string name="signin_never_for">Never for %1$s</string>
+    <string name="signin_never_lift">Lift it any time in Browser &amp; sign-ins</string>
     <string name="signin_code_note">%1$s asks for the code it sent you, so %2$s can sign in. It goes to %3$s, and nothing keeps it.</string>
     <string name="signin_code">Code</string>
     <string name="signin_send_to">Send to %1$s</string>

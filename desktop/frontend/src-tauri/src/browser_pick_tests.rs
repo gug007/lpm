@@ -59,6 +59,43 @@ fn an_element_pick_comes_through() {
 }
 
 #[test]
+fn several_come_one_by_one_until_theyre_sent() {
+    let Answer::Added(key, pick) =
+        read_answer(&answer(serde_json::json!({ "add": 3, "pick": element() })))
+    else {
+        panic!("expected one more")
+    };
+    assert_eq!(key, 3);
+    assert_eq!(pick.tag.as_deref(), Some("button"));
+    assert_eq!(
+        read_answer(&answer(serde_json::json!({ "drop": 3 }))),
+        Answer::Dropped(3)
+    );
+    assert_eq!(
+        read_answer(&answer(serde_json::json!({ "send": true }))),
+        Answer::Send
+    );
+}
+
+#[test]
+fn one_of_several_is_checked_like_a_single_pick() {
+    let mut forged = element();
+    forged["image"] = serde_json::json!("iVBORforged");
+    let Answer::Added(_, pick) =
+        read_answer(&answer(serde_json::json!({ "add": 1, "pick": forged })))
+    else {
+        panic!("expected one more")
+    };
+    assert_eq!(pick.image, None);
+    let mut bad = element();
+    bad["rect"]["width"] = serde_json::json!(null);
+    assert_eq!(
+        read_answer(&answer(serde_json::json!({ "add": 1, "pick": bad }))),
+        Answer::Cancelled
+    );
+}
+
+#[test]
 fn an_area_pick_needs_no_element_fields() {
     let pick = picked(&answer(serde_json::json!({
         "kind": "area",

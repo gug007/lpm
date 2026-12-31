@@ -4,8 +4,10 @@
 //! (socket absent, app not running, timeout, error reply) degrades to None so
 //! the CLI still renders everything else.
 
+use crate::agentkind::AgentKind;
 use net::UnixStream;
 use serde::Deserialize;
+use serde_json::json;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::Path;
 use std::time::Duration;
@@ -25,7 +27,7 @@ pub mod net {
 }
 
 /// A per-pane agent status row, matching `status.rs`'s `StatusEntry` JSON.
-#[derive(Deserialize, Clone)]
+#[derive(Deserialize, Clone, Default)]
 pub struct StatusEntry {
     pub key: String,
     pub value: String,
@@ -48,6 +50,15 @@ pub struct StatusEntry {
     /// What those shells are doing, as the agent described each.
     #[serde(default)]
     pub shells: Vec<String>,
+    /// When the agent took the turn up, and when it finished it. 0 when unknown,
+    /// and an end only once it has one.
+    #[serde(rename = "turnStart", default)]
+    pub turn_start: i64,
+    #[serde(rename = "endedAt", default)]
+    pub ended_at: i64,
+    /// What the agent's tab is called. None from an app too old to say.
+    #[serde(default)]
+    pub tab: Option<String>,
 }
 
 impl StatusEntry {
@@ -63,11 +74,17 @@ impl StatusEntry {
             .then(|| format!("waiting on: {}", self.shells.join(" · ")))
     }
 
-    /// Adds when the turn paused and what it waits on to its JSON, if paused.
-    pub fn add_pause(&self, status: &mut serde_json::Value) {
+    /// Adds who it is, its turn, and when that paused and what it waits on, if
+    /// it did, to its JSON.
+    pub fn add_details(&self, status: &mut serde_json::Value) {
+        let at = |ms: i64| (ms > 0).then_some(ms);
+        status["tab"] = json!(self.tab);
+        status["agent"] = json!(AgentKind::of_key(&self.key).map(AgentKind::id));
+        status["turnStart"] = json!(at(self.turn_start));
+        status["endedAt"] = json!(at(self.ended_at));
         if self.paused() {
-            status["pausedAt"] = serde_json::json!(self.paused_at);
-            status["shells"] = serde_json::json!(self.shells);
+            status["pausedAt"] = json!(self.paused_at);
+            status["shells"] = json!(self.shells);
         }
     }
 }

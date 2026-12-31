@@ -1,3 +1,4 @@
+use super::node::PackageManager;
 use super::*;
 
 fn names(services: &[DetectedService]) -> Vec<&str> {

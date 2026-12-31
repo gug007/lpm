@@ -65,7 +65,7 @@ describe("pageSpeech", () => {
   });
 
   it("is empty for a page with nothing to say", () => {
-    expect(page("<pre>x</pre><p> — </p>")).toEqual({ text: "", words: [], sentences: [] });
+    expect(page("<pre>x</pre><p> — </p>")).toEqual({ text: "", words: [], sentences: [], parts: [] });
   });
 });
 

@@ -3,6 +3,7 @@
 // ValidateTemplateRefs (needs the unported extends/template-resolution graph)
 // — we validate YAML syntax only.
 use crate::config;
+use crate::config::template_use::{self, TemplateUse};
 use crate::rt::AppHandle;
 use serde::Serialize;
 use std::io::ErrorKind;
@@ -85,8 +86,47 @@ pub fn create_template(app: AppHandle, name: String) -> Result<(), String> {
     Ok(())
 }
 
-#[tauri::command]
+/// Which projects use a template, and what each would lose without it.
+#[tauri::command(async)]
+pub fn template_use(name: String) -> TemplateUse {
+    template_use::usage(&name)
+}
+
+#[tauri::command(async)]
+pub fn set_template_use(
+    app: AppHandle,
+    name: String,
+    project: String,
+    on: bool,
+) -> Result<(), String> {
+    config::validate_name(&project)?;
+    if on && template_file(&name).is_none() {
+        return Err(format!("template {name:?} not found"));
+    }
+    if template_use::set(&project, &name, on)? {
+        let _ = app.emit("projects-changed", ());
+    }
+    Ok(())
+}
+
+/// Deletes a template and takes it out of the configs that name it. When one of
+/// them can't be changed, everything stays.
+#[tauri::command(async)]
 pub fn delete_template(app: AppHandle, name: String) -> Result<(), String> {
+    let detached = template_use::detach_everywhere(&name)?;
+    let changed = detached.any();
+    if let Err(e) = remove_template_files(&name) {
+        detached.undo();
+        return Err(e);
+    }
+    let _ = app.emit("templates-changed", ());
+    if changed {
+        let _ = app.emit("projects-changed", ());
+    }
+    Ok(())
+}
+
+fn remove_template_files(name: &str) -> Result<(), String> {
     for ext in ["yml", "yaml"] {
         let p = config::templates_dir().join(format!("{name}.{ext}"));
         match std::fs::remove_file(&p) {
@@ -95,7 +135,6 @@ pub fn delete_template(app: AppHandle, name: String) -> Result<(), String> {
             Err(e) => return Err(e.to_string()),
         }
     }
-    let _ = app.emit("templates-changed", ());
     Ok(())
 }
 

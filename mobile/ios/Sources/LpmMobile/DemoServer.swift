@@ -20,6 +20,8 @@ final class DemoServer {
 
     /// All mutable demo state (see `DemoWorld`).
     var world = DemoWorld()
+    /// The folders made in the picker, by the folder they are in.
+    var madeDirs: [String: [String]] = [:]
 
     private var handlers: [String: ([String: Any]) -> Void] = [:]
 
@@ -73,11 +75,13 @@ final class DemoServer {
         registerLimitsHandlers()
         registerKeepAwakeHandlers()
         registerPowerHandlers()
+        registerDiskHandlers()
         registerSignInStopHandlers()
         registerTabShareHandlers()
         registerUploadHandlers()
         registerAgentHandlers()
         registerModeHandlers()
+        registerChatModelHandlers()
         registerTalkHandlers()
         registerRunAfterHandlers()
         registerTellWhenHandlers()

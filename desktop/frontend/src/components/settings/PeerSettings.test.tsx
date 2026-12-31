@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
     settingsTab: "general",
     settingsSearch: { query: "", opened: null },
     projects: [],
+    mruProjects: [],
+    selected: null,
     setSettingsTab: () => {},
     setUsageOpen: () => {},
   },

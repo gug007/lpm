@@ -20,5 +20,15 @@ tags: [demo, projects, git]
 - takeScreenshot: 1-project-menu
 - runFlow: subflows/scroll-project-menu.yaml
 - assertVisible: "Rename…"
+- assertVisible: "Duplicate…"
 - assertVisible: "Configure…"
 - assertVisible: "Terminal Settings"
+- takeScreenshot: 2-menu-end
+# The same sheet as the projects list's Duplicate.
+- tapOn: "Duplicate…"
+- extendedWaitUntil:
+    visible: "Duplicate storefront"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 3-duplicate

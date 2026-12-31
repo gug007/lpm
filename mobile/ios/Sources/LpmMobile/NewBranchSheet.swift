@@ -6,6 +6,8 @@ struct NewBranchSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     let project: String
+    /// The branch that's checked out, which the new one starts from.
+    let from: String
 
     @State private var name = ""
     @State private var issue: RepoIssue?
@@ -25,7 +27,7 @@ struct NewBranchSheet: View {
                         .submitLabel(.done)
                         .onSubmit { typing = false }
                 } footer: {
-                    Text("Creates a new branch off the current HEAD and checks it out.")
+                    Text(newBranchNote(from: from, uncommitted: model.git.snapshots[project]?.files.count ?? 0))
                 }
                 if model.gitExtras.canBranchFromIssue {
                     Section {

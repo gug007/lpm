@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.speech.data
 
 import cx.lpm.mobile.core.data.di.ApplicationScope
+import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.data.prefs.SpeechPrefs
 import cx.lpm.mobile.core.data.prefs.setSpeechEngine
@@ -43,6 +44,7 @@ class SpeechStore @Inject constructor(
     private val audio: AudioSession,
     private val nowPlaying: NowPlaying,
     private val prefs: AppPreferences,
+    dictation: DictationStore,
     @param:ApplicationScope private val scope: CoroutineScope
 ) : SpeechEngine.Listener,
     AudioSession.Listener {
@@ -69,12 +71,16 @@ class SpeechStore @Inject constructor(
     /** The readings being played one after another, if any. */
     internal var run: SpeechRun? = null
 
+    /** Quiet until a dictation is over. */
+    private var held = false
+
     /** The in-flight Settings voice sample, which belongs to no reading session. */
     private var previewId: String? = null
 
     init {
         engine.listener = this
         audio.listener = this
+        dictation.onMicrophone = ::quiet
     }
 
     /**
@@ -180,13 +186,13 @@ class SpeechStore @Inject constructor(
             fail(SpeechError.Playback)
             return
         }
-        this.audio.activate()
+        if (!held) this.audio.activate()
         clip = player
         mutableState.update { it.copy(duration = player.duration) }
         pendingStart?.let { player.seekTo(progress.startShare(it) * player.duration) }
         pendingStart = null
-        player.play()
-        mutableState.update { it.copy(mode = Mode.Speaking) }
+        if (!held) player.play()
+        mutableState.update { it.copy(mode = if (held) Mode.Paused else Mode.Speaking) }
         ticker.start()
         refreshClipProgress()
         updateNowPlaying()
@@ -194,6 +200,7 @@ class SpeechStore @Inject constructor(
 
     fun stop() {
         generation++
+        held = false
         utterances.clear()
         previewId = null
         ticker.stop()
@@ -340,8 +347,24 @@ class SpeechStore @Inject constructor(
         updateNowPlaying()
     }
 
+    /**
+     * Quiet while the microphone is open, which would hear it, and on again after,
+     * unless it was stopped or already paused.
+     */
+    private fun quiet(on: Boolean) {
+        if (on) {
+            if (previewId != null) stop()
+            if (state.value.mode != Mode.Speaking) return
+            if (pendingReqId == null) pause()
+            held = true
+        } else if (held) {
+            held = false
+            resume()
+        }
+    }
+
     fun resume() {
-        if (state.value.mode != Mode.Paused) return
+        if (state.value.mode != Mode.Paused || held) return
         audio.activate()
         val player = clip
         when {
@@ -368,6 +391,7 @@ class SpeechStore @Inject constructor(
         utterances.clear()
         progress.start(from, offset, state.value.elapsed)
         publishProgress()
+        if (held) return
         val prefs = prefs.speechPrefs
         val rate = utteranceRate(prefs.rate)
         val queue = (from..progress.lastIndex).map { i ->

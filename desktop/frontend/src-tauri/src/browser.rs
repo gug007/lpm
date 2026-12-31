@@ -12,10 +12,18 @@
 // (tauri#16132). Pages open in the system browser there, and the frontend shows
 // its own fallback pane (ExternalBrowserPane.tsx).
 use crate::rt::AppHandle;
-use serde::Serialize;
 use std::collections::HashMap;
-use std::sync::Mutex;
-use tauri::{Emitter, LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl};
+use std::sync::{mpsc, Mutex};
+use std::time::Duration;
+use tauri::{LogicalPosition, LogicalSize, Manager, State, WebviewBuilder, WebviewUrl};
+
+mod appearance;
+mod inspector;
+mod told;
+
+use appearance::apply_webview_appearance;
+use inspector::allow_inspector;
+pub(crate) use told::tell_url;
 
 /// A full page navigation reverts the webview to the window (app) appearance, so
 /// the chosen light/dark is kept here and re-asserted on each navigation.
@@ -25,6 +33,9 @@ pub struct BrowserState {
     /// The address each tab last asked for. A page that never got there (its
     /// server was down) has none of its own.
     asked: Mutex<HashMap<String, String>>,
+    /// How large each tab's page is drawn. It's asked for while the page is still
+    /// being made, so open_browser draws it that way once there is one.
+    zoom: Mutex<HashMap<String, f64>>,
 }
 
 impl BrowserState {
@@ -38,12 +49,36 @@ impl BrowserState {
     pub(crate) fn asked(&self, id: &str) -> Option<String> {
         self.asked.lock().unwrap().get(id).cloned()
     }
+
+    fn keep_zoom(&self, id: &str, zoom: f64) {
+        self.zoom
+            .lock()
+            .unwrap()
+            .insert(id.to_string(), zoom.clamp(MIN_ZOOM, MAX_ZOOM));
+    }
+
+    /// Hands `draw` the size last asked for. No other size is drawn meanwhile, so
+    /// an older one can't land after it.
+    fn with_zoom<E>(&self, id: &str, draw: impl FnOnce(f64) -> Result<(), E>) -> Result<(), E> {
+        let zoom = self.zoom.lock().unwrap();
+        zoom.get(id).map_or(Ok(()), |zoom| draw(*zoom))
+    }
+
+    fn forget(&self, id: &str) {
+        self.theme.lock().unwrap().remove(id);
+        self.asked.lock().unwrap().remove(id);
+        self.zoom.lock().unwrap().remove(id);
+    }
 }
 
 // The frontend labels a browser tab's page with the tab's id (useTabCreation.ts).
 pub(crate) const LABEL_PREFIX: &str = "browser-";
 
 pub(crate) const OFFSCREEN: f64 = -32000.0; // park here to hide without destroying page state
+
+// WebView2 goes no lower.
+const MIN_ZOOM: f64 = 0.25;
+const MAX_ZOOM: f64 = 5.0;
 
 pub(crate) const EMBEDDED: bool = !cfg!(target_os = "linux");
 
@@ -52,22 +87,19 @@ pub(crate) const EMBEDDED: bool = !cfg!(target_os = "linux");
 #[cfg(target_os = "macos")]
 const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15";
 
-#[derive(Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct UrlChanged {
-    id: String,
-    url: String,
-}
-
-/// Where the tab's page is now, for its address field.
-pub(crate) fn tell_url(app: &AppHandle, id: &str, url: &str) {
-    let _ = app.emit(
-        "browser-url-changed",
-        UrlChanged {
-            id: id.to_string(),
-            url: url.to_string(),
-        },
-    );
+/// What `script` evaluates to on `page`, as the engine writes it in JSON. None when
+/// the page doesn't say within `wait`.
+pub(crate) fn eval_answer(
+    page: &crate::rt::Webview,
+    script: String,
+    wait: Duration,
+) -> Option<String> {
+    let (tx, rx) = mpsc::channel();
+    page.eval_with_callback(script, move |raw| {
+        let _ = tx.send(raw);
+    })
+    .ok()?;
+    rx.recv_timeout(wait).ok()
 }
 
 pub(crate) fn place(
@@ -160,7 +192,10 @@ pub fn open_browser(
             }
             true
         })
-        .initialization_script(crate::browser_errors::script(&id));
+        .on_download(crate::browser_downloads::heard)
+        .on_document_title_changed(|wv, title| told::tell_title(wv, &title))
+        .initialization_script(crate::browser_errors::script(&id, None))
+        .initialization_script_for_all_frames(crate::browser_keys::script(&id));
     // Other engines already send their own browser's UA.
     #[cfg(target_os = "macos")]
     let builder = builder.user_agent(SAFARI_UA);
@@ -177,9 +212,17 @@ pub fn open_browser(
         .map_err(|e| format!("add_child: {e}"))?;
     allow_inspector(&wv, false);
     crate::browser_errors::listen(&wv);
+    crate::browser_keys::listen(&wv);
     crate::browser_loading::watch(&wv);
+    crate::browser_failed::watch(&wv);
     crate::page_holes::opened(&wv);
-    Ok(())
+    draw_zoomed(&app, &wv)
+}
+
+fn draw_zoomed(app: &AppHandle, wv: &crate::rt::Webview) -> Result<(), String> {
+    app.state::<BrowserState>()
+        .with_zoom(wv.label(), |zoom| wv.set_zoom(zoom))
+        .map_err(|e| e.to_string())
 }
 
 /// Opens the web engine's own inspector on a browser tab's page.
@@ -192,60 +235,6 @@ pub fn inspect_browser(app: AppHandle, id: String) -> Result<(), String> {
     Ok(())
 }
 
-/// Lets the engine's inspector reach this page, and with `show` opens it. Only
-/// the browser tabs' pages get this: the app's own windows stay closed to it,
-/// which is why it isn't Tauri's app-wide `devtools` feature.
-#[cfg(target_os = "macos")]
-fn allow_inspector(wv: &crate::rt::Webview, show: bool) {
-    use objc2::{class, msg_send, runtime::AnyObject, sel};
-    use objc2_foundation::NSString;
-    let _ = wv.with_webview(move |pv| unsafe {
-        let view: *mut AnyObject = pv.inner().cast();
-        if view.is_null() {
-            return;
-        }
-        // WKWebView's inspectable switch arrived in macOS 13.3; before it the
-        // developer-extras preference alone governs the inspector.
-        let inspectable: bool = msg_send![view, respondsToSelector: sel!(setInspectable:)];
-        if inspectable {
-            let _: () = msg_send![view, setInspectable: true];
-        }
-        let config: *mut AnyObject = msg_send![view, configuration];
-        let prefs: *mut AnyObject = msg_send![config, preferences];
-        if !prefs.is_null() {
-            let yes: *mut AnyObject = msg_send![class!(NSNumber), numberWithBool: true];
-            let key = NSString::from_str("developerExtrasEnabled");
-            let _: () = msg_send![prefs, setValue: yes, forKey: &*key];
-        }
-        if show {
-            let inspector: *mut AnyObject = msg_send![view, _inspector];
-            if !inspector.is_null() {
-                let _: () = msg_send![inspector, show];
-            }
-        }
-    });
-}
-
-#[cfg(windows)]
-fn allow_inspector(wv: &crate::rt::Webview, show: bool) {
-    let _ = wv.with_webview(move |pv| unsafe {
-        let Ok(core) = pv.controller().CoreWebView2() else {
-            return;
-        };
-        if let Ok(settings) = core.Settings() {
-            let _ = settings.SetAreDevToolsEnabled(true);
-        }
-        if show {
-            let _ = core.OpenDevToolsWindow();
-        }
-    });
-}
-
-// Linux has no in-pane page (see the top of this file): its pages open in the
-// system browser, which brings its own inspector.
-#[cfg(target_os = "linux")]
-fn allow_inspector(_wv: &crate::rt::Webview, _show: bool) {}
-
 #[tauri::command(async)]
 pub fn set_browser_bounds(
     app: AppHandle,
@@ -257,6 +246,17 @@ pub fn set_browser_bounds(
 ) -> Result<(), String> {
     match app.get_webview(&id) {
         Some(wv) => place(&wv, x, y, width, height),
+        None => Ok(()),
+    }
+}
+
+/// How large the page is drawn, from 1 for its own size. It stays through the
+/// pages the tab goes to.
+#[tauri::command(async)]
+pub fn set_browser_zoom(app: AppHandle, id: String, zoom: f64) -> Result<(), String> {
+    app.state::<BrowserState>().keep_zoom(&id, zoom);
+    match app.get_webview(&id) {
+        Some(wv) => draw_zoomed(&app, &wv),
         None => Ok(()),
     }
 }
@@ -324,12 +324,14 @@ pub fn close_browser(
     state: State<'_, BrowserState>,
     id: String,
 ) -> Result<(), String> {
-    state.theme.lock().unwrap().remove(&id);
-    state.asked.lock().unwrap().remove(&id);
+    state.forget(&id);
     crate::browser_pick::cancel_pick(&id);
     crate::browser_errors::forget(&id);
+    crate::browser_keys::forget(&id);
+    crate::browser_downloads::forget(&app, &id);
     if let Some(wv) = app.get_webview(&id) {
         crate::browser_loading::forget(&wv);
+        crate::browser_failed::forget(&wv);
         wv.close().map_err(|e| e.to_string())?;
     }
     Ok(())
@@ -352,28 +354,30 @@ pub fn set_browser_theme(
     Ok(())
 }
 
-#[cfg(target_os = "macos")]
-fn apply_webview_appearance(wv: &crate::rt::Webview, dark: bool) {
-    use objc2::{class, msg_send, runtime::AnyObject};
-    use objc2_foundation::NSString;
-    // NSAppearanceName values are plain NSStrings; built by literal to avoid
-    // objc2-app-kit's per-type feature gates.
-    let name = if dark {
-        "NSAppearanceNameDarkAqua"
-    } else {
-        "NSAppearanceNameAqua"
-    };
-    let _ = wv.with_webview(move |pv| unsafe {
-        let view: *mut AnyObject = pv.inner().cast();
-        if view.is_null() {
-            return;
-        }
-        let ns_name = NSString::from_str(name);
-        let appearance: *mut AnyObject =
-            msg_send![class!(NSAppearance), appearanceNamed: &*ns_name];
-        let _: () = msg_send![view, setAppearance: appearance];
-    });
-}
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-#[cfg(not(target_os = "macos"))]
-fn apply_webview_appearance(_wv: &crate::rt::Webview, _dark: bool) {}
+    fn drawn(state: &BrowserState, id: &str) -> Option<f64> {
+        let mut at = None;
+        let done: Result<(), ()> = state.with_zoom(id, |zoom| {
+            at = Some(zoom);
+            Ok(())
+        });
+        done.unwrap();
+        at
+    }
+
+    #[test]
+    fn a_size_asked_for_before_the_page_is_there_waits_for_it() {
+        let state = BrowserState::default();
+        assert_eq!(drawn(&state, "browser-1"), None);
+        state.keep_zoom("browser-1", 1.1);
+        state.keep_zoom("browser-1", 1.3);
+        state.keep_zoom("browser-2", 0.1);
+        assert_eq!(drawn(&state, "browser-1"), Some(1.3));
+        assert_eq!(drawn(&state, "browser-2"), Some(MIN_ZOOM));
+        state.forget("browser-1");
+        assert_eq!(drawn(&state, "browser-1"), None);
+    }
+}

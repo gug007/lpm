@@ -5,6 +5,7 @@ import { LaunchpadClaudeAccount } from "./LaunchpadClaudeAccount";
 import { LaunchpadCodexAccount } from "./LaunchpadCodexAccount";
 import { LaunchpadComposer } from "./LaunchpadComposer";
 import { LaunchpadDestinationTabs } from "./LaunchpadDestinationTabs";
+import { LaunchpadMissingAgent } from "./LaunchpadMissingAgent";
 import { LaunchpadModelMenu } from "./LaunchpadModelMenu";
 import { LaunchpadPlainStart } from "./LaunchpadPlainStart";
 import { LaunchpadFoldersMenu } from "./LaunchpadFoldersMenu";
@@ -33,7 +34,7 @@ export function LaunchpadPrompt({
   onSelect: (id: string) => void;
   onStarted?: () => void;
 }) {
-  const { tabs, option, command, pick } = launchpad;
+  const { tabs, option, command, pick, missing } = launchpad;
   const boxRef = useRef<HTMLDivElement>(null);
   // Picking between the terminal, an agent and one that takes no prompt swaps
   // the field, so one that had the keyboard hands it to the next.
@@ -65,6 +66,16 @@ export function LaunchpadPrompt({
     </>
   );
 
+  const blocked = missing && (
+    <LaunchpadMissingAgent
+      missing={missing}
+      onInstall={() => {
+        launchpad.install();
+        onStarted?.();
+      }}
+    />
+  );
+
   return (
     <div ref={boxRef}>
       {option && !takesPrompt(option) ? (
@@ -72,6 +83,7 @@ export function LaunchpadPrompt({
           label={option.label}
           header={header}
           controls={controls}
+          blocked={blocked}
           focusRequest={focusRequest + handoff}
           fontSize={fontSize}
           onStart={() => void started(launchpad.startAgent("", {}))}
@@ -82,6 +94,7 @@ export function LaunchpadPrompt({
           option={option}
           header={header}
           controls={controls}
+          blocked={blocked}
           focusRequest={focusRequest + handoff}
           fontSize={fontSize}
           onStart={(text, images) => started(launchpad.startAgent(text, images))}

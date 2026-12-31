@@ -9,11 +9,8 @@ import { MessageMarkdown } from "../../MessageMarkdown";
 import { TTSSpeedMenu } from "../../TTSSpeedMenu";
 import { useTTSStore } from "../../../store/tts";
 import { useSettingsStore } from "../../../store/settings";
-import {
-  markdownToSpeech,
-  speakingLineAt,
-  speechBlocks,
-} from "../../../tts/markdownToSpeech";
+import { speakingLineAt, speechBlocks } from "../../../tts/markdownToSpeech";
+import { markdownParts } from "../../../tts/speechParts";
 import { ConfirmDialog } from "../../ui/ConfirmDialog";
 import type { ContentZoom } from "../../../hooks/useContentZoom";
 import { JobAskCard } from "./JobAskCard";
@@ -568,14 +565,14 @@ function EntryHeader({
 /// see `speakingLineAt` for why that is approximate rather than word-exact.
 function EntryOutput({ text: raw }: { text: string }) {
   const text = useMemo(() => stripCitationMarkers(raw), [raw]);
-  const startReading = useTTSStore((s) => s.startReading);
+  const read = useTTSStore((s) => s.read);
   const readingText = useTTSStore((s) => s.text);
   const status = useTTSStore((s) => s.status);
   const progress = useTTSStore((s) => s.progress);
 
-  const spoken = useMemo(() => markdownToSpeech(text), [text]);
+  const spoken = useMemo(() => markdownParts(text), [text]);
   const blocks = useMemo(() => speechBlocks(text), [text]);
-  const reading = status !== "idle" && readingText === spoken;
+  const reading = status !== "idle" && readingText === spoken.text;
   const speakingLine = reading ? speakingLineAt(blocks, progress / 100) : null;
 
   return (
@@ -585,7 +582,7 @@ function EntryOutput({ text: raw }: { text: string }) {
           than in the hover meta row — that row is metadata about the run. */}
       <div className="mt-1.5 flex items-center gap-0.5">
         <CopyMessageButton text={text} />
-        <ReadAloudButton spoken={spoken} reading={reading} onStart={startReading} />
+        <ReadAloudButton reading={reading} onStart={() => read(spoken, null)} />
       </div>
     </div>
   );
@@ -595,13 +592,11 @@ function EntryOutput({ text: raw }: { text: string }) {
 /// picker alongside it for as long as it plays; hidden entirely until reading
 /// is turned on in Settings.
 function ReadAloudButton({
-  spoken,
   reading,
   onStart,
 }: {
-  spoken: string;
   reading: boolean;
-  onStart: (text: string) => Promise<void>;
+  onStart: () => Promise<void>;
 }) {
   const enabled = useSettingsStore((s) => Boolean(s.ttsEnabled));
   const stopReading = useTTSStore((s) => s.stopReading);
@@ -613,7 +608,7 @@ function ReadAloudButton({
     <>
       <button
         type="button"
-        onClick={() => (reading ? stopReading() : void onStart(spoken))}
+        onClick={() => (reading ? stopReading() : void onStart())}
         title={reading ? "Stop reading" : "Read aloud"}
         aria-label={reading ? "Stop reading" : "Read aloud"}
         className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors hover:bg-[var(--bg-secondary)] ${

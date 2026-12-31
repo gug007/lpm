@@ -9,6 +9,7 @@ vi.mock("../../bridge/commands", () => ({ ReleaseNotes: bridge.notes }));
 vi.mock("../releasePage", () => ({ UPDATES_INSTALL_IN_APP: true }));
 vi.mock("../diagnostics", () => ({ logDiagnostic: vi.fn() }));
 
+import { isPutOff, useUpdatePutOff } from "../store/updatePutOff";
 import { useReleaseNotes } from "../store/releaseNotes";
 import { SidebarUpdateOffer, UPDATE_NOTES_HOVER_MS } from "./SidebarUpdateOffer";
 
@@ -30,7 +31,7 @@ const flush = () => act(async () => {});
 async function mount(since = "0.7.47") {
   act(() =>
     root.render(
-      <SidebarUpdateOffer currentVersion={since} latestVersion="0.7.49" className="" onUpdate={onUpdate} />,
+      <SidebarUpdateOffer currentVersion={since} latestVersion="0.7.49" className="" padding="" buttonClass="" onUpdate={onUpdate} />,
     ),
   );
   await flush();
@@ -128,5 +129,29 @@ describe("SidebarUpdateOffer", () => {
     act(() => row().click());
     expect(card()).toBeNull();
     expect(onUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it("can be put off for a day or for this version, and by keyboard", async () => {
+    bridge.notes.mockResolvedValue({ releases: [], complete: true });
+    await mount();
+    const x = document.querySelector<HTMLButtonElement>('button[aria-label="Hide this update"]')!;
+    expect(x.tabIndex).toBe(0);
+    const pick = (label: string) => {
+      act(() => x.click());
+      act(() => [...document.querySelectorAll("button")].find((b) => b.textContent?.startsWith(label))!.click());
+      expect(document.querySelector("[data-context-menu]")).toBeNull();
+    };
+    const hidden = (version: string, after = 0) => isPutOff(useUpdatePutOff.getState(), version, Date.now() + after);
+    const DAY = 24 * 60 * 60 * 1000;
+
+    pick("Remind me tomorrow");
+    expect(hidden("0.7.49")).toBe(true);
+    expect(hidden("0.7.49", DAY)).toBe(false);
+    expect(JSON.parse(localStorage.getItem("lpm-update-put-off")!).until).toBe(Date.now() + DAY);
+
+    pick("Skip 0.7.49");
+    expect(hidden("0.7.49", 30 * DAY)).toBe(true);
+    expect(hidden("0.7.50")).toBe(false);
+    expect(onUpdate).not.toHaveBeenCalled();
   });
 });

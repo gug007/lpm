@@ -44,6 +44,12 @@ export type SettingsViewEntry = {
   id: string;
   label: string;
   description: string;
+  // The page it's a part of, when `label` doesn't name that.
+  page?: string;
+  // On a page of the app rather than in Settings: found after what Settings has.
+  elsewhere?: boolean;
+  // The project whose page that is.
+  project?: string;
   keywords?: string[];
   // Which connected machines it opens for; unset, only this one.
   reach?: SettingsReach;
@@ -218,6 +224,15 @@ export const ROWS = {
     description: ({ thisMachine }) =>
       `How long Keep awake while agents work holds ${thisMachine} after the last one finishes`,
     keywords: ["keep awake", "awake", "sleep", "agents", "idle", "power", "caffeinate", "amphetamine", "insomnia"],
+  },
+  "general.keepAwakeWaiting": {
+    kind: "row",
+    tab: "general",
+    id: "general.keepAwakeWaiting",
+    reach: "attended",
+    label: "Count agents that wait for me",
+    description: ({ thisMachine }) => `Otherwise only agents at work keep ${thisMachine} awake`,
+    keywords: ["keep awake", "awake", "sleep", "agents", "waiting", "question", "answer", "night"],
   },
   "general.keepAwakeScreen": {
     kind: "row",
@@ -622,6 +637,14 @@ export const ROWS = {
     description: "Files go to generated/ in the project unless the agent names another place",
     keywords: ["git", "ignore", "folder", "generated"],
   },
+  "generate.videoAnswers": {
+    kind: "row",
+    tab: "generate",
+    id: "generate.videoAnswers",
+    label: "Video answers",
+    description: "Who narrates, the voice and the quality",
+    keywords: ["video", "narrator", "narration", "explaincast", "explainer", "local voice", "openai", "google"],
+  },
   "generate.usage": {
     kind: "row",
     tab: "generate",
@@ -699,7 +722,7 @@ export const ROWS = {
     id: "tts.voice",
     reach: "attended",
     label: "Voice",
-    description: "Kokoro voice",
+    description: "Play ▶ to hear it first",
     keywords: ["speech", "kokoro"],
     parent: "tts.engine",
   },
@@ -1131,7 +1154,7 @@ export const ROWS = {
     tab: "backup",
     id: "backup.import",
     label: "Import config",
-    description: "Brings in projects, templates and settings from an exported file. It can replace ones with the same name, after backing yours up",
+    description: "Brings in projects, templates and settings from an exported file. You see what it changes before it runs",
     keywords: ["backup", "archive", "restore", "transfer"],
   },
   "backup.vaultExport": {
@@ -1203,6 +1226,24 @@ export const ROWS = {
     description: "Control another machine's projects from this one",
     keywords: ["peer", "remote", "mac", "linux", "server", "host", "nearby", "discover", "agent", "copy files", "lpm cp", "run commands", "lpm exec", "config", "sync", "access"],
   },
+  "connections.addMac": {
+    kind: "row",
+    tab: "connections",
+    id: "connections.addMac",
+    label: `Add ${isMac ? "a Mac" : "a computer"}`,
+    description: `Paste an invite from ${MACHINE.anotherMachine}, or create one for it`,
+    keywords: ["invite", "code", "pair", "pairing", "connect", "nearby", "remote", "new"],
+    parent: "connections.peers",
+  },
+  "connections.addLinuxHost": {
+    kind: "row",
+    tab: "connections",
+    id: "connections.addLinuxHost",
+    label: "Add a Linux host",
+    description: "Installs lpm on a server over SSH, so its agents keep running there",
+    keywords: ["ssh", "server", "linux", "vps", "remote", "connect", "install", "headless", "new"],
+    parent: "connections.peers",
+  },
   "connections.tailscale": {
     kind: "row",
     tab: "connections",
@@ -1253,6 +1294,46 @@ const VIEW_ENTRIES: SettingsViewEntry[] = [
     keywords: ["yaml", "global", "every project"],
   },
 ];
+
+/** Settings on pages of the app itself: Disk space, and a project's Browser &
+ *  Sign-ins. */
+const ON_DISK_PAGE = { kind: "view", view: "disk", page: "Disk space", elsewhere: true, reach: "any" } as const;
+
+const DISK_ENTRIES: SettingsViewEntry[] = [
+  {
+    ...ON_DISK_PAGE,
+    id: "disk.page",
+    label: "Disk space",
+    description: "Clear caches and old builds, or have lpm clean them up automatically",
+    keywords: ["clean up", "cache", "free up", "storage", "node_modules", "simulators"],
+  },
+  {
+    ...ON_DISK_PAGE,
+    id: "disk.automatic",
+    label: "Clean up automatically",
+    description: "What's ticked on the Disk space page, every day, week or month",
+    keywords: ["automatic cleanup", "cache", "free up", "storage", "schedule"],
+  },
+  {
+    ...ON_DISK_PAGE,
+    id: "disk.low",
+    label: "Also clean up when free space is low",
+    description: "On the Disk space page too: before the disk fills up, without waiting for the next date",
+    keywords: ["automatic cleanup", "cache", "storage", "full"],
+  },
+];
+
+const sitesEntry = (project: { name: string; label: string }): SettingsViewEntry => ({
+  kind: "view",
+  view: "projects",
+  project: project.name,
+  elsewhere: true,
+  reach: "any",
+  id: "sites.page",
+  label: "Browser & Sign-ins",
+  description: `The browser agents use in ${project.label}, and the sites they sign in to with your passwords`,
+  keywords: ["password", "sign in", "sign-ins", "login", "logins", "website", "chrome", "cookies"],
+});
 
 // Dynamically-generated rows are indexed straight from their source arrays so
 // adding a shortcut or sound event automatically makes it searchable.
@@ -1366,6 +1447,8 @@ export function buildSearchEntries(ctx: {
   experimentalTTS: boolean;
   mac?: boolean;
   machine?: SettingsMachine;
+  // The project whose Browser & Sign-ins page the search leads to.
+  sitesProject?: { name: string; label: string };
 }): SettingsSearchEntry[] {
   const mac = ctx.mac ?? isMac;
   const machine = ctx.machine ?? LOCAL_MACHINE;
@@ -1373,6 +1456,8 @@ export function buildSearchEntries(ctx: {
     ...rowEntries(machineNames(machine)),
     ...builtinShortcutEntries(ctx.experimentalTTS),
     ...VIEW_ENTRIES,
+    ...DISK_ENTRIES,
+    ...(ctx.sitesProject ? [sitesEntry(ctx.sitesProject)] : []),
   ];
   return entries.filter((e) =>
     e.kind === "row"

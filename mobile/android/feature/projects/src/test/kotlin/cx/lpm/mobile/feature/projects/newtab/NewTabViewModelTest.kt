@@ -159,6 +159,47 @@ class NewTabViewModelTest {
             assertEquals(listOf("t9"), spawned.map { it.id })
         }
 
+    @Test
+    fun `an agent the Mac doesn't have is installed instead, its task kept for later`() = runTest {
+        val gone = options.replace(
+            """"label":"Codex","models":[]""",
+            """"label":"Codex","models":[],"missing":{"install":"get codex"}"""
+        )
+        val (t, socket) = connected()
+        val vm = subscribed(t)
+        socket.receive(gone)
+        testScheduler.runCurrent()
+        vm.pickOption(vm.option("claude"))
+        testScheduler.runCurrent()
+        assertNull(vm.uiState.value.missingAgent)
+
+        vm.pickOption(vm.option("codex"))
+        vm.setPrompt("Add rate limiting")
+        testScheduler.runCurrent()
+        assertEquals("get codex", vm.uiState.value.missingAgent?.missing?.install)
+        assertFalse(vm.open {})
+        assertTrue(socket.sentOf("newTerminal").isEmpty())
+        vm.install {}
+        testScheduler.runCurrent()
+        val sent = socket.sentOf("newTerminal").single()
+        assertEquals(JsonPrimitive("codex"), sent["install"])
+        assertNull(sent["agent"])
+
+        val later = subscribed(t)
+        assertEquals("codex", later.uiState.value.picked)
+        assertEquals("Add rate limiting", later.uiState.value.prompt)
+        later.checkAgents()
+        ready(socket)
+        assertNull(later.uiState.value.missingAgent)
+        assertTrue(later.open {})
+        testScheduler.runCurrent()
+        assertEquals(
+            JsonPrimitive("Add rate limiting"),
+            socket.sentOf("newTerminal").last()["prompt"]
+        )
+        assertEquals("", subscribed(t).uiState.value.prompt)
+    }
+
     private val claudeAccounts =
         """{"t":"claudeAccounts","ok":true,"accounts":[""" +
             """{"id":"default","label":"","signedIn":true,"plan":"max"},""" +

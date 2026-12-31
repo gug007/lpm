@@ -264,7 +264,24 @@ sealed interface WireProjects {
      */
     fun listDirs(path: String): String = frame("listDirs") { put("path", path) }
 
+    /** Make the folder [name] inside [path]; answers with the new folder's listing. */
+    fun makeDir(path: String, name: String): String = frame("makeDir") {
+        put("path", path)
+        put("name", name)
+    }
+
     fun listSshHosts(): String = frame("listSshHosts")
+
+    /**
+     * Try an SSH project's login and folder before `createSshProject`. `trustHost` goes
+     * with it once the person trusts a server the Mac has never connected to.
+     */
+    fun checkSshProject(reqId: String, ssh: JsonObject, trustHost: Boolean): String =
+        frame("checkSshProject") {
+            put("reqId", reqId)
+            put("ssh", ssh)
+            put("trustHost", trustHost)
+        }
 
     /** Create a new empty project (or adopt an existing folder) rooted at `root`. */
     fun createProject(name: String, root: String): String = frame("createProject") {

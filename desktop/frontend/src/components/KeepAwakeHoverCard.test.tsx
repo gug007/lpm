@@ -8,6 +8,7 @@ vi.mock("../../bridge/commands", () => ({}));
 
 import type { KeepAwakeSession } from "../hooks/useKeepAwakeSession";
 import type { KeepAwakeState } from "../keepAwake";
+import { KEEP_AWAKE_OFF } from "../keepAwake.fixtures";
 import { KeepAwakeHoverCard } from "./KeepAwakeHoverCard";
 
 let container: HTMLDivElement;
@@ -15,16 +16,12 @@ let root: Root;
 
 const session = (patch: Partial<KeepAwakeState>): KeepAwakeSession => ({
   state: {
-    supported: true,
-    screenSupported: true,
+    ...KEEP_AWAKE_OFF,
     mode: "agents",
     active: true,
     agents: 2,
-    endsIn: null,
-    tailMinutes: 5,
     screen: true,
     battery: false,
-    floor: 20,
     power: "awake",
     ...patch,
   },

@@ -7,8 +7,10 @@ use crate::job::{
 };
 use crate::job_fields::JobFields;
 use crate::job_move::{home_of, write_projects};
+use crate::job_remove_ask;
 use crate::job_runtime::project_row;
 use crate::statussock::{hex_encode, quote_arg};
+use crate::term;
 use crate::util::{now_millis, print_json};
 use clap::Args;
 use serde_json::{json, Value as JsonValue};
@@ -107,6 +109,8 @@ pub struct RemoveArgs {
     delete_copies: bool,
     #[arg(long, requires = "delete_copies", help = "Remove those copies even when one has uncommitted files, stashes or commits found nowhere else (they are deleted for good)")]
     force: bool,
+    #[arg(long, short = 'y', help = "Remove it without asking")]
+    yes: bool,
     #[arg(long)]
     json: bool,
 }
@@ -251,6 +255,13 @@ pub fn remove(ctx: &Ctx, args: RemoveArgs) -> Result<(), RunError> {
             "automation {} is defined in global.yml and may run in other projects too; pass --global to remove it everywhere",
             def.id
         )));
+    }
+    if !args.yes && term::can_ask(args.json) {
+        let row = app_rows(ctx, &def)?.into_iter().next().unwrap_or_default();
+        if !job_remove_ask::agreed(ctx, &def, &row, args.delete_copies) {
+            println!("nothing was removed");
+            return Ok(());
+        }
     }
     ensure_ok(request_value_within(
         ctx,

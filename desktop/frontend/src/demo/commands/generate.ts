@@ -12,7 +12,7 @@ export const generateCommands: CommandMap = {
   generate_key_status: () => ({ ...keys }),
   set_generate_key: ({ provider }) => {
     if (typeof provider === "string" && provider in keys) keys[provider] = true;
-    return null;
+    return { checked: true };
   },
   clear_generate_key: ({ provider }) => {
     if (typeof provider === "string" && provider in keys) keys[provider] = false;

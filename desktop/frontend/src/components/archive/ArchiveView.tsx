@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { Archive, Search } from "lucide-react";
 import { FreeProjectSpace } from "../../../bridge/commands";
+import { readDisk } from "../../diskApi";
 import { MACHINE } from "../../machineWords";
 import { toast } from "../../notifications/toast";
-import { trashName } from "../../platform";
 import {
   archiveSummary,
   matchesArchived,
@@ -25,6 +25,13 @@ import { ArchiveRemoveDialog, type ArchiveRemoval } from "./ArchiveRemoveDialog"
 import { ArchiveRow } from "./ArchiveRow";
 import { ArchiveSortHeader } from "./ArchiveSortHeader";
 import { useProjectSizes } from "./useProjectSizes";
+
+/** "184 GB is free now", where the space freed is on one computer that says so. */
+async function freeNow(freed: readonly ArchivedProject[]): Promise<string | undefined> {
+  const [machine, ...others] = new Set(freed.map((p) => p.machine));
+  const disk = machine === undefined || others.length > 0 ? null : await readDisk(machine);
+  return disk ? `${formatDisk(disk.free)} is free now.` : undefined;
+}
 
 /** Every archived project, with what it keeps and the space it takes, and the
  *  ways to bring it back or get that space back. */
@@ -89,9 +96,7 @@ export function ArchiveView() {
     }
     remeasure();
     if (freed > 0) {
-      toast.success(`Freed ${formatDisk(freed)}`, {
-        description: `The folders are in the ${trashName()} until you empty it.`,
-      });
+      toast.success(`Freed ${formatDisk(freed)}`, { description: await freeNow(targets) });
     }
     if (failed.length > 0) {
       toast.error("Couldn't free some space", { description: failed.join("\n") });
@@ -129,7 +134,7 @@ export function ArchiveView() {
                   type="button"
                   onClick={() => setFreeing(freeable)}
                   className={`${PORT_ACTION} h-8 px-3`}
-                  title={`Move folders a reinstall recreates to the ${trashName()}`}
+                  title="Delete the folders that an install or a build brings back"
                 >
                   Free {formatDisk(rebuildable)}…
                 </button>

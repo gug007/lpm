@@ -47,6 +47,7 @@ class NoteChatViewModelTest {
     val main = MainDispatcherRule()
 
     private val media = FakeNoteMedia()
+    private var hint: String? = null
 
     private fun TestScope.chat(t: TestSession, title: String): NoteChatViewModel {
         t.notes.screenDidOpen("storefront")
@@ -57,7 +58,7 @@ class NoteChatViewModelTest {
             t.sessions,
             media,
             t.clock,
-            DictationStore(makeEngine = { engine })
+            DictationStore(makeEngine = { engine.also { _ -> hint = it.hint } })
         )
         keepCollecting(vm.uiState)
         vm.open()
@@ -212,6 +213,7 @@ class NoteChatViewModelTest {
         val vm = chat(t, "General")
         vm.setText("Remember")
         vm.startDictation()
+        assertEquals("project:storefront", hint)
         engine.finished?.invoke(DictationResult.Words("the milk"))
         testScheduler.runCurrent()
         assertEquals("Remember the milk", vm.uiState.value.draft.text)

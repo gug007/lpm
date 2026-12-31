@@ -1,5 +1,6 @@
 import { useMemo } from "react";
-import { CornerDownLeft, LoaderCircle, Pause, Play, RotateCcw, Square } from "lucide-react";
+import { CornerDownLeft, LoaderCircle, Pause, Play, RotateCcw, SkipForward, Square } from "lucide-react";
+import { BACK_SECONDS, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { useTTSStore } from "../store/tts";
 import { goToReading } from "../tts/goToReading";
 import { readingPlace } from "../tts/readingPlace";
@@ -8,7 +9,6 @@ import { readingClock, TTSSeekTrack } from "./TTSSeekTrack";
 import { ReadingBars } from "./ReadingBars";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
-const BACK_SECONDS = 5;
 const QUIET =
   "flex shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40";
 
@@ -25,20 +25,12 @@ export function ReadAloudPopover({
   projectName: string;
   onClose: () => void;
 }) {
-  const status = useTTSStore((s) => s.status);
+  const { loading, playing, duration, elapsed, toggleLabel, togglePause, seekBack, lastPart, skipPart, stop } =
+    useReadAloudControls();
   const origin = useTTSStore((s) => s.origin);
   const text = useTTSStore((s) => s.text);
   const at = useTTSStore((s) => s.at);
   const heard = useMemo(() => (at === null ? null : heardSentence(text, at)), [text, at]);
-  const progress = useTTSStore((s) => s.progress);
-  const duration = useTTSStore((s) => s.duration);
-  const togglePause = useTTSStore((s) => s.togglePause);
-  const seekBack = useTTSStore((s) => s.seekBack);
-  const stop = useTTSStore((s) => s.stopReading);
-  const loading = status === "loading";
-  const playing = status === "playing";
-  const toggleLabel = loading ? "Preparing voice" : playing ? "Pause" : "Play";
-  const elapsed = (Math.min(100, Math.max(0, progress)) / 100) * duration;
   const elsewhere = origin && origin.projectName !== projectName ? readingPlace(origin.projectName) : null;
 
   return (
@@ -91,7 +83,7 @@ export function ReadAloudPopover({
             type="button"
             aria-label={`Back ${BACK_SECONDS} seconds`}
             title={`Back ${BACK_SECONDS} seconds`}
-            onClick={() => seekBack(BACK_SECONDS)}
+            onClick={seekBack}
             disabled={loading || duration === 0}
             className={`${QUIET} h-8 w-8 rounded-full`}
           >
@@ -112,6 +104,16 @@ export function ReadAloudPopover({
             ) : (
               <Play size={13} fill="currentColor" aria-hidden="true" className="translate-x-px" />
             )}
+          </button>
+          <button
+            type="button"
+            aria-label="Next paragraph"
+            title="Next paragraph"
+            onClick={skipPart}
+            disabled={loading || lastPart}
+            className={`${QUIET} h-8 w-8 rounded-full`}
+          >
+            <SkipForward size={15} aria-hidden="true" />
           </button>
           <span className="flex-1" />
           <button

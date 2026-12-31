@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useFreshEnter } from "../../hooks/useFreshEnter";
 import { isImeComposing } from "../../imeComposing";
 import { Modal } from "./Modal";
 
@@ -62,6 +63,19 @@ export function ConfirmDialog({
   const typedOk =
     !mustType || required.every((t, i) => asTyped((typed[i] ?? "").trim()) === asTyped(t));
   const confirmBlocked = disabled || confirmDisabled || !typedOk;
+  // Return presses the button that stands out, unless something is lost by it.
+  const loses = variant === "destructive" || (!!secondaryLabel && secondaryVariant === "destructive");
+  const enterConfirms = !loses && !mustType && !confirmBlocked;
+  const cancelRef = useRef<HTMLButtonElement>(null);
+  const confirmRef = useRef<HTMLButtonElement>(null);
+  // One that had to wait takes the keyboard over from Cancel once it can be pressed.
+  useLayoutEffect(() => {
+    if (enterConfirms && document.activeElement === cancelRef.current) confirmRef.current?.focus();
+  }, [enterConfirms]);
+  const freshEnter = useFreshEnter();
+  const enterMark = enterConfirms
+    ? "after:ml-2 after:opacity-0 after:content-['↵'] focus:after:opacity-60"
+    : "";
   const confirmClass =
     variant === "destructive"
       ? "rounded-lg bg-[var(--accent-red)] px-4 py-2 text-sm font-medium text-white transition-all hover:opacity-85 disabled:opacity-40"
@@ -119,9 +133,10 @@ export function ConfirmDialog({
           />
         </div>
       ))}
-      <div data-toast-clear className={`${title ? "mt-5" : "mt-4"} flex justify-end gap-2`}>
+      <div data-toast-clear {...freshEnter} className={`${title ? "mt-5" : "mt-4"} flex justify-end gap-2`}>
         <button
-          autoFocus={!mustType}
+          ref={cancelRef}
+          autoFocus={!mustType && !enterConfirms}
           onClick={onCancel}
           className={`rounded-lg border border-[var(--border)] ${title ? "px-4 py-2 text-sm" : "px-3 py-1.5 text-xs"} font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)]`}
         >
@@ -137,15 +152,15 @@ export function ConfirmDialog({
           </button>
         )}
         <button
+          ref={confirmRef}
+          autoFocus={enterConfirms}
           onClick={onConfirm}
           disabled={confirmBlocked}
-          className={
-            variant === "destructive"
+          className={`${
+            variant === "destructive" || title
               ? confirmClass
-              : title
-                ? confirmClass
-                : "rounded-lg bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-primary)] hover:opacity-90 disabled:opacity-40"
-          }
+              : "rounded-lg bg-[var(--text-primary)] px-3 py-1.5 text-xs font-medium text-[var(--bg-primary)] hover:opacity-90 disabled:opacity-40"
+          } ${enterMark}`}
         >
           {confirmLabel}
         </button>

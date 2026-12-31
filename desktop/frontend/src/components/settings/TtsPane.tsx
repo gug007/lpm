@@ -1,5 +1,4 @@
 import { chordLabel } from "../../keys";
-import { DEFAULT_KOKORO_VOICE, KOKORO_VOICES } from "../../kokoroVoices";
 import { MACHINE } from "../../machineWords";
 import { isMac } from "../../platform";
 import { rowProps } from "../../settings-registry";
@@ -11,6 +10,7 @@ import { SettingsSelect } from "../SettingsSelect";
 import { SegmentedControl } from "../ui/SegmentedControl";
 import { Toggle } from "../ui/Toggle";
 import { KokoroEngineRow } from "./KokoroEngineRow";
+import { KokoroVoiceRow } from "./KokoroVoiceRow";
 import { TtsCloudRows } from "./TtsCloudRows";
 import { useRowReach, useSettingsTarget } from "./settingsTarget";
 
@@ -44,7 +44,7 @@ export function TtsPane() {
       <SettingsRow
         {...rowProps("tts.enable", {
           description: enabled
-            ? `${isMac ? "Cmd+Shift+L" : chordLabel({ key: "l", meta: true, shift: true })} to read selected text`
+            ? `${isMac ? "Cmd+Shift+L" : chordLabel({ key: "l", meta: true, shift: true })} to read what you select, or a chat's last reply`
             : "Read terminal text and answers aloud",
         })}
       >
@@ -61,19 +61,7 @@ export function TtsPane() {
             />
           </SettingsRow>
           {engine === "kokoro" ? (
-            <SettingsRow {...rowProps("tts.voice")}>
-              <SettingsSelect
-                value={settings.ttsVoice ?? DEFAULT_KOKORO_VOICE}
-                onChange={(e) => void update({ ttsVoice: e.target.value })}
-                aria-label="Voice"
-              >
-                {KOKORO_VOICES.map((voice) => (
-                  <option key={voice} value={voice}>
-                    {voice}
-                  </option>
-                ))}
-              </SettingsSelect>
-            </SettingsRow>
+            <KokoroVoiceRow />
           ) : (
             <TtsCloudRows provider={engine} />
           )}

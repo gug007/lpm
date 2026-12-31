@@ -4,8 +4,10 @@ import { SitesCheck } from "../../../bridge/commands";
 import { EventsOn } from "../../../bridge/runtime";
 import { MACHINE } from "../../machineWords";
 import { SITES_EVENT, siteProjectKey } from "../../sites";
+import { useSettingsBack } from "../../hooks/useSettingsBack";
 import { useSitesPage } from "../../hooks/useSitesPage";
 import { useAppStore } from "../../store/app";
+import { useChromeSetup } from "../../store/chromeSetup";
 import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { ProjectSubpage } from "../project-detail/ProjectSubpage";
 import { BetaBadge } from "../ui/BetaBadge";
@@ -28,12 +30,15 @@ export function SitesPage({
   visible?: boolean;
   back: PageBack;
 }) {
+  const leadsBack = useSettingsBack("projects", visible, back);
   const { data, error, refresh } = useSitesPage(projectName, visible);
   const owner = data?.browser.project ?? projectName;
   const projects = useAppStore((s) => s.projects);
   const nameOf = (name: string) =>
     displayNameForProjectName(siteProjectKey(name, projectName), projects);
   const machine = data?.machine ?? "";
+  const setUpChrome = useChromeSetup((s) => s.project === projectName);
+  const setUpDone = useChromeSetup((s) => s.done);
   const canCheck =
     !machine &&
     data?.browser.mode === "lpm" &&
@@ -49,7 +54,7 @@ export function SitesPage({
 
   return (
     <ProjectSubpage
-      back={back}
+      back={leadsBack}
       title="Browser & sign-ins"
       icon={Globe}
       badge={<BetaBadge />}
@@ -85,6 +90,8 @@ export function SitesPage({
             family={data.family}
             info={data.browser}
             onServer={!!machine}
+            setUpChrome={setUpChrome}
+            onSettingUp={setUpDone}
             onChanged={() => void refresh()}
           />
           <SitesList
@@ -93,6 +100,7 @@ export function SitesPage({
             rows={data.sites}
             projects={data.projects}
             touchId={data.touchId}
+            onePassword={data.onePassword}
             myChrome={data.browser.mode === "my-chrome"}
             onServer={!!machine}
           />

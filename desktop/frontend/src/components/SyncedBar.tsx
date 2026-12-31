@@ -7,6 +7,8 @@ import { RemoveSyncedCopyDialog } from "./RemoveSyncedCopyDialog";
 import { SyncGlyph } from "./SyncGlyph";
 import { UnfinishedCopyBar } from "./UnfinishedCopyBar";
 import { followPause, followResume, followStop, isUnfinished, type FollowState } from "../followApi";
+import { freshText, stuckText } from "../followStatus";
+import { SyncedEditsNote } from "./SyncedEditsNote";
 
 // Relative time only needs to be roughly right, and the row re-renders on every
 // real sync anyway; this keeps it honest in between.
@@ -31,11 +33,13 @@ export function SyncedBar({ follow, macName }: SyncedBarProps) {
   // resets the backoff, so offering it as "Retry" is the same door, better named.
   const stuck = !paused && Boolean(follow.lastError) && !follow.syncing;
 
+  const late = stuckText(follow);
+
   return (
     <ProjectBar>
       <SyncGlyph follow={follow} />
 
-      <span className="min-w-0 flex-1 truncate text-[var(--text-secondary)]">
+      <span className="min-w-0 truncate text-[var(--text-secondary)]">
         {paused ? (
           <>
             <span className="text-[var(--accent-amber)]">Sync paused</span>
@@ -52,10 +56,27 @@ export function SyncedBar({ follow, macName }: SyncedBarProps) {
               </>
             )}
             <Dot />
-            {statusLabel(follow)}
+            {follow.syncing ? (
+              "syncing now"
+            ) : follow.lastError ? (
+              <>
+                <span className="text-[var(--text-primary)]">{late.age}</span>
+                <Dot />
+                {late.reason}
+              </>
+            ) : (
+              freshText(follow)
+            )}
           </>
         )}
       </span>
+      {!paused && !follow.lastError && (
+        <span className="-ml-2.5 flex shrink-0 items-center">
+          <Dot />
+          <SyncedEditsNote macName={macName} />
+        </span>
+      )}
+      <span className="flex-1" />
 
       {stuck && (
         <BarButton
@@ -87,22 +108,6 @@ export function SyncedBar({ follow, macName }: SyncedBarProps) {
 
 function Dot() {
   return <span className="mx-1.5 text-[var(--text-muted)]">·</span>;
-}
-
-function statusLabel(follow: FollowState): string {
-  if (follow.syncing) return "syncing now";
-  if (follow.lastError) return follow.lastError;
-  return `${sinceLabel(follow.lastSyncedAt)}${follow.files ? ` · ${follow.files} files` : ""}`;
-}
-
-function sinceLabel(at: number): string {
-  const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
-  if (seconds < 60) return "just now";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }
 
 function useTick(everyMs: number): void {

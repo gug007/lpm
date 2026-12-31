@@ -2,9 +2,11 @@ import {
   Archive,
   ArrowRight,
   CircleCheck,
+  Coffee,
   Folder,
   GitBranch,
   GitPullRequest,
+  List,
   MessageSquare,
   Play,
   Plus,
@@ -25,6 +27,7 @@ const ICONS: Record<PaletteKind, LucideIcon> = {
   command: ArrowRight,
   skill: Slash,
   todo: CircleCheck,
+  awake: Coffee,
   setting: Settings,
   chat: MessageSquare,
 };
@@ -33,6 +36,7 @@ const OWN: Record<NonNullable<PaletteItem["icon"]>, LucideIcon> = {
   add: Plus,
   archive: Archive,
   pull: GitPullRequest,
+  list: List,
 };
 
 export function PaletteKindIcon({ kind, icon }: { kind: PaletteKind; icon?: PaletteItem["icon"] }) {

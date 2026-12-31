@@ -16,6 +16,7 @@ enum LimitAwake {
     struct Before: Equatable {
         let mode: MacKeepAwake.Mode
         let endsAt: Date?
+        var agentsAfter = false
         let until: Date
     }
 

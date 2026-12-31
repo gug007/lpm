@@ -1,26 +1,15 @@
 import SwiftUI
 
-/// What a command printed, in fixed-width letters with its spaces and lines kept:
-/// a long line scrolls sideways.
+/// What a command printed, in fixed-width letters with its spaces and lines kept.
 struct AutomationCommandBox: View {
     let text: String
 
     var body: some View {
-        ScrollView(.horizontal) {
-            VStack(alignment: .leading, spacing: 0) {
-                ForEach(Array(automationCommandPieces(text).enumerated()), id: \.offset) { _, piece in
-                    Text(verbatim: piece).fixedSize()
-                }
-            }
-            .font(.system(.caption, design: .monospaced))
-            .textSelection(.enabled)
+        WrappedLogText(text: text)
             .padding(12)
-        }
-        .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color(.secondarySystemGroupedBackground),
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(.separator)))
+            .background(Color(.secondarySystemGroupedBackground),
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color(.separator)))
     }
 }
 

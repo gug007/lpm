@@ -138,6 +138,7 @@ pub(crate) fn allow(project: &str) {
 
 pub(crate) fn forget_allowed() {
     save_allowed(&[]);
+    super::today::forget_raised();
 }
 
 fn save_allowed(list: &[String]) {

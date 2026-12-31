@@ -169,7 +169,7 @@ fn a_command_that_hangs_is_ended() {
     let mut slow = osproc::command("sleep");
     slow.arg("30");
     let why = output_within(slow, Duration::from_millis(50)).unwrap_err();
-    assert!(why.starts_with("no answer"), "{why}");
+    assert!(matches!(why, ToolError::Silent(_)), "{why}");
     let mut quick = osproc::command("echo");
     quick.arg("hi");
     assert_eq!(

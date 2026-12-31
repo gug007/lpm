@@ -34,8 +34,9 @@ export function machineEntries(
   return entries;
 }
 
-// The nearby machines no entry stands for, which get rows of their own.
+// The nearby machines no entry stands for, which get rows of their own. One to
+// pair with again has its row, which says so.
 export function nearbyAlone(entries: MachineEntry[], nearby: NearbyMac[]): NearbyMac[] {
   const listed = new Set(entries.map((e) => e.nearby?.id));
-  return nearby.filter((m) => !listed.has(m.id));
+  return nearby.filter((m) => !m.again && !listed.has(m.id));
 }

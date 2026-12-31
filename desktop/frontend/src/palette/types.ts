@@ -10,6 +10,7 @@ export type PaletteKind =
   | "command"
   | "skill"
   | "todo"
+  | "awake"
   | "setting"
   | "chat";
 
@@ -49,13 +50,15 @@ export interface PaletteItem {
   statusTone?: PaletteTone;
   shortcut?: string;
   // Drawn in place of its kind's own: a row that makes something new.
-  icon?: "add" | "archive" | "pull";
+  icon?: "add" | "archive" | "pull" | "list";
   // Words that bring the row to the top once one of them is typed.
   leads?: string;
   // Listed only when the query has a word from each of these.
   needs?: readonly string[];
   // Listed only once something is typed, after the rest of its kind.
   aside?: boolean;
+  // Out of reach for now: drawn dimmed.
+  dim?: boolean;
   // Raises the row among equal matches, and orders the rows shown before
   // anything is typed: the project on screen, an agent that waits.
   boost?: number;
@@ -82,6 +85,7 @@ export const KIND_TITLES: Record<PaletteKind, string> = {
   command: "Go to",
   skill: "Skills",
   todo: "To-dos",
+  awake: "Keep awake",
   setting: "Settings",
   chat: "Chats in every project",
 };
@@ -96,12 +100,12 @@ export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
   {
     id: "all",
     label: "All",
-    kinds: ["tab", "project", "service", "action", "git", "command", "skill", "todo", "setting", "chat"],
+    kinds: ["tab", "project", "service", "action", "git", "command", "skill", "todo", "awake", "setting", "chat"],
   },
   { id: "projects", label: "Projects", kinds: ["project"] },
   { id: "tabs", label: "Tabs", kinds: ["tab"] },
   { id: "services", label: "Services", kinds: ["service"] },
-  { id: "actions", label: "Actions", kinds: ["action", "git", "command"] },
+  { id: "actions", label: "Actions", kinds: ["action", "git", "command", "awake"] },
   { id: "skills", label: "Skills", kinds: ["skill"] },
   { id: "todos", label: "To-dos", kinds: ["todo"] },
   { id: "settings", label: "Settings", kinds: ["setting"] },
@@ -110,6 +114,11 @@ export const PALETTE_SCOPES: readonly PaletteScopeDef[] = [
 
 export function scopeDef(scope: PaletteScope): PaletteScopeDef {
   return PALETTE_SCOPES.find((s) => s.id === scope) ?? PALETTE_SCOPES[0];
+}
+
+// The list that holds only this kind, and what it's grouped with.
+export function ownScope(kind: PaletteKind): PaletteScopeDef | undefined {
+  return PALETTE_SCOPES.find((s) => s.id !== "all" && s.kinds.includes(kind));
 }
 
 export function nextScope(scope: PaletteScope, step: 1 | -1): PaletteScope {

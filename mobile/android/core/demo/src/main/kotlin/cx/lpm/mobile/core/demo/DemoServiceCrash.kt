@@ -1,5 +1,7 @@
 package cx.lpm.mobile.core.demo
 
+import cx.lpm.mobile.core.model.EnvSecret
+
 // Demo Mode's crash (iOS DemoServiceCrash.swift): the storefront's worker, started on
 // its own, dies on its first job, so a crashed service, its log and the ways to fix it
 // can be seen. Started with the rest of the project it keeps running, leaving the
@@ -48,6 +50,17 @@ internal fun DemoServer.crashSoon(project: String, service: String) {
     }
 }
 
+/** Why the Mac wouldn't start [service]: a secret its variables point at isn't there. */
+internal fun DemoServer.startRefusal(project: String, service: String): String? {
+    val env = serviceExtras(project, service).dict("env").orEmpty()
+    return env.toSortedMap().firstNotNullOfOrNull { (name, value) ->
+        val reference = value.asString() ?: return@firstNotNullOfOrNull null
+        val secret = EnvSecret.of(reference) ?: return@firstNotNullOfOrNull null
+        val found = secretState(reference, secret, ask = true)
+        "$service needs $name. ${found["message"]}".takeIf { found["state"] != "found" }
+    }
+}
+
 private fun DemoServer.comeBack(project: String, service: String, crashed: DemoWorld.Svc) {
     val tries = crashed.tries
     if (tries >= RESTART_TRIES) {
@@ -85,7 +98,7 @@ private fun DemoServer.settleService(verb: String, o: Dict, running: Boolean) {
     val name = o.string("name") ?: return
     val service = o.string("service") ?: return
     demoService(name, service) ?: return
-    pushAfter(0.8, mapOf("t" to verb, "ok" to true))
+    pushAfter(0.8, mapOf("t" to verb, "ok" to true, "name" to name, "service" to service))
     pushAfter(0.9) {
         val s = demoService(name, service) ?: return@pushAfter null
         if (running) {

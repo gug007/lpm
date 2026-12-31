@@ -10,7 +10,10 @@
 use crate::config::Ctx;
 use crate::control;
 use crate::error::RunError;
+use crate::peerstate::{self, PeerState};
 use crate::statussock::quote_arg;
+use crate::style::Style;
+use crate::term;
 use serde_json::Value;
 
 /// Mint a single-use invite (or withdraw the outstanding one). Printing the
@@ -58,15 +61,22 @@ pub fn run(
         .map(|a| a.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
 
+    let flagged = bind.or(lan.then_some("0.0.0.0")).map(String::from);
+    let listening = flagged.or_else(|| listening_on(ctx)).unwrap_or_default();
+    let note = listening_note(&listening);
+    if note.is_none() {
+        eprintln!("{}", tunnel_note(&term::stderr_style(), &value["bindAddresses"]));
+    }
+
     println!("{invite}");
     println!();
     println!("Paste that into lpm on the machine that will drive this one:");
     println!("click + above your projects, then Another computer.");
     println!("It works once, within 10 minutes.");
-    let flagged = bind.or(lan.then_some("0.0.0.0")).map(String::from);
-    let listening = flagged.or_else(|| listening_on(ctx)).unwrap_or_default();
-    println!();
-    println!("{}", listening_note(&listening));
+    if let Some(note) = note {
+        println!();
+        println!("{note}");
+    }
     println!();
     println!("  code       {code}");
     println!("  port       {port}");
@@ -105,18 +115,49 @@ fn listening_on(ctx: &Ctx) -> Option<String> {
     state["host"]["bindAddress"].as_str().map(String::from)
 }
 
-fn listening_note(addr: &str) -> String {
-    match addr {
+/// None when it's this machine alone, which `tunnel_note` says first.
+fn listening_note(addr: &str) -> Option<String> {
+    Some(match addr {
         "0.0.0.0" => "Listening on every network interface. On a public IP, check the firewall,\n\
 or pass --bind <address> to listen on one interface."
             .to_string(),
-        "" | "127.0.0.1" | "localhost" => "Listening on this machine only. If the other machine reaches you over a\n\
-tunnel, that is what you want. Otherwise pass --bind <address> to listen\n\
-on one interface, or --lan for every interface — on a public IP, check\n\
-the firewall before you do."
-            .to_string(),
+        "" | "127.0.0.1" | "localhost" => return None,
         addr => format!("Listening on {addr} only."),
+    })
+}
+
+/// Said before an invite only this machine can use, with the command that makes one
+/// for each address the app says it has.
+fn tunnel_note(s: &Style, addresses: &Value) -> String {
+    let rows: Vec<(String, &str)> = addresses
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let network = match row["network"].as_str()? {
+                "tailscale" => "over Tailscale",
+                "lan" => "on this network",
+                "public" => "on the internet: check the firewall first",
+                _ => "",
+            };
+            Some((format!("lpm pair --bind {}", row["address"].as_str()?), network))
+        })
+        .collect();
+    let mut note = format!(
+        "{} lpm listens on this machine only.\nFor another machine to connect directly, ",
+        s.yellow("This invite works only through a tunnel:")
+    );
+    if rows.is_empty() {
+        note.push_str("pass --bind <address> with one it can reach.\n");
+        return note;
     }
+    note.push_str("make it for an address it can reach:\n");
+    let width = rows.iter().map(|(command, _)| command.len()).max().unwrap_or(0);
+    for (command, network) in rows {
+        note.push_str(format!("  {command:width$}    {network}").trim_end());
+        note.push('\n');
+    }
+    note
 }
 
 /// What this machine hosts and what it connects to — the Another computer and
@@ -160,8 +201,7 @@ pub fn run_connections(ctx: &Ctx, json: bool) -> Result<(), RunError> {
     println!("Connected to:");
     for p in &peers {
         let alias = p.get("alias").and_then(Value::as_str).unwrap_or("?");
-        let connected = p.get("connected").and_then(Value::as_bool).unwrap_or(false);
-        let state = if connected { "connected" } else { "offline" };
+        let PeerState { state, next } = peerstate::of(p);
         let version = p.get("version").and_then(Value::as_str).unwrap_or("");
         let version = if version.is_empty() {
             String::new()
@@ -169,10 +209,8 @@ pub fn run_connections(ctx: &Ctx, json: bool) -> Result<(), RunError> {
             format!(" · lpm {version}")
         };
         println!("  {alias}{} — {state}{version}", platform_suffix(p));
-        if let Some(err) = p.get("lastError").and_then(Value::as_str) {
-            if !err.is_empty() && !connected {
-                println!("    {err}");
-            }
+        if !next.is_empty() {
+            println!("    {next}");
         }
         for line in [agent_files_line(p), agent_run_line(p)]
             .into_iter()
@@ -338,9 +376,33 @@ mod tests {
 
     #[test]
     fn the_listening_note_follows_the_address_in_use() {
-        assert!(listening_note("0.0.0.0").starts_with("Listening on every network interface."));
-        assert!(listening_note("127.0.0.1").starts_with("Listening on this machine only."));
-        assert_eq!(listening_note("100.64.0.7"), "Listening on 100.64.0.7 only.");
+        let note = |addr| listening_note(addr).unwrap();
+        assert!(note("0.0.0.0").starts_with("Listening on every network interface."));
+        assert_eq!(note("100.64.0.7"), "Listening on 100.64.0.7 only.");
+        for alone in ["", "127.0.0.1", "localhost"] {
+            assert_eq!(listening_note(alone), None);
+        }
+    }
+
+    #[test]
+    fn an_invite_for_this_machine_only_names_the_addresses_that_would_work() {
+        let plain = Style { on: false };
+        let addresses = serde_json::json!([
+            { "address": "100.84.12.7", "network": "tailscale" },
+            { "address": "192.168.1.20", "network": "lan" },
+            { "address": "203.0.113.9", "network": "public" },
+        ]);
+        assert_eq!(
+            tunnel_note(&plain, &addresses),
+            "This invite works only through a tunnel: lpm listens on this machine only.\n\
+             For another machine to connect directly, make it for an address it can reach:\n  \
+             lpm pair --bind 100.84.12.7     over Tailscale\n  \
+             lpm pair --bind 192.168.1.20    on this network\n  \
+             lpm pair --bind 203.0.113.9     on the internet: check the firewall first\n"
+        );
+        let none = tunnel_note(&plain, &Value::Null);
+        assert!(none.ends_with("directly, pass --bind <address> with one it can reach.\n"));
+        assert!(tunnel_note(&Style { on: true }, &addresses).starts_with("\x1b[33mThis invite"));
     }
 
     #[test]

@@ -1,7 +1,8 @@
 import SwiftUI
 
 /// The sentence the plan or answer came from, as it was heard or typed, and the
-/// changes said to the plan since. Change keeps the plan and asks what to change.
+/// changes said to the plan since; for a change that couldn't be made, only what was
+/// said as the change. Change keeps the plan and asks what to change.
 struct TalkHeard: View {
     @Environment(AppModel.self) private var model
     var offersChange = false
@@ -11,12 +12,14 @@ struct TalkHeard: View {
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             VStack(alignment: .leading, spacing: 2) {
-                Text("“\(talk.text)”")
+                Text(talk.changing ? "Change: “\(talk.text)”" : "“\(talk.text)”")
                     .font(.callout)
-                ForEach(Array(talk.changes.enumerated()), id: \.offset) { _, change in
-                    Text("Changed: “\(change)”")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                if !talk.changing {
+                    ForEach(Array(talk.changes.enumerated()), id: \.offset) { _, change in
+                        Text("Changed: “\(change)”")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -28,6 +29,7 @@ class GitPrSheetTest {
                 onTitle = { events += "title $it" },
                 onBody = { events += "body $it" },
                 onCloseIssue = { events += "close $it" },
+                onAsDraft = { events += "draft $it" },
                 onGenerate = { events += "generate" },
                 onCreate = { events += "create" },
                 onCommit = { events += "commit" },
@@ -45,7 +47,7 @@ class GitPrSheetTest {
             "Creating a pull request pushes your branch first, so it can take a moment."
         )
             .assertExists()
-        compose.onNodeWithText("Generate with AI").performClick()
+        compose.onNodeWithText("Generate with AI").performScrollTo().performClick()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(listOf("generate", "dismiss"), events)
     }
@@ -71,8 +73,21 @@ class GitPrSheetTest {
         show(GitPrUiState(title = "T", issue = 38))
         compose.onNodeWithText("Adds “Closes #38” to the description.").assertExists()
         compose.onNodeWithText("Close #38 on merge").assertExists()
-        compose.onNodeWithContentDescription("Close #38 on merge").performClick()
+        compose.onNodeWithContentDescription("Close #38 on merge").performScrollTo().performClick()
         assertEquals(listOf("close false"), events)
+    }
+
+    @Test
+    fun itCanBeADraftWithOrWithoutAnIssue() {
+        show(GitPrUiState(title = "T"))
+        compose.onNodeWithContentDescription("Create as a draft").performClick()
+        assertEquals(listOf("draft true"), events)
+    }
+
+    @Test
+    fun aDraftIsCreatedAsOne() {
+        show(GitPrUiState(asDraft = true, createdUrl = "https://github.com/demo/a/pull/1"))
+        compose.onNodeWithText("Draft pull request created").assertExists()
     }
 
     @Test

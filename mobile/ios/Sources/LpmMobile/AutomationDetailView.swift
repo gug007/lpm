@@ -61,6 +61,7 @@ struct AutomationDetailView: View {
                     }
                 }
                 Section {
+                    if job.valid { onSwitch(job) }
                     schedule(job)
                     setup(job)
                 }
@@ -172,18 +173,23 @@ struct AutomationDetailView: View {
         }
     }
 
+    @ViewBuilder
+    private func onSwitch(_ job: AutomationJob) -> some View {
+        if job.hasOnOffSwitch {
+            Toggle("Automation on", isOn: Binding(
+                get: { job.enabled },
+                set: { enabled in
+                    Haptics.tap()
+                    model.setAutomationEnabled(job, enabled: enabled)
+                }
+            ))
+            .disabled(!job.valid || pending)
+        }
+    }
+
     private func schedule(_ job: AutomationJob) -> some View {
         DisclosureGroup(isExpanded: $scheduleOpen) {
-            if job.hasOnOffSwitch {
-                Toggle("Automation on", isOn: Binding(
-                    get: { job.enabled },
-                    set: { enabled in
-                        Haptics.tap()
-                        model.setAutomationEnabled(job, enabled: enabled)
-                    }
-                ))
-                .disabled(!job.valid || pending)
-            }
+            if !job.valid { onSwitch(job) }
             if automationOnHold(job, project: project) {
                 LabeledContent("Next run", value: automationHoldLabel(job, project: project))
             } else if job.isPaused(in: project), let pause = job.pauseNow {
@@ -278,10 +284,8 @@ struct AutomationDetailView: View {
                     NavigationLink {
                         AutomationConversationView(project: project, jobId: jobId, rootAt: thread.root.at)
                     } label: {
-                        // An agent answer opens with its point, so its first line
-                        // previews well; a command's log opens with boilerplate.
                         AutomationHistoryRow(thread: thread,
-                                             previews: job?.runKind == "prompt",
+                                             runKind: job?.runKind ?? "",
                                              unread: automationThreadUnread(thread))
                     }
                 }

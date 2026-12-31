@@ -84,5 +84,7 @@ export const browserPageCommands: CommandMap = {
     pages.delete(String(id));
     return null;
   },
+  // The empty page has nothing to find.
+  find_in_browser: () => ({ index: -1, count: 0, capped: false }),
   local_server_down: ({ url }) => serverDown(String(url)),
 };

@@ -4,7 +4,8 @@
 // frame. The phone's link frames its replies itself (remote_upload.rs) around the
 // same `run`.
 //
-// Four verbs — begin, chunk, done (or save, hostfilesave.rs), abort — over the
+// Four verbs — begin, chunk, done (or save, hostfilesave.rs, or put,
+// fileput.rs), abort — over the
 // same dedicated-frame plumbing as "bring changes": each runs on its own thread
 // and answers through the connection's out-queue, because a blocking handler
 // would stall that connection's reads. Chunks are strictly in order and appended as they land, so
@@ -86,6 +87,7 @@ pub(crate) fn run(
             .map(|path| json!({ "path": path }))
         }),
         "uploadSave" => save(v),
+        "uploadPut" => put(v),
         "uploadAbort" => abort(v),
         _ => Err(format!("unknown upload request: {verb}")),
     }
@@ -187,6 +189,15 @@ fn save(v: &Value) -> Result<Value, String> {
         crate::hostfilesave::save_over(&local, &str_arg(v, "path"), &str_arg(v, "expectedSha256"));
     remove_upload(&local);
     saved
+}
+
+/// A file for a project's folder here, put there under the name it was sent for.
+fn put(v: &Value) -> Result<Value, String> {
+    let local = PathBuf::from(finish(v)?);
+    let replace = v.get("replace").and_then(Value::as_bool).unwrap_or(false);
+    let placed = crate::fileput::put(&local, &str_arg(v, "root"), &str_arg(v, "rel"), replace);
+    remove_upload(&local);
+    placed.map(|()| json!({}))
 }
 
 fn abort(v: &Value) -> Result<Value, String> {

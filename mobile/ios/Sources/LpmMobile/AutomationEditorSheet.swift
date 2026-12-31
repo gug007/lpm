@@ -152,7 +152,11 @@ struct AutomationEditorSheet: View {
     private var savedJob: AutomationJob? { context.saved }
 
     private var source: String { editingJob?.source ?? "global" }
-    private var unsaved: Bool { draft != base }
+    private var unsaved: UnsavedEdit? {
+        guard draft != base else { return nil }
+        return UnsavedEdit(name: editingJob.map { $0.label.isEmpty ? $0.id : $0.label }, noun: "automation",
+                           blocked: validationError)
+    }
 
     // The one project the automation runs in, whose actions it can run: a project
     // job's own, or the single one picked for it. Mirrors JobEditorModal.runProject.
@@ -250,7 +254,7 @@ struct AutomationEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Automation" : "New Automation")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                UnsavedCancel(unsaved: unsaved, busy: model.jobMutationInFlight, asking: $discarding) { dismiss() }
+                UnsavedCancel(unsaved: unsaved != nil, busy: model.jobMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.jobMutationInFlight {
                         ProgressView()
@@ -262,7 +266,8 @@ struct AutomationEditorSheet: View {
                 }
             }
         }
-        .keepsUnsaved(unsaved, busy: model.jobMutationInFlight, asking: $discarding) { dismiss() }
+        .asksToSave(unsaved, busy: model.jobMutationInFlight, asking: $discarding, onSwipe: { discarding = true },
+                    onDiscard: { dismiss() }, onSave: submit)
         .onAppear {
             seedIfReady()
             model.loadAutomations()
@@ -455,7 +460,7 @@ struct AutomationEditorSheet: View {
 
     /// Only after a pick: the job's own effort stands, even one this app doesn't know.
     private func clampEffort() {
-        guard unsaved else { return }
+        guard unsaved != nil else { return }
         guard effortAvailable else { draft.effort = ""; return }
         if !effortOptions.contains(where: { $0.value == draft.effort }) { draft.effort = "" }
     }

@@ -33,9 +33,11 @@ pub(crate) mod keep;
 pub(crate) mod largest;
 mod leftovers;
 mod measures;
+mod mentions;
 mod npx;
 pub(crate) mod others;
 pub(crate) mod outlook;
+pub(crate) mod phone;
 pub(crate) mod picks;
 mod previews;
 mod projects;
@@ -45,12 +47,13 @@ pub(crate) mod run_trim;
 pub(crate) mod runs;
 mod runtimes;
 pub(crate) mod saved;
+pub(crate) mod simulator_apps;
 mod simulators;
 pub(crate) mod sizes;
 mod strays;
 mod tools;
 pub(crate) mod waiting;
-mod worktrees;
+pub(crate) mod worktrees;
 mod xcode;
 
 /// Less than this isn't worth a line.
@@ -198,6 +201,8 @@ pub struct LeftAlone {
     in_use: bool,
     /// The owner said never to clean it (keep.rs).
     kept: bool,
+    /// The projects whose services are all that uses it.
+    services: Vec<String>,
 }
 
 #[derive(Debug, Default, PartialEq, Serialize)]
@@ -215,6 +220,7 @@ impl Look {
                 why: why.into(),
                 in_use,
                 kept: false,
+                services: Vec::new(),
             }),
         }
     }
@@ -309,6 +315,16 @@ pub async fn disk_clean(app: AppHandle, item: String) -> Result<Cleaned, String>
     in_background(move || clean(&app, &item)).await
 }
 
+/// Delete only what of `item` nothing used for so many days (`Item::aged`).
+#[tauri::command]
+pub async fn disk_clean_unused(
+    app: AppHandle,
+    item: String,
+    days: u64,
+) -> Result<Cleaned, String> {
+    in_background(move || clean_unused(&app, &item, days)).await
+}
+
 /// Off the threads that answer every other command: going through a big project
 /// takes many seconds.
 async fn in_background<T: Send + 'static>(
@@ -341,6 +357,12 @@ pub(crate) fn look(app: &AppHandle, place: &str) -> Result<Look, String> {
 }
 
 pub(crate) fn clean(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
+    let done = clean_item(app, item);
+    auto::room::look(app, false);
+    done
+}
+
+fn clean_item(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
     let done = match item.split_once('/') {
         Some(("build", which)) if cargo_parts::is_old(which) => {
             cargo_parts::clean_old(app, which, 1)?
@@ -354,6 +376,15 @@ pub(crate) fn clean(app: &AppHandle, item: &str) -> Result<Cleaned, String> {
 
 /// Deletes only what of `item` nothing used for so many days (`Item::aged`).
 fn clean_unused(app: &AppHandle, item: &str, days: u64) -> Result<Cleaned, String> {
+    let done = clean_aged(app, item, days);
+    auto::room::look(app, false);
+    done
+}
+
+fn clean_aged(app: &AppHandle, item: &str, days: u64) -> Result<Cleaned, String> {
+    if days == 0 {
+        return Err("That would be all of it.".into());
+    }
     let done = match item.split_once('/') {
         None if item == docker::PLACE => Cleaned::all(docker::clean_unused(days)?),
         Some(("build", which)) if cargo_parts::is_old(which) => {

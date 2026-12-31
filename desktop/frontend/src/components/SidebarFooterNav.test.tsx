@@ -33,6 +33,7 @@ vi.mock("../../bridge/commands", () => ({
   GetVersion: mocks.getVersion,
   CheckForUpdate: mocks.checkForUpdate,
   RemoteState: mocks.remoteState,
+  DiskLow: vi.fn(),
 }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: vi.fn(() => () => {}),

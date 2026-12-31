@@ -13,7 +13,7 @@ import { ContextMenuShell } from "../ui/ContextMenuShell";
 interface ArchiveRowMenuProps {
   project: ArchivedProject;
   anchor: HTMLElement;
-  // What Free space would move to the Trash; 0 hides the item.
+  // What Free space would delete; 0 hides the item.
   rebuildable: number;
   // Only while the row has no room for its Open button.
   onOpen?: () => void;

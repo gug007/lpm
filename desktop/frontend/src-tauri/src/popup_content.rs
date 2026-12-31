@@ -4,7 +4,7 @@
 //! can't be made, or data that can't be read, comes back as words the card
 //! shows. Only a missing project or action is an error. An action's app, the
 //! page its tab shows, is made the same way.
-use crate::action_exec::{action_place, size_words};
+use crate::action_exec::{action_place, size_words, Failure};
 use crate::config::popup::{
     command_of, data_part, is_inline_page, popup_site, PopupData, PopupSite, View, SHOWN,
 };
@@ -42,6 +42,10 @@ pub struct PopupContent {
     pub data_error: String,
     #[serde(skip_serializing_if = "String::is_empty")]
     pub error: String,
+    /// `error` in parts, when what the page is made from is what failed, for the
+    /// offer to fix it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub failed: Option<PageFailure>,
     /// When this page and data were made, in Unix milliseconds.
     pub updated_at: i64,
     /// Older than the config's `cache`: show it, and ask again with `fresh`.
@@ -50,6 +54,30 @@ pub struct PopupContent {
     /// Why the last run failed, while the last good result is shown instead.
     #[serde(skip_serializing_if = "String::is_empty")]
     pub refresh_error: String,
+}
+
+/// Why a page couldn't be made from its command or file.
+#[derive(Serialize, Clone, Default, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct PageFailure {
+    /// The command's line, or the file's path as the config has it.
+    pub source: String,
+    pub command: bool,
+    /// How the command ended, "exited with 1"; empty for a file.
+    pub ended: String,
+    /// What the command printed to stderr, or what's wrong with the file.
+    pub said: String,
+}
+
+impl PageFailure {
+    fn command(cmd: &str, failure: Failure) -> Self {
+        Self {
+            source: cmd.to_string(),
+            command: true,
+            ended: failure.ended,
+            said: failure.said,
+        }
+    }
 }
 
 impl PopupContent {
@@ -182,8 +210,9 @@ fn make(project: &str, action: &str, site: &PopupSite) -> PopupContent {
             out.html = Some(html);
             out.file = file;
         }
-        Err(e) => {
-            out.error = e;
+        Err((error, failed)) => {
+            out.error = error;
+            out.failed = failed;
             return out;
         }
     }
@@ -228,11 +257,11 @@ impl<'a> Runner<'a> {
         }
     }
 
-    fn run(&self, cmd: &str, max: usize) -> Result<String, String> {
+    fn run(&self, cmd: &str, max: usize) -> Result<String, Failure> {
         let ssh = self.site.ssh.as_ref();
         let place = Place::of(&self.site.root, ssh);
         let (env, cmd) = envsecret::for_shell("it", &self.env, cmd, place, Read::Kept)
-            .map_err(|e| format!("can't run yet: {}", e.trim_end_matches('.')))?;
+            .map_err(|e| Failure::new("can't run yet", e.trim_end_matches('.')))?;
         let script = crate::config::build_local_script(&env, &cmd);
         popup_run::run(ssh, &self.dir, &script, max)
     }
@@ -248,29 +277,52 @@ impl<'a> Runner<'a> {
     }
 
     /// The page: what a `$(command)` prints, the page written in the config
-    /// itself, or a file.
-    fn page(&self, source: &str) -> Result<(String, Option<String>), String> {
-        let (html, file) = if let Some(cmd) = command_of(source) {
-            let html = self
-                .run(cmd, MAX_PAGE)
-                .map_err(|e| format!("The page's command {e}."))?;
+    /// itself, or a file. Else why there's none, whole and in parts.
+    #[allow(clippy::type_complexity)]
+    fn page(
+        &self,
+        source: &str,
+    ) -> Result<(String, Option<String>), (String, Option<PageFailure>)> {
+        let cmd = command_of(source);
+        let from_file = |said: &str| PageFailure {
+            source: source.to_string(),
+            said: said.to_string(),
+            ..Default::default()
+        };
+        let (html, file) = if let Some(cmd) = cmd {
+            let html = self.run(cmd, MAX_PAGE).map_err(|e| {
+                (
+                    format!("The page's command {}.", e.words()),
+                    Some(PageFailure::command(cmd, e)),
+                )
+            })?;
             (html, None)
         } else if is_inline_page(source) {
             (source.to_string(), None)
         } else {
-            self.read(source, MAX_PAGE)?
+            self.read(source, MAX_PAGE)
+                .map_err(|e| (e.clone(), Some(from_file(&e))))?
         };
-        if html.trim().is_empty() {
-            return Err("The page is empty.".into());
-        }
-        if html.len() > MAX_PAGE {
-            return Err(format!(
+        let (wrong, ended) = if html.trim().is_empty() {
+            ("The page is empty.".to_string(), "printed nothing")
+        } else if html.len() > MAX_PAGE {
+            let wrong = format!(
                 "The page is {}; a popup can be up to {}.",
                 size_words(html.len()),
                 size_words(MAX_PAGE)
-            ));
-        }
-        Ok((html, file))
+            );
+            (wrong, "printed too much")
+        } else {
+            return Ok((html, file));
+        };
+        let failed = match cmd {
+            Some(cmd) => PageFailure {
+                said: wrong.clone(),
+                ..PageFailure::command(cmd, Failure::new(ended, ""))
+            },
+            None => from_file(&wrong),
+        };
+        Err((wrong, Some(failed)))
     }
 
     /// JSON when the output reads as JSON, else the output as text.
@@ -281,7 +333,7 @@ impl<'a> Runner<'a> {
             PopupData::Source(source) => match command_of(source) {
                 Some(cmd) => self
                     .run(cmd, MAX_DATA)
-                    .map_err(|e| format!("The data command {e}."))?,
+                    .map_err(|e| format!("The data command {}.", e.words()))?,
                 None => self.read(source, MAX_DATA)?.0,
             },
         };

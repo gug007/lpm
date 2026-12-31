@@ -63,6 +63,9 @@ struct ActionPopupContent {
     let stale: Bool
     /// Why the last run failed while this, the last good result, is shown.
     let refreshError: String
+    /// What the page is made from and how that failed, when its command or file
+    /// is why there's none.
+    let failed: ActionPageFailure?
 
     init(_ o: [String: Any]) {
         refresh = max((o["refresh"] as? NSNumber)?.intValue ?? 0, 0)
@@ -75,6 +78,29 @@ struct ActionPopupContent {
         updatedAt = (o["updatedAt"] as? NSNumber)?.int64Value ?? 0
         stale = o["stale"] as? Bool ?? false
         refreshError = o["refreshError"] as? String ?? ""
+        failed = ActionPageFailure(o["failed"])
+    }
+}
+
+/// Why a page couldn't be made from its command or file.
+struct ActionPageFailure: Equatable {
+    /// The command's line, or the file's path as the config has it.
+    let source: String
+    let command: Bool
+    /// How the command ended, "exited with 1"; empty for a file.
+    let ended: String
+    /// What the command printed to stderr, or what's wrong with the file.
+    let said: String
+
+    /// What it's made from as the screen shows it, a command with its prompt sign.
+    var line: String { command ? "$ \(source)" : source }
+}
+
+extension ActionPageFailure {
+    init?(_ value: Any?) {
+        guard let o = value as? [String: Any] else { return nil }
+        self.init(source: o["source"] as? String ?? "", command: o["command"] as? Bool ?? false,
+                  ended: o["ended"] as? String ?? "", said: o["said"] as? String ?? "")
     }
 }
 

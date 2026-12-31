@@ -3,6 +3,7 @@
 //! row rather than failing the whole listing.
 
 use crate::config::{self, Ctx};
+use crate::config_problem::{self, Problem};
 use crate::control;
 use crate::error::RunError;
 use crate::service::service_status;
@@ -10,9 +11,9 @@ use crate::statussock::{self, StatusEntry};
 use crate::style::Style;
 use crate::sessions;
 use crate::util::{print_json, shorten_home};
+use crate::work_status::WorkStatus;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, HashSet};
-use std::io::IsTerminal;
 
 struct Row {
     name: String,
@@ -24,13 +25,20 @@ struct Row {
     // Out of the app's lists (or a copy of a project that is).
     archived: bool,
     running: bool,
+    work_status: Option<WorkStatus>,
     services_running: usize,
     services_total: usize,
+    /// The services whose command ended by itself, with its exit code.
+    exited: Vec<(String, i32)>,
     /// value -> count, or None when the status socket is unreachable.
     agents: Option<BTreeMap<String, usize>>,
     /// How many of its Running agents sit paused.
     paused: usize,
+    /// Why its config can't be read, in the parser's words.
     error: Option<String>,
+    /// The file that is wrong. A repo's or a template's leaves the project
+    /// readable, without what that file has.
+    problem: Option<Problem>,
 }
 
 /// Tally agent-status entries by their value (e.g. {"Running":2,"Waiting":1}).
@@ -42,10 +50,13 @@ fn count_by_value(entries: &[StatusEntry]) -> BTreeMap<String, usize> {
     counts
 }
 
-pub fn run(ctx: &Ctx, as_json: bool) -> Result<(), RunError> {
+pub fn run(ctx: &Ctx, archived: bool, as_json: bool) -> Result<(), RunError> {
     let running = sessions::running_sessions();
     let blocked = running.is_empty() && sessions::blocked();
-    let rows = collect_rows(ctx, &running);
+    let mut rows = collect_rows(ctx, &running);
+    if archived {
+        rows.retain(|row| row.archived);
+    }
     if blocked {
         eprintln!("lpm: {}", control::BLOCKED);
     }
@@ -56,10 +67,12 @@ pub fn run(ctx: &Ctx, as_json: bool) -> Result<(), RunError> {
         }
         print_json(&list);
     } else {
-        let style = Style {
-            on: std::io::stdout().is_terminal(),
-        };
-        print!("{}", render_human(&style, &rows));
+        let style = crate::term::stdout_style();
+        if archived {
+            print!("{}", render_archived(&style, &rows));
+        } else {
+            print!("{}", render_human(&style, &rows));
+        }
     }
     Ok(())
 }
@@ -79,6 +92,13 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
                     Vec::new()
                 };
                 let ended = sessions::ended_services(&panes);
+                let codes = sessions::exit_codes(&panes);
+                let exited = p
+                    .services
+                    .iter()
+                    .filter_map(|s| Some((s.name.clone(), *codes.get(&s.name)?)))
+                    .collect();
+                let problem = config_problem::find(ctx, name, crate::project::local_root(&p));
                 let started = sessions::started_services(&panes);
                 let services_running = p
                     .services
@@ -100,11 +120,14 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
                     parent_name: p.parent_name,
                     worktree: p.worktree,
                     running,
+                    work_status: p.work_status,
                     services_running,
                     services_total,
+                    exited,
                     agents,
                     paused,
                     error: None,
+                    problem,
                 });
             }
             Err(e) => rows.push(Row {
@@ -116,10 +139,13 @@ fn collect_rows(ctx: &Ctx, sessions: &HashSet<String>) -> Vec<Row> {
                 worktree: false,
                 archived: archived.contains(name),
                 running: false,
+                work_status: None,
                 services_running: 0,
                 services_total: 0,
+                exited: Vec::new(),
                 agents: None,
                 paused: 0,
+                problem: Some(config_problem::behind(ctx, name, &e)),
                 error: Some(e),
             }),
         }
@@ -144,11 +170,18 @@ fn render_json(rows: &[Row]) -> Value {
                 "worktree": r.worktree,
                 "archived": r.archived,
                 "running": r.running,
+                "workStatus": r.work_status.as_ref().map(WorkStatus::json),
                 "servicesRunning": r.services_running,
                 "servicesTotal": r.services_total,
+                "exited": r
+                    .exited
+                    .iter()
+                    .map(|(service, code)| json!({ "service": service, "exitCode": code }))
+                    .collect::<Vec<_>>(),
                 "agents": agents,
                 "agentsPaused": r.agents.as_ref().map(|_| r.paused),
                 "error": r.error,
+                "configError": r.problem.as_ref().map(Problem::json),
             })
         })
         .collect();
@@ -170,125 +203,101 @@ fn agent_summary(agents: &BTreeMap<String, usize>, paused: usize) -> String {
         .join(", ")
 }
 
+/// How many crashed services a row names before it counts the rest.
+const NAMED: usize = 2;
+
+/// "worker exited (1)", as `lpm project` puts it.
+fn exited_summary(exited: &[(String, i32)]) -> String {
+    let mut parts: Vec<String> = exited
+        .iter()
+        .take(NAMED)
+        .map(|(service, code)| format!("{service} {}", sessions::exit_text(Some(*code))))
+        .collect();
+    if exited.len() > NAMED {
+        parts.push(format!("{} more exited", exited.len() - NAMED));
+    }
+    parts.join(", ")
+}
+
+/// Every project but the archived ones, which the app's lists leave out too.
 fn render_human(s: &Style, rows: &[Row]) -> String {
     if rows.is_empty() {
         return format!("{}\n", s.dim("no projects found in ~/.lpm/projects"));
     }
-    let mut o = String::new();
-    for r in rows {
-        if r.error.is_some() {
-            o.push_str(&format!(
-                "{} {}  {}\n",
-                s.dim("○"),
-                s.bold(&r.name),
-                s.dim("(config error)")
-            ));
-            continue;
-        }
-        let mut parts = vec![
-            if r.running {
-                s.green("●")
-            } else {
-                s.dim("○")
-            },
-            s.bold(&r.name),
-        ];
-        if !r.label.is_empty() && r.label != r.name {
-            parts.push(s.dim(&r.label));
-        }
-        if r.services_total > 0 {
-            parts.push(format!(
-                "{}/{} services",
-                r.services_running, r.services_total
-            ));
-        }
-        if let Some(agents) = &r.agents {
-            if !agents.is_empty() {
-                parts.push(format!("agents: {}", agent_summary(agents, r.paused)));
-            }
-        }
-        if r.is_remote {
-            parts.push(s.dim("remote"));
-        }
-        if r.worktree {
-            parts.push(s.dim("worktree"));
-        }
-        if r.archived {
-            parts.push(s.dim("archived"));
-        }
-        if !r.root.is_empty() {
-            parts.push(s.dim(&shorten_home(&r.root)));
-        }
-        o.push_str(&format!("{}\n", parts.join("  ")));
+    let (archived, active): (Vec<&Row>, Vec<&Row>) = rows.iter().partition(|row| row.archived);
+    let mut o: String = active.iter().map(|row| render_row(s, row)).collect();
+    let left_out = match archived.len() {
+        0 => return o,
+        1 => "1 archived project not shown. lpm list --archived shows it.".to_string(),
+        n => format!("{n} archived projects not shown. lpm list --archived shows them."),
+    };
+    if !active.is_empty() {
+        o.push('\n');
+    }
+    o.push_str(&format!("{}\n", s.dim(&left_out)));
+    o
+}
+
+fn render_archived(s: &Style, rows: &[Row]) -> String {
+    if rows.is_empty() {
+        return format!("{}\n", s.dim("no archived projects"));
+    }
+    rows.iter().map(|row| render_row(s, row)).collect()
+}
+
+fn render_row(s: &Style, r: &Row) -> String {
+    let under = |text: String| format!("     {text}\n");
+    let mut parts = vec![
+        if r.running {
+            s.green("●")
+        } else {
+            s.dim("○")
+        },
+        s.bold(&r.name),
+    ];
+    if let Some(problem) = r.problem.as_ref().filter(|_| r.error.is_some()) {
+        parts.push(problem.shown(s));
+        return format!("{}\n{}", parts.join("  "), under(s.dim(&problem.file())));
+    }
+    if !r.label.is_empty() && r.label != r.name {
+        parts.push(s.dim(&r.label));
+    }
+    parts.extend(r.work_status.as_ref().map(|status| status.shown(s)));
+    if r.services_total > 0 {
+        parts.push(format!(
+            "{}/{} services",
+            r.services_running, r.services_total
+        ));
+    }
+    if !r.exited.is_empty() {
+        parts.push(s.red(&exited_summary(&r.exited)));
+    }
+    if let Some(agents) = r.agents.as_ref().filter(|agents| !agents.is_empty()) {
+        parts.push(format!("agents: {}", agent_summary(agents, r.paused)));
+    }
+    if r.is_remote {
+        parts.push(s.dim("remote"));
+    }
+    if r.worktree {
+        parts.push(s.dim("worktree"));
+    }
+    if r.archived {
+        parts.push(s.dim("archived"));
+    }
+    if !r.root.is_empty() {
+        parts.push(s.dim(&shorten_home(&r.root)));
+    }
+    let mut o = format!("{}\n", parts.join("  "));
+    if let Some(note) = r.work_status.as_ref().and_then(WorkStatus::note) {
+        o.push_str(&under(note));
+    }
+    if let Some(problem) = &r.problem {
+        o.push_str(&under(problem.shown(s)));
+        o.push_str(&under(s.dim(&problem.file())));
     }
     o
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(value: &str) -> StatusEntry {
-        StatusEntry {
-            key: "pane".into(),
-            value: value.into(),
-            icon: String::new(),
-            color: String::new(),
-            priority: 0,
-            timestamp: 0,
-            agent_pid: 0,
-            pane_id: String::new(),
-            paused_at: 0,
-            shells: Vec::new(),
-        }
-    }
-
-    #[test]
-    fn counts_statuses_by_value() {
-        let entries = [entry("Running"), entry("Waiting"), entry("Running")];
-        let counts = count_by_value(&entries);
-        assert_eq!(counts.get("Running"), Some(&2));
-        assert_eq!(counts.get("Waiting"), Some(&1));
-        assert_eq!(counts.get("Done"), None);
-    }
-
-    #[test]
-    fn agent_summary_is_compact_and_sorted() {
-        let counts = count_by_value(&[entry("Waiting"), entry("Running"), entry("Running")]);
-        assert_eq!(agent_summary(&counts, 0), "2 running, 1 waiting");
-        assert_eq!(agent_summary(&counts, 1), "1 paused, 1 running, 1 waiting");
-        assert_eq!(agent_summary(&counts, 2), "2 paused, 1 waiting");
-    }
-
-    #[test]
-    fn remote_project_row_shows_its_ssh_dir_like_the_app() {
-        let dir = tempfile::tempdir().unwrap();
-        let ctx = Ctx {
-            lpm_dir: dir.path().to_path_buf(),
-            socket_override: Some(dir.path().join("none.sock")),
-        };
-        std::fs::create_dir_all(ctx.projects_dir()).unwrap();
-        std::fs::write(
-            ctx.project_path("api"),
-            "root: /local/stray\nssh:\n  host: h\n  user: u\n  dir: ~/code/api\nservices:\n  api: run-api\n",
-        )
-        .unwrap();
-        std::fs::write(
-            ctx.project_path("web"),
-            "root: /srv/web\nservices:\n  web: run-web\n",
-        )
-        .unwrap();
-
-        std::fs::write(ctx.settings_path(), r#"{"archivedProjects":{"web":1}}"#).unwrap();
-
-        let rows = collect_rows(&ctx, &HashSet::new());
-        let json = render_json(&rows);
-
-        assert_eq!(json["projects"][0]["archived"], false);
-        assert_eq!(json["projects"][1]["archived"], true);
-        assert_eq!(json["projects"][0]["name"], "api");
-        assert_eq!(json["projects"][0]["root"], "~/code/api");
-        assert_eq!(json["projects"][1]["root"], "/srv/web");
-        assert!(render_human(&Style { on: false }, &rows).contains("~/code/api"));
-    }
-}
+#[path = "list_tests.rs"]
+mod tests;

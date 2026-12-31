@@ -3,7 +3,7 @@ import { feedbackMeta, signedFeedback } from "../components/feedbackDraft";
 import { writeClipboard } from "../copyToClipboard";
 import { newIssueUrl } from "../githubIssue";
 import { toast } from "../notifications/toast";
-import type { SupportChat } from "./supportChatStore";
+import { useSupportChat, type SupportChat } from "./supportChatStore";
 
 // GitHub turns away a new-issue link much past this, so a longer fix goes by
 // the clipboard and the issue holds a place to paste it.
@@ -62,4 +62,5 @@ export async function sendFixAsIssue(chat: SupportChat, fix: { title: string; pa
     toast.success("The fix is copied. Paste it into the issue where it says.");
   }
   BrowserOpenURL(issue.url);
+  useSupportChat.getState().update(chat.id, { sentPatch: fix.patch });
 }

@@ -45,7 +45,7 @@ class SignInStoreTest {
             assertEquals("the agent browser", shown.place)
             assertFalse(shown.signingIn)
 
-            t.signin.answer(shown, "self")
+            t.signin.answer(shown, SignInAnswer("self"))
             t.settle()
             val sent = socket.sentOf("answerSignin").single()
             assertEquals("s1", sent.string("id"))
@@ -85,7 +85,7 @@ class SignInStoreTest {
         val first = t.signin.state.value.shown!!
         assertEquals(1, t.signin.state.value.waiting)
 
-        t.signin.answer(first, "deny")
+        t.signin.answer(first, SignInAnswer("deny"))
         socket.receive(
             """{"t":"answerSignin","id":"s1","ok":false,"error":"that request is gone"}"""
         )
@@ -111,7 +111,7 @@ class SignInStoreTest {
         val shown = t.signin.state.value.shown!!
         assertTrue(shown.fillable)
 
-        t.signin.answer(shown, "allow", always = true)
+        t.signin.answer(shown, SignInAnswer("allow", always = true))
         t.settle()
         val allow = socket.sentOf("answerSignin").single()
         assertEquals("allow", allow.string("decision"))
@@ -121,7 +121,7 @@ class SignInStoreTest {
             """{"t":"signinRequests","requests":[${withLogin("s1", "ask", "code")}]}"""
         )
         t.settle()
-        t.signin.answer(t.signin.state.value.shown!!, "code", code = "482913")
+        t.signin.answer(t.signin.state.value.shown!!, SignInAnswer("code", code = "482913"))
         t.settle()
         val code = socket.sentOf("answerSignin").last()
         assertEquals("code", code.string("decision"))
@@ -138,7 +138,7 @@ class SignInStoreTest {
         val shown = t.signin.state.value.shown!!
         var asked: String? = null
 
-        t.signin.answer(shown, "allow", ownerConfirms = {
+        t.signin.answer(shown, SignInAnswer("allow"), ownerConfirms = {
             asked = it
             false
         })
@@ -148,11 +148,11 @@ class SignInStoreTest {
         assertEquals(SignInStore.NOT_CONFIRMED, t.signin.state.value.error)
         assertNull(t.signin.state.value.answering)
 
-        t.signin.answer(shown, "allow")
+        t.signin.answer(shown, SignInAnswer("allow"))
         t.settle()
         assertTrue(socket.sentOf("answerSignin").isEmpty())
 
-        t.signin.answer(shown, "allow", ownerConfirms = { true })
+        t.signin.answer(shown, SignInAnswer("allow"), ownerConfirms = { true })
         t.settle()
         assertEquals("allow", socket.sentOf("answerSignin").single().string("decision"))
         assertNull(t.signin.state.value.error)
@@ -300,5 +300,31 @@ class SignInStoreTest {
                 "1 “Always” login went back to “Ask me each time”.",
             t.session.alerts.alerts.value.notice
         )
+    }
+
+    @Test
+    fun `a picked account's own rule asks for the screen lock, for a new password too`() = runTest {
+        val t = signInSession()
+        val socket = t.ready()
+        val dev = """{"id":"dev","username":"dev","rule":"ask","canFill":true}"""
+        val qa = """{"id":"qa","username":"qa","rule":"touchId","wrongPassword":true}"""
+        socket.receive(
+            """{"t":"signinRequests","requests":[{"id":"s1","site":"linear.app",""" +
+                """"stage":"asking","login":$dev,"accounts":[$dev,$qa]}]}"""
+        )
+        t.settle()
+        val shown = t.signin.state.value.shown!!.withAccount("qa")
+        val answer = SignInAnswer("password", login = "qa", password = "n3w")
+        t.signin.answer(shown, answer, ownerConfirms = { false })
+        t.settle()
+        assertTrue(socket.sentOf("answerSignin").isEmpty())
+
+        t.signin.answer(shown, answer, ownerConfirms = { true })
+        t.settle()
+        val sent = socket.sentOf("answerSignin").single()
+        assertEquals("password", sent.string("decision"))
+        assertEquals("qa", sent.string("login"))
+        assertEquals("n3w", sent.string("password"))
+        assertFalse(answer.toString().contains("n3w"))
     }
 }

@@ -124,6 +124,33 @@ pub fn tailscale_ip() -> Option<String> {
         .map(|ip| ip.to_string())
 }
 
+/// The addresses lpm can listen on for another machine, and the network each is
+/// on: `tailscale`, `lan` or `public`.
+pub fn listenable() -> Vec<(String, &'static str)> {
+    let mut found: Vec<(String, &'static str)> = Vec::new();
+    for ip in [tailscale_ip(), lan_ip()].into_iter().flatten() {
+        let known = found.iter().any(|(other, _)| *other == ip);
+        let network = ip.parse().ok().and_then(network_of);
+        if let Some(network) = network.filter(|_| !known) {
+            found.push((ip, network));
+        }
+    }
+    found
+}
+
+/// None for an address no other machine can reach.
+fn network_of(ip: Ipv4Addr) -> Option<&'static str> {
+    if ip.is_loopback() || ip.is_link_local() || ip.is_unspecified() {
+        None
+    } else if is_tailscale(&ip) {
+        Some("tailscale")
+    } else if ip.is_private() {
+        Some("lan")
+    } else {
+        Some("public")
+    }
+}
+
 fn is_tailscale(ip: &Ipv4Addr) -> bool {
     let o = ip.octets();
     o[0] == 100 && (64..=127).contains(&o[1])
@@ -140,6 +167,19 @@ mod tests {
         assert!(!is_tailscale(&Ipv4Addr::new(100, 63, 0, 1)));
         assert!(!is_tailscale(&Ipv4Addr::new(100, 128, 0, 1)));
         assert!(!is_tailscale(&Ipv4Addr::new(192, 168, 1, 10)));
+    }
+
+    #[test]
+    fn each_address_is_on_the_network_it_can_be_reached_from() {
+        let of = |ip: &str| network_of(ip.parse().unwrap());
+        assert_eq!(of("100.84.12.7"), Some("tailscale"));
+        assert_eq!(of("192.168.1.20"), Some("lan"));
+        assert_eq!(of("172.20.0.3"), Some("lan"));
+        assert_eq!(of("203.0.113.9"), Some("public"));
+        for none in ["127.0.0.1", "169.254.3.4", "0.0.0.0"] {
+            assert_eq!(of(none), None, "{none}");
+        }
+        assert!(listenable().iter().all(|(ip, _)| ip != "127.0.0.1"));
     }
 
     #[cfg(unix)]

@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -154,7 +155,7 @@ private fun ColumnScope.LoadedCards(stats: AgentStats, state: StatsUiState) {
     StatsSummaryTiles(stats, days, models.size)
     val activity = remember(stats, days) { UsageActivity.of(stats, days) }
     if (activity != null) {
-        SectionCard(stringResource(R.string.stats_token_activity)) { UsageActivityChart(activity) }
+        key(days, state.machine) { StatsActivityCard(activity) }
     }
     ProviderBreakdownCard(stats.providers, stats.totals.totalTokens)
     if (models.isNotEmpty()) StatsModelsCard(models)

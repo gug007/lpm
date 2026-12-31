@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// A terminal screen's title: the tab's name, how long its agent has been at it
-/// above, and the project's uncommitted changes below. The connection's status
+/// A terminal screen's title: the tab's name, its project above with how long the
+/// agent has been at it, and the uncommitted changes below. The connection's status
 /// takes the top line whenever the Mac isn't connected. While the Mac has other
 /// agents, a tap lists them all, the ones waiting on you first, and a swipe across
 /// the title moves to the next or the previous one.
@@ -12,6 +12,8 @@ struct TerminalTitle: View {
     let axis: CGFloat?
 
     private var offline: Bool { !model.demoMode && !model.link.isReady }
+
+    private var project: String { model.projectLabel(term.project) }
 
     private var agent: ProjectAgentRow? {
         model.agentRow(terminal: term.id, project: term.project).flatMap { $0.state == .idle ? nil : $0 }
@@ -27,9 +29,13 @@ struct TerminalTitle: View {
             if offline {
                 BarConnectionLine(line: model.link.statusLine)
             } else if let agent, let since = agent.since {
-                TerminalAgentLine(state: agent.state, since: since, until: agent.until, pause: agent.pause)
+                TitleProjectLine(project: project) {
+                    TerminalAgentLine(state: agent.state, since: since, until: agent.until, pause: agent.pause)
+                }
             } else if model.tellWhen.isArmed(term.id), let run = model.tellWhen.run(in: term) {
-                TerminalTellLine(run: run)
+                TitleProjectLine(project: project) { TerminalTellLine(run: run) }
+            } else {
+                TitleProjectLine(project: project)
             }
         }
     }
@@ -76,15 +82,14 @@ private struct AgentSwitchMenu: View {
     }
 }
 
-/// How long the agent has been at it, with its state named when that isn't plain
-/// work, in the state's color when it wants a look.
+/// The agent's state and how long it has been at it, in the state's color when it
+/// wants a look.
 private struct TerminalAgentLine: View {
     let state: AgentState
     let since: Int
     let until: Int?
     let pause: AgentPause?
 
-    private var word: String? { state == .working ? nil : state.label }
     private var textColor: Color { state == .needsYou || state == .error ? state.tint : .secondary }
 
     var body: some View {
@@ -92,7 +97,7 @@ private struct TerminalAgentLine: View {
             if let pause {
                 Text("\(AgentPause.label) · \(pause.shellsLabel)")
             } else {
-                if let word { Text("\(word) ·") }
+                Text(state.label)
                 ElapsedText(since: since, until: until, precise: true)
             }
         }

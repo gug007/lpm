@@ -7,6 +7,7 @@ name: 220-start-check
 tags: [demo, projects, services]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 - tapOn: "blog"
 - extendedWaitUntil:
     visible: "Tabs"

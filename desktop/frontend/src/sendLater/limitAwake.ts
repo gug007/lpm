@@ -11,6 +11,7 @@ import { MINUTE } from "./time";
 interface Before {
   mode: KeepAwakeMode;
   endsAt: number | null;
+  agentsAfter: boolean;
   // Until when the bar's button had it stay awake.
   until: number;
 }
@@ -31,7 +32,7 @@ export async function keepAwakeFor(id: string, at: number): Promise<void> {
   const before = await read();
   const after = await stayAwakeUntil(at);
   if (!before || after?.state.mode !== "timed" || after.endsAt === null) return;
-  const held = { mode: before.state.mode, endsAt: before.endsAt, until: after.endsAt };
+  const held = { mode: before.state.mode, endsAt: before.endsAt, agentsAfter: before.state.agentsAfter, until: after.endsAt };
   useLimitAwake.setState((s) => ({ held: { ...s.held, [id]: held } }));
 }
 
@@ -44,7 +45,7 @@ async function putBack(before: Before, waiting: ScheduledPrompt[]): Promise<void
   if (current?.state.mode !== "timed" || Math.abs((current.endsAt ?? 0) - before.until) > MOVED_MS) return;
   const left = Math.ceil(((before.endsAt ?? 0) - now) / MINUTE);
   const timed = before.mode === "timed";
-  await (timed && left > 0 ? KeepAwakeSet("timed", left) : KeepAwakeSet(timed ? "off" : before.mode)).catch(() => {});
+  await (timed && left > 0 ? KeepAwakeSet("timed", left) : KeepAwakeSet(timed ? (before.agentsAfter ? "agents" : "off") : before.mode)).catch(() => {});
 }
 
 // A prompt off the schedule before its time was canceled, wherever that was

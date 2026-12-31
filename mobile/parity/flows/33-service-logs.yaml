@@ -23,5 +23,15 @@ tags: [demo, projects, services]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-service-logs
+# Restarting leaves the sheet open on what the service prints next.
+- tapOn: "Restart"
+- extendedWaitUntil:
+    visible: "Restart"
+    timeout: 10000
+- assertVisible: "Running"
+- assertVisible: "Stop"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-restarted
 - tapOn: "Close"
 - assertVisible: "Tap a service for its logs."

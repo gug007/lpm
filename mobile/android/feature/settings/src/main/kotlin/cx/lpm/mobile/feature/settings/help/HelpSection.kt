@@ -22,6 +22,7 @@ import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.NavigationRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.LocalMachineNoun
+import cx.lpm.mobile.core.ui.shareText
 import cx.lpm.mobile.feature.settings.R
 
 /**
@@ -65,7 +66,7 @@ fun HelpSection(
         )
         NavigationRow(
             title = stringResource(R.string.settings_tell_friend),
-            onClick = { context.share("$tellFriendMessage\n\n$TELL_FRIEND_URL") },
+            onClick = { context.shareText("$tellFriendMessage\n\n$TELL_FRIEND_URL") },
             leading = { HelpIcon(DesignR.drawable.ic_ios_share) }
         )
     }
@@ -88,13 +89,6 @@ internal fun Context.open(url: String) {
     } catch (_: ActivityNotFoundException) {
         // No browser on this phone.
     }
-}
-
-internal fun Context.share(text: String) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_TEXT, text)
-    startActivity(Intent.createChooser(send, null))
 }
 
 internal const val LESSONS_URL = "https://lpm.cx/lessons"

@@ -20,6 +20,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -33,12 +34,14 @@ import cx.lpm.mobile.core.data.actions.ActionPopupPhase
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.CapsuleButton
+import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.SheetScaffold
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.model.ActionPagePrompts
 import cx.lpm.mobile.core.model.ActionPageView
 import cx.lpm.mobile.core.model.ActionPopupContent
 import cx.lpm.mobile.core.model.SessionKey
@@ -158,11 +161,16 @@ internal fun ActionPopupScreen(
     onPageFail: () -> Unit,
     view: ActionPageView = ActionPageView.Popup,
     fileReader: PageFileReader? = null,
-    onMessage: ((String, (String) -> Unit) -> Unit)? = null
+    onMessage: ((String, (String) -> Unit) -> Unit)? = null,
+    onErrors: (String) -> Unit = {},
+    onShowErrors: () -> Unit = {},
+    fixRows: (@Composable (detail: Int, prompt: () -> String?) -> Unit)? = null
 ) {
+    val errors = if (state.popup.content == null) 0 else state.popup.errors.errors.size
     SheetScaffold(
         title = state.title,
         onDone = onDone,
+        beforeDone = if (errors == 0) null else ({ ErrorCount(errors, onShowErrors) }),
         leading = {
             GlassIconButton(
                 icon = painterResource(DesignR.drawable.ic_refresh),
@@ -217,6 +225,19 @@ internal fun ActionPopupScreen(
                     }
                 )
 
+                is ActionPopupPhase.Broken -> ActionPageFailed(
+                    name = state.title,
+                    failure = phase.failure,
+                    onRetry = onRefresh,
+                    fixRows = fixRows?.let { rows ->
+                        {
+                            rows(R.string.page_failed_fix) {
+                                ActionPagePrompts.failed(state.title, phase.failure)
+                            }
+                        }
+                    }
+                )
+
                 is ActionPopupPhase.Shown -> Page(
                     content = phase.content,
                     state = state,
@@ -225,6 +246,7 @@ internal fun ActionPopupScreen(
                     view = view,
                     fileReader = fileReader,
                     onPageFail = onPageFail,
+                    onErrors = onErrors,
                     onMessage = onMessage
                 )
             }
@@ -272,6 +294,7 @@ private fun ColumnScope.Page(
     view: ActionPageView,
     fileReader: PageFileReader?,
     onPageFail: () -> Unit,
+    onErrors: (String) -> Unit,
     onMessage: ((String, (String) -> Unit) -> Unit)?
 ) {
     val colors = LpmTheme.colors
@@ -293,6 +316,9 @@ private fun ColumnScope.Page(
             page = state.popup.page,
             pushes = state.popup.pushes,
             onFailure = onPageFail,
+            name = state.title.takeIf { fills },
+            clears = state.popup.clears,
+            onErrors = onErrors,
             onMessage = onMessage,
             modifier = if (fills) {
                 Modifier
@@ -323,6 +349,19 @@ private fun ColumnScope.Page(
             )
         }
     }
+}
+
+/** How many errors the page had, there only once it has one. */
+@Composable
+private fun ErrorCount(count: Int, onClick: () -> Unit) {
+    GlassCapsuleButton(
+        text = "$count",
+        onClick = onClick,
+        icon = painterResource(DesignR.drawable.ic_error),
+        color = LpmTheme.colors.red,
+        textStyle = LpmTheme.typography.subheadline,
+        contentDescription = pluralStringResource(R.plurals.page_errors_count, count, count)
+    )
 }
 
 /** How old the page's data is, beside the title, kept current. */

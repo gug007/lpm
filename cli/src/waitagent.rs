@@ -1,14 +1,13 @@
 //! `lpm wait --agent` — block until a project's AI agents settle. Agent statuses
 //! live only in the app, so this polls its status socket and needs it running.
 
+use crate::agent_rows;
 use crate::config::{self, Ctx};
 use crate::control;
 use crate::error::{resolve_status_target, RunError};
 use crate::statussock::{self, StatusEntry};
-use crate::style::{status_value, Style};
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::io::IsTerminal;
 use std::time::{Duration, Instant};
 
 /// Polling the app socket is more expensive than a local port check, so the
@@ -141,7 +140,7 @@ fn statuses_json(entries: &[StatusEntry]) -> Vec<Value> {
                 "paneID": e.pane_id,
                 "timestamp": e.timestamp,
             });
-            e.add_pause(&mut status);
+            e.add_details(&mut status);
             status
         })
         .collect()
@@ -182,17 +181,11 @@ pub fn run(ctx: &Ctx, project: Option<&str>, timeout: i64, as_json: bool) -> Res
                     "statuses": statuses_json(entries),
                 }));
             } else {
-                println!("agents settled after {:.1}s", start.elapsed().as_secs_f64());
-                let style = Style {
-                    on: std::io::stdout().is_terminal(),
-                };
-                for e in entries {
-                    println!(
-                        "  {}  {}",
-                        style.bold(&e.key),
-                        status_value(&style, &e.value)
-                    );
-                }
+                let style = crate::term::stdout_style();
+                let (asks, rows) = agent_rows::settled(&style, entries);
+                let asks = asks.map(|asks| format!(", and {asks}")).unwrap_or_default();
+                println!("agents settled after {:.1}s{asks}", start.elapsed().as_secs_f64());
+                print!("{rows}");
             }
             return Ok(());
         }
@@ -228,14 +221,9 @@ mod tests {
         StatusEntry {
             key: key.into(),
             value: value.into(),
-            icon: String::new(),
-            color: String::new(),
-            priority: 0,
             timestamp,
-            agent_pid: 0,
             pane_id: pane.into(),
-            paused_at: 0,
-            shells: Vec::new(),
+            ..Default::default()
         }
     }
 

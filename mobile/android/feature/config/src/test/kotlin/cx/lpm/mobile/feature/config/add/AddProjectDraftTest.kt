@@ -107,9 +107,9 @@ class AddProjectDraftTest {
         assertEquals("~/.ssh/id_ed25519", picked.identityFile)
         assertEquals("deploy-staging", picked.name)
 
-        val same = picked.editingHost("staging", hosts)
+        val same = picked.editingHost("staging")
         assertEquals("staging", same.hostPick)
-        val other = picked.editingHost("staging2", hosts)
+        val other = picked.editingHost("staging2")
         assertEquals(MANUAL_HOST_PICK, other.hostPick)
         assertEquals("deploy-staging2", other.name)
 

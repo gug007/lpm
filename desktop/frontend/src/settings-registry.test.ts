@@ -28,6 +28,19 @@ describe("buildSearchEntries", () => {
     expect(ids(matchSettings(withTTS, "scrollback"))[0]).toBe("terminal.history");
   });
 
+  it("finds the ways to add a computer or a server by what they are for", () => {
+    for (const query of ["invite", "code invite", "add a"])
+      expect(ids(matchSettings(withTTS, query)), query).toContain("connections.addMac");
+    for (const query of ["ssh", "ssh server", "vps"])
+      expect(ids(matchSettings(withTTS, query)), query).toContain("connections.addLinuxHost");
+  });
+
+  it("finds who narrates videos, on any computer lpm runs on", () => {
+    for (const mac of [true, false])
+      for (const query of ["video", "narrator", "voice", "explaincast"])
+        expect(ids(matchSettings(buildSearchEntries({ experimentalTTS: false, mac }), query)), query).toContain("generate.videoAnswers");
+  });
+
   it("omits rows backed by macOS-only features elsewhere", () => {
     const pc = ids(buildSearchEntries({ experimentalTTS: true, mac: false }));
     expect(pc).not.toContain("ai.voiceToText");

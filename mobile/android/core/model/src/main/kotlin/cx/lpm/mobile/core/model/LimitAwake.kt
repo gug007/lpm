@@ -22,7 +22,12 @@ object LimitAwake {
     }
 
     /** Keep awake as it was, and until when the bar's button had it stay on. */
-    data class Before(val mode: MacKeepAwake.Mode, val endsAt: Instant?, val until: Instant)
+    data class Before(
+        val mode: MacKeepAwake.Mode,
+        val endsAt: Instant?,
+        val until: Instant,
+        val agentsAfter: Boolean = false
+    )
 
     /** A time this close needs no word: the Mac is in use. */
     private val Soon = Duration.ofMinutes(30)

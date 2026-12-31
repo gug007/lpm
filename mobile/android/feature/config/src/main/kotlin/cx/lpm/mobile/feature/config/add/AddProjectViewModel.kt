@@ -4,6 +4,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.config.ProjectConfigState
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
+import cx.lpm.mobile.core.data.config.SshCheckState
+import cx.lpm.mobile.core.data.config.SshCheckStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.SessionKey
@@ -25,12 +27,17 @@ data class AddProjectUiState(
     val sshHosts: List<SshHostInfo> = emptyList(),
     val sshHostsLoaded: Boolean = false,
     val sshHostsError: String? = null,
+    /** What the Mac found when it tried the server. */
+    val sshCheck: SshCheckState = SshCheckState(),
     val saving: Boolean = false,
     val mutationError: String? = null,
     /** The Mac added it: the sheet goes. */
     val done: Boolean = false
 ) {
-    val canCreate: Boolean get() = draft.isComplete(mode) && !saving
+    val canCreate: Boolean get() = draft.isComplete(mode) && !busy
+
+    /** The Mac is trying the server or adding the project. */
+    val busy: Boolean get() = saving || sshCheck.checking
 
     val sshHostsLoading: Boolean
         get() = !sshHostsLoaded && sshHostsError == null && sshHosts.isEmpty()
@@ -53,6 +60,7 @@ data class AddProjectUiState(
 @HiltViewModel
 class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel() {
     private val config: ProjectConfigStore? = sessions[SessionKey.Live]?.store()
+    private val check: SshCheckStore? = sessions[SessionKey.Live]?.store()
     private val mode = MutableStateFlow(AddProjectMode.Local)
     private val draft = MutableStateFlow(
         AddProjectDraft(
@@ -67,14 +75,16 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
     val uiState: StateFlow<AddProjectUiState> = combine(
         mode,
         draft,
-        config?.state ?: flowOf(ProjectConfigState())
-    ) { m, d, c ->
+        config?.state ?: flowOf(ProjectConfigState()),
+        check?.state ?: flowOf(SshCheckState())
+    ) { m, d, c, k ->
         AddProjectUiState(
             mode = m,
             draft = d,
             sshHosts = c.sshHosts,
             sshHostsLoaded = c.sshHostsLoaded,
             sshHostsError = c.sshHostsError,
+            sshCheck = k,
             saving = c.mutationInFlight,
             mutationError = c.mutationError,
             done = pendingToken?.let { c.mutationDoneToken > it } == true
@@ -85,6 +95,7 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
 
     fun selectMode(next: AddProjectMode) {
         if (next == mode.value) return
+        check?.clear()
         mode.value = next
         draft.update { it.rederived(next) }
         if (next == AddProjectMode.Ssh) config?.loadSshHosts()
@@ -114,18 +125,26 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
 
     fun editBranch(value: String) = draft.update { it.copy(branch = value) }
 
-    fun pickHost(pick: String) = draft.update { it.pickingHost(pick, hosts) }
+    fun pickHost(pick: String) = editServer { it.pickingHost(pick, hosts) }
 
-    fun editHost(value: String) = draft.update { it.editingHost(value, hosts) }
+    fun editHost(value: String) = editServer { it.editingHost(value) }
 
-    fun editUser(value: String) = draft.update { it.copy(user = value).rederived(mode.value) }
+    fun leaveHost() = editServer { it.leavingHost() }
 
-    fun editPort(value: String) = draft.update { it.copy(port = value) }
+    fun editUser(value: String) = editServer { it.copy(user = value).rederived(mode.value) }
 
-    fun editIdentityFile(value: String) = draft.update { it.copy(identityFile = value) }
+    fun editPort(value: String) = editServer { it.copy(port = value) }
 
-    fun editRemoteDir(value: String) = draft.update {
+    fun editIdentityFile(value: String) = editServer { it.copy(identityFile = value) }
+
+    fun editRemoteDir(value: String) = editServer {
         it.copy(remoteDir = value).rederived(mode.value)
+    }
+
+    // What the server said is about the fields it was asked with.
+    private fun editServer(change: (AddProjectDraft) -> AddProjectDraft) {
+        draft.update(change)
+        check?.keep(draft.value.sshPayload())
     }
 
     fun editName(value: String) = draft.update { it.copy(name = value, nameEdited = true) }
@@ -135,6 +154,7 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
     fun create() {
         val store = config ?: return
         if (!uiState.value.canCreate) return
+        if (mode.value == AddProjectMode.Ssh) return createSsh(store)
         pendingToken = store.state.value.mutationDoneToken
         val d = draft.value
         val name = slugify(d.name)
@@ -151,9 +171,33 @@ class AddProjectViewModel @Inject constructor(sessions: MacSessions) : ViewModel
                 )
             }
 
-            AddProjectMode.Ssh -> store.createSshProject(name, d.sshPayload())
+            AddProjectMode.Ssh -> Unit
         }
     }
+
+    /**
+     * The Mac tries the server first, so what's wrong is fixed here and not in the
+     * project's config.
+     */
+    private fun createSsh(store: ProjectConfigStore) {
+        draft.update { it.leavingHost() }
+        val ssh = draft.value.sshPayload()
+        val add = {
+            pendingToken = store.state.value.mutationDoneToken
+            store.createSshProject(slugify(draft.value.name), ssh)
+        }
+        check?.run(ssh, add = add) ?: add()
+    }
+
+    fun addAnyway() = check?.addAnyway() ?: Unit
+
+    fun sshFaultTold() = check?.faultTold() ?: Unit
+
+    fun trustServer() = check?.trust() ?: Unit
+
+    fun clearCheck() = check?.clear() ?: Unit
+
+    override fun onCleared() = clearCheck()
 
     fun dismissMutationError() = config?.dismissMutationError()
 }

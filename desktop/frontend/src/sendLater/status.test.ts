@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ScheduledPrompt } from "../store/sendLater";
-import { promptStatus, queueHeading } from "./status";
+import { promptStatus, queueHeading, whenDoneCopy } from "./status";
 
 const NOW = new Date(2026, 9, 26, 14, 30).getTime();
 
@@ -65,6 +65,21 @@ describe("promptStatus for a prompt waiting on another tab", () => {
   it("names the tab it waits on", () => {
     expect(promptStatus(prompt({ after }), "after", NOW).title).toBe("Next, when builder finishes");
     expect(promptStatus(prompt({ after }), undefined, NOW).title).toBe("Next, when builder finishes");
+  });
+
+  it("counts the tabs it still waits for, and names the last one", () => {
+    const [tests, billing] = ["API tests", "Billing page"].map((label) => ({ projectName: "saas-app", historyKey: label, label }));
+    const several = prompt({ after: { ...after, also: [tests, billing] } });
+    expect(promptStatus(several, undefined, NOW).title).toBe("Next, when 3 tabs finish");
+    expect(promptStatus(several, "after", NOW, [tests, billing]).title).toBe("Next, when 2 tabs finish");
+    expect(promptStatus(several, "after", NOW, [billing]).title).toBe("Next, when Billing page finishes");
+    expect(promptStatus(several, "gone", NOW, [billing, tests]).title).toBe("Paused · Billing page was closed");
+    expect(promptStatus(several, "busy", NOW, []).title).toBe("Next, when Claude finishes");
+    expect(promptStatus({ ...several, state: "missed" }, undefined, NOW).title).toBe("Missed · lpm closed before 3 tabs finished");
+    expect(whenDoneCopy("claude", "Claude", several.after)).toEqual({
+      queued: "Sends when 3 tabs finish",
+      hint: "Waits for 3 tabs to finish, then sends",
+    });
   });
 
   it("says when that tab hit a problem or was closed", () => {

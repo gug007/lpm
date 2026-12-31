@@ -118,6 +118,7 @@ const LOCAL_ONLY_EXACT = new Set<string>([
   "popup_view_push",
   "popup_view_reply",
   "popup_view_close",
+  "framed_page_errors",
 ]);
 
 // Opening a tab on a phone goes to the computer the tab runs on, whose own phones
@@ -149,6 +150,9 @@ export const SERVER_LOGIN_COMMANDS = new Set<string>([
   "sites_page",
   // Tells the server as well, whose browser it is (logins/afar.rs).
   "site_remove",
+  "site_ask_again",
+  "login_vault_items",
+  "login_vault_item",
   "login_add",
   "login_edit",
   "login_remove",

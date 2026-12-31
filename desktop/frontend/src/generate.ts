@@ -8,7 +8,23 @@ export const GENERATE_REQUEST_EVENT = "generate-request";
 // A key's id: the cloud voices' (speech.ts) and the image models' alike.
 export type GenerateProvider = SpeechKeyId;
 export type GenerateApprovalMode = "each" | "project" | "always";
-export type GenerateDecision = "deny" | "once" | "project";
+export type GenerateDecision = "deny" | "once" | "project" | "raise";
+
+export interface GenerateAnswerGiven {
+  id: string;
+  decision: GenerateDecision;
+  prompt?: string;
+  key?: string;
+}
+
+// The image a request changes.
+export interface GenerateSource {
+  path: string;
+  // The path as the project sees it.
+  shown: string;
+  // The new image is saved over it.
+  replaced: boolean;
+}
 
 export interface GenerateRequest {
   id: string;
@@ -20,11 +36,15 @@ export interface GenerateRequest {
   provider: string;
   details: string[];
   cost: string;
+  cents: number;
   out: string;
+  source: GenerateSource | null;
   needsKey: GenerateProvider | null;
   keyLabel: string;
   projectGrant: boolean;
   overLimit: boolean;
+  // The limit in dollars "Allow up to $5 today" would set.
+  raise: number | null;
   today: string;
 }
 
@@ -67,6 +87,11 @@ export interface GeneratedRecord {
 
 export type GenerateKeys = Record<GenerateProvider, boolean>;
 
+/** How a key was saved: unchecked when its provider couldn't be asked about it. */
+export interface KeySaved {
+  checked: boolean;
+}
+
 export function generateKeysOf(value: unknown): GenerateKeys {
   const v = (value ?? {}) as Partial<GenerateKeys>;
   return { gemini: v.gemini === true, openai: v.openai === true, "google-cloud": v["google-cloud"] === true };
@@ -81,7 +106,7 @@ export function money(cents: number): string {
 }
 
 export function costLabel(cents: number): string {
-  return cents < 1 ? "under 1¢" : `about ${Math.round(cents)}¢`;
+  return cents < 1 ? "under 1¢" : `about ${money(cents)}`;
 }
 
 export function limitLabel(dollars: number): string {

@@ -282,6 +282,7 @@ pub(super) fn login(site: &str, code: Code) -> Login {
         owner: String::new(),
         with: vec![],
         saved: 0,
+        item: String::new(),
     }
 }
 
@@ -289,6 +290,7 @@ pub(super) fn secret(password: &str, with_key: bool) -> Secret {
     Secret {
         password: password.into(),
         totp: with_key.then(totp),
+        item: None,
     }
 }
 
@@ -312,6 +314,7 @@ pub(super) struct Tester {
     /// They cancelled before the sign-in reached the agents.
     pub cancelled: bool,
     pub commits: usize,
+    pub another: bool,
 }
 
 pub(super) fn tester() -> Tester {
@@ -324,10 +327,15 @@ pub(super) fn tester() -> Tester {
         stops: false,
         cancelled: false,
         commits: 0,
+        another: false,
     }
 }
 
 impl Person for Tester {
+    fn another_account(&self) -> bool {
+        self.another
+    }
+
     fn code(&mut self, site: &str, refused: usize) -> CodeAnswer {
         self.asked += 1;
         self.sites.push(site.into());
@@ -359,8 +367,7 @@ impl Person for Tester {
 
 pub(super) fn why(result: Result<(), Failure>) -> String {
     match result {
-        Err(Failure::Reason(why)) => why,
-        Err(_) => "gave up".into(),
+        Err(failure) => failure.why().unwrap_or("gave up".into()),
         Ok(()) => "signed in".into(),
     }
 }

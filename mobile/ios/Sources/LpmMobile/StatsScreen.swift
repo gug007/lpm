@@ -93,7 +93,9 @@ private struct StatsBody: View {
             } else {
                 let models = usageModelRows(stats.models)
                 StatsSummaryTiles(stats: stats, days: days, modelCount: models.count)
-                if let chart = UsageActivityChart(stats, days: days) { StatsActivityCard(chart: chart) }
+                if let chart = UsageActivityChart(stats, days: days) {
+                    StatsActivityCard(chart: chart).id("\(days) \(machine)")
+                }
                 ProviderBreakdownCard(providers: stats.providers, total: stats.totals.totalTokens)
                 if !models.isEmpty { StatsModelsCard(rows: models) }
                 StatsProjectsCard(rows: UsageProjects.rows(stats.projects, copies: stats.copies),
@@ -368,12 +370,22 @@ private struct StatsLoadingSkeleton: View {
 
 struct StatsSectionCard<Content: View>: View {
     let title: String
+    var detail: String?
     @ViewBuilder var content: () -> Content
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
+            HStack {
+                Text(title)
+                    .fontWeight(.semibold)
+                if let detail {
+                    Spacer(minLength: 8)
+                    Text(detail)
+                        .foregroundStyle(.secondary)
+                }
+            }
+            .font(.subheadline)
+            .lineLimit(detail == nil ? nil : 1)
             content()
         }
         .frame(maxWidth: .infinity, alignment: .leading)

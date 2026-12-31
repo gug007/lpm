@@ -1,12 +1,13 @@
-import { useMemo } from "react";
+import { useContext, useMemo } from "react";
 import { ArrowUp, Video } from "lucide-react";
 import type { PromptItem } from "../../conversation/types";
+import { inOwnWords } from "../../conversation/ownWords";
 import { promptLabel } from "../../conversation/promptLabel";
 import { clockLabel } from "../../sendLater/time";
 import { ConversationPinsChip } from "./ConversationPinsChip";
 import { ConversationPromptList, type ListedPrompt } from "./ConversationPromptList";
 import { ConversationPromptStep } from "./ConversationPromptStep";
-import { COLUMN, HAIRLINE } from "./conversationScope";
+import { COLUMN, ConversationScopeContext, HAIRLINE } from "./conversationScope";
 import type { ChatPins } from "./useChatPins";
 
 // One line across the top of the chat: the prompt of the turn being read, which
@@ -36,7 +37,8 @@ export function ConversationPinnedPrompt({
   /** To the prompt in that row. */
   onGo: (row: string) => void;
 }) {
-  const text = item?.text;
+  const own = useContext(ConversationScopeContext)?.own;
+  const text = item && inOwnWords(item, own).text;
   const said = useMemo(() => (text === undefined ? undefined : promptLabel(text)), [text]);
   return (
     <div

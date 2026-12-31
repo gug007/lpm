@@ -1,46 +1,101 @@
+import { FileText } from "lucide-react";
 import { useState } from "react";
+import { importReplaces, type ImportPreview } from "../../configImport";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
+import { TEXT_ACTION } from "../ui/buttons";
+import { ImportItemRow } from "./ImportItemRow";
 
-// What importing a config replaces, before the file is chosen. Mounted while open,
-// so the box starts clear each time.
+const LIST =
+  "divide-y divide-[var(--border)] overflow-hidden rounded-[9px] border border-[var(--border)] bg-[var(--bg-secondary)]";
+const HEAD = "mb-1.5 mt-4 flex min-h-6 items-center gap-1 text-xs text-[var(--text-muted)]";
+const COUNT = "text-[var(--text-secondary)]";
+
+// What the chosen file would bring in, and which of the things that exist already
+// it replaces. Nothing changes until Import. Mounted while open, so every choice
+// starts at Keep mine.
 export function ImportConfigDialog({
+  preview,
   onCancel,
   onConfirm,
 }: {
+  preview: ImportPreview;
   onCancel: () => void;
-  onConfirm: (overwrite: boolean) => void;
+  onConfirm: (replace: string[]) => void;
 }) {
-  const [overwrite, setOverwrite] = useState(false);
+  const [replace, setReplace] = useState<ReadonlySet<string>>(new Set());
+  const { fresh, taken } = preview;
+  const all = replace.size === taken.length;
+
+  const choose = (id: string, on: boolean) =>
+    setReplace((prev) => {
+      const next = new Set(prev);
+      if (on) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+
   return (
     <ConfirmDialog
       open
       title="Import config"
+      widthClassName="w-[440px]"
       body={
         <>
-          <p>
-            Your settings, global config and AI writing instructions are always replaced by the ones in the file. Your
-            current setup is backed up first.
-          </p>
-          <label className="mt-4 flex cursor-pointer items-start gap-2 text-[var(--text-primary)]">
-            <input
-              type="checkbox"
-              checked={overwrite}
-              onChange={(e) => setOverwrite(e.target.checked)}
-              className="mt-0.5"
-            />
-            <span>
-              Overwrite existing projects and templates
-              <span className="block text-[11px] text-[var(--text-muted)]">
-                When off, projects and templates with the same name keep yours. When on, the file's scripts folder
-                replaces yours too.
-              </span>
+          <div className="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+            <FileText size={13} aria-hidden className="shrink-0" />
+            <span className="min-w-0 truncate" title={preview.path}>
+              {preview.file}
             </span>
-          </label>
+          </div>
+          <div className="-mr-2 max-h-[45vh] overflow-y-auto pr-2">
+            {fresh.length > 0 && (
+              <section aria-label="New">
+                <div className={HEAD}>
+                  New <span className={COUNT}>{fresh.length}</span>
+                </div>
+                <ul className={LIST}>
+                  {fresh.map((item) => (
+                    <ImportItemRow key={item.id} item={item} />
+                  ))}
+                </ul>
+              </section>
+            )}
+            {taken.length > 0 && (
+              <section aria-label="You already have">
+                <div className={HEAD}>
+                  You already have <span className={COUNT}>{taken.length}</span>
+                  {taken.length > 2 && (
+                    <button
+                      type="button"
+                      onClick={() => setReplace(all ? new Set() : new Set(taken.map((item) => item.id)))}
+                      className={`${TEXT_ACTION} ml-auto`}
+                    >
+                      {all ? "Keep all mine" : "Replace all"}
+                    </button>
+                  )}
+                </div>
+                <ul className={LIST}>
+                  {taken.map((item) => (
+                    <ImportItemRow
+                      key={item.id}
+                      item={item}
+                      replace={replace.has(item.id)}
+                      onReplace={(on) => choose(item.id, on)}
+                    />
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
+          {fresh.length + taken.length === 0 && (
+            <p className="mt-3 text-xs">There are no projects or templates in this file.</p>
+          )}
+          <p className="mt-3.5 text-xs leading-normal text-[var(--text-muted)]">{importReplaces(preview)}</p>
         </>
       }
-      confirmLabel="Choose file…"
+      confirmLabel="Import"
       onCancel={onCancel}
-      onConfirm={() => onConfirm(overwrite)}
+      onConfirm={() => onConfirm([...replace])}
     />
   );
 }

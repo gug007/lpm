@@ -372,10 +372,13 @@ export function JobEditorModal({
 
   const { requestClose, guardOpen, dialog } = useDiscardGuard({
     open,
-    entity: "automation",
+    name: editing ? editing.job.label || editing.job.id : null,
+    noun: "automation",
     isDirty: () => touched,
+    blocked: () => validationError ?? (imagesPending ? "An attached image is still saving" : null),
     saving,
     onClose,
+    onSave: () => void save(),
   });
 
   // A scope the picker can't rewrite: a repo job is declared by the project's own

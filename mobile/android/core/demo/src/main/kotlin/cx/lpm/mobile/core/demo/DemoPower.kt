@@ -14,6 +14,7 @@ internal fun DemoServer.registerPowerHandlers() {
         world.powerArmed = o.bool("on") ?: true
         answerPower("sleepWhenIdle", withState = true)
         pushPower()
+        pushKeepAwake()
     }
 }
 

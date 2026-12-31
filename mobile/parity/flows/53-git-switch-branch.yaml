@@ -33,10 +33,38 @@ tags: [demo, git]
     timeout: 5000
 - assertVisible: "Merged pull request #408: Fix cart badge count"
 - takeScreenshot: 1-branches
+# The search goes over both groups, in any case; one with nothing in it goes.
+- tapOn: "Search branches"
+- inputText: "CART"
+- extendedWaitUntil:
+    notVisible: "feat/checkout-redesign"
+    timeout: 5000
+- assertVisible: "fix/cart-badge"
+- assertVisible: "Local"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1b-search
+- eraseText: 10
+- inputText: "zzz"
+- extendedWaitUntil:
+    visible: "No Results for.*zzz.*"
+    timeout: 5000
+- eraseText: 10
+- extendedWaitUntil:
+    visible: "feat/checkout-redesign"
+    timeout: 5000
+- hideKeyboard:
+    optional: true
+- runFlow:
+    when:
+      visible: "Close"
+      platform: iOS
+    commands:
+      - tapOn: "Close"
 # "+" is labelled "New branch" on both platforms.
 - tapOn: "New branch"
 - extendedWaitUntil:
-    visible: "Creates a new branch off the current HEAD and checks it out."
+    visible: "Starts from feat/checkout-redesign and switches to it\\. Your 4 uncommitted files come along\\."
     timeout: 5000
 - assertVisible: "New Branch"
 - assertVisible: "From Issue…"
@@ -46,7 +74,7 @@ tags: [demo, git]
 # is tapped again while the sheet stays.
 - repeat:
     while:
-      visible: "Creates a new branch off the current HEAD and checks it out."
+      visible: "Starts from feat/checkout-redesign and switches to it\\. Your 4 uncommitted files come along\\."
     times: 3
     commands:
       - waitForAnimationToEnd:

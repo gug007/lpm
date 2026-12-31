@@ -1,10 +1,5 @@
 package cx.lpm.mobile.feature.projects.list
 
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -137,13 +132,7 @@ fun ProjectsScreen(
             }
         }
         UndoBar(message = state.pendingArchive?.let { archivedMessage(it) }, onUndo = onUndoArchive)
-        AnimatedVisibility(
-            visible = state.duplicateProgress != null,
-            enter = slideInVertically { it } + fadeIn(),
-            exit = slideOutVertically { it } + fadeOut()
-        ) {
-            state.duplicateProgress?.let { DuplicateProgressBar(it) }
-        }
+        DuplicateProgressHud(state.duplicateProgress)
         Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars)) { slots.bottomBar() }
     }
 }
@@ -234,6 +223,7 @@ private fun ProjectsList(
                     .padding(top = ListTopPadding, bottom = room)
             ) {
                 slots.leadingRows()
+                slots.diskLow()
                 state.tip?.let { tip ->
                     ListSection { TipCard(tip, onClose = { actions.closeTip(tip) }) }
                 }
@@ -317,6 +307,14 @@ private fun MachineCards(state: ProjectsUiState, actions: ListActions, edgeRows:
                     AgentEdgeRow(edgeRows, header.key, header.foldedAgents) {
                         MachineListItem(header, actions.machines)
                     }
+                },
+                footer = header.trouble?.wakeHint?.let {
+                    stringResource(
+                        when (it) {
+                            WakeHint.Mac -> ProjectsR.string.machine_wake_hint_mac
+                            WakeHint.Other -> ProjectsR.string.machine_wake_hint
+                        }
+                    )
                 }
             ) {
                 state.rows

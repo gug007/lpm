@@ -19,6 +19,9 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutoPullMode
+import cx.lpm.mobile.core.model.ChatModel
+import cx.lpm.mobile.core.model.ChatModelChoice
+import cx.lpm.mobile.core.model.ChatModelOption
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
@@ -96,6 +99,75 @@ class ProjectMenuItemsTest {
     }
 
     private fun top(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top
+
+    @Test
+    fun duplicateSitsBetweenAboutAndConfigureUnlessTheProjectMakesNoCopies() {
+        var duplicate by mutableStateOf<(() -> Unit)?>({ events += "duplicate" })
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = storefront,
+                            actions = ProjectMenuActions(about = {}, duplicate = duplicate)
+                        )
+                    }
+                }
+            }
+        }
+        assertTrue(top("About…") < top("Duplicate…"))
+        assertTrue(top("Duplicate…") < top("Configure…"))
+        compose.onNodeWithText("Duplicate…").performScrollTo().performClick()
+        assertEquals(listOf("duplicate"), events)
+        duplicate = null
+        compose.onNodeWithText("Duplicate…").assertDoesNotExist()
+    }
+
+    @Test
+    fun aChatsModelSwitchesFromItsSubmenu() {
+        val running = ChatModel(
+            cli = "codex",
+            model = "sol",
+            effort = "high",
+            label = "GPT-6.1 Sol",
+            effortLabel = "High",
+            models = listOf(ChatModelOption("sol", "GPT-6.1 Sol")),
+            more = listOf(ChatModelOption("astra", "GPT-6 Astra")),
+            efforts = listOf(ChatModelOption("low", "Low"), ChatModelOption("high", "High"))
+        )
+        var choice by mutableStateOf(running to true)
+        compose.setContent {
+            LpmTheme {
+                Box {
+                    ContextMenu(expanded = true, onDismissRequest = {}) {
+                        ProjectMenuItems(
+                            state = ProjectMenuUiState(),
+                            project = storefront,
+                            actions = ProjectMenuActions(
+                                model = ChatModelChoice(
+                                    choice.first,
+                                    switching = false,
+                                    enabled = choice.second,
+                                    onPickModel = { events += "model $it" },
+                                    onPickLevel = { events += "level $it" }
+                                )
+                            )
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("GPT-6.1 Sol · High").assertIsEnabled()
+        choice = ChatModel("claude") to false
+        compose.onNodeWithText("Not reported yet").assertIsNotEnabled()
+        choice = running to true
+        compose.onNodeWithText("GPT-6.1 Sol · High").performClick()
+        compose.onNodeWithText("Codex saves this as your default for new sessions too.")
+            .assertExists()
+        compose.onNodeWithText("Low").performScrollTo().performClick()
+        assertEquals(listOf("level low"), events)
+    }
 
     @Test
     fun codexAccountFollowsClaudeAccount() {

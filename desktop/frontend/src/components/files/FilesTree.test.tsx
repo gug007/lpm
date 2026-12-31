@@ -2,6 +2,8 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("../../../bridge/runtime", () => ({ OnFileDrop: vi.fn(), OnFileDropOff: vi.fn() }));
+
 import { isMac } from "../../platform";
 import type { NameEditView } from "./FilesNameInput";
 import { FilesTree } from "./FilesTree";

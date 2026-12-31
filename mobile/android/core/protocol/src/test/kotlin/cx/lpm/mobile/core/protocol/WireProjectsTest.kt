@@ -318,7 +318,15 @@ class WireProjectsTest {
     @Test
     fun newProjects() {
         assertFrame("""{ "t": "listDirs", "path": "~" }""", Wire.listDirs("~"))
+        assertFrame(
+            """{ "t": "makeDir", "path": "/Users/me", "name": "shop" }""",
+            Wire.makeDir("/Users/me", "shop")
+        )
         assertFrame("""{ "t": "listSshHosts" }""", Wire.listSshHosts())
+        assertFrame(
+            """{ "t": "checkSshProject", "reqId": "r1", "ssh": { "host": "box" }, "trustHost": true }""",
+            Wire.checkSshProject("r1", buildJsonObject { put("host", "box") }, trustHost = true)
+        )
         assertFrame(
             """{ "t": "createProject", "name": "blog", "root": "~/code/blog" }""",
             Wire.createProject("blog", "~/code/blog")

@@ -3,6 +3,7 @@ import { lineText } from "../ansi";
 import type { SeedLine, SeedService } from "../seed/types";
 import { emitEvent } from "../ipc";
 import { portIn } from "./copyPorts";
+import { installFirst } from "./startInstalls";
 import { changed, project, record, type Project } from "./state";
 
 const MAX_LINES = 400;
@@ -153,12 +154,14 @@ function withProject(name: unknown, act: (p: Project) => void): null {
 
 export const serviceCommands: CommandMap = {
   start_project: ({ name, profile }) =>
-    withProject(name, (p) => {
-      if (profile) p.lastProfile = String(profile);
-      runOnly(p, withDeps(p, profileServices(p, String(profile ?? ""))), String(profile ?? ""));
-    }),
+    installFirst(name, () =>
+      withProject(name, (p) => {
+        if (profile) p.lastProfile = String(profile);
+        runOnly(p, withDeps(p, profileServices(p, String(profile ?? ""))), String(profile ?? ""));
+      }),
+    ),
   start_project_with_services: ({ name, services }) =>
-    withProject(name, (p) => runOnly(p, withDeps(p, services as string[]))),
+    installFirst(name, () => withProject(name, (p) => runOnly(p, withDeps(p, services as string[])))),
   stop_project: ({ name }) => withProject(name, (p) => runOnly(p, [])),
   stop_project_service: ({ name, serviceName }) =>
     withProject(name, (p) => runOnly(p, [...p.running].filter((s) => s !== serviceName))),

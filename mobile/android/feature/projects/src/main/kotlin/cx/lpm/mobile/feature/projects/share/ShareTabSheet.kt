@@ -1,7 +1,6 @@
 package cx.lpm.mobile.feature.projects.share
 
 import android.content.ClipData
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,6 +49,7 @@ import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TabShare
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.PresentationScope
+import cx.lpm.mobile.core.ui.shareText
 import cx.lpm.mobile.feature.projects.R
 
 /**
@@ -241,12 +241,7 @@ private fun LinkSection(share: TabShare, copied: Boolean, error: String?, onCopy
         ButtonRow(
             text = stringResource(R.string.share_send),
             icon = painterResource(DesignR.drawable.ic_ios_share),
-            onClick = {
-                val send = Intent(Intent.ACTION_SEND)
-                    .setType("text/plain")
-                    .putExtra(Intent.EXTRA_TEXT, share.link)
-                context.startActivity(Intent.createChooser(send, null))
-            }
+            onClick = { context.shareText(share.link) }
         )
         share.qrLink?.let { qr ->
             ButtonRow(

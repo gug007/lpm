@@ -27,9 +27,10 @@ export function TtsCloudRows({ provider }: { provider: SpeechProvider }) {
       </SettingsRow>
     );
   }
-  const afterKey = () => {
+  const afterKey = <T,>(outcome: T): T => {
     forgetSpeechVoices(commands.speech, model.key);
     reload();
+    return outcome;
   };
   const saved = keys ? keys[model.key] : null;
 
@@ -49,6 +50,7 @@ export function TtsCloudRows({ provider }: { provider: SpeechProvider }) {
       keyRow={
         shows("tts.key") && (
           <SpeechKeyRow
+            key={model.key}
             id="tts.key"
             keyId={model.key}
             keyLabel={model.keyLabel}

@@ -13,10 +13,16 @@ export interface SearchHit {
 export interface SearchGroup {
   page: string;
   hits: SearchHit[];
+  // Places outside Settings, last.
+  elsewhere?: boolean;
+}
+
+export function isElsewhere(entry: SettingsSearchEntry): boolean {
+  return entry.kind === "view" && !!entry.elsewhere;
 }
 
 export function pageOf(entry: SettingsSearchEntry): string {
-  return entry.kind === "row" ? TAB_TITLES[entry.tab] : entry.label;
+  return entry.kind === "row" ? TAB_TITLES[entry.tab] : (entry.page ?? entry.label);
 }
 
 // The keywords that found the words of the query the result doesn't show.
@@ -28,17 +34,25 @@ function keywordsOnly(entry: SettingsSearchEntry, tokens: string[]): string[] {
 }
 
 // Ranked results under their pages, pages in the order their best result
-// ranks. Reading the groups top to bottom gives the keyboard order.
+// ranks, and what is outside Settings after them all. Reading the groups top to
+// bottom gives the keyboard order.
 export function groupSearchResults(results: SettingsSearchEntry[], query: string): SearchGroup[] {
   const tokens = queryTokens(query);
   const groups = new Map<string, SearchHit[]>();
+  const elsewhere: SearchHit[] = [];
   for (const entry of results) {
+    if (isElsewhere(entry)) {
+      elsewhere.push({ entry, keywords: keywordsOnly(entry, tokens) });
+      continue;
+    }
     const page = pageOf(entry);
     const hits = groups.get(page) ?? [];
     hits.push({ entry, keywords: keywordsOnly(entry, tokens) });
     groups.set(page, hits);
   }
-  return [...groups].map(([page, hits]) => ({ page, hits }));
+  const found: SearchGroup[] = [...groups].map(([page, hits]) => ({ page, hits }));
+  if (elsewhere.length > 0) found.push({ page: "Elsewhere", hits: elsewhere, elsewhere: true });
+  return found;
 }
 
 // Every place each word of the query shows in the text.

@@ -22,8 +22,10 @@ import cx.lpm.mobile.feature.automations.format.automationCurrencyText
 import cx.lpm.mobile.feature.automations.format.automationDurationText
 import cx.lpm.mobile.feature.automations.format.automationEntryLabel
 import cx.lpm.mobile.feature.automations.format.automationEntryTone
+import cx.lpm.mobile.feature.automations.format.automationFixPrompt
 import cx.lpm.mobile.feature.automations.format.automationIsCommandOutput
 import cx.lpm.mobile.feature.automations.format.automationMatching
+import cx.lpm.mobile.feature.automations.format.automationOffersFix
 import cx.lpm.mobile.feature.automations.format.automationOffersRunAgain
 import cx.lpm.mobile.feature.automations.format.automationResultTone
 import cx.lpm.mobile.feature.automations.format.automationRunAgainBlocked
@@ -83,6 +85,8 @@ data class AutomationConversationUiState(
     val otherRoot: Long? = null,
     /** The run going now is this conversation's, and the Mac says so. */
     val canStop: Boolean = false,
+    /** What an agent is told to fix the failed command with; null when it can't take it on. */
+    val fixPrompt: String? = null,
     /** What the ended run offers; null while its automation or conversation is under way. */
     val runActions: RunActionsUi? = null,
     /** The run asked for from here goes: its page is next. */
@@ -154,7 +158,9 @@ internal fun AutomationsState.conversationState(
     clock: AutomationClock,
     liveSince: Long,
     asked: AutomationRunAsked = AutomationRunAsked(),
-    projectLabel: (String) -> String = { it }
+    projectLabel: (String) -> String = { it },
+    /** The Mac starts agents in this project. */
+    canFix: Boolean = false
 ): AutomationConversationUiState {
     val key = automationKey(project, jobId)
     val job = automationMatching(jobs, project, jobId)
@@ -174,6 +180,9 @@ internal fun AutomationsState.conversationState(
     }
     val askWhen = (entries.flatMap { it.asks } + runAsks).associate {
         it.id to automationAskWhen(it, clock.now.epochSecond, clock::clock)
+    }
+    val ended = thread.takeIf {
+        pendingMessage == null && scene.live == null && !here.running
     }
     return AutomationConversationUiState(
         job = job,
@@ -199,14 +208,18 @@ internal fun AutomationsState.conversationState(
             automationThreadAnswered(it, automationThreads(history[key].orEmpty()))?.root?.at
         },
         canStop = here.run != null && (liveRunGoes || scene.live != null),
-        runActions = if (
-            job == null || thread == null || pendingMessage != null || scene.live != null ||
-            here.running
-        ) {
+        fixPrompt = if (job == null || ended == null || !canFix) {
             null
         } else {
-            val again = automationOffersRunAgain(automationThreads(history[key].orEmpty()), thread)
-            val terminalIn = thread.tail.terminalIn
+            automationFixPrompt(job, ended.root).takeIf {
+                automationOffersFix(job, automationThreads(history[key].orEmpty()), ended)
+            }
+        },
+        runActions = if (job == null || ended == null) {
+            null
+        } else {
+            val again = automationOffersRunAgain(automationThreads(history[key].orEmpty()), ended)
+            val terminalIn = ended.tail.terminalIn
             RunActionsUi(
                 runAgain = again,
                 blocked = if (again) automationRunAgainBlocked(job, project) else null,

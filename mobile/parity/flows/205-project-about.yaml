@@ -3,6 +3,7 @@ name: 205-project-about
 tags: [demo, projects]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 # mobile-app's About holds a Jira ticket and a Slack thread: their icons sit after its name.
 - extendedWaitUntil:
     visible: "2 links"

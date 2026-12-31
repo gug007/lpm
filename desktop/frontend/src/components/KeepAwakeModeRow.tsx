@@ -7,12 +7,15 @@ export function KeepAwakeModeRow({
   checked,
   label,
   detail,
+  bright = false,
   onSelect,
   children,
 }: {
   checked: boolean;
   label: string;
   detail?: string;
+  /** The detail is news about this choice, not what it means. */
+  bright?: boolean;
   onSelect?: () => void;
   children?: ReactNode;
 }) {
@@ -33,7 +36,11 @@ export function KeepAwakeModeRow({
   const focusRing = "outline-none focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60";
   const below = (children || detail) && (
     // As tall as a row of chips, so a row keeps its height when its chips come and go.
-    <span className="mt-1 flex min-h-[21px] items-center pl-[22px] text-[11px] leading-snug text-[var(--text-muted)]">
+    <span
+      className={`mt-1 flex min-h-[21px] items-center pl-[22px] text-[11px] leading-snug ${
+        bright ? "text-[var(--text-primary)]" : "text-[var(--text-muted)]"
+      }`}
+    >
       {children || detail}
     </span>
   );

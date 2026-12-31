@@ -35,15 +35,37 @@ struct PairPayload: Equatable {
 /// payload and dismisses. Requires `NSCameraUsageDescription` in Info.plist.
 struct QRScannerView: View {
     let onScan: (PairPayload) -> Void
+    let onEnterCode: () -> Void
+    /// Before Settings opens: iOS quits the app when the camera is allowed there.
+    let onOpenSettings: () -> Void
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
-    @State private var denied = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var denied = ScannerReturn.cameraRefused
     @State private var setupFailed = false
     @State private var hasTorch = false
     @State private var torchOn = false
 
     var body: some View {
         ZStack {
+            if denied {
+                CameraOffView(onOpenSettings: openSettings, onEnterCode: enterCode)
+            } else {
+                scanner
+            }
+            closeButton
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active, denied else { return }
+            ScannerReturn.forget()
+            denied = ScannerReturn.cameraRefused
+        }
+    }
+
+    private var scanner: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
             CameraPreview(
                 torchOn: torchOn,
                 onCode: { raw in
@@ -63,7 +85,7 @@ struct QRScannerView: View {
                     .foregroundStyle(.white)
                     .padding()
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-            } else if !denied {
+            } else {
                 ViewfinderCorners()
                     .stroke(.white, style: StrokeStyle(lineWidth: 5, lineCap: .round))
                     .frame(width: 240, height: 240)
@@ -72,33 +94,39 @@ struct QRScannerView: View {
             }
 
             VStack {
-                HStack {
-                    Spacer()
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.title2).foregroundStyle(.white).padding()
-                    }
-                }
                 Spacer()
-                if hasTorch && !denied { torchButton }
-                VStack(spacing: 12) {
-                    Text(denied
-                         ? "Camera access is off. Enable it in Settings, or enter the code manually."
-                         : "Scan the QR from lpm: + above your projects → Phone → Pair a device")
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
-                    if denied {
-                        Button("Open Settings") {
-                            if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-                        }
-                        .buttonStyle(.borderedProminent)
-                    }
-                }
-                .padding()
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
-                .padding()
+                if hasTorch { torchButton }
+                Text("Scan the QR from lpm: + above your projects → Phone → Pair a device")
+                    .font(.footnote)
+                    .multilineTextAlignment(.center)
+                    .padding()
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+                    .padding()
             }
         }
+    }
+
+    private var closeButton: some View {
+        Button { dismiss() } label: {
+            Image(systemName: "xmark")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(Color.primary)
+                .frame(width: 44, height: 44)
+                .background(denied ? AnyShapeStyle(Color(uiColor: .secondarySystemFill)) : AnyShapeStyle(.regularMaterial),
+                            in: Circle())
+        }
+        .accessibilityLabel("Close")
+        .padding(16)
+    }
+
+    private func openSettings() {
+        onOpenSettings()
+        if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+    }
+
+    private func enterCode() {
+        dismiss()
+        onEnterCode()
     }
 
     private var torchButton: some View {

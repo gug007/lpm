@@ -302,6 +302,31 @@ sealed interface WireSession {
         }
 
     /**
+     * What a chat's agent runs on, with the models and levels it can be switched to. Only for
+     * a Mac whose `features` has "chatModel", as is the one after it.
+     */
+    fun chatModel(project: String, terminalId: String, reqId: String): String = frame("chatModel") {
+        put("project", project)
+        put("terminalId", terminalId)
+        put("reqId", reqId)
+    }
+
+    /** Switch a chat's agent to a model or a level, the other empty. */
+    fun setChatModel(
+        project: String,
+        terminalId: String,
+        model: String,
+        effort: String,
+        reqId: String
+    ): String = frame("setChatModel") {
+        put("project", project)
+        put("terminalId", terminalId)
+        put("model", model)
+        put("effort", effort)
+        put("reqId", reqId)
+    }
+
+    /**
      * Pick one of a dialog's options, naming the report and the dialog it was picked
      * from, so the Mac types it only while both still stand.
      */
@@ -462,19 +487,25 @@ sealed interface WireSession {
     fun signinRequests(): String = frame("signinRequests")
 
     /**
-     * "deny", "self" or "allow" while a request asks ([always] sets the login to Always),
-     * "code" with the [code] the site asks for, "done" or "cancel" while signing in.
+     * "deny", "never", "self" or "allow" while a request asks ([always] sets the login to
+     * Always, [login] is the account picked here), "password" with a new [password] for a
+     * login the site refused, "code" with the [code] the site asks for, "done" or "cancel"
+     * while signing in.
      */
     fun answerSignin(
         id: String,
         decision: String,
         always: Boolean = false,
-        code: String? = null
+        code: String? = null,
+        login: String? = null,
+        password: String? = null
     ): String = frame("answerSignin") {
         put("id", id)
         put("decision", decision)
         if (always) put("always", true)
         code?.let { put("code", it) }
+        login?.let { put("login", it) }
+        password?.let { put("password", it) }
     }
 
     /**
@@ -512,6 +543,10 @@ sealed interface WireSession {
         put("mode", mode)
         if (minutes != null) put("minutes", minutes)
     }
+
+    fun disk(): String = frame("disk")
+
+    fun diskClean(): String = frame("diskClean")
 
     fun power(): String = frame("power")
 

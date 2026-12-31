@@ -50,6 +50,7 @@ tags: [demo, git]
     timeout: 3000
 - runFlow: subflows/open-create-pr.yaml
 - assertVisible: "Pull Request"
+- assertVisible: "Create as a draft"
 - assertVisible: "Close #38 on merge"
 - extendedWaitUntil:
     visible: "4 changed files aren't committed, so they won't be in this pull request\\."
@@ -87,15 +88,36 @@ tags: [demo, git]
 - extendedWaitUntil:
     visible: "Draft from .*"
     timeout: 5000
+# A draft is asked for once, and the project keeps it.
+# Both flip it at the switch, not at its title.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn:
+          containsChild: "Create as a draft"
+          point: "92%,50%"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn:
+          text: "Create as a draft"
+          index: 0
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 7-kept
 - tapOn: "Create"
 - extendedWaitUntil:
-    visible: "Pull request created"
+    visible: "Draft pull request created"
     timeout: 10000
 - assertVisible: "https://github.com/demo/storefront/pull/43"
-# Its checks have only started, and the sheet offers to merge once they pass.
+# Its checks have only started, and GitHub merges no draft, so the sheet says so.
 - extendedWaitUntil:
     visible: "2 running"
     timeout: 10000
-- assertVisible: "Merge When Checks Pass"
+- extendedWaitUntil:
+    visible: "Can't merge yet"
+    timeout: 5000
+- assertNotVisible: "Merge When Checks Pass"
 - takeScreenshot: 8-created

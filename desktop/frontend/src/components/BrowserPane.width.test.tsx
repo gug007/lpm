@@ -3,17 +3,18 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ bounds: [] as unknown[][], resized: new Set<() => void>() }));
+const h = vi.hoisted(() => ({ bounds: [] as unknown[][], zooms: [] as number[], resized: new Set<() => void>() }));
 
 vi.mock("../../bridge/commands", () => {
   const nothing = () => Promise.resolve();
   const names = [
-    "OpenBrowser", "SetBrowserTheme", "NavigateBrowser", "BrowserBack", "BrowserForward", "BrowserReload",
+    "OpenBrowser", "SetBrowserTheme", "FindInBrowser", "NavigateBrowser", "BrowserBack", "BrowserForward", "BrowserReload",
     "InspectBrowser", "LocalServerDown", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors",
     "CutPages",
   ];
   return {
     ...Object.fromEntries(names.map((n) => [n, nothing])),
+    SetBrowserZoom: async (_id: string, zoom: number) => void h.zooms.push(zoom),
     SetBrowserBounds: (...args: unknown[]) => {
       h.bounds.push(args);
       return Promise.resolve();
@@ -28,10 +29,13 @@ vi.mock("../platform", async (original) => ({
 }));
 vi.mock("./browser/PickButton", () => ({ PickButton: () => null }));
 vi.mock("./browser/usePickInBrowser", () => ({ usePickInBrowser: () => ({ picking: false }) }));
-vi.mock("../peer/projectPorts", () => ({ projectAddress: async (_p: string, url: string) => url }));
+vi.mock("../peer/projectPorts", () => ({ projectAddress: async (_p: string, url: string) => url, ownPageUrl: (_p: string, url: string) => url }));
 vi.mock("../store/settings", () => ({ getSettings: () => ({ browserTheme: "light" }), saveSettings: vi.fn() }));
 vi.mock("../theme", () => ({ isDarkTheme: () => false }));
 
+import { pressInBrowser } from "../browserKeys";
+import type { PaneLeaf } from "../paneTree";
+import { usePageZoom } from "../store/pageZoom";
 import { setBrowserStartUrl } from "../browserStartUrls";
 import { useInterfaceZoom } from "../interfaceZoom";
 import { useBrowserWidths } from "../store/browserWidths";
@@ -97,6 +101,7 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   h.bounds.length = 0;
+  h.zooms.length = 0;
   PANE = 1010;
   useBrowserWidths.setState({ widths: {} });
   useInterfaceZoom.setState({ zoom: 1 });
@@ -132,6 +137,41 @@ describe("a browser tab's page width", () => {
     expect(handle()).toBeNull();
   });
 
+  it("draws a page wider than its pane smaller, to show all of it", async () => {
+    await open();
+    PANE = 506;
+    await press("Tablet");
+    expect(lastBounds()).toEqual(["browser-1", 0, 40, 496, 600]);
+    expect(496 / h.zooms.at(-1)!).toBeCloseTo(768);
+    expect(container.textContent).toContain("768 at 65%");
+    PANE = 700;
+    await tick();
+    expect(690 / h.zooms.at(-1)!).toBeCloseTo(768);
+    PANE = 1010;
+    await tick();
+    expect(h.zooms.at(-1)).toBe(1);
+    expect(container.textContent).not.toContain("768 at");
+    PANE = 300;
+    await press("Full");
+    expect(h.zooms.at(-1)).toBe(1);
+  });
+
+  it("goes with the site's own zoom, which the shortcuts change", async () => {
+    usePageZoom.setState({ levels: {} });
+    await open();
+    const pane = { kind: "leaf", id: "p", activeTabIdx: 0, tabs: [{ id: "browser-1", label: "", kind: "browser" }] } as PaneLeaf;
+    act(() => void expect(pressInBrowser(pane, "zoomIn")).toBe(true));
+    expect(h.zooms.at(-1)).toBe(1.1);
+    expect(usePageZoom.getState().levels).toEqual({ "localhost:5191": 1.1 });
+    PANE = 394;
+    await press("Tablet");
+    expect(h.zooms.at(-1)).toBeCloseTo(0.55);
+    act(() => container.querySelector<HTMLButtonElement>('[aria-label$="Back to 100%"]')!.click());
+    expect(h.zooms.at(-1)).toBeCloseTo(0.5);
+    expect(pressInBrowser({ ...pane, activeServiceName: "web" }, "zoomIn")).toBe(false);
+    expect(pressInBrowser({ ...pane, tabs: [{ id: "t", label: "" }] } as PaneLeaf, "find")).toBe(false);
+  });
+
   it("is in the page's own pixels, whatever size the interface is", async () => {
     useInterfaceZoom.setState({ zoom: 1.25 });
     await open();
@@ -155,7 +195,7 @@ describe("a browser tab's page width", () => {
     expect(useBrowserWidths.getState().widths).toEqual({});
   });
 
-  it("says how wide the page really is when the pane has no room for the width", async () => {
+  it("says how small the page is drawn while the pane has no room for the width", async () => {
     const label = () => container.querySelector('[aria-label="Page width"]')!.textContent;
     await open();
     await press("Tablet");
@@ -163,8 +203,7 @@ describe("a browser tab's page width", () => {
 
     PANE = 506;
     await tick();
-    expect(label()).toContain("496 of 768");
-    expect(label()).toContain("The page is 496 px wide. This pane has no room for 768.");
+    expect(label()).toBe("768 at 65%");
     expect(button("Tablet").getAttribute("aria-pressed")).toBe("true");
     await press("Phone");
     expect(label()).toBe("390");
@@ -175,7 +214,7 @@ describe("a browser tab's page width", () => {
     expect(label()).toBe("768");
   });
 
-  it("isn't called narrower for the pixel a zoomed interface rounds off", async () => {
+  it("isn't drawn smaller for the pixel a zoomed interface rounds off", async () => {
     useInterfaceZoom.setState({ zoom: 1.1 });
     await open();
     await press("Tablet");

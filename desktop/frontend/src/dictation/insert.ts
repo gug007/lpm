@@ -13,6 +13,8 @@ export interface DictationTarget {
 
 // Fired on a field once a transcript has been typed into it.
 export const DICTATION_DELIVERED = "lpm-dictation-delivered";
+// Fired on it after that when the take was stopped to send what it holds.
+export const DICTATION_SEND = "lpm-dictation-send";
 
 const TEXT_INPUT_TYPES = new Set(["text", "search", "url", "email", ""]);
 
@@ -95,10 +97,25 @@ function insertIntoField(field: TextField, saved: { start: number; end: number }
   return true;
 }
 
+// What `root` will read with `text` put in: copies of what's before and after
+// the spot, with `spoken` holding the words between them.
+export function previewDictation(root: HTMLElement, target: DictationTarget, text: string, spoken: HTMLElement): Node[] {
+  const sel = window.getSelection();
+  const typing = document.activeElement === root && sel && sel.rangeCount > 0 ? sel.getRangeAt(0) : null;
+  const spot =
+    typing && root.contains(typing.startContainer) ? typing : savedCaret(root, target.caret instanceof Range ? target.caret : null);
+  spoken.textContent = spacedAt(root, spot, text);
+  return [rangeBefore(root, spot).cloneContents(), spoken, rangeAfter(root, spot).cloneContents()];
+}
+
+function savedCaret(root: HTMLElement, saved: Range | null): Range {
+  return saved && root.contains(saved.startContainer) ? saved : endOf(root);
+}
+
 function insertIntoEditor(root: HTMLElement, saved: Range | null, text: string) {
   const sel = window.getSelection();
   if (!sel) return false;
-  const caret = saved && root.contains(saved.startContainer) ? saved : endOf(root);
+  const caret = savedCaret(root, saved);
   if (document.activeElement !== root) {
     root.focus();
     // One in a project switched away from takes no focus, and so no insertText.
@@ -121,7 +138,7 @@ function insertOffScreen(root: HTMLElement, caret: Range, text: string) {
 }
 
 function spacedAt(root: HTMLElement, caret: Range, text: string): string {
-  return spaceDictation(textBefore(root, caret), oneLine(text), textAfter(root, caret));
+  return spaceDictation(rangeBefore(root, caret).toString(), oneLine(text), rangeAfter(root, caret).toString());
 }
 
 // WebKit's insertText turns each "\n" into a new block.
@@ -136,16 +153,16 @@ function endOf(root: HTMLElement): Range {
   return end;
 }
 
-function textBefore(root: HTMLElement, caret: Range): string {
+function rangeBefore(root: HTMLElement, caret: Range): Range {
   const r = document.createRange();
   r.selectNodeContents(root);
   r.setEnd(caret.startContainer, caret.startOffset);
-  return r.toString();
+  return r;
 }
 
-function textAfter(root: HTMLElement, caret: Range): string {
+function rangeAfter(root: HTMLElement, caret: Range): Range {
   const r = document.createRange();
   r.selectNodeContents(root);
   r.setStart(caret.endContainer, caret.endOffset);
-  return r.toString();
+  return r;
 }

@@ -20,6 +20,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.ui.LocalNetworkAccess
 import cx.lpm.mobile.core.ui.rememberLocalNetworkAccess
+import cx.lpm.mobile.core.ui.shareText
 
 /**
  * The pairing screen with its ViewModel, sheets and alerts. [adding] when it's "Add
@@ -81,13 +82,15 @@ fun PairingRoute(
             onWatchVideo = {
                 context.startActivity(Intent(Intent.ACTION_VIEW, SETUP_VIDEO_URL.toUri()))
             },
-            onTryDemo = viewModel::enterDemo
+            onTryDemo = viewModel::enterDemo,
+            onSendLink = { context.shareText(LPM_URL) }
         )
     }
     PairingScreen(state = state, actions = actions, issueCard = issueCard, modifier = modifier)
     if (state.scanning) {
         QrScannerSheet(
             onScan = viewModel::scanned,
+            onEnterCode = { viewModel.enterCode() },
             onDismiss = viewModel::scanClosed
         )
     }
@@ -167,3 +170,4 @@ fun PairingRoute(
 }
 
 private const val SETUP_VIDEO_URL = "https://www.youtube.com/watch?v=6tiTDB6XynM"
+private const val LPM_URL = "https://lpm.cx"

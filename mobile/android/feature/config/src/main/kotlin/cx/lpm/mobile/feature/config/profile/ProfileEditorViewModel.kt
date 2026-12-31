@@ -41,14 +41,10 @@ data class ProfileEditorUiState(
     /** The Mac wrote it: the sheet goes. */
     val done: Boolean = false
 ) {
-    val canSave: Boolean
-        get() {
-            val trimmed = name.trimmingWhitespace()
-            return trimmed.isNotEmpty() &&
-                trimmed !in otherProfiles &&
-                selected.isNotEmpty() &&
-                !saving
-        }
+    /** Why it can't be saved yet; null when it can. */
+    val problem: ProfileProblem? get() = ProfileProblem.of(name, otherProfiles, selected)
+
+    val canSave: Boolean get() = problem == null && !saving
 }
 
 /**

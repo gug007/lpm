@@ -19,6 +19,9 @@ static PICKS: Saved<Picks> = Saved::new("disk-picks.json", "what you ticked");
 pub struct Picks {
     groups: BTreeMap<String, bool>,
     items: BTreeMap<String, Pick>,
+    /// How much of an item goes that says how old its parts are ([`Item::aged`]), when
+    /// someone cleans up: what nothing used for so many days, or all of it for 0.
+    ages: BTreeMap<String, u64>,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -134,6 +137,20 @@ pub fn disk_pick(
     PICKS.change(|picks| {
         let mut picks = picks?;
         picks.change(group, items, on, auto::now())?;
+        Ok(picks)
+    })
+}
+
+/// Remember how much of `item` goes: what nothing used for so many days, or all of it
+/// for 0.
+#[tauri::command(async)]
+pub fn disk_pick_age(item: String, days: u64) -> Result<(), String> {
+    if days != 0 && !auto::UNUSED_DAYS.contains(&days) {
+        return Err(format!("lpm doesn't know what {days} days are"));
+    }
+    PICKS.change(|picks| {
+        let mut picks = picks?;
+        picks.ages.insert(item, days);
         Ok(picks)
     })
 }
@@ -266,10 +283,11 @@ mod tests {
     fn reads_what_it_saved() {
         let dir = tempfile::tempdir().unwrap();
         let file = dir.path().join("disk-picks.json");
-        let picks = picked(&[
+        let mut picks = picked(&[
             ("caches", None, Some(false)),
             ("copies", Some("copy/web-2"), Some(true)),
         ]);
+        picks.ages.insert("docker".into(), 7);
         save(&file, &picks).unwrap();
         assert_eq!(load(&file, "the ticks"), Ok(picks));
     }

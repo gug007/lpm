@@ -36,7 +36,7 @@ mod wsio;
 pub(crate) use chrome::open_everyday;
 pub(crate) use forperson::{open as open_for_person, ForPerson};
 pub(crate) use lpmtab::{evaluate, Closer, Tab};
-pub(crate) use mychrome::on_link as on_extension;
+pub(crate) use mychrome::{connected as chrome_connected, on_link as on_extension};
 pub(crate) use page::{act, clear, info, open_families, stop_everything};
 pub(crate) use signin::Signin;
 pub(crate) use socket::cmd_agent_browser;

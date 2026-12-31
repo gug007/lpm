@@ -1,15 +1,17 @@
 //! `lpm project <name>` — gather and render everything about one project.
 
 use crate::config::{self, Ctx, ResolvedAction, ResolvedProject};
+use crate::config_problem;
 use crate::error::{resolve_run_target, RunError};
+use crate::project_text::{self, Shown};
 use crate::service::service_status;
 use crate::statussock::{self, StatusEntry};
-use crate::style::Style;
+use crate::term;
 use crate::terminals::{self, HistoryEntry};
 use crate::sessions::{self, Pane};
 use crate::util::{now_millis, print_json, relative};
+use crate::work_status::WorkStatus;
 use serde_json::{json, Value};
-use std::io::IsTerminal;
 
 const HISTORY_LIMIT: usize = 10;
 
@@ -18,7 +20,8 @@ const HISTORY_LIMIT: usize = 10;
 pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(), RunError> {
     let file_name = resolve_run_target(ctx, name)?;
 
-    let project = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
+    let project = config::resolve_project(ctx, &file_name)
+        .map_err(|e| RunError::Internal(config_problem::behind(ctx, &file_name, &e).message()))?;
 
     // Live state.
     let session_running = sessions::session_exists(&project.session);
@@ -54,28 +57,32 @@ pub fn run(ctx: &Ctx, name: Option<&str>, as_json: bool, full: bool) -> Result<(
         }
         print_json(&shown);
     } else {
-        let style = Style {
-            on: std::io::stdout().is_terminal(),
+        let style = term::stdout_style();
+        let problem = config_problem::find(ctx, &file_name, local_root(&project));
+        let profiles = config::profiles_in_order(ctx, &project);
+        let shown = Shown {
+            project: &project,
+            running: session_running,
+            panes: &panes,
+            agents: status.as_deref(),
+            problem: problem.as_ref(),
+            profiles: &profiles,
         };
-        print!(
-            "{}",
-            render_human(&style, &project, session_running, &panes, status.as_deref())
-        );
+        let cols = style.on.then(term::width).flatten();
+        print!("{}", project_text::render(&style, &shown, cols));
     }
     Ok(())
+}
+
+/// Where the project's repo is on this computer.
+pub fn local_root(project: &ResolvedProject) -> Option<&str> {
+    (!project.is_remote).then_some(project.root.as_str())
 }
 
 /// The service's pane, when its command has ended: the service isn't running,
 /// whatever its session or port says.
 fn ended_pane<'a>(panes: &'a [Pane], service: &str) -> Option<&'a Pane> {
     panes.iter().find(|pane| pane.ended && pane.service == service)
-}
-
-fn exit_text(code: Option<i32>) -> String {
-    match code {
-        Some(code) => format!("exited ({code})"),
-        None => "exited".to_string(),
-    }
 }
 
 // ---- JSON rendering ---------------------------------------------------------
@@ -201,7 +208,7 @@ fn render_json(
                         "agentPID": e.agent_pid,
                         "paneID": e.pane_id,
                     });
-                    e.add_pause(&mut status);
+                    e.add_details(&mut status);
                     status
                 })
                 .collect(),
@@ -223,6 +230,7 @@ fn render_json(
         "isRemote": p.is_remote,
         "parentName": p.parent_name,
         "worktree": p.worktree,
+        "workStatus": p.work_status.as_ref().map(WorkStatus::json),
         "running": session_running,
         "panes": panes_json,
         "services": services,
@@ -240,249 +248,11 @@ fn render_json(
     out
 }
 
-// ---- human rendering --------------------------------------------------------
-
-fn render_human(
-    s: &Style,
-    p: &ResolvedProject,
-    session_running: bool,
-    panes: &[Pane],
-    status: Option<&[StatusEntry]>,
-) -> String {
-    let now = now_millis();
-    let mut o = String::new();
-
-    // ---- header ----
-    let title = if p.label.is_empty() {
-        p.file_name.clone()
-    } else {
-        format!("{} ({})", p.label, p.file_name)
-    };
-    o.push_str(&format!("{}\n", s.bold(&title)));
-    if p.session != p.file_name {
-        o.push_str(&format!("  {}   {}\n", s.dim("session"), p.session));
-    }
-    o.push_str(&format!(
-        "  {}      {}\n",
-        s.dim("root"),
-        if p.display_root.is_empty() {
-            "—"
-        } else {
-            &p.display_root
-        }
-    ));
-    if p.is_remote {
-        o.push_str(&format!("  {}    {}\n", s.dim("remote"), "yes"));
-    }
-    if !p.parent_name.is_empty() {
-        o.push_str(&format!("  {}   {}\n", s.dim("parent"), p.parent_name));
-    }
-    if p.worktree {
-        o.push_str(&format!("  {} {}\n", s.dim("worktree"), "yes"));
-    }
-    let run_label = if session_running {
-        s.green(&format!(
-            "running ({} pane{})",
-            panes.len(),
-            if panes.len() == 1 { "" } else { "s" }
-        ))
-    } else {
-        s.dim("stopped")
-    };
-    o.push_str(&format!("  {}   {}\n", s.dim("status"), run_label));
-    for pane in panes {
-        let cmd = if pane.ended {
-            exit_text(pane.code)
-        } else if pane.current_command.is_empty() {
-            "—".to_string()
-        } else {
-            pane.current_command.clone()
-        };
-        o.push_str(&format!(
-            "    {} {}  {}\n",
-            s.cyan(&pane.id),
-            s.dim(&format!("pid {}", pane.pid)),
-            cmd,
-        ));
-    }
-
-    // ---- services ----
-    o.push_str(&format!("\n{}\n", s.bold("Services")));
-    if p.services.is_empty() {
-        o.push_str(&format!("  {}\n", s.dim("(none)")));
-    }
-    let started = sessions::started_services(panes);
-    for svc in &p.services {
-        let st = service_status(
-            svc.port,
-            session_running,
-            sessions::started(started.as_ref(), &svc.name),
-        );
-        let badge = if let Some(pane) = ended_pane(panes, &svc.name) {
-            s.red(&format!("○ {}", exit_text(pane.code)))
-        } else if st.running {
-            s.green("● running")
-        } else {
-            s.red("○ stopped")
-        };
-        let port = if svc.port > 0 {
-            format!(":{}", svc.port)
-        } else {
-            String::new()
-        };
-        o.push_str(&format!(
-            "  {} {}{}\n",
-            badge,
-            s.bold(&svc.name),
-            s.dim(&port)
-        ));
-        if !svc.cmd.is_empty() {
-            o.push_str(&format!("      {} {}\n", s.dim("cmd"), svc.cmd));
-        }
-        let cwd = config::resolve_cwd(&p.root, &svc.cwd);
-        if !cwd.is_empty() {
-            o.push_str(&format!("      {} {}\n", s.dim("cwd"), cwd));
-        }
-        if svc.restart_on_crash {
-            o.push_str(&format!("      {} {}\n", s.dim("restart"), "on crash"));
-        }
-        if st.source == "session" {
-            o.push_str(&format!(
-                "      {}\n",
-                s.dim("(no port declared — inferred from the running session)")
-            ));
-        }
-    }
-
-    // ---- terminals ----
-    o.push_str(&format!("\n{}\n", s.bold("Terminals")));
-    if p.terminals.is_empty() {
-        o.push_str(&format!("  {}\n", s.dim("(none configured)")));
-    }
-    for t in &p.terminals {
-        render_action_line(s, &mut o, t, 1, "");
-    }
-
-    // ---- actions ----
-    o.push_str(&format!("\n{}\n", s.bold("Actions")));
-    if p.actions.is_empty() {
-        o.push_str(&format!("  {}\n", s.dim("(none configured)")));
-    }
-    for a in &p.actions {
-        render_action_line(s, &mut o, a, 1, "");
-    }
-
-    // ---- agent status ----
-    o.push_str(&format!("\n{}\n", s.bold("Agent status")));
-    match status {
-        None => o.push_str(&format!(
-            "  {}\n",
-            s.dim("app not running — no live status")
-        )),
-        Some([]) => o.push_str(&format!("  {}\n", s.dim("(no active agents)"))),
-        Some(entries) => {
-            for e in entries {
-                let (badge, since) = if e.paused() {
-                    (s.magenta("● Paused"), e.paused_at)
-                } else {
-                    (status_badge(s, &e.value), e.timestamp)
-                };
-                o.push_str(&format!(
-                    "  {} {}  {}  {}\n",
-                    badge,
-                    s.bold(&e.key),
-                    if e.pane_id.is_empty() {
-                        String::new()
-                    } else {
-                        s.dim(&format!("[{}]", e.pane_id))
-                    },
-                    s.dim(&relative(since, now)),
-                ));
-                if let Some(waiting_on) = e.waiting_on() {
-                    o.push_str(&format!("    {}\n", s.dim(&waiting_on)));
-                }
-            }
-        }
-    }
-
-    o
-}
-
-fn status_badge(s: &Style, value: &str) -> String {
-    match value {
-        "Running" => s.cyan("● Running"),
-        "Done" => s.green("● Done"),
-        "Waiting" => s.yellow("● Waiting"),
-        "Error" => s.red("● Error"),
-        other => other.to_string(),
-    }
-}
-
-fn render_action_line(s: &Style, o: &mut String, a: &ResolvedAction, depth: usize, prefix: &str) {
-    let indent = "  ".repeat(depth);
-    let id = if prefix.is_empty() {
-        a.name.clone()
-    } else {
-        format!("{prefix}:{}", a.name)
-    };
-    let mut meta: Vec<String> = Vec::new();
-    if !a.kind.is_empty() {
-        meta.push(a.kind.clone());
-    }
-    if !a.display.is_empty() {
-        meta.push(a.display.clone());
-    }
-    if let Some(pos) = a.position {
-        meta.push(format!("pos {}", trim_float(pos)));
-    }
-    if !a.ports.is_empty() {
-        meta.push(format!(
-            "port {}",
-            a.ports
-                .iter()
-                .map(|p| p.to_string())
-                .collect::<Vec<_>>()
-                .join(",")
-        ));
-    }
-    let head = if a.emoji.is_empty() {
-        a.label.clone()
-    } else {
-        format!("{} {}", a.emoji, a.label)
-    };
-    let meta_str = if meta.is_empty() {
-        String::new()
-    } else {
-        format!("  {}", s.dim(&format!("({})", meta.join(", "))))
-    };
-    o.push_str(&format!(
-        "{}{}{}  {}\n",
-        indent,
-        s.bold(&head),
-        meta_str,
-        s.dim(&format!("· run: {id}"))
-    ));
-    if !a.cmd.is_empty() {
-        o.push_str(&format!("{}  {} {}\n", indent, s.dim("cmd"), a.cmd));
-    }
-    for c in &a.children {
-        render_action_line(s, o, c, depth + 1, &id);
-    }
-}
-
-fn trim_float(f: f64) -> String {
-    if f.fract() == 0.0 {
-        format!("{}", f as i64)
-    } else {
-        format!("{f}")
-    }
-}
-
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
 
-    fn empty_project() -> ResolvedProject {
+    pub fn empty_project() -> ResolvedProject {
         ResolvedProject {
             file_name: "lpm".into(),
             session: "lpm".into(),
@@ -492,17 +262,12 @@ mod tests {
             is_remote: false,
             parent_name: String::new(),
             worktree: false,
+            work_status: None,
             services: Vec::new(),
             profiles: Default::default(),
             terminals: Vec::new(),
             actions: Vec::new(),
         }
-    }
-
-    #[test]
-    fn human_output_omits_recent_history() {
-        let output = render_human(&Style { on: false }, &empty_project(), false, &[], None);
-        assert!(!output.contains("recent history:"));
     }
 
     fn sample_action() -> ResolvedAction {
@@ -540,7 +305,7 @@ mod tests {
         }
     }
 
-    fn project_with_content() -> ResolvedProject {
+    pub fn project_with_content() -> ResolvedProject {
         let mut p = empty_project();
         p.services = vec![crate::config::ResolvedService {
             name: "web".into(),
@@ -567,14 +332,6 @@ mod tests {
             resume_cmd: String::new(),
             start_cmd: String::new(),
         }]
-    }
-
-    #[test]
-    fn human_output_prints_composite_run_ids() {
-        let p = project_with_content();
-        let output = render_human(&Style { on: false }, &p, false, &[], None);
-        assert!(output.contains("· run: deploy"));
-        assert!(output.contains("· run: deploy:child"));
     }
 
     #[test]
@@ -618,8 +375,6 @@ mod tests {
         assert_eq!(v["services"][0]["running"], false);
         assert_eq!(v["services"][0]["runningSource"], "exited");
         assert_eq!(v["services"][0]["exitCode"], 1);
-        let human = render_human(&Style { on: false }, &p, true, &panes, None);
-        assert!(human.contains("○ exited (1) web"), "{human}");
     }
 
     #[test]
@@ -642,12 +397,6 @@ mod tests {
         let v = render_json(&p, true, &left_out, &[], None, false);
         assert_eq!(v["services"][1]["running"], false);
         assert_eq!(v["services"][1]["runningSource"], "stopped");
-        let human = render_human(&Style { on: false }, &p, true, &left_out, None);
-        assert!(human.contains("○ stopped worker"), "{human}");
-        assert!(
-            !human.contains("inferred from the running session"),
-            "{human}"
-        );
 
         let started =
             panes(json!([{"id": "%1", "service": "web"}, {"id": "%2", "service": "worker"}]));
@@ -676,9 +425,7 @@ mod tests {
         let p = config::resolve_project(&ctx, "api").unwrap();
 
         let v = render_json(&p, false, &[], &[], None, false);
-        let human = render_human(&Style { on: false }, &p, false, &[], None);
 
         assert_eq!(v["root"], "~/code/api");
-        assert!(human.contains("root      ~/code/api\n"), "{human}");
     }
 }

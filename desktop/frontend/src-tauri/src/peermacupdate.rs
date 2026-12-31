@@ -16,6 +16,9 @@ use tauri::{Emitter, State};
 /// end gives up on the download itself well before this.
 const UPDATE_TIMEOUT: Duration = Duration::from_secs(15 * 60);
 const CANCEL_TIMEOUT: Duration = Duration::from_secs(10);
+const IMPACT_TIMEOUT: Duration = Duration::from_secs(10);
+/// It looks up the newest release first.
+const SCHEDULE_TIMEOUT: Duration = Duration::from_secs(45);
 const UNSUPPORTED: &str =
     "that Mac's lpm is too old to be updated from here — update it there once";
 
@@ -32,6 +35,68 @@ pub(crate) fn relay_progress(app: &AppHandle, slug: &str, frame: &Value) {
             "progress": frame.get("progress"),
         }),
     );
+}
+
+/// The same step of an install nobody here asks for just then: one that waited
+/// there for work to end.
+pub(crate) fn relay_event(app: &AppHandle, slug: &str, name: &str, payload: &Value) {
+    let field = match name {
+        "update-status" => "phase",
+        "update-progress" => "progress",
+        "update-error" => "error",
+        _ => return,
+    };
+    let _ = app.emit(
+        "peer-update-progress",
+        json!({ "slug": slug, field: payload }),
+    );
+}
+
+async fn ask(
+    hub: State<'_, PeerClientHub>,
+    slug: String,
+    frame: &'static str,
+    within: Duration,
+) -> Result<Value, String> {
+    let hub = hub.inner().clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        hub.request_blocking(
+            &slug,
+            within,
+            |req| json!({ "t": frame, "reqId": req }),
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// What updating a paired Mac now would stop there, as `update_impact` says it
+/// of this one.
+#[tauri::command]
+pub async fn peer_mac_update_impact(
+    hub: State<'_, PeerClientHub>,
+    slug: String,
+) -> Result<Value, String> {
+    ask(hub, slug, "selfUpdateImpact", IMPACT_TIMEOUT).await
+}
+
+/// Update a paired Mac once nothing there would be cut off by it.
+#[tauri::command]
+pub async fn peer_schedule_mac_update(
+    hub: State<'_, PeerClientHub>,
+    slug: String,
+) -> Result<Value, String> {
+    ask(hub, slug, "selfUpdateSchedule", SCHEDULE_TIMEOUT).await
+}
+
+#[tauri::command]
+pub async fn peer_unschedule_mac_update(
+    hub: State<'_, PeerClientHub>,
+    slug: String,
+) -> Result<bool, String> {
+    ask(hub, slug, "selfUpdateUnschedule", CANCEL_TIMEOUT)
+        .await
+        .map(|v| v.as_bool().unwrap_or(false))
 }
 
 /// Install the latest lpm on a paired Mac, restarting lpm there. Resolves to

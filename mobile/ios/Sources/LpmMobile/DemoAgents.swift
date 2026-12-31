@@ -92,6 +92,8 @@ extension DemoServer {
         buffer += "\(bold)>\(reset) "
         var term = agentTab(id: id, label: label, project: project, cli: agent, buffer: buffer)
         if !mode.isEmpty { term.mode = mode }
+        term.model = model
+        term.effort = effort
         return term
     }
 

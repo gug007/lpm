@@ -5,6 +5,7 @@ import type { ComposerValue } from "../../composerValue";
 import type { TrayAgent } from "../../conversation/agentsTray";
 import { conversationRows } from "../../conversation/rows";
 import { useConversationFeed } from "../../conversation/useConversationFeed";
+import { useChatReader } from "../../tts/chatReading";
 import { useKeyboardShortcut } from "../../hooks/useKeyboardShortcut";
 import { useToday } from "../../hooks/useToday";
 import { ConversationAgentBar } from "./ConversationAgentBar";
@@ -78,6 +79,7 @@ export function AgentConversationView({
   const scroll = useConversationScroll(scroller, "", list.items, list.loaded, agent.state, live, active, zoom, rowsPlace);
   const { find, focusKey } = useChatFind(scroller, rows, rowsPlace, scroll.leaveEnd, active && focused);
   usePromptKeys(rowsPlace, active && focused);
+  useChatReader(active, scroller, null, actions.origin);
   const revealed = find.searching;
   const { view, shown: shownRows } = useChatRows(rows, kept, revealed);
   useChatViewPicked(kept, rowsPlace);

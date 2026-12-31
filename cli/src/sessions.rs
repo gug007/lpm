@@ -64,6 +64,14 @@ pub fn exit_codes(panes: &[Pane]) -> std::collections::HashMap<String, i32> {
         .collect()
 }
 
+/// How an ended service reads: "exited (1)".
+pub fn exit_text(code: Option<i32>) -> String {
+    match code {
+        Some(code) => format!("exited ({code})"),
+        None => "exited".to_string(),
+    }
+}
+
 /// The services a session started, by its panes' labels. `None` when no pane
 /// carries one (an older daemon's session): what it started is then unknown.
 pub fn started_services(panes: &[Pane]) -> Option<std::collections::HashSet<String>> {
@@ -107,6 +115,16 @@ pub struct Pane {
     /// The status it ended with, when the shell reported one.
     #[serde(default)]
     pub code: Option<i32>,
+    /// When its service was last started, in unix milliseconds; 0 when unknown.
+    #[serde(default)]
+    pub started: i64,
+}
+
+impl Pane {
+    /// False for a service held back until one it depends on is ready.
+    pub fn has_run(&self) -> bool {
+        !self.ended || self.started > 0 || self.code.is_some()
+    }
 }
 
 /// Panes for a session in creation order. Empty on error / no session.
@@ -130,8 +148,12 @@ fn panes_field(session: &str, detail: bool) -> Vec<Pane> {
 /// Recent scrollback for a pane: `lines` of history plus its current screen,
 /// with wrapped rows re-joined and the whole thing trimmed.
 pub fn capture_pane(pane_id: &str, lines: i64) -> Result<String, String> {
-    let reply = ask(json!({"op": "capture", "pane": pane_id, "history": lines.max(0)}))
-        .ok_or_else(|| format!("could not read pane {pane_id}"))?;
-    let text = reply.get("text").and_then(Value::as_str).unwrap_or_default();
+    let text = capture(pane_id, lines).ok_or_else(|| format!("could not read pane {pane_id}"))?;
     Ok(text.trim().to_string())
+}
+
+/// `capture_pane` as it stands, blank lines and all. None when it can't be read.
+pub fn capture(pane_id: &str, lines: i64) -> Option<String> {
+    let reply = ask(json!({"op": "capture", "pane": pane_id, "history": lines.max(0)}))?;
+    Some(reply.get("text").and_then(Value::as_str).unwrap_or_default().to_string())
 }

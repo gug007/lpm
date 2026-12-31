@@ -48,6 +48,13 @@ pub struct TalkAction {
     pub name: String,
     #[serde(default)]
     pub label: String,
+    /// The command it runs, as the config has it: shown on the plan, never told
+    /// to the AI CLI.
+    #[serde(default)]
+    pub cmd: String,
+    /// It opens a page in place of running a command.
+    #[serde(default)]
+    pub page: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -256,6 +263,11 @@ pub struct TalkStep {
     /// The action's button label.
     #[serde(default)]
     pub label: String,
+    /// What the action does, as `TalkAction` has it.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub cmd: String,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub page: bool,
 }
 
 /// What a sentence became (PROTOCOL.md "Talk"). `project` is "" until the

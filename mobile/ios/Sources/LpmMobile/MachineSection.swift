@@ -23,6 +23,10 @@ struct MachineSection: Identifiable {
     var projectCount: Int { rows.filter { !$0.isChild }.count }
     /// Not connected: its rows are the ones last seen on it.
     var isAway: Bool { trouble != nil && !machine.isConnected }
+    /// What to check on it after a wake got no answer.
+    var wakeNote: String? {
+        trouble == .didntWake ? MachineTrouble.wakeHint(platform: machine.platform) : nil
+    }
     var canOpen: Bool { !isAway && (record != nil || throughMac) }
     /// Paired with this phone itself, rather than reached through the live Mac.
     var hasOwnConnection: Bool { record != nil && record?.via == nil }

@@ -3,7 +3,7 @@
 // back to that Mac, whose lpm signs its agent in with the logins it keeps. Allow
 // on a Touch ID login asks for Touch ID here, as a phone asks for Face ID.
 use super::approval::{
-    self, From, LoginCard, Request, APPROVING, ASKING, CODE, FILLING, SIGNING_IN,
+    self, Choice, From, LoginCard, Request, APPROVING, ASKING, CODE, FILLING, SIGNING_IN,
 };
 use crate::logins::{Code, Rule};
 use crate::peerclient::PeerClientHub;
@@ -127,30 +127,26 @@ fn settle(app: &AppHandle, slug: &str, asked: u64, requests: Vec<Request>) {
 
 /// Send the answer to the paired Mac whose request `id` is; None when it's
 /// none of theirs. A Touch ID login was confirmed here already.
-pub(super) fn answer(
-    app: &AppHandle,
-    id: &str,
-    decision: &str,
-    always: bool,
-    code: Option<&str>,
-) -> Option<Result<(), String>> {
+pub(super) fn answer(app: &AppHandle, id: &str, choice: &Choice) -> Option<Result<(), String>> {
     let (slug, req) = owner(id)?;
     let send = || -> Result<(), String> {
         let hub = app
             .try_state::<PeerClientHub>()
             .ok_or("this Mac isn't connected to it")?;
-        if decision == "code" && !hub.is_pinned(&slug) {
+        let secret = match &*choice.decision {
+            "code" => Some("code"),
+            "password" => Some("password"),
+            _ => None,
+        };
+        if let Some(secret) = secret.filter(|_| !hub.is_pinned(&slug)) {
             return Err(format!(
-                "the link to {} isn't verified as encrypted yet, so lpm won't send it a code",
+                "the link to {} isn't verified as encrypted yet, so lpm won't send it a {secret}",
                 req.machine
             ));
         }
-        hub.invoke_blocking(
-            &slug,
-            ANSWER_CMD,
-            json!({ "id": id, "decision": decision, "always": always, "code": code }),
-        )
-        .map(|_| ())
+        let mut args = serde_json::to_value(choice).map_err(|e| e.to_string())?;
+        args["id"] = json!(id);
+        hub.invoke_blocking(&slug, ANSWER_CMD, args).map(|_| ())
     };
     // A sent answer comes back as that Mac's list changing; one that didn't
     // reach it may be for a request that's gone.
@@ -166,15 +162,9 @@ pub(crate) fn serve(app: &AppHandle, cmd: &str, args: &Value) -> Result<Value, S
     if cmd == LIST_CMD {
         return serde_json::to_value(approval::own_requests()).map_err(|e| e.to_string());
     }
-    let text = |k: &str| args[k].as_str().unwrap_or_default();
-    approval::answer(
-        app,
-        text("id"),
-        text("decision"),
-        args["always"] == true,
-        args["code"].as_str().map(str::to_string),
-        From::OtherMac,
-    )?;
+    let choice = serde_json::from_value::<Choice>(args.clone()).map_err(|e| e.to_string())?;
+    let id = args["id"].as_str().unwrap_or_default();
+    approval::answer(app, id, choice, From::OtherMac)?;
     Ok(json!({ "ok": true }))
 }
 
@@ -200,6 +190,10 @@ struct Wire {
     #[serde(default)]
     login: Option<WireLogin>,
     #[serde(default)]
+    accounts: Vec<WireLogin>,
+    #[serde(default)]
+    can_never: bool,
+    #[serde(default)]
     note: String,
     #[serde(default)]
     refused_codes: usize,
@@ -212,13 +206,21 @@ struct Wire {
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct WireLogin {
+    #[serde(default)]
+    id: String,
     username: String,
     rule: Rule,
     code: Code,
     #[serde(default)]
     shared: bool,
     #[serde(default)]
+    owner: String,
+    #[serde(default)]
+    last_used: i64,
+    #[serde(default)]
     can_fill: bool,
+    #[serde(default)]
+    wrong_password: bool,
     #[serde(default)]
     sensitive: bool,
     #[serde(default)]
@@ -247,25 +249,42 @@ impl Wire {
                 "signingIn" => SIGNING_IN,
                 _ => ASKING,
             },
-            login: self.login.map(|l| LoginCard {
-                username: l.username,
-                rule: l.rule,
-                code: l.code,
-                shared: l.shared,
-                can_fill: l.can_fill,
-                sensitive: l.sensitive,
-                kept_on: if l.kept_on.is_empty() {
-                    there.to_string()
-                } else {
-                    l.kept_on
-                },
-                via: l.via,
-            }),
+            login: self.login.map(|l| l.into_card(there)),
+            accounts: self
+                .accounts
+                .into_iter()
+                .map(|l| l.into_card(there))
+                .collect(),
             note: self.note,
             refused_codes: self.refused_codes,
             can_cancel: self.can_cancel,
+            can_never: self.can_never,
             machine: if own { there.to_string() } else { self.machine },
             sign_in_there: own,
+            ..Request::default()
+        }
+    }
+}
+
+impl WireLogin {
+    fn into_card(self, there: &str) -> LoginCard {
+        LoginCard {
+            id: self.id,
+            username: self.username,
+            rule: self.rule,
+            code: self.code,
+            shared: self.shared,
+            owner: self.owner,
+            last_used: self.last_used,
+            can_fill: self.can_fill,
+            wrong_password: self.wrong_password,
+            sensitive: self.sensitive,
+            kept_on: if self.kept_on.is_empty() {
+                there.to_string()
+            } else {
+                self.kept_on
+            },
+            via: self.via,
         }
     }
 }

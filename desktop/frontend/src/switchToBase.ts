@@ -13,7 +13,7 @@ export async function switchToBase(projectPath: string, base: string, id?: Toast
   try {
     await CheckoutBranch(projectPath, base, "");
   } catch (err) {
-    toast.error(`Switch to ${base}: ${err}`, ...where);
+    toast.error(`Couldn't switch to ${base}: ${err}`, ...where);
     return false;
   }
   try {

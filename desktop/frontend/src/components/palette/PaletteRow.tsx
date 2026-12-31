@@ -59,7 +59,7 @@ export function PaletteRow({
       </span>
       <span className="flex min-w-0 flex-1 flex-col">
         <span className="flex min-w-0 items-baseline gap-2">
-          <span className="truncate">
+          <span className={`truncate ${item.dim ? (active ? "text-[var(--text-secondary)]" : "text-[var(--text-muted)]") : ""}`}>
             {titleParts(item.title, row.ranges).map((part, i) =>
               part.match ? (
                 <mark key={i} className="rounded-sm bg-[var(--accent-amber)]/25 text-inherit">

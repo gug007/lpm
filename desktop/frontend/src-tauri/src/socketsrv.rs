@@ -9,7 +9,9 @@
 //   clear_status <project> <key> [--live]   (--live: only a Running/Waiting entry)
 //   list_status <project>
 //   start_project <project> [--profile=X]
-//   check_start <project> [--profile=X]   (startcheck/socket.rs)
+//   start_services <project> --services=a,b   (the project with just these)
+//   check_start <project> [--profile=X | --services=a,b]   (startcheck/socket.rs)
+//   port_conflicts <project> [--profile=X | --services=a,b]   (startcheck/socket.rs)
 //   stop_project <project>
 //   start_service <project> <service>
 //   stop_service <project> <service>
@@ -241,6 +243,8 @@ fn handle_client(stream: UnixStream, store: &StatusStore, app: &AppHandle, restr
             writeln!(writer, "ERROR: not allowed on remote socket")
         } else if crate::runguard::refused_line(&first, args) && crate::runguard::from_run(peer) {
             writeln!(writer, "{}", crate::runguard::refusal(&first))
+        } else if first == "list_status" && !restricted {
+            writeln!(writer, "{}", cmd_named_status(args, store, app))
         } else if first == "duplicate_project" || first == "duplicate_worktree" {
             cmd_duplicate_project(&line, app, &mut writer, first == "duplicate_worktree")
         } else if first == "update_install" {
@@ -306,7 +310,9 @@ fn process_command(line: &str, store: &StatusStore, app: &AppHandle) -> String {
         "agent_child" => cmd_agent_child(args, app),
         "list_status" => cmd_list_status(args, store),
         "start_project" => cmd_start_project(args, app),
+        "start_services" => cmd_start_services(args, app),
         "check_start" => crate::startcheck::socket::cmd_check_start(args, app),
+        "port_conflicts" => crate::startcheck::socket::cmd_port_conflicts(args, app),
         "stop_project" => cmd_stop_project(args, app),
         "start_service" => cmd_set_service(args, app, true),
         "stop_service" => cmd_set_service(args, app, false),
@@ -494,6 +500,17 @@ fn cmd_start_project(args: &[String], app: &AppHandle) -> String {
     ))
 }
 
+fn cmd_start_services(args: &[String], app: &AppHandle) -> String {
+    let (positional, options) = parse_options(args);
+    let services = crate::startcheck::socket::services_of(&options);
+    match (positional.first(), services) {
+        (Some(project), Some(services)) => {
+            reply(crate::portpolicy::start_services(app, project, services))
+        }
+        _ => "ERROR: usage: start_services <project> --services=a,b".into(),
+    }
+}
+
 fn cmd_stop_project(args: &[String], app: &AppHandle) -> String {
     let (positional, _) = parse_options(args);
     if positional.is_empty() {
@@ -595,6 +612,8 @@ fn cmd_duplicate_project(
         sb("duplicateReinstallDeps", false),
     );
     let pull_latest = bool_opt(&options, "pull-latest", sb("duplicatePullLatest", true));
+    // Only a CLI that asks for them knows these lines.
+    let tells_steps = bool_opt(&options, "steps", false);
 
     let group_name = options.get("group").cloned().unwrap_or_default();
     let labels: Vec<String> = options
@@ -659,30 +678,40 @@ fn cmd_duplicate_project(
             label: labels.get(i).map(String::as_str).or(issue_label.as_deref()),
             about: abouts.get(i).map(String::as_str).or(issue_url),
         };
-        let result = if worktree {
-            crate::projects_crud::duplicate_worktree_one(
-                &app,
-                &name,
-                marks,
-                reinstall_deps,
-                None,
-                issue
-                    .as_ref()
-                    .map(|i| crate::issue_branch::IssueStart::closing(i.number, &i.title))
-                    .as_ref(),
-                options.get("from").map(String::as_str),
-            )
-            .map(|name| crate::projects_crud::Copied { name, behind: None })
+        let make = || {
+            if worktree {
+                crate::projects_crud::duplicate_worktree_one(
+                    app,
+                    &name,
+                    marks,
+                    reinstall_deps,
+                    None,
+                    issue
+                        .as_ref()
+                        .map(|i| crate::issue_branch::IssueStart::closing(i.number, &i.title))
+                        .as_ref(),
+                    options.get("from").map(String::as_str),
+                )
+                .map(|name| crate::projects_crud::Copied { name, behind: None })
+            } else {
+                crate::projects_crud::duplicate_one(
+                    app,
+                    &name,
+                    marks,
+                    exclude_uncommitted,
+                    reinstall_deps,
+                    pull_latest,
+                    None,
+                )
+            }
+        };
+        let result = if tells_steps {
+            let tell = |stage: &crate::copy_steps::Stage| {
+                let _ = writeln!(w, "PROGRESS {}", serde_json::json!(stage)).and_then(|()| w.flush());
+            };
+            crate::copy_steps::watch(tell, make)
         } else {
-            crate::projects_crud::duplicate_one(
-                &app,
-                &name,
-                marks,
-                exclude_uncommitted,
-                reinstall_deps,
-                pull_latest,
-                None,
-            )
+            make()
         };
         match result {
             Ok(copy) => {
@@ -858,6 +887,9 @@ fn opened_reply(opened: &serde_json::Value, reused: bool) -> serde_json::Value {
     if let Some(warning) = opened["warning"].as_str() {
         reply["warning"] = warning.into();
     }
+    if opened["asks"].is_object() {
+        reply["asks"] = opened["asks"].clone();
+    }
     reply
 }
 
@@ -982,6 +1014,10 @@ fn cmd_peer_pair(args: &[String], app: &AppHandle) -> String {
             let invite = crate::peer::encode_invite(&pairing);
             let mut out = pairing;
             out["invite"] = serde_json::json!(invite);
+            out["bindAddresses"] = crate::netif::listenable()
+                .into_iter()
+                .map(|(address, network)| serde_json::json!({ "address": address, "network": network }))
+                .collect();
             out.to_string()
         }
         Err(e) => format!("ERROR: {e}"),
@@ -1653,15 +1689,35 @@ fn cmd_clear_status(args: &[String], store: &StatusStore, app: &AppHandle) -> St
     "OK".into()
 }
 
+const LIST_STATUS_USAGE: &str = "ERROR: usage: list_status <project>";
+
 fn cmd_list_status(args: &[String], store: &StatusStore) -> String {
     let (positional, _) = parse_options(args);
     if positional.is_empty() {
-        return "ERROR: usage: list_status <project>".into();
+        return LIST_STATUS_USAGE.into();
     }
     match serde_json::to_string(&store.list(&positional[0])) {
         Ok(s) => s,
         Err(e) => format!("ERROR: {e}"),
     }
+}
+
+/// `list_status` for this computer's own `lpm status`: with what each agent's tab
+/// is called, which an SSH host asking has no business knowing.
+fn cmd_named_status(args: &[String], store: &StatusStore, app: &AppHandle) -> String {
+    let (positional, _) = parse_options(args);
+    let Some(project) = positional.first() else {
+        return LIST_STATUS_USAGE.into();
+    };
+    let mut entries: Vec<serde_json::Value> = store
+        .list(project)
+        .iter()
+        .filter_map(|entry| serde_json::to_value(entry).ok())
+        .collect();
+    crate::remote::tabs::name_tabs(&mut entries, |pane| {
+        crate::remote::terminal_label(app, pane)
+    });
+    serde_json::Value::Array(entries).to_string()
 }
 
 /// Splits on unquoted spaces, honoring '…' and "…" spans (quotes deleted, no
@@ -1759,6 +1815,11 @@ mod tests {
         assert_eq!(
             opened_reply(&serde_json::json!({ "tab": null }), false),
             serde_json::json!({ "ok": true, "tab": null, "reused": false })
+        );
+        let asks = serde_json::json!({ "confirm": true });
+        assert_eq!(
+            opened_reply(&serde_json::json!({ "tab": null, "asks": asks }), false)["asks"],
+            asks
         );
     }
 
@@ -1892,6 +1953,7 @@ mod tests {
         for bad in [
             "start_project",
             "stop_project",
+            "start_services",
             "start_service",
             "stop_service",
             "restart_service",

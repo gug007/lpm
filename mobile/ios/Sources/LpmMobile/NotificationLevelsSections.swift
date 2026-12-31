@@ -1,29 +1,5 @@
 import SwiftUI
 
-/// How much each of the Mac's projects is heard about.
-enum ProjectNotifyLevel: String, CaseIterable, Identifiable {
-    case all, waiting, off
-
-    var id: String { rawValue }
-
-    /// Whether a Waiting notification about `project` is heard: notifications and the
-    /// Waiting switch on, and the project, or the original a copy (`parent`) follows,
-    /// not turned off.
-    static func hearsWaiting(enabled: Bool, waiting: Bool, levels: [String: String],
-                             project: String, parent: String?) -> Bool {
-        guard enabled, waiting else { return false }
-        return (levels[project] ?? parent.flatMap { levels[$0] }) != off.rawValue
-    }
-
-    var label: String {
-        switch self {
-        case .all: return "All"
-        case .waiting: return "Only when it needs me"
-        case .off: return "Off"
-        }
-    }
-}
-
 struct ProjectLevelsSection: View {
     @Environment(AppModel.self) private var model
 
@@ -35,10 +11,8 @@ struct ProjectLevelsSection: View {
         if !projects.isEmpty {
             Section {
                 ForEach(projects) { project in
-                    Picker(project.label.isEmpty ? project.name : project.label, selection: level(project.name)) {
-                        ForEach(ProjectNotifyLevel.allCases) { level in
-                            Text(level.label).tag(level)
-                        }
+                    Picker(project.label.isEmpty ? project.name : project.label, selection: model.notifyLevel(of: project.name)) {
+                        ProjectNotifyChoices()
                     }
                 }
             } header: {
@@ -46,14 +20,6 @@ struct ProjectLevelsSection: View {
             } footer: {
                 Text("Only when it needs me: an agent waiting on you, or an automation asking a question.")
             }
-        }
-    }
-
-    private func level(_ project: String) -> Binding<ProjectNotifyLevel> {
-        Binding {
-            ProjectNotifyLevel(rawValue: model.notifyProjectLevels[project] ?? "") ?? .all
-        } set: { level in
-            model.notifyProjectLevels[project] = level == .all ? nil : level.rawValue
         }
     }
 }

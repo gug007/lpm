@@ -90,7 +90,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
       setNewTitle("");
       setView({ kind: "detail", name });
     } catch (err) {
-      toast.error(`Create memory: ${String(err)}`);
+      toast.error(`Couldn't create memory: ${String(err)}`);
     } finally {
       setCreating(false);
     }
@@ -112,7 +112,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
       if (view.kind === "detail" && view.name === from) setView({ kind: "detail", name });
       await refresh();
     } catch (err) {
-      toast.error(`Rename memory: ${String(err)}`);
+      toast.error(`Couldn't rename memory: ${String(err)}`);
     }
   };
 
@@ -125,7 +125,7 @@ export function MemoryView({ projectName, visible, focused, target }: MemoryView
       if (view.kind === "detail" && view.name === gone.name) backToList();
       await refresh();
     } catch (err) {
-      toast.error(`Delete memory: ${String(err)}`);
+      toast.error(`Couldn't delete memory: ${String(err)}`);
     }
   };
 

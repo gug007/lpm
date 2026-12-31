@@ -4,6 +4,7 @@ import android.content.Context
 import cx.lpm.mobile.core.data.agents.AgentProblemStore
 import cx.lpm.mobile.core.data.conversation.AskedStepStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
+import cx.lpm.mobile.core.data.conversation.ChatModelStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
 import cx.lpm.mobile.core.data.conversation.TakeBackStore
@@ -53,6 +54,10 @@ object AgentTabsModule {
     @Provides
     @IntoSet
     fun conversationStoreFactory(): SessionStore.Factory = SessionStore.Factory(::ConversationStore)
+
+    @Provides
+    @IntoSet
+    fun chatModelStoreFactory(): SessionStore.Factory = SessionStore.Factory(::ChatModelStore)
 
     @Provides
     @IntoSet

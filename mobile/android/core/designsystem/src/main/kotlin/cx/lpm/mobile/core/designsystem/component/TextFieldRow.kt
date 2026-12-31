@@ -4,6 +4,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -24,7 +25,8 @@ fun TextFieldRow(
     keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     maxLines: Int = 1,
-    minLines: Int = 1
+    minLines: Int = 1,
+    textColor: Color = LpmTheme.colors.label
 ) {
     ListRow(
         modifier = modifier,
@@ -39,6 +41,7 @@ fun TextFieldRow(
             keyboardActions = keyboardActions,
             maxLines = maxLines,
             minLines = minLines,
+            textColor = textColor,
             modifier = fieldModifier.weight(1f)
         )
     }

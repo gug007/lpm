@@ -205,6 +205,7 @@ pub(crate) fn setup_step(
         return Ok(None);
     }
     Ok(Some(Step {
+        kind: crate::copy_steps::Step::Setup,
         command: script.command,
         root: copy_root.to_path_buf(),
         env: script_env(copy, &root),

@@ -15,7 +15,7 @@ import { useQuickRuns, type ShownRun } from "./useQuickRuns";
 import { actionRunKey, clearActionRun } from "../store/actionRunMarks";
 import { appTabSeed } from "../popup/appTab";
 import { givenInputs, whenRunEnds, type PageRunResult } from "../popup/pageRun";
-import type { OpenedTab } from "../tabClose/openedTab";
+import type { OpenedTab, TaskAsk } from "../tabClose/openedTab";
 import { runBackgroundAction } from "./backgroundActionRun";
 
 export interface UseProjectActionsOptions {
@@ -87,6 +87,16 @@ export interface RunActionOpts {
 export interface UseProjectActionsResult {
   handleRunAction: (action: ActionInfo, opts?: RunActionOpts) => void;
   modals: ProjectActionsModals;
+}
+
+// What `action` opens its dialog for, given the values it has.
+function asksFirst(action: ActionInfo, given: { values: Record<string, string>; complete: boolean }): TaskAsk {
+  const { name, label } = action;
+  const missing = action.inputs?.find((input) => !(input.key in given.values));
+  if (given.complete || !missing) {
+    return { kind: "confirm", label: label || name, command: confirmCommand(action, given.values) };
+  }
+  return { kind: "inputs", label: label || name, input: missing.label || missing.key };
 }
 
 // `onDone` heard at most once, however the run ends.
@@ -268,7 +278,7 @@ export function useProjectActions({
       executeAction(action, given.values, opts);
       return;
     }
-    opts.onTab?.({});
+    opts.onTab?.({ asks: asksFirst(action, given) });
     // One run asks at a time: this one takes the place of one waiting.
     if (inputsAction || confirmAction) cancelPending();
     pendingOptsRef.current = opts;

@@ -8,6 +8,9 @@ struct HomeSheets: ViewModifier {
     func body(content: Content) -> some View {
         content
             .modifier(TalkSheetPresenter())
+            .sheet(isPresented: Binding(get: { model.disk.sheetOpen }, set: { model.disk.sheetOpen = $0 })) {
+                DiskFreeSheet().environment(model)
+            }
             .sheet(isPresented: Binding(get: { model.addingMac }, set: { model.addingMac = $0 }),
                    onDismiss: { model.cancelAddMac() }) {
                 NavigationStack {

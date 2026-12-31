@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -15,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -36,6 +38,7 @@ import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
+import cx.lpm.mobile.core.designsystem.component.SearchField
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.navigation.GitBranchKey
@@ -181,15 +184,34 @@ fun GitBranchSheet(
 
 @Composable
 private fun BranchList(state: GitBranchUiState, onCheckout: (GitBranch) -> Unit) {
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
-    ) {
-        listOf(R.string.git_branch_local to state.local, R.string.git_branch_remote to state.remote)
-            .filter { it.second.isNotEmpty() }
-            .forEach { (header, branches) ->
+    var query by rememberSaveable { mutableStateOf("") }
+    val found = listOf(
+        R.string.git_branch_local to state.local,
+        R.string.git_branch_remote to state.remote
+    )
+        .map { (header, branches) ->
+            header to branches.filter { it.name.contains(query.trim(), ignoreCase = true) }
+        }
+        .filter { it.second.isNotEmpty() }
+    Column {
+        SearchField(
+            query = query,
+            onQueryChange = { query = it },
+            placeholder = stringResource(R.string.issue_start_from_search),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+        )
+        if (found.isEmpty()) {
+            NoBranchFound(query, Modifier.fillMaxSize().imePadding())
+            return@Column
+        }
+        Column(
+            Modifier
+                .fillMaxWidth()
+                .imePadding()
+                .verticalScroll(rememberScrollState())
+                .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
+        ) {
+            found.forEach { (header, branches) ->
                 ListSection(header = stringResource(header), headerStyle = ListHeaderStyle.Title) {
                     branches.forEach { branch ->
                         BranchRow(
@@ -203,6 +225,7 @@ private fun BranchList(state: GitBranchUiState, onCheckout: (GitBranch) -> Unit)
                     }
                 }
             }
+        }
     }
 }
 

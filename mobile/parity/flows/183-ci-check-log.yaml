@@ -24,3 +24,11 @@ tags: [demo, projects, git]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-log
+# Whole, its long lines wrap to the screen.
+- tapOn: "Show Full Log"
+- extendedWaitUntil:
+    notVisible: "Show Full Log"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-full-log

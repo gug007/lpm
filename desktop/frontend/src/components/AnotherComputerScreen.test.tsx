@@ -196,7 +196,7 @@ describe("AnotherComputerScreen", () => {
     emit("peer-state-changed");
     await flush();
 
-    expect(command("PeerAdd")).toHaveBeenCalledWith(["10.0.0.9"], 8766, "K7Q2M9", "", undefined);
+    expect(command("PeerAdd")).toHaveBeenCalledWith(["10.0.0.9"], 8766, "K7Q2M9", "", undefined, false);
     expect(mocks.store.addProjectForPeer).not.toHaveBeenCalled();
 
     peers([OFFICE, { ...STUDIO, connected: true }]);

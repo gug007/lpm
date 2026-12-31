@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import { AgentBrowserAct } from "../../../bridge/commands";
 import { peerSlugOf } from "../../peer/markers";
@@ -63,6 +63,8 @@ export function AgentBrowserSection({
   family,
   info,
   onServer = false,
+  setUpChrome = false,
+  onSettingUp,
   onChanged,
 }: {
   project: string;
@@ -72,14 +74,19 @@ export function AgentBrowserSection({
   info: AgentBrowserInfo;
   /** A paired server's project, whose browser can't be the person's own Chrome. */
   onServer?: boolean;
+  /** Show how to add the extension, though the project isn't on My Chrome yet. */
+  setUpChrome?: boolean;
+  onSettingUp?: () => void;
   onChanged: () => void;
 }) {
   const [busy, setBusy] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [extension, setExtension] = useState("");
+  const [settingUp, setSettingUp] = useState(false);
   const mode = info.mode ?? "lpm";
   const line = runningLine(info);
   if (extension && info.myChrome?.connected) setExtension("");
+  const showsSteps = !!extension && (mode === "my-chrome" || settingUp);
 
   const act = async (action: AgentBrowserAction, next?: AgentBrowserMode) => {
     setBusy(true);
@@ -96,6 +103,14 @@ export function AgentBrowserSection({
       onChanged();
     }
   };
+
+  useEffect(() => {
+    if (!setUpChrome) return;
+    setSettingUp(true);
+    onSettingUp?.();
+    void act("extension");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setUpChrome]);
 
   return (
     <section className="flex flex-col gap-3">
@@ -197,7 +212,7 @@ export function AgentBrowserSection({
           )
         )}
       </div>
-      {extension && mode === "my-chrome" && (
+      {showsSteps && (
         <ChromeExtensionSteps
           folder={extension}
           elsewhere={!!peerSlugOf(project)}

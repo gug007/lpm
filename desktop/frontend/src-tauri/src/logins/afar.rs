@@ -50,6 +50,7 @@ pub fn page(app: &AppHandle, slug: &str, raw: &str, activity: usize) -> SitesPag
             .collect(),
         projects: Vec::new(),
         touch_id: super::touch_id_here(),
+        one_password: crate::onepassword::installed(),
         machine,
     }
 }

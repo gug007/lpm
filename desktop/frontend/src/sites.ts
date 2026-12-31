@@ -24,6 +24,8 @@ export interface SiteRow {
   mine: boolean;
   rule: SignInRule | null;
   code: SignInCode | null;
+  /** The 1Password item it's read from, by name; empty when lpm keeps its password. */
+  item: string;
   url: string;
   /** "in", "out", or "" before lpm has looked. */
   status: "in" | "out" | "";
@@ -31,6 +33,8 @@ export interface SiteRow {
   outSince: number;
   lastAgent: string;
   lastUsed: number;
+  /** Agents may not ask to sign in here. */
+  never: boolean;
 }
 
 export interface SiteActivity {
@@ -69,9 +73,53 @@ export interface SitesPageData {
   /** The other projects a login can be shared with. */
   projects: string[];
   touchId: boolean;
+  /** 1Password's command line tool is on the computer that keeps the logins. */
+  onePassword: boolean;
   /** The paired server whose project it is: it has no screen and keeps no
    * logins, so this Mac keeps them and sends one over when an agent asks. */
   machine: string;
+}
+
+/** The 1Password item a login is read from. */
+export interface VaultItem {
+  id: string;
+  vaultId: string;
+  title: string;
+}
+
+/** A website login 1Password keeps, with nothing secret in it. */
+export interface VaultLogin extends VaultItem {
+  username: string;
+  vault: string;
+  /** The hosts it's for. */
+  sites: string[];
+}
+
+export interface VaultLoginHas {
+  username: string;
+  password: boolean;
+  /** lpm can make its one-time password. */
+  code: boolean;
+}
+
+/** The code a pasted setup key makes now, and the seconds until the next. */
+export interface LoginCodeNow {
+  code: string;
+  left: number;
+}
+
+/** "492018" as people read it out: "492 018". */
+export const spacedCode = (code: string): string => {
+  const half = Math.ceil(code.length / 2);
+  return `${code.slice(0, half)} ${code.slice(half)}`;
+};
+
+/** The logins for `site` first, each group as 1Password lists it. */
+export function vaultLoginsFor(logins: VaultLogin[], site: string): VaultLogin[] {
+  const host = siteOfAddress(site);
+  const near = (login: VaultLogin) =>
+    host !== "" && login.sites.some((s) => s === host || s.endsWith(`.${host}`) || host.endsWith(`.${s}`));
+  return [...logins.filter(near), ...logins.filter((login) => !near(login))];
 }
 
 /** A login typed in on the page. Password and key left empty keep an edited login's. */
@@ -79,6 +127,8 @@ export interface LoginInput {
   site: string;
   username: string;
   password: string;
+  /** The 1Password item to read the password from instead. */
+  item?: VaultItem;
   share: SignInShare;
   projects: string[];
   code: SignInCode;
@@ -164,12 +214,19 @@ export function replacedLogin(
 }
 
 export function siteStatus(row: SiteRow): string {
+  if (row.never) return "Never";
   if (row.status === "in") return "Signed in";
   if (row.status === "out")
     return row.outSince
       ? `Signed out ${relativeAgo(row.outSince)}`
       : "Signed out";
   return "Not checked yet";
+}
+
+/** When an agent may use the row's login. */
+export function siteRule(row: SiteRow): string {
+  if (row.never) return "Agents can’t ask";
+  return row.rule ? RULE_LABELS[row.rule] : "You sign in";
 }
 
 export function lastUsed(row: SiteRow): string {

@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   configuredHotkeyCombos,
   hotkeyDefs,
+  HOTKEY_OFF,
   hotkeyTakes,
   normalizeHotkeys,
   resolveHotkey,
 } from "./hotkeys";
+import { projectHotkeyLabel } from "./hooks/useSidebarProjectKeys";
 
 describe("hotkeyDefs", () => {
   it("steps tabs, panes and prompts with PageDown / PageUp off macOS, where Ctrl+Alt+arrows switch workspaces", () => {
@@ -110,5 +112,18 @@ describe("hotkeyTakes", () => {
   it("finds a chord recorded for a hotkey", () => {
     expect(hotkeyTakes(undefined, y)).toBe(false);
     expect(hotkeyTakes({ dictate: "cmd+y" }, y)).toBe(true);
+  });
+});
+
+describe("a shortcut turned off", () => {
+  const off = normalizeHotkeys({ deleteProject: HOTKEY_OFF });
+
+  it("stays off when the settings are read again, and holds no keys", () => {
+    expect(off.deleteProject).toBe("off");
+    expect(normalizeHotkeys(JSON.parse(JSON.stringify(off))).deleteProject).toBe("off");
+    expect(configuredHotkeyCombos(off).has("cmd+shift+backspace")).toBe(false);
+    expect(configuredHotkeyCombos({}).has("cmd+shift+backspace")).toBe(true);
+    expect(hotkeyTakes(off, { key: "Backspace", meta: true, shift: true })).toBe(false);
+    expect(projectHotkeyLabel(off, "deleteProject")).toBeUndefined();
   });
 });

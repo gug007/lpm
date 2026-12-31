@@ -153,3 +153,16 @@ describe("the Send menu's keys", () => {
     expect(document.activeElement).toBe(caret);
   });
 });
+
+describe("SendSplitButton during a take", () => {
+  it("offers to insert the words and send, and keeps the menu shut", () => {
+    const onSend = vi.fn();
+    const { face, caret } = render({ answer: null, dictating: true, onSend });
+    expect(face.disabled).toBe(false);
+    expect(face.getAttribute("aria-label")).toBe("Insert and send");
+    expect(caret.disabled).toBe(true);
+    act(() => face.click());
+    expect(onSend).toHaveBeenCalledOnce();
+    expect(render({ answer: null, dictating: true, busy: true }).face.disabled).toBe(true);
+  });
+});

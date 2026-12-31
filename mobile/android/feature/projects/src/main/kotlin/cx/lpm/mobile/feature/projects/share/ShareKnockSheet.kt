@@ -49,6 +49,7 @@ fun ShareKnockRoute(session: SessionKey = SessionKey.Live) {
         ShareKnockSheet(
             knock = knock,
             macLabel = state.macLabel,
+            projectLabel = state.projectLabel(knock.share.project),
             more = maxOf(0, state.shares.knocks.size - 1),
             busy = state.shares.busy,
             actions = viewModel,
@@ -61,6 +62,7 @@ fun ShareKnockRoute(session: SessionKey = SessionKey.Live) {
 private fun ShareKnockSheet(
     knock: ShareKnock,
     macLabel: String,
+    projectLabel: String,
     more: Int,
     busy: Boolean,
     actions: ShareActions,
@@ -76,7 +78,14 @@ private fun ShareKnockSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             when (knock) {
-                is ShareKnock.Join -> Join(knock.share, knock.waiting, busy, actions)
+                is ShareKnock.Join -> Join(
+                    knock.share,
+                    projectLabel,
+                    knock.waiting,
+                    busy,
+                    actions
+                )
+
                 is ShareKnock.Ask -> Ask(knock.share, knock.guest, macLabel, busy, actions)
             }
             if (more > 0) {
@@ -109,12 +118,24 @@ private fun Header(name: String, title: String, subtitle: String) {
 }
 
 @Composable
-private fun Join(share: TabShare, waiting: ShareWaiting, busy: Boolean, actions: ShareActions) {
+private fun Join(
+    share: TabShare,
+    projectLabel: String,
+    waiting: ShareWaiting,
+    busy: Boolean,
+    actions: ShareActions
+) {
+    // The tab and the project it's in: most tabs that run an agent share its name.
+    val place = if (projectLabel.isEmpty()) {
+        share.label
+    } else {
+        stringResource(R.string.share_knock_tab, share.label, projectLabel)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Header(
             waiting.name,
             stringResource(R.string.share_wants_join, waiting.name),
-            stringResource(R.string.share_knock_place, waiting.via.label, share.label)
+            stringResource(R.string.share_knock_place, waiting.via.label, place)
         )
         if (waiting.code.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// What lpm made for an answer, under its words: each video, then the image alone
-/// at its own shape or several in a grid, as on the Mac. A tap opens the file.
+/// What lpm made for an answer, under its words: each video and sound, then the image
+/// alone at its own shape or several in a grid, each named, as on the Mac. A tap opens
+/// the file, which can be put in the message from there.
 struct ConversationMediaMade: View {
     let project: String
     let media: [ConversationMedia]
@@ -12,6 +13,9 @@ struct ConversationMediaMade: View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(media.filter { $0.kind == .video }) { video in
                 ConversationMediaVideo(project: project, media: video, onOpen: onOpen)
+            }
+            ForEach(media.filter { $0.kind == .audio }) { sound in
+                ConversationMediaSound(media: sound, onOpen: onOpen)
             }
             if images.count == 1, let image = images.first {
                 single(image)
@@ -34,22 +38,22 @@ struct ConversationMediaMade: View {
 
     private func grid(_ images: [ConversationMedia]) -> some View {
         let columns = Array(repeating: GridItem(.flexible(), spacing: 8), count: min(images.count, 4))
-        return VStack(alignment: .leading, spacing: 6) {
-            LazyVGrid(columns: columns, spacing: 8) {
-                ForEach(images) { image in
+        return LazyVGrid(columns: columns, spacing: 12) {
+            ForEach(images) { image in
+                VStack(alignment: .leading, spacing: 5) {
                     Color.clear
                         .aspectRatio(1, contentMode: .fit)
                         .overlay { ConversationMediaPictureView(project: project, path: image.path, version: image.version, small: true) }
                         .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
                         .opens(image, onOpen)
+                    ConversationMediaCaption(text: image.name).accessibilityHidden(true)
                 }
             }
-            ConversationMediaCaption(text: "\(images.count) images")
         }
     }
 }
 
-/// A file's name, or how many there are, under what an answer shows.
+/// A file's name under what an answer shows.
 struct ConversationMediaCaption: View {
     let text: String
 

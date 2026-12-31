@@ -77,6 +77,8 @@ data class ShareWaiting(
 data class TabShare(
     val id: String,
     val terminalId: String,
+    /** The project the tab is in, by its id; empty from an older Mac. */
+    val project: String,
     val label: String,
     /** What people let in from now on may do. */
     val canType: Boolean,
@@ -116,6 +118,7 @@ data class TabShare(
             return TabShare(
                 id = id,
                 terminalId = terminalId,
+                project = o.string("project").orEmpty(),
                 label = o.string("label").orEmpty(),
                 canType = o.bool("canType") ?: false,
                 link = o.string("link").orEmpty(),

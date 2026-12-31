@@ -353,7 +353,7 @@ struct TerminalComposer: View {
 
     private func startDictation() {
         let tabId = store.activeTab.id
-        dictation.start(owner: dictationOwner) { [store] words in
+        dictation.start(owner: dictationOwner, hint: DictationStore.hint(for: project)) { [store] words in
             store.appendDictated(words, tabId: tabId)
         }
     }

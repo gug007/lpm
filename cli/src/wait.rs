@@ -6,13 +6,15 @@
 //! dependents on; without one, its port listening (or its session) decides.
 
 use crate::config::{self, Ctx};
-use crate::error::{resolve_run_target, RunError};
+use crate::error::{project_flag, resolve_run_target, RunError};
 use crate::ready::{self, ReadyCheck};
 use crate::service::{port_listening, service_status};
-use crate::sessions;
-use serde_json::json;
+use crate::sessions::{self, Pane};
+use crate::term;
+use crate::util::now_millis;
 use crate::wait_exit::{self, ExitWatch, Exited};
-use std::collections::{HashMap, HashSet};
+use serde_json::json;
+use std::collections::HashSet;
 use std::time::{Duration, Instant};
 
 const POLL_INTERVAL: Duration = Duration::from_millis(250);
@@ -30,9 +32,12 @@ struct WaitService {
 
 impl WaitService {
     fn exited(&self, state: &SessionState) -> Option<Exited> {
+        let pane = state.panes.iter().find(|p| p.ended && p.service == self.name)?;
         Some(Exited {
             service: self.name.clone(),
-            code: *state.codes.get(&self.name)?,
+            pane: pane.id.clone(),
+            code: pane.code?,
+            started: pane.started,
             restarts: self.restarts,
         })
     }
@@ -58,8 +63,7 @@ struct SessionState {
     alive: bool,
     /// The services whose command has ended in it.
     ended: HashSet<String>,
-    /// The code each of those that ended by itself left.
-    codes: HashMap<String, i32>,
+    panes: Vec<Pane>,
     /// The services it started, when its panes say.
     started: Option<HashSet<String>>,
 }
@@ -93,6 +97,14 @@ impl Target {
         }
     }
 
+    /// What a crash keeps from getting ready.
+    fn short<'a>(&'a self, project: &'a str) -> &'a str {
+        match self {
+            Target::Ready { .. } => project,
+            _ => "it",
+        }
+    }
+
     /// Whether it's ready, and which of its services ended instead.
     fn look(&self) -> (bool, Vec<Exited>) {
         match self {
@@ -116,8 +128,8 @@ fn session_state(session: &str) -> SessionState {
     SessionState {
         alive: !panes.is_empty(),
         ended: sessions::ended_services(&panes),
-        codes: sessions::exit_codes(&panes),
         started: sessions::started_services(&panes),
+        panes,
     }
 }
 
@@ -216,27 +228,35 @@ pub fn run(
             }
             return Ok(());
         }
-        let gave_up = watch.gave_up(&exited, Instant::now());
+        let gave_up = watch.gave_up(&exited, Instant::now(), now_millis());
         if gave_up || start.elapsed() >= deadline {
             let ms = start.elapsed().as_millis() as u64;
             let waiting_for = target.describe();
+            let crashes = wait_exit::crashes(&exited, &watch);
             if as_json {
                 crate::util::print_json(&json!({
                     "ok": false,
                     "elapsedMs": ms,
                     "waitingFor": waiting_for,
                     "reason": if gave_up { "exited" } else { "timeout" },
-                    "exited": wait_exit::to_json(&exited),
+                    "exited": wait_exit::crashes_json(&crashes),
                 }));
             }
-            let why = wait_exit::said(&exited, &project);
-            return Err(RunError::Internal(match (gave_up, why) {
-                (true, Some(why)) => format!("stopped waiting for {waiting_for}: {why}"),
-                (_, why) => format!(
-                    "timed out after {timeout}s waiting for {waiting_for}{}",
-                    why.map(|why| format!(": {why}")).unwrap_or_default()
-                ),
-            }));
+            if gave_up {
+                let at = project_flag(ctx, &project);
+                return Err(RunError::Internal(wait_exit::crash_text(
+                    &term::stderr_style(),
+                    &crashes,
+                    target.short(&project),
+                    &at,
+                )));
+            }
+            return Err(RunError::Internal(format!(
+                "timed out after {timeout}s waiting for {waiting_for}{}",
+                wait_exit::said(&exited, &project)
+                    .map(|why| format!(": {why}"))
+                    .unwrap_or_default()
+            )));
         }
         std::thread::sleep(POLL_INTERVAL);
     }
@@ -312,7 +332,7 @@ mod tests {
         let state = |ended: &[&str], started: Option<&[&str]>| SessionState {
             alive: true,
             ended: ended.iter().map(|s| s.to_string()).collect(),
-            codes: HashMap::new(),
+            panes: Vec::new(),
             started: started.map(|names| names.iter().map(|s| s.to_string()).collect()),
         };
         assert!(worker.satisfied("sess", &state(&[], None)));
@@ -327,7 +347,7 @@ mod tests {
         let state = |started: &[&str]| SessionState {
             alive: true,
             ended: HashSet::new(),
-            codes: HashMap::new(),
+            panes: Vec::new(),
             started: Some(started.iter().map(|s| s.to_string()).collect()),
         };
         assert!(!worker.satisfied("sess", &state(&["api"])));

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.client.createSshProject
 import cx.lpm.mobile.core.data.client.deleteAction
 import cx.lpm.mobile.core.data.client.deleteProfile
 import cx.lpm.mobile.core.data.client.deleteService
+import cx.lpm.mobile.core.data.client.makeDir
 import cx.lpm.mobile.core.data.client.requestActionBody
 import cx.lpm.mobile.core.data.client.requestConfig
 import cx.lpm.mobile.core.data.client.requestDirs
@@ -48,6 +49,16 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
                     it.copy(dirListingLoading = false, dirListing = listing, dirListingError = null)
                 } else {
                     it.copy(dirListingLoading = false, dirListingError = error ?: NO_FOLDERS)
+                }
+            }
+        }
+        c.onMakeDir = { listing, error ->
+            timeout.cancel(MAKE_DIR)
+            mutable.update {
+                if (listing != null) {
+                    it.copy(dirListing = listing, dirListingError = null)
+                } else {
+                    it.copy(newDirError = error ?: NO_NEW_FOLDER)
                 }
             }
         }
@@ -141,6 +152,22 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
             mutable.update { it.copy(dirListingLoading = false, dirListingError = NO_REPLY) }
         }
     }
+
+    /** A typed path that didn't open is given up; the browser stays where it was. */
+    fun forgetDirsError() = mutable.update { it.copy(dirListingError = null) }
+
+    val canMakeDirs: Boolean
+        get() = client?.hostFeatures?.contains(LpmClient.MAKE_DIR_FEATURE) == true
+
+    /** Make a folder inside the one the browser shows; the browser then opens it. */
+    fun makeDir(name: String) {
+        val path = state.value.dirListing?.path ?: return
+        forgetNewDirError()
+        client?.makeDir(path, name)
+        timeout.arm(MAKE_DIR, TIMEOUT_MS) { mutable.update { it.copy(newDirError = NO_REPLY) } }
+    }
+
+    fun forgetNewDirError() = mutable.update { it.copy(newDirError = null) }
 
     /** The Mac's `~/.ssh/config` hosts, for the SSH project form. */
     fun loadSshHosts() {
@@ -312,6 +339,8 @@ class ProjectConfigStore(private val session: MacSession) : SessionStore {
 
     private companion object {
         const val DIRS = "dirs"
+        const val MAKE_DIR = "makeDir"
+        const val NO_NEW_FOLDER = "Couldn't create the folder."
         const val SSH_HOSTS = "sshHosts"
         const val READ_CONFIG = "readConfig"
         const val SERVICE_BODY = "serviceBody"

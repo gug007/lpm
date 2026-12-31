@@ -55,6 +55,7 @@ import {
 } from "./actionYaml";
 import { ActionPortField } from "./ActionPortField";
 import { parsePorts, portsProblem, PORT_RULE } from "./actionPorts";
+import { actionYamlProblem, parseActionYaml } from "./actionYamlProblem";
 import { AdvancedDisclosure } from "./AdvancedDisclosure";
 import { AlsoConfiguredChip } from "./AlsoConfiguredChip";
 import { DisplayPicker } from "./DisplayPicker";
@@ -1083,18 +1084,12 @@ export function ActionWizard({
   };
 
   const submitFromEditor = async () => {
-    let parsed: unknown;
-    try {
-      parsed = YAML.parse(editorContent);
-    } catch (err) {
-      setEditorError(err instanceof Error ? err.message : "Invalid YAML");
+    const parsed = parseActionYaml(editorContent);
+    if ("problem" in parsed) {
+      setEditorError(parsed.problem);
       return;
     }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      setEditorError("YAML must be a mapping of action fields");
-      return;
-    }
-    const payload = parsed as Record<string, unknown>;
+    const { payload } = parsed;
     setEditorError(null);
     setSaving(true);
     try {
@@ -1179,18 +1174,12 @@ export function ActionWizard({
   // the edits. Unmanaged fields the user typed become the new workingBase so
   // they survive the next editor seed and a form-side save.
   const switchToForm = () => {
-    let parsed: unknown;
-    try {
-      parsed = YAML.parse(editorContent);
-    } catch (err) {
-      setEditorError(err instanceof Error ? err.message : "Invalid YAML");
+    const parsed = parseActionYaml(editorContent);
+    if ("problem" in parsed) {
+      setEditorError(parsed.problem);
       return;
     }
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-      setEditorError("YAML must be a mapping of action fields");
-      return;
-    }
-    const payload = parsed as Record<string, unknown>;
+    const { payload } = parsed;
     const shown = yamlPlacement(buildCurrentYAML());
     setDraft((prev) => draftFromYaml(prev, actionInfoFromPayload(payload), shown, placementFields(payload)));
     setPromptSeed((n) => n + 1);
@@ -1218,10 +1207,13 @@ export function ActionWizard({
 
   const { requestClose, guardOpen, dialog } = useDiscardGuard({
     open,
-    entity: "action",
+    name: editing ? baselineDraft?.name.trim() || editing.name : null,
+    noun: "action",
     isDirty,
+    blocked: () => (mode === "editor" ? actionYamlProblem(editorContent) : missingHint),
     saving,
     onClose,
+    onSave: () => void submit(),
   });
 
   const applyAiResult = (yaml: string) => {

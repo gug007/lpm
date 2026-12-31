@@ -5,6 +5,7 @@ use crate::config;
 use crate::copy_setup::Step;
 use crate::copy_space::DEPENDENCIES;
 use crate::packages_back;
+use crate::start_installs::Installs;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -90,6 +91,7 @@ pub(crate) fn steps_as_in(source: &Path, copy: &Path) -> Vec<Step> {
         .filter_map(|dir| {
             let command = crate::detect::package_manager_of(&dir)?.install_cmd();
             Some(Step {
+                kind: crate::copy_steps::Step::Install,
                 command: command.into(),
                 root: dir,
                 env: BTreeMap::new(),
@@ -159,24 +161,24 @@ pub(crate) fn install_order(root: &Path, dirs: &[String]) -> Vec<PathBuf> {
 
 /// Before `name` starts: install the dependencies freeing space removed. A
 /// failed install stops the start and is tried again next time.
-pub(crate) fn reinstall_before_start(name: &str) -> Result<(), String> {
+pub(crate) fn reinstall_before_start(name: &str, installs: &Installs) -> Result<(), String> {
     if !is_pending(name) {
         return Ok(());
     }
     let root = crate::project_size::local_root(name)?;
     let why = |e| format!("Couldn't install dependencies before starting: {e}");
-    install_node(name, root.as_deref()).map_err(why)?;
+    install_node(name, root.as_deref(), installs).map_err(why)?;
     // After Node's, which some of them are made from.
     match root {
         Some(root) => {
-            packages_back::install(name, &root, crate::projects_crud::run_install_command)
+            packages_back::install(name, &root, |dir, command| installs.run(dir, command))
                 .map_err(why)
         }
         None => Ok(()),
     }
 }
 
-fn install_node(name: &str, root: Option<&Path>) -> Result<(), String> {
+fn install_node(name: &str, root: Option<&Path>, installs: &Installs) -> Result<(), String> {
     let dirs = {
         let _guard = LOCK.lock().unwrap();
         match load().remove(name) {
@@ -192,7 +194,7 @@ fn install_node(name: &str, root: Option<&Path>) -> Result<(), String> {
             let Some(pm) = crate::detect::package_manager_of(&dir) else {
                 continue;
             };
-            crate::projects_crud::run_install(&dir, pm)?;
+            installs.run(&dir, pm.install_cmd())?;
         }
     }
     let _guard = LOCK.lock().unwrap();

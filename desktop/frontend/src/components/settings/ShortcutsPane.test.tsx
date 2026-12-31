@@ -25,11 +25,11 @@ const appShortcut = vi.fn();
 let host: HTMLDivElement;
 let root: Root;
 
-function Page() {
+function Page({ hotkeys }: { hotkeys?: Settings["hotkeys"] }) {
   useKeyboardShortcut([{ key: "j", meta: true }, { key: "Tab", meta: true }], appShortcut, true, true);
   return (
     <SettingsTargetContext.Provider
-      value={{ machine: LOCAL_MACHINE, settings: settingsFromFile({}), update, commands: {} as MachineCommands }}
+      value={{ machine: LOCAL_MACHINE, settings: settingsFromFile({ hotkeys }), update, commands: {} as MachineCommands }}
     >
       <input aria-label="Search settings" />
       <ShortcutsPane />
@@ -153,6 +153,27 @@ describe("changing a shortcut", () => {
     press("Escape");
     press("j", { metaKey: true });
     expect(appShortcut).toHaveBeenCalledOnce();
+  });
+
+  it("takes the keys away with No keys, and reads Off until new ones are set", async () => {
+    expect(host.textContent).not.toContain("No keys");
+    click(recorder("deleteProject"));
+    const noKeys = [...row("deleteProject").querySelectorAll("button")].find((b) => b.textContent === "No keys")!;
+    click(noKeys);
+    expect(waiting()).toEqual([]);
+    const { hotkeys } = update.mock.calls[0][0];
+    expect(hotkeys).toMatchObject({ deleteProject: "off", renameProject: "cmd+r" });
+
+    await act(async () => root.render(<Page hotkeys={hotkeys} />));
+    expect(recorder("deleteProject").textContent).toBe("Off");
+    expect(recorder("deleteProject").getAttribute("aria-label")).toBe("Change shortcut, now off");
+    // What held the keys has let go of them.
+    click(recorder("renameProject"));
+    press("Backspace", { metaKey: true, shiftKey: true });
+    expect(update.mock.calls[1][0].hotkeys).toMatchObject({ renameProject: "cmd+shift+backspace" });
+
+    click(row("deleteProject").querySelector<HTMLButtonElement>('[aria-label="Reset to the default shortcut"]')!);
+    expect(update.mock.calls[2][0].hotkeys).toMatchObject({ deleteProject: "cmd+shift+backspace" });
   });
 
   it("lets go of the keys when the page goes away", () => {

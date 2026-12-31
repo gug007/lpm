@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PendingPrompt } from "../../conversation/pending";
 import type { ConversationItem, PromptItem } from "../../conversation/types";
 import { formatQuote } from "../composerQuote";
+import { supportOwnWords } from "../../support/supportOwnWords";
+import { supportPrompt } from "../../support/supportPrompt";
 import { fencedBlock } from "../../mentionGitCapture";
 import { ConversationPendingPrompt } from "./ConversationPendingPrompt";
 import { ConversationPrompt } from "./ConversationPrompt";
@@ -17,6 +19,7 @@ import { usePromptQuotes } from "./usePromptQuotes";
 vi.mock("../../../bridge/runtime", () => ({ BrowserOpenURL: vi.fn(), EventsOn: () => () => {} }));
 vi.mock("../../../bridge/commands", async (original) => ({
   ...(await original<object>()),
+  SetClipboardText: copied,
   AgentConversationImage: () => new Promise(() => {}),
   AgentConversationDetail: (...args: unknown[]) => readDetail(...args),
 }));
@@ -25,6 +28,7 @@ vi.mock("../MessageCodeBlock", () => ({
 }));
 
 const readDetail = vi.hoisted(() => vi.fn());
+const copied = vi.hoisted(() => vi.fn(async () => {}));
 let container: HTMLDivElement;
 let root: Root;
 let scope: ConversationScope;
@@ -229,5 +233,41 @@ describe("a prompt on its way", () => {
     expect(container.querySelector("[role='status']")?.textContent).toContain("Running in the terminal");
     act(() => byText("Show terminal")?.click());
     expect(onShowTerminal).toHaveBeenCalled();
+  });
+
+  it("shows a support report in the person's own words, with the whole message under a line", async () => {
+    const report = "The terminal goes blank";
+    const brief = { version: "0.7.96", platform: "macOS 15.6", sourceRef: "v0.7.96", branch: "support/1" };
+    const images = [{ token: 1, path: "/tmp/a.png" }];
+    const attachments = [{ id: "f", kind: "file" as const, label: "steps.txt", path: "/tmp/steps.txt" }];
+    const sent = supportPrompt({ ...brief, report: `${report} [Image #1]`, images, attachments });
+    const openFile = vi.fn();
+    scope = { ...scope, openFile, isFile: async () => false, own: supportOwnWords({ report: `${report} [Image #1]`, images, attachments }) };
+    show(<ConversationPrompt item={asked(sent)} />);
+
+    const bubble = container.querySelector('[data-entry="p1"]')!;
+    expect(bubble.querySelector("p")!.textContent).toBe(report);
+    expect([...bubble.querySelectorAll("button")].map((b) => b.textContent)).toEqual(["Image 1", "steps.txt"]);
+    act(() => byText("steps.txt")!.click());
+    expect(openFile).toHaveBeenCalledWith("/tmp/steps.txt");
+
+    const line = [...container.querySelectorAll("button")].find((b) => b.textContent?.startsWith("Sent with your version, "))!;
+    expect(line.textContent).toMatch(/ and what support may do$/);
+    expect(container.textContent).not.toContain("You're lpm support");
+    act(() => line.click());
+    expect(container.textContent).toContain("You're lpm support");
+    act(() => line.click());
+    expect(container.textContent).not.toContain("You're lpm support");
+
+    await act(async () => button("Copy")!.click());
+    expect(copied).toHaveBeenLastCalledWith(report);
+
+    show(<ConversationPrompt item={asked(sent.replace("goes blank", "goes black"))} />);
+    expect(container.textContent).toContain("goes black");
+    expect(container.textContent).not.toContain("Sent with your version");
+
+    show(<ConversationPrompt item={asked("Thanks, open the pull request")} />);
+    expect(container.textContent).toContain("Thanks, open the pull request");
+    expect(container.textContent).not.toContain("Sent with your version");
   });
 });

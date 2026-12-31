@@ -8,13 +8,14 @@ import { toast } from "../../notifications/toast";
 import type { SettingsRowId } from "../../settings-registry";
 import { useAppStore } from "../../store/app";
 import { saveSettings, useSettingsStore } from "../../store/settings";
-import { useTTSStore } from "../../store/tts";
+import { useTTSStore, type ReadingOrigin } from "../../store/tts";
 import { engineOf, readAloudEngines, type ReadAloudEngine, type ReadAloudSettings } from "../../tts/readAloudEngines";
 import { stepSpeed } from "../../tts/speeds";
 import { checkKokoro, useKokoroEngines } from "../settings/kokoroEngine";
 import { LOCAL_COMMANDS } from "../settings/machineCommands";
 import { revealSettingsRow } from "../settings/revealSettingsRow";
 import { ReadAloudEngineRow } from "./ReadAloudEngineRow";
+import { ReadNewRepliesRow } from "./ReadNewRepliesRow";
 
 const ICON_BUTTON =
   "flex h-[26px] w-[26px] items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-[var(--text-secondary)]";
@@ -45,8 +46,17 @@ function openReadAloudSettings(row: SettingsRowId) {
 // as menu rows, each with the voice it reads in and its price, one click from
 // reading this reply with it, and the speed. Each engine keeps its own voice, so
 // switching loses nothing; while this reply is read, another engine goes on
-// from the sentence being heard. Only mounted while it shows.
-export function ReadAloudCard({ reading, onRead }: { reading: boolean; onRead: () => void }) {
+// from the sentence being heard. The tab's new replies can be read too, as they come. Only mounted while it shows.
+export function ReadAloudCard({
+  reading,
+  onRead,
+  origin,
+}: {
+  reading: boolean;
+  onRead: () => void;
+  /** The tab the reply is in, when it's in one. */
+  origin?: () => ReadingOrigin;
+}) {
   const settings = useSettingsStore(useShallow(settingsOf));
   const models = useSpeechModels(LOCAL_COMMANDS.speech);
   const { keys } = useSpeechKeys(LOCAL_COMMANDS.generate);
@@ -67,7 +77,7 @@ export function ReadAloudCard({ reading, onRead }: { reading: boolean; onRead: (
 
   const pick = async (engine: ReadAloudEngine) => {
     const switching = engine.id !== current;
-    if (engine.blocked) {
+    if (engine.blocked && engine.blocked.row !== "tts.kokoro") {
       if (switching) await saveSettings({ ttsEngine: engine.id });
       openReadAloudSettings(engine.blocked.row);
       return;
@@ -120,6 +130,7 @@ export function ReadAloudCard({ reading, onRead }: { reading: boolean; onRead: (
           </button>
         </span>
       </span>
+      {origin && <ReadNewRepliesRow terminalId={origin().terminalId} />}
     </span>
   );
 }

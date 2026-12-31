@@ -12,15 +12,15 @@ func automationCheckPrompt(_ entry: AutomationHistoryEntry) -> String {
     let command = entry.verifyCommand.trimmingCharacters(in: .whitespacesAndNewlines)
     let said = entry.verifyOutput.trimmingCharacters(in: .whitespacesAndNewlines)
     var parts = ["The check that runs after you finish failed\(exit.isEmpty ? "" : " (\(exit))")."]
-    if !command.isEmpty { parts.append(fenced("It ran", command)) }
-    parts.append(said.isEmpty ? "It printed nothing." : fenced("It said", said))
+    if !command.isEmpty { parts.append(fencedBlock("It ran", command)) }
+    parts.append(said.isEmpty ? "It printed nothing." : fencedBlock("It said", said))
     parts.append(command.isEmpty ? "Fix what it found, then check your work again."
         : "Fix what it found, then run it again to make sure it passes.")
     return parts.joined(separator: "\n\n")
 }
 
 /// A fence longer than any run of backticks inside, so the text can't end it.
-private func fenced(_ heading: String, _ body: String) -> String {
+func fencedBlock(_ heading: String, _ body: String) -> String {
     let longest = body.split(whereSeparator: { $0 != "`" }).map(\.count).max() ?? 0
     let fence = String(repeating: "`", count: max(3, longest + 1))
     return "\(heading):\n\(fence)\n\(body)\n\(fence)"

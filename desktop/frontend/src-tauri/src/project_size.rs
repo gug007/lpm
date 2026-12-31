@@ -1,43 +1,12 @@
-// How much disk a project's folder takes, and how much of that a reinstall or a
-// build would recreate, for the Archive page. The walk never follows a symlink,
-// and an answer is kept for a few minutes so reopening the page doesn't walk
-// node_modules again.
-use crate::config;
+// How much disk a project's folder takes, and how much of that comes back by
+// itself, for the Archive page. The walk never follows a symlink.
 use crate::rt::AppHandle;
-use crate::ttl_cache::TtlCache;
+use crate::{config, copy_space, deletable, disk};
 use serde_json::{json, Value};
 use std::collections::BTreeMap;
 use std::ffi::OsStr;
 use std::fs::{DirEntry, Metadata};
 use std::path::{Path, PathBuf};
-use std::time::Duration;
-
-static SIZES: TtlCache<PathBuf, Sized> = TtlCache::new(Duration::from_secs(300));
-
-/// Folders an install recreates, whatever the project.
-const ALWAYS: &[&str] = &[
-    "node_modules",
-    ".venv",
-    "__pycache__",
-    ".next",
-    ".nuxt",
-    ".turbo",
-    ".svelte-kit",
-    ".parcel-cache",
-];
-/// Build output by convention only: counted when git tracks nothing inside.
-const IF_UNTRACKED: &[&str] = &["target", "dist", "build", "venv"];
-
-#[derive(Clone, Debug, Default, PartialEq)]
-pub(crate) struct Sized {
-    pub bytes: u64,
-    /// Rebuildable folders, as paths relative to the root, with their sizes.
-    pub rebuildable: Vec<(PathBuf, u64)>,
-}
-
-fn file_len(_: &Path, meta: &Metadata) -> u64 {
-    meta.len()
-}
 
 /// Whether these are the entries of a folder Git keeps its data in: a `.git`, a
 /// bare repository or a submodule's. A branch called `build/ci` is a folder
@@ -124,65 +93,11 @@ pub(crate) fn sum(dir: &Path, size_of: impl Fn(&Path, &Metadata) -> u64) -> u64 
     total
 }
 
-/// What the finished releases in the build folder `dir` take, which stay there.
-fn releases(dir: &Path) -> u64 {
-    let size = |kept: &PathBuf| match std::fs::symlink_metadata(kept) {
-        Ok(meta) if meta.is_file() => file_len(kept, &meta),
-        _ => sum(kept, file_len),
-    };
-    crate::releases::kept_in(dir).iter().map(size).sum()
-}
-
-/// The bytes of `root`'s files, each by `size_of`, and every folder `pick` takes
-/// with its own bytes, included in the total. See [`search`].
-pub(crate) fn walk(
-    root: &Path,
-    pick: impl Fn(&Path, &str) -> bool,
-    size_of: impl Fn(&Path, &Metadata) -> u64,
-) -> (u64, Vec<(PathBuf, u64)>) {
-    let mut total = 0u64;
-    let mut picked: Vec<(PathBuf, u64)> = Vec::new();
-    let step = |dir: &Path, name: &str| match pick(dir, name) {
-        true => Step::Take(()),
-        false => Step::Enter,
-    };
-    search(root, step, |found| match found {
-        Found::File { path, meta, .. } => total += size_of(path, meta),
-        Found::Folder(rel, ()) => {
-            let bytes = sum(&root.join(&rel), &size_of);
-            total += bytes;
-            picked.push((rel, bytes));
-        }
-    });
-    (total, picked)
-}
-
-fn candidate(name: &str) -> bool {
-    ALWAYS.contains(&name) || IF_UNTRACKED.contains(&name)
-}
-
-/// What a folder outside every git repository counts as.
-#[derive(Clone, Copy, PartialEq)]
-enum NoGit {
-    Tracked,
-    Untracked,
-}
-
-/// The paths among `dirs` that git tracks something inside. A repository says
-/// nothing about one nested in it, so each folder is asked of its own. A
-/// repository that can't answer counts as tracking them all.
-fn tracked(root: &Path, dirs: &[PathBuf], no_git: NoGit) -> Vec<PathBuf> {
-    listed(root, dirs, no_git, &[])
-}
-
-/// [`tracked`], and the ones holding a file Git would offer to add: someone may
-/// have put it there.
+/// The paths among `dirs` that Git tracks something inside, or that hold a file it
+/// would offer to add: someone may have put it there. A repository says nothing about
+/// one nested in it, so each folder is asked of its own. One that can't answer counts
+/// as knowing them all.
 pub(crate) fn known_to_git(root: &Path, dirs: &[PathBuf]) -> Vec<PathBuf> {
-    let new_files = ["--cached", "--others", "--exclude-standard"];
-    listed(root, dirs, NoGit::Untracked, &new_files)
-}
-
-fn listed(root: &Path, dirs: &[PathBuf], no_git: NoGit, which: &[&str]) -> Vec<PathBuf> {
     let mut by_repo: BTreeMap<PathBuf, Vec<&PathBuf>> = BTreeMap::new();
     for dir in dirs {
         by_repo
@@ -199,8 +114,7 @@ fn listed(root: &Path, dirs: &[PathBuf], no_git: NoGit, which: &[&str]) -> Vec<P
             .collect();
         let inside_args: Vec<_> = inside.iter().map(|d| d.to_string_lossy()).collect();
         let mut args = vec!["--literal-pathspecs", "ls-files", "-z"];
-        args.extend(which);
-        args.push("--");
+        args.extend(["--cached", "--others", "--exclude-standard", "--"]);
         args.extend(inside_args.iter().map(|d| &**d));
         match crate::git::git_out(&at.to_string_lossy(), &args) {
             Ok(listed) => out.extend(
@@ -209,7 +123,7 @@ fn listed(root: &Path, dirs: &[PathBuf], no_git: NoGit, which: &[&str]) -> Vec<P
                     .filter(|(_, d)| listed.split('\0').any(|f| Path::new(f).starts_with(d)))
                     .map(|(dir, _)| (*dir).clone()),
             ),
-            Err(_) if no_git == NoGit::Untracked && !in_git(&at) => {}
+            Err(_) if !in_git(&at) => {}
             Err(_) => out.extend(dirs.into_iter().cloned()),
         }
     }
@@ -230,37 +144,6 @@ fn in_git(dir: &Path) -> bool {
     dir.ancestors().any(|up| up.join(".git").exists())
 }
 
-/// Walk `root` once: its size, and each rebuildable folder with its own.
-/// A rebuildable folder is never searched for more of them.
-pub(crate) fn measure(root: &Path) -> Sized {
-    let (total, found) = walk(root, |_, name| candidate(name), file_len);
-    let conditional: Vec<PathBuf> = found
-        .iter()
-        .map(|(p, _)| p)
-        .filter(|p| {
-            p.file_name()
-                .and_then(|n| n.to_str())
-                .is_some_and(|n| IF_UNTRACKED.contains(&n))
-        })
-        .cloned()
-        .collect();
-    let kept = tracked(root, &conditional, NoGit::Tracked);
-    let mut rebuildable: Vec<(PathBuf, u64)> = found
-        .into_iter()
-        .filter(|(rel, _)| !kept.contains(rel))
-        .map(|(rel, bytes)| {
-            let stays = releases(&root.join(&rel));
-            (rel, bytes.saturating_sub(stays))
-        })
-        .filter(|(_, bytes)| *bytes > 0)
-        .collect();
-    rebuildable.sort_by(|a, b| b.1.cmp(&a.1));
-    Sized {
-        bytes: total,
-        rebuildable,
-    }
-}
-
 /// The project's folder on this machine; none for an SSH project or a folder
 /// that's gone.
 pub(crate) fn local_root(name: &str) -> Result<Option<PathBuf>, String> {
@@ -269,30 +152,25 @@ pub(crate) fn local_root(name: &str) -> Result<Option<PathBuf>, String> {
     Ok((!is_remote && !root.as_os_str().is_empty() && root.is_dir()).then_some(root))
 }
 
-/// Measure `root` afresh next time, after something under it was freed.
-pub(crate) fn forget(root: &Path) {
-    SIZES.forget(&root.to_path_buf());
-}
-
-fn measured(root: &Path) -> Sized {
-    SIZES.get_or(root.to_path_buf(), || measure(root))
-}
-
 /// The size of the project's folder on this machine.
 #[tauri::command(async)]
 pub fn project_disk_size(name: String) -> Result<Option<u64>, String> {
-    Ok(local_root(&name)?.map(|root| measured(&root).bytes))
+    Ok(local_root(&name)?.map(|root| copy_space::measured(&root).bytes))
 }
 
-/// The folder's size with what a reinstall or build would recreate:
-/// `{ bytes, rebuildable: [{ path, bytes }] }`, biggest first.
+/// The folder's size with what comes back by itself, by the rules of the Disk space
+/// page: `{ bytes, rebuildable: [{ path, bytes }] }`, biggest first. Nothing does in a
+/// project that is never to be cleaned.
 #[tauri::command(async)]
 pub fn project_size_breakdown(name: String) -> Result<Option<Value>, String> {
     Ok(local_root(&name)?.map(|root| {
-        let sized = measured(&root);
+        let used = copy_space::measured(&root);
+        let place = format!("project/{name}");
+        let kept = disk::keep::is_kept(&place, Some(&deletable::real(&root)));
+        let folders = used.freeable.iter().filter(|_| !kept);
         json!({
-            "bytes": sized.bytes,
-            "rebuildable": sized.rebuildable.iter().map(|(path, bytes)| json!({
+            "bytes": used.bytes,
+            "rebuildable": folders.map(|(path, bytes)| json!({
                 "path": path.to_string_lossy(),
                 "bytes": bytes,
             })).collect::<Vec<_>>(),
@@ -300,41 +178,15 @@ pub fn project_size_breakdown(name: String) -> Result<Option<Value>, String> {
     }))
 }
 
-/// Move an archived project's rebuildable folders to the Trash and answer with
-/// the bytes freed. The folders are found again here, never taken from the
-/// caller, and only an archived project nothing is using qualifies.
+/// Delete what comes back by itself in an archived project, as the Disk space page
+/// does, and answer with the bytes freed. The folders are found again here, never
+/// taken from the caller.
 #[tauri::command(async)]
 pub fn free_project_space(app: AppHandle, name: String) -> Result<u64, String> {
     if !crate::project_archive::hidden_names().contains(&name) {
         return Err(format!("{name:?} isn't archived"));
     }
-    let Some(root) = local_root(&name)? else {
-        return Ok(0);
-    };
-    let found = measure(&root).rebuildable;
-    let done = crate::inuse::while_idle(&app, &name, &root, |still_idle| {
-        free_each(found, still_idle, |rel| {
-            let dir = root.join(rel);
-            let trash = |path: &Path| {
-                crate::trash::move_to_trash(path).map_err(|e| format!("{}: {e}", rel.display()))
-            };
-            crate::releases::remove_around(&dir, &crate::releases::kept_in(&dir), &trash)
-        })
-    });
-    crate::copy_space::forget(&root);
-    done
-}
-
-/// Remove each of `folders` while nothing uses the project, answering with the
-/// bytes freed. It stops at the first sign of use. An error says when some of
-/// them went all the same.
-fn free_each(
-    folders: Vec<(PathBuf, u64)>,
-    still_idle: &dyn Fn() -> Result<(), String>,
-    remove: impl Fn(&Path) -> Result<(), String>,
-) -> Result<u64, String> {
-    let (freed, problem) = remove_each(folders, still_idle, remove);
-    outcome(freed, problem)
+    disk::clean_project(&app, &name)
 }
 
 pub(crate) fn outcome(freed: u64, problem: Option<String>) -> Result<u64, String> {
@@ -348,7 +200,8 @@ pub(crate) fn outcome(freed: u64, problem: Option<String>) -> Result<u64, String
     }
 }
 
-/// The bytes [`free_each`] freed, and why some of `folders` are still there.
+/// Remove each of `folders` while nothing uses the project, stopping at the first sign
+/// of use: the bytes that freed, and why some of them are still there.
 pub(crate) fn remove_each(
     folders: Vec<(PathBuf, u64)>,
     still_idle: &dyn Fn() -> Result<(), String>,

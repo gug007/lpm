@@ -30,7 +30,8 @@ class AwayMachineTest {
     private fun show(
         trouble: MachineTrouble,
         step: MachineTrouble.Step? = trouble.step,
-        stepEnabled: Boolean = true
+        stepEnabled: Boolean = true,
+        wakeHint: WakeHint? = null
     ) {
         val header = ProjectsListRow.MachineEntry(
             slug = "mini",
@@ -41,7 +42,15 @@ class AwayMachineTest {
             opensOnlyBySwitching = false,
             canOpen = false,
             expanded = true,
-            trouble = MachineTroubleEntry(trouble, away = true, step, stepEnabled, seen, "Studio")
+            trouble = MachineTroubleEntry(
+                trouble,
+                away = true,
+                step,
+                stepEnabled,
+                seen,
+                "Studio",
+                wakeHint = wakeHint
+            )
         )
         val row = ProjectsListRow.MachineProjectEntry(
             "mini",
@@ -95,6 +104,14 @@ class AwayMachineTest {
     fun theStepWaitsWhileTheMacThatTakesItIsAway() {
         show(asleep, stepEnabled = false)
         compose.onNodeWithContentDescription("Wake Mac mini").assertIsNotEnabled()
+    }
+
+    @Test
+    fun aFailedWakeSaysWhatToCheckUnderItsProjects() {
+        show(MachineTrouble.DidntWake, wakeHint = WakeHint.Mac)
+        compose.onNodeWithText(
+            "It may be shut down or running on battery, or Wake for network access may be off in its Battery or Energy settings."
+        ).assertExists()
     }
 
     @Test

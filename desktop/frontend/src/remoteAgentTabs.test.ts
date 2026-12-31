@@ -8,6 +8,7 @@ import {
   agentTabCommand,
   launchRemoteAgent,
   resumeRemoteSession,
+  runRemoteInstall,
 } from "./remoteAgentTabs";
 import { updateProjectTerminalsCache } from "./terminals";
 import type { ActionInfo } from "./types";
@@ -134,6 +135,17 @@ describe("launchRemoteAgent", () => {
     expect(view.createTerminalWithCmd).toHaveBeenCalledWith("Gemini", "gemini", expect.objectContaining({ background: false }));
     launchRemoteAgent(asHandle(view), [], { agent: "someday" }, false);
     expect(view.createTerminal).toHaveBeenCalledWith(false);
+  });
+});
+
+describe("runRemoteInstall", () => {
+  it("runs the command in a tab of its own, named after it", () => {
+    const view = fakeView();
+    runRemoteInstall(asHandle(view), "npm install -g opencode-ai", true);
+    expect(view.createTerminalWithCmd).toHaveBeenCalledWith("npm install -g opencode-ai", "npm install -g opencode-ai", {
+      background: true,
+      shell: "default",
+    });
   });
 });
 

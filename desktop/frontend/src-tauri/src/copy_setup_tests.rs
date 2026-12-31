@@ -4,6 +4,7 @@ use std::time::Instant;
 
 fn step(root: &std::path::Path, command: &str) -> Step {
     Step {
+        kind: copy_steps::Step::Setup,
         command: command.into(),
         root: root.into(),
         env: BTreeMap::new(),

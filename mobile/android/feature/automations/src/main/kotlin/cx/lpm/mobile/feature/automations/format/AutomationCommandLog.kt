@@ -31,19 +31,8 @@ fun automationIsCommandOutput(entry: AutomationHistoryEntry, runKind: String): B
     return entry.result != "error" || entry.durationSecs != null || '\n' in entry.output.trim()
 }
 
-/**
- * [text] in pieces short enough to draw whole: a `Text` has a widest and a tallest size, so
- * a very long line goes on under itself and a long log is a stack of short ones.
- */
-fun automationCommandPieces(text: String, maxWidth: Int = MAX_WIDTH): List<String> =
-    text.split('\n')
-        .flatMap { if (it.isEmpty()) listOf(it) else it.chunked(maxWidth) }
-        .chunked(PIECE_LINES) { it.joinToString("\n") }
-
 private val codes = Regex(
     "\u001B\\[[0-9;:?<=>]*[ -/]*[@-~]|\u001B\\][^\u0007\u001B]*(?:\u0007|\u001B\\\\)?|\u001B[@-_]"
 )
 private val controls = Regex("[\\p{Cc}&&[^\t]]")
 private const val TAIL_LINES = 12
-private const val MAX_WIDTH = 400
-private const val PIECE_LINES = 100

@@ -148,4 +148,50 @@ class SignInRequestTest {
                 .track?.steps
         )
     }
+
+    private val dev =
+        """{"id":"dev","username":"dev@acme.dev","rule":"ask","canFill":false,""" +
+            """"wrongPassword":true,"lastUsed":1000}"""
+    private val qa = """{"id":"qa","username":"qa@acme.dev","rule":"touchId","canFill":true}"""
+    private val ops =
+        """{"id":"ops","username":"ops@acme.dev","canFill":true,"shared":true,"owner":"docs"}"""
+
+    @Test
+    fun picksAnotherAccountTheProjectMayUse() {
+        val request = request(
+            """{"id":"s16","site":"linear.app","login":$dev,"accounts":[$dev,$qa,$ops],""" +
+                """"canNever":true,"note":"linear.app didn’t take the saved password."}"""
+        )
+        assertTrue(request.canNever)
+        assertTrue(request.needsPassword)
+        assertFalse(request.fillable)
+        assertEquals(SignInStep.LpmTypes, request.track?.steps?.get(1))
+        listOf(null, "dev", "gone").forEach { assertEquals(request, request.withAccount(it)) }
+        val picked = request.withAccount("qa")
+        assertEquals("qa@acme.dev", picked.login?.username)
+        assertEquals("", picked.note)
+        assertTrue(picked.fillable)
+        assertFalse(picked.needsPassword)
+    }
+
+    @Test
+    fun saysWhoseEachAccountIsAndWhenItWasUsed() {
+        val logins = request(
+            """{"id":"s17","site":"linear.app","accounts":[$dev,$qa,$ops]}"""
+        ).accounts
+        assertEquals(
+            listOf("saas-app’s login · used 1d ago", "saas-app’s login", "Shared by docs"),
+            logins.map { it.about("saas-app", 1000 + 86_400) }
+        )
+    }
+
+    @Test
+    fun anOlderMacOffersNoAccountsAndNoNever() {
+        val request = request(
+            """{"id":"s18","site":"linear.app","login":{"username":"dev","canFill":true}}"""
+        )
+        assertTrue(request.accounts.isEmpty())
+        assertFalse(request.canNever)
+        assertFalse(request.needsPassword)
+    }
 }

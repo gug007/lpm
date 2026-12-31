@@ -20,7 +20,8 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 /**
  * A sheet's chrome as iOS draws a `NavigationStack` in a sheet: grouped background,
  * the centered [title] with an optional [titleTrailing] beside it, an optional
- * [leading] button ("Cancel") and the trailing "Done" glass capsule.
+ * [leading] button ("Cancel") and the trailing "Done" glass capsule, with an optional
+ * [beforeDone] ahead of it.
  */
 @Composable
 fun SheetScaffold(
@@ -31,6 +32,7 @@ fun SheetScaffold(
     doneEnabled: Boolean = true,
     leading: (@Composable () -> Unit)? = null,
     titleTrailing: (@Composable () -> Unit)? = null,
+    beforeDone: (@Composable () -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit
 ) {
     Column(modifier.background(LpmTheme.colors.systemGroupedBackground)) {
@@ -46,7 +48,10 @@ fun SheetScaffold(
             Row(
                 modifier = Modifier
                     .align(Alignment.Center)
-                    .padding(horizontal = 96.dp),
+                    .padding(
+                        start = if (beforeDone == null) 96.dp else 56.dp,
+                        end = if (beforeDone == null) 96.dp else 148.dp
+                    ),
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -59,13 +64,19 @@ fun SheetScaffold(
                 )
                 titleTrailing?.invoke()
             }
-            GlassCapsuleButton(
-                text = doneLabel,
-                onClick = onDone,
-                enabled = doneEnabled,
-                textStyle = LpmTheme.typography.headline,
-                modifier = Modifier.align(Alignment.CenterEnd)
-            )
+            Row(
+                modifier = Modifier.align(Alignment.CenterEnd),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                beforeDone?.invoke()
+                GlassCapsuleButton(
+                    text = doneLabel,
+                    onClick = onDone,
+                    enabled = doneEnabled,
+                    textStyle = LpmTheme.typography.headline
+                )
+            }
         }
         content()
     }

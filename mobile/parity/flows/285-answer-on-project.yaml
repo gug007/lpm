@@ -1,0 +1,44 @@
+# A waiting agent's question sits under its tab on the project's page, to answer there;
+# the row itself still opens the tab.
+appId: cx.lpm.mobile
+name: 285-answer-on-project
+tags: [demo, projects, agents]
+---
+- runFlow: subflows/enter-demo.yaml
+# The sample agent starts once its tab is open, and asks a few steps in.
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Claude.*"
+    timeout: 5000
+- tapOn: "Claude.*"
+- extendedWaitUntil:
+    visible: "Update the cart badge to match.*"
+    timeout: 120000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 10000
+- assertVisible: "Update the cart badge to match.*"
+- assertVisible: "New tab"
+- assertVisible: "Remind me later"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 1-under-its-tab
+- tapOn: "Claude, needs you.*"
+- extendedWaitUntil:
+    notVisible: "New tab"
+    timeout: 5000
+- runFlow: subflows/back.yaml
+- extendedWaitUntil:
+    visible: "Option 2: Not now"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 2000
+- tapOn: "Option 2: Not now"
+- extendedWaitUntil:
+    notVisible: "Update the cart badge to match.*"
+    timeout: 10000
+- assertVisible: "New tab"
+- waitForAnimationToEnd:
+    timeout: 2000
+- takeScreenshot: 2-answered

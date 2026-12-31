@@ -162,7 +162,7 @@ export function BranchSwitcher({
       await refresh();
       setOpen(false);
     } catch (err) {
-      toast.error(`Checkout ${branch.name}: ${err}`);
+      toast.error(`Couldn't switch to ${branch.name}: ${err}`);
     } finally {
       setBusy(false);
     }
@@ -183,7 +183,7 @@ export function BranchSwitcher({
       setOpen(false);
       setCreating(false);
     } catch (err) {
-      toast.error(`Create ${name}: ${err}`);
+      toast.error(`Couldn't create ${name}: ${err}`);
     } finally {
       setBusy(false);
     }
@@ -325,7 +325,7 @@ export function BranchSwitcher({
       await refresh();
       return true;
     } catch (err) {
-      toast.error(`Rename ${b.name}: ${err}`);
+      toast.error(`Couldn't rename ${b.name}: ${err}`);
       return false;
     } finally {
       setBusy(false);
@@ -341,7 +341,7 @@ export function BranchSwitcher({
       await refresh();
       setDeletingBranch(null);
     } catch (err) {
-      toast.error(`Delete ${b.name}: ${err}`);
+      toast.error(`Couldn't delete ${b.name}: ${err}`);
     } finally {
       setBusy(false);
     }
@@ -356,7 +356,7 @@ export function BranchSwitcher({
       await refresh();
       setRemovingRemote(null);
     } catch (err) {
-      toast.error(`Remove ${b.remote}/${b.name}: ${err}`);
+      toast.error(`Couldn't remove ${b.remote}/${b.name}: ${err}`);
     } finally {
       setBusy(false);
     }

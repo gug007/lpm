@@ -40,8 +40,12 @@ data class ServiceLogsUiState(
     val running: Boolean = false,
     /** How it ended, while its pane and so its logs are still open; null otherwise. */
     val ended: Service? = null,
-    /** A Start/Stop is out for the service. */
-    val pending: Boolean = false,
+    /** The running state a Start/Stop out for the service is after; null when none is. */
+    val desired: Boolean? = null,
+    /** Why the Mac refused to start it, until the next try. */
+    val refused: String? = null,
+    /** The Mac restarts a running service outright (`serviceRestart`). */
+    val canRestart: Boolean = false,
     /** Its pane, once the services discovery found it (null while stopped). */
     val paneIndex: Int? = null,
     val ready: Boolean = false,
@@ -55,6 +59,7 @@ data class ServiceLogsUiState(
     val fixTabs: List<LaunchpadTab>? = null,
     val step: ActionRunStep? = null
 ) {
+    val pending: Boolean get() = desired != null
     val crashed: Boolean get() = ended?.crashed == true
 }
 
@@ -96,7 +101,9 @@ class ServiceLogsViewModel @AssistedInject constructor(
         ServiceLogsUiState(
             running = p.serviceRunning(project, service),
             ended = p.project(project)?.endedServices?.get(service),
-            pending = p.pendingServiceToggle[project]?.get(service) != null,
+            desired = p.pendingServiceToggle[project]?.get(service),
+            refused = p.startRefusals[project]?.get(service),
+            canRestart = s.store<ProjectsStore>().canRestartServices,
             paneIndex = pane,
             ready = session.isReady,
             text = key?.let(logs.results::get).orEmpty(),

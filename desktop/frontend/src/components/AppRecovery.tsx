@@ -1,17 +1,7 @@
 import { useEffect, useState } from "react";
-import {
-  GetPlatform,
-  GetVersion,
-  SetClipboardText,
-} from "../../bridge/commands";
 import { manualReportOffered, sendCrashReport } from "../crashReports";
-import {
-  formatDiagnosticsReport,
-  getDiagnosticSurface,
-  normalizeError,
-  redactDiagnosticString,
-  reportError,
-} from "../diagnostics";
+import { normalizeError, redactDiagnosticString } from "../diagnostics";
+import { copyErrorReport } from "../errorReport";
 
 interface AppRecoveryProps {
   error: unknown;
@@ -33,21 +23,6 @@ const REPORT_LABELS: Record<ReportState, string> = {
 
 const SECONDARY_BUTTON =
   "rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] px-4 py-2 text-sm font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--accent-blue)] disabled:opacity-60";
-
-async function readEnvironment() {
-  const [version, platform] = await Promise.all([
-    GetVersion().catch(() => "dev"),
-    GetPlatform().catch(() => navigator.platform),
-  ]);
-  return {
-    version: String(version || "dev"),
-    platform: String(platform || navigator.platform),
-    surface: getDiagnosticSurface(),
-    userAgent: navigator.userAgent,
-    viewport: `${window.innerWidth}x${window.innerHeight}@${window.devicePixelRatio}`,
-    theme: document.documentElement.getAttribute("data-theme") || "unknown",
-  };
-}
 
 export function AppRecovery({
   error,
@@ -83,19 +58,7 @@ export function AppRecovery({
 
   const copyDiagnostics = async () => {
     setCopyState("copying");
-    try {
-      const environment = await readEnvironment();
-      const report = formatDiagnosticsReport({
-        error: normalized,
-        componentStack,
-        environment,
-      });
-      await SetClipboardText(report);
-      setCopyState("copied");
-    } catch (cause) {
-      reportError("diagnostics.copy_failed", cause);
-      setCopyState("failed");
-    }
+    setCopyState((await copyErrorReport(normalized, componentStack)) ? "copied" : "failed");
   };
 
   const copyLabel =

@@ -15,7 +15,13 @@ export interface TreeCursorState {
   enterRowId: string;
   // The line Enter opens a file at, when one was typed after its name; else 0.
   enterLine: number;
+  // Uploads that just came in, selected until another row is.
+  arrived: ReadonlySet<string>;
+  // The folder that files held over the list would go into.
+  dropDir: string | null;
 }
+
+export const NO_ARRIVALS: ReadonlySet<string> = new Set();
 
 export type TreeCursorStore = StoreApi<TreeCursorState>;
 
@@ -29,6 +35,8 @@ export function createTreeCursorStore(enterRowId: string): TreeCursorStore {
     pathTyped: false,
     enterRowId,
     enterLine: 0,
+    arrived: NO_ARRIVALS,
+    dropDir: null,
   }));
 }
 

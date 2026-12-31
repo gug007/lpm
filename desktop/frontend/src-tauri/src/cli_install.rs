@@ -18,6 +18,7 @@
 // without admin rights; cli_install_windows.rs copies the CLI and edits PATH.
 #![cfg_attr(windows, allow(dead_code))]
 
+use crate::shell_setup;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 
@@ -406,10 +407,13 @@ fn removable(state: &PathState) -> bool {
     matches!(state, PathState::OurSymlink(_))
 }
 
-/// App uninstall: remove /usr/local/bin/lpm when it is our symlink; foreign
-/// occupants are left untouched. Permission-denied escalates via the admin
+/// App uninstall: remove /usr/local/bin/lpm when it is our symlink, and the line
+/// that completes it in a shell's setup file; foreign occupants are left untouched. Permission-denied escalates via the admin
 /// prompt; a cancelled prompt surfaces as Err the caller treats as non-fatal.
 pub fn remove_managed_symlink() -> Result<(), String> {
+    if let Some(homes) = shell_setup::Homes::from_env() {
+        shell_setup::remove_all(&homes);
+    }
     #[cfg(windows)]
     return crate::cli_install_windows::remove();
     #[cfg(unix)]
@@ -492,9 +496,25 @@ pub fn cli_install_status() -> Result<Value, String> {
 }
 
 /// Symlink the bundled CLI to /usr/local/bin/lpm (escalating for permission if
-/// needed). Idempotent; refuses to overwrite a foreign occupant.
+/// needed), and turn on its Tab completion. Idempotent; refuses to overwrite a
+/// foreign occupant.
 #[tauri::command(async)]
 pub fn install_cli() -> Result<Value, String> {
+    let status = put_on_path()?;
+    complete_in_login_shell();
+    Ok(status)
+}
+
+/// Tab completion comes with the command. A setup file that can't be written is
+/// no reason to call the install a failure.
+fn complete_in_login_shell() {
+    let shell = shell_setup::Shell::of(&crate::sys::login_shell());
+    if let (Some(shell), Some(homes)) = (shell, shell_setup::Homes::from_env()) {
+        let _ = shell_setup::add(&homes.file(shell), shell);
+    }
+}
+
+fn put_on_path() -> Result<Value, String> {
     #[cfg(windows)]
     return crate::cli_install_windows::install();
     #[cfg(unix)]

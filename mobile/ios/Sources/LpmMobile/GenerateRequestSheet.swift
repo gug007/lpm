@@ -27,14 +27,14 @@ struct GenerateRequestSheet: View {
             let agent = request.agent.isEmpty ? "the agent" : request.agent
             return "\(request.who) is waiting. The key stays on \(macName), and \(agent) only gets the file back."
         }
-        let place = request.project.isEmpty ? macName : "\(model.projectLabel(request.project)) on \(macName)"
-        return store.waiting > 0 ? "\(place) · \(store.waiting) more waiting" : place
+        return model.generatePlace(request.project)
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                header
+                RequestSheetHeader(icon: request.needsKey != nil ? "key" : request.isSpeech ? "waveform" : "photo",
+                                   title: request.title, subtitle: subtitle)
                 if request.needsKey != nil { keyField }
                 promptBox
                 VStack(alignment: .leading, spacing: 6) {
@@ -60,20 +60,6 @@ struct GenerateRequestSheet: View {
         .onAppear { if request.needsKey != nil { keyFocused = true } }
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: request.needsKey != nil ? "key" : request.isSpeech ? "waveform" : "photo")
-                .font(.title3)
-                .frame(width: 40, height: 40)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(request.title).font(.headline)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-    }
-
     private var keyField: some View {
         VStack(alignment: .leading, spacing: 8) {
             SecureField("Paste key", text: $key)
@@ -91,15 +77,19 @@ struct GenerateRequestSheet: View {
     }
 
     private var promptBox: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if editing {
-                TextField(request.isSpeech ? "Text to speak" : "Prompt", text: $prompt, axis: .vertical)
-                    .lineLimit(3...8)
-            } else {
-                Text(prompt).frame(maxWidth: .infinity, alignment: .leading)
+        HStack(alignment: .top, spacing: 12) {
+            if let source = request.source { GenerateSourceThumb(request: request, source: source) }
+            VStack(alignment: .leading, spacing: 8) {
+                if editing {
+                    TextField(request.isSpeech ? "Text to speak" : "Prompt", text: $prompt, axis: .vertical)
+                        .lineLimit(3...8)
+                } else {
+                    Text(prompt).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if let source = request.source { GenerateSourceLine(source: source) }
+                Button(editing ? "Done" : "Edit") { editing.toggle() }
+                    .font(.footnote)
             }
-            Button(editing ? "Done" : "Edit") { editing.toggle() }
-                .font(.footnote)
         }
         .padding(14)
         .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
@@ -123,6 +113,15 @@ struct GenerateRequestSheet: View {
                 .buttonStyle(.bordered)
                 .disabled(busy)
             }
+            if let dollars = request.raisesTo {
+                Button {
+                    send("raise")
+                } label: {
+                    Text("Allow up to $\(dollars) today").frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .buttonStyle(.bordered)
+                .disabled(busy)
+            }
             Button(role: .destructive) {
                 send("deny")
             } label: {
@@ -134,25 +133,5 @@ struct GenerateRequestSheet: View {
 
     private func send(_ decision: String) {
         store.answer(request, decision: decision, prompt: prompt, key: key)
-    }
-}
-
-/// Shows the live Mac's oldest waiting `lpm generate` request over whatever is
-/// open, another sheet included. Swiping it away leaves it waiting on the Mac.
-struct GenerateSheets: ViewModifier {
-    @Environment(AppModel.self) private var model
-    @State private var presenter = TopSheetPresenter()
-
-    func body(content: Content) -> some View {
-        content
-            .onChange(of: model.generate.shown?.id, initial: true) { _, _ in show() }
-            .onDisappear { presenter.dismiss() }
-    }
-
-    private func show() {
-        guard let request = model.generate.shown else { return presenter.dismiss() }
-        presenter.present(GenerateRequestSheet(request: request).environment(model)) { [model] in
-            model.generate.setAside(request)
-        }
     }
 }

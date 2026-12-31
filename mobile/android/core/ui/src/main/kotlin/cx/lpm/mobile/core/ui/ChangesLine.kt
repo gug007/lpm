@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -41,29 +42,42 @@ internal fun ChangesLine(git: GitSnapshot?, loading: Boolean, stale: Boolean) {
 }
 
 @Composable
-private fun ChangesSummary(git: GitSnapshot) {
+private fun ChangesSummary(git: GitSnapshot) = ChangesSummary(
+    added = git.linesAdded ?: 0,
+    removed = git.linesRemoved ?: 0,
+    files = git.files.size,
+    style = barTitleLineStyle(FontWeight.Medium)
+)
+
+/** "+52 −5 · 4 files": the lines some changes add and remove, across how many files. */
+@Composable
+fun ChangesSummary(
+    added: Int,
+    removed: Int,
+    files: Int,
+    style: TextStyle,
+    modifier: Modifier = Modifier
+) {
     val colors = LpmTheme.colors
-    val added = git.linesAdded ?: 0
-    val removed = git.linesRemoved ?: 0
-    val files = git.files.size
     Row(
+        modifier,
         horizontalArrangement = Arrangement.spacedBy(3.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        if (added > 0) Part("+${compactCount(added)}", colors.green)
-        if (removed > 0) Part("−${compactCount(removed)}", colors.red)
+        if (added > 0) Part("+${compactCount(added)}", colors.green, style)
+        if (removed > 0) Part("−${compactCount(removed)}", colors.red, style)
         if (added + removed > 0) {
-            Part("·", colors.secondaryLabel, Modifier.clearAndSetSemantics {})
+            Part("·", colors.secondaryLabel, style, Modifier.clearAndSetSemantics {})
         }
-        Part(if (files == 1) "1 file" else "$files files", colors.secondaryLabel)
+        Part(if (files == 1) "1 file" else "$files files", colors.secondaryLabel, style)
     }
 }
 
 @Composable
-private fun Part(text: String, color: Color, modifier: Modifier = Modifier) {
+private fun Part(text: String, color: Color, style: TextStyle, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = barTitleLineStyle(FontWeight.Medium),
+        style = style,
         color = color,
         maxLines = 1,
         modifier = modifier

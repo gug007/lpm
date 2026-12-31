@@ -33,6 +33,11 @@ final class UnsavedEditTests: XCTestCase {
         XCTAssertEqual(new.message, "It can't be saved yet. Give it a name.")
     }
 
+    func testAReasonWithoutAFullStopGetsOne() {
+        let edit = UnsavedEdit(name: "Run Tests", noun: "action", blocked: "Say what Lint runs, or remove it")
+        XCTAssertEqual(edit.message, "They can't be saved yet. Say what Lint runs, or remove it.")
+    }
+
     func testASkillSaysWhatStopsItFromBeingSaved() {
         XCTAssertEqual(draft("").problem(in: lists), "Give it a name.")
         XCTAssertEqual(draft("Fix").problem(in: lists), "Lowercase letters, numbers and single hyphens.")

@@ -61,6 +61,32 @@ class TodosStoreTest {
     }
 
     @Test
+    fun `what a run left is asked for only to review and only where it's told`() = runTest {
+        val h = SessionHarness(this)
+        val f = Fixture(
+            h,
+            h.connectReady(listOf(LpmClient.TODOS_FEATURE, LpmClient.TODO_RESULT_FEATURE))
+        )
+        f.receive(list(1, todo("a", 0, "review"), todo("b", 1)))
+        f.state.items.forEach(f.store::loadResult)
+        assertEquals(listOf("a"), f.socket.sentOf("todoResult").map { it.string("id") })
+        f.receive(
+            """{"t":"todoResult","id":"a","ok":true,"project":"web","tab":"","answer":"Done."}"""
+        )
+        assertEquals("Done.", f.state.results["a"]?.answer)
+        assertNull(f.state.results["a"]?.tabRef)
+        f.receive(list(2, todo("a", 0, "review"), todo("b", 1)))
+        assertEquals("Done.", f.state.results["a"]?.answer)
+        f.receive(list(3, todo("a", 0, "running"), todo("b", 1)))
+        assertNull(f.state.results["a"])
+
+        val older = ready()
+        older.receive(list(1, todo("a", 0, "review")))
+        older.store.loadResult(older.state.items.single())
+        assertTrue(older.socket.sentOf("todoResult").isEmpty())
+    }
+
+    @Test
     fun `a Mac without them offers none and isn't asked`() = runTest {
         val f = ready(offered = false)
         assertFalse(f.state.available)

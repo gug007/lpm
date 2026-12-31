@@ -35,7 +35,7 @@ export function Settings({
     />
   );
 
-  if (!slug) return <LocalSettings picker={picker} subpage={subpage} onNavigate={onNavigate} />;
+  if (!slug) return <LocalSettings peers={state.peers} picker={picker} subpage={subpage} onNavigate={onNavigate} />;
   if (!peer) return null;
-  return <PeerSettings key={slug} peer={peer} picker={picker} subpage={subpage} onNavigate={onNavigate} />;
+  return <PeerSettings key={slug} peer={peer} peers={state.peers} picker={picker} subpage={subpage} onNavigate={onNavigate} />;
 }

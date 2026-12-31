@@ -132,6 +132,17 @@ impl Storage {
     }
 }
 
+/// Empty what the site of `storage` keeps in the browser of `tab`, cookies aside.
+pub fn clear_storage(tab: &mut dyn Tab, storage: &Storage) {
+    let _ = tab.call(
+        "Storage.clearDataForOrigin",
+        json!({
+            "origin": storage.origin,
+            "storageTypes": "local_storage,indexeddb,cache_storage,service_workers",
+        }),
+    );
+}
+
 /// Keep `storage` for its site in the browser of `tab`, from a blank page of
 /// that site's that Chrome is handed instead of asking the site for it. What
 /// doesn't take shows when the site is opened next.

@@ -36,6 +36,7 @@ export function SyncSection({ peers }: { peers: PeerClient[] }) {
         slug={preview?.slug ?? ""}
         peerName={preview?.name ?? ""}
         items={preview?.items ?? []}
+        inStep={preview?.inStep}
         onClose={closePreview}
         onSynced={() => void refreshAll()}
       />

@@ -11,6 +11,9 @@ function isIp(v: string): boolean {
   return !!v6 && isAddress(`http://${v6[0].slice(0, v6[0].indexOf("]") + 1)}`);
 }
 
+export const searchTarget = (words: string) =>
+  "https://www.google.com/search?q=" + encodeURIComponent(words.trim());
+
 // Precedence: explicit scheme → a port alone (localhost) → localhost, a
 // .localhost name or an IP address (http) → domain-shaped (https) → Google search.
 export function toTarget(raw: string): string {
@@ -20,7 +23,7 @@ export function toTarget(raw: string): string {
   if (PORT_ALONE.test(v)) return "http://localhost" + v;
   if (NAME.test(v) || isIp(v)) return "http://" + v;
   if (!/\s/.test(v) && /^[^\s/]+\.[a-z]{2,}([:/?#]|$)/i.test(v)) return "https://" + v;
-  return "https://www.google.com/search?q=" + encodeURIComponent(v);
+  return searchTarget(v);
 }
 
 export function isAddress(target: string): boolean {

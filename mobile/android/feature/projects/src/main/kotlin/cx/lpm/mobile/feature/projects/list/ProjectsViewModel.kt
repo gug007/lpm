@@ -20,8 +20,14 @@ import cx.lpm.mobile.core.data.machines.MachineImporter
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.PairedMachineFeeds
 import cx.lpm.mobile.core.data.prefs.AppPreferences
+import cx.lpm.mobile.core.data.prefs.NotificationPrefs
 import cx.lpm.mobile.core.data.prefs.PreferenceKeys
+import cx.lpm.mobile.core.data.prefs.ProjectNotifyLevel
+import cx.lpm.mobile.core.data.prefs.notificationPrefs
+import cx.lpm.mobile.core.data.prefs.notificationPrefsFlow
+import cx.lpm.mobile.core.data.prefs.setNotificationPrefs
 import cx.lpm.mobile.core.data.projects.AgentRepliesStore
+import cx.lpm.mobile.core.data.projects.ListFolds
 import cx.lpm.mobile.core.data.projects.MergedCopiesStore
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -97,7 +103,9 @@ class ProjectsViewModel @Inject constructor(
     private val icons: LinkIconStore = session.store()
     private val merged: MergedCopiesStore = session.store()
     private val automations: AutomationsStore = session.store()
-    private val expanded = MutableStateFlow<Map<String, Boolean>>(emptyMap())
+
+    /** The seen agents opened, and in Demo Mode, which keeps nothing, the folders too. */
+    private val opened = MutableStateFlow<Map<String, Boolean>>(emptyMap())
 
     val alerts: StateFlow<SessionAlerts.Alerts> = session.alerts.alerts
 
@@ -123,6 +131,12 @@ class ProjectsViewModel @Inject constructor(
     private val tabs: Flow<TerminalsState> =
         combine(terminals.state, session.store<AgentProblemStore>().state) { t, _ -> t }
 
+    private val expanded: Flow<Map<String, Boolean>> = combine(
+        session.state.map { it.activeMacId }.distinctUntilChanged(),
+        prefs.data.map { prefs.string(PreferenceKeys.LIST_FOLDS) }.distinctUntilChanged(),
+        opened
+    ) { mac, _, here -> ListFolds.of(prefs, mac) + here }
+
     private val extras: Flow<ListExtras> = combine(
         tabs,
         expanded,
@@ -132,11 +146,10 @@ class ProjectsViewModel @Inject constructor(
             askDockFolded,
             session.store<WaitingHeadsUp>().onScreen,
             automations.atWork(projects.state),
-            ::Triple
+            prefs.notificationPrefsFlow(),
+            ::ListAsides
         )
-    ) { t, open, shown, closed, (folded, onScreen, atWork) ->
-        ListExtras(t, open, shown, closed, folded, onScreen, atWork)
-    }
+    ) { t, open, shown, closed, asides -> ListExtras(t, open, shown, closed, asides) }
 
     val uiState: StateFlow<ProjectsUiState> = combine(
         session.state,
@@ -170,9 +183,14 @@ class ProjectsViewModel @Inject constructor(
         val open: Map<String, Boolean>,
         val shownMachines: Set<String>,
         val closedTips: Set<String>,
+        val asides: ListAsides
+    )
+
+    private data class ListAsides(
         val askDockFolded: Boolean,
         val terminalOnScreen: String?,
-        val automations: Map<String, List<AutomationAtWork>>
+        val automations: Map<String, List<AutomationAtWork>>,
+        val notify: NotificationPrefs
     )
 
     private fun buildState(
@@ -206,7 +224,8 @@ class ProjectsViewModel @Inject constructor(
             dialogs = asks.takeIf { dialogs.available },
             dialogInput = dialogs.inputAvailable,
             dialogForm = dialogs.formAvailable,
-            automations = extras.automations
+            automations = extras.asides.automations,
+            notify = extras.asides.notify
         )
         val rows = p.listRows(inputs)
         val waiting = link.waitingCount
@@ -253,8 +272,11 @@ class ProjectsViewModel @Inject constructor(
             workStatusMenu = p.workStatusMenu,
             pendingArchive = p.pendingAgentArchive,
             dialogFeedback = asks.feedback,
-            asks = rows.flatMap { it.waiting }.filter { it.terminal != extras.terminalOnScreen },
-            askDockFolded = extras.askDockFolded
+            asks = rows.flatMap { it.waiting }.filter {
+                it.terminal !=
+                    extras.asides.terminalOnScreen
+            },
+            askDockFolded = extras.asides.askDockFolded
         )
     }
 
@@ -281,15 +303,24 @@ class ProjectsViewModel @Inject constructor(
     }
 
     fun toggleFolder(folder: ProjectFolder, expandedNow: Boolean) =
-        expanded.update { it + (folder.id to !expandedNow) }
+        setFold(folder.id, open = !expandedNow)
 
-    fun toggleMachine(slug: String, expandedNow: Boolean) =
-        expanded.update { it + ("m:$slug" to !expandedNow) }
+    fun toggleMachine(slug: String, expandedNow: Boolean) = setFold("m:$slug", open = !expandedNow)
+
+    private fun setFold(id: String, open: Boolean) {
+        val s = session.state.value
+        val mac = s.activeMacId
+        if (s.demoMode || mac == null) {
+            opened.update { it + (id to open) }
+        } else {
+            ListFolds.set(prefs, mac, id, open, saved = s.macs.map { it.localId })
+        }
+    }
 
     /** Open or fold again the seen agents past the Mac's limit. */
     fun toggleSeenAgents(project: Project) {
         val key = "s:" + project.name
-        expanded.update { it + (key to (it[key] != true)) }
+        opened.update { it + (key to (it[key] != true)) }
     }
 
     fun archiveAgent(project: Project, row: ProjectAgentRow) =
@@ -380,6 +411,9 @@ class ProjectsViewModel @Inject constructor(
         projects.moveProjectToNamed(project, name)
 
     fun setPinned(project: Project, pinned: Boolean) = projects.setPinned(project, pinned)
+
+    fun setNotifyLevel(project: Project, level: ProjectNotifyLevel) =
+        prefs.setNotificationPrefs(prefs.notificationPrefs.withLevel(project.name, level))
 
     fun closeTip(tip: AppTip) = tips.close(tip)
 

@@ -1,9 +1,7 @@
 package cx.lpm.mobile.feature.config.add
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,18 +11,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
-import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.ButtonRow
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
-import cx.lpm.mobile.core.designsystem.component.ListHeaderStyle
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.ListSection
-import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.TextFieldRow
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
@@ -42,6 +35,7 @@ class AddProjectActions(
     val onBranch: (String) -> Unit,
     val onHostPick: (String) -> Unit,
     val onHost: (String) -> Unit,
+    val onLeaveHost: () -> Unit = {},
     val onUser: (String) -> Unit,
     val onPort: (String) -> Unit,
     val onIdentityFile: (String) -> Unit,
@@ -163,89 +157,6 @@ private fun CloneSection(draft: AddProjectDraft, actions: AddProjectActions) {
             value = draft.branch,
             onValueChange = actions.onBranch,
             placeholder = stringResource(R.string.config_branch),
-            keyboardOptions = PlainKeyboard
-        )
-    }
-}
-
-@Composable
-private fun SshSections(state: AddProjectUiState, actions: AddProjectActions) {
-    val draft = state.draft
-    if (state.sshHostsLoading) {
-        ListSection {
-            ListRow {
-                ActivityIndicator(size = ActivityIndicatorSize.Small)
-                Text(
-                    text = stringResource(R.string.config_ssh_loading),
-                    style = LpmTheme.typography.body,
-                    color = LpmTheme.colors.secondaryLabel,
-                    modifier = Modifier.padding(start = 8.dp)
-                )
-            }
-        }
-    }
-    if (state.sshHosts.isNotEmpty()) {
-        val select = stringResource(R.string.config_ssh_select)
-        val manual = stringResource(R.string.config_ssh_manual)
-        val labels = state.sshHosts.associate { host ->
-            host.name to if (host.user.isEmpty()) {
-                host.name
-            } else {
-                stringResource(R.string.config_ssh_host_label, host.name, host.user)
-            }
-        }
-        ListSection(footer = stringResource(R.string.config_ssh_pick_footer)) {
-            PickerRow(
-                title = stringResource(R.string.config_ssh_pick),
-                options = listOf("") + state.sshHosts.map { it.name } + MANUAL_HOST_PICK,
-                selected = draft.hostPick,
-                onSelect = actions.onHostPick,
-                optionLabel = { pick ->
-                    when (pick) {
-                        "" -> select
-                        MANUAL_HOST_PICK -> manual
-                        else -> labels[pick] ?: pick
-                    }
-                }
-            )
-        }
-    }
-    if (!state.sshFieldsVisible) return
-    ListSection(
-        header = stringResource(R.string.config_ssh_connection),
-        headerStyle = ListHeaderStyle.Title,
-        footer = stringResource(R.string.config_ssh_connection_footer)
-    ) {
-        TextFieldRow(
-            value = draft.host,
-            onValueChange = actions.onHost,
-            placeholder = stringResource(R.string.config_ssh_host),
-            keyboardOptions = UrlKeyboard
-        )
-        TextFieldRow(
-            value = draft.user,
-            onValueChange = actions.onUser,
-            placeholder = stringResource(R.string.config_ssh_user),
-            keyboardOptions = PlainKeyboard
-        )
-        TextFieldRow(
-            value = draft.port,
-            onValueChange = actions.onPort,
-            placeholder = stringResource(R.string.config_ssh_port),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number)
-        )
-    }
-    ListSection(footer = stringResource(R.string.config_ssh_identity_footer)) {
-        TextFieldRow(
-            value = draft.identityFile,
-            onValueChange = actions.onIdentityFile,
-            placeholder = stringResource(R.string.config_ssh_identity),
-            keyboardOptions = PlainKeyboard
-        )
-        TextFieldRow(
-            value = draft.remoteDir,
-            onValueChange = actions.onRemoteDir,
-            placeholder = stringResource(R.string.config_ssh_dir),
             keyboardOptions = PlainKeyboard
         )
     }

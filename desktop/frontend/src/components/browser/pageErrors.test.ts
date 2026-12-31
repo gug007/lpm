@@ -14,6 +14,12 @@ const error = (over: Partial<PageError> = {}): PageError => ({
 });
 
 describe("pageErrorsPrompt", () => {
+  it("says which mini app the page is", () => {
+    const prompt = pageErrorsPrompt({ title: "Revenue", action: "revenue", file: "/shop/revenue.html" }, [error()]);
+    expect(prompt).toContain("The page of this project's `revenue` action, a mini app in lpm, had this error.");
+    expect(prompt).toContain("\nPage: Revenue (/shop/revenue.html)\n");
+  });
+
   it("gives the exact error, its line and its stack, marked as data", () => {
     expect(pageErrorsPrompt("http://localhost:5173/cart", [error({ count: 3 })])).toBe(
       [

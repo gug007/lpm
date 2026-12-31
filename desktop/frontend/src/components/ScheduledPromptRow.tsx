@@ -9,11 +9,12 @@ import {
 import { promptPreview } from "../sendLater/preview";
 import { promptStatus } from "../sendLater/status";
 import { TONE_TEXT } from "../sendLater/toneStyles";
-import type { ScheduledPrompt, SendLaterHold } from "../store/sendLater";
+import type { AfterTab, ScheduledPrompt, SendLaterHold } from "../store/sendLater";
 
 interface ScheduledPromptRowProps {
   item: ScheduledPrompt;
   hold: SendLaterHold | undefined;
+  left: AfterTab[] | undefined;
   now: number;
   fromHistoryKey: string;
   // Leaves History for the input: after Edit or New time.
@@ -23,8 +24,8 @@ interface ScheduledPromptRowProps {
 const ACTION_CLASS =
   "h-6 rounded-md px-2 text-[11px] text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]";
 
-export function ScheduledPromptRow({ item, hold, now, fromHistoryKey, onLeave }: ScheduledPromptRowProps) {
-  const status = promptStatus(item, hold, now);
+export function ScheduledPromptRow({ item, hold, left, now, fromHistoryKey, onLeave }: ScheduledPromptRowProps) {
+  const status = promptStatus(item, hold, now, left);
   const images = Object.keys(item.images).length;
   const leaveThen = (run: () => unknown) => () => {
     onLeave();

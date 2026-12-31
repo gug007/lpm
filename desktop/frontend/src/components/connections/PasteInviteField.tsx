@@ -4,6 +4,7 @@ import { decodeInvite } from "../../peer/invite";
 import { decodeShareInvite } from "../../share/invite";
 import { useTabShares } from "../../store/tabShares";
 import { MACHINE } from "../../machineWords";
+import { CheckboxInput } from "../settings/CheckboxInput";
 import { BTN_PRIMARY } from "../ui/buttons";
 
 // The primary way to connect: paste one invite string. The field recognizes a
@@ -13,17 +14,22 @@ import { BTN_PRIMARY } from "../ui/buttons";
 export function PasteInviteField({
   busy,
   autoFocus = false,
+  controlOn,
   onEdit,
   onConnect,
 }: {
   busy: boolean;
   autoFocus?: boolean;
+  // Whether other computers may open this one already.
+  controlOn: boolean;
   // What the last try said is about what was here before.
   onEdit: () => void;
   // Resolves false when the connection failed, which keeps the invite here to retry.
-  onConnect: (invite: string) => Promise<boolean> | void;
+  // `both` lets that computer open this one too.
+  onConnect: (invite: string, both: boolean) => Promise<boolean> | void;
 }) {
   const [value, setValue] = useState("");
+  const [both, setBoth] = useState(false);
   const trimmed = value.trim();
   // A shared tab's invite opens that tab rather than pairing the machine.
   const shared = trimmed ? decodeShareInvite(trimmed) : null;
@@ -39,8 +45,10 @@ export function PasteInviteField({
       setValue("");
       return;
     }
-    void Promise.resolve(onConnect(trimmed)).then((ok) => {
-      if (ok !== false) setValue("");
+    void Promise.resolve(onConnect(trimmed, both)).then((ok) => {
+      if (ok === false) return;
+      setValue("");
+      setBoth(false);
     });
   };
 
@@ -107,6 +115,19 @@ export function PasteInviteField({
             ? `Ready to connect to ${decoded.hosts[0]}.`
             : "That isn't a complete invite — paste the whole thing, or enter details manually."}
         </p>
+      )}
+      {decoded && (
+        <label className="mt-3 flex items-start gap-2 text-[12px] text-[var(--text-secondary)]">
+          <CheckboxInput checked={both} onChange={setBoth} />
+          <span>
+            Also let it open {MACHINE.thisMachine}
+            {!controlOn && (
+              <span className="block text-[11px] leading-relaxed text-[var(--text-muted)]">
+                Turns on Allow control, so other {MACHINE.plural} on this network can ask to connect.
+              </span>
+            )}
+          </span>
+        </label>
       )}
     </div>
   );

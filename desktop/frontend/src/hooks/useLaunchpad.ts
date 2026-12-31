@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { watchAgentInstall } from "../agentInstall";
 import { isAccountTool, type SessionAccount } from "../accountTools";
 import { toast } from "../notifications/toast";
 import { composerValueToText } from "../composerValue";
@@ -14,6 +15,7 @@ import type { RemoteAgentLaunch } from "../remoteAgentTabs";
 import { promptWithImagePaths } from "../sendToNewTab";
 import { applyRemoteDraft, composerTextOf, hasComposerText, insertComposerText } from "../store/composerDrafts";
 import { AI_CLI_OPTIONS, type ActionInfo } from "../types";
+import { useMissingAgent } from "./useMissingAgent";
 import type { RunActionOpts } from "./useProjectActions";
 import { MACHINE } from "../machineWords";
 import { takeLaunchpadSeed, useLaunchpadSeed } from "../store/launchpadSeed";
@@ -73,9 +75,10 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
       const asked = AI_CLI_OPTIONS.find((o) => o.value === seed.agent)?.label ?? seed.agent;
       toast(`${project.label}'s new tab has no ${asked}, so the prompt is set for ${target.label}.`);
     }
-    insertComposerText(launchpadInputId(project.name), launchpadHistoryKey(project.name), seed.text);
+    if (seed.text) insertComposerText(launchpadInputId(project.name), launchpadHistoryKey(project.name), seed.text);
   }, [seed, options, project.name, project.label]);
   const option = useMemo(() => options.find((o) => o.id === picked) ?? null, [options, picked]);
+  const missing = useMissingAgent(project.name, option);
   const pick = option && !option.action ? memory[option.agent] : null;
   const command = composerValueToText(value);
   const account =
@@ -154,6 +157,7 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
       runInTerminal(line);
       return true;
     }
+    if (missing) return false;
     const prompt = promptWithImagePaths(text, images) || undefined;
     const { action, group } = option;
     if (!action) {
@@ -166,9 +170,20 @@ export function useLaunchpad(project: LaunchpadProject, targets: LaunchpadTarget
     return true;
   };
 
+  // Its command, run where it can be read. The pick is kept, so the box opens on
+  // this agent, with what was typed, once it's there.
+  const install = () => {
+    if (!option || !missing?.install) return;
+    saveLaunchpadAction(option.id);
+    watchAgentInstall(project.name, option.agent);
+    targets.onRunCommand(missing.install);
+  };
+
   return {
     tabs,
     option,
+    missing,
+    install,
     command,
     pick,
     value,

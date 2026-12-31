@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { markdownToSpeech, speakingLineAt, speechBlocks } from "./markdownToSpeech";
+import { speakingLineAt, speechBlocks } from "./markdownToSpeech";
 
-describe("markdownToSpeech", () => {
+const markdownToSpeech = (markdown: string) =>
+  speechBlocks(markdown)
+    .map((b) => b.text)
+    .join(" ");
+
+describe("what a voice says", () => {
   it("strips headings, emphasis and link targets", () => {
     const out = markdownToSpeech(
       "### Armenia real-estate signals — 7 August 2026\n\n" +

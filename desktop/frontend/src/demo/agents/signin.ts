@@ -1,6 +1,7 @@
 import { askSignIn, type SignInOutcome } from "../commands/signin";
 import { host } from "../commands/sites";
 import type { AgentKind, AgentStep, ReplyContext } from "../seed/types";
+import type { AgentLaunch } from "./api";
 import { BRAND, warm } from "./brand";
 import type { Reply } from "./script";
 
@@ -76,12 +77,11 @@ function afterSignIn(step: SignInStep, outcome: SignInOutcome, ctx: ReplyContext
  * the steps that follow. The function it returns withdraws the request. */
 export function holdForSignIn(
   step: SignInStep,
-  project: string,
-  agent: AgentKind,
+  { project, kind, tab = "" }: Pick<AgentLaunch, "project" | "kind" | "tab">,
   ctx: ReplyContext,
   carryOn: (steps: AgentStep[]) => void,
 ): () => void {
-  const { outcome, cancel } = askSignIn(project, BRAND[agent].short, step.signin.url, step.signin.reason);
+  const { outcome, cancel } = askSignIn(project, BRAND[kind].short, tab, step.signin.url, step.signin.reason);
   void outcome.then((result) => carryOn(afterSignIn(step, result, ctx)));
   return cancel;
 }

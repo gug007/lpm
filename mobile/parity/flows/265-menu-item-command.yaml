@@ -4,6 +4,7 @@ name: 265-menu-item-command
 tags: [demo, actions, config]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 - tapOn: "blog"
 - extendedWaitUntil:
     visible: "Tabs"

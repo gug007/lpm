@@ -3,9 +3,9 @@
 //! notification on the paired phones. A connected computer's shows here too, but
 //! phones hear of it from that computer.
 use super::plan::GB;
-use super::{Cleanup, Group};
+use super::Cleanup;
 use crate::disk::sizes::Grew;
-use crate::disk::{at_unix, outlook};
+use crate::disk::{at_unix, outlook, Group};
 use crate::notifychannels::NotificationEvent;
 use crate::projectnotify::About;
 use crate::rt::AppHandle;
@@ -15,7 +15,7 @@ use std::time::SystemTime;
 use tauri::{Emitter, Manager};
 
 pub(crate) const DONE_EVENT: &str = "disk-auto-done";
-/// The disk is getting full, and automatic cleanup is off.
+/// The disk is getting full, and automatic cleanup is off or can't keep up.
 pub(crate) const LOW_EVENT: &str = "disk-low";
 /// A connected computer's, never forwarded on.
 const PEER_DONE_EVENT: &str = "peer-disk-auto-done";
@@ -23,11 +23,17 @@ const PEER_LOW_EVENT: &str = "peer-disk-low";
 
 pub(super) fn send(app: &AppHandle, done: &Cleanup) {
     let free = crate::diskspace::machine_disk_space().map(|space| space.free);
-    let Some((title, body)) = wording(done, free) else {
-        return;
-    };
-    say_done(app, &title, &body);
+    if let Some((title, body)) = wording(done, free) {
+        say_done(app, &title, &body, done.asked);
+    } else if done.asked {
+        let told = json!({ "title": NOTHING_YET, "body": FROM_NOW_ON, "asked": true });
+        let _ = app.emit(DONE_EVENT, told);
+    }
 }
+
+const NOTHING_YET: &str = "Nothing to clean yet";
+const FROM_NOW_ON: &str =
+    "lpm cleans up by itself from now on, once something wasn't used for a while.";
 
 /// `name` was in use when someone asked to clean it, and isn't any more.
 pub(in crate::disk) fn say_waited(app: &AppHandle, name: &str, freed: u64) {
@@ -36,11 +42,21 @@ pub(in crate::disk) fn say_waited(app: &AppHandle, name: &str, freed: u64) {
         "Nothing was using {name} any more, so lpm cleaned it as you asked.{}",
         free_now(free)
     );
-    say_done(app, &format!("Freed {}", size(freed)), &body);
+    say_done(app, &format!("Freed {}", size(freed)), &body, false);
 }
 
-fn say_done(app: &AppHandle, title: &str, body: &str) {
-    let _ = app.emit(DONE_EVENT, json!({ "title": title, "body": body }));
+/// Someone freed this much from their phone. Only the phones hear of it: one that
+/// shows how it goes isn't told, and the word takes the place of the disk being low.
+pub(in crate::disk) fn say_freed_from_phone(app: &AppHandle, freed: u64) {
+    let free = crate::diskspace::machine_disk_space().map(|space| space.free);
+    let body = free_now(free);
+    crate::remote::push_disk_cleaned(app, &format!("Freed {}", size(freed)), body.trim_start());
+}
+
+/// `asked` takes the place of the alert someone answered.
+fn say_done(app: &AppHandle, title: &str, body: &str, asked: bool) {
+    let told = json!({ "title": title, "body": body, "asked": asked });
+    let _ = app.emit(DONE_EVENT, told);
     banner(app, NotificationEvent::DiskCleanup, title, body);
     crate::remote::push_disk_cleaned(app, title, body);
 }
@@ -50,11 +66,41 @@ fn free_now(free: Option<u64>) -> String {
         .unwrap_or_default()
 }
 
+/// What makes room on a disk that is getting full.
+pub(super) enum Help {
+    /// Automatic cleanup is off, and one would free this much.
+    ComesBack(u64),
+    /// It's on and took all it may; its owner could still free this much.
+    Waits(Option<u64>),
+}
+
+impl Help {
+    fn wording(&self, on_a_phone: bool) -> String {
+        const NOTHING_LEFT: &str = "Automatic cleanup has nothing left it may clean.";
+        match (self, on_a_phone) {
+            (Help::ComesBack(bytes), _) => format!(
+                "lpm can clean up about {} that comes back by itself.",
+                size(*bytes)
+            ),
+            (Help::Waits(None), _) => NOTHING_LEFT.into(),
+            (Help::Waits(Some(bytes)), false) => {
+                format!(
+                    "{NOTHING_LEFT} {} more waits for your choice.",
+                    size(*bytes)
+                )
+            }
+            (Help::Waits(Some(bytes)), true) => format!(
+                "{NOTHING_LEFT} Open Disk space there to choose from {} more.",
+                size(*bytes)
+            ),
+        }
+    }
+}
+
 /// A disk that is getting full.
 pub(super) struct Low {
     pub free: u64,
-    /// What a cleanup would free.
-    pub could_go: u64,
+    pub help: Help,
     pub full_in_days: Option<u64>,
     pub grew: Option<Grew>,
 }
@@ -91,11 +137,13 @@ fn day_name(at: u64, now: SystemTime) -> String {
 
 pub(super) fn say_low(app: &AppHandle, low: &Low) {
     let said = low.wording(SystemTime::now());
-    let could_go = size(low.could_go);
-    let body = format!("{said} lpm can clean up about {could_go} that comes back by itself.");
-    let _ = app.emit(LOW_EVENT, json!({ "title": LOW_TITLE, "body": body }));
+    let body = format!("{said} {}", low.help.wording(false));
+    let is_off = matches!(low.help, Help::ComesBack(_));
+    let told = json!({ "title": LOW_TITLE, "body": body, "automaticOff": is_off });
+    let _ = app.emit(LOW_EVENT, told);
     banner(app, NotificationEvent::DiskLow, LOW_TITLE, &body);
-    crate::remote::push_disk_low(app, &said, &could_go);
+    let there = format!("{said} {}", low.help.wording(true));
+    crate::remote::push_disk_low(app, &there);
 }
 
 const LOW_TITLE: &str = "The disk is getting full";
@@ -120,7 +168,13 @@ pub(crate) fn from_peer(app: &AppHandle, slug: &str, name: &str, payload: &Value
         LOW_EVENT => (PEER_LOW_EVENT, NotificationEvent::DiskLow),
         _ => (PEER_DONE_EVENT, NotificationEvent::DiskCleanup),
     };
-    let _ = app.emit(told, json!({ "slug": slug, "title": title, "body": body }));
+    let mut forwarded = json!({ "slug": slug, "title": title, "body": body });
+    for key in ["asked", "automaticOff"] {
+        if payload[key] == true {
+            forwarded[key] = json!(true);
+        }
+    }
+    let _ = app.emit(told, forwarded);
     banner(app, event, &title, body);
 }
 
@@ -186,7 +240,7 @@ mod tests {
             started: 1,
             finished: Some(2),
             cleaned: items.iter().map(gone).collect(),
-            urgent: false,
+            ..Cleanup::default()
         }
     }
 
@@ -238,7 +292,7 @@ mod tests {
         let days_ago = |days: u64| super::super::now() - days * 24 * 60 * 60;
         let mut low = Low {
             free: 31 * GB,
-            could_go: GB,
+            help: Help::ComesBack(GB),
             full_in_days: None,
             grew: None,
         };
@@ -257,6 +311,30 @@ mod tests {
         assert!(day.ends_with("day"), "{day}");
         let long_ago = day_name(days_ago(20), now);
         assert!(long_ago.split_once(' ').is_some(), "{long_ago}");
+    }
+
+    #[test]
+    fn says_what_makes_room() {
+        assert_eq!(
+            Help::ComesBack(37 * GB).wording(false),
+            "lpm can clean up about 37 GB that comes back by itself."
+        );
+        assert_eq!(
+            Help::ComesBack(37 * GB).wording(true),
+            Help::ComesBack(37 * GB).wording(false)
+        );
+        assert_eq!(
+            Help::Waits(Some(60 * GB)).wording(false),
+            "Automatic cleanup has nothing left it may clean. 60 GB more waits for your choice."
+        );
+        assert_eq!(
+            Help::Waits(Some(60 * GB)).wording(true),
+            "Automatic cleanup has nothing left it may clean. Open Disk space there to choose from 60 GB more."
+        );
+        assert_eq!(
+            Help::Waits(None).wording(true),
+            Help::Waits(None).wording(false)
+        );
     }
 
     #[test]

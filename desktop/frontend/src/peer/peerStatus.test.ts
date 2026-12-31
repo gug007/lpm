@@ -31,7 +31,36 @@ describe("humanizeError", () => {
   });
 });
 
+describe("a server lpm updates", () => {
+  const refused = { lastError: "Connection refused (os error 61)" };
+
+  it("is updating rather than down, with nothing to press", () => {
+    for (const connected of [true, false]) {
+      const status = peerStatus(peer({ ...refused, connected, updating: true }));
+      expect(status).toMatchObject({ tone: "pending", short: "Updating lpm…", updating: true });
+      expect(canReconnect(status)).toBe(false);
+      expect(peerDownCopy("build-server", status)).toMatchObject({ title: "Updating lpm on build-server…", fix: null });
+    }
+    expect(peerStatus(peer(refused)).short).toBe("lpm isn't answering");
+  });
+
+  it("carries why its last update failed while it answers", () => {
+    const updateError = "curl: (22) error: 404";
+    expect(peerStatus(peer({ connected: true, updateError }))).toMatchObject({ tone: "live", updateFailed: updateError });
+    expect(peerStatus(peer({ ...refused, updateError })).updateFailed).toBeUndefined();
+  });
+});
+
 describe("peerStatus", () => {
+  it("says when it answered at a new address", () => {
+    const link = { health: "ok" as const, rttMs: 12, waitingSecs: null };
+    expect(peerStatus(peer({ connected: true, link, foundAt: "192.168.1.57" }))).toMatchObject({
+      tone: "live",
+      text: "Connected · 12 ms · found at its new address, 192.168.1.57",
+      short: "Connected · 12 ms",
+    });
+  });
+
   it("reads off, live, and connecting straight off the peer", () => {
     expect(peerStatus(peer({ enabled: false }))).toMatchObject({
       tone: "off",

@@ -199,10 +199,13 @@ export function ProfileForm({
 
   const { requestClose, guardOpen, dialog } = useDiscardGuard({
     open,
-    entity: "profile",
+    name: editing?.name ?? null,
+    noun: "profile",
     isDirty: () => isDirty,
+    blocked: () => (isValid ? null : errorHint || "Check the fields marked in red"),
     saving,
     onClose,
+    onSave: () => void onSubmit(),
   });
 
   return (

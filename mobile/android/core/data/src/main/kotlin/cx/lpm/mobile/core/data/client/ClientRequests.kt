@@ -120,8 +120,9 @@ fun LpmClient.requestBackgroundRuns(project: String) = send(Wire.backgroundRuns(
 fun LpmClient.newTerminal(
     project: String,
     launch: AgentLaunch = AgentLaunch(),
-    typed: String = ""
-) = send(Wire.newTerminal(project, launch, typed))
+    typed: String = "",
+    install: String = ""
+) = send(Wire.newTerminal(project, launch, typed, install))
 
 fun LpmClient.requestAgentOptions() = send(Wire.agentOptions())
 
@@ -303,8 +304,10 @@ fun LpmClient.answerSignIn(
     id: String,
     decision: String,
     always: Boolean = false,
-    code: String? = null
-) = send(Wire.answerSignin(id, decision, always, code))
+    code: String? = null,
+    login: String? = null,
+    password: String? = null
+) = send(Wire.answerSignin(id, decision, always, code, login, password))
 
 fun LpmClient.stopSignins() = send(Wire.stopSignins())
 
@@ -485,6 +488,10 @@ fun LpmClient.keepAwakeSet(mode: MacKeepAwake.Mode, minutes: Int? = null) =
     send(Wire.keepAwakeSet(mode.rawValue, minutes))
 
 fun LpmClient.keepAwakeExtend(minutes: Int) = send(Wire.keepAwakeSet("extend", minutes))
+
+fun LpmClient.disk() = send(Wire.disk())
+
+fun LpmClient.diskClean() = send(Wire.diskClean())
 
 fun LpmClient.power() = send(Wire.power())
 

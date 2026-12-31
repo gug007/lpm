@@ -240,8 +240,9 @@ const EXTRA_PATHS: [&str; 0] = [];
 // Home-relative bin dirs a Finder-launched app never sees on PATH: claude's
 // native installer drops into ~/.local/bin; cargo/bun/npm-global/pnpm are similar.
 #[cfg(unix)]
-const HOME_BIN_DIRS: [&str; 5] = [
+const HOME_BIN_DIRS: [&str; 6] = [
     ".local/bin",
+    ".opencode/bin",
     ".cargo/bin",
     ".bun/bin",
     ".npm-global/bin",

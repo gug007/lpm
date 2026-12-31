@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import cx.lpm.mobile.core.designsystem.component.MessageReading
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
-import cx.lpm.mobile.core.model.AgentModeChoice
+import cx.lpm.mobile.core.model.ChatAgentChoices
 import cx.lpm.mobile.core.model.DuplicateRun
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
@@ -24,8 +24,9 @@ class TerminalSlots(
     /**
      * The project's ⚡ actions and "…" menu at the bar's trailing edge, its Rename naming
      * `terminal`. `view` is what an agent tab shows, null when there's only its
-     * terminal. `mode` is the mode its chat's agent is in, null while the chat doesn't
-     * show or the Mac can't tell. `onFind` finds in the terminal, null while it isn't live here.
+     * terminal. `agent` is the mode and model its chat's agent is in, each null while the
+     * chat doesn't show or the Mac can't tell. `onFind` finds in the terminal, null while it
+     * isn't live here.
      * `onUndoTurns` lists the agent's turns to undo, null where a chat offers it.
      * `onSpawnedTerminal` opens a terminal an action started, claimed for this phone.
      */
@@ -34,7 +35,7 @@ class TerminalSlots(
         terminal: TerminalInfo,
         session: SessionKey,
         view: TerminalViewChoice?,
-        mode: AgentModeChoice?,
+        agent: ChatAgentChoices,
         onFind: (() -> Unit)?,
         onUndoTurns: (() -> Unit)?,
         onSpawnedTerminal: (TerminalInfo) -> Unit

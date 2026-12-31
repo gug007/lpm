@@ -124,6 +124,7 @@ struct ProjectDetail: View {
                         ServiceRow(service: s,
                                    running: runningServices.contains(s.name),
                                    ended: ended[s.name],
+                                   refused: model.startRefusals.reason(project.name, s.name),
                                    pending: model.pendingServiceToggle[project.name]?[s.name] != nil,
                                    canStop: model.canRestartServices,
                                    onToggle: { model.toggleService(live.name, service: s.name) },
@@ -212,6 +213,7 @@ struct ProjectDetail: View {
                 model.undoTabClose()
             }
         }
+        .showsDuplicateProgress()
         .sheet(item: $activeBgRun) { run in
             BackgroundRunSheet(run: run).environment(model)
         }

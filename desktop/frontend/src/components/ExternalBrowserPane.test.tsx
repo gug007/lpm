@@ -5,9 +5,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const open = vi.hoisted(() => vi.fn());
 const forward = vi.hoisted(() => vi.fn(async () => 4123));
-vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: open }));
+vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: open, EventsOn: () => () => {} }));
 const server = vi.hoisted(() => ({ down: false }));
-vi.mock("../../bridge/commands", () => ({ PeerPortForward: forward, LocalServerDown: async () => server.down }));
+vi.mock("../../bridge/commands", () => ({
+  PeerPortForward: forward,
+  LocalServerDown: async () => server.down,
+  GetServiceLogs: async () => "",
+}));
 
 import { portsLookedAt } from "../portLooks";
 import { useAppStore } from "../store/app";

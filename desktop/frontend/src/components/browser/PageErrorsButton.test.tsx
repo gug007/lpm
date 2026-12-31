@@ -10,6 +10,7 @@ const h = vi.hoisted(() => ({
   cleared: [] as string[],
   listeners: new Set<(p: { id: string; count: number }) => void>(),
   startFix: vi.fn(),
+  added: vi.fn(),
 }));
 
 vi.mock("../../../bridge/commands", () => ({
@@ -27,15 +28,19 @@ vi.mock("../../../bridge/runtime", () => ({
 }));
 vi.mock("../../ciFix", () => ({ startFix: h.startFix }));
 vi.mock("../FixWithAgentItems", () => ({
-  FixWithAgentItems: ({ onFix, description }: { onFix: (o: unknown) => void; description: string }) => (
-    <button data-fix title={description} onClick={() => onFix({ id: "claude" })}>
+  FixWithAgentItems: ({ onFix, description, note }: { onFix: (o: unknown) => void; description: string; note?: string }) => (
+    <button data-fix data-note={note} title={description} onClick={() => onFix({ id: "claude" })}>
       Fix with Claude
     </button>
   ),
 }));
 
+vi.mock("./addToAgentInput", () => ({ addToAgentInput: h.added }));
+
 import { useBrowserUrls } from "../../store/browserUrls";
+import { useComposerStore } from "../../store/composer";
 import { usePageErrorCounts } from "../../store/pageErrors";
+import { useTerminalTargets, type TerminalTargetInfo } from "../../store/terminalTargets";
 import { PageErrorsButton } from "./PageErrorsButton";
 
 const error = (key: number, over: Partial<PageError> = {}): PageError => ({
@@ -72,6 +77,9 @@ beforeEach(async () => {
   h.asked = 0;
   h.cleared.length = 0;
   h.startFix.mockClear();
+  h.added.mockClear();
+  useTerminalTargets.setState({ byProject: {} });
+  useComposerStore.setState({ recent: {} });
   usePageErrorCounts.setState({ counts: {} });
   useBrowserUrls.setState({ urls: { "browser-1": "http://localhost:5173/cart" } });
   container = document.createElement("div");
@@ -169,5 +177,61 @@ describe("PageErrorsButton", () => {
     await openList();
     act(() => [...container.querySelectorAll("button")].find((b) => b.textContent === "Clear")!.click());
     expect(h.cleared).toEqual(["browser-1"]);
+  });
+});
+
+describe("PageErrorsButton with an agent open", () => {
+  const tab = (id: string, label: string, agent = "", ended = false): TerminalTargetInfo => ({
+    id,
+    label,
+    emoji: "",
+    historyKey: `key-${id}`,
+    agent,
+    ended,
+  });
+  const add = () => [...container.querySelectorAll<HTMLButtonElement>("button")].find((b) => b.textContent?.startsWith("Add to"));
+  const withTabs = async (recent: string, ...tabs: TerminalTargetInfo[]) => {
+    useTerminalTargets.setState({ byProject: { shop: tabs } });
+    useComposerStore.setState({ recent: { shop: recent } });
+    await mount();
+    await reported({ errors: [error(0), error(1)], more: 0 });
+    await openList();
+  };
+
+  it("leads with it, and puts the errors in its input without sending", async () => {
+    const codex = tab("t2", "Codex", "codex");
+    await withTabs("t2", tab("t1", "Claude Code", "claude"), codex);
+    expect(add()!.textContent).toBe("Add to Codex’s messageThe agent open in this project. Nothing is sent yet");
+    expect(add()!.compareDocumentPosition(fix()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(fix().dataset.note).toBe("new tab");
+    act(() => add()!.click());
+    expect(h.startFix).not.toHaveBeenCalled();
+    const [project, target, text] = h.added.mock.calls[0];
+    expect([project, target.id, target.historyKey]).toEqual(["shop", "t2", "key-t2"]);
+    expect(text).toContain("Error 0");
+    expect(text).toContain("Error 1");
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("adds only the error that's open", async () => {
+    await withTabs("t1", tab("t1", "Fix the cart", "claude"));
+    expect(add()!.textContent).toBe("Add to Claude’s messageIn “Fix the cart”. Nothing is sent yet");
+    act(() => rows()[1].click());
+    act(() => add()!.click());
+    const text = h.added.mock.calls[0][2];
+    expect(text).toContain("Error 1");
+    expect(text).not.toContain("Error 0");
+  });
+
+  it("passes over a plain terminal for the agent beside it", async () => {
+    await withTabs("t1", tab("t1", "Terminal 1"), tab("t2", "Claude", "claude"));
+    act(() => add()!.click());
+    expect(h.added.mock.calls[0][1].id).toBe("t2");
+  });
+
+  it("is as before with no agent running", async () => {
+    await withTabs("t1", tab("t1", "Terminal 1"), tab("t2", "Claude", "claude", true));
+    expect(add()).toBeUndefined();
+    expect(fix().dataset.note).toBeUndefined();
   });
 });

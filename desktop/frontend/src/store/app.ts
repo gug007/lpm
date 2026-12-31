@@ -167,6 +167,7 @@ export type RemoteTerminalOp =
   | "closeOthersWhenDone"
   | "keepOpen"
   | "copyAnswer"
+  | "readAnswer"
   | "account"
   | "model"
   | "move"

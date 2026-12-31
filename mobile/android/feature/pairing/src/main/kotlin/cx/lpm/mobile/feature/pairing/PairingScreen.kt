@@ -58,7 +58,8 @@ class PairingActions(
     val onEnterCode: () -> Unit = {},
     val onIssueAction: (IssueAction) -> Boolean = { false },
     val onWatchVideo: () -> Unit = {},
-    val onTryDemo: () -> Unit = {}
+    val onTryDemo: () -> Unit = {},
+    val onSendLink: () -> Unit = {}
 )
 
 @Composable
@@ -144,12 +145,22 @@ fun PairingScreen(
             }
         }
         if (!state.adding) {
-            LinkButton(
-                text = stringResource(R.string.try_demo),
-                onClick = actions.onTryDemo,
-                icon = painterResource(DesignR.drawable.ic_play_circle),
-                modifier = Modifier.align(Alignment.CenterHorizontally)
-            )
+            Column(
+                Modifier.align(Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(19.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                LinkButton(
+                    text = stringResource(R.string.try_demo),
+                    onClick = actions.onTryDemo,
+                    icon = painterResource(DesignR.drawable.ic_play_circle)
+                )
+                LinkButton(
+                    text = stringResource(R.string.send_link),
+                    onClick = actions.onSendLink,
+                    icon = painterResource(DesignR.drawable.ic_ios_share)
+                )
+            }
         }
     }
 }

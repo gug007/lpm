@@ -1,4 +1,5 @@
 import type { SignInRequest } from "./signin";
+import { signInPrimary } from "./signInHint";
 
 export interface SignInTrack {
   labels: string[];
@@ -12,11 +13,13 @@ export interface SignInTrack {
  * the agent in from here. lpm Link's sheet draws the same steps. */
 export function signInSteps(request: SignInRequest): SignInTrack | null {
   const { stage, login } = request;
+  const primary = signInPrimary(request);
   const fills =
     stage === "filling" ||
     stage === "code" ||
     stage === "approving" ||
-    (stage === "asking" && !!login && login.canFill && login.rule !== "self");
+    primary === "allow" ||
+    primary === "password";
   if (stage === "asking" && !fills && request.machine && !request.signInThere) {
     return null;
   }

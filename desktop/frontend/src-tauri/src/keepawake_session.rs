@@ -3,13 +3,16 @@
 // Saved in ~/.lpm/keep-awake.json, so a restart or an update keeps it.
 //
 // "Agents working" is every agent on this machine that is working or waiting
-// for an answer, in any project: an agent on a connected computer keeps that
-// computer awake, not this one.
+// for an answer (unless waiting ones are left out), in any project: an agent on a
+// connected computer keeps that computer awake, not this one. Somebody in a tab
+// this machine shares holds it too, whichever mode is on.
 use crate::keepawake;
-use crate::keepawake_headsup::{self, HeadsUp};
+use crate::keepawake_headsup::{self, Ending, HeadsUp};
 use crate::keepawake_hold::supported;
 use crate::keepawake_model::{parse_mode, span_minutes, Mode, PrefsPatch, Saved, Session, MINUTE};
+use crate::remote::power;
 use crate::rt::AppHandle;
+use crate::syspower::{can_lock, can_sleep};
 use serde_json::{json, Value};
 use std::sync::mpsc::{channel, Sender};
 use std::sync::{LazyLock, Mutex, OnceLock};
@@ -27,7 +30,43 @@ const AT_LEAST: &str = "atLeast";
 const TIMER_STEP: Duration = Duration::from_secs(30);
 
 // What was last announced: a change to any of it is news.
-type Sig = (Saved, usize, Option<i64>, bool, &'static str);
+#[derive(PartialEq)]
+struct Sig {
+    saved: Saved,
+    agents: (usize, usize),
+    ends_at: Option<i64>,
+    active: bool,
+    sharing: bool,
+    around: Around,
+}
+
+/// What the session doesn't decide itself.
+#[derive(Clone, Copy, PartialEq)]
+struct Around {
+    /// How the hold is doing.
+    power: &'static str,
+    /// What the Keep awake while reachable switch holds it for, if it does.
+    reach: Option<&'static str>,
+    sleep_after: bool,
+}
+
+impl Around {
+    fn read() -> Self {
+        Around {
+            power: keepawake::session_power(),
+            reach: keepawake::reach(),
+            sleep_after: power::armed(),
+        }
+    }
+
+    fn put_in(self, wire: &mut Value) {
+        wire["power"] = json!(self.power);
+        wire["reach"] = json!(self.reach);
+        wire["sleepAfter"] = json!(self.sleep_after);
+        wire["canSleep"] = json!(can_sleep());
+        wire["canLock"] = json!(can_lock());
+    }
+}
 
 struct Runtime {
     session: Session,
@@ -91,9 +130,7 @@ pub fn start(app: &AppHandle) {
         }
     });
     app.listen("status-changed", |_| request_recount());
-    keepawake::on_change(|| {
-        update(|_, _| {});
-    });
+    keepawake::on_change(refresh);
     request_recount();
 }
 
@@ -103,17 +140,30 @@ fn request_recount() {
     }
 }
 
-/// How many terminals on this machine have an agent working or waiting.
-fn agents_working(app: &AppHandle) -> usize {
-    app.state::<std::sync::Arc<crate::status::StatusStore>>()
-        .live_agent_panes()
-        .len()
-}
-
 fn recount() {
     let Some(app) = APP.get() else { return };
-    let agents = agents_working(app);
-    update(|session, now| session.set_agents(agents, now));
+    let store = app.state::<std::sync::Arc<crate::status::StatusStore>>();
+    let (working, waiting) = store.agent_pane_counts();
+    update(|session, now| session.set_agents(working, waiting, now));
+}
+
+/// Something the session doesn't follow itself changed.
+pub(crate) fn refresh() {
+    update(|_, _| {});
+}
+
+/// How many people are in the tabs this machine shares now.
+pub(crate) fn set_people(people: usize) {
+    update(|session, now| session.sharing.set_people(people, now));
+}
+
+/// The countdown after the last agent runs, so it is about to let go.
+pub(crate) fn winding_down() -> bool {
+    RUNTIME.lock().unwrap().session.winding_down(now_ms())
+}
+
+pub(crate) fn counts_waiting() -> bool {
+    RUNTIME.lock().unwrap().session.saved.prefs.count_waiting
 }
 
 /// Applies `change`, then saves, holds, re-arms the timer and tells everyone
@@ -132,31 +182,38 @@ fn update(change: impl FnOnce(&mut Session, i64)) -> Value {
     let heads_up = rt
         .heads_up
         .observe(lets_go_at, now)
-        .map(|end| (rt.session.mode_name(), end - now));
+        .map(|end| Ending {
+            reason: rt.session.mode_name(),
+            left_ms: end - now,
+            agents: rt.session.working,
+            waiting: rt.session.waiting,
+        });
     arm_timer(&mut rt);
     keepawake::set_session(rt.session.hold(now));
-    let power = keepawake::session_power();
+    let around = Around::read();
     let session = &rt.session;
     let agents = if session.saved.mode == Mode::Agents {
-        session.agents
+        (session.working, session.waiting)
     } else {
-        0
+        (0, 0)
     };
-    let sig = (
-        session.saved,
+    let sig = Some(Sig {
+        saved: session.saved,
         agents,
-        session.ends_at(),
-        session.active(now),
-        power,
-    );
-    let wire = session.wire(now, power);
-    if rt.sent != Some(sig) {
+        ends_at: session.ends_at(),
+        active: session.active(now),
+        sharing: session.sharing.holds(now),
+        around,
+    });
+    let mut wire = session.wire(now);
+    around.put_in(&mut wire);
+    if rt.sent != sig {
         announce(&wire);
-        rt.sent = Some(sig);
+        rt.sent = sig;
     }
     drop(rt);
-    if let (Some((reason, left)), Some(app)) = (heads_up, APP.get()) {
-        keepawake_headsup::send(app, reason, left);
+    if let (Some(ending), Some(app)) = (heads_up, APP.get()) {
+        keepawake_headsup::send(app, &ending);
     }
     wire
 }
@@ -176,6 +233,7 @@ fn arm_timer(rt: &mut Runtime) {
         .session
         .ends_at()
         .into_iter()
+        .chain(rt.session.sharing.ends_at())
         .chain(rt.heads_up.next())
         .min()
     else {
@@ -222,6 +280,10 @@ pub(crate) fn set_mode(name: &str, minutes: Option<u64>) -> Result<Value, String
     Ok(update(|session, _| session.set_mode(mode)))
 }
 
-pub(crate) fn set_prefs(patch: &PrefsPatch) -> Value {
-    update(|session, _| session.set_prefs(patch))
+pub(crate) fn set_prefs(patch: &PrefsPatch) -> Result<Value, String> {
+    let wire = update(|session, now| session.set_prefs(patch, now));
+    match (patch.sleep_after, APP.get()) {
+        (Some(on), Some(app)) => power::sleep_after(app, on).map(|()| state()),
+        _ => Ok(wire),
+    }
 }

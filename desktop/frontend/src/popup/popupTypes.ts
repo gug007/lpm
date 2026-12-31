@@ -4,6 +4,16 @@ export const SHOWN_FORMATS = new Set(["html"]);
 // Which of an action's pages: the card under its button, or its app's tab.
 export type PopupView = "popup" | "tab";
 
+// Why a page couldn't be made: the command or the file behind it, how the
+// command ended, and what it said.
+export interface PageFailure {
+  source: string;
+  command: boolean;
+  // "exited with 1"; empty for a file.
+  ended: string;
+  said: string;
+}
+
 // What `action_popup` and `action_app` answer: the page and the data its
 // command printed, or the words shown instead (see src-tauri/src/popup_content.rs).
 export interface PopupContent {
@@ -16,6 +26,9 @@ export interface PopupContent {
   text?: string;
   dataError?: string;
   error?: string;
+  // `error` in parts, when the page's command or file is what failed. Missing
+  // for a page that waits to be allowed, or from an older lpm.
+  failed?: PageFailure;
   // When the page and data were made, in Unix milliseconds.
   updatedAt: number;
   // Older than the config's `cache`: shown while it's made again.
@@ -58,6 +71,10 @@ export interface PopupPageProps {
   shown?: boolean;
   // An app's tab, whose page outlives the tab being drawn anew (see tabPages.ts).
   tabId?: string;
+  // What the page is called where its errors are listed; only an app's are.
+  name?: string;
+  // Told the id its errors are kept under while it's open (see browser_errors.rs).
+  onErrorsId?: (id: string | null) => void;
   onFailure: (message: string) => void;
   // The page's `lpm.refresh()`.
   onRefresh?: () => void;

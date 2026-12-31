@@ -21,11 +21,22 @@ pub fn start_project(app: &AppHandle, name: &str, profile: &str) -> Result<(), S
     )
 }
 
+/// The same for chosen services and the ones they depend on.
+pub fn start_services(app: &AppHandle, name: &str, services: Vec<String>) -> Result<(), String> {
+    settle(app, &services_conflicts(app, name, services.clone()))?;
+    services::start_project_with_services(
+        app.clone(),
+        app.state::<ServiceState>(),
+        name.into(),
+        services,
+    )
+}
+
 /// The same for one service and the ones it depends on.
 pub fn start_service(app: &AppHandle, name: &str, service: &str) -> Result<(), String> {
     let state = app.state::<ServiceState>();
     if !services::service_up(&state, name, service)? {
-        settle(app, &service_conflicts(app, name, service))?;
+        settle(app, &services_conflicts(app, name, vec![service.into()]))?;
     }
     services::set_service_running(app, &state, name, service, true)
 }
@@ -39,16 +50,16 @@ pub fn toggle_service(app: &AppHandle, name: &str, service: &str) -> Result<(), 
     start_service(app, name, service)
 }
 
-/// The taken ports of a service about to start and of what starts with it.
-pub(crate) fn service_conflicts(
+/// The taken ports of services about to start and of what starts with them.
+pub(crate) fn services_conflicts(
     app: &AppHandle,
     name: &str,
-    service: &str,
+    services: Vec<String>,
 ) -> Vec<PortConflictInfo> {
     ports::check_port_conflicts_for_services(
         app.state::<ServiceState>(),
         name.into(),
-        vec![service.into()],
+        services,
     )
     .unwrap_or_default()
 }

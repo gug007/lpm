@@ -1,5 +1,8 @@
+import { Clock } from "lucide-react";
+import { useNow } from "../../hooks/useNow";
 import type { PeerHostPairing } from "../../peer/usePeerState";
 import { encodeInvite } from "../../peer/invite";
+import { runsOutIn } from "../../peer/inviteTime";
 import { InviteChip } from "./InviteChip";
 import { MACHINE as M } from "../../machineWords";
 
@@ -18,6 +21,7 @@ export function PairingInviteRow({
   cancelling: boolean;
   onCancel: () => void;
 }) {
+  const now = useNow(!!pairing.expiresAt);
   const invite = encodeInvite({ hosts: pairing.hosts, port: pairing.port, code: pairing.code, fp: pairing.fp });
 
   return (
@@ -25,9 +29,17 @@ export function PairingInviteRow({
       className="px-4 py-4"
       style={{ backgroundColor: "color-mix(in srgb, var(--accent-green) 5%, transparent)" }}
     >
-      <p className="text-sm font-medium text-[var(--text-primary)]">Waiting for {M.anotherMachine} to join</p>
+      <div className="flex items-center justify-between gap-3">
+        <p className="text-sm font-medium text-[var(--text-primary)]">Waiting for {M.anotherMachine} to join</p>
+        {!!pairing.expiresAt && (
+          <p className="flex shrink-0 items-center gap-1.5 text-[11px] text-[var(--text-secondary)] tabular-nums">
+            <Clock size={12} aria-hidden />
+            {runsOutIn(pairing.expiresAt, now)}
+          </p>
+        )}
+      </div>
       <p className="mb-3 mt-0.5 text-[11px] leading-relaxed text-[var(--text-muted)]">
-        Copy this invite and paste it on {M.otherMachine}. It works once, within 10 minutes.{" "}
+        Copy this invite and paste it on {M.otherMachine}. It works once.{" "}
         {cancelTurnsOff
           ? "Creating it turned on Allow control, and cancelling turns it off again."
           : "Allow control stays on if you cancel it."}

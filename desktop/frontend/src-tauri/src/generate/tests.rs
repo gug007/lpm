@@ -110,6 +110,26 @@ fn a_plan_refuses_what_it_cant_make() {
 }
 
 #[test]
+fn a_changed_image_is_named_and_says_when_it_is_replaced() {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::create_dir(dir.path().join(".git")).unwrap();
+    std::fs::write(dir.path().join("logo.png"), b"a png").unwrap();
+    let base = prefs_of(json!({}));
+    let mut a = ask("image", "Make it green", dir.path());
+    a.edit = "logo.png".into();
+    let p = plan(&a, &base).unwrap();
+    assert!(details(&p).is_empty());
+    let source = p.source.unwrap();
+    assert_eq!(source.shown, "logo.png");
+    assert_eq!(PathBuf::from(source.path), dir.path().join("logo.png"));
+    assert!(!source.replaced);
+    a.out = "./logo.png".into();
+    assert!(plan(&a, &base).unwrap().source.unwrap().replaced);
+    a.edit = String::new();
+    assert_eq!(plan(&a, &base).unwrap().source, None);
+}
+
+#[test]
 fn a_speech_plan_uses_the_saved_voice_and_the_format_as_extension() {
     let dir = tempfile::tempdir().unwrap();
     let mut a = ask("speech", "Hello there.", dir.path());

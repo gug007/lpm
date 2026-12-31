@@ -163,4 +163,50 @@ final class SignInRequestTests: XCTestCase {
         store.apply([SignInRequest(["id": "s10", "site": "github.com", "stage": "approving"])!])
         XCTAssertEqual(store.shown?.id, "s10")
     }
+
+    private let accounts: [[String: Any]] = [
+        ["id": "dev", "username": "dev@acme.dev", "rule": "ask", "code": "none", "canFill": false, "wrongPassword": true, "lastUsed": 1_000],
+        ["id": "qa", "username": "qa@acme.dev", "rule": "touchId", "code": "key", "canFill": true],
+        ["id": "ops", "username": "ops@acme.dev", "rule": "ask", "code": "none", "canFill": true, "shared": true, "owner": "docs"],
+    ]
+
+    func testPicksAnotherAccountTheProjectMayUse() {
+        let request = SignInRequest([
+            "id": "s16", "site": "linear.app", "login": accounts[0], "accounts": accounts, "canNever": true,
+            "note": "linear.app didn’t take the saved password. It may have changed.",
+        ])!
+        XCTAssertTrue(request.canNever)
+        XCTAssertTrue(request.needsPassword)
+        XCTAssertFalse(request.fillable)
+        XCTAssertEqual(request.track?.labels, ["Asked", "lpm types it in", "Signed in"])
+        XCTAssertEqual(request.with(account: nil), request)
+        XCTAssertEqual(request.with(account: "dev"), request)
+        XCTAssertEqual(request.with(account: "gone"), request)
+        let qa = request.with(account: "qa")
+        XCTAssertEqual(qa.login?.username, "qa@acme.dev")
+        XCTAssertEqual(qa.note, "")
+        XCTAssertTrue(qa.fillable)
+        XCTAssertFalse(qa.needsPassword)
+        XCTAssertTrue(qa.login?.faceID ?? false)
+    }
+
+    func testSaysWhoseEachAccountIsAndWhenItWasUsed() {
+        let logins = accounts.compactMap(SignInLogin.init)
+        let now = Date(timeIntervalSince1970: 1_000 + 86_400)
+        XCTAssertEqual(logins.map { $0.about(project: "saas-app", now: now) },
+                       ["saas-app’s login · used 1d ago", "saas-app’s login", "Shared by docs"])
+    }
+
+    func testAnOlderMacOffersNoAccountsAndNoNever() {
+        let request = SignInRequest(["id": "s17", "site": "linear.app", "login": ["username": "dev", "canFill": true]])!
+        XCTAssertTrue(request.accounts.isEmpty)
+        XCTAssertFalse(request.canNever)
+        XCTAssertFalse(request.needsPassword)
+    }
+
+    func testSendsTheAccountPickedAndANewPassword() throws {
+        let sent = try JSONSerialization.jsonObject(
+            with: Data(Wire.answerSignin(id: "s1", decision: "password", login: "qa", password: "n3w").utf8)) as? NSDictionary
+        XCTAssertEqual(sent, ["t": "answerSignin", "id": "s1", "decision": "password", "login": "qa", "password": "n3w"])
+    }
 }

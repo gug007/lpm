@@ -138,11 +138,16 @@ extension DemoServer {
         return agg.tokensDict
     }
 
+    private func sessionModelDict(_ s: StatSession) -> [String: Any] {
+        ["provider": s.provider, "model": s.model, "tokens": sessionTokensDict(s)]
+    }
+
     /// Each agent's tokens under `date`, a day's or an hour's.
     private func activityDict(_ date: String, _ sessions: [StatSession]) -> [String: Any] {
         let claude = sessions.filter { $0.provider == "claude" }.reduce(0) { $0 + $1.input + $1.output }
         let codex = sessions.filter { $0.provider == "codex" }.reduce(0) { $0 + $1.input + $1.output }
-        return ["date": date, "claudeTokens": claude, "codexTokens": codex, "totalTokens": claude + codex]
+        return ["date": date, "claudeTokens": claude, "codexTokens": codex, "totalTokens": claude + codex,
+                "models": sessions.map(sessionModelDict)]
     }
 
     private func breakdownDicts(_ sessions: [StatSession], key: (StatSession) -> String,
@@ -188,7 +193,7 @@ extension DemoServer {
             .map { s -> [String: Any] in
                 ["provider": s.provider, "project": s.project, "model": s.model,
                  "startedAt": s.startedAt, "lastAt": s.lastAt, "tokens": sessionTokensDict(s),
-                 "models": [["provider": s.provider, "model": s.model, "tokens": sessionTokensDict(s)]]]
+                 "models": [sessionModelDict(s)]]
             }
 
         let providerLabels = ["claude": "Claude Code", "codex": "Codex"]

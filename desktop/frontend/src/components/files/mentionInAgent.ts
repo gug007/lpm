@@ -25,9 +25,22 @@ export function mentionTarget(projectName: string): TerminalTargetInfo | null {
 // its parked prompt and is brought into view, open; `reveal` brings it into
 // view even when it took the text live, for a caller that covers it.
 export function mentionInAgent(projectName: string, target: TerminalTargetInfo, path: string, reveal = false): void {
-  const { text, spec } = fileMention(path, target.agent);
-  rememberChip(target.id, text, spec);
-  if (insertComposerText(target.id, target.historyKey, `${text} `) && !reveal) return;
+  mentionAllInAgent(projectName, target, [path], reveal);
+}
+
+/** Several files into one message, in order. */
+export function mentionAllInAgent(
+  projectName: string,
+  target: TerminalTargetInfo,
+  paths: readonly string[],
+  reveal = false,
+): void {
+  const words = paths.map((path) => {
+    const { text, spec } = fileMention(path, target.agent);
+    rememberChip(target.id, text, spec);
+    return `${text} `;
+  });
+  if (insertComposerText(target.id, target.historyKey, words.join("")) && !reveal) return;
   useComposerStore.getState().setOpen(true);
   useAppStore.getState().focusProjectTerminal(projectName, target.id);
 }

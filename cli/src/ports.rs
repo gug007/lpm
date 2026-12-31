@@ -1,39 +1,51 @@
-//! `lpm ports [--computers] [--json]` — every TCP port this machine listens
-//! on, with the lpm project and service holding it, as the app's Ports view
-//! shows them. `--computers` adds each connected paired computer's ports.
+//! `lpm ports [port|name] [--computers] [--json]` — every TCP port this machine
+//! listens on, with the lpm project and service holding it, as the app's Ports
+//! view shows them, or only the ones asked about (port_lookup.rs). `--computers`
+//! adds each connected paired computer's ports.
 
 use crate::config::Ctx;
 use crate::control;
 use crate::error::RunError;
+use crate::port_lookup::{self, Wanted};
 use crate::style::Style;
 use crate::util::{now_millis, print_json};
 use serde_json::Value;
-use std::io::IsTerminal;
 
-pub fn run(ctx: &Ctx, computers: bool, as_json: bool) -> Result<(), RunError> {
+pub fn run(ctx: &Ctx, what: Option<&str>, computers: bool, as_json: bool) -> Result<(), RunError> {
+    let wanted = what.map(Wanted::parse).transpose()?;
     control::require_app(ctx)?;
     let line = if computers {
         "list_ports --computers"
     } else {
         "list_ports"
     };
-    let value = control::parse_json(&control::send_command(ctx, line)?)?;
+    let mut value = control::parse_json(&control::send_command(ctx, line)?)?;
+    let nothing = match &wanted {
+        Some(wanted) => wanted.keep(ctx, &mut value)?,
+        None => None,
+    };
     if as_json {
         print_json(&value);
     } else {
-        let style = Style {
-            on: std::io::stdout().is_terminal(),
-        };
-        print!("{}", render(&style, &value, now_millis() / 1000, computers));
+        let style = crate::term::stdout_style();
+        let now = now_millis() / 1000;
+        if let Some(nothing) = nothing {
+            println!("{nothing}");
+            print!("{}", unreached(&style, &value));
+        } else if let Some(Wanted::Port(_)) = wanted {
+            print!("{}", port_lookup::render(ctx, &style, &value, now, computers));
+        } else {
+            print!("{}", render(&style, &value, now, computers));
+        }
     }
     Ok(())
 }
 
-fn text<'a>(row: &'a Value, key: &str) -> &'a str {
+pub fn text<'a>(row: &'a Value, key: &str) -> &'a str {
     row.get(key).and_then(Value::as_str).unwrap_or_default()
 }
 
-fn num(row: &Value, key: &str) -> i64 {
+pub fn num(row: &Value, key: &str) -> i64 {
     row.get(key).and_then(Value::as_i64).unwrap_or(0)
 }
 
@@ -51,7 +63,7 @@ fn uptime(started: i64, now: i64) -> String {
 }
 
 /// Who holds the port: the service, the terminal tab, lpm, or the process.
-fn holder(row: &Value) -> String {
+pub fn holder(row: &Value) -> String {
     let project = text(row, "project");
     if row.get("own").and_then(Value::as_bool).unwrap_or(false) {
         return "lpm".into();
@@ -99,26 +111,33 @@ fn render(s: &Style, value: &Value, now: i64, computers: bool) -> String {
     let holders: Vec<String> = rows.iter().map(holder).collect();
     let width = holders.iter().map(|h| h.chars().count()).max().unwrap_or(0).max(7);
     for (row, held_by) in rows.iter().zip(&holders) {
-        let dot = if text(row, "project").is_empty() {
-            s.dim("○")
-        } else {
-            s.green("●")
-        };
-        let mut line = format!(
-            "{dot} {:>5}  {held_by:<width$}  {}",
-            num(row, "port"),
-            owner(s, row)
-        );
-        if computers {
-            line.push_str(&s.dim(&format!("  on {}", text(row, "machineName"))));
-        }
-        let up = uptime(num(row, "startedAt"), now);
-        if !up.is_empty() {
-            line.push_str(&s.dim(&format!("  up {up}")));
-        }
-        o.push_str(&line);
-        o.push('\n');
+        o.push_str(&line(s, row, &format!("{held_by:<width$}"), now, computers));
     }
+    o.push_str(&unreached(s, value));
+    o
+}
+
+/// One port's row. `held_by` is its holder, padded to the widest.
+pub fn line(s: &Style, row: &Value, held_by: &str, now: i64, computers: bool) -> String {
+    let dot = if text(row, "project").is_empty() {
+        s.dim("○")
+    } else {
+        s.green("●")
+    };
+    let mut line = format!("{dot} {:>5}  {held_by}  {}", num(row, "port"), owner(s, row));
+    if computers {
+        line.push_str(&s.dim(&format!("  on {}", text(row, "machineName"))));
+    }
+    let up = uptime(num(row, "startedAt"), now);
+    if !up.is_empty() {
+        line.push_str(&s.dim(&format!("  up {up}")));
+    }
+    line + "\n"
+}
+
+/// The computers whose ports couldn't be read, and why.
+fn unreached(s: &Style, value: &Value) -> String {
+    let mut o = String::new();
     for machine in value
         .get("machines")
         .and_then(Value::as_array)

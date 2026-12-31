@@ -1,4 +1,5 @@
 import { Plus } from "lucide-react";
+import type { SettingsRowId } from "../../settings-registry";
 import { BTN_SECONDARY } from "../ui/buttons";
 
 // Every list in this pane ends the same way: one row that adds to it. Same
@@ -10,6 +11,7 @@ export function AddRow({
   action,
   busy = false,
   expanded = false,
+  settingsRow,
   onClick,
 }: {
   title: string;
@@ -18,6 +20,8 @@ export function AddRow({
   action: string;
   busy?: boolean;
   expanded?: boolean;
+  /// Its search entry in Settings, which opens it (revealSettingsRow).
+  settingsRow?: SettingsRowId;
   onClick: () => void;
 }) {
   return (
@@ -26,6 +30,8 @@ export function AddRow({
       onClick={onClick}
       disabled={busy}
       aria-expanded={expanded}
+      data-settings-row={settingsRow}
+      data-settings-opens={settingsRow && ""}
       className="group flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-60"
     >
       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--bg-active)] text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]">

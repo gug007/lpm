@@ -2,6 +2,7 @@
 //! cleanup. A cleanup is noted as it goes, so one that's cut short is there, too.
 use super::saved::Saved;
 use super::{auto, Group};
+use crate::start_installs::Cleaned;
 use serde::{Deserialize, Serialize};
 
 const MOST: usize = 50;
@@ -19,6 +20,8 @@ pub(super) enum By {
     Lpm,
     /// With `lpm disk clean`, which agents run, too.
     Command,
+    /// From lpm Link (phone.rs).
+    Phone,
 }
 
 /// By the name the page knows the group by: it has one of its own, for the
@@ -89,6 +92,19 @@ pub(super) fn add(by: By, gone: Vec<Gone>) {
     let _ = PAST.change(|all| Ok(with_more(all?, auto::now(), by, gone)));
 }
 
+/// When packages of the project that is called `name` last went, and what that freed.
+pub(crate) fn last_packages(name: &str) -> Option<Cleaned> {
+    PAST.load().ok().and_then(|all| packages_in(&all, name))
+}
+
+fn packages_in(all: &[Past], name: &str) -> Option<Cleaned> {
+    all.iter().find_map(|past| {
+        let own = |gone: &&Gone| gone.group == Group::Packages.id() && gone.name == name;
+        let freed = past.cleaned.iter().filter(own).map(|gone| gone.freed).sum();
+        (freed > 0).then_some(Cleaned { at: past.at, freed })
+    })
+}
+
 /// A run folder of `project` went to make room for another run, or lost its builds.
 pub(crate) fn note_run(project: &str, freed: u64) {
     add(By::Lpm, vec![Gone::new(Group::Runs, project, freed)]);
@@ -148,6 +164,28 @@ mod tests {
         let many = (0..80).fold(Vec::new(), |all, at| with(all, past(at, By::You, &[1])));
         assert_eq!(many.len(), MOST);
         assert_eq!(many[0].at, 79);
+    }
+
+    #[test]
+    fn the_last_time_packages_went_is_found_by_the_projects_name() {
+        let gone = |group: &str, name: &str, freed| Gone {
+            group: group.into(),
+            name: name.into(),
+            freed,
+        };
+        let one = |at, cleaned| Past {
+            at,
+            by: By::You,
+            cleaned,
+        };
+        let all = [
+            one(30, vec![gone("build", "web", 9), gone("packages", "api", 8)]),
+            one(20, vec![gone("packages", "web", 5), gone("packages", "web", 2)]),
+            one(10, vec![gone("packages", "web", 4)]),
+        ];
+        let found = packages_in(&all, "web").unwrap();
+        assert_eq!((found.at, found.freed), (20, 7));
+        assert!(packages_in(&all, "docs").is_none());
     }
 
     #[test]

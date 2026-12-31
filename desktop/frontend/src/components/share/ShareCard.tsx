@@ -13,7 +13,7 @@ export function ShareCard({
 }: {
   avatar: ReactNode;
   title: ReactNode;
-  subtitle: ReactNode;
+  subtitle: string;
   laterHint: string;
   onLater: () => void;
   children: ReactNode;
@@ -24,7 +24,9 @@ export function ShareCard({
         {avatar}
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-[var(--text-primary)]">{title}</div>
-          <div className="mt-px truncate text-xs text-[var(--text-muted)]">{subtitle}</div>
+          <div title={subtitle} className="mt-px truncate text-xs text-[var(--text-muted)]">
+            {subtitle}
+          </div>
         </div>
         <button
           type="button"

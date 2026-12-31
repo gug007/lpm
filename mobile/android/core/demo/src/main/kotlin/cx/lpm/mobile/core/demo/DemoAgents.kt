@@ -146,6 +146,8 @@ private fun DemoServer.demoAgentTab(
     buffer += "$BOLD>$RESET "
     val term = agentTab(id, label, project, agent, buffer)
     if (mode.isNotEmpty()) term.mode = mode
+    term.model = model
+    term.effort = effort
     return term
 }
 

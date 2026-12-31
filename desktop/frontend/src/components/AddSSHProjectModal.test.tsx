@@ -15,6 +15,8 @@ const mocks = vi.hoisted(() => ({
   },
   hosts: vi.fn(),
   folders: vi.fn(),
+  check: vi.fn(),
+  cancel: vi.fn(async () => null),
   taken: new Set<string>(),
 }));
 vi.mock("../store/app", () => ({ useAppStore: (select: (s: unknown) => unknown) => select(mocks.state) }));
@@ -22,7 +24,8 @@ vi.mock("../copyToClipboard", () => ({ copyToClipboard: vi.fn() }));
 vi.mock("../../bridge/commands", () => ({
   ListSSHHosts: mocks.hosts,
   SSHListFolders: mocks.folders,
-  CancelSSHListFolders: async () => null,
+  CancelSSHListFolders: mocks.cancel,
+  CheckSSHProject: mocks.check,
   FreeProjectName: async (name: string) => (mocks.taken.has(name) ? `${name}-2` : name),
 }));
 
@@ -33,6 +36,7 @@ beforeEach(() => {
   mocks.state.sshPrefill = null;
   mocks.taken = new Set();
   mocks.hosts.mockResolvedValue([]);
+  mocks.check.mockResolvedValue({});
   mocks.state.addSSHProject.mockResolvedValue(undefined);
   root = createRoot(document.body.appendChild(document.createElement("div")));
 });
@@ -168,4 +172,107 @@ it("keeps showing the host picked until another is typed", async () => {
   expect(button("staging — deploy")).toBeDefined();
   await type("host", "prod");
   expect(button("Enter manually…")).toBeDefined();
+});
+
+const paste = (text: string) =>
+  act(async () => {
+    const event = new Event("paste", { bubbles: true, cancelable: true });
+    Object.assign(event, { clipboardData: { getData: () => text } });
+    field("host").dispatchEvent(event);
+  });
+const server = () => ["host", "user", "port", "key"].map((id) => field(id).value);
+
+it("takes a pasted ssh command apart and says where the fields came from", async () => {
+  await open();
+  await paste("ssh -p 2222 deploy@web-1");
+  expect(server()).toEqual(["web-1", "deploy", "2222", ""]);
+  expect(note("host")).toBe("From “ssh -p 2222 deploy@web-1”");
+  expect(field("name").value).toBe("deploy-web-1");
+  await type("host", "web-2");
+  expect(note("host")).toBeUndefined();
+});
+
+it("takes one that was typed too, replacing only what it names", async () => {
+  await open();
+  await type("user", "sam");
+  await type("key", "~/.ssh/mine");
+  await type("host", "web-1:2222");
+  await leave("host");
+  expect(server()).toEqual(["web-1", "sam", "2222", "~/.ssh/mine"]);
+  await type("host", "staging");
+  await leave("host");
+  expect(field("host").value).toBe("staging");
+  expect(note("host")).toBeUndefined();
+});
+
+it("refuses a command it can't keep whole", async () => {
+  await open();
+  await paste("ssh -J jump deploy@web-1");
+  await said(() => expect(note("host")).toContain("lpm can't keep -J here"));
+  expect(field("host").value).toBe("ssh -J jump deploy@web-1");
+  expect(field("user").value).toBe("");
+});
+
+const fill = async () => {
+  await open();
+  await type("host", "web-1");
+  await type("user", "admin");
+  await type("dir", "/srv/storefront");
+};
+const pressed = (label: string) =>
+  act(async () => {
+    button(label).click();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+  });
+
+it("keeps the form open when the server refuses the login, and adds it anyway when told to", async () => {
+  mocks.check.mockResolvedValue({ fault: { field: "user", words: "web-1 answered but refused the login." } });
+  await fill();
+  await submit();
+  const ssh = { host: "web-1", user: "admin", port: 0, key: "", dir: "/srv/storefront" };
+  expect(mocks.check).toHaveBeenCalledWith(expect.any(String), ssh, false);
+  expect(document.querySelector('[role="alert"]')?.textContent).toBe("web-1 answered but refused the login.");
+  expect(field("user").getAttribute("aria-invalid")).toBe("true");
+  expect(field("dir").getAttribute("aria-invalid")).toBe("false");
+  expect(button("Try again")).toBeDefined();
+  expect(mocks.state.addSSHProject).not.toHaveBeenCalled();
+
+  await pressed("Add anyway");
+  expect(mocks.check).toHaveBeenCalledTimes(1);
+  expect(mocks.state.addSSHProject).toHaveBeenCalledWith(expect.objectContaining({ name: "storefront", port: 22 }));
+});
+
+it("marks a folder that isn't there until it is another one", async () => {
+  mocks.check.mockResolvedValueOnce({ fault: { field: "dir", words: "There is no folder /srv/storefront on web-1." } });
+  await fill();
+  await submit();
+  expect(field("dir").getAttribute("aria-invalid")).toBe("true");
+  await type("dir", "/srv/shop");
+  expect(field("dir").getAttribute("aria-invalid")).toBe("false");
+  expect(document.querySelector('[role="alert"]')).toBeNull();
+  await submit();
+  expect(mocks.state.addSSHProject).toHaveBeenCalledOnce();
+});
+
+it("asks about a new server's fingerprint, then goes on", async () => {
+  mocks.check.mockResolvedValueOnce({ needs: { kind: "trustHost", keyType: "ED25519", fingerprint: "SHA256:abc" } });
+  await fill();
+  await submit();
+  expect(document.body.textContent).toContain("SHA256:abc");
+  expect(mocks.state.addSSHProject).not.toHaveBeenCalled();
+  await pressed("Trust and continue");
+  expect(mocks.check).toHaveBeenLastCalledWith(expect.any(String), expect.anything(), true);
+  expect(mocks.state.addSSHProject).toHaveBeenCalledOnce();
+});
+
+it("says it is connecting, and stops when the form closes", async () => {
+  mocks.check.mockReturnValueOnce(new Promise(() => {}));
+  await fill();
+  await submit();
+  expect(button("Connecting…").disabled).toBe(true);
+  const id = mocks.check.mock.calls[0][0];
+  mocks.state.sshModalOpen = false;
+  await open();
+  mocks.state.sshModalOpen = true;
+  expect(mocks.cancel).toHaveBeenCalledWith(id);
 });

@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.data.terminals.TerminalHooks
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentModeChoice
 import cx.lpm.mobile.core.model.AgentState
+import cx.lpm.mobile.core.model.ChatAgentChoices
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.TerminalViewChoice
 import cx.lpm.mobile.core.model.TerminalViewMode
@@ -44,6 +45,7 @@ import cx.lpm.mobile.feature.terminal.conversation.ConversationModeUiState
 import cx.lpm.mobile.feature.terminal.conversation.ConversationRoute
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTarget
 import cx.lpm.mobile.feature.terminal.conversation.ConversationTheme
+import cx.lpm.mobile.feature.terminal.conversation.chatModelChoice
 import cx.lpm.mobile.feature.terminal.conversation.conversationLimitOffered
 import cx.lpm.mobile.feature.terminal.conversation.conversationModeViewModel
 import cx.lpm.mobile.feature.terminal.conversation.conversationProjectPath
@@ -111,6 +113,13 @@ internal fun TerminalRoute(
             ?: ConversationModeUiState()
         val scope = rememberCoroutineScope()
         val haptics = LocalHapticFeedback.current
+        val model = chatModelChoice(
+            target = undoTarget,
+            shown = state.showsConversation && state.keptAnswer == null,
+            ready = state.connectionReady,
+            agent = state.agent?.state,
+            onPick = { haptics.performHapticFeedback(HapticFeedbackType.ContextClick) }
+        )
         val openSpawned = { spawned: TerminalInfo ->
             viewModel.claimSpawned(spawned)
             navigator.navigate(TerminalKey(spawned.project, spawned.id, key.session))
@@ -207,12 +216,15 @@ internal fun TerminalRoute(
                         terminal,
                         key.session,
                         views,
-                        mode.mode?.let { now ->
-                            AgentModeChoice(now, mode.switching, state.connectionReady) {
-                                haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
-                                modeModel.pick(it)
-                            }
-                        },
+                        ChatAgentChoices(
+                            mode.mode?.let { now ->
+                                AgentModeChoice(now, mode.switching, state.connectionReady) {
+                                    haptics.performHapticFeedback(HapticFeedbackType.ContextClick)
+                                    modeModel.pick(it)
+                                }
+                            },
+                            model
+                        ),
                         onFind.takeIf { state.showsComposer && !state.showsConversation },
                         onUndoTurns.takeIf {
                             undoModel.canUndoTurn() && terminal.cli.isNotEmpty() &&

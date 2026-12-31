@@ -1,20 +1,19 @@
-import type { TerminalTargetInfo } from "../../store/terminalTargets";
-import { isAICLI } from "../../types";
-import { TerminalIcon } from "../icons";
-import { LaunchpadMark } from "../LaunchpadMark";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { MenuCheck } from "../ui/MenuCheck";
+import type { PickDestination } from "./pickTarget";
+import { TargetMark } from "./TargetMark";
 
 interface PickAgentMenuProps {
   anchor: HTMLElement;
-  choices: TerminalTargetInfo[];
-  target: TerminalTargetInfo | null;
-  onChoose: (terminalId: string) => void;
+  choices: PickDestination[];
+  target: PickDestination | null;
+  onChoose: (id: string) => void;
   onClose: () => void;
 }
 
-/** The open agents a pick can go to, for the one that's running. */
+/** The open agents a pick can go to, for the one that's running, or with none
+ *  open those it can start. */
 export function PickAgentMenu({ anchor, choices, target, onChoose, onClose }: PickAgentMenuProps) {
   return (
     <ContextMenuShell anchor={anchor} align="end" onClose={onClose}>
@@ -22,15 +21,7 @@ export function PickAgentMenu({ anchor, choices, target, onChoose, onClose }: Pi
         {choices.map((choice) => (
           <ContextMenuItem
             key={choice.id}
-            icon={
-              isAICLI(choice.agent) ? (
-                <LaunchpadMark agent={choice.agent} emoji={choice.emoji || undefined} size={12} />
-              ) : (
-                <span className="flex [&>svg]:h-3 [&>svg]:w-3">
-                  <TerminalIcon />
-                </span>
-              )
-            }
+            icon={<TargetMark target={choice} />}
             label={choice.label}
             checked={choice.id === target?.id}
             trailing={<MenuCheck on={choice.id === target?.id} />}

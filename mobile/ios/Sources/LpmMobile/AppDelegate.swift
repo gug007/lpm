@@ -9,6 +9,7 @@ enum NotificationTargetKind: String {
     case changes
     case usage
     case keepAwake
+    case disk
     case newTab
     case generate
     case signin
@@ -21,6 +22,8 @@ struct NotificationOpenTarget: Equatable {
     let project: String
     let kind: NotificationTargetKind
     let itemId: String?
+    /// What the notification about a full disk said, for a Mac that can say no more.
+    var diskNotice: DiskNotice?
 
     init?(userInfo: [AnyHashable: Any]) {
         let serverId = (userInfo["serverId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -28,11 +31,12 @@ struct NotificationOpenTarget: Equatable {
         // The weekly recap, Usage, Keep awake, Talk, an `lpm generate` or
         // `lpm signin` request and someone at a shared tab's door belong to the
         // Mac, not to one of its projects.
-        if [.recap, .usage, .keepAwake, .generate, .signin, .share, .talk].contains(target) {
+        if [.recap, .usage, .keepAwake, .disk, .generate, .signin, .share, .talk].contains(target) {
             self.serverId = serverId
             self.project = ""
             self.kind = target
             self.itemId = target == .recap ? (userInfo["week"] as? String).flatMap { $0.isEmpty ? nil : $0 } : nil
+            self.diskNotice = target == .disk ? DiskNotice(userInfo: userInfo) : nil
             return
         }
         guard let project = userInfo["project"] as? String, !project.isEmpty else { return nil }
@@ -42,7 +46,7 @@ struct NotificationOpenTarget: Equatable {
             itemId = (userInfo["terminalId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
         case .automation:
             itemId = (userInfo["automationId"] as? String).flatMap { $0.isEmpty ? nil : $0 }
-        case .project, .recap, .changes, .usage, .keepAwake, .newTab, .generate, .signin, .share, .talk:
+        case .project, .recap, .changes, .usage, .keepAwake, .disk, .newTab, .generate, .signin, .share, .talk:
             itemId = nil
         }
         self.serverId = serverId

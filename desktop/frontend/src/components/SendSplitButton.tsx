@@ -56,6 +56,9 @@ export interface SendSplitButtonProps {
   scheduled?: { onSendNow: () => void; onNewTime: () => void };
   // Said on the button instead of the send arrow: "Start Claude", "Save".
   label?: string;
+  // A take is being recorded into the prompt: Send puts its words in first. The
+  // menu's ways to send wait for them.
+  dictating?: boolean;
   // The width to fill while Stop shares this seat.
   seat?: string;
   // Esc closed the menu: the prompt takes the keys back.
@@ -68,12 +71,13 @@ const MENU_WIDTH = 300;
 // prompt (unchanged ↵ behaviour) and whose caret half opens a menu of the other
 // ways to send it. The menu is anchored above the button (the composer sits at the bottom of the
 // pane) and portaled so the composer's rounded, clipping ancestors can't cut it off.
-export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onSendInFork, onRunInDuplicates, answer = null, quality, subjects, scheduled, label, seat = "", onEscape }: SendSplitButtonProps) {
+export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInPlace, saveTodo, sendWhenDone, onSendLater, onSendElsewhere, onSendInFork, onRunInDuplicates, answer = null, quality, subjects, scheduled, label, dictating = false, seat = "", onEscape }: SendSplitButtonProps) {
   const [open, setOpen] = useState(false);
   // How many copies "Run in duplicates" spins up; adjusted inline in the menu
   // and carried over as the seeded Copies count when the dialog opens.
   const [dupes, setDupes] = useState(MIN_DUPES);
-  const inert = (disabled && !subjects) || busy;
+  const inert = (disabled && !subjects && !dictating) || busy;
+  const menuInert = inert || dictating;
   // Shared anchored-panel infra owns the upward positioning, viewport clamp, and
   // outside-click dismiss — the sibling SplitButton uses it the same way.
   const { triggerRef, panelRef, style } = useAnchoredPanel<HTMLDivElement, HTMLDivElement>({
@@ -119,11 +123,12 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
 
   // The menu can't outlive the enabled state (e.g. the field is cleared while open).
   useEffect(() => {
-    if (inert && open) setOpen(false);
-  }, [inert, open]);
+    if (menuInert && open) setOpen(false);
+  }, [menuInert, open]);
 
   const divider = inert ? "bg-[var(--composer-border)]" : "bg-[var(--bg-primary)]/20";
-  const sendLabel = subjects ? videoSendLabel(VIDEO_SUBJECT_SEND_LABEL, quality) : answer ? answerSendLabel(answer, quality) : (label ?? "Send");
+  const plainLabel = subjects ? videoSendLabel(VIDEO_SUBJECT_SEND_LABEL, quality) : answer ? answerSendLabel(answer, quality) : (label ?? "Send");
+  const sendLabel = dictating ? `Insert and ${plainLabel[0].toLowerCase()}${plainLabel.slice(1)}` : plainLabel;
 
   return (
     <div
@@ -131,7 +136,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
       className={`${SEND_SHELL_CLASS} ${seat} ${sendShellTint(inert, answer !== null)}`}
       style={sendGlow(inert, answer ? ANSWER_ACCENT : undefined)}
     >
-      <Tooltip content={`${sendLabel}  ·  ${enterHint()}`} delay={COMPOSER_TOOLTIP_DELAY_MS} triggerClassName="flex flex-1">
+      <Tooltip content={`${sendLabel}  ·  ${enterHint({ meta: dictating })}`} delay={COMPOSER_TOOLTIP_DELAY_MS} triggerClassName="flex flex-1">
         <button
           type="button"
           onClick={() => {
@@ -145,7 +150,7 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
           {answer ? (
             <>
               <AnswerKindIcon kind={answer} onSend />
-              {sendLabel}
+              {plainLabel}
             </>
           ) : (
             label ?? <SendIcon />
@@ -160,14 +165,16 @@ export function SendSplitButton({ disabled, busy, onSend, onSaveDraft, onSendInP
           byKey.current = e.detail === 0;
           setOpen((v) => !v);
         }}
-        disabled={inert}
+        disabled={menuInert}
         aria-label="More send options"
         aria-haspopup="menu"
         aria-expanded={open}
         className={`flex h-7 items-center justify-center rounded-r-lg pl-1.5 pr-2 transition-colors [&>svg]:h-3 [&>svg]:w-3 ${
           inert
             ? "text-[var(--composer-fg-muted)]"
-            : `text-[var(--bg-primary)]/70 hover:bg-black/10 hover:text-[var(--bg-primary)] ${
+            : menuInert
+              ? "text-[var(--bg-primary)]/40"
+              : `text-[var(--bg-primary)]/70 hover:bg-black/10 hover:text-[var(--bg-primary)] ${
                 open ? "bg-black/10 text-[var(--bg-primary)]" : ""
               }`
         }`}

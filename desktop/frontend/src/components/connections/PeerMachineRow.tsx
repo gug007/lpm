@@ -86,7 +86,9 @@ export function PeerMachineRow({
         status={
           <>
             {status}
-            {device?.connected && !live && <DeviceStatus hostEnabled={hostEnabled} connected nearby={false} />}
+            {device && !live && (device.connected || device.lastSeen != null) && (
+              <DeviceStatus hostEnabled={hostEnabled} connected={!!device.connected} nearby={false} seen={device} />
+            )}
           </>
         }
         action={quickAction}

@@ -60,13 +60,19 @@ sealed interface WireGit {
         putRetry(retry)
     }
 
-    fun gitCreatePr(project: String, title: String, body: String, closeIssue: Boolean?): String =
-        frame("gitCreatePr") {
-            put("project", project)
-            put("title", title)
-            put("body", body)
-            closeIssue?.let { put("closeIssue", it) }
-        }
+    fun gitCreatePr(
+        project: String,
+        title: String,
+        body: String,
+        draft: Boolean,
+        closeIssue: Boolean?
+    ): String = frame("gitCreatePr") {
+        put("project", project)
+        put("title", title)
+        put("body", body)
+        if (draft) put("draft", true)
+        closeIssue?.let { put("closeIssue", it) }
+    }
 
     fun gitPull(project: String): String = frame("gitPull") { put("project", project) }
 

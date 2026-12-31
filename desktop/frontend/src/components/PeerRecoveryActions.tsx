@@ -22,7 +22,8 @@ export function PeerRecoveryActions({
   // Absent once the machine is no longer paired here.
   slug?: string;
   alias: string;
-  fix: PeerFix;
+  // Null while it comes back by itself.
+  fix: PeerFix | null;
   wake?: PeerStatus["wake"];
   // A Linux host, set up under Server rather than Another computer.
   server: boolean;
@@ -31,6 +32,7 @@ export function PeerRecoveryActions({
   const { turnOn, busy, openConnections } = usePeerRecovery(slug, alias, server);
   const button = SIZES[size];
 
+  if (!fix) return null;
   if (fix === "pairAgain") {
     return (
       <button type="button" onClick={openConnections} className={button}>

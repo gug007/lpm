@@ -64,24 +64,11 @@ struct ProjectTerminalDeck: View {
         }
     }
 
-    /// A waiting agent's row carries the question it waits on, once the Mac has
-    /// read one off its terminal, to answer from here.
+    /// A waiting agent's row carries the question it waits on, on the live Mac.
     @ViewBuilder
     private func agentRow(_ row: ProjectAgentRow) -> some View {
-        if let terminal = askable(row) {
-            VStack(spacing: 0) {
-                agentButton(row)
-                if let read = model.agentDialogs.read(terminal: terminal, key: row.id), let dialog = read.dialog,
-                   dialog.mcpForm == nil {
-                    AgentAskCard(read: read, dialog: dialog, agent: providerMeta(row.provider).short) { open(row) }
-                        .environment(\.askRoom, AskCardLayout.listRoom)
-                        .padding(.horizontal, 10)
-                        .padding(.bottom, 10)
-                }
-            }
-            .task(id: "\(row.id)|\(row.since ?? 0)") {
-                await model.agentDialogs.follow(project: project, terminal: terminal, key: row.id)
-            }
+        if machine == nil, model.askableTerminal(row) != nil {
+            WaitingAgentRow(project: project, agent: row, sides: 10) { open(row) } row: { agentButton(row) }
         } else if machine == nil, row.state == .error, !row.seen, let terminal = row.terminalId {
             VStack(spacing: 0) {
                 agentButton(row)
@@ -90,12 +77,6 @@ struct ProjectTerminalDeck: View {
         } else {
             agentButton(row)
         }
-    }
-
-    /// The terminal of an agent waiting on the live Mac, whose dialog it can read.
-    private func askable(_ row: ProjectAgentRow) -> String? {
-        guard machine == nil, row.state == .needsYou, model.agentDialogs.available else { return nil }
-        return row.terminalId
     }
 
     @ViewBuilder

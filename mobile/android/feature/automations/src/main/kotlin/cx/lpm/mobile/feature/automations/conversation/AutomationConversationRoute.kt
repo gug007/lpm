@@ -1,8 +1,10 @@
 package cx.lpm.mobile.feature.automations.conversation
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -15,6 +17,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.navigation.AutomationRunKey
+import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.feature.automations.AutomationsSlots
 import cx.lpm.mobile.feature.automations.FollowupComposer
 import cx.lpm.mobile.feature.automations.R
@@ -58,6 +61,10 @@ fun AutomationConversationRoute(
 
     val sourceId = { message: MessageUi -> "${key.project}\n${key.jobId}:${message.at}" }
 
+    // An agent's new tab opens by itself only for someone still looking at the run.
+    val shown = remember { booleanArrayOf(true) }
+    DisposableEffect(Unit) { onDispose { shown[0] = false } }
+
     AutomationConversationScreen(
         state = state,
         onBack = onBack,
@@ -98,6 +105,15 @@ fun AutomationConversationRoute(
                     markdown = message.output,
                     session = key.session
                 )
+            )
+        },
+        fixRows = { prompt ->
+            slots.fixRows(
+                key.session,
+                key.project,
+                R.string.chat_fix_detail,
+                { prompt },
+                { if (shown[0]) onNavigate(TerminalKey(key.project, it.id, key.session)) }
             )
         },
         composer = {

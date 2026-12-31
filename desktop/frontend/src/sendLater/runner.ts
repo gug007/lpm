@@ -11,7 +11,7 @@ import { onStatusEntriesChange, projectStatusEntries } from "../projectStatusEnt
 import { useAppStore } from "../store/app";
 import { recordMessage } from "../store/messageHistory";
 import { onStopKey } from "../stopKeyEvent";
-import { isWhenDone, markPromptSent, pauseQueue, setHold, useSendLater, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
+import { isWhenDone, markPromptSent, pauseQueue, setHold, setWaitsLeft, useSendLater, waitsOn, type AfterTab, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
 import { sendToTerminal, targetProject, terminalTarget, useTerminalTargets, type TerminalTargetInfo } from "../store/terminalTargets";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import { todoSentIn } from "../todoTab";
@@ -19,7 +19,7 @@ import { announceMissed, announceSent } from "./announce";
 import { enableCloseout } from "./closeout";
 import { projectRootOf, readFreshChanges } from "./freshChanges";
 import { inSendOrder, isQueued, queuedIn } from "./queue";
-import { afterReadiness, foregroundKind, readiness } from "./readiness";
+import { afterAllReadiness, afterReadiness, foregroundKind, readiness } from "./readiness";
 import { watchQueuedTodos } from "./queuedTodos";
 import { createClosedTabReconciler } from "./reconcile";
 import { createSentLog } from "./sentLog";
@@ -44,20 +44,21 @@ function paneAgentOf(projectName: string, terminalId: string) {
   return paneAgentStatus(derivePaneStatus(projectStatusEntries(projectName), Date.now()), terminalId);
 }
 
-// The other tab a `lpm when-done` prompt waits on, and its agent.
-function watchedOf(item: ScheduledPrompt) {
-  const after = item.after;
-  const tab = after ? findTab(after.projectName, after.historyKey) : null;
-  return { tab, agent: after && tab ? paneAgentOf(after.projectName, tab.id) : null };
+// A tab a `lpm when-done` prompt waits on, as it is now, and its agent.
+function watched(after: AfterTab) {
+  const tab = findTab(after.projectName, after.historyKey);
+  return { tab, agent: tab ? paneAgentOf(after.projectName, tab.id) : null };
 }
 
 // What a held prompt is looked at again for: a change in its own agent, or in
-// the one it waits on.
+// one it waits on.
 function agentsKey(item: ScheduledPrompt, target: TerminalTargetInfo): string {
   const own = paneAgentOf(item.projectName, target.id)?.state ?? "";
-  if (!item.after) return own;
-  const { tab, agent } = watchedOf(item);
-  return `${own}|${tab ? (agent?.state ?? "") : "gone"}`;
+  const others = waitsOn(item).map((after) => {
+    const { tab, agent } = watched(after);
+    return tab ? (agent?.state ?? "") : "gone";
+  });
+  return [own, ...others].join("|");
 }
 
 function current(id: string): ScheduledPrompt | undefined {
@@ -85,8 +86,11 @@ export function startSendLaterRunner(): () => void {
   // asked about again until something moves.
   const held = new Map<string, { until: number; agentState: string }>();
   const failures = new Map<string, number>();
-  // `lpm when-done` prompts whose other tab was seen busy since they were queued.
-  const sawBusy = new Set<string>();
+  // By `lpm when-done` prompt, the tabs it waits on that were seen busy since it
+  // was queued, and those that have finished: one that starts another turn while
+  // the prompt waits for the rest isn't waited for again.
+  const sawBusy = new Map<string, Set<string>>();
+  const finished = new Map<string, Set<string>>();
   const reconcile = createClosedTabReconciler();
   let timer: number | null = null;
   let queued = false;
@@ -126,7 +130,7 @@ export function startSendLaterRunner(): () => void {
   const noteProblems = (item: ScheduledPrompt) => {
     const target = findTarget(item);
     if (target) stoppedLog.note(item.projectName, item.historyKey, paneAgentOf(item.projectName, target.id));
-    if (item.after) stoppedLog.note(item.after.projectName, item.after.historyKey, watchedOf(item).agent);
+    for (const after of waitsOn(item)) stoppedLog.note(after.projectName, after.historyKey, watched(after).agent);
   };
 
   const agentOf = (projectName: string, historyKey: string) => {
@@ -148,6 +152,30 @@ export function startSendLaterRunner(): () => void {
 
   const heldByStop = (item: ScheduledPrompt) => isQueued(item) && (!!item.paused || pausing.has(item.historyKey));
 
+  const afterOf = (due: ScheduledPrompt) => {
+    const busyOnce = sawBusy.get(due.id) ?? new Set<string>();
+    const over = finished.get(due.id) ?? new Set<string>();
+    sawBusy.set(due.id, busyOnce);
+    finished.set(due.id, over);
+    const waits = waitsOn(due)
+      .filter((tab) => !over.has(tab.historyKey))
+      .map((tab) => {
+        const { tab: open, agent } = watched(tab);
+        if (agent?.state === "working" || agent?.state === "needs-you") busyOnce.add(tab.historyKey);
+        const readiness = afterReadiness({
+          now: Date.now(),
+          createdAt: due.createdAt,
+          open: open !== null,
+          agent,
+          sawBusy: busyOnce.has(tab.historyKey),
+          stoppedOnProblem: stoppedLog.stoppedSince(tab.historyKey, due.createdAt),
+        });
+        if (readiness.ready) over.add(tab.historyKey);
+        return { tab, readiness };
+      });
+    return afterAllReadiness(waits);
+  };
+
   const attempt = async (item: ScheduledPrompt, target: TerminalTargetInfo) => {
     inFlight.add(item.id);
     busyTerminals.add(item.historyKey);
@@ -157,17 +185,8 @@ export function startSendLaterRunner(): () => void {
       if (!due || due.state !== "due" || due.editing) return;
       if (isWhenDone(due)) noteProblems(due);
       if (due.after && !due.force) {
-        const watched = watchedOf(due);
-        const busy = watched.agent?.state === "working" || watched.agent?.state === "needs-you";
-        if (busy) sawBusy.add(due.id);
-        const after = afterReadiness({
-          now: Date.now(),
-          createdAt: due.createdAt,
-          open: watched.tab !== null,
-          agent: watched.agent,
-          sawBusy: sawBusy.has(due.id),
-          stoppedOnProblem: stoppedLog.stoppedSince(due.after.historyKey, due.createdAt),
-        });
+        const after = afterOf(due);
+        setWaitsLeft(due.id, after.ready ? [] : after.left);
         if (!after.ready) {
           setHold(due.id, after.hold);
           held.set(due.id, { until: after.retryAt ?? Infinity, agentState: agentsKey(due, target) });
@@ -239,7 +258,7 @@ export function startSendLaterRunner(): () => void {
     const now = Date.now();
     const live = new Set(items.map((i) => i.id));
     for (const id of sent) if (!live.has(id)) sent.delete(id);
-    for (const id of sawBusy) if (!live.has(id)) sawBusy.delete(id);
+    for (const seen of [sawBusy, finished]) for (const id of seen.keys()) if (!live.has(id)) seen.delete(id);
     sentLog.look((projectName, historyKey) => agentOf(projectName, historyKey)?.state);
     stoppedLog.look(agentOf);
     holdStopped(items);

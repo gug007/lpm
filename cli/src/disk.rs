@@ -7,12 +7,11 @@ use crate::config::Ctx;
 use crate::control;
 use crate::disk_text as text;
 use crate::error::RunError;
-use crate::style::Style;
+use crate::term;
 use crate::util::{now_millis, print_json};
 use clap::Subcommand;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::io::IsTerminal;
 
 const VERB: &str = "disk";
 
@@ -134,19 +133,16 @@ pub fn run(ctx: &Ctx, command: Option<Command>, as_json: bool) -> Result<(), Run
     }
 }
 
-fn style() -> Style {
-    Style {
-        on: std::io::stdout().is_terminal(),
-    }
-}
-
 fn show(ctx: &Ctx, as_json: bool) -> Result<(), RunError> {
     let reply = look(ctx, &[], as_json)?;
     if as_json {
         print_json(&reply);
         return Ok(());
     }
-    print!("{}", text::list(&style(), &read(&reply)?, now_millis()));
+    print!(
+        "{}",
+        text::list(&term::stdout_style(), &read(&reply)?, now_millis())
+    );
     Ok(())
 }
 
@@ -167,8 +163,7 @@ fn read(reply: &Value) -> Result<Found, RunError> {
 }
 
 fn clean(ctx: &Ctx, typed: &[String], yes: bool, as_json: bool) -> Result<(), RunError> {
-    let can_ask = !as_json && std::io::stdin().is_terminal() && std::io::stderr().is_terminal();
-    if !yes && !can_ask {
+    if !yes && !term::can_ask(as_json) {
         return Err(RunError::NotFound(
             "`lpm disk clean` asks first and can't here — see what goes with `lpm disk`, then add --yes"
                 .into(),
@@ -186,9 +181,12 @@ fn clean(ctx: &Ctx, typed: &[String], yes: bool, as_json: bool) -> Result<(), Ru
         return Ok(());
     }
     if !as_json {
-        print!("{}", text::plan(&style(), &picked, now_millis()));
+        print!(
+            "{}",
+            text::plan(&term::stdout_style(), &picked, now_millis())
+        );
     }
-    if !yes && !confirmed() {
+    if !yes && !term::confirmed("Clean them?", term::Default::No) {
         println!("Nothing was cleaned.");
         return Ok(());
     }
@@ -224,20 +222,6 @@ fn still_there(done: &Value) -> Result<(), RunError> {
             items.len()
         ))),
     }
-}
-
-fn confirmed() -> bool {
-    crate::printing::write_to(
-        "stderr",
-        std::io::stderr(),
-        format_args!("Clean them? [y/N] "),
-    );
-    let mut answer = String::new();
-    std::io::stdin().read_line(&mut answer).is_ok() && is_yes(&answer)
-}
-
-fn is_yes(answer: &str) -> bool {
-    matches!(answer.trim().to_lowercase().as_str(), "y" | "yes")
 }
 
 /// What `lpm disk clean` sends off: everything ticked, or only what was typed.

@@ -39,7 +39,8 @@ class PairingScreenTest {
                         onSetUpTailscale = { taps += "setup " },
                         onUseTailscaleApp = { taps += "app " },
                         onLocalOnly = { taps += "local " },
-                        onTryDemo = { taps += "demo" }
+                        onTryDemo = { taps += "demo " },
+                        onSendLink = { taps += "link" }
                     ),
                     issueCard = noCard
                 )
@@ -55,7 +56,8 @@ class PairingScreenTest {
         compose.onNodeWithText("I use the Tailscale app").performClick()
         compose.onNodeWithText("Pair for this Wi-Fi only").performClick()
         compose.onNodeWithText("No computer nearby? Try the demo").performClick()
-        assertEquals("setup app local demo", taps)
+        compose.onNodeWithText("Need lpm on your computer? Send the link").performClick()
+        assertEquals("setup app local demo link", taps)
     }
 
     @Test
@@ -101,6 +103,7 @@ class PairingScreenTest {
         }
         compose.onNodeWithText("Add a machine").assertExists()
         compose.onNodeWithText("No computer nearby? Try the demo").assertDoesNotExist()
+        compose.onNodeWithText("Need lpm on your computer? Send the link").assertDoesNotExist()
         compose.onNodeWithText("card for CodeRejected").assertExists()
     }
 
@@ -175,10 +178,10 @@ class PairingScreenTest {
             "Scan the QR from lpm: + above your projects → Phone → Pair a device"
         ).assertExists()
         problem = CameraProblem.Denied
+        compose.onNodeWithText("Camera access is off").assertExists()
         compose.onNodeWithText(
-            "Camera access is off. Enable it in Settings, or enter the code manually."
-        )
-            .assertExists()
+            "Turn it on in Settings to scan the code, or type the code that your computer shows."
+        ).assertExists()
         problem = CameraProblem.Unavailable
         compose.onNodeWithText("Camera unavailable").assertExists()
         compose.onNodeWithContentDescription("Close").performClick()
@@ -186,11 +189,12 @@ class PairingScreenTest {
     }
 
     @Test
-    fun theScannerHasATorchAndTheWayToSettings() {
+    fun theScannerHasATorchAndWaysOnWithoutTheCamera() {
         var torch by mutableStateOf<Boolean?>(false)
         var problem by mutableStateOf<CameraProblem?>(null)
         var toggles = 0
         var settings = 0
+        var codes = 0
         compose.setContent {
             LpmTheme {
                 ScannerChrome(
@@ -198,7 +202,8 @@ class PairingScreenTest {
                     onClose = {},
                     torchOn = torch,
                     onToggleTorch = { toggles++ },
-                    onOpenSettings = { settings++ }
+                    onOpenSettings = { settings++ },
+                    onEnterCode = { codes++ }
                 )
             }
         }
@@ -212,5 +217,7 @@ class PairingScreenTest {
         compose.onNodeWithContentDescription("Turn Torch Off").assertDoesNotExist()
         compose.onNodeWithText("Open Settings").performClick()
         assertEquals(1, settings)
+        compose.onNodeWithText("Enter the Code Instead").performClick()
+        assertEquals(1, codes)
     }
 }

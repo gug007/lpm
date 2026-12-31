@@ -242,6 +242,14 @@ class WireTerminalsTest {
     }
 
     @Test
+    fun newTerminalInstallingAnAgentNamesNoCommand() {
+        assertFrame(
+            """{ "t": "newTerminal", "project": "api", "install": "codex" }""",
+            Wire.newTerminal("api", install = "codex")
+        )
+    }
+
+    @Test
     fun agentSessionsAndFiles() {
         assertFrame("""{ "t": "agentOptions" }""", Wire.agentOptions())
         assertFrame(

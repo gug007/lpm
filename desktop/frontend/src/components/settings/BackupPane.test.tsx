@@ -6,6 +6,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const commands = vi.hoisted(() => ({
   ExportConfig: vi.fn(),
   ImportConfig: vi.fn(),
+  PreviewImport: vi.fn(),
+  LocateImportedProject: vi.fn(),
+  BrowseFolder: vi.fn(),
   VaultExportKey: vi.fn(),
   VaultPickBackup: vi.fn(),
   VaultImportKey: vi.fn(),
@@ -16,6 +19,7 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock("../../../bridge/commands", () => commands);
 vi.mock("../../notifications/toast", () => ({ toast }));
 
+import type { ImportPreview } from "../../configImport";
 import { BackupPane } from "./BackupPane";
 
 let container: HTMLDivElement;
@@ -151,12 +155,109 @@ describe("exporting and importing the config", () => {
     );
   });
 
-  it("warns that settings are replaced whatever is ticked", async () => {
-    commands.ImportConfig.mockResolvedValue(null);
+  const PREVIEW: ImportPreview = {
+    path: "/Users/me/lpm-config.tar.gz",
+    file: "lpm-config.tar.gz",
+    fresh: [{ id: "projects/billing", name: "billing", kind: "project", place: "~/work/billing" }],
+    taken: [
+      { id: "projects/shop", name: "shop", kind: "project", place: "~/shop", compared: "mine" },
+      { id: "projects/docs", name: "docs", kind: "project", place: "~/docs", compared: "file" },
+      { id: "templates/rails", name: "rails", kind: "template", compared: "same" },
+    ],
+    replaces: ["settings", "globalConfig", "instructions"],
+  };
+  const REPORT = {
+    imported: ["billing", "docs"],
+    skipped: ["shop"],
+    missingRoots: [] as { project: string; root: string }[],
+    missingTools: [],
+    backupPath: "/Users/me/.lpm.backup-1",
+  };
+  const choice = (row: string, label: string) =>
+    [...document.querySelectorAll(`[aria-label="${row} exists already"] [role="radio"]`)].find(
+      (r) => r.textContent === label,
+    ) as HTMLButtonElement;
+
+  it("picks the file first, and changes nothing when that or the dialog is cancelled", async () => {
+    commands.PreviewImport.mockResolvedValueOnce(null).mockResolvedValueOnce(PREVIEW);
     await show();
     await press("Import…");
-    expect(text()).toContain("are always replaced by the ones in the file");
-    await press("Choose file…");
-    expect(commands.ImportConfig).toHaveBeenCalledWith(false);
+    expect(commands.PreviewImport).toHaveBeenCalledTimes(1);
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    await press("Import…");
+    expect(text()).toContain("lpm-config.tar.gz");
+    await press("Cancel");
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
+    expect(commands.ImportConfig).not.toHaveBeenCalled();
+  });
+
+  it("keeps what exists until it's told to replace it", async () => {
+    commands.PreviewImport.mockResolvedValue(PREVIEW);
+    commands.ImportConfig.mockResolvedValue(REPORT);
+    await show();
+    await press("Import…");
+    expect(text()).toContain("~/work/billing");
+    expect(text()).toContain("yours is newer");
+    expect(text()).toContain("template · same as yours");
+    expect(text()).toContain("Your settings, global config and AI writing instructions are replaced too.");
+    for (const row of ["shop", "docs", "rails"]) {
+      expect(choice(row, "Keep mine").getAttribute("aria-checked"), row).toBe("true");
+    }
+    await act(async () => choice("docs", "Replace").click());
+    await press("Import");
+    expect(commands.ImportConfig).toHaveBeenCalledWith(PREVIEW.path, ["projects/docs"]);
+    expect(text()).toContain("Kept yours (1)");
+  });
+
+  it("replaces every one at once, or goes back to keeping them", async () => {
+    commands.PreviewImport.mockResolvedValue(PREVIEW);
+    commands.ImportConfig.mockResolvedValue(REPORT);
+    await show();
+    await press("Import…");
+    await press("Replace all");
+    expect(choice("rails", "Replace").getAttribute("aria-checked")).toBe("true");
+    await press("Keep all mine");
+    await press("Import");
+    expect(commands.ImportConfig).toHaveBeenCalledWith(PREVIEW.path, []);
+  });
+
+  it("points missing projects at their folders, with the ones found beside them", async () => {
+    commands.PreviewImport.mockResolvedValue(PREVIEW);
+    commands.ImportConfig.mockResolvedValue({
+      ...REPORT,
+      missingRoots: [
+        { project: "billing", root: "~/work/billing" },
+        { project: "docs", root: "~/work/docs" },
+        { project: "handbook", root: "~/writing/handbook" },
+      ],
+    });
+    const chooseFor = (project: string) =>
+      act(async () =>
+        document.querySelector<HTMLButtonElement>(`[aria-label="Choose folder for ${project}…"]`)!.click(),
+      );
+    await show();
+    await press("Import…");
+    await press("Import");
+    expect(text()).toContain("Missing project folders (3)");
+
+    commands.BrowseFolder.mockResolvedValueOnce("");
+    await chooseFor("billing");
+    expect(commands.LocateImportedProject).not.toHaveBeenCalled();
+
+    commands.BrowseFolder.mockResolvedValue("/Users/me/Projects/billing");
+    commands.LocateImportedProject.mockResolvedValueOnce([
+      { project: "billing", root: "~/Projects/billing" },
+      { project: "docs", root: "~/Projects/docs" },
+    ]);
+    await chooseFor("billing");
+    expect(commands.LocateImportedProject).toHaveBeenCalledWith("billing", "/Users/me/Projects/billing");
+    expect(text()).toContain("Missing project folders (1)");
+    expect(text()).toContain("~/Projects/docs");
+    expect(text()).toContain("~/writing/handbook");
+
+    commands.LocateImportedProject.mockRejectedValueOnce("no access");
+    await chooseFor("handbook");
+    expect(text()).toContain("Couldn't set the folder: no access");
+    expect(text()).toContain("Missing project folders (1)");
   });
 });

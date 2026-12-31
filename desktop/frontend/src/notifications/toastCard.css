@@ -363,9 +363,10 @@ button.toast-row:focus-visible {
   }
 }
 
-/* Cards tucked behind the front one show only their edge, like sonner's own. */
+/* Cards tucked behind the front one take its height, so only their top edges
+   show and none covers what is below the pile. */
 [data-sonner-toast][data-expanded="false"][data-front="false"] .toast-card {
-  height: 100%;
+  height: var(--front-toast-height);
 }
 
 [data-sonner-toast][data-expanded="false"][data-front="false"] .toast-card > * {

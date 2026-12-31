@@ -17,6 +17,7 @@ vi.mock("../store/app", () => ({
 }));
 vi.mock("../copyToClipboard", () => ({ copyToClipboard: mocks.copyToClipboard }));
 vi.mock("../../bridge/commands", () => ({
+  ListSSHHosts: async () => [],
   PeerAddSshHost: mocks.addSshHost,
   PeerState: mocks.peerState,
 }));

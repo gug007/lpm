@@ -106,7 +106,10 @@ pub(super) fn look(app: &AppHandle, name: &str) -> Result<Look, String> {
     };
     let (free, held) = apart(items, is_apart);
     HELD.keep(project.name.clone(), going(&held));
-    let left = Look::left_alone(why.short, why.checked).left_alone;
+    let mut left = Look::left_alone(why.short, why.checked).left_alone;
+    if let Some(left) = &mut left {
+        left.services = why.services;
+    }
     let mut look = Look::of(free);
     look.left_alone = left.filter(|_| held.iter().any(|item| item.bytes >= WORTH_LISTING));
     Ok(look)

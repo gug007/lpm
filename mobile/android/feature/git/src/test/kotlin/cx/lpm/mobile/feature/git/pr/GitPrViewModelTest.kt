@@ -24,12 +24,17 @@ class GitPrViewModelTest {
     @get:Rule
     val main = MainDispatcherRule()
 
-    private fun TestSession.drafts() = PrDrafts(prefs, clock)
+    private fun TestSession.viewModel() = GitPrViewModel(
+        GitPullRequestKey("storefront"),
+        sessions,
+        PrDrafts(prefs, clock),
+        PrAsDraft(prefs)
+    )
 
     @Test
     fun `the AI drafts the pull request, then Create opens it`() = runTest {
         val t = demoSession()
-        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
+        val vm = t.viewModel()
         keepCollecting(vm.uiState)
         assertFalse("no title yet", vm.uiState.value.canCreate)
 
@@ -55,7 +60,7 @@ class GitPrViewModelTest {
     @Test
     fun `a branch started from an issue closes it unless switched off`() = runTest {
         val t = demoSession()
-        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
+        val vm = t.viewModel()
         keepCollecting(vm.uiState)
         assertNull("not known before the snapshot", vm.uiState.value.issue)
 
@@ -70,9 +75,27 @@ class GitPrViewModelTest {
     }
 
     @Test
+    fun `a draft is opened as one, and the next starts on the same choice`() = runTest {
+        val t = demoSession()
+        val vm = t.viewModel()
+        keepCollecting(vm.uiState)
+        t.settle(0)
+        assertFalse(vm.uiState.value.asDraft)
+        vm.setTitle("Checkout redesign")
+        vm.setAsDraft(true)
+        vm.create()
+        t.settle(2_000)
+        assertTrue(vm.uiState.value.createdUrl != null)
+        val next = t.viewModel()
+        keepCollecting(next.uiState)
+        t.settle(0)
+        assertTrue(next.uiState.value.asDraft)
+    }
+
+    @Test
     fun `the note counts the changed files and follows them while the sheet is up`() = runTest {
         val t = demoSession()
-        val vm = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
+        val vm = t.viewModel()
         keepCollecting(vm.uiState)
         vm.setTitle("Checkout redesign")
         vm.appeared()
@@ -94,7 +117,7 @@ class GitPrViewModelTest {
         val t = demoSession()
         t.session.store<GitStore>().load("storefront")
         t.settle()
-        fun open() = GitPrViewModel(GitPullRequestKey("storefront"), t.sessions, t.drafts())
+        fun open() = t.viewModel()
             .also { keepCollecting(it.uiState) }
 
         val first = open()

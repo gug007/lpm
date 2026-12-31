@@ -17,25 +17,37 @@ data class GenerateRequest(
     val provider: String,
     val details: List<String>,
     val cost: String,
+    val cents: Double,
     val out: String,
+    /** The image it changes. */
+    val source: GenerateSource?,
     val needsKey: String?,
     val keyLabel: String,
     val projectGrant: Boolean,
     val overLimit: Boolean,
+    /** The limit in dollars "Allow up to $5 today" would set. */
+    val raise: Int?,
     val today: String
 ) {
     val isSpeech: Boolean get() = kind == "speech"
     val who: String get() = agent.ifEmpty { "An agent" }
 
-    /** The project's yes is offered only once the key is there. */
-    val allowsProject: Boolean get() = projectGrant && needsKey == null
+    /**
+     * The project's yes is offered only once the key is there, and not past the limit,
+     * where it would change nothing.
+     */
+    val allowsProject: Boolean get() = projectGrant && needsKey == null && !overLimit
+    val raisesTo: Int? get() = raise.takeIf { needsKey == null }
 
     val title: String
         get() {
-            if (needsKey ==
-                null
-            ) {
-                return "$who wants to make ${if (isSpeech) "audio" else "an image"}"
+            if (needsKey == null) {
+                val what = when {
+                    isSpeech -> "make audio"
+                    source != null -> "change an image"
+                    else -> "make an image"
+                }
+                return "$who wants to $what"
             }
             val article = if (keyLabel.firstOrNull()?.lowercaseChar() in VOWELS) "an" else "a"
             return "Add $article $keyLabel key to make this ${if (isSpeech) "audio" else "image"}"
@@ -51,11 +63,25 @@ data class GenerateRequest(
     fun primaryLabel(place: String): String = when {
         needsKey != null -> "Save and continue"
         allowsProject -> "Allow in $place"
+        overLimit -> "Just this once"
         else -> "Allow"
     }
 
     /** The decision the primary button sends. */
     val primaryDecision: String get() = if (allowsProject) "project" else "once"
+
+    /**
+     * [prompt] as edited here, [key] as typed; the Mac hears of neither when there's
+     * nothing new to say.
+     */
+    fun answer(decision: String, prompt: String? = null, key: String = ""): GenerateAnswer =
+        GenerateAnswer(
+            id = id,
+            decision = decision,
+            prompt = prompt?.trimmingWhitespace()
+                ?.takeIf { it.isNotEmpty() && it != this.prompt },
+            key = if (decision == "deny") null else key.trimmingWhitespace()
+        )
 
     companion object {
         private val VOWELS = setOf('a', 'e', 'i', 'o', 'u')
@@ -77,11 +103,14 @@ data class GenerateRequest(
                 provider = o.string("provider").orEmpty(),
                 details = o.strings("details").orEmpty(),
                 cost = o.string("cost").orEmpty(),
+                cents = o.number("cents") ?: 0.0,
                 out = o.string("out").orEmpty(),
+                source = o.obj("source")?.let(GenerateSource::parse),
                 needsKey = o.string("needsKey")?.takeIf { it.isNotEmpty() },
                 keyLabel = o.string("keyLabel").orEmpty(),
                 projectGrant = o.bool("projectGrant") ?: false,
                 overLimit = o.bool("overLimit") ?: false,
+                raise = o.int("raise"),
                 today = o.string("today").orEmpty()
             )
         }

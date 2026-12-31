@@ -5,6 +5,7 @@ import type { ComposerToolVariant } from "../composerTools";
 import { MicIcon, StopIcon } from "./icons";
 import { DictationSpinner } from "./dictation/DictationSpinner";
 import { VoiceToTextInstallModal } from "./VoiceToTextInstallModal";
+import { ICON_ACTION } from "./ui/buttons";
 import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { Tooltip } from "./ui/Tooltip";
 import { COMPOSER_TOOLTIP_DELAY_MS } from "../composerText";
@@ -15,11 +16,13 @@ interface ComposerMicButtonProps {
   into?: RefObject<HTMLElement | null>;
   disabled?: boolean;
   variant?: ComposerToolVariant;
+  // Outside a composer it takes the app's own colours.
+  tone?: "composer" | "app";
   // Row only: the menu holding the row, told to fold away once dictation starts.
   onPick?: () => void;
 }
 
-export function ComposerMicButton({ into, disabled, variant = "button", onPick }: ComposerMicButtonProps) {
+export function ComposerMicButton({ into, disabled, variant = "button", tone = "composer", onPick }: ComposerMicButtonProps) {
   const { toggle, phase, active, installOpen, setInstallOpen, startAfterInstall } = useVoiceDictation();
   const { label: shortcutLabel } = useDictateShortcut();
   const label =
@@ -66,11 +69,15 @@ export function ComposerMicButton({ into, disabled, variant = "button", onPick }
           <button
             {...buttonProps}
             style={active ? sendGlow(false, "var(--accent-red)") : undefined}
-            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition disabled:pointer-events-none disabled:opacity-40 ${
-              active
-                ? "bg-[var(--accent-red)] text-[var(--bg-primary)] hover:brightness-95 active:brightness-90"
-                : "text-[var(--composer-fg-muted)] hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)]"
-            }`}
+            className={
+              active || tone === "composer"
+                ? `flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition disabled:pointer-events-none disabled:opacity-40 ${
+                    active
+                      ? "bg-[var(--accent-red)] text-[var(--bg-primary)] hover:brightness-95 active:brightness-90"
+                      : "text-[var(--composer-fg-muted)] hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)]"
+                  }`
+                : ICON_ACTION
+            }
           >
             {icon}
           </button>

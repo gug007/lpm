@@ -30,6 +30,8 @@ data class ActionEditorUiState(
     val draft: ActionDraft = ActionDraft(),
     /** Changed since it opened: closing it asks first. */
     val unsaved: Boolean = false,
+    /** What an edited one is called on its button; null for a new one. */
+    val savedName: String? = null,
     val zones: List<Zone> = emptyList(),
     /** The file the action lives in: which zones it may go in. */
     val source: String = "project",
@@ -85,6 +87,9 @@ class ActionEditorViewModel @AssistedInject constructor(
             editing = editingKey != null,
             draft = d,
             unsaved = opened != null && d != opened,
+            savedName = editingKey?.let { key ->
+                opened?.label?.trimmingWhitespace()?.ifEmpty { null } ?: key
+            },
             zones = live?.zones.orEmpty(),
             source = source,
             otherKeys = live?.actions.orEmpty().map { it.name }.filter { it != editingKey },

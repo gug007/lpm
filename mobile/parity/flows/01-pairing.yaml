@@ -12,6 +12,7 @@ tags: [pairing]
 - assertVisible: "I use the Tailscale app"
 - assertVisible: "Pair for this Wi-Fi only"
 - assertVisible: "No computer nearby? Try the demo"
+- assertVisible: "Need lpm on your computer? Send the link"
 - takeScreenshot: 1-connect
 - tapOn: "Pair for this Wi-Fi only"
 - extendedWaitUntil:

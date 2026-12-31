@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
+import cx.lpm.mobile.core.model.TodoResult
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.TodoSection
 import cx.lpm.mobile.core.model.agentTabs
@@ -50,6 +51,10 @@ data class TodosUiState(
     val takesDay: Boolean = false,
     /** This Mac can put a to-do in a tab that's open. */
     val sendsToOpenTabs: Boolean = false,
+    /** This Mac tells what a run left. */
+    val tellsResults: Boolean = false,
+    /** What the runs of the ones to review left, by to-do. */
+    val results: Map<String, TodoResult> = emptyMap(),
     /** Project name to its open tabs, once the Mac has listed them. */
     val tabs: Map<String, List<TerminalInfo>> = emptyMap(),
     val loaded: Boolean = false,
@@ -164,6 +169,8 @@ class TodosViewModel @AssistedInject constructor(
             available = todo.available,
             takesDay = todo.takesDay,
             sendsToOpenTabs = todo.sendsToOpenTabs,
+            tellsResults = todo.tellsResults,
+            results = todo.results,
             tabs = tabs,
             loaded = todo.loaded,
             scope = shown,
@@ -247,6 +254,10 @@ class TodosViewModel @AssistedInject constructor(
 
     fun runInOpenTab(todo: Todo, tab: String, send: Boolean) {
         todos?.runInOpenTab(todo, tab, send)
+    }
+
+    fun loadResult(todo: Todo) {
+        todos?.loadResult(todo)
     }
 
     /** Asks the Mac for [project]'s open tabs, for a to-do that can go to one. */

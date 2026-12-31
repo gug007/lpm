@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.projects.detail
 
 import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.data.link.QueuedAction
+import cx.lpm.mobile.core.data.projects.DuplicateProgress
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.terminals.PendingTabClose
 import cx.lpm.mobile.core.data.tips.firstOpen
@@ -38,7 +39,9 @@ data class ServiceEntry(
     val service: Service,
     val running: Boolean,
     val pending: Boolean,
-    val ended: Service? = null
+    val ended: Service? = null,
+    /** Why the Mac refused to start it, until the next try. */
+    val refused: String? = null
 )
 
 /** The line over the title: the project's state, or the link's while it's down. */
@@ -110,6 +113,8 @@ data class ProjectDetailUiState(
     val canContinueInAgent: Boolean = false,
     /** A tab closed here that Undo can still bring back. */
     val pendingClose: PendingTabClose? = null,
+    /** Copies being made, of this project or another. */
+    val duplicateProgress: DuplicateProgress? = null,
     /** The first tip this screen has something to point at, at the top of the list. */
     val tip: AppTip? = null
 ) {
@@ -241,7 +246,8 @@ fun ProjectsState.detail(
                 it,
                 running = it.name in running,
                 pending = it.name in toggles,
-                ended = ended[it.name]
+                ended = ended[it.name],
+                refused = startRefusals[name]?.get(it.name)
             )
         },
         canStopServices = inputs.canStopServices,
@@ -258,6 +264,7 @@ fun ProjectsState.detail(
         canCloseWhenDone = inputs.canCloseWhenDone,
         canContinueInAgent = inputs.canContinueInAgent,
         pendingClose = inputs.pendingClose,
+        duplicateProgress = duplicateProgress,
         // None until the tabs have loaded, so the actions tip doesn't flash before the tab tip.
         tip = terminals?.let { tabs ->
             inputs.closedTips.firstOpen(

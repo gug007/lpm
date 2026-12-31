@@ -1,5 +1,7 @@
 import type { CommandMap } from "../backend";
+import { noteCleanup } from "./diskMemory";
 import { stopServices } from "./services";
+import { packagesCleaned } from "./startInstalls";
 import { changed, project, projects } from "./state";
 
 // The demo's archived projects, name → when (ms), as settings.json keeps them.
@@ -84,6 +86,15 @@ export const archiveCommands: CommandMap = {
   free_project_space: ({ name }) => {
     const n = String(name);
     const bytes = freeable(n);
+    const [packages, build] = demoRebuildable(n);
+    const about = project(n)?.label ?? n;
+    if (packages && build) {
+      packagesCleaned(n, packages.bytes);
+      noteCleanup(Math.floor(Date.now() / 1000), [
+        { group: "build", name: about, freed: build.bytes },
+        { group: "packages", name: about, freed: packages.bytes },
+      ]);
+    }
     freed.add(n);
     return bytes;
   },

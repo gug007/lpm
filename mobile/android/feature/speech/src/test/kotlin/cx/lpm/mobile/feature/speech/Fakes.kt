@@ -1,7 +1,9 @@
 package cx.lpm.mobile.feature.speech
 
+import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.prefs.AppPreferences
 import cx.lpm.mobile.core.testing.InMemoryDataStore
+import cx.lpm.mobile.feature.speech.catchup.FakeTake
 import cx.lpm.mobile.feature.speech.data.SpeechStore
 import cx.lpm.mobile.feature.speech.engine.AudioSession
 import cx.lpm.mobile.feature.speech.engine.ClipPlayer
@@ -119,7 +121,7 @@ class FakeNowPlaying : NowPlaying {
 }
 
 /** A [SpeechStore] over fakes, its ticker on the test's virtual clock. */
-class SpeechFixture(
+internal class SpeechFixture(
     test: TestScope,
     val prefs: AppPreferences = AppPreferences(InMemoryDataStore(), test.backgroundScope)
 ) {
@@ -127,7 +129,10 @@ class SpeechFixture(
     val clips = FakeClips()
     val audio = FakeAudioSession()
     val nowPlaying = FakeNowPlaying()
-    val store = SpeechStore(engine, clips, audio, nowPlaying, prefs, test.backgroundScope)
+    val take = FakeTake()
+    val dictation = DictationStore(makeEngine = { take })
+    val store =
+        SpeechStore(engine, clips, audio, nowPlaying, prefs, dictation, test.backgroundScope)
     val requests = mutableListOf<Pair<String, String>>()
 
     fun toggle(markdown: String, sourceId: String = "job:1", title: String = "Nightly tests") =

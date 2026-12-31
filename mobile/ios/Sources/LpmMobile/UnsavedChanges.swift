@@ -13,7 +13,7 @@ extension View {
     }
 }
 
-/// The Cancel of a form that `keepsUnsaved`: it asks first when there are changes to lose.
+/// The Cancel of a form that `asksToSave`: it asks first when there are changes to lose.
 struct UnsavedCancel: ToolbarContent {
     let unsaved: Bool
     let busy: Bool

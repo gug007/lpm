@@ -1,6 +1,8 @@
 package cx.lpm.mobile.feature.config.add
 
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
+import cx.lpm.mobile.core.model.SshFault
+import cx.lpm.mobile.core.model.SshQuestion
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
 import cx.lpm.mobile.feature.config.demoProject
@@ -125,6 +127,75 @@ class AddProjectViewModelTest {
         t.settle()
         assertTrue(vm.uiState.value.done)
         assertEquals(true, t.demoProject("deploy-staging")?.isRemote)
+    }
+
+    @Test
+    fun `a pasted ssh command fills in the server, and a refused login keeps the form`() = runTest {
+        val t = demoSession()
+        val vm = form(t)
+        vm.selectMode(AddProjectMode.Ssh)
+        t.settle()
+        vm.pickHost(MANUAL_HOST_PICK)
+        vm.editHost("ssh -p 2222 admin@staging")
+        t.scheduler.runCurrent()
+        val draft = vm.uiState.value.draft
+        assertEquals(listOf("staging", "admin", "2222"), listOf(draft.host, draft.user, draft.port))
+        assertEquals("ssh -p 2222 admin@staging", draft.hostCameFrom)
+
+        vm.create()
+        t.settle()
+        val refused = vm.uiState.value
+        assertEquals(SshFault.Field.User, refused.sshCheck.fault?.field)
+        assertTrue(refused.sshCheck.tellingFault)
+        assertFalse(refused.done)
+        assertEquals(null, t.demoProject("admin-staging"))
+
+        vm.sshFaultTold()
+        t.scheduler.runCurrent()
+        assertEquals(SshFault.Field.User, vm.uiState.value.sshCheck.fault?.field)
+        vm.editUser("deploy")
+        t.scheduler.runCurrent()
+        assertEquals(null, vm.uiState.value.sshCheck.fault)
+        vm.create()
+        t.settle()
+        assertTrue(vm.uiState.value.done)
+        assertNotNull(t.demoProject("deploy-staging"))
+    }
+
+    @Test
+    fun `a server that refused the login can be added anyway`() = runTest {
+        val t = demoSession()
+        val vm = form(t)
+        vm.selectMode(AddProjectMode.Ssh)
+        t.settle()
+        vm.pickHost("staging")
+        vm.editUser("admin")
+        t.scheduler.runCurrent()
+        vm.create()
+        t.settle()
+        assertFalse(vm.uiState.value.done)
+        vm.addAnyway()
+        t.settle()
+        assertTrue(vm.uiState.value.done)
+        assertNotNull(t.demoProject("admin-staging"))
+    }
+
+    @Test
+    fun `a new server is asked about, and trusting it adds the project`() = runTest {
+        val t = demoSession()
+        val vm = form(t)
+        vm.selectMode(AddProjectMode.Ssh)
+        t.settle()
+        vm.editHost("deploy@web-1")
+        vm.leaveHost()
+        t.scheduler.runCurrent()
+        vm.create()
+        t.settle()
+        assertTrue(vm.uiState.value.sshCheck.question is SshQuestion.Trust)
+        vm.trustServer()
+        t.settle()
+        assertTrue(vm.uiState.value.done)
+        assertNotNull(t.demoProject("deploy-web-1"))
     }
 
     @Test

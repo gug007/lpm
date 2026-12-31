@@ -38,7 +38,7 @@ struct NotesComposer: View {
     private var fieldHidden: Bool { stripShown && (!draft.hasText || !heardWords.isEmpty) }
 
     private func startDictation() {
-        dictation.start(owner: dictationOwner) { [draft] words in
+        dictation.start(owner: dictationOwner, hint: DictationStore.hint(for: project)) { [draft] words in
             draft.text = draft.text.addingDictated(words)
         }
     }

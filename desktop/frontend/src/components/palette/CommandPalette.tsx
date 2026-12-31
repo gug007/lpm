@@ -3,11 +3,13 @@ import { Loader2, Search } from "lucide-react";
 import { CHAT_SEARCH_MIN } from "../../conversation/chatSearch";
 import { matchesShortcut } from "../../hooks/useKeyboardShortcut";
 import { isImeComposing } from "../../imeComposing";
-import { chatActs } from "../../palette/acts";
+import { awakeActs, chatActs } from "../../palette/acts";
 import { PALETTE_CHORD } from "../../palette/chord";
 import type { Scored } from "../../palette/match";
-import { flatRows, searchPalette, type PaletteGroup } from "../../palette/search";
+import { flatRows, PER_KIND_ALL, searchPalette, withMoreRows, type PaletteGroup } from "../../palette/search";
+import { awakeTimeItem } from "../../palette/sources/awake";
 import { chatItems } from "../../palette/sources/chats";
+import type { PeerClient } from "../../peer/usePeerState";
 import type { Machines } from "../../palette/sources/where";
 import { KIND_TITLES, nextScope, scopeDef, type PaletteItem, type PaletteScope } from "../../palette/types";
 import { usePaletteChats } from "../../palette/usePaletteChats";
@@ -20,6 +22,12 @@ import { PaletteScopes } from "./PaletteScopes";
 import { usePaletteItems } from "./usePaletteItems";
 
 const asRow = (item: PaletteItem): Scored => ({ item, score: 0, ranges: [] });
+
+// With the time that was typed among Keep awake's choices: "awake 45m".
+function withAwakeTime(items: PaletteItem[], query: string): PaletteItem[] {
+  const typed = items.some((item) => item.kind === "awake") ? awakeTimeItem(query, awakeActs, Date.now()) : null;
+  return typed ? [...items.filter((item) => item.id !== typed.id), typed] : items;
+}
 
 // In All, a last row that takes the words to every project's chats.
 function chatSearchRow(query: string, toChats: () => void): PaletteGroup {
@@ -39,12 +47,20 @@ function chatSearchRow(query: string, toChats: () => void): PaletteGroup {
   };
 }
 
-export function CommandPalette({ machines, onClose }: { machines: Machines; onClose: () => void }) {
+export function CommandPalette({
+  machines,
+  peers,
+  onClose,
+}: {
+  machines: Machines;
+  peers: PeerClient[];
+  onClose: () => void;
+}) {
   const scope = usePalette((s) => s.scope);
   const setScope = usePalette((s) => s.setScope);
   const [query, setQuery] = useState(() => usePalette.getState().query);
   const [index, setIndex] = useState(0);
-  const { items, projects } = usePaletteItems(machines);
+  const { items, projects } = usePaletteItems(machines, peers);
   const inChats = scope === "chats";
   const chats = usePaletteChats(projects, query, inChats);
 
@@ -61,7 +77,8 @@ export function CommandPalette({ machines, onClose }: { machines: Machines; onCl
       const rows = chatItems(chats.hits, projects, query, chatActs, machines).map(asRow);
       return rows.length ? [{ kind: "chat" as const, title: KIND_TITLES.chat, rows }] : [];
     }
-    const found = searchPalette(items, query, scope);
+    const matched = searchPalette(withAwakeTime(items, query), query, scope);
+    const found = scope === "all" && query.trim() ? withMoreRows(matched, pickScope) : matched;
     if (scope === "all" && query.trim().length >= CHAT_SEARCH_MIN) {
       found.push(chatSearchRow(query, () => pickScope("chats")));
     }
@@ -155,7 +172,14 @@ export function CommandPalette({ machines, onClose }: { machines: Machines; onCl
           ) : (
             groups.map((group) => (
               <div key={group.kind} role="group" aria-label={group.title} className="pb-1">
-                <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-[var(--text-muted)]">{group.title}</div>
+                <div className="px-2.5 pb-1 pt-2 text-[11px] font-medium text-[var(--text-muted)]">
+                  {group.title}
+                  {scope === "all" && query.trim() && group.total && (
+                    <span className="ml-2 font-normal">
+                      {PER_KIND_ALL} of {group.total}
+                    </span>
+                  )}
+                </div>
                 {group.rows.map((row) => {
                   const mine = rowAt++;
                   return (

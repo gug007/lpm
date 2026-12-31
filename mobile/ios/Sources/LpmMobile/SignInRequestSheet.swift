@@ -8,10 +8,15 @@ struct SignInRequestSheet: View {
     @Environment(AppModel.self) private var model
     let first: SignInRequest
     @State private var always = false
+    @State private var picked: String?
+    @State private var password = ""
 
     private var store: SignInStore { model.signin }
-    /// The request as the Mac last listed it: it moves on in place.
-    private var request: SignInRequest { store.requests.first { $0.id == first.id } ?? first }
+    /// The request as the Mac last listed it, on the account picked here: it moves
+    /// on in place.
+    private var request: SignInRequest {
+        (store.requests.first { $0.id == first.id } ?? first).with(account: picked)
+    }
     private var busy: Bool { store.answering == request.id }
     private var macName: String { model.link.macLabel }
 
@@ -30,13 +35,13 @@ struct SignInRequestSheet: View {
         if request.signingIn {
             return "Sign in to \(request.site) in \(request.place) on \(host), then press Done. \(request.waiter) waits until then."
         }
-        if request.fillable && request.signInThere {
+        if request.types && request.signInThere {
             return "lpm on \(request.machine) types the password itself. \(request.waiter) only hears “signed in” or “denied”."
         }
-        if request.fillable && request.elsewhere {
+        if request.types && request.elsewhere {
             return "lpm sends \(request.machine) the password to type in, and nothing else. \(request.waiter) only hears “signed in” or “denied”."
         }
-        if request.fillable {
+        if request.types {
             return "lpm types the password itself. \(request.waiter) only hears “signed in” or “denied”."
         }
         if request.signInThere {
@@ -52,14 +57,26 @@ struct SignInRequestSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 if let track = request.track { SignInStageTrack(track: track) }
-                header
+                RequestSheetHeader(icon: "person.badge.key", title: request.title, subtitle: subtitle)
                 if request.asking { SignInReasonBox(request: request) }
                 if request.asking && !request.note.isEmpty {
                     Label(request.note, systemImage: "exclamationmark.triangle")
                         .font(.footnote)
                         .foregroundStyle(.orange)
                 }
-                if request.fillable, let login = request.login { loginBox(login) }
+                if let login = request.login, request.types || (request.asking && request.accounts.count > 1) {
+                    SignInLoginBox(
+                        login: login,
+                        accounts: request.accounts,
+                        project: project,
+                        macName: macName,
+                        busy: busy,
+                        picked: $picked,
+                        always: $always,
+                        password: $password,
+                        onSubmit: savePassword
+                    )
+                }
                 switch request.stage {
                 case "filling":
                     HStack(spacing: 8) {
@@ -98,61 +115,24 @@ struct SignInRequestSheet: View {
         }
     }
 
-    private var header: some View {
-        HStack(alignment: .top, spacing: 12) {
-            Image(systemName: "person.badge.key")
-                .font(.title3)
-                .frame(width: 40, height: 40)
-                .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(request.title).font(.headline)
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
-            }
-        }
-    }
-
-    private func loginBox(_ login: SignInLogin) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "key").foregroundStyle(.secondary).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(login.username).lineLimit(1)
-                    Text(login.source(mac: macName)).font(.footnote).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                if login.sensitive {
-                    Text("Email or money")
-                        .font(.caption.weight(.medium))
-                        .foregroundStyle(.orange)
-                        .padding(.horizontal, 8)
-                        .padding(.vertical, 2)
-                        .background(Color.orange.opacity(0.14), in: Capsule())
-                }
-            }
-            if !login.faceID && !login.shared {
-                Toggle("Always allow for \(project)", isOn: $always)
-                    .font(.subheadline)
-                    .disabled(busy)
-                if always && login.sensitive {
-                    Label(
-                        "This account can reach your email, money or other accounts. Any agent in \(project) could then sign in to it with no one watching.",
-                        systemImage: "exclamationmark.triangle"
-                    )
-                    .font(.footnote)
-                    .foregroundStyle(.orange)
-                }
-            }
-        }
-        .padding(14)
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+    private func savePassword() {
+        guard !password.isEmpty, !busy else { return }
+        store.answer(request, decision: "password", login: picked, password: password)
+        password = ""
     }
 
     private var buttons: some View {
         VStack(spacing: 8) {
+            if request.needsPassword {
+                Button(action: savePassword) {
+                    Text("Save and try again").frame(maxWidth: .infinity, minHeight: 34)
+                }
+                .buttonStyle(.borderedProminent)
+                .disabled(busy || password.isEmpty)
+            }
             if request.fillable {
                 Button {
-                    store.answer(request, decision: "allow", always: always)
+                    store.answer(request, decision: "allow", always: always, login: picked)
                 } label: {
                     Label(
                         request.login?.faceID == true ? "Approve with Face ID" : "Approve",
@@ -169,17 +149,39 @@ struct SignInRequestSheet: View {
                 } label: {
                     Text(request.signingIn ? "Done" : "Sign in on \(macName)").frame(maxWidth: .infinity, minHeight: 34)
                 }
-                .modifier(Prominent(on: !request.fillable && !request.approving))
+                .modifier(Prominent(on: !request.types && !request.approving))
                 .disabled(busy)
             }
             let cancels = !request.asking
-            Button(role: .destructive) {
-                store.answer(request, decision: cancels ? "cancel" : "deny")
-            } label: {
-                Text(cancels ? "Cancel" : "Deny").frame(maxWidth: .infinity, minHeight: 34)
+            HStack(spacing: 8) {
+                Button(role: .destructive) {
+                    store.answer(request, decision: cancels ? "cancel" : "deny")
+                } label: {
+                    Text(cancels ? "Cancel" : "Deny").frame(maxWidth: .infinity, minHeight: 34)
+                }
+                if !cancels && request.canNever { denyMenu }
             }
             .disabled(busy)
         }
+    }
+
+    /// Never for this site: agents of the project are then turned down without asking.
+    private var denyMenu: some View {
+        Menu {
+            Button("Deny this time") { store.answer(request, decision: "deny") }
+            Button(role: .destructive) {
+                store.answer(request, decision: "never")
+            } label: {
+                Text("Never for \(request.site)")
+                Text("Lift it any time in Browser & sign-ins")
+            }
+        } label: {
+            Image(systemName: "chevron.down")
+                .font(.footnote.weight(.semibold))
+                .frame(width: 44, height: 34)
+                .contentShape(Rectangle())
+        }
+        .accessibilityLabel("More ways to deny")
     }
 }
 

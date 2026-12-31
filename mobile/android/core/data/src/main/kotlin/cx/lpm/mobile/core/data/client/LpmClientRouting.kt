@@ -43,6 +43,7 @@ import cx.lpm.mobile.core.protocol.TellWhenDone
 import cx.lpm.mobile.core.protocol.TellWhenList
 import cx.lpm.mobile.core.protocol.TerminalRunFrame
 import cx.lpm.mobile.core.protocol.TodoList
+import cx.lpm.mobile.core.protocol.TodoResultReply
 import cx.lpm.mobile.core.protocol.TurnDiffsReply
 import cx.lpm.mobile.core.protocol.TurnFilesReply
 import cx.lpm.mobile.core.protocol.UndoTurnPlanReply
@@ -182,6 +183,15 @@ internal fun LpmClientCallbacks.route(frame: Inbound) {
         is Inbound.ServiceOp -> {
             val error = frame.error
             if (error != null) onActionError?.invoke(error) else onProjectsChanged?.invoke()
+        }
+
+        is Inbound.StartReply -> onStartReply?.invoke(frame.project, frame.error)
+
+        is Inbound.ToggleReply -> onToggleReply?.invoke(frame.project, frame.service, frame.error)
+
+        is Inbound.RestartReply -> {
+            onRestartReply?.invoke(frame.project, frame.service, frame.error)
+            if (frame.error == null) onProjectsChanged?.invoke()
         }
 
         is Inbound.RenameProject -> onRenameProject?.invoke(frame.project, frame.error)
@@ -369,6 +379,10 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.KeepAwakeSet -> onKeepAwakeSet?.invoke(frame.state, frame.error)
 
+        is Inbound.Disk -> onDisk?.invoke(frame.state)
+
+        is Inbound.DiskClean -> onDiskClean?.invoke(frame.state, frame.error)
+
         is Inbound.Power -> onPower?.invoke(frame.state)
 
         is Inbound.PowerSet -> onPowerSet?.invoke(frame.action, frame.state, frame.error)
@@ -395,6 +409,8 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
         is TakeBackReply -> onTakeBack?.invoke(frame)
 
         is Inbound.AgentMode -> onAgentMode?.invoke(frame)
+
+        is Inbound.ChatModelReply -> onChatModel?.invoke(frame)
 
         is UndoTurnsReply -> onUndoTurns?.invoke(frame)
 
@@ -460,7 +476,11 @@ private fun LpmClientCallbacks.routeGitAndMore(frame: Inbound) {
 
         is Inbound.ListDirs -> onListDirs?.invoke(frame.listing, frame.error)
 
+        is Inbound.MakeDir -> onMakeDir?.invoke(frame.listing, frame.error)
+
         is Inbound.ListSshHosts -> onListSshHosts?.invoke(frame.hosts, frame.error)
+
+        is Inbound.CheckSshProject -> onCheckSshProject?.invoke(frame.reqId, frame.answer)
 
         is Inbound.Machines -> onMachines?.invoke(frame.machines)
 
@@ -626,6 +646,8 @@ private fun LpmClientCallbacks.routeConfigAndNotes(frame: Inbound) {
         is TellWhenDone -> onTellWhenDone?.invoke(frame)
 
         is TodoList -> onTodos?.invoke(frame)
+
+        is TodoResultReply -> onTodoResult?.invoke(frame.result)
 
         is MergedCopiesReply -> onMergedCopies?.invoke(frame)
 

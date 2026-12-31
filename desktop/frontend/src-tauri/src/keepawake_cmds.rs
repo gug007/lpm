@@ -2,6 +2,7 @@
 // phone, `lpm awake` on the status socket, and the Dock menu.
 use crate::keepawake_model::PrefsPatch;
 use crate::keepawake_session::{set_mode, set_prefs, state};
+use crate::syspower::lock_screen;
 use serde_json::{json, Value};
 
 /// The phone may send `keepAwake` and `keepAwakeSet`.
@@ -18,8 +19,14 @@ pub fn keep_awake_set(mode: String, minutes: Option<u64>) -> Result<Value, Strin
 }
 
 #[tauri::command(async)]
-pub fn keep_awake_set_prefs(prefs: PrefsPatch) -> Value {
+pub fn keep_awake_set_prefs(prefs: PrefsPatch) -> Result<Value, String> {
     set_prefs(&prefs)
+}
+
+/// Locks the screen; whatever keeps it awake goes on.
+#[tauri::command(async)]
+pub fn keep_awake_lock() -> Result<(), String> {
+    lock_screen()
 }
 
 /// The same commands from a paired computer, answered here so they work while
@@ -31,9 +38,10 @@ pub(crate) fn answer_peer(cmd: &str, args: &Value) -> Option<Result<Value, Strin
             args["mode"].as_str().unwrap_or_default(),
             args["minutes"].as_u64(),
         )),
-        "keep_awake_set_prefs" => Some(Ok(set_prefs(
+        "keep_awake_set_prefs" => Some(set_prefs(
             &serde_json::from_value(args["prefs"].clone()).unwrap_or_default(),
-        ))),
+        )),
+        "keep_awake_lock" => Some(lock_screen().map(|()| Value::Null)),
         crate::keepawake_lid::PEER_CMD => Some(Ok(crate::keepawake_lid::lid())),
         _ => None,
     }
@@ -61,10 +69,13 @@ pub(crate) fn cmd_keep_awake(args: &[String]) -> String {
         let Ok(minutes) = tail.parse::<u32>() else {
             return "ERROR: --tail needs a number of minutes".into();
         };
-        set_prefs(&PrefsPatch {
+        let tail = PrefsPatch {
             tail_minutes: Some(minutes),
             ..PrefsPatch::default()
-        });
+        };
+        if let Err(e) = set_prefs(&tail) {
+            return format!("ERROR: {e}");
+        }
     }
     let result = match positional.as_slice() {
         [] => Ok(state()),

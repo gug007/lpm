@@ -111,10 +111,10 @@ struct ConversationItem: Identifiable, Equatable {
     }
 }
 
-/// A picture or video an answer names (PROTOCOL.md, An agent's conversation),
+/// A picture, video or sound an answer names (PROTOCOL.md, An agent's conversation),
 /// fetched off the Mac with `fileChunk` as it shows.
 struct ConversationMedia: Equatable, Identifiable {
-    enum Kind: String { case image, video }
+    enum Kind: String { case image, video, audio }
 
     let path: String
     let kind: Kind
@@ -125,7 +125,9 @@ struct ConversationMedia: Equatable, Identifiable {
     let made: Bool
     let width: Int?
     let height: Int?
-    /// A video's length, in seconds.
+    /// A sound lpm made that isn't on the Mac anymore.
+    let gone: Bool
+    /// A video's or a sound's length, in seconds.
     let duration: Double?
     let poster: String?
 
@@ -148,6 +150,7 @@ struct ConversationMedia: Equatable, Identifiable {
         self.kind = kind
         version = (o["version"] as? NSNumber)?.intValue
         made = o["made"] as? Bool ?? false
+        gone = o["gone"] as? Bool ?? false
         width = (o["width"] as? NSNumber)?.intValue
         height = (o["height"] as? NSNumber)?.intValue
         duration = (o["duration"] as? NSNumber)?.doubleValue

@@ -136,6 +136,7 @@ fun ProjectsRoute(
                     tap()
                     viewModel.setPinned(project, pinned)
                 },
+                setNotifyLevel = viewModel::setNotifyLevel,
                 archiveAgent = { project, row ->
                     tap()
                     viewModel.archiveAgent(project, row)

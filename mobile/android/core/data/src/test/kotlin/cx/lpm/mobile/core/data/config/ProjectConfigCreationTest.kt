@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.config
 
+import cx.lpm.mobile.core.data.client.LpmClient
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.model.int
 import cx.lpm.mobile.core.model.obj
@@ -54,6 +55,31 @@ class ProjectConfigCreationTest {
         testScheduler.runCurrent()
         assertFalse(store.state.value.dirListingLoading)
         assertEquals("The Mac didn't respond. Try again.", store.state.value.dirListingError)
+    }
+
+    @Test
+    fun `a new folder goes inside the shown one, and only to a Mac that makes them`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf(LpmClient.MAKE_DIR_FEATURE))
+        val store = h.session.store<ProjectConfigStore>()
+        assertTrue(store.canMakeDirs)
+        store.makeDir("early")
+        assertTrue(socket.sentOf("makeDir").isEmpty())
+        socket.receive("""{"t":"listDirs","ok":true,"path":"/Users/me","dirs":[]}""")
+        testScheduler.runCurrent()
+        store.makeDir("shop")
+        val sent = socket.sentOf("makeDir").single()
+        assertEquals("/Users/me", sent.string("path"))
+        assertEquals("shop", sent.string("name"))
+        socket.receive("""{"t":"makeDir","ok":false,"error":"shop already exists"}""")
+        testScheduler.runCurrent()
+        assertEquals("shop already exists", store.state.value.newDirError)
+        assertEquals("/Users/me", store.state.value.dirListing?.path)
+
+        store.makeDir("shop 2")
+        assertNull(store.state.value.newDirError)
+        testScheduler.advanceTimeBy(20_001)
+        assertEquals("The Mac didn't respond. Try again.", store.state.value.newDirError)
     }
 
     @Test

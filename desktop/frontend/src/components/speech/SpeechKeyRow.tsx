@@ -1,4 +1,7 @@
+import { useState } from "react";
+import type { KeySaved } from "../../generate";
 import type { SpeechKeyId } from "../../speech";
+import { KeyNote, type KeyOutcome } from "../KeyNote";
 import { OpenAIKeyField } from "../OpenAIKeyField";
 import { SettingsRow } from "../SettingsRow";
 import { KeyLinks } from "./KeyLinks";
@@ -31,11 +34,14 @@ export function SpeechKeyRow({
   // Who else uses the key: "Shared with Images & speech", "For videos only".
   scope?: string;
   autoFocus?: boolean;
-  onSave: (key: string) => Promise<unknown>;
+  onSave: (key: string) => Promise<KeySaved | null>;
   onClear: () => Promise<unknown>;
 }) {
+  const [note, setNote] = useState<KeyOutcome | null>(null);
   const description =
-    saved === null ? (
+    note ? (
+      <KeyNote note={note} />
+    ) : saved === null ? (
       "Checking…"
     ) : saved ? (
       [`Saved ${where}`, scope].filter(Boolean).join(" · ")
@@ -54,7 +60,9 @@ export function SpeechKeyRow({
         saved={saved}
         autoFocus={autoFocus}
         placeholder={PLACEHOLDER[keyId]}
-        label={`${keyLabel} API key`}
+        who={keyLabel}
+        note={note}
+        onNote={setNote}
         onSave={onSave}
         onClear={onClear}
       />

@@ -43,6 +43,9 @@ sealed interface WireTodos {
 
     fun todoRemove(id: String): String = frame("todoRemove") { put("id", id) }
 
+    /** What the run of a to-do to review left; only where `features` has "todoResult". */
+    fun todoResult(id: String): String = frame("todoResult") { put("id", id) }
+
     fun todoRun(id: String, agent: String, place: String): String = frame("todoRun") {
         put("id", id)
         put("agent", agent)

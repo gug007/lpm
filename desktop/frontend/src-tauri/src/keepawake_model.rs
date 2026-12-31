@@ -3,6 +3,7 @@
 // holding it means now.
 use crate::keepawake::SessionHold;
 use crate::keepawake_hold::{screen_supported, supported};
+use crate::keepawake_sharing::Sharing;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
@@ -29,6 +30,8 @@ pub(crate) struct Prefs {
     pub(crate) screen: bool,
     pub(crate) battery: bool,
     pub(crate) floor: u8,
+    /// An agent waiting for an answer holds it as one at work does.
+    pub(crate) count_waiting: bool,
 }
 
 impl Default for Prefs {
@@ -38,6 +41,7 @@ impl Default for Prefs {
             screen: true,
             battery: true,
             floor: 20,
+            count_waiting: true,
         }
     }
 }
@@ -49,6 +53,9 @@ pub(crate) struct PrefsPatch {
     pub(crate) screen: Option<bool>,
     pub(crate) battery: Option<bool>,
     pub(crate) floor: Option<u8>,
+    pub(crate) count_waiting: Option<bool>,
+    /// Not saved: put it to sleep once its agents finish, this one time.
+    pub(crate) sleep_after: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -64,7 +71,9 @@ pub(crate) struct Saved {
 #[derive(Default, Debug)]
 pub(crate) struct Session {
     pub(crate) saved: Saved,
-    pub(crate) agents: usize,
+    pub(crate) working: usize,
+    pub(crate) waiting: usize,
+    pub(crate) sharing: Sharing,
     // When the last agent finished, while waiting for agents: the countdown runs
     // from here.
     idle_since: Option<i64>,
@@ -83,19 +92,50 @@ impl Session {
         self.idle_since.map(|since| since + tail)
     }
 
-    pub(crate) fn set_agents(&mut self, agents: usize, now: i64) {
-        if agents > 0 {
-            self.idle_since = None;
-        } else if self.agents > 0 && self.saved.mode == Mode::Agents {
-            self.idle_since = Some(now);
-        }
-        self.agents = agents;
+    /// The agents that hold it: those at work, and those waiting for an answer
+    /// unless they are left out.
+    pub(crate) fn agents(&self) -> usize {
+        let waiting = if self.saved.prefs.count_waiting {
+            self.waiting
+        } else {
+            0
+        };
+        self.working + waiting
     }
 
-    pub(crate) fn set_mode(&mut self, mode: Mode) {
+    /// Starts the countdown when `change` leaves no agent that holds it, and
+    /// ends it when one does again.
+    fn follow_agents(&mut self, now: i64, change: impl FnOnce(&mut Self)) {
+        let before = self.agents();
+        change(self);
+        if self.agents() > 0 {
+            self.idle_since = None;
+        } else if before > 0 && self.saved.mode == Mode::Agents {
+            self.idle_since = Some(now);
+        }
+    }
+
+    pub(crate) fn set_agents(&mut self, working: usize, waiting: usize, now: i64) {
+        self.follow_agents(now, |s| {
+            s.working = working;
+            s.waiting = waiting;
+        });
+    }
+
+    fn switch(&mut self, mode: Mode, agents_after: bool) {
         self.saved.mode = mode;
-        self.saved.agents_after = false;
+        self.saved.agents_after = agents_after;
         self.idle_since = None;
+    }
+
+    fn follows_agents(&self) -> bool {
+        self.saved.mode == Mode::Agents || self.saved.agents_after
+    }
+
+    /// A set time picked on top of following agents goes back to it.
+    pub(crate) fn set_mode(&mut self, mode: Mode) {
+        let agents_after = matches!(mode, Mode::Until { .. }) && self.follows_agents();
+        self.switch(mode, agents_after);
     }
 
     /// Awake at least until `at`, on top of the mode that is on: a later end
@@ -104,14 +144,14 @@ impl Session {
         match self.saved.mode {
             Mode::Always => {}
             Mode::Until { at: end } => self.saved.mode = Mode::Until { at: end.max(at) },
-            before => {
-                self.set_mode(Mode::Until { at });
-                self.saved.agents_after = before == Mode::Agents;
-            }
+            _ => self.set_mode(Mode::Until { at }),
         }
     }
 
-    pub(crate) fn set_prefs(&mut self, patch: &PrefsPatch) {
+    pub(crate) fn set_prefs(&mut self, patch: &PrefsPatch, now: i64) {
+        if let Some(count) = patch.count_waiting {
+            self.follow_agents(now, |s| s.saved.prefs.count_waiting = count);
+        }
         let prefs = &mut self.saved.prefs;
         if let Some(tail) = patch.tail_minutes {
             prefs.tail_minutes = tail.min(MAX_TAIL_MINUTES);
@@ -154,12 +194,14 @@ impl Session {
     /// Ends a set time that ran out and a countdown that finished.
     pub(crate) fn expire(&mut self, now: i64) {
         if matches!(self.saved.mode, Mode::Until { at } if at <= now) {
-            self.set_mode(if self.saved.agents_after {
+            let next = if self.saved.agents_after {
                 Mode::Agents
             } else {
                 Mode::Off
-            });
+            };
+            self.switch(next, false);
         }
+        self.sharing.expire(now);
         if self.tail_until().is_some_and(|until| until <= now) {
             self.idle_since = None;
         }
@@ -168,7 +210,7 @@ impl Session {
     pub(crate) fn active(&self, now: i64) -> bool {
         match self.saved.mode {
             Mode::Off => false,
-            Mode::Agents => self.agents > 0 || self.tail_until().is_some_and(|until| until > now),
+            Mode::Agents => self.agents() > 0 || self.tail_until().is_some_and(|until| until > now),
             Mode::Until { at } => at > now,
             Mode::Always => true,
         }
@@ -178,22 +220,29 @@ impl Session {
     pub(crate) fn ends_at(&self) -> Option<i64> {
         match self.saved.mode {
             Mode::Until { at } => Some(at),
-            Mode::Agents if self.agents == 0 => self.tail_until(),
+            Mode::Agents if self.agents() == 0 => self.tail_until(),
             _ => None,
         }
     }
 
     /// When the machine may sleep: not at a set time's end that agents at work
-    /// carry on from.
+    /// carry on from, nor while somebody is in a shared tab.
     pub(crate) fn lets_go_at(&self) -> Option<i64> {
         self.ends_at()
-            .filter(|_| !(self.saved.agents_after && self.agents > 0))
+            .filter(|_| !(self.saved.agents_after && self.agents() > 0))
+            .filter(|_| !self.sharing.somebody())
+    }
+
+    /// The countdown after the last agent runs.
+    pub(crate) fn winding_down(&self, now: i64) -> bool {
+        self.saved.mode == Mode::Agents && self.ends_at().is_some_and(|end| end > now)
     }
 
     pub(crate) fn hold(&self, now: i64) -> Option<SessionHold> {
         let prefs = self.saved.prefs;
-        self.active(now).then_some(SessionHold {
-            screen: prefs.screen,
+        let active = self.active(now);
+        (active || self.sharing.holds(now)).then_some(SessionHold {
+            screen: active && prefs.screen,
             battery_floor: prefs.battery.then_some(prefs.floor),
         })
     }
@@ -207,20 +256,23 @@ impl Session {
         }
     }
 
-    pub(crate) fn wire(&self, now: i64, power: &str) -> Value {
+    pub(crate) fn wire(&self, now: i64) -> Value {
         let prefs = self.saved.prefs;
         json!({
             "supported": supported(),
             "screenSupported": screen_supported(),
             "mode": self.mode_name(),
             "active": self.active(now),
-            "agents": self.agents,
+            "agents": self.agents(),
+            "waiting": self.waiting,
+            "agentsAfter": self.saved.agents_after,
+            "sharing": self.sharing.holds(now),
             "endsIn": self.ends_at().map(|at| (at - now).max(0)),
             "tailMinutes": prefs.tail_minutes,
             "screen": prefs.screen,
             "battery": prefs.battery,
             "floor": prefs.floor,
-            "power": power,
+            "countWaiting": prefs.count_waiting,
         })
     }
 }

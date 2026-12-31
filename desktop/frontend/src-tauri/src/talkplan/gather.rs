@@ -52,6 +52,8 @@ pub(crate) fn local_projects(app: &AppHandle) -> Vec<TalkProject> {
                 .map(|a| TalkAction {
                     name: string_of(a, "name"),
                     label: string_of(a, "label"),
+                    cmd: string_of(a, "cmd"),
+                    page: string_of(a, "type") == "app",
                 })
                 .filter(|a| !a.name.is_empty())
                 .collect(),

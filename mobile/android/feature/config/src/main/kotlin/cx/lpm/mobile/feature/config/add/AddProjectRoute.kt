@@ -23,6 +23,7 @@ import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.core.navigation.InteractiveDismissDisabled
 import cx.lpm.mobile.core.navigation.SheetStack
 import cx.lpm.mobile.core.navigation.rememberSheetNavigator
@@ -66,12 +67,21 @@ fun AddProjectRoute(
             onBranch = viewModel::editBranch,
             onHostPick = viewModel::pickHost,
             onHost = viewModel::editHost,
+            onLeaveHost = viewModel::leaveHost,
             onUser = viewModel::editUser,
             onPort = viewModel::editPort,
             onIdentityFile = viewModel::editIdentityFile,
             onRemoteDir = viewModel::editRemoteDir,
             onName = viewModel::editName,
             onLeaveName = viewModel::leaveName
+        )
+    }
+    val checkActions = remember(viewModel) {
+        SshCheckActions(
+            onAddAnyway = viewModel::addAnyway,
+            onFaultTold = viewModel::sshFaultTold,
+            onTrust = viewModel::trustServer,
+            onClear = viewModel::clearCheck
         )
     }
     SheetStack(navigator, modifier) { page ->
@@ -104,6 +114,7 @@ fun AddProjectRoute(
             )
         }
     }
+    SshCheckAlerts(state.sshCheck, state.draft.host.trimmingWhitespace(), checkActions)
     state.mutationError?.let { error ->
         LpmAlert(
             title = stringResource(R.string.config_add_failed),
@@ -147,7 +158,7 @@ fun AddProjectScreen(
             ),
             onConfirm = onCreate,
             confirmEnabled = state.canCreate,
-            busy = state.saving
+            busy = state.busy
         )
         Column(
             Modifier

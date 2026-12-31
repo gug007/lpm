@@ -9,6 +9,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import cx.lpm.mobile.core.data.prefs.ProjectNotifyLevel
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AppTip
 import cx.lpm.mobile.core.model.AutomationAtWork
@@ -76,6 +77,7 @@ class ProjectsScreenTest {
                     duplicate = { events += "duplicate ${it.name}" },
                     move = { p, f -> events += "move ${p.name} to $f" },
                     setPinned = { p, on -> events += "pin ${p.name} $on" },
+                    setNotifyLevel = { p, level -> events += "hear ${p.name} $level" },
                     openAutomation = { events += "open ${it.jobId}" },
                     stopAutomation = { events += "stop ${it.jobId}" }
                 ),
@@ -126,6 +128,31 @@ class ProjectsScreenTest {
         compose.onNodeWithText("blog").performTouchInput { longClick() }
         compose.onNodeWithText("Duplicate").performClick()
         assertEquals(listOf("move blog to null", "duplicate blog"), events)
+    }
+
+    @Test
+    fun aRowSetsHowMuchOfItsProjectIsHeardAndACopyFollowsItsOriginal() {
+        val blog = ProjectsListRow.ProjectEntry(
+            project("blog"),
+            indented = false,
+            pending = false,
+            stale = false,
+            queued = emptyList(),
+            agents = emptyList(),
+            folderId = null,
+            notify = ProjectNotifyLevel.Waiting
+        )
+        val copy = blog.copy(project = project("blog-2", parent = "blog"), notify = null)
+        show(ProjectsUiState(rows = listOf(blog, copy), listIsEmpty = false, loaded = true))
+        compose.onNodeWithText("blog").performTouchInput { longClick() }
+        compose.onNodeWithText("Notifications").performClick()
+        compose.onNodeWithText("Only when it needs me").assertExists()
+        compose.onNodeWithContentDescription("selected", useUnmergedTree = true).assertExists()
+        compose.onNodeWithText("Off").performClick()
+        assertEquals(listOf("hear blog Off"), events)
+        compose.onNodeWithText("blog-2").performTouchInput { longClick() }
+        compose.onNodeWithText("Duplicate").assertExists()
+        compose.onNodeWithText("Notifications").assertDoesNotExist()
     }
 
     @Test

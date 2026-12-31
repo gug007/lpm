@@ -69,6 +69,21 @@ describe("MoveAgentsDialog", () => {
     expect(onMove).toHaveBeenCalledOnce();
   });
 
+  it("leaves out the ones unticked, and has nothing to move with none ticked", () => {
+    const all = [project("api", "t1", "t2"), project("web", "t3"), twin];
+    show(all, all);
+    const boxes = () => [...document.querySelectorAll<HTMLInputElement>('input[type="checkbox"]')];
+    expect(boxes().map((box) => box.checked)).toEqual([true, true]);
+    act(() => boxes()[1].click());
+    expect(document.body.textContent).toContain("Move 1 agent to Mac Studio?");
+    expect(rows()[1]).toContain("Stays here");
+    act(() => button("Move 1 agent").click());
+    expect(onMove.mock.calls[0][0].map((a: { terminalId: string }) => a.terminalId)).toEqual(["t1", "t3"]);
+
+    act(() => boxes()[0].click());
+    expect(button("Move agents").disabled).toBe(true);
+  });
+
   it("moves nothing on Cancel", () => {
     const all = [project("api", "t1"), twin];
     show(all, all);

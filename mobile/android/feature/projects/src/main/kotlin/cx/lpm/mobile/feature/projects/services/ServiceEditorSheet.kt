@@ -28,13 +28,15 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
+import cx.lpm.mobile.core.designsystem.component.AsksToSave
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
-import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
+import cx.lpm.mobile.core.designsystem.component.UnsavedEdit
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.designsystem.component.rememberSaveGuard
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
@@ -72,6 +74,7 @@ private fun ServiceEditorContent(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     val sheet = rememberModalSheetState()
+    val guard = rememberSaveGuard()
     val dismiss by rememberUpdatedState(onDismiss)
     val stale = state.stale
     LaunchedEffect(state.done, stale) { if (state.done && stale == null) sheet.dismiss(dismiss) }
@@ -79,10 +82,24 @@ private fun ServiceEditorContent(
         onDismissRequest = onDismiss,
         modifier = modifier,
         state = sheet,
-        dismissible = !state.saving && !state.unsaved
+        dismissible = guard.free,
+        onDismissAttempt = guard::leave
     ) {
-        val close = { sheet.dismiss(onDismiss) }
-        val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = close)
+        AsksToSave(
+            guard = guard,
+            edit = if (state.unsaved) {
+                UnsavedEdit(
+                    name = editingKey,
+                    noun = stringResource(R.string.service_noun),
+                    blocked = state.draft.problemText(state.otherServices)
+                )
+            } else {
+                null
+            },
+            saving = state.saving,
+            onSave = viewModel::save,
+            onClose = { sheet.dismiss(onDismiss) }
+        )
         LpmTopBar(
             title = stringResource(
                 if (state.editing) R.string.service_edit_title else R.string.service_add_title
@@ -92,7 +109,7 @@ private fun ServiceEditorContent(
             leading = {
                 GlassCapsuleButton(
                     text = stringResource(R.string.cancel),
-                    onClick = { guard(close) }
+                    onClick = guard::leave
                 )
             },
             trailing = {

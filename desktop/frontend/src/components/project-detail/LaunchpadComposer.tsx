@@ -18,6 +18,7 @@ export function LaunchpadComposer({
   option,
   header,
   controls,
+  blocked,
   focusRequest,
   fontSize,
   onStart,
@@ -26,6 +27,8 @@ export function LaunchpadComposer({
   option: LaunchpadOption;
   header: ReactNode;
   controls: ReactNode;
+  // Why its agent can't start here.
+  blocked?: ReactNode;
   focusRequest: number;
   // The field's text size, in px.
   fontSize: number;
@@ -68,6 +71,7 @@ export function LaunchpadComposer({
           placeholder: `Task for ${option.label} (optional)`,
           label: `Start ${option.label}`,
           controls,
+          blocked,
           start: onStart,
         }}
       />

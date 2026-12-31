@@ -168,3 +168,15 @@ fn a_phones_new_take_waits_for_the_one_its_lost_link_left_open() {
     assert!(!new.load(Ordering::SeqCst));
     assert!(!other.load(Ordering::SeqCst));
 }
+
+#[test]
+fn a_hint_says_whose_names_to_listen_for() {
+    let named = |project: Option<&str>| {
+        Some(Names {
+            project: project.map(String::from),
+        })
+    };
+    assert_eq!(Names::hinted("talk"), named(None));
+    assert_eq!(Names::hinted("project:saas-app"), named(Some("saas-app")));
+    assert_eq!(Names::hinted("something newer"), None);
+}

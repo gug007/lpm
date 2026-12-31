@@ -77,12 +77,15 @@
     <string name="pairing_title_adding">Add a machine</string>
     <string name="pairing_title_repair">Pair “%1$s” again</string>
     <string name="port">Port</string>
-    <string name="scanner_denied">Camera access is off. Enable it in Settings, or enter the code manually.</string>
+    <string name="scanner_denied">Camera access is off</string>
+    <string name="scanner_denied_detail">Turn it on in Settings to scan the code, or type the code that your computer shows.</string>
+    <string name="scanner_enter_code">Enter the Code Instead</string>
     <string name="scanner_hint">Scan the QR from lpm: + above your projects → Phone → Pair a device</string>
     <string name="scanner_open_settings">Open Settings</string>
     <string name="scanner_torch_off">Turn Torch Off</string>
     <string name="scanner_torch_on">Turn Torch On</string>
     <string name="scanner_unavailable">Camera unavailable</string>
+    <string name="send_link">Need lpm on your computer? Send the link</string>
     <string name="settings">Settings</string>
     <string name="this_mac">this computer</string>
     <string name="try_again_title">Try Again</string>

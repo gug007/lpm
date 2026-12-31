@@ -89,8 +89,10 @@ mod tests {
                         verb: TalkVerb::Restart,
                         project: "saas-app".into(),
                         services: vec!["web".into()],
-                        action: String::new(),
-                        label: String::new(),
+                        action: "deploy".into(),
+                        label: "Deploy".into(),
+                        cmd: "./deploy.sh --token abc".into(),
+                        page: false,
                     }],
                     ..TalkPlan::default()
                 },
@@ -107,6 +109,7 @@ mod tests {
         let answer = as_answer(&plan);
         assert_eq!(answer["kind"], "parts");
         assert_eq!(answer["parts"][0]["steps"][0]["do"], "restart");
+        assert!(!answer.to_string().contains("deploy.sh"));
         assert_eq!(answer["parts"][1]["where"], "worktree");
         assert_eq!(answer["parts"][1]["when"], "now");
         assert_eq!(answer["parts"][1]["todo"], Value::Null);

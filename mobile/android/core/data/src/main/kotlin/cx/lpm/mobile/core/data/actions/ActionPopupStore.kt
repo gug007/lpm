@@ -7,6 +7,8 @@ import cx.lpm.mobile.core.data.session.GenerationTimeout
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.model.ActionPageErrors
+import cx.lpm.mobile.core.model.ActionPageFailure
 import cx.lpm.mobile.core.model.ActionPageView
 import cx.lpm.mobile.core.model.ActionPopupContent
 import cx.lpm.mobile.core.model.ActionPopupCopy
@@ -23,6 +25,9 @@ sealed interface ActionPopupPhase {
 
     /** [retry] is false when asking again can't help (a config problem, an unknown format). */
     data class Failed(val message: String, val retry: Boolean) : ActionPopupPhase
+
+    /** A mini app's page couldn't be made from its command or file. */
+    data class Broken(val failure: ActionPageFailure) : ActionPopupPhase
 
     data class Shown(val content: ActionPopupContent) : ActionPopupPhase
 }
@@ -42,7 +47,11 @@ data class ActionPopupState(
     /** The answer on its way loads the page anew even when it's the same (Refresh). */
     val reloadOnAnswer: Boolean = false,
     /** Why the last ask failed while a page stayed on show. */
-    val refreshFailure: String? = null
+    val refreshFailure: String? = null,
+    /** What went wrong on the page on show. */
+    val errors: ActionPageErrors = ActionPageErrors(),
+    /** Counts the times the page's script must forget what it told so far. */
+    val clears: Int = 0
 ) {
     val content: ActionPopupContent? get() = (phase as? ActionPopupPhase.Shown)?.content
 
@@ -68,6 +77,13 @@ data class ActionPopupState(
         } else {
             settled.copy(phase = ActionPopupPhase.Failed(reply.error, retry = true)) to false
         }
+        val failure = content.failed.takeIf { reply.view == ActionPageView.Tab }
+        if (failure != null) {
+            return settled.copy(
+                phase = ActionPopupPhase.Broken(failure),
+                refreshFailure = null
+            ) to false
+        }
         val html = content.html
         if (html == null || content.error.isNotEmpty()) {
             val message = content.error.ifEmpty { ActionPopupCopy.couldNotOpen(reply.view) }
@@ -82,7 +98,8 @@ data class ActionPopupState(
             phase = ActionPopupPhase.Shown(content),
             page = if (samePage) page else page + 1,
             pushes = if (samePage && newRun) pushes + 1 else pushes,
-            refreshFailure = null
+            refreshFailure = null,
+            errors = if (samePage) errors else errors.startedOver()
         ) to (content.stale && !askedFresh)
     }
 
@@ -191,6 +208,15 @@ class ActionPopupStore(private val session: MacSession) : SessionStore {
             it.copy(phase = ActionPopupPhase.Failed(ActionPopupCopy.stopped(view), retry = true))
         }
     }
+
+    /** What the page's script says went wrong on it. */
+    fun pageReported(report: String, project: String, action: String, view: ActionPageView) =
+        change(popupKey(view, project, action)) { it.copy(errors = it.errors.take(report)) }
+
+    fun clearErrors(project: String, action: String, view: ActionPageView) =
+        change(popupKey(view, project, action)) {
+            it.copy(errors = it.errors.cleared(), clears = it.clears + 1)
+        }
 
     fun close(project: String, action: String, view: ActionPageView = ActionPageView.Popup) {
         val key = popupKey(view, project, action)

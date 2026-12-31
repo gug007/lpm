@@ -60,6 +60,29 @@ afterEach(() => {
   container.remove();
 });
 
+describe("a whole copy", () => {
+  const AWAY = { ...WHOLE, lastSyncedAt: Date.now() - 26 * 3600e3, lastError: "that computer is not connected" };
+
+  it("says up front that edits here are replaced, unless syncing is paused", async () => {
+    await bar(WHOLE);
+    expect(text()).toContain("just now · 3 files");
+    expect(text()).toContain("Edits here are replaced");
+    await bar({ ...WHOLE, paused: "you paused it" });
+    expect(text()).not.toContain("Edits here are replaced");
+  });
+
+  it("keeps saying how old it is while updates don't come", async () => {
+    await bar(AWAY);
+    expect(text()).toContain("Last updated 1d ago·not connected");
+    expect(names()).toContain("Retry now");
+    await card(AWAY);
+    expect(text()).toContain("Waiting for Studio");
+    expect(text()).toContain("Last updated 1d ago · not connected");
+    await bar({ ...AWAY, lastError: "the disk is full" });
+    expect(text()).toContain("Last updated 1d ago·the disk is full");
+  });
+});
+
 describe("a copy whose first sync isn't through", () => {
   it("never reads as a whole one above its terminals", async () => {
     await bar(SETTING_UP);

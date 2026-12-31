@@ -91,6 +91,47 @@ class ServiceRestartTest {
     }
 
     @Test
+    fun `a running service restarts until the Mac answers, whatever lists come before`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf(LpmClient.SERVICE_RESTART_FEATURE))
+        socket.projects(ended)
+        settle()
+        h.projects.restartService("storefront", "web")
+        socket.projects(ended)
+        settle()
+        assertEquals(
+            mapOf("web" to true),
+            h.projects.state.value.pendingServiceToggle["storefront"]
+        )
+        socket.receive(
+            """{"t":"restartService","ok":true,"name":"storefront","service":"web"}"""
+        )
+        settle()
+        assertEquals(
+            emptyMap<String, Boolean>(),
+            h.projects.state.value.pendingServiceToggle["storefront"]
+        )
+    }
+
+    @Test
+    fun `why one that ended didn't come back shows under it`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf(LpmClient.SERVICE_RESTART_FEATURE))
+        socket.projects(ended)
+        settle()
+        h.projects.restartService("storefront", "api")
+        socket.receive(
+            """{"t":"restartService","ok":false,"error":"api needs KEY.","name":"storefront",""" +
+                """"service":"api"}"""
+        )
+        settle()
+        val state = h.projects.state.value
+        assertEquals(mapOf("api" to "api needs KEY."), state.startRefusals["storefront"])
+        assertEquals(emptyMap<String, Boolean>(), state.pendingServiceToggle["storefront"])
+        assertEquals(null, h.session.alerts.alerts.value.actionError)
+    }
+
+    @Test
     fun `a refused restart surfaces its error, a taken one re-asks for the list`() = runTest {
         val h = SessionHarness(this)
         val socket = h.connectReady(features = listOf(LpmClient.SERVICE_RESTART_FEATURE))

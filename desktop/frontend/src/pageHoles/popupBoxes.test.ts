@@ -72,6 +72,15 @@ describe("openPopups", () => {
     expect(drawn).toContain(submenu);
   });
 
+  it("still watches a menu inside the app that starts out transparent", () => {
+    const root = add(document.body, "", [0, 0, 900, 600]);
+    root.id = "root";
+    const menu = add(root, `${CARD}; position: fixed; opacity: 0`, [100, 50, 200, 120]);
+    expect(openPopups([menu])).toMatchObject({ boxes: [], drawn: [menu] });
+    menu.style.opacity = "1";
+    expect(openPopups([menu]).boxes).toHaveLength(1);
+  });
+
   it("reads a dialog as one box and how much its backdrop darkens", () => {
     const overlay = add(document.body, "position: fixed", [0, 0, 900, 600]);
     add(overlay, "position: absolute; background-color: rgba(0, 0, 0, 0.5)", [0, 0, 900, 600]).dataset.modalBackdrop = "";

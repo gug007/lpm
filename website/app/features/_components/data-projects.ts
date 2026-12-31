@@ -131,7 +131,7 @@ export const PROJECTS_AREA: FeatureArea = {
     },
     {
       title: "Archive a project",
-      body: "Archive a project you're done with: it leaves the sidebar, its services stop, and its automations pause, while its config, notes, and folder stay. More → Archive shows the space each one takes, frees disk space by moving node_modules and build folders to the Trash, and brings a project back, or opens it without unarchiving.",
+      body: "Archive a project you're done with: it leaves the sidebar, its services stop, and its automations pause, while its config, notes, and folder stay. More → Archive shows the space each one takes, frees disk space by deleting packages and build files, which the next Start or build brings back, and brings a project back, or opens it without unarchiving.",
       since: "0.7.62",
       href: lessonPath("archive-projects"),
       linkLabel: "Watch the archiving lesson",

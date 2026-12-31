@@ -16,7 +16,10 @@ struct TalkStepRows: View {
                 ForEach(Array(plan.steps.enumerated()), id: \.offset) { index, step in
                     TalkPlanRow(icon: step.verb.icon, title: step.verb.title,
                                 connects: index < plan.steps.count - 1) {
-                        Text(talk.stepLine(step))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(talk.stepLine(step))
+                            TalkStepCommand(step: step)
+                        }
                     } change: {
                         Menu {
                             menu(step, at: index)
@@ -84,6 +87,30 @@ struct TalkStepRows: View {
             Label(title, systemImage: "checkmark")
         } else {
             Text(title)
+        }
+    }
+}
+
+/// Under an action's name, what approving it does: the command it runs, on one
+/// line, or that it opens a page.
+struct TalkStepCommand: View {
+    let step: TalkStep
+
+    private var command: String {
+        step.cmd.split(whereSeparator: \.isNewline).joined(separator: " ")
+    }
+
+    var body: some View {
+        if step.opensPage {
+            Text("Opens a page")
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+        } else if !command.isEmpty {
+            Text(command)
+                .font(.footnote.monospaced())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+                .truncationMode(.tail)
         }
     }
 }

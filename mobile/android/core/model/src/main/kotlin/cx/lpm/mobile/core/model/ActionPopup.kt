@@ -76,7 +76,12 @@ data class ActionPopupContent(
      * The token the page's own files are fetched under, when it's a file on the Mac;
      * null for a page a command made or the config holds.
      */
-    val files: String? = null
+    val files: String? = null,
+    /**
+     * What the page is made from and how that failed, when its command or file is why
+     * there's none.
+     */
+    val failed: ActionPageFailure? = null
 ) {
     companion object {
         fun parse(o: JsonObject): ActionPopupContent = ActionPopupContent(
@@ -89,7 +94,31 @@ data class ActionPopupContent(
             updatedAt = o.numberLong("updatedAt") ?: 0,
             stale = o.bool("stale") ?: false,
             refreshError = o.string("refreshError").orEmpty(),
-            files = o.string("files")?.takeIf { it.isNotEmpty() }
+            files = o.string("files")?.takeIf { it.isNotEmpty() },
+            failed = o.obj("failed")?.let(ActionPageFailure::parse)
+        )
+    }
+}
+
+/** Why a page couldn't be made from its command or file (iOS `ActionPageFailure`). */
+data class ActionPageFailure(
+    /** The command's line, or the file's path as the config has it. */
+    val source: String,
+    val command: Boolean,
+    /** How the command ended, "exited with 1"; empty for a file. */
+    val ended: String,
+    /** What the command printed to stderr, or what's wrong with the file. */
+    val said: String
+) {
+    /** What it's made from as the screen shows it, a command with its prompt sign. */
+    val line: String get() = if (command) "$ $source" else source
+
+    companion object {
+        fun parse(o: JsonObject) = ActionPageFailure(
+            source = o.string("source").orEmpty(),
+            command = o.bool("command") ?: false,
+            ended = o.string("ended").orEmpty(),
+            said = o.string("said").orEmpty()
         )
     }
 }

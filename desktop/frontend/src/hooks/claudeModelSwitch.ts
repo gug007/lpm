@@ -2,10 +2,9 @@ import { answerAgentDialog, readAgentDialog } from "../agentDialogScreen";
 import { claudeSwitchCommand, switchEffectiveEffort, ULTRACODE, ULTRACODE_OFF, type ModelPick } from "../agentModelSwitch";
 import { claudeRefusals, claudeSaidLast, claudeSwitchConfirm, claudeUltracodeMark } from "../claudeReadback";
 import { deliveryRunning } from "../components/terminal/deliveries";
-import { toast } from "../notifications/toast";
 import { agentModelPick, setAgentModelPick } from "../store/agentModelPicks";
 import { noteClaudeSwitch } from "../store/claudeLevelSet";
-import { sessionLive, submitWhenFree, waitFor, type ModelSwitchRun } from "./modelSwitchRun";
+import { sessionLive, submitWhenFree, tellWhy, waitFor, type ModelSwitchRun } from "./modelSwitchRun";
 
 // How long a command may take to be typed and entered, which goes on after submit
 // returns, and for seconds on a busy computer or a far one.
@@ -48,7 +47,7 @@ async function confirmed(run: ModelSwitchRun, kind: keyof ModelPick, value: stri
   if (await took()) return true;
   if (!asks(run)) return false;
   if (await confirmSwitch(run)) return took();
-  toast.error(ANSWER_THERE);
+  tellWhy(run, ANSWER_THERE);
   return false;
 }
 
@@ -71,7 +70,7 @@ export async function applyClaude(run: ModelSwitchRun): Promise<Partial<ModelPic
     const delivery = await submitWhenFree(run, claudeSwitchCommand(kind, value));
     if (delivery !== "sent") {
       if (delivery === "busy") {
-        toast.error(`Couldn't send /${kind} — the terminal is still busy.`);
+        tellWhy(run, `Couldn't send /${kind} — the terminal is still busy.`);
       }
       break;
     }
@@ -83,11 +82,11 @@ export async function applyClaude(run: ModelSwitchRun): Promise<Partial<ModelPic
       return asks(run) ? "asks" : null;
     }, CLAUDE_REFUSAL_MS);
     if (answer === "refused") {
-      toast.error(`Claude wouldn't take ${kind} "${value}" — see the terminal for what it offers.`);
+      tellWhy(run, `Claude wouldn't take ${kind} "${value}" — see the terminal for what it offers.`);
       break;
     }
     if (answer === "asks" && !(await confirmSwitch(run))) {
-      toast.error(ANSWER_THERE);
+      tellWhy(run, ANSWER_THERE);
       break;
     }
     if (!(await confirmed(run, kind, value))) break;

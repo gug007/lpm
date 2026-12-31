@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { Modal } from "../ui/Modal";
 import type { ActionInfo } from "../../types";
+import { CommandPreview } from "./CommandPreview";
 
 interface ActionInputsModalProps {
   projectName: string;
@@ -126,6 +127,7 @@ export function ActionInputsModal({
               )}
             </label>
           ))}
+          <CommandPreview action={action} values={values} />
         </div>
         <div className="flex shrink-0 justify-end gap-2 border-t border-[var(--border)] px-5 py-3">
           <button

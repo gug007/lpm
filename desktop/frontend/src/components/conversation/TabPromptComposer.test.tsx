@@ -51,7 +51,8 @@ vi.mock("../../store/messageHistory", () => ({
     return { id: "d1", before: null };
   },
 }));
-vi.mock("../../store/sendLater", () => ({
+vi.mock("../../store/sendLater", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../store/sendLater")>()),
   schedulePrompt: async (prompt: { kind: string; text: string }) => {
     calls.queued.push(prompt);
     return { id: "q1", ...prompt };

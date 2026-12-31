@@ -176,8 +176,14 @@ class TalkStore(private val session: MacSession) : SessionStore {
             return TalkFocus(projectOnScreen.orEmpty())
         }
 
-    fun tryAgain() {
+    /** Back to the field: the sentence again, or from a change that failed, the change. */
+    fun editSentence() {
         mutable.update { it.copy(phase = TalkPhase.Ask) }
+    }
+
+    /** The same with the field empty, for a new take. */
+    fun sayAgain() {
+        mutable.update { it.copy(phase = TalkPhase.Ask, text = "") }
     }
 
     /** "Ask something else": the field again, empty. */

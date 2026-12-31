@@ -1,11 +1,15 @@
 import { z } from "zod";
 import type { main } from "../../bridge/models";
 import type { SshTarget } from "../peer/sshTarget";
+import { hostLineProblem } from "./sshHostLine";
 import { portInputSchema, projectNameSchema, sshHostSchema, sshUserSchema } from "./schemas";
 
 export const sshProjectSchema = z.object({
   name: projectNameSchema,
-  host: sshHostSchema,
+  host: sshHostSchema.superRefine((text, ctx) => {
+    const problem = hostLineProblem(text);
+    if (problem) ctx.addIssue({ code: "custom", message: problem });
+  }),
   user: sshUserSchema,
   port: portInputSchema,
   key: z.string().trim(),

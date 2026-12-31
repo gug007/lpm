@@ -27,6 +27,7 @@ import { FilesHeader } from "./FilesHeader";
 import { FilesRail } from "./FilesRail";
 import type { RowTarget } from "./FilesRow";
 import { FilesRowMenu } from "./FilesRowMenu";
+import { FilesUploadDialog } from "./FilesUploadDialog";
 import { underIgnored } from "./gitDecorations";
 import { FilesTree, type ActivateOptions, type CursorRequest } from "./FilesTree";
 import type { IndexEntry } from "./filesFilter";
@@ -60,6 +61,7 @@ import { useFilesChords } from "./useFilesChords";
 import { CHANGES_ZOOM_KEY } from "./useDiffLayout";
 import { useFilesSearch } from "./useFilesSearch";
 import { useRankedFiles } from "./useRankedFiles";
+import { canUpload, useFileUploads } from "./useFileUploads";
 import { useTreeEdits } from "./useTreeEdits";
 import { useTreeExpansion } from "./useTreeExpansion";
 import { useTypedPathRow } from "./useTypedPathRow";
@@ -173,6 +175,7 @@ export function FilesPane({
   const [cursorRequest, setCursorRequest] = useState<CursorRequest | null>(null);
   const [menu, setMenu] = useState<RowTarget | null>(null);
   const downloads = useAppStore((s) => canDownload(s.projects.find((p) => p.name === projectName)));
+  const takesUploads = useAppStore((s) => !review && canUpload(s.projects.find((p) => p.name === projectName)));
   const [splitFits, setSplitFits] = useState(true);
   const shownRef = useRef(buffer.file);
   shownRef.current = buffer.file;
@@ -319,6 +322,8 @@ export function FilesPane({
     dirtyPaths: buffer.dirtyPaths,
   });
 
+  const uploads = useFileUploads({ root: projectRoot, load, expandDirs });
+
   const stepFile = useCallback(
     (delta: 1 | -1) => {
       const next = adjacentFile(filtering ? (ranked?.entries ?? []) : rows, selectedPath, delta);
@@ -412,6 +417,7 @@ export function FilesPane({
           onCheck={commit.onCheck}
           onCursorChange={onCursorChange}
           edits={review ? undefined : edits}
+          uploads={takesUploads ? uploads : undefined}
         />
       )}
     </FilesRail>
@@ -561,10 +567,16 @@ export function FilesPane({
           edits={review ? undefined : edits}
           onDiscard={decorations.has(menu.path) && !git.readOnlyScope ? () => git.discard.request(menu) : undefined}
           onDownload={downloads && !menu.isDir ? () => void downloadFile(projectRoot, menu.path) : undefined}
+          onUpload={takesUploads && menu.isDir ? () => uploads.pick(menu.path) : undefined}
           ignored={underIgnored(menu.path, ignoredPaths)}
           onClose={() => setMenu(null)}
         />
       )}
+      <FilesUploadDialog
+        question={uploads.question}
+        rootName={basename(projectRoot) || projectName}
+        onAnswer={uploads.answer}
+      />
       <FilesDiscardDialog
         target={git.discard.target}
         busy={git.discard.busy}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { readDisk } from "../diskApi";
-import { addUpCouldGo } from "../diskCouldGo";
+import { addUpCouldGo, type CouldGo } from "../diskCouldGo";
 import type { DiskSpace } from "../diskSpace";
 import { isNearlyFull } from "../storageFull";
 import { useTerminalStorageFull as useHeard } from "../store/terminalStorageFull";
@@ -14,7 +14,7 @@ const LOOK = { firstDelayMs: 0, everyMs: 30_000, focusThrottleMs: 3_000 };
 export function useTerminalStorageFull(id: string, machine: string, visible: boolean, held: boolean) {
   const heard = useHeard((s) => !!s.heard[id]);
   const [disk, setDisk] = useState<DiskSpace | null>(null);
-  const [couldGo, setCouldGo] = useState<number | null>(null);
+  const [couldGo, setCouldGo] = useState<CouldGo | null>(null);
   const hide = useCallback(() => {
     setDisk(null);
     setCouldGo(null);
@@ -34,7 +34,11 @@ export function useTerminalStorageFull(id: string, machine: string, visible: boo
   );
 
   const adds = looks && !!disk;
-  useEffect(() => (adds ? addUpCouldGo(machine, setCouldGo) : undefined), [adds, machine]);
+  useEffect(() => {
+    if (!adds) return;
+    setCouldGo(null);
+    return addUpCouldGo(machine, setCouldGo);
+  }, [adds, machine]);
 
   const dismiss = useCallback(() => {
     hide();

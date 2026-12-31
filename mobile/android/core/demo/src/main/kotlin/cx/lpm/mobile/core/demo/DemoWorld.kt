@@ -155,8 +155,15 @@ internal class DemoWorld(val clock: Clock) {
     var keepAwakeMode = "agents"
     var keepAwakeEndsAt: Long? = null
 
+    /** A set time picked while it follows agents goes back to them. */
+    var keepAwakeAgentsAfter = false
+
     /** Lock or Sleep: whether the demo Mac sleeps once its agents finish. */
     var powerArmed = false
+
+    /** The disk: which item a cleanup is on, and whether one made room. */
+    var diskStep: Int? = null
+    var diskCleaned = false
 
     // The Mac mini this Mac connects to (DemoMachines).
     var macMiniTrouble: Dict =
@@ -237,6 +244,9 @@ internal class DemoWorld(val clock: Clock) {
         var limitStop: Dict? = null,
         // The permission mode its Claude is in.
         var mode: String = "default",
+        // The model and level its agent runs on; empty for the ones it starts with.
+        var model: String = "",
+        var effort: String = "",
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: List<Dict> = emptyList(),
         // On a fork: its number among the forks of its conversation, and the tab that

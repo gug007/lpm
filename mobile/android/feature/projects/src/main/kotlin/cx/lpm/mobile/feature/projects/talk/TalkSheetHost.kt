@@ -72,7 +72,11 @@ internal fun TalkSheetHost(
             actions = TalkSheetActions(
                 setText = viewModel::setText,
                 makePlan = viewModel::makePlan,
-                tryAgain = viewModel::tryAgain,
+                edit = viewModel::editSentence,
+                sayAgain = {
+                    viewModel.sayAgain()
+                    dictate()
+                },
                 close = viewModel::close,
                 cancel = viewModel::cancel,
                 askAgain = { if (viewModel.askAgain()) dictate() },

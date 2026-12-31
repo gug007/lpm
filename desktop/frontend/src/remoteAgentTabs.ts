@@ -7,6 +7,7 @@ import { closedSessions } from "./closedSessions";
 import type { TerminalViewHandle } from "./components/TerminalView";
 import type { TerminalStartOpts } from "./hooks/terminals/types";
 import { promptAgent } from "./promptSlot";
+import { DEFAULT_SHELL } from "./shells";
 import { findAICLI } from "./slashCommands";
 import { AI_CLI_OPTIONS, aiEfforts, aiModels, type ActionInfo, type AICLI } from "./types";
 
@@ -47,6 +48,8 @@ export interface RemoteTabRequest {
   account?: SessionAccount;
   // A command typed into a new plain terminal and left there to run by hand.
   typed?: string;
+  // The command that puts an agent this computer doesn't have on it, run in a tab.
+  install?: string;
   // Asked for at this Mac: put the project and its new tab on screen.
   focus?: boolean;
 }
@@ -107,6 +110,11 @@ export function agentTabCommand(
     };
   }
   return { label: launch.label || cli.label, cmd: cli.value, opts: { prompt, ...pinned } };
+}
+
+// Runs an agent's install for a phone, as the new tab box's Install does.
+export function runRemoteInstall(view: TerminalViewHandle | null, command: string, background: boolean): void {
+  void view?.createTerminalWithCmd(command, command, { background, shell: DEFAULT_SHELL });
 }
 
 // Opens the agent a phone (or a to-do) asked for behind whatever this Mac

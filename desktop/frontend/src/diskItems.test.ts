@@ -7,7 +7,7 @@ import {
   itemNote,
   keepPlace,
   leftAloneTitle,
-  UNCHECKED,
+  recentBytes,
   type DiskItem,
 } from "./diskItems";
 import { formatDisk } from "./formatDisk";
@@ -99,6 +99,28 @@ describe("groupRows", () => {
   it("names the caches it found", () => {
     const [caches] = groupRows([item("cache/npm", { name: "npm" }), item("cache/go", { name: "Go", bytes: 1 })], NO_PICKS);
     expect(caches!.text).toBe("Kept by npm and Go to install faster");
+  });
+});
+
+describe("recentBytes", () => {
+  const now = 100 * 86_400_000;
+  const at = (daysAgo: number) => 100 * 86_400 - daysAgo * 86_400;
+  const own = [
+    item("build/web", { usedAt: at(9) }),
+    item("build/api", { usedAt: at(0.5), tick: false }),
+    item("build/game", { usedAt: at(0.5), tick: false, note: "Unity can take hours to make it again" }),
+  ];
+  const left = (items: DiskItem[], chosen = NO_PICKS) => recentBytes(groupRows(items, chosen)[0]!, chosen, now);
+
+  it("says how much was left out for being used in the last day, and nothing else", () => {
+    expect(left(own)).toBe(GB);
+    expect(left([own[0]!, own[2]!])).toBe(0);
+  });
+
+  it("says nothing of a full group, or once someone chose", () => {
+    expect(left([own[0]!])).toBe(0);
+    expect(left(own, picks({ "build/web": true }))).toBe(0);
+    expect(left(own, picks({ "run/1": false }))).toBe(GB);
   });
 });
 
@@ -218,6 +240,6 @@ describe("wording", () => {
     const left = (id: string, reason = { why: "Its services are running", inUse: true }) => ({ id, name: id, ...reason });
     expect(leftAloneTitle([left("project/web")])).toBe("1 project is in use, so lpm leaves it alone");
     expect(leftAloneTitle([left("project/web"), left("cache/npm")])).toBe("2 things are in use, so lpm leaves them alone");
-    expect(leftAloneTitle([left("project/web"), left("project/api", UNCHECKED)])).toBe("lpm leaves 2 projects alone");
+    expect(leftAloneTitle([left("project/web"), left("project/api", { why: "It couldn't be read", inUse: false })])).toBe("lpm leaves 2 projects alone");
   });
 });

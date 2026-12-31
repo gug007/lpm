@@ -28,6 +28,8 @@ extension DemoServer {
     private func setKeepAwake(_ mode: String, _ minutes: Int) -> String? {
         if !Self.keepAwakeModes.contains(mode) { return "Unknown Keep awake mode \"\(mode)\"." }
         if mode == "timed" && !Self.keepAwakeMinutes.contains(minutes) { return Self.keepAwakeTimeError }
+        world.keepAwakeAgentsAfter = mode == "timed"
+            && (world.keepAwakeMode == "agents" || (world.keepAwakeMode == "timed" && world.keepAwakeAgentsAfter))
         world.keepAwakeMode = mode
         world.keepAwakeEndsAt = mode == "timed" ? Date().addingTimeInterval(Double(minutes) * 60) : nil
         return nil
@@ -46,7 +48,7 @@ extension DemoServer {
         return nil
     }
 
-    private func pushKeepAwake() {
+    func pushKeepAwake() {
         pushAfter(0.2) { [weak self] in
             self.map { ["t": "keepAwake", "state": $0.keepAwakeState()] }
         }
@@ -54,7 +56,8 @@ extension DemoServer {
 
     private func keepAwakeState() -> [String: Any] {
         if let end = world.keepAwakeEndsAt, end <= Date() {
-            world.keepAwakeMode = "off"
+            world.keepAwakeMode = world.keepAwakeAgentsAfter ? "agents" : "off"
+            world.keepAwakeAgentsAfter = false
             world.keepAwakeEndsAt = nil
         }
         let mode = world.keepAwakeMode
@@ -65,6 +68,14 @@ extension DemoServer {
             "mode": mode,
             "active": mode != "off",
             "agents": mode == "agents" ? Self.keepAwakeAgents : 0,
+            "waiting": 0,
+            "countWaiting": true,
+            "agentsAfter": world.keepAwakeAgentsAfter,
+            "sharing": false,
+            "reach": NSNull(),
+            "sleepAfter": world.powerArmed,
+            "canSleep": true,
+            "canLock": true,
             "endsIn": endsIn,
             "tailMinutes": 5,
             "screen": true,

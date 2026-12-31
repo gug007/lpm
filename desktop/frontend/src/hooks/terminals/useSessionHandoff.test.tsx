@@ -12,18 +12,21 @@ const mocks = vi.hoisted(() => ({
   StopTerminal: vi.fn(async () => {}),
   queueSpawnTask: vi.fn(),
   toasts: new Map<string, string>(),
+  shown: [] as { id?: string; description?: string; action?: { label: string; onClick: () => void } }[],
+  openView: vi.fn(),
 }));
 
 vi.mock("../../../bridge/commands", () => mocks);
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../mirror", () => ({ IS_MIRROR_WINDOW: false }));
 vi.mock("../../store/app", () => ({
-  useAppStore: { getState: () => ({ queueSpawnTask: mocks.queueSpawnTask, selectProject: vi.fn() }) },
+  useAppStore: { getState: () => ({ queueSpawnTask: mocks.queueSpawnTask, selectProject: vi.fn(), projects: [], openProjectDetailView: mocks.openView }) },
 }));
 vi.mock("../../notifications/toast", () => {
   const show = (message: string, options: { id?: string } = {}) => {
     const id = options.id ?? `toast-${mocks.toasts.size}`;
     mocks.toasts.set(id, message);
+    mocks.shown.push(options);
     return id;
   };
   return { toast: { loading: show, success: show, error: show } };
@@ -55,6 +58,7 @@ beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   vi.clearAllMocks();
   mocks.toasts.clear();
+  mocks.shown.length = 0;
   root = createRoot(document.createElement("div"));
 });
 
@@ -70,6 +74,28 @@ describe("continuing a session on another computer", () => {
     mocks.HandoffSend.mockResolvedValueOnce({ branch: "main", carriesOn: false });
     expect(await move("t1", STUDIO)).toBe(true);
     expect([...mocks.toasts.values()]).toEqual(["Claude continues on Studio"]);
+  });
+
+  it("opens the project whose own work was in the way, on the computer it is on", async () => {
+    act(() => root.render(<Harness project="api" />));
+    const busy = "api has uncommitted changes of its own. Commit or discard them, then try again";
+    mocks.HandoffSend.mockResolvedValueOnce({ error: busy, branch: "", carriesOn: false });
+    await move("t1", STUDIO);
+    const { description, action } = mocks.shown.at(-1)!;
+    expect(description).toBe("api on Studio has uncommitted changes. Commit or discard them, then try again.");
+    expect(action?.label).toBe("Open api there");
+    action?.onClick();
+    expect(mocks.openView).toHaveBeenCalledWith("peer-ab12cd34-api", "changes");
+
+    const commits = "main has commits in api that the incoming work doesn't include. Push or merge them first";
+    mocks.HandoffSend.mockResolvedValueOnce({ error: commits, branch: "", carriesOn: false });
+    await move("t1", STUDIO);
+    expect(mocks.shown.at(-1)?.description).toContain("main in api on Studio has commits");
+    expect(mocks.shown.at(-1)?.action?.label).toBe("Open api there");
+
+    mocks.HandoffSend.mockResolvedValueOnce({ error: "the changes didn't arrive", branch: "", carriesOn: false });
+    await move("t1", STUDIO);
+    expect(mocks.shown.at(-1)).toMatchObject({ description: "the changes didn't arrive", action: undefined });
   });
 
   it("names this computer as said inside a sentence", async () => {

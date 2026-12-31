@@ -1,17 +1,14 @@
 import { useCallback, useEffect, useRef } from "react";
-import { claudeCurrentPick, claudeShownModel } from "../claudeReadback";
-import { codexCurrentPick, type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
+import { readPaneModel } from "../agentModelReadback";
+import { type ModelPick, type SwitchableCLI } from "../agentModelSwitch";
 import {
   captureInteractivePaneLog,
   interactivePaneOutputAt,
 } from "../components/InteractivePane";
-import {
-  agentModelPick,
-  mergeAgentModelPick,
-  setAgentModelName,
-} from "../store/agentModelPicks";
+import { agentModelPick } from "../store/agentModelPicks";
 import type { AgentSessionRef } from "../agentSession";
-import { loadAgentModels, machineOf } from "../agentModelCatalogLoad";
+import { loadAgentModels } from "../agentModelCatalogLoad";
+import { machineOf } from "../peer/markers";
 import { applyClaude } from "./claudeModelSwitch";
 import { applyCodex } from "./codexModelSwitch";
 import { useModelSwitching, whileSwitching } from "./modelSwitchLock";
@@ -20,11 +17,6 @@ import { useClaudeSessionLevel } from "./useClaudeSessionLevel";
 
 export { heldBySwitch, isSwitchingModel } from "./modelSwitchLock";
 
-// How far back a readback looks for what the agent runs. Claude's statements of
-// its level — the welcome banner, an "/effort" confirmation, the chip that
-// follows one — all scroll off the viewport; Codex keeps its own status line
-// live, so for it the viewport alone would do.
-const READBACK_LINES = 200;
 // The pane is re-read when its output stamp moves, checked this often; a burst
 // of output is collapsed into one read after it goes quiet.
 const READBACK_POLL_MS = 500;
@@ -85,16 +77,9 @@ export function useAgentModelSwitch({
   const screen = useCallback(() => captureInteractivePaneLog(terminalId, 0), [terminalId]);
 
   const refresh = useCallback(() => {
-    if (cli) {
-      const recent = captureInteractivePaneLog(terminalId, READBACK_LINES);
-      const shown = cli === "claude" ? claudeShownModel(recent) : null;
-      const now =
-        cli === "codex" ? codexCurrentPick(recent) : claudeCurrentPick(recent, screen(), shown);
-      if (now) mergeAgentModelPick(terminalId, now);
-      if (shown) setAgentModelName(terminalId, shown.model, shown.name);
-    }
+    if (cli) readPaneModel(terminalId, cli);
     return agentModelPick(terminalId);
-  }, [cli, screen, terminalId]);
+  }, [cli, terminalId]);
 
   useEffect(() => {
     if (cli) loadAgentModels(projectName);

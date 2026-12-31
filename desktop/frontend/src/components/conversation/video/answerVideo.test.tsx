@@ -372,6 +372,7 @@ describe("an answer's video", () => {
     withVideo(ready);
     click(poster());
     click(button("Speed, 1×"));
+    click(document.querySelectorAll<HTMLElement>('[role="menuitemradio"]')[1]);
     expect(player()!.playbackRate).toBe(1.25);
     expect(container.textContent).not.toContain("A coupon is checked twice.");
     click(button("Captions"));

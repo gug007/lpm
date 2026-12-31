@@ -3,10 +3,10 @@ package cx.lpm.mobile.core.model
 import kotlinx.serialization.json.JsonObject
 
 /**
- * A picture or video an answer names (PROTOCOL.md, An agent's conversation), fetched
+ * A picture, video or sound an answer names (PROTOCOL.md, An agent's conversation), fetched
  * off the Mac with `fileChunk` as it shows. [made]: lpm made it, so it shows large
- * under the answer's words rather than small. [duration] is a video's length in
- * seconds; [poster] the still explaincast keeps beside it. [version] is when the file was
+ * under the answer's words rather than small. [duration] is a video's or a sound's
+ * length in seconds; [gone]: a sound lpm made that isn't on the Mac anymore; [poster] the still explaincast keeps beside it. [version] is when the file was
  * last written, in epoch ms: one written again at the same path is another. Null from a Mac
  * that doesn't say.
  */
@@ -18,9 +18,10 @@ data class ConversationMedia(
     val height: Int? = null,
     val duration: Double? = null,
     val poster: String? = null,
-    val version: Long? = null
+    val version: Long? = null,
+    val gone: Boolean = false
 ) {
-    enum class Kind { Image, Video }
+    enum class Kind { Image, Video, Audio }
 
     /** The path's last part, which `\` splits too on Windows. */
     val name: String
@@ -51,6 +52,7 @@ data class ConversationMedia(
             val kind = when (o.string("kind")) {
                 "image" -> Kind.Image
                 "video" -> Kind.Video
+                "audio" -> Kind.Audio
                 else -> return null
             }
             return ConversationMedia(
@@ -61,7 +63,8 @@ data class ConversationMedia(
                 height = o.int("height"),
                 duration = o.number("duration"),
                 poster = o.string("poster"),
-                version = o.number("version")?.toLong()
+                version = o.number("version")?.toLong(),
+                gone = o.bool("gone") ?: false
             )
         }
 

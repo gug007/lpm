@@ -2,6 +2,7 @@
 // project's agent browser is open, lpm looks at each site its agents signed in
 // to, in a tab of its own behind the others, and notes whether the site still
 // lets them in; when one has signed them out, it tells the person.
+use super::vaulted::Unopened;
 use super::{activity, fill, sites, Rule};
 use crate::agentbrowser;
 use crate::rt::AppHandle;
@@ -42,7 +43,9 @@ pub fn start(app: &AppHandle) {
 pub fn check(app: &AppHandle, project: &str, now: bool) {
     let owner = crate::session_memory_scope::memory_owner(project);
     let due = sites::read(&owner).into_iter().filter(|s| {
-        !s.url.is_empty() && (now || chrono::Utc::now().timestamp() - s.checked >= STALE)
+        !s.url.is_empty()
+            && !s.never
+            && (now || chrono::Utc::now().timestamp() - s.checked >= STALE)
     });
     let mut looked = now;
     for site in due {
@@ -117,7 +120,7 @@ pub fn sign_in(app: &AppHandle, project: &str, site: &str) -> Result<SignedIn, S
     if found.login.rule == Rule::TouchId {
         super::touchid::confirm(&format!("sign in to {site}"))?;
     }
-    let secret = super::secret(&found)?;
+    let secret = super::secret(&found).map_err(Unopened::why)?;
     let done = match fill::sign_in_or_show(project, &url, &found.login, &secret) {
         Ok(done) => done,
         Err(why) => {
@@ -150,7 +153,7 @@ pub fn sign_out(app: &AppHandle, project: &str, site: &str) -> Result<(), String
     }
     let owner = crate::session_memory_scope::memory_owner(project);
     let mut tab = agentbrowser::open_tab(project, "about:blank")?;
-    let result = forget_site(tab.as_mut(), site);
+    let result = super::another::forget(tab.as_mut(), site);
     tab.close();
     result?;
     sites::mark(&owner, site, false);
@@ -171,27 +174,5 @@ pub fn remove(app: &AppHandle, project: &str, site: &str) -> Result<(), String> 
         sites::forget(project, site)?;
     }
     sites_changed(app, &crate::session_memory_scope::memory_owner(project));
-    Ok(())
-}
-
-fn forget_site(tab: &mut dyn agentbrowser::Tab, site: &str) -> Result<(), String> {
-    let host = site.split(':').next().unwrap_or(site);
-    let cookies = tab.call("Network.getAllCookies", json!({}))?;
-    for cookie in cookies["cookies"].as_array().into_iter().flatten() {
-        let domain = cookie["domain"].as_str().unwrap_or_default();
-        let bare = domain.trim_start_matches('.');
-        if host == bare || host.ends_with(&format!(".{bare}")) {
-            tab.call(
-                "Network.deleteCookies",
-                json!({ "name": cookie["name"], "domain": domain, "path": cookie["path"] }),
-            )?;
-        }
-    }
-    for scheme in ["https", "http"] {
-        let _ = tab.call(
-            "Storage.clearDataForOrigin",
-            json!({ "origin": format!("{scheme}://{site}"), "storageTypes": "all" }),
-        );
-    }
     Ok(())
 }

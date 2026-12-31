@@ -3,29 +3,41 @@ import { ClearPageErrors } from "../../../bridge/commands";
 import { startFix } from "../../ciFix";
 import { useBrowserUrls } from "../../store/browserUrls";
 import { FixWithAgentItems } from "../FixWithAgentItems";
+import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
+import { useComposerStore } from "../../store/composer";
+import { useTerminalTargets } from "../../store/terminalTargets";
+import { addToAgentInput } from "./addToAgentInput";
 import { PageErrorRow } from "./PageErrorRow";
-import { pageErrorsPrompt, worstFirst } from "./pageErrors";
+import { pageErrorsPrompt, worstFirst, type MiniApp } from "./pageErrors";
+import { openAgentOf } from "./pickTarget";
+import { TargetMark } from "./TargetMark";
 import { usePageErrorList } from "./usePageErrors";
 
 interface PageErrorsMenuProps {
   id: string;
   projectName: string;
+  app?: MiniApp;
   anchor: HTMLElement;
   onClose: () => void;
 }
 
-/** What went wrong on the tab's page, and agents to hand it to: all of it, or
- *  the one error that's open. Nothing is sent until one is picked. */
-export function PageErrorsMenu({ id, projectName, anchor, onClose }: PageErrorsMenuProps) {
+/** What went wrong on the page, and agents to hand it to: all of it, or
+ *  the one error that's open. Nothing is sent until one is picked, and to the
+ *  agent already open not even then: it goes in that one's input. */
+export function PageErrorsMenu({ id, projectName, app, anchor, onClose }: PageErrorsMenuProps) {
   const list = usePageErrorList(id);
   const [openKey, setOpenKey] = useState<number | null>(null);
+  const targets = useTerminalTargets((s) => s.byProject[projectName]);
+  const recent = useComposerStore((s) => s.recent[projectName]);
   if (!list || list.errors.length === 0) return null;
   const { more } = list;
   const errors = worstFirst(list.errors);
   const only = errors.find((error) => error.key === openKey);
   const chosen = only ? [only] : errors;
+  const agent = openAgentOf(targets ?? [], recent);
+  const prompt = () => pageErrorsPrompt(app ?? useBrowserUrls.getState().urls[id] ?? "", chosen);
 
   return (
     <ContextMenuShell anchor={anchor} align="end" minWidth={320} onClose={onClose}>
@@ -59,12 +71,24 @@ export function PageErrorsMenu({ id, projectName, anchor, onClose }: PageErrorsM
           <div className="px-3 py-1 text-[10px] text-[var(--text-muted)]">and {more.toLocaleString()} more not listed</div>
         )}
         <ContextMenuSeparator />
+        {agent && (
+          <ContextMenuItem
+            icon={<TargetMark target={agent} />}
+            label={`Add to ${agent.name}’s message`}
+            description={`${agent.titled ? `In “${agent.label}”` : "The agent open in this project"}. Nothing is sent yet`}
+            onClick={() => {
+              onClose();
+              addToAgentInput(projectName, agent, `${prompt()} `);
+            }}
+          />
+        )}
         <FixWithAgentItems
           projectName={projectName}
           onFix={(option) => {
             onClose();
-            startFix(projectName, option, pageErrorsPrompt(useBrowserUrls.getState().urls[id] ?? "", chosen));
+            startFix(projectName, option, prompt());
           }}
+          note={agent ? "new tab" : undefined}
           description={
             only || errors.length === 1 ? "Opens a new tab with this error" : "Opens a new tab with these errors"
           }

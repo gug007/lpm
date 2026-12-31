@@ -44,6 +44,8 @@ data class ProjectsState(
     val pendingRun: Map<String, Boolean> = emptyMap(),
     /** project → service → desired running state while a toggle is in flight. */
     val pendingServiceToggle: Map<String, Map<String, Boolean>> = emptyMap(),
+    /** project → service → why the Mac refused to start it, until it runs or the next try. */
+    val startRefusals: Map<String, Map<String, String>> = emptyMap(),
     /** project → discovered services (the @-mention "service logs" source). */
     val services: Map<String, List<ServiceInfo>> = emptyMap(),
     val servicesRunning: Map<String, Boolean> = emptyMap(),

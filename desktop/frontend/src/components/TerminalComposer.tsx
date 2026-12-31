@@ -252,6 +252,9 @@ import { MACHINE } from "../machineWords";
 import { sendWithoutScrolling } from "../conversation/pending";
 import { notePromptOrigin } from "../conversation/promptOrigin";
 import { useDictatedDrafts } from "./useDictatedDrafts";
+import { useDictatedSend } from "../hooks/useDictatedSend";
+import { useLiveWords } from "../hooks/useLiveWords";
+import { DictationLiveWords } from "./dictation/DictationLiveWords";
 import type { ComposerLaunch } from "../composerLaunch";
 import { wslDistroOf } from "../wslPath";
 import { FIELD_SIZE_CLASS, PLACEHOLDER_SPOT_CLASS } from "./InputComposer";
@@ -635,6 +638,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   const activeId = useRef("");
   const activeTab = useCallback(() => tabs.current.find((t) => t.id === activeId.current), []);
   const takeDictated = useDictatedDrafts(editorRef, activeId, terminalId);
+  const liveWords = useLiveWords(editorRef);
   // Reactive mirror of `tabs`/`activeId` that drives the tab strip. Labels are
   // only filled while the strip is shown (2+ tabs) so single-tab typing — the
   // common case — never re-renders this component (see refreshTabView).
@@ -1730,6 +1734,8 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
     await deliverPrompt(value, images, how, slashCli);
   };
 
+  useDictatedSend(editorRef, () => withPrompt(() => void send()));
+
   const sendVideoSubject = async (subject: VideoSubject) => {
     if (await deliverPrompt(answer.wrap(subject.prompt), {})) answer.sent(subject.prompt);
   };
@@ -2445,7 +2451,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       await DeleteMemorySession(projectName, item.insert);
       reloadMemorySessions();
     } catch (err) {
-      toast.error(`Delete memory: ${String(err)}`);
+      toast.error(`Couldn't delete memory: ${String(err)}`);
     }
   };
 
@@ -2456,7 +2462,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
       await RenameMemorySession(projectName, item.insert, name);
       reloadMemorySessions();
     } catch (err) {
-      toast.error(`Rename memory: ${String(err)}`);
+      toast.error(`Couldn't rename memory: ${String(err)}`);
     }
     editorRef.current?.focus();
   };
@@ -3044,9 +3050,11 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
   // The placeholder is absolutely positioned over the editor's first line, so
   // both must share identical font metrics or the placeholder drifts.
   const textStyle = { fontSize: inputFontSize, lineHeight: look.lineHeight, fontFamily: look.font };
+  const fieldStyle = { ...textStyle, maxHeight: expand.maxHeight };
 
   const busy = rewrite !== null;
   const shell = !busy && !answer.kind && !askAnswer.target && !shellAtPrompt && runsAsShell(agentName, lead);
+  const fieldClass = `block w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent text-[var(--composer-fg)] outline-none [overflow-wrap:anywhere] ${look.field} ${shell ? "pr-36" : expand.tall ? "pr-10" : ""}`;
   // A prompt typed into the turn under way, which these agents take at their next step.
   const midTurn = agentWorking && canQueue && !shell && !forwardTo && isAgentSessionProvider(agentName);
   const showActions = ai.anyAvailable && !guest;
@@ -3107,6 +3115,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         ref={containerRef}
         data-composer-box
         data-dictation-scope
+        data-dictation-project={projectName}
         onDragOver={(e) => {
           if (Array.from(e.dataTransfer?.types ?? []).includes("Files")) {
             e.preventDefault();
@@ -3133,7 +3142,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         {dragOver && <TerminalDropOverlay compact label="Drop files to add" />}
         {launch?.header}
         <ComposerReadAloudBar docked={shown && focused && !launching} terminalId={terminalId} projectName={projectName} />
-        <div className="relative">
+        <div className={`relative ${liveWords ? "grid grid-cols-[minmax(0,1fr)]" : ""}`}>
         <div
           ref={editorRef}
           contentEditable={!busy}
@@ -3179,12 +3188,13 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           onMouseOver={handleHover}
           onMouseLeave={dismissPreview}
           onScroll={dismissPreview}
-          style={{ ...textStyle, maxHeight: expand.maxHeight }}
-          className={`block w-full overflow-y-auto whitespace-pre-wrap break-words bg-transparent text-[var(--composer-fg)] outline-none [overflow-wrap:anywhere] ${look.field} ${shell ? "pr-36" : expand.tall ? "pr-10" : ""}`}
+          style={fieldStyle}
+          className={`${fieldClass} ${liveWords ? "opacity-0 [grid-area:1/1]" : ""}`}
         />
+        {liveWords && <DictationLiveWords editorRef={editorRef} style={fieldStyle} className={`${fieldClass} [grid-area:1/1]`} />}
         {shell && <ComposerShellSign />}
         {expand.tall && <ComposerExpandButton expanded={expand.expanded} onToggle={expand.toggle} lower={shell} />}
-        {blank && (
+        {blank && !liveWords && (
           <div
             style={textStyle}
             className={`pointer-events-none absolute truncate text-[var(--composer-fg-muted)] ${look.placeholder}`}
@@ -3199,7 +3209,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           </div>
         )}
         </div>
-        {hint && (
+        {hint && !liveWords && (
           <div
             aria-hidden
             style={{ fontSize: inputFontSize, fontFamily: look.font, left: hint.left, top: hint.top, height: hint.height, lineHeight: `${hint.height}px` }}
@@ -3210,6 +3220,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
         )}
         <ComposerTodoStrip todoId={todoHere} projectName={projectName} terminalId={terminalId} onDetach={detachTodo} />
         <SendLaterStrip historyKey={historyKey} editing={scheduledEdit?.item.id} />
+        {launch?.blocked}
         <ComposerToolbar
           boxRef={containerRef}
           editorRef={editorRef}
@@ -3271,7 +3282,7 @@ export function TerminalComposer({ terminalId, historyKey, projectName, shown, f
           answer={{ kind: answer.kind, tools: answer.tools, turnOff: answer.turnOff, agent: slashCli }}
           send={{
             // An agent not started yet starts with nothing typed too.
-            disabled: disabled && !launching && !askAnswer.clears,
+            disabled: (disabled && !launching && !askAnswer.clears) || !!launch?.blocked,
             busy: busy || heldPrompts.includes(activeTabId) || savingImages,
             label: scheduledEdit ? "Save" : launch?.label,
             scheduled: scheduledEdit

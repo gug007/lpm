@@ -6,7 +6,7 @@ export const PAGE_SIZES: { size: number | null; Icon: typeof Monitor; title: str
   { size: 390, Icon: Smartphone, title: "Phone width, 390 px" },
 ];
 
-/** Why a page is narrower than the width picked for it. */
-export function squeezedText(squeezed: number, width: number): string {
-  return `The page is ${squeezed} px wide. This pane has no room for ${width}.`;
+/** How a page wider than its pane is shown, such as "768 at 65%". */
+export function fittedWidth(width: number, fit: number): string {
+  return `${width} at ${Math.round(fit * 100)}%`;
 }

@@ -4,6 +4,7 @@ tags: [demo, config, services, projects]
 ---
 # The first service takes the placeholder's place, even under the same name.
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 - runFlow: subflows/open-more-menu.yaml
 - tapOn: "Add Project…"
 - extendedWaitUntil:

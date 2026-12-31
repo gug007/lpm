@@ -10,13 +10,15 @@ import { GenerateApprovalRow } from "./GenerateApprovalRow";
 import { GenerateKeyRow } from "./GenerateKeyRow";
 import { GenerateSpeechRows } from "./GenerateSpeechRows";
 import { GenerateUsageRow } from "./GenerateUsageRow";
-import { useSettingsTarget } from "./settingsTarget";
+import { useRowReach, useSettingsTarget } from "./settingsTarget";
+import { VideoAnswersRow } from "./VideoAnswersRow";
 import { useMachineWords } from "./useMachineWords";
 
 // Settings › Images & speech: the keys `lpm generate` uses, when it asks first,
 // and what it makes by default.
 export function GeneratePane() {
   const { settings, update, commands } = useSettingsTarget();
+  const has = useRowReach();
   const { thisComputer } = useMachineWords();
   const { keys, reload: loadKeys } = useSpeechKeys(commands.generate);
   const [options, setOptions] = useState<GenerateOptions | null>(null);
@@ -101,6 +103,12 @@ export function GeneratePane() {
           />
         </SettingsRow>
       </SettingsSection>
+
+      {has("generate.videoAnswers") && (
+        <SettingsSection title="Videos">
+          <VideoAnswersRow />
+        </SettingsSection>
+      )}
 
       <SettingsSection title="Usage">
         <GenerateUsageRow />

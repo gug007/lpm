@@ -1,6 +1,7 @@
 import { toast } from "../notifications/toast";
 import { PeerPortForward, SetClipboardText } from "../../bridge/commands";
 import { BrowserOpenURL } from "../../bridge/runtime";
+import { loopbackPort } from "../loopback";
 import { peerSlugOf } from "./markers";
 
 const LOOPBACK_URL =
@@ -23,6 +24,17 @@ async function localPortOn(slug: string | null, port: number): Promise<number> {
 export function projectPortBehind(projectName: string, localPort: number): number | null {
   const slug = peerSlugOf(projectName);
   return slug ? (tunnelled.get(`${slug}:${localPort}`) ?? null) : localPort;
+}
+
+/** A page's address as its project knows it: a connected computer's is seen
+ *  through a tunnel, whose port is another one the next time. */
+export function ownPageUrl(projectName: string, url: string): string {
+  const port = loopbackPort(url);
+  const own = port === null ? null : projectPortBehind(projectName, port);
+  if (own === null || own === port) return url;
+  const at = new URL(url);
+  at.port = String(own);
+  return at.href;
 }
 
 // The port on this Mac that reaches a project's `port`.

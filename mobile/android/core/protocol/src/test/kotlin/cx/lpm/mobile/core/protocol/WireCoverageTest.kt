@@ -35,8 +35,8 @@ class WireCoverageTest {
         "serviceLogs", "serviceLogsWatch", "historyQuery", "historySaveDraft",
         "historyToggleFavorite", "historySetFolder", "historyDelete", "historyRestore",
         "historyFolders",
-        "historyCreateFolder", "historyRenameFolder", "historyDeleteFolder", "listDirs",
-        "listSshHosts", "machines",
+        "historyCreateFolder", "historyRenameFolder", "historyDeleteFolder", "listDirs", "makeDir",
+        "listSshHosts", "checkSshProject", "machines",
         "machinePair", "machineStep", "createProject", "createSshProject", "cloneProject",
         "readConfig",
         "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService", "saveProfile",
@@ -62,7 +62,8 @@ class WireCoverageTest {
         "gitMergeAbort",
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "actionPopup",
         "actionApp", "generateRequests",
-        "answerGenerate", "signinRequests", "answerSignin", "stopSignins", "power", "lockScreen",
+        "answerGenerate", "signinRequests", "answerSignin", "stopSignins", "disk",
+        "diskClean", "power", "lockScreen",
         "sleepNow",
         "sleepWhenIdle", "launchLpm",
         "conversationWatch", "conversationUnwatch", "conversationKept", "conversationPage",
@@ -71,17 +72,17 @@ class WireCoverageTest {
         "answerVideoRemove",
         "answers", "talkPlan", "talkRun", "runAfterList", "runAfterOptions", "runAfterArm",
         "runAfterCancel", "tellWhen", "tellWhenCancel", "tellWhenList",
-        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
+        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoResult", "todoRun",
         "queued", "queuePrompt", "queuedSendNow", "queuedRemove", "queuedResume",
         "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
-        "undoFilePlan", "undoFile", "takeBack",
+        "undoFilePlan", "undoFile", "takeBack", "chatModel", "setChatModel",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "tabShares", "shareTab", "shareEdit", "prReviewRequests", "pr"
     )
 
     @Test
     fun everyIosBuilderHasAKotlinCounterpart() {
-        assertEquals(284, iosBuilders.toSet().size)
+        assertEquals(291, iosBuilders.toSet().size)
         val kotlin = Wire::class.java.methods.map { it.name }.toSet()
         assertEquals(emptyList<String>(), iosBuilders.filterNot { it in kotlin })
     }

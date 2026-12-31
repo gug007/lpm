@@ -110,11 +110,12 @@ internal fun DemoServer.registerGitChecksHandlers() {
 }
 
 /** The pull request the phone just opened, its checks only starting; its address. */
-internal fun DemoServer.demoOpenPr(project: String, title: String): String {
+internal fun DemoServer.demoOpenPr(project: String, title: String, draft: Boolean = false): String {
     // storefront's 42 is its feature branch's.
     val number = if (project == "storefront") 43 else 42
     val url = "https://github.com/demo/$project/pull/$number"
-    world.ciCreated[project] = DemoCreatedPr(url, title, world.git[project]?.branch.orEmpty())
+    world.ciCreated[project] =
+        DemoCreatedPr(url, title, world.git[project]?.branch.orEmpty(), draft)
     world.ciRerunAt[project] = clock.millis() + CREATED_MS - RERUN_MS
     world.ciMerged -= project
     return url
@@ -316,7 +317,7 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
             "number" to (pullRequestNumber(created.url) ?: 42),
             "url" to created.url,
             "title" to created.title,
-            "isDraft" to false,
+            "isDraft" to created.draft,
             "checks" to listOf("test", "lint").mapIndexed { index, name ->
                 mapOf(
                     "name" to name,
@@ -343,7 +344,12 @@ internal fun DemoServer.demoChecksReply(project: String): Dict {
 }
 
 /** A pull request opened from the phone in the demo. */
-internal class DemoCreatedPr(val url: String, val title: String, val branch: String)
+internal class DemoCreatedPr(
+    val url: String,
+    val title: String,
+    val branch: String,
+    val draft: Boolean
+)
 
 /** A demo Keep fixing until green run (iOS `DemoFixLoop`): two rounds, then green. */
 internal class DemoFixLoop(val id: Int, val agent: String, val startedAt: Long) {

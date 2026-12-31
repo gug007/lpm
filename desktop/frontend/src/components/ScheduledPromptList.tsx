@@ -38,6 +38,7 @@ export function ScheduledPromptList({
 }: ScheduledPromptListProps) {
   const items = useSendLater((s) => s.items);
   const holds = useSendLater((s) => s.holds);
+  const left = useSendLater((s) => s.left);
   const projects = useAppStore((s) => s.projects);
   const now = useNow(items.length > 0, 30_000);
 
@@ -93,6 +94,7 @@ export function ScheduledPromptList({
               key={item.id}
               item={item}
               hold={holds[item.id]}
+              left={left[item.id]}
               now={now}
               fromHistoryKey={fromHistoryKey}
               onLeave={onLeave}

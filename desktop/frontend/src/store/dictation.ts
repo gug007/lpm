@@ -10,7 +10,8 @@ import {
 } from "../../bridge/commands";
 import { LONG_TAKE_MS } from "../dictation/discard";
 import { insertIntoComposerTab } from "../dictation/composerTab";
-import { DICTATION_DELIVERED, insertDictation, type DictationTarget } from "../dictation/insert";
+import { DICTATION_DELIVERED, DICTATION_SEND, insertDictation, type DictationTarget } from "../dictation/insert";
+import { watchForSound } from "../dictation/sound";
 import type { TalkProjectOption } from "../talk/plan";
 
 // lpm's own recorder over VoiceToText's app API. VoiceToText records and
@@ -25,16 +26,25 @@ export type DictationPhase =
   | "transcribing"
   | "error";
 
-// What a take is likely to hear: a Talk sentence's projects, whose names,
-// agent tabs, actions and services VoiceToText hints to the model.
+// What a take is likely to hear: the projects, whose names, agent tabs,
+// actions and services VoiceToText hints to the model. `here` is the project
+// the field belongs to, whose names and branch go ahead of the others'.
 export interface DictationHint {
   projects: TalkProjectOption[];
+  here?: string;
 }
 
 export interface DictationError {
   code: string;
   message: string;
+  // VoiceToText keeps the recording in its History.
+  kept?: boolean;
 }
+
+export const MICROPHONE_DENIED = "microphone_denied";
+
+// These notices wait for something to be done, so they don't leave by themselves.
+export const staysUp = (error: DictationError) => error.kept === true || error.code === MICROPHONE_DENIED;
 
 interface DictationState {
   phase: DictationPhase;
@@ -47,11 +57,20 @@ interface DictationState {
   partial: string;
   error: DictationError | null;
   target: DictationTarget | null;
+  hint: DictationHint | undefined;
+  // Nothing at all has come from the microphone since the take began.
+  silent: boolean;
+  // The prompt goes out as soon as the words are in it.
+  sendAfter: boolean;
   // How long the take was when Esc or the X asked whether to throw it away;
   // null while nothing is asked.
   discardAsked: number | null;
   start: (target: DictationTarget | null, hint?: DictationHint) => Promise<void>;
-  stop: () => void;
+  // The same take again, into the same field.
+  retry: () => void;
+  // `send`: and send the prompt once the words are in, also asked for while
+  // they're being written down.
+  stop: (send?: boolean) => void;
   cancel: () => void;
   // Esc or the X: a long take is thrown away only when asked for twice.
   discard: () => void;
@@ -69,6 +88,7 @@ interface VoiceEvent {
   text?: string;
   code?: string;
   message?: string;
+  savedToHistory?: boolean;
 }
 
 const RESTING = {
@@ -80,6 +100,9 @@ const RESTING = {
   partial: "",
   error: null,
   target: null,
+  hint: undefined,
+  silent: false,
+  sendAfter: false,
   discardAsked: null,
 };
 
@@ -101,16 +124,22 @@ export const ACTIVE_PHASES: ReadonlySet<DictationPhase> = new Set([
 ]);
 
 export const useDictationStore = create<DictationState>()((set, get) => {
+  const sound = watchForSound((silent) => set({ silent }));
+
   const reset = () => {
     clearTimeout(dismissTimer);
+    sound.stop();
     level = 0;
     set(RESTING);
   };
 
-  const fail = (code: string, message: string) => {
+  const fail = (code: string, message: string, kept = false) => {
     clearTimeout(dismissTimer);
+    sound.stop();
     level = 0;
-    set({ phase: "error", error: { code, message }, partial: "", discardAsked: null });
+    const error: DictationError = { code, message, kept };
+    set({ phase: "error", error, partial: "", silent: false, sendAfter: false, discardAsked: null });
+    if (staysUp(error)) return;
     dismissTimer = setTimeout(() => {
       if (get().phase === "error") reset();
     }, ERROR_VISIBLE_MS);
@@ -119,6 +148,7 @@ export const useDictationStore = create<DictationState>()((set, get) => {
   const enterRecording = (model: VoiceEvent["model"]) => {
     const { phase, startedAt } = get();
     if (phase !== "connecting" && phase !== "preparing" && phase !== "recording") return;
+    if (phase !== "recording") sound.start();
     set({
       phase: "recording",
       startedAt: startedAt ?? Date.now(),
@@ -129,11 +159,13 @@ export const useDictationStore = create<DictationState>()((set, get) => {
   };
 
   const deliver = (text: string) => {
-    const { target } = get();
+    const { target, sendAfter } = get();
+    if (!text && sendAfter) return fail("no_speech", "No speech detected.");
     reset();
     if (!text) return;
     if (insertDictation(target, text)) {
       target?.element.dispatchEvent(new Event(DICTATION_DELIVERED));
+      if (sendAfter) target?.element.dispatchEvent(new Event(DICTATION_SEND));
       return;
     }
     const tab = target && insertIntoComposerTab(target.element, text);
@@ -145,6 +177,12 @@ export const useDictationStore = create<DictationState>()((set, get) => {
       () => toast.success("Transcript copied to the clipboard"),
       (err: unknown) => toast.error(`Could not copy the transcript: ${err}`),
     );
+  };
+
+  const endRecording = () => {
+    sound.stop();
+    level = 0;
+    set({ phase: "transcribing", silent: false });
   };
 
   const onState = (e: VoiceEvent) => {
@@ -164,10 +202,7 @@ export const useDictationStore = create<DictationState>()((set, get) => {
         enterRecording(e.model);
         return;
       case "transcribing":
-        if (phase === "recording") {
-          level = 0;
-          set({ phase: "transcribing" });
-        }
+        if (phase === "recording") endRecording();
         return;
       case "idle":
         // While connecting, an idle can only be the echo of a session cancelled
@@ -183,7 +218,9 @@ export const useDictationStore = create<DictationState>()((set, get) => {
     if (phase === "idle") return;
     switch (e.event) {
       case "level":
-        if (phase === "recording") level = e.level ?? 0;
+        if (phase !== "recording") return;
+        level = e.level ?? 0;
+        if (level > 0) sound.heard();
         return;
       case "state":
         onState(e);
@@ -198,7 +235,7 @@ export const useDictationStore = create<DictationState>()((set, get) => {
         deliver(e.text ?? "");
         return;
       case "error":
-        if (phase !== "error") fail(e.code ?? "failed", e.message ?? "Dictation failed.");
+        if (phase !== "error") fail(e.code ?? "failed", e.message ?? "Dictation failed.", e.savedToHistory);
         return;
       case "disconnected":
         if (phase !== "connecting" && phase !== "error") {
@@ -224,10 +261,10 @@ export const useDictationStore = create<DictationState>()((set, get) => {
       if (starting || (phase !== "idle" && phase !== "error")) return;
       starting = true;
       reset();
-      set({ phase: "connecting", target });
+      set({ phase: "connecting", target, hint });
       try {
         await ensureListening();
-        const mode = await VoiceToTextStart(hint?.projects);
+        const mode = await VoiceToTextStart(hint?.projects, hint?.here);
         if (get().phase === "idle") {
           // Cancelled while VoiceToText was starting up: the start went out
           // regardless, so take it back.
@@ -247,10 +284,16 @@ export const useDictationStore = create<DictationState>()((set, get) => {
       }
     },
 
-    stop: () => {
-      if (get().phase !== "recording") return;
-      level = 0;
-      set({ phase: "transcribing" });
+    retry: () => {
+      const { target, hint, start } = get();
+      void start(target, hint);
+    },
+
+    stop: (send = false) => {
+      const { phase } = get();
+      if (send && (phase === "recording" || phase === "transcribing")) set({ sendAfter: true });
+      if (phase !== "recording") return;
+      endRecording();
       VoiceToTextStop().catch((err: unknown) => fail("failed", String(err)));
     },
 

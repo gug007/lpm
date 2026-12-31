@@ -19,7 +19,8 @@ function drawnRow(id: string): HTMLElement | null {
 
 // Scrolls to a Settings row and flashes it, as a search result does, once the
 // page it is on has drawn. A row that isn't drawn right now, like one whose
-// switch is off, leads to its parent instead.
+// switch is off, leads to its parent instead. A row that is a button to a form
+// (data-settings-opens) opens it.
 export function revealSettingsRow(id: string): void {
   let frames = 0;
   const look = () => {
@@ -33,6 +34,7 @@ export function revealSettingsRow(id: string): void {
     el.scrollIntoView({ block: "center", behavior: "smooth" });
     el.classList.add("settings-search-flash");
     window.setTimeout(() => el.classList.remove("settings-search-flash"), FLASH_MS);
+    if (el.matches('[data-settings-opens][aria-expanded="false"]')) el.click();
   };
   requestAnimationFrame(look);
 }

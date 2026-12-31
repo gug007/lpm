@@ -16,6 +16,8 @@ export interface HandoffTarget {
   project?: string;
   root?: string;
   reason?: string;
+  // Only the project is missing there, so adding it makes the move possible.
+  addable?: boolean;
 }
 
 // The conversation a tab would carry to another computer. A Claude one goes as
@@ -88,7 +90,7 @@ export function handoffTargets(
       if (!peer.connected) return { ...row, reason: "Offline" };
       if (!canTake(peer, byMemory)) return { ...row, reason: "Needs a newer lpm" };
       const twin = twinOn(peer.slug, project.name, projects);
-      if (!twin) return { ...row, reason: `${displayNameForProjectName(project.name, projects)} isn't there` };
+      if (!twin) return { ...row, reason: `${displayNameForProjectName(project.name, projects)} isn't there`, addable: true };
       return { ...row, project: twin.name, root: stripMarker(twin.root) };
     });
 }
@@ -110,6 +112,23 @@ export function handoffHome(
   const home = projects.find((p) => p.name === marker.raw && !p.isRemote);
   if (!home) return { ...row, reason: `${marker.raw} isn't on ${MACHINE.thisMachine}` };
   return { ...row, project: home.name, root: stripMarker(project.root) };
+}
+
+// What the other computer's folder says when taking the work would lose some of
+// its own (handoffland.rs): the changes or commits to settle there first.
+const HAS_CHANGES = /has uncommitted changes of its own/;
+const HAS_COMMITS = /^(\S+) has commits in .+ that the incoming work doesn't include/;
+
+/** Why a move was refused over work of the project's own on `on`, null for any
+ *  other failure. */
+export function blockedByWork(error: string, project: string, on: string): string | null {
+  if (HAS_CHANGES.test(error)) {
+    return `${project} on ${on} has uncommitted changes. Commit or discard them, then try again.`;
+  }
+  const branch = HAS_COMMITS.exec(error)?.[1];
+  return branch
+    ? `${branch} in ${project} on ${on} has commits that this work doesn't include. Push or merge them, then try again.`
+    : null;
 }
 
 export type HandoffPhase = "stopping" | "packing" | "sending" | "receiving" | "landing";

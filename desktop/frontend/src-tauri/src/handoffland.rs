@@ -26,6 +26,8 @@ impl Handed<'_> {
     }
 }
 
+/// The app that asked reads this sentence, and the one about commits below, to
+/// offer opening the project (blockedByWork in sessionHandoff.ts).
 fn busy(name: &str) -> String {
     format!("{name} has uncommitted changes of its own. Commit or discard them, then try again")
 }

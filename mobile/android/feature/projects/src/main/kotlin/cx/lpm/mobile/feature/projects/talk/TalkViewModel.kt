@@ -123,7 +123,9 @@ class TalkViewModel @Inject constructor(
         talk.cancel()
     }
 
-    fun tryAgain() = talk.tryAgain()
+    fun editSentence() = talk.editSentence()
+
+    fun sayAgain() = talk.sayAgain()
 
     fun startChange() = talk.startChange()
 

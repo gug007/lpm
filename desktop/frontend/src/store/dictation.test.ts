@@ -21,7 +21,7 @@ vi.mock("../notifications/toast", () => ({ toast: { success: vi.fn(), error: vi.
 
 import { dictationLevel, useDictationStore } from "./dictation";
 import { noteComposerField } from "../dictation/composerTab";
-import { DICTATION_DELIVERED, captureDictationTarget } from "../dictation/insert";
+import { DICTATION_DELIVERED, DICTATION_SEND, captureDictationTarget } from "../dictation/insert";
 import { createInputTab, loadComposerDraft, saveComposerDraft } from "./composerDrafts";
 import { useTerminalTargets } from "./terminalTargets";
 
@@ -71,10 +71,13 @@ describe("dictation store", () => {
   it("asks VoiceToText to listen for a Talk take's projects, and for nothing otherwise", async () => {
     const projects = [{ name: "glimpse2", label: "glimpse2", parent: "", services: ["api"], actions: [] }];
     await store().start(null, { projects });
-    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(projects);
+    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(projects, undefined);
+    store().cancel();
+    await store().start(null, { projects, here: "glimpse2" });
+    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(projects, "glimpse2");
     store().cancel();
     await store().start(null);
-    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(undefined);
+    expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith(undefined, undefined);
   });
 
   it("inserts the transcript into the field that had focus, and tells it", async () => {
@@ -92,6 +95,117 @@ describe("dictation store", () => {
     expect(store().phase).toBe("idle");
     emit({ event: "state", state: "idle" });
     expect(store().phase).toBe("idle");
+  });
+
+  describe("stopped to send", () => {
+    const sending = async () => {
+      const area = field("Please");
+      const sent = vi.fn(() => area.value);
+      area.addEventListener(DICTATION_SEND, sent);
+      await recordInto(area);
+      return sent;
+    };
+
+    it("asks the field to send once the words are in it", async () => {
+      const sent = await sending();
+      store().stop(true);
+      expect(commands.VoiceToTextStop).toHaveBeenCalledOnce();
+      expect(sent).not.toHaveBeenCalled();
+      emit({ event: "transcript", text: "run the tests." });
+      expect(sent).toHaveReturnedWith("Please run the tests.");
+      expect(store()).toMatchObject({ phase: "idle", sendAfter: false });
+    });
+
+    it("can be asked for while the words are being written down", async () => {
+      const sent = await sending();
+      store().stop();
+      store().stop(true);
+      expect(commands.VoiceToTextStop).toHaveBeenCalledOnce();
+      emit({ event: "transcript", text: "run the tests." });
+      expect(sent).toHaveBeenCalledOnce();
+    });
+
+    it("sends nothing after a plain stop, a failure or silence, and says why", async () => {
+      const sent = await sending();
+      store().stop();
+      emit({ event: "transcript", text: "run" });
+      await recordInto(field("Please"));
+      store().stop(true);
+      emit({ event: "error", code: "transcription_failed", message: "You're offline." });
+      expect(store()).toMatchObject({ phase: "error", sendAfter: false });
+      const silent = await sending();
+      store().stop(true);
+      emit({ event: "transcript", text: "" });
+      expect(store().error?.code).toBe("no_speech");
+      expect(sent).not.toHaveBeenCalled();
+      expect(silent).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a microphone that gives nothing", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      return () => vi.useRealTimers();
+    });
+
+    it("is called silent after four seconds, until its first sound", async () => {
+      await recordInto(field());
+      vi.advanceTimersByTime(3900);
+      emit({ event: "level", level: 0 });
+      expect(store().silent).toBe(false);
+      vi.advanceTimersByTime(100);
+      expect(store()).toMatchObject({ silent: true, phase: "recording" });
+      emit({ event: "level", level: 0 });
+      expect(store().silent).toBe(true);
+      emit({ event: "level", level: 0.2 });
+      expect(store()).toMatchObject({ silent: false, phase: "recording" });
+      vi.advanceTimersByTime(20_000);
+      expect(store().silent).toBe(false);
+    });
+
+    it("says nothing about a take that already ended", async () => {
+      await recordInto(field());
+      store().stop();
+      vi.advanceTimersByTime(5000);
+      expect(store()).toMatchObject({ silent: false, phase: "transcribing" });
+    });
+  });
+
+  describe("a notice", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      return () => vi.useRealTimers();
+    });
+
+    it("leaves by itself, unless it waits for something to be done", async () => {
+      await recordInto(field());
+      emit({ event: "error", code: "transcription_failed", message: "You're offline." });
+      vi.advanceTimersByTime(7000);
+      expect(store().phase).toBe("idle");
+
+      await recordInto(field());
+      emit({ event: "error", code: "transcription_failed", message: "You're offline.", savedToHistory: true });
+      expect(store().error?.kept).toBe(true);
+      vi.advanceTimersByTime(60_000);
+      expect(store().phase).toBe("error");
+      store().dismiss();
+
+      await store().start(null);
+      emit({ event: "error", code: "microphone_denied", message: "No access." });
+      vi.advanceTimersByTime(60_000);
+      expect(store().phase).toBe("error");
+    });
+
+    it("is retried into the same field, listening for the same names", async () => {
+      const area = field();
+      const target = captureDictationTarget(area);
+      await store().start(target, { projects: [], here: "web" });
+      emit({ event: "error", code: "microphone_denied", message: "No access." });
+      store().retry();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(store()).toMatchObject({ phase: "connecting", target });
+      expect(commands.VoiceToTextStart).toHaveBeenLastCalledWith([], "web");
+    });
   });
 
   it("copies the transcript when there is no field to put it in", async () => {

@@ -26,3 +26,22 @@ tags: [demo, projects]
     notVisible: "Pinned"
     timeout: 5000
 - takeScreenshot: 3-unpinned
+# The same menu sets how much of the project this phone hears.
+- longPressOn: "api-gateway"
+- extendedWaitUntil:
+    visible: "Notifications"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4-row-menu
+- tapOn: "Notifications"
+- extendedWaitUntil:
+    visible: "Only when it needs me"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 5-notifications
+- tapOn: "Only when it needs me"
+- extendedWaitUntil:
+    notVisible: "Only when it needs me"
+    timeout: 5000

@@ -482,7 +482,7 @@ pub(crate) fn dropped_actions(content: &str) -> Vec<String> {
     out.iter().map(|p| p.text(content)).collect()
 }
 
-fn extends_of(content: &str) -> Vec<String> {
+pub(super) fn extends_of(content: &str) -> Vec<String> {
     #[derive(serde::Deserialize, Default)]
     struct Extends {
         #[serde(default, deserialize_with = "super::lenient::strings")]

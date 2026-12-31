@@ -4,7 +4,7 @@ import { SkillUpdates as ReadSkillUpdates, UpdateSkills } from "../../bridge/com
 import { EventsOn } from "../../bridge/runtime";
 import type { SkillUpdateResult, SkillUpdates } from "../lpmCommands";
 import { toast } from "../notifications/toast";
-import { peerSlugOf, prefixName } from "../peer/markers";
+import { machineOf, prefixName } from "../peer/markers";
 
 // Where each global skill not made in lpm came from, and whether its source has a
 // newer version. Global skills belong to a computer, so this is kept per computer:
@@ -20,10 +20,6 @@ interface SkillUpdatesState {
 }
 
 const NONE: readonly string[] = [];
-
-function machineOf(project: string): string {
-  return peerSlugOf(project) ?? "";
-}
 
 // What the change event says for a computer's global list: "" for this one's, the
 // paired one's prefix for its.

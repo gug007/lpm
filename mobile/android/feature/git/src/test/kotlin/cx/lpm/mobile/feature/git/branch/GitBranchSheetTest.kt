@@ -10,6 +10,8 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.GitBranch
 import cx.lpm.mobile.core.model.GitBranchPull
@@ -58,6 +60,20 @@ class GitBranchSheetTest {
         compose.onNodeWithContentDescription("New branch").performClick()
         compose.onNodeWithText("Cancel").performClick()
         assertEquals(listOf("checkout origin/main", "new", "cancel"), events)
+    }
+
+    @Test
+    fun searchingKeepsTheGroupsAndSaysWhenNothingFits() {
+        show(GitBranchUiState(branches = branches, current = "feat/x"))
+        compose.onNodeWithText("Search branches").performTextInput("MAI")
+        compose.onNodeWithText("feat/x").assertDoesNotExist()
+        compose.onNodeWithText("Local").assertExists()
+        compose.onNodeWithText("Remote").assertExists()
+        compose.onNodeWithText("MAI").performTextReplacement("feat")
+        compose.onNodeWithText("feat/x").assertExists()
+        compose.onNodeWithText("Remote").assertDoesNotExist()
+        compose.onNodeWithText("feat").performTextReplacement("zzz")
+        compose.onNodeWithText("No Results for “zzz”").assertExists()
     }
 
     @Test

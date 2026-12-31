@@ -12,7 +12,9 @@ interface SidebarUpdateRowProps {
   onUpdate: () => void;
 }
 
-const ROW = "mx-2 mb-2 rounded-md px-3 py-2 ring-1 ring-inset";
+const FRAME = "mx-2 mb-2 rounded-md ring-1 ring-inset";
+const PAD = "px-3 py-2";
+const ROW = `${FRAME} ${PAD}`;
 const TINT = "bg-[var(--accent-green)]/8 ring-[var(--accent-green)]/25";
 const ICON_BUTTON =
   "grid h-[18px] w-[18px] shrink-0 place-items-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-active)] hover:text-[var(--text-primary)]";
@@ -128,7 +130,9 @@ export function SidebarUpdateRow({ currentVersion, latestVersion, update, onUpda
       latestVersion={latestVersion}
       impact={impact}
       onUpdate={impact && updateVerdict(impact) === "waits" ? update.schedule : onUpdate}
-      className={`${ROW} ${TINT} text-left transition-colors hover:bg-[var(--accent-green)]/15`}
+      className={`${FRAME} ${TINT} transition-colors hover:bg-[var(--accent-green)]/15`}
+      padding={PAD}
+      buttonClass={ICON_BUTTON}
     />
   );
 }

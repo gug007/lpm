@@ -9,13 +9,22 @@ struct AgentOption: Identifiable, Equatable {
     let models: [AgentModelOption]
     /// The permission modes it can start in, its own default first.
     let modes: [AgentModeOption]
+    /// Set when the Mac doesn't have the agent, so starting it could only fail.
+    let missing: AgentMissing?
 
     init(_ o: [String: Any]) {
         id = o["id"] as? String ?? ""
         label = o["label"] as? String ?? id
         models = (o["models"] as? [[String: Any]] ?? []).map(AgentModelOption.init)
         modes = (o["modes"] as? [[String: Any]] ?? []).map(AgentModeOption.init)
+        missing = (o["missing"] as? [String: Any]).map { AgentMissing(install: $0["install"] as? String) }
     }
+}
+
+/// An agent the Mac doesn't have.
+struct AgentMissing: Equatable {
+    /// The command that installs it there; nil when that takes npm, which the Mac lacks too.
+    let install: String?
 }
 
 /// A model an agent offers, with the effort levels that model takes. `value` is

@@ -53,7 +53,10 @@ struct ServiceEditorSheet: View {
     @FocusState private var cwdFocused: Bool
 
     private var editingKey: String? { context.editingKey }
-    private var unsaved: Bool { draft != base }
+    private var unsaved: UnsavedEdit? {
+        guard draft != base else { return nil }
+        return UnsavedEdit(name: editingKey, noun: "service", blocked: validationError)
+    }
     private var removal: ServiceRemoval {
         model.removal(of: editingKey ?? "", in: model.projects.first { $0.name == project.name } ?? project)
     }
@@ -132,7 +135,7 @@ struct ServiceEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Service" : "Add Service")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                UnsavedCancel(unsaved: unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
+                UnsavedCancel(unsaved: unsaved != nil, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
                         ProgressView()
@@ -144,7 +147,8 @@ struct ServiceEditorSheet: View {
                 }
             }
         }
-        .keepsUnsaved(unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
+        .asksToSave(unsaved, busy: model.configMutationInFlight, asking: $discarding, onSwipe: { discarding = true },
+                    onDiscard: { dismiss() }, onSave: submit)
         .onAppear(perform: seedIfReady)
         .onChange(of: model.serviceBody == nil) { _, _ in seedIfReady() }
         .onChange(of: model.configMutationDoneToken) { _, token in

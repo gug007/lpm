@@ -6,6 +6,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +35,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
+import cx.lpm.mobile.core.designsystem.component.ListDefaults
 import cx.lpm.mobile.core.designsystem.component.ListRow
 import cx.lpm.mobile.core.designsystem.component.SwipeAction
 import cx.lpm.mobile.core.designsystem.component.SwipeActionsBox
@@ -46,6 +48,9 @@ import cx.lpm.mobile.core.ui.AgentToneText
 import cx.lpm.mobile.core.ui.EmojiLabel
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
+import cx.lpm.mobile.feature.projects.list.DeckAsking
+import cx.lpm.mobile.feature.projects.list.WaitingAgentCard
+import cx.lpm.mobile.feature.projects.list.waitingTerminal
 import cx.lpm.mobile.feature.projects.share.SharedTabMark
 
 /**
@@ -70,7 +75,8 @@ class TabMenuExtras(
  * One terminal tab in the project's list, read the way the desktop sidebar reads it:
  * the name carries the agent's state, and the trailing edge holds the state's mark
  * and how long it has been so. The desktop's tab actions live on swipes (Pin from
- * the leading edge, Rename and Close from the trailing one) and the long press.
+ * the leading edge, Rename and Close from the trailing one) and the long press. Under a
+ * tab whose agent waits is the question it asks.
  */
 @Composable
 fun TabRow(
@@ -82,7 +88,9 @@ fun TabRow(
     modifier: Modifier = Modifier,
     extras: TabMenuExtras = TabMenuExtras(),
     /** The tab's share, while the Mac shares it with someone. */
-    share: TabShare? = null
+    share: TabShare? = null,
+    /** Answers the question its waiting agent asks, on a Mac that reads them. */
+    asking: DeckAsking? = null
 ) {
     val term = tab.terminal
     val agent = tab.agent
@@ -118,80 +126,86 @@ fun TabRow(
             SwipeAction(renameLabel, R.drawable.ic_edit, colors.gray, onRename)
         )
     ) {
-        ListRow(
-            modifier = Modifier
-                .combinedClickable(
-                    interactionSource = interaction,
-                    indication = null,
-                    role = Role.Button,
-                    onLongClick = { menuOpen = true },
-                    onClick = onOpen
-                )
-                .background(if (pressed) colors.gray4 else Color.Transparent)
-                .semantics { contentDescription = description },
-            trailing = {
-                if (term.remote) {
-                    CapsuleTag(
-                        text = stringResource(ProjectsR.string.tab_remote),
-                        containerColor = colors.tertiarySystemFill,
-                        textStyle = LpmTheme.typography.caption2.copy(
-                            fontWeight = FontWeight.SemiBold
+        Column {
+            ListRow(
+                modifier = Modifier
+                    .combinedClickable(
+                        interactionSource = interaction,
+                        indication = null,
+                        role = Role.Button,
+                        onLongClick = { menuOpen = true },
+                        onClick = onOpen
+                    )
+                    .background(if (pressed) colors.gray4 else Color.Transparent)
+                    .semantics { contentDescription = description },
+                trailing = {
+                    if (term.remote) {
+                        CapsuleTag(
+                            text = stringResource(ProjectsR.string.tab_remote),
+                            containerColor = colors.tertiarySystemFill,
+                            textStyle = LpmTheme.typography.caption2.copy(
+                                fontWeight = FontWeight.SemiBold
+                            )
                         )
-                    )
-                    Spacer(Modifier.width(8.dp))
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    agent?.let {
+                        AgentStatusTrail(it, style = LpmTheme.typography.subheadline)
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    DisclosureChevron()
                 }
-                agent?.let {
-                    AgentStatusTrail(it, style = LpmTheme.typography.subheadline)
-                    Spacer(Modifier.width(8.dp))
-                }
-                DisclosureChevron()
-            }
-        ) {
-            Row(
-                modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
             ) {
-                EmojiLabel(
-                    emoji = term.emoji,
-                    label = term.name,
-                    fontSize = LpmTheme.typography.body.fontSize,
-                    modifier = Modifier.weight(1f, fill = false)
-                ) { name ->
-                    AgentToneText(
-                        text = name,
-                        state = agent?.state,
-                        style = LpmTheme.typography.body,
-                        seen = agent?.seen == true,
-                        paused = agent?.pause != null,
-                        limited = agent?.limit != null,
-                        fork = term.fork
-                    )
+                Row(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EmojiLabel(
+                        emoji = term.emoji,
+                        label = term.name,
+                        fontSize = LpmTheme.typography.body.fontSize,
+                        modifier = Modifier.weight(1f, fill = false)
+                    ) { name ->
+                        AgentToneText(
+                            text = name,
+                            state = agent?.state,
+                            style = LpmTheme.typography.body,
+                            seen = agent?.seen == true,
+                            paused = agent?.pause != null,
+                            limited = agent?.limit != null,
+                            fork = term.fork
+                        )
+                    }
+                    if (agent != null && agent.shared.isNotEmpty()) {
+                        Text(
+                            text = "+${agent.shared.size}",
+                            style = LpmTheme.typography.caption1.copy(fontFeatureSettings = "tnum"),
+                            color = colors.secondaryLabel
+                        )
+                    }
+                    if (term.pinned) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_keep_fill),
+                            contentDescription = null,
+                            tint = colors.orange,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    if (term.closesWhenDone) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_timer),
+                            contentDescription = null,
+                            tint = colors.secondaryLabel,
+                            modifier = Modifier.size(13.dp)
+                        )
+                    }
+                    share?.let { SharedTabMark(it) }
                 }
-                if (agent != null && agent.shared.isNotEmpty()) {
-                    Text(
-                        text = "+${agent.shared.size}",
-                        style = LpmTheme.typography.caption1.copy(fontFeatureSettings = "tnum"),
-                        color = colors.secondaryLabel
-                    )
-                }
-                if (term.pinned) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_keep_fill),
-                        contentDescription = null,
-                        tint = colors.orange,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-                if (term.closesWhenDone) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_timer),
-                        contentDescription = null,
-                        tint = colors.secondaryLabel,
-                        modifier = Modifier.size(13.dp)
-                    )
-                }
-                share?.let { SharedTabMark(it) }
+            }
+            val terminal = agent?.waitingTerminal
+            if (asking != null && terminal != null) {
+                WaitingAgentCard(agent, terminal, asking, onOpen, sides = ListDefaults.RowPadding)
             }
         }
         Box {

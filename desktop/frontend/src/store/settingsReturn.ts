@@ -37,11 +37,13 @@ export function settingsReturnLabel(view: View): string {
   return APP_VIEWS[view] ?? "Projects";
 }
 
-// The view Settings was opened from, which leaving it goes back to.
-export const useSettingsReturn = create<{ from: View }>(() => ({ from: "projects" }));
+// The view Settings was opened from, which leaving it goes back to, and a page of the
+// app that one of its settings is on, open to come back from.
+export const useSettingsReturn = create<{ from: View; visiting: View | null }>(() => ({ from: "projects", visiting: null }));
 
 export function useTrackSettingsReturn(view: View): void {
   useEffect(() => {
-    if (!isSettingsView(view)) useSettingsReturn.setState({ from: view });
+    if (view === useSettingsReturn.getState().visiting) return;
+    useSettingsReturn.setState(isSettingsView(view) ? { visiting: null } : { from: view, visiting: null });
   }, [view]);
 }

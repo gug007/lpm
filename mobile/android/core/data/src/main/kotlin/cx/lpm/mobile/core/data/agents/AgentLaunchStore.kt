@@ -74,6 +74,9 @@ class AgentLaunchStore(private val session: MacSession) : SessionStore {
     private val mutable = MutableStateFlow(AgentLaunchState())
     val state: StateFlow<AgentLaunchState> = mutable.asStateFlow()
 
+    /** project → its task for an agent that is being installed, for the next New Tab. */
+    private val keptTasks = mutableMapOf<String, String>()
+
     private val timeout = GenerationTimeout<String>(session.scope)
     private val chatTimeout = GenerationTimeout<String>(session.scope)
     private val client: LpmClient? get() = session.client
@@ -86,6 +89,7 @@ class AgentLaunchStore(private val session: MacSession) : SessionStore {
 
     override fun reset() {
         mutable.value = AgentLaunchState()
+        keptTasks.clear()
         timeout.cancelAll()
         chatTimeout.cancelAll()
     }
@@ -159,6 +163,29 @@ class AgentLaunchStore(private val session: MacSession) : SessionStore {
         session.store<TerminalsStore>().spawnTerminal(project, "New tab", onSpawn) {
             it.newTerminal(project, launch)
         }
+    }
+
+    /**
+     * Has the Mac install an [agent] it doesn't have, with its own command, in a new tab.
+     * [task] is kept for when it's there.
+     */
+    fun installAgent(
+        project: String,
+        agent: String,
+        task: String,
+        onSpawn: (TerminalInfo) -> Unit
+    ) {
+        keptTasks[project] = task
+        session.store<TerminalsStore>().spawnTerminal(project, "Install", onSpawn) {
+            it.newTerminal(project, install = agent)
+        }
+    }
+
+    fun keptTask(project: String): String = keptTasks[project].orEmpty()
+
+    /** An agent has started in [project], so the task waits no more. */
+    fun dropKeptTask(project: String) {
+        keptTasks.remove(project)
     }
 
     /** The live tab already holding [agentSession], which opens instead of a second copy. */

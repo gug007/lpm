@@ -87,6 +87,10 @@ fn a_missing_page_is_an_error_the_card_shows() {
     let out = make("p", "a", &site(tmp.path(), html("gone.html")));
     assert_eq!(out.html, None);
     assert_eq!(out.error, "Can't find gone.html.");
+    let failed = out.failed.unwrap();
+    assert!(!failed.command);
+    assert_eq!(failed.source, "gone.html");
+    assert_eq!(failed.said, "Can't find gone.html.");
 }
 
 #[test]
@@ -98,6 +102,7 @@ fn a_config_problem_or_a_format_not_shown_yet_reads_as_an_error() {
     };
     let out = make("p", "a", &site(tmp.path(), broken));
     assert_eq!(out.error, "This popup's config needs a format key.");
+    assert_eq!(out.failed, None);
     let vega = PopupDef {
         format: "vega".into(),
         source: "b.vl.json".into(),
@@ -180,6 +185,30 @@ mod commands {
         let tmp = tempfile::tempdir().unwrap();
         let out = make("p", "a", &site(tmp.path(), html("$(true)")));
         assert_eq!(out.error, "The page is empty.");
+        let failed = out.failed.unwrap();
+        assert!(failed.command);
+        assert_eq!(failed.source, "true");
+        assert_eq!(failed.ended, "printed nothing");
+    }
+
+    #[test]
+    fn a_failing_page_command_comes_with_all_it_said() {
+        let tmp = tempfile::tempdir().unwrap();
+        let cmd = "echo 'loading' >&2; echo 'Error: no database.' >&2; exit 1";
+        let out = make("p", "a", &site(tmp.path(), html(&format!("$({cmd})"))));
+        assert_eq!(
+            out.error,
+            "The page's command exited with 1: Error: no database."
+        );
+        assert_eq!(
+            out.failed,
+            Some(PageFailure {
+                source: cmd.into(),
+                command: true,
+                ended: "exited with 1".into(),
+                said: "loading\nError: no database.".into(),
+            })
+        );
     }
 }
 
@@ -196,6 +225,7 @@ fn a_held_command_says_why_and_runs_nothing() {
         "{}",
         out.error
     );
+    assert_eq!(out.failed, None);
     assert!(out.html.is_none());
     assert!(!marker.exists());
 }

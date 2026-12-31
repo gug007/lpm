@@ -77,6 +77,43 @@ tags: [demo, terminal, agents, conversation]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 5-switched
+# Under Mode, Model says what the chat runs on. It can't switch while Claude waits for an
+# answer, so the plan's is given first.
+- assertVisible: "Model, Fable 5\\.2 · High|Fable 5\\.2 · High"
+- tapOn:
+    point: "50%,90%"
+- extendedWaitUntil:
+    notVisible: "Mode, Accept Edits|Accept Edits"
+    timeout: 5000
+- tapOn: ".*Yes, and auto.*"
+- extendedWaitUntil:
+    notVisible: ".*Yes, and auto.*"
+    timeout: 10000
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: "More"
+    index: 0
+- tapOn: "Model, Fable 5\\.2 · High|Fable 5\\.2 · High"
+- extendedWaitUntil:
+    visible: "Sonnet"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 6-models
+- tapOn: "Sonnet"
+- extendedWaitUntil:
+    notVisible: "Ask First|Sonnet"
+    timeout: 5000
+- tapOn:
+    text: "More"
+    index: 0
+- extendedWaitUntil:
+    visible: "Model, Sonnet 5\\.6 · High|Sonnet 5\\.6 · High"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 7-model-switched
 - tapOn:
     point: "50%,90%"
 - extendedWaitUntil:

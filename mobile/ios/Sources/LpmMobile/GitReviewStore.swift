@@ -359,11 +359,11 @@ final class GitReviewStore {
         }
     }
 
-    func createPr(_ project: String, title: String, body: String, closeIssue: Bool?) {
+    func createPr(_ project: String, title: String, body: String, draft: Bool, closeIssue: Bool?) {
         guard !creatingPr.contains(project) else { return }
         creatingPr.insert(project)
         prError[project] = nil
-        client?.gitCreatePr(project: project, title: title, body: body, closeIssue: closeIssue)
+        client?.gitCreatePr(project: project, title: title, body: body, draft: draft, closeIssue: closeIssue)
         armTimeout("createPr", project, seconds: 120) { [weak self] in
             guard let self, self.creatingPr.remove(project) != nil else { return }
             self.prError[project] = "Pull request creation timed out. Try again."

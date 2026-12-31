@@ -9,6 +9,7 @@ import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.SignInRequest
+import cx.lpm.mobile.feature.mac.data.SignInAnswer
 import cx.lpm.mobile.feature.mac.data.SignInState
 import cx.lpm.mobile.feature.mac.data.SignInStore
 import dagger.assisted.Assisted
@@ -71,13 +72,8 @@ class SignInViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SignInUiState())
 
-    fun answer(
-        request: SignInRequest,
-        decision: String,
-        always: Boolean = false,
-        code: String? = null
-    ) {
-        store?.answer(request, decision, always, code, lock::ownerConfirms)
+    fun answer(request: SignInRequest, answer: SignInAnswer) {
+        store?.answer(request, answer, lock::ownerConfirms)
     }
 
     fun setAside(request: SignInRequest) {

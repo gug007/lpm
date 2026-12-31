@@ -8,6 +8,11 @@ tags: [demo, projects]
 - tapOn: "Client Work"
 - assertNotVisible: "blog"
 - assertNotVisible: "design-system"
+# A shut folder says what waits inside: the sample blog's automation asks something.
+- assertVisible: ".*1 needs you.*"
 - takeScreenshot: 1-folder-shut
 - tapOn: "Client Work"
-- assertVisible: "design-system"
+- assertVisible: "blog"
+- assertNotVisible: ".*1 needs you.*"
+- scrollUntilVisible:
+    element: "design-system"

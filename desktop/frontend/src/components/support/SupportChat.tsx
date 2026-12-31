@@ -5,7 +5,7 @@ import { derivePaneStatus, paneAgentStatus } from "../../hooks/usePaneStatus";
 import { useGlobalAgentStatus } from "../../store/globalAgentStatus";
 import { toast } from "../../notifications/toast";
 import { sendToTerminal } from "../../store/terminalTargets";
-import { useSupportChat, type LiveSupportChat } from "../../support/supportChatStore";
+import { supportHistoryKey, useSupportChat, type LiveSupportChat } from "../../support/supportChatStore";
 import { sendFixAsIssue } from "../../support/supportIssues";
 import { useSupportHandoff } from "../../support/useSupportHandoff";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
@@ -31,7 +31,7 @@ export function SupportChat({ chat, shown, onEnd }: { chat: LiveSupportChat; sho
     (s) => paneAgentStatus(derivePaneStatus(s.entries, Date.now(), s.seen), terminalId)?.state ?? null,
   );
   const label = agentLabel(cli);
-  const historyKey = `support:${id}`;
+  const historyKey = supportHistoryKey(id);
   const terminals = useMemo(() => [{ id: terminalId, label, cli }], [terminalId, label, cli]);
   const showsChat = !!session && view === "chat";
   const handoff = useSupportHandoff(chat, state, shown);

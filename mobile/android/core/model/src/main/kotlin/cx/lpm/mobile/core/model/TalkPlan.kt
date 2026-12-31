@@ -56,7 +56,11 @@ data class TalkStep(
     val services: List<String> = emptyList(),
     val action: String = "",
     /** The action's button label. */
-    val label: String = ""
+    val label: String = "",
+    /** The command the action runs, as the Mac's config has it. */
+    val cmd: String = "",
+    /** The action opens a page in place of a command. */
+    val opensPage: Boolean = false
 ) {
     companion object {
         fun parse(o: JsonObject): TalkStep? {
@@ -66,7 +70,9 @@ data class TalkStep(
                 project = o.string("project").orEmpty(),
                 services = o.strings("services").orEmpty(),
                 action = o.string("action").orEmpty(),
-                label = o.string("label").orEmpty()
+                label = o.string("label").orEmpty(),
+                cmd = o.string("cmd").orEmpty(),
+                opensPage = o.bool("page") == true
             )
         }
     }

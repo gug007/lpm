@@ -1,5 +1,6 @@
-import { FLOOR_CHOICES, type KeepAwakePrefs, type KeepAwakeState } from "../keepAwake";
+import { FLOOR_CHOICES, keepAwakeStopped, type KeepAwakePrefs, type KeepAwakeState } from "../keepAwake";
 import { KeepAwakeCheckbox } from "./KeepAwakeCheckbox";
+import { KeepAwakeLockLine } from "./KeepAwakeLockLine";
 import { KA_FIELD } from "./keepAwakeStyles";
 
 const ROW =
@@ -11,9 +12,11 @@ const label = (on: boolean) => (on ? "text-[var(--text-primary)]" : "");
 // keeps its own clicks while it's enabled.
 export function KeepAwakeOptions({
   state,
+  slug,
   onChange,
 }: {
   state: KeepAwakeState;
+  slug: string | null;
   onChange: (prefs: KeepAwakePrefs) => void;
 }) {
   return (
@@ -27,6 +30,9 @@ export function KeepAwakeOptions({
           />
           Keep the screen on too
         </label>
+      )}
+      {state.screenSupported && state.screen && state.mode !== "off" && !keepAwakeStopped(state) && (
+        <KeepAwakeLockLine slug={slug} canLock={state.canLock} />
       )}
       <label className={`${ROW} ${label(state.battery)}`}>
         <KeepAwakeCheckbox

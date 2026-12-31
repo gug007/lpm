@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
-import { ChevronRight } from "lucide-react";
-import type { SearchHit } from "../settingsSearchHits";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
+import { isElsewhere, type SearchHit } from "../settingsSearchHits";
 import { SearchHighlight } from "./SearchHighlight";
 import { ShortcutKeys } from "./settings/ShortcutKeys";
 
@@ -31,6 +31,7 @@ export function SettingsSearchResult({
   const { entry } = hit;
   // The keys are on show, so they say why they matched by themselves.
   const keywords = hit.keywords.filter((k) => k !== keys);
+  const Arrow = isElsewhere(entry) ? ArrowUpRight : ChevronRight;
   const ref = useRef<HTMLButtonElement>(null);
 
   // Arrow keys can move the selection out of view; a hovered result is already
@@ -74,9 +75,7 @@ export function SettingsSearchResult({
           <ShortcutKeys label={keys} />
         </span>
       )}
-      {entry.kind === "view" && (
-        <ChevronRight size={14} className="mt-0.5 shrink-0 text-[var(--text-muted)]" />
-      )}
+      {entry.kind === "view" && <Arrow size={14} className="mt-0.5 shrink-0 text-[var(--text-muted)]" />}
     </button>
   );
 }

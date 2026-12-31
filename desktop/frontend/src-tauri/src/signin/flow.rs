@@ -4,11 +4,13 @@
 // sign-in when the site waits for that; "Sign in myself" opens the site for
 // them and, once they're done, offers to save what they typed. The agent hears
 // progress lines and the end, never a secret.
-use super::approval::{Answer, Decision, From, Request, Session, ASKING, SIGNING_IN};
+use super::approval::{self, Answer, Decision, From, Request, Session, ASKING, SIGNING_IN};
 use super::by_hand::ByHand;
-use super::missed;
 use super::relay::{self, Remote};
+use super::{missed, my_chrome};
+use crate::logins::choices::{self, Choices};
 use crate::logins::fill::{self, Stop};
+use crate::logins::vaulted::Unopened;
 use crate::logins::{self, Found, Rule};
 use crate::rt::AppHandle;
 use std::io::Write;
@@ -41,6 +43,8 @@ fn how(from: From) -> &'static str {
 pub(super) enum End {
     SignedIn,
     Denied,
+    /// Denied, and never to be asked again.
+    Never,
     TimedOut,
 }
 
@@ -48,7 +52,7 @@ impl End {
     pub fn word(self) -> &'static str {
         match self {
             End::SignedIn => "signed_in",
-            End::Denied => "denied",
+            End::Denied | End::Never => "denied",
             End::TimedOut => "timeout",
         }
     }
@@ -57,7 +61,13 @@ impl End {
 pub(super) struct Flow<'a, W: Write> {
     app: &'a AppHandle,
     req: Request,
+    /// The login lpm signs in with, and the project's others for the site.
     found: Option<Found>,
+    others: Vec<Found>,
+    /// They typed that login's password on the card.
+    typed: bool,
+    /// They picked it over the one the card was on.
+    another: bool,
     w: &'a mut W,
     session: Option<Session>,
     /// How it ended, for the activity log.
@@ -76,12 +86,22 @@ pub(super) struct Flow<'a, W: Write> {
 }
 
 impl<'a, W: Write> Flow<'a, W> {
-    pub fn new(app: &'a AppHandle, req: Request, found: Option<Found>, w: &'a mut W) -> Self {
+    /// `req` as it offers `choices`.
+    pub fn new(app: &'a AppHandle, req: Request, choices: Choices, w: &'a mut W) -> Self {
         let key = req.project.clone();
+        let on = req.login.as_ref().map(|l| l.id.clone());
+        let mut others = choices.all;
+        let found = others
+            .iter()
+            .position(|f| Some(&f.login.id) == on.as_ref())
+            .map(|at| others.remove(at));
         Flow {
             app,
             req,
             found,
+            others,
+            typed: false,
+            another: false,
             w,
             session: None,
             how: "",
@@ -124,6 +144,11 @@ impl<'a, W: Write> Flow<'a, W> {
                 _ => "own",
             },
         });
+        if let (End::SignedIn, Some(found)) = (end, &self.found) {
+            if self.how != "self" {
+                choices::note_used(&self.key, &self.req.site, &found.login.id);
+            }
+        }
         logins::commands::changed(self.app, &self.key);
         self.session = None;
         match self.unanswered {
@@ -165,7 +190,7 @@ impl<'a, W: Write> Flow<'a, W> {
                     }
                 }
                 Err(fill::Failure::Gone) => return self.gone(),
-                Err(fill::Failure::Reason(why)) => self.couldnt(why),
+                Err(why) => self.couldnt(why),
             }
         }
         self.session(ASKING);
@@ -176,7 +201,27 @@ impl<'a, W: Write> Flow<'a, W> {
             };
             let end = match decision {
                 Decision::SignInMyself => self.sign_in_myself(),
-                Decision::Allow { always } => self.allow(always, from),
+                Decision::Allow { always, login } => {
+                    self.pick(&login);
+                    self.allow(always, from)
+                }
+                Decision::NewPassword { password, login } => {
+                    self.pick(&login);
+                    self.new_password(&password, from)
+                }
+                Decision::MyChrome => self.my_chrome(),
+                Decision::SettingUpChrome => {
+                    if let Some(session) = &self.session {
+                        session.set(ASKING, Some(my_chrome::SET_UP.into()));
+                    }
+                    None
+                }
+                Decision::Never => {
+                    logins::never::set(&self.key, &self.req.site, true);
+                    approval::deny_alike(self.app, &self.req);
+                    self.how = how(from);
+                    Some(End::Never)
+                }
                 Decision::Deny | Decision::Cancel => {
                     self.how = how(from);
                     Some(End::Denied)
@@ -211,57 +256,16 @@ impl<'a, W: Write> Flow<'a, W> {
         answer
     }
 
-    /// lpm tried and couldn't: say why on the card, and offer only what's left.
-    fn couldnt(&mut self, why: String) {
-        let note = format!(
-            "lpm couldn't sign in by itself: {}.",
-            why.trim_end_matches('.')
-        );
-        match &self.session {
-            Some(session) => session.set(ASKING, Some(note), Some(false)),
-            None => {
-                self.req.note = note;
-                if let Some(login) = self.req.login.as_mut() {
-                    login.can_fill = false;
-                }
-            }
-        }
-    }
-
-    fn allow(&mut self, always: bool, from: From) -> Option<End> {
-        let touch_id = self
-            .found
-            .as_ref()
-            .is_some_and(|f| f.login.rule == Rule::TouchId);
-        self.how = if from == From::Mac && touch_id {
-            "touchId"
-        } else {
-            how(from)
-        };
-        if always {
-            if let Some(found) = self.found.as_ref().filter(|f| f.mine()) {
-                let _ = logins::set_rule(found, Rule::Always);
-            }
-        }
-        match self.fill() {
-            Ok(()) => Some(End::SignedIn),
-            Err(fill::Failure::SignInMyself) => self.sign_in_myself(),
-            Err(fill::Failure::Gone) => Some(self.gone()),
-            Err(fill::Failure::Reason(why)) => {
-                self.couldnt(why);
-                self.progress("waiting");
-                None
-            }
-        }
-    }
-
     fn fill(&mut self) -> Result<(), fill::Failure> {
         let found = self
             .found
             .take()
             .ok_or_else(|| fill::Failure::Reason("lpm has no login saved for this site".into()))?;
         let result = logins::secret(&found)
-            .map_err(fill::Failure::Reason)
+            .map_err(|unopened| match unopened {
+                Unopened::Vault(why) => fill::Failure::Vault(why),
+                Unopened::Failed(why) => fill::Failure::Reason(why),
+            })
             .and_then(|secret| {
                 self.progress("filling");
                 let (project, url) = (self.req.project.clone(), self.req.url.clone());
@@ -281,7 +285,7 @@ impl<'a, W: Write> Flow<'a, W> {
         if self.remote.is_some() {
             if let Some(session) = &self.session {
                 let note = format!("{} has no screen to sign in on yourself.", self.req.machine);
-                session.set(ASKING, Some(note), None);
+                session.set(ASKING, Some(note));
             }
             return None;
         }
@@ -291,7 +295,7 @@ impl<'a, W: Write> Flow<'a, W> {
             Err(e) => {
                 if let Some(session) = &self.session {
                     let note = format!("lpm couldn't open the site: {e}.");
-                    session.set(ASKING, Some(note), None);
+                    session.set(ASKING, Some(note));
                 }
                 self.progress("waiting");
                 return None;
@@ -305,7 +309,7 @@ impl<'a, W: Write> Flow<'a, W> {
                 Some(Decision::Show) => {
                     if let (Err(e), Some(session)) = (site.show(), &self.session) {
                         let note = format!("lpm couldn't show the browser: {e}.");
-                        session.set(SIGNING_IN, Some(note), None);
+                        session.set(SIGNING_IN, Some(note));
                     }
                 }
                 Some(Decision::Done) => {
@@ -324,6 +328,8 @@ impl<'a, W: Write> Flow<'a, W> {
     }
 }
 
+#[path = "flow_login.rs"]
+mod login;
 #[path = "flow_person.rs"]
 mod person;
 
@@ -333,10 +339,10 @@ mod tests {
 
     #[test]
     fn the_agent_hears_one_of_three_words() {
-        let words: Vec<_> = [End::SignedIn, End::Denied, End::TimedOut]
+        let words: Vec<_> = [End::SignedIn, End::Denied, End::Never, End::TimedOut]
             .iter()
             .map(|e| e.word())
             .collect();
-        assert_eq!(words, ["signed_in", "denied", "timeout"]);
+        assert_eq!(words, ["signed_in", "denied", "denied", "timeout"]);
     }
 }

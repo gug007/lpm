@@ -285,7 +285,7 @@ export function startAgent(host: AgentHost, launch: AgentLaunchOptions): Running
   }
 
   function holdOnSignIn(t: Turn, step: SignInStep) {
-    t.release = holdForSignIn(step, launch.project, launch.kind, knows, (steps) => {
+    t.release = holdForSignIn(step, launch, knows, (steps) => {
       t.release = undefined;
       t.steps.splice(t.revealed, 1, ...steps);
       t.closingFrom = closingStart(t.steps);

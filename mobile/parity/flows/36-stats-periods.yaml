@@ -25,6 +25,22 @@ tags: [demo, stats]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-7-days
+# A tapped day says its numbers over the chart, and the others fade.
+- scrollUntilVisible:
+    element: "Token activity"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    text: "(Mon|Tue|Wed|Thu|Fri|Sat|Sun), [A-Z][a-z]+ [0-9]+.*"
+    index: 3
+- extendedWaitUntil:
+    visible: ".*· ≈ \\$.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2b-a-day
 # A copy counts under its original, and a folder no longer in lpm under one row.
 - scrollUntilVisible:
     element: "Removed projects"

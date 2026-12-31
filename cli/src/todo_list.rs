@@ -1,10 +1,8 @@
 //! The to-dos as `lpm todo` lists them: the To-dos page's sections, in its order.
 
 use crate::error::RunError;
-use crate::style::Style;
 use crate::util::{now_millis, relative};
 use serde_json::{json, Value};
-use std::io::IsTerminal;
 
 /// How many waiting to-dos are up next, as on the To-dos page.
 const UP_NEXT: usize = 3;
@@ -254,9 +252,7 @@ pub fn render_json(sections: &[Section], today: &str) -> Value {
 }
 
 pub fn render_human(sections: &[Section], scope: &Scope, today: &str) -> String {
-    let style = Style {
-        on: std::io::stdout().is_terminal(),
-    };
+    let style = crate::term::stdout_style();
     if sections.is_empty() {
         return match scope {
             Scope::All => "no to-dos\n".into(),

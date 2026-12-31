@@ -14,6 +14,7 @@ struct GitPrSheet: View {
     @State private var body_ = ""
     @State private var createdURL: String?
     @State private var closeIssue = true
+    @State private var asDraft = false
     @State private var merge = CreatedMerge()
     @State private var showCommit = false
     /// When the text brought back on opening was written, while it's still there.
@@ -92,7 +93,10 @@ struct GitPrSheet: View {
         .closesOnSwitch(name, isActive: !merge.showChecks)
         .followsCreatedMerge($merge, project: project, url: createdURL ?? "", onSpawnedTerminal: onSpawnedTerminal)
         .commitSheet(isPresented: $showCommit, project: name, isActive: createdURL == nil, onSpawnedTerminal: openedFix)
-        .onAppear { model.git.follow(name) }
+        .onAppear {
+            model.git.follow(name)
+            asDraft = draftChoice.on
+        }
         .onDisappear { model.git.unfollow(name) }
     }
 
@@ -100,6 +104,8 @@ struct GitPrSheet: View {
     private var openedFix: ((TerminalInfo) -> Void)? { dismiss.then(onSpawnedTerminal) }
 
     private var hasText: Bool { !(title + body_).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    private var draftChoice: PrAsDraft { PrAsDraft(mac: model.activeMacId, project: name) }
 
     private func place(_ branch: String) -> String {
         PrDrafts.place(mac: model.activeMacId, project: name, branch: branch)
@@ -145,12 +151,11 @@ struct GitPrSheet: View {
                     }
                 }
             }
-            if let issue {
-                Section {
-                    Toggle("Close #\(String(issue)) on merge", isOn: $closeIssue)
-                } footer: {
-                    Text("Adds “Closes #\(String(issue))” to the description.")
-                }
+            Section {
+                Toggle("Create as a draft", isOn: $asDraft).disabled(creating)
+                if let issue { Toggle("Close #\(String(issue)) on merge", isOn: $closeIssue) }
+            } footer: {
+                if let issue { Text("Adds “Closes #\(String(issue))” to the description.") }
             }
             if let limit = model.git.prLimit[name] {
                 AILimitSection(reply: limit, projectName: name, busy: generating,
@@ -188,7 +193,7 @@ struct GitPrSheet: View {
                     Image(systemName: "checkmark.circle.fill")
                         .font(.system(size: 40))
                         .foregroundStyle(.green)
-                    Text("Pull request created")
+                    Text(asDraft ? "Draft pull request created" : "Pull request created")
                         .font(.headline)
                     Text(url)
                         .font(.footnote)
@@ -209,9 +214,11 @@ struct GitPrSheet: View {
     }
 
     private func create() {
+        draftChoice.remember(asDraft)
         model.git.createPr(name,
                           title: title.trimmingCharacters(in: .whitespacesAndNewlines),
                           body: body_,
+                          draft: asDraft,
                           closeIssue: issue == nil ? nil : closeIssue)
     }
 }

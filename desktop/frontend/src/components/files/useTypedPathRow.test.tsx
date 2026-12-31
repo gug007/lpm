@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   projects: [] as { root: string; isRemote: boolean; sshHost?: string }[],
 }));
 
+vi.mock("../../../bridge/runtime", () => ({ OnFileDrop: vi.fn(), OnFileDropOff: vi.fn() }));
 vi.mock("../../locate", () => ({ locatePath: mocks.locate, listFolder: mocks.list }));
 vi.mock("../terminal/pathLinkProvider", () => ({
   resolvePrinted: (root: string, path: string) => (path.startsWith("./") ? `${root}/${path.slice(2)}` : path),

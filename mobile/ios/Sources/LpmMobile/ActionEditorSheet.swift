@@ -77,7 +77,11 @@ struct ActionEditorSheet: View {
     @FocusState private var cwdFocused: Bool
 
     private var editingKey: String? { context.editingKey }
-    private var unsaved: Bool { draft != base }
+    private var unsaved: UnsavedEdit? {
+        guard draft != base else { return nil }
+        let label = base.label.trimmed
+        return UnsavedEdit(name: editingKey.map { label.isEmpty ? $0 : label }, noun: "action", blocked: validationError)
+    }
 
     private var otherActionKeys: [String] {
         project.actions.map(\.name).filter { $0 != editingKey }
@@ -123,7 +127,7 @@ struct ActionEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Action" : "Add Action")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                UnsavedCancel(unsaved: unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
+                UnsavedCancel(unsaved: unsaved != nil, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
                         ProgressView()
@@ -135,7 +139,8 @@ struct ActionEditorSheet: View {
                 }
             }
         }
-        .keepsUnsaved(unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
+        .asksToSave(unsaved, busy: model.configMutationInFlight, asking: $discarding, onSwipe: { discarding = true },
+                    onDiscard: { dismiss() }, onSave: submit)
         .onAppear(perform: seedIfReady)
         .onChange(of: model.actionBody == nil) { _, _ in seedIfReady() }
         .onChange(of: model.configMutationDoneToken) { _, token in

@@ -1,6 +1,7 @@
 import type { main } from "../../../bridge/models";
 import { MACHINE } from "../../machineWords";
 import { Modal } from "../ui/Modal";
+import { ImportMissingFolders } from "./ImportMissingFolders";
 import { ImportReportList } from "./ImportReportList";
 import { ImportReportSection } from "./ImportReportSection";
 
@@ -40,9 +41,9 @@ export function ImportReportModal({
 
       {skipped.length > 0 && (
         <ImportReportSection
-          title={`Skipped (${skipped.length})`}
-          tone="warn"
-          note="Already existed locally. Re-run with overwrite to replace them."
+          title={`Kept yours (${skipped.length})`}
+          tone="good"
+          note="You had these already, and they stayed as they were."
         >
           <ImportReportList items={skipped} />
         </ImportReportSection>
@@ -58,22 +59,7 @@ export function ImportReportModal({
         </ImportReportSection>
       )}
 
-      {missingRoots.length > 0 && (
-        <ImportReportSection
-          title={`Missing project folders (${missingRoots.length})`}
-          tone="warn"
-          note={`These projects reference folders that don't exist on ${MACHINE.thisMachine}. Clone or create them, then reopen the project.`}
-        >
-          <ul className="flex flex-col gap-1 text-xs font-mono">
-            {missingRoots.map((mr: any) => (
-              <li key={mr.project} className="rounded bg-[var(--bg-active)] px-2 py-0.5">
-                <span className="text-[var(--text-primary)]">{mr.project}</span>
-                <span className="text-[var(--text-muted)]"> → {mr.root}</span>
-              </li>
-            ))}
-          </ul>
-        </ImportReportSection>
-      )}
+      {missingRoots.length > 0 && <ImportMissingFolders missing={missingRoots} />}
 
       {missingTools.length > 0 && (
         <ImportReportSection

@@ -3,6 +3,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { PeerClient } from "../../peer/usePeerState";
+import { useAppStore } from "../../store/app";
+import { useDisk } from "../../store/disk";
 import { useMacUpdates } from "../../store/macUpdates";
 
 const mocks = vi.hoisted(() => ({
@@ -10,7 +12,7 @@ const mocks = vi.hoisted(() => ({
   setEnabled: vi.fn(() => Promise.resolve()),
   updateHost: vi.fn(() => Promise.resolve()),
   updateMac: vi.fn(() => new Promise(() => {})),
-  invoke: vi.fn((): Promise<unknown> => Promise.resolve(null)),
+  invoke: vi.fn((_slug?: string, _command?: string): Promise<unknown> => Promise.resolve(null)),
   wake: vi.fn(() => Promise.resolve()),
   copy: vi.fn((_text: string) => Promise.resolve(true)),
   checkAddress: vi.fn((): Promise<unknown> => new Promise(() => {})),
@@ -25,6 +27,9 @@ vi.mock("../../../bridge/commands", () => ({
   PeerUpdateHost: mocks.updateHost,
   PeerUpdateMac: mocks.updateMac,
   PeerCancelMacUpdate: vi.fn(() => Promise.resolve(true)),
+  PeerMacUpdateImpact: vi.fn(() => Promise.resolve({ keeps: 0, stops: [], waits: [], hosting: true })),
+  PeerScheduleMacUpdate: vi.fn(() => Promise.resolve()),
+  PeerUnscheduleMacUpdate: vi.fn(() => Promise.resolve(true)),
   GetVersion: vi.fn(() => Promise.resolve("1.43.0")),
   PeerInvoke: mocks.invoke,
   PeerWake: mocks.wake,
@@ -83,6 +88,12 @@ afterEach(() => {
   container.remove();
   useMacUpdates.setState({}, true);
 });
+
+// The space is asked for a moment after the row shows; what it answers is drawn once `act` ends.
+const diskAsked = () =>
+  act(async () => {
+    await vi.waitFor(() => expect(mocks.invoke).toHaveBeenCalledWith("abcd1234", "machine_disk_space", {}));
+  });
 
 describe("PeerRow", () => {
   it("says what a failure means and keeps the raw error in the tooltip", () => {
@@ -231,10 +242,10 @@ describe("PeerRow", () => {
   });
 
   it("updates a paired Mac in one click, right in its status line", async () => {
-    render(peer({ platform: "macos", version: "1.42.0", connected: true, supportsSelfUpdate: true }));
+    render(peer({ platform: "macos", version: "1.42.0", connected: true, supportsSelfUpdate: true, supportsUpdateReview: true }));
     await act(async () => {});
     expect(container.textContent).toContain("Connected · lpm 1.42.0 ·");
-    act(() => button("Update to 1.43.0")!.click());
+    await act(async () => button("Update to 1.43.0")!.click());
     expect(mocks.updateMac).toHaveBeenCalledWith("abcd1234");
     expect(container.textContent).toContain("Updating to 1.43.0 ·");
     expect(button("Cancel")).toBeDefined();
@@ -248,11 +259,37 @@ describe("PeerRow", () => {
 
   it("shows a connected host's free space, amber once it runs low", async () => {
     const GB = 1e9;
-    mocks.invoke.mockResolvedValueOnce({ free: 6 * GB, total: 100 * GB, clones: false });
+    mocks.invoke.mockImplementation((_slug?: string, command?: string) =>
+      Promise.resolve(command === "machine_disk_space" ? { free: 6 * GB, total: 100 * GB, clones: false } : null),
+    );
     render(peer({ platform: "linux", version: "1.0.0", connected: true }));
-    await act(async () => {});
-    expect(mocks.invoke).toHaveBeenCalledWith("abcd1234", "machine_disk_space", {});
+    await diskAsked();
     expect(container.textContent).toContain("Low on space: 6 GB free of 100 GB");
+    mocks.invoke.mockReset().mockResolvedValue(null);
+  });
+
+  it("opens Disk space on a host that is low, if its lpm can be cleaned from here", async () => {
+    const low = { free: 2e9, total: 42e9, clones: false };
+    const host = peer({ platform: "linux", version: "1.0.0", connected: true });
+    mocks.invoke.mockImplementation((_slug?: string, command?: string) =>
+      command === "machine_disk_space" ? Promise.resolve(low) : Promise.reject("Command disk_places not found"),
+    );
+    render(host);
+    await diskAsked();
+    expect(container.textContent).toContain("Low on space");
+    expect(button("Free up space")).toBeUndefined();
+
+    act(() => root.unmount());
+    root = createRoot(container);
+    mocks.invoke.mockReset().mockImplementation((_slug?: string, command?: string) =>
+      Promise.resolve(command === "machine_disk_space" ? low : []),
+    );
+    render(host);
+    await diskAsked();
+    act(() => button("Free up space")!.click());
+    expect(useDisk.getState().machine).toBe("abcd1234");
+    expect(useAppStore.getState().view).toBe("disk");
+    mocks.invoke.mockReset().mockResolvedValue(null);
   });
 
   it("asks nothing of a host that's offline", async () => {

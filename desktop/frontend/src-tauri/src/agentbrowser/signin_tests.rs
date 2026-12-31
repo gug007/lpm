@@ -43,7 +43,7 @@ fn in_my_chrome() -> (Signin, std::sync::mpsc::Receiver<String>) {
 #[test]
 fn my_chrome_keeps_the_sign_in_and_loses_lpms_tab() {
     let (signin, done) = in_my_chrome();
-    assert!(signin.finish().unwrap().is_none());
+    assert!(signin.finish(false).unwrap().is_none());
     assert_eq!(done.iter().collect::<Vec<_>>(), ["closed"]);
 }
 

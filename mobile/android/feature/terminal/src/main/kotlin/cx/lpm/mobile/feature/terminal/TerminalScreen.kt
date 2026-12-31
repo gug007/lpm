@@ -128,6 +128,7 @@ internal fun TerminalScreen(
             ) {
                 TerminalTitle(
                     label = terminal.label,
+                    project = state.projectLabel.ifEmpty { terminal.project },
                     statusLine = state.statusLine,
                     agent = state.agent,
                     tells = state.tells,

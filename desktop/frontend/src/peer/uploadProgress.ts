@@ -3,10 +3,10 @@
 // the caller minted (a download's is the file's path), so one toast per transfer
 // can follow it and vanish the moment the transfer settles either way.
 import { toast } from "../notifications/toast";
-import { PeerState } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { formatBytes } from "../syncApi";
-import { peerAlias, type PeerStateShape } from "./usePeerState";
+import { aliasFor } from "./aliasFor";
+import { peerAlias } from "./usePeerState";
 
 export interface UploadProgress {
   token: string;
@@ -93,15 +93,6 @@ function render(token: string, tracked: Tracked): void {
     tracked.progress?.total ?? 0,
   );
   toast.loading(title, { id: token, description, duration: Infinity });
-}
-
-async function aliasFor(slug: string): Promise<string> {
-  try {
-    const state = (await PeerState()) as PeerStateShape | null;
-    return peerAlias(state?.peers ?? [], slug);
-  } catch {
-    return peerAlias([], slug);
-  }
 }
 
 export function trackPeerUpload<T>(

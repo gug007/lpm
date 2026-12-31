@@ -3,11 +3,9 @@ use crate::control;
 use crate::error::{resolve_or_infer, RunError};
 use crate::job::{ensure_ok, render_history, request_value, value_array, value_text};
 use crate::statussock::{hex_encode, quote_arg};
-use crate::style::Style;
 use crate::util::{now_millis, print_json};
 use clap::Args;
 use serde_json::{json, Value};
-use std::io::IsTerminal;
 
 // The verbs that act on an automation's runs (`run`, `stop`, `enable`,
 // `disable`, `history`, `output`, `reply`): in one project, or with --global in
@@ -247,9 +245,7 @@ pub(crate) fn history(
             place(&projects)
         );
     } else {
-        let style = Style {
-            on: std::io::stdout().is_terminal(),
-        };
+        let style = crate::term::stdout_style();
         print!("{}", render_history(&style, &entries, now_millis()));
     }
     Ok(())

@@ -4,6 +4,7 @@ import { UPDATES_INSTALL_IN_APP } from "../releasePage";
 import { loadReleaseNotes } from "../store/releaseNotes";
 import { updateVerdict, verdictAction, type UpdateImpact } from "../updateImpact";
 import { SidebarRowPopover } from "./SidebarRowPopover";
+import { UpdatePutOffButton } from "./UpdatePutOffButton";
 import { UpdateTimelineCard } from "./UpdateTimelineCard";
 import { UpdateVerdictLine } from "./UpdateVerdictLine";
 
@@ -14,6 +15,9 @@ interface SidebarUpdateOfferProps {
   currentVersion: string;
   latestVersion: string;
   className: string;
+  padding: string;
+  /** The × that puts the offer off. */
+  buttonClass: string;
   /** What updating now would do, once known. */
   impact?: UpdateImpact | null;
   onUpdate: () => void;
@@ -26,6 +30,8 @@ export function SidebarUpdateOffer({
   currentVersion,
   latestVersion,
   className,
+  padding,
+  buttonClass,
   impact,
   onUpdate,
 }: SidebarUpdateOfferProps) {
@@ -63,7 +69,7 @@ export function SidebarUpdateOffer({
   };
 
   return (
-    <>
+    <div className={`relative ${className}`}>
       <button
         onClick={() => {
           hide();
@@ -75,9 +81,9 @@ export function SidebarUpdateOffer({
         onBlur={hide}
         aria-label={`${UPDATES_INSTALL_IN_APP ? "Update to" : "Download"} ${target}`}
         aria-describedby={anchor ? popoverId : undefined}
-        className={`flex flex-col gap-1 ${className}`}
+        className={`flex w-full flex-col gap-1 rounded-[inherit] text-left ${padding}`}
       >
-        <span className="flex w-full items-center gap-2">
+        <span className="flex w-full items-center gap-2 pr-5">
           {currentVersion && (
             <>
               <span className="shrink-0 text-xs tabular-nums text-[var(--text-muted)]">{currentVersion}</span>
@@ -94,11 +100,14 @@ export function SidebarUpdateOffer({
         </span>
         {impact && <UpdateVerdictLine impact={impact} />}
       </button>
+      <span className="absolute right-2 top-[7px]">
+        <UpdatePutOffButton version={latestVersion} className={buttonClass} />
+      </span>
       {anchor && (
         <SidebarRowPopover anchor={anchor} width={TIMELINE_WIDTH} id={popoverId}>
           <UpdateTimelineCard since={currentVersion} until={latestVersion} />
         </SidebarRowPopover>
       )}
-    </>
+    </div>
   );
 }

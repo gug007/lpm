@@ -3,6 +3,7 @@ package cx.lpm.mobile.core.model
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The command shown under "Run X?", filled in as the Mac fills in the one it runs. */
@@ -45,5 +46,30 @@ class ActionCommandTest {
             ActionCommand.shown(deploy, mapOf("env" to "production", "token" to "s3cret value"))
         )
         assertEquals("", ActionCommand.shown(action("""{"name":"page"}"""), emptyMap()))
+    }
+
+    @Test
+    fun `a form shows the answers, and the questions still open`() {
+        val deploy = action(
+            """{"name":"deploy","cmd":"deploy --env {{env}} --note \"{{note}}\" {{token}}\n",
+                "inputs":[{"key":"env","label":"Environment"},{"key":"note","label":"Note"},
+                {"key":"token","label":"Token","type":"password"}]}"""
+        )
+        fun command(text: String) = ActionCommand.Part(text, ActionCommand.From.Command)
+        fun answer(text: String) = ActionCommand.Part(text, ActionCommand.From.Answer)
+        assertEquals(
+            listOf(
+                command("deploy --env "),
+                answer("staging"),
+                command(" --note \""),
+                ActionCommand.Part("Note", ActionCommand.From.Question),
+                command("\" "),
+                answer("••••••")
+            ),
+            ActionCommand.parts(deploy, mapOf("env" to "staging", "token" to "s3cret"))
+        )
+        val noted = ActionCommand.parts(deploy, mapOf("note" to "a b"))
+        assertEquals(answer("\"'a b'\""), noted[3])
+        assertTrue(ActionCommand.parts(action("""{"name":"page"}"""), emptyMap()).isEmpty())
     }
 }

@@ -344,6 +344,12 @@ export function watchConnectedPeers(callback: (peers: ConnectedPeer[]) => void):
   return off;
 }
 
+// What this computer calls the peer with this slug, for words written once
+// rather than kept up to date; null while the peers aren't known yet.
+export function peerNameNow(slug: string): string | null {
+  return peers.find((p) => p.slug === slug)?.alias || null;
+}
+
 // Taps every connected peer's `peer-evt-{slug}` wrapper stream for one event,
 // untranslated, naming the peer it came from. Taps are reconciled as peers
 // connect/disconnect.

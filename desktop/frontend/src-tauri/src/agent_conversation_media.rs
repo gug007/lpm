@@ -1,6 +1,6 @@
-//! The pictures and videos a reply names, so a conversation shows them and not
-//! only their paths. `lpm generate` and explaincast end a reply with the file's
-//! path, and an agent names a screenshot it took the same way.
+//! The pictures, videos and sounds a reply names, so a conversation shows them
+//! and not only their paths. `lpm generate` and explaincast end a reply with the
+//! file's path, and an agent names a screenshot it took the same way.
 use crate::agent_conversation::{is_false, Body, Item};
 use crate::gallery::Chapter;
 use crate::image_size::image_size;
@@ -23,6 +23,7 @@ const BREAKS: &[char] = &[
 pub(crate) enum Kind {
     Image,
     Video,
+    Audio,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -34,20 +35,26 @@ pub(crate) struct Media {
     /// at the same path is another picture.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) version: Option<i64>,
-    /// lpm made it: an image `lpm generate` saved, or a video. It shows large
-    /// under the reply's words; anything else shows small.
+    /// lpm made it: an image `lpm generate` saved, a video or a sound. It shows
+    /// large under the reply's words; anything else shows small.
     #[serde(skip_serializing_if = "is_false")]
     pub(crate) made: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) width: Option<u32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) height: Option<u32>,
-    /// A video's length, in seconds.
+    /// A sound lpm made that isn't at its path anymore.
+    #[serde(skip_serializing_if = "is_false")]
+    pub(crate) gone: bool,
+    /// A video's or a sound's length, in seconds.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) duration: Option<f64>,
     /// The still explaincast keeps beside its video.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) poster: Option<String>,
+    /// What a video says, as the WebVTT file beside it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) captions: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub(crate) chapters: Vec<Chapter>,
 }
@@ -85,7 +92,7 @@ impl Found {
             let (project, root) = (&self.project, &mut self.root);
             let mut root_of = || root.get_or_insert_with(|| project_root(project)).clone();
             *media = find(text, &mut root_of, &mut |path| {
-                made.get_or_insert_with(made_images).contains(path)
+                made.get_or_insert_with(made_files).contains(path)
             });
             self.by_item.insert(item.id.clone(), (hash, media.clone()));
         }
@@ -109,7 +116,7 @@ pub(crate) fn named_in(project: &str, texts: &[&str]) -> Vec<Vec<Media>> {
             find(
                 text,
                 &mut || root.get_or_insert_with(|| project_root(project)).clone(),
-                &mut |path| made.get_or_insert_with(made_images).contains(path),
+                &mut |path| made.get_or_insert_with(made_files).contains(path),
             )
         })
         .collect()
@@ -127,17 +134,16 @@ fn hash_of(text: &str) -> u64 {
     hasher.finish()
 }
 
-fn made_images() -> HashSet<String> {
+fn made_files() -> HashSet<String> {
     crate::generate::ledger::records()
         .into_iter()
-        .filter(|r| r.kind == "image")
         .map(|r| r.path)
         .collect()
 }
 
-/// The pictures and videos `text` names that are files, in the order it names
-/// them, a relative path read from `root`. `made` says whether lpm made the
-/// image at a path.
+/// The pictures, videos and sounds `text` names that are files, in the order it
+/// names them, a relative path read from `root`. `made` says whether lpm made
+/// the file at a path: a sound it made is named even once it's gone.
 pub(crate) fn find(
     text: &str,
     root: &mut dyn FnMut() -> Option<PathBuf>,
@@ -152,14 +158,19 @@ pub(crate) fn find(
         let Some((path, kind)) = resolve(&raw, root) else {
             continue;
         };
-        read.push(raw);
         let shown = path.to_string_lossy().into_owned();
+        let gone = !path.is_file();
+        if gone && !(kind == Kind::Audio && made(&shown)) {
+            continue;
+        }
+        read.push(raw);
         if found.iter().any(|m| m.path == shown) {
             continue;
         }
         found.push(match kind {
             Kind::Image => image(&path, shown, made),
             Kind::Video => video(&path, shown),
+            Kind::Audio => audio(&path, shown, gone),
         });
         if found.len() == MOST {
             break;
@@ -168,7 +179,7 @@ pub(crate) fn find(
     found
 }
 
-/// The paths `text` may write that end in a picture's or a video's extension,
+/// The paths `text` may write that end in a picture's, video's or sound's extension,
 /// most likely first: a line that is one rooted path, spaces and all, a code
 /// span, then each word with a slash. A name with spaces also gives its words,
 /// which `find` passes over once the whole of it is a file.
@@ -228,6 +239,8 @@ fn kind_of(path: &str) -> Option<Kind> {
         Some(Kind::Image)
     } else if VIDEO_EXT.contains(&ext.as_str()) {
         Some(Kind::Video)
+    } else if crate::mediaproto::AUDIO_EXT.contains(&ext.as_str()) {
+        Some(Kind::Audio)
     } else {
         None
     }
@@ -241,7 +254,7 @@ fn resolve(raw: &str, root: &mut dyn FnMut() -> Option<PathBuf>) -> Option<(Path
     } else {
         root()?.join(path)
     };
-    path.is_file().then_some((path, kind))
+    Some((path, kind))
 }
 
 fn image(path: &Path, shown: String, made: &mut dyn FnMut(&str) -> bool) -> Media {
@@ -251,10 +264,12 @@ fn image(path: &Path, shown: String, made: &mut dyn FnMut(&str) -> bool) -> Medi
         path: shown,
         kind: Kind::Image,
         version: modified_ms(path),
+        gone: false,
         width: size.map(|s| s.0),
         height: size.map(|s| s.1),
         duration: None,
         poster: None,
+        captions: None,
         chapters: Vec::new(),
     }
 }
@@ -266,11 +281,29 @@ pub(crate) fn video(path: &Path, shown: String) -> Media {
         kind: Kind::Video,
         version: modified_ms(path),
         made: true,
+        gone: false,
         width: None,
         height: None,
         duration: extras.duration,
         poster: extras.poster,
+        captions: extras.captions,
         chapters: extras.chapters,
+    }
+}
+
+fn audio(path: &Path, shown: String, gone: bool) -> Media {
+    Media {
+        path: shown,
+        kind: Kind::Audio,
+        version: modified_ms(path),
+        made: true,
+        gone,
+        width: None,
+        height: None,
+        duration: crate::audio_length::seconds(path),
+        poster: None,
+        captions: None,
+        chapters: Vec::new(),
     }
 }
 

@@ -91,7 +91,7 @@ pub struct SupportCopy {
 #[tauri::command(async)]
 pub fn support_copy_size(chat_id: String) -> Result<SupportCopy, String> {
     let dir = chat_dir(&chat_id)?;
-    let bytes = crate::project_size::walk(&dir, |_, _| false, crate::diskusage::own_bytes).0;
+    let bytes = crate::project_size::sum(&dir, crate::diskusage::own_bytes);
     let age = std::fs::metadata(&dir)
         .and_then(|m| m.modified())
         .ok()

@@ -47,6 +47,11 @@ pub(crate) fn is_valid_project(project: &str) -> bool {
         && !project.contains('\\')
 }
 
+/// [`memory_owner`], when it can name a folder.
+pub(crate) fn valid_owner(project: &str) -> Option<String> {
+    Some(memory_owner(project)).filter(|owner| is_valid_project(owner))
+}
+
 /// `parent_of` is injected so the walk is tested without a config directory.
 fn resolve_owner(project: &str, parent_of: impl Fn(&str) -> Option<String>) -> String {
     let mut owner = project.to_string();

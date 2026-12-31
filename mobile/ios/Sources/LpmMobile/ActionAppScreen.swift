@@ -12,6 +12,8 @@ struct ActionAppScreen: View {
     /// Where a terminal the page's run opened goes.
     var onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil
 
+    @State private var showsErrors = false
+
     private var store: ActionPopupStore { model.actionPopups }
     private var state: ActionPopupState { store.state(project: project, action: action.name, view: .tab) }
     private var refresh: Int { state.content?.refresh ?? 0 }
@@ -23,7 +25,7 @@ struct ActionAppScreen: View {
 
     var body: some View {
         NavigationStack {
-            ActionPageContent(project: project, action: action, view: .tab, height: nil)
+            ActionPageContent(project: project, action: action, view: .tab, height: nil, title: title, onFixed: opened)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(Color(.systemGroupedBackground))
                 .navigationTitle(title)
@@ -37,12 +39,24 @@ struct ActionAppScreen: View {
                             store.reload(project: project, action: action.name, view: .tab)
                         }
                     }
+                    if state.content != nil, !state.errors.isEmpty {
+                        ToolbarItem(placement: .topBarTrailing) { errorsButton }
+                    }
                     ToolbarItem(placement: .confirmationAction) {
                         Button("Done") { dismiss() }.fontWeight(.semibold)
                     }
                 }
         }
         .actionPageRuns(project: project, onSpawnedTerminal: onSpawnedTerminal)
+        .sheet(isPresented: $showsErrors) {
+            ActionPageErrorsSheet(project: project, title: title, action: action.name, list: state.errors, onClear: {
+                store.clearErrors(project: project, action: action.name, view: .tab)
+            }, onSpawned: opened)
+                .environment(model)
+        }
+        .onChange(of: state.errors.isEmpty) { _, empty in
+            if empty { showsErrors = false }
+        }
         .presentationDetents([.large])
         .onAppear { store.open(project: project, action: action, view: .tab) }
         .onDisappear { store.close(project: project, action: action.name, view: .tab) }
@@ -54,5 +68,26 @@ struct ActionAppScreen: View {
                 store.tick(project: project, action: action.name, view: .tab)
             }
         }
+    }
+
+    private var errorsButton: some View {
+        Button { showsErrors = true } label: {
+            HStack(spacing: 4) {
+                Image(systemName: "exclamationmark.circle")
+                Text(String(state.errors.errors.count)).monospacedDigit()
+            }
+            .font(.subheadline.weight(.medium))
+        }
+        .tint(.red)
+        .accessibilityLabel(state.errors.label)
+    }
+
+    /// The tab a fix opened: this screen goes and the terminal shows.
+    private var opened: ((TerminalInfo) -> Void)? {
+        onSpawnedTerminal.map { open in { terminal in
+            showsErrors = false
+            dismiss()
+            open(terminal)
+        } }
     }
 }

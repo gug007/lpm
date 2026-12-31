@@ -28,6 +28,8 @@ pub(crate) const FILL_CMD: &str = "signin_relay_fill";
 pub(crate) const CODE_CMD: &str = "signin_relay_code";
 pub(crate) const COMMIT_CMD: &str = "signin_relay_commit";
 pub(crate) const END_CMD: &str = "signin_relay_end";
+/// How it ended when the person never lets the project's agents sign in there.
+pub(super) const NEVER: &str = "never";
 
 /// Past each wait a Mac has of its own (an answer, a code, an approval), so the
 /// Mac ends the request and the agent hears why.
@@ -70,8 +72,8 @@ fn relays() -> MutexGuard<'static, HashMap<String, Relay>> {
         .unwrap_or_else(|e| e.into_inner())
 }
 
-/// Ask the paired Macs, and wait for how it ended: "signed_in", "denied" or
-/// "timeout". `owner` is the project family the Mac keeps the logins under.
+/// Ask the paired Macs, and wait for how it ended: "signed_in", "denied",
+/// [`NEVER`] or "timeout". `owner` is the project family the Mac keeps the logins under.
 pub(super) fn ask_macs(
     app: &AppHandle,
     req: &Request,
@@ -176,27 +178,42 @@ pub(crate) fn serve(
                 owner: String::new(),
                 with: Vec::new(),
                 saved: 0,
+                item: String::new(),
             };
             let secret = Secret {
                 password: text(args, "password"),
                 totp: None,
+                item: None,
             };
             relay.keyed = args["keyed"] == true;
             relay.commits = args["commits"] == true;
             let _ = relay.steps.try_send(Step::Filling);
             let (project, url) = (relay.project.clone(), relay.url.clone());
             let (app, id, stop) = (app.clone(), id.to_string(), relay.stop.clone());
+            let another = args["another"] == true;
             std::thread::spawn(move || {
                 let mut mac = TheMac {
                     app: app.clone(),
                     id: id.clone(),
+                    another,
                 };
                 let filled = match fill::sign_in(&project, &url, &login, &secret, &mut mac, &stop) {
                     Ok(()) => json!({ "kind": "filled", "id": id, "ok": true }),
-                    Err(fill::Failure::Reason(why)) => {
-                        json!({ "kind": "filled", "id": id, "ok": false, "reason": why })
+                    Err(failure) => {
+                        let wrong = match &failure {
+                            fill::Failure::WrongPassword(site) => Some(site.clone()),
+                            _ => None,
+                        };
+                        match failure.why() {
+                            Some(why) => json!({
+                                "kind": "filled", "id": id, "ok": false, "reason": why,
+                                "wrongPassword": wrong,
+                            }),
+                            None => {
+                                json!({ "kind": "filled", "id": id, "ok": false, "gone": true })
+                            }
+                        }
                     }
-                    Err(_) => json!({ "kind": "filled", "id": id, "ok": false, "gone": true }),
                 };
                 let _ = app.emit(RELAY_EVENT, filled);
             });
@@ -217,6 +234,7 @@ pub(crate) fn serve(
             let word = match args["result"].as_str() {
                 Some("signed_in") => "signed_in",
                 Some("timeout") => "timeout",
+                _ if args["never"] == true => NEVER,
                 _ => "denied",
             };
             if word != "signed_in" {
@@ -236,6 +254,7 @@ fn text(args: &Value, key: &str) -> String {
 struct TheMac {
     app: AppHandle,
     id: String,
+    another: bool,
 }
 
 impl fill::Person for TheMac {
@@ -263,6 +282,10 @@ impl fill::Person for TheMac {
         } else {
             Err(fill::Failure::Gone)
         }
+    }
+
+    fn another_account(&self) -> bool {
+        self.another
     }
 
     /// Cancel is answered on the Mac, so whether it was pressed is the Mac's to

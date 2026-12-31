@@ -5,6 +5,7 @@ name: 264-shared-config-start
 tags: [demo, projects, config]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 - tapOn: "blog"
 - extendedWaitUntil:
     visible: "Tabs"

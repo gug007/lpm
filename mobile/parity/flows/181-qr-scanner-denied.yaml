@@ -2,7 +2,8 @@ appId: cx.lpm.mobile
 name: 181-qr-scanner-denied
 tags: [pairing]
 ---
-# Camera access turned off: the scanner says so and opens the app's Settings.
+# Camera access turned off: the scanner says so, opens the app's Settings, and offers
+# the typed code instead.
 # Android asks again until the permission is refused, so it's refused there.
 - launchApp:
     clearState: true
@@ -19,8 +20,14 @@ tags: [pairing]
     commands:
       - tapOn: "Don.t allow"
 - extendedWaitUntil:
-    visible: "Camera access is off. Enable it in Settings, or enter the code manually."
+    visible: "Camera access is off"
     timeout: 5000
 - assertVisible: "Open Settings"
 - waitForAnimationToEnd
 - takeScreenshot: 1-denied
+- tapOn: "Enter the Code Instead"
+- extendedWaitUntil:
+    visible: "Enter a Code"
+    timeout: 5000
+- assertVisible: "Pairing code"
+- takeScreenshot: 2-enter-code

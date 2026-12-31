@@ -219,6 +219,7 @@ internal fun DemoServer.registerTodoHandlers() {
         val removed = world.todos.removeAll { it.id == o.string("id") }
         if (removed) changedTodos() else pushTodos(GONE)
     }
+    register("todoResult") { o -> answerTodoResult(o.string("id").orEmpty()) }
     register("todoRun") { o ->
         val todo =
             world.todos.firstOrNull { it.id == o.string("id") } ?: return@register pushTodos(GONE)

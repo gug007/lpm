@@ -5,6 +5,7 @@ use super::health::{self, SignedIn, SITES_EVENT};
 use super::manage::{self, Change};
 use super::sites::{self, Act, Row};
 use super::totp::Totp;
+use super::vaulted::Item;
 use super::{Code, NewLogin, Rule, Share};
 use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,8 @@ pub struct SitesPage {
     /// The other projects a login can be shared with.
     pub projects: Vec<String>,
     pub touch_id: bool,
+    /// A login can be read from 1Password: its command line tool is here.
+    pub one_password: bool,
     /// The paired server whose project it is, which keeps its logins here.
     pub machine: String,
 }
@@ -46,6 +49,7 @@ pub fn sites_page(app: AppHandle, project: String) -> SitesPage {
         family,
         projects,
         touch_id: super::touch_id_here(),
+        one_password: crate::onepassword::installed(),
         machine: String::new(),
     }
 }
@@ -111,6 +115,24 @@ pub fn login_check(site: String, key: String) -> LoginProblems {
     }
 }
 
+/// The code a pasted setup key makes now, so the person can check it against
+/// the site's, and enter it there to finish setting it up.
+#[derive(Serialize)]
+pub struct CodeNow {
+    code: String,
+    /// Seconds until the next one.
+    left: u64,
+}
+
+#[tauri::command]
+pub fn login_code(key: String) -> Result<CodeNow, String> {
+    let totp = Totp::parse(&key)?;
+    Ok(CodeNow {
+        code: totp.now()?,
+        left: totp.left(),
+    })
+}
+
 /// The host a typed address names.
 fn site_named(address: &str) -> Result<String, String> {
     crate::agentbrowser::web_address(address.trim())
@@ -129,6 +151,9 @@ pub struct LoginInput {
     username: String,
     #[serde(default)]
     password: String,
+    /// Kept in 1Password, which has the password and maybe the key.
+    #[serde(default)]
+    item: Option<Item>,
     share: String,
     #[serde(default)]
     projects: Vec<String>,
@@ -158,6 +183,7 @@ fn parse(project: &str, input: LoginInput) -> Result<Change, String> {
         site: site_named(&input.site)?,
         username: input.username.trim().to_string(),
         password: (!input.password.is_empty()).then(|| Zeroizing::new(input.password)),
+        item: input.item,
         totp,
         code,
         rule,
@@ -168,12 +194,13 @@ fn parse(project: &str, input: LoginInput) -> Result<Change, String> {
 #[tauri::command(async)]
 pub fn login_add(app: AppHandle, project: String, login: LoginInput) -> Result<(), String> {
     let p = parse(&project, login)?;
-    if p.rule != Rule::Myself && p.password.is_none() {
+    if p.rule != Rule::Myself && p.password.is_none() && p.item.is_none() {
         return Err("type the site's password".into());
     }
-    if p.code == Code::Key && p.totp.is_none() {
+    if p.code == Code::Key && p.totp.is_none() && p.item.is_none() {
         return Err("paste the site's authenticator setup key".into());
     }
+    let site = p.site.clone();
     super::save(
         &project,
         NewLogin {
@@ -181,12 +208,16 @@ pub fn login_add(app: AppHandle, project: String, login: LoginInput) -> Result<(
             asks: Vec::new(),
             username: p.username,
             password: p.password.unwrap_or_default(),
+            item: p.item,
             totp: p.totp,
             code: p.code,
             rule: p.rule,
             share: p.share,
         },
     )?;
+    if super::never::holds(&project, &site) {
+        super::never::set(&project, &site, false);
+    }
     changed(&app, &project);
     Ok(())
 }

@@ -1,11 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { CircleAlert } from "lucide-react";
+import type { MiniApp } from "./pageErrors";
 import { PageErrorsMenu } from "./PageErrorsMenu";
 import { usePageErrorCount } from "./usePageErrors";
 
-/** The browser toolbar's count of what went wrong on the page, there only once
- *  something has. */
-export function PageErrorsButton({ id, projectName }: { id: string; projectName: string }) {
+interface PageErrorsButtonProps {
+  id: string;
+  projectName: string;
+  /** The mini app the page is, rather than one open in the browser. */
+  app?: MiniApp;
+}
+
+/** The count of what went wrong on a browser tab's or a mini app's page, in the
+ *  bar above it, there only once something has. */
+export function PageErrorsButton({ id, projectName, app }: PageErrorsButtonProps) {
   const count = usePageErrorCount(id);
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -25,13 +33,19 @@ export function PageErrorsButton({ id, projectName }: { id: string; projectName:
         aria-expanded={open}
         aria-label={label}
         title={label}
-        className="flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium tabular-nums text-[var(--accent-red)] transition-colors hover:bg-[var(--bg-hover)]"
+        className={`flex ${app ? "h-[22px]" : "h-7"} shrink-0 items-center gap-1 rounded-md px-1.5 text-[11px] font-medium tabular-nums text-[var(--accent-red)] transition-colors hover:bg-[var(--bg-hover)] ${open ? "bg-[var(--bg-hover)]" : ""}`}
       >
         <CircleAlert size={13} />
         {count}
       </button>
       {open && buttonRef.current && (
-        <PageErrorsMenu id={id} projectName={projectName} anchor={buttonRef.current} onClose={() => setOpen(false)} />
+        <PageErrorsMenu
+          id={id}
+          projectName={projectName}
+          app={app}
+          anchor={buttonRef.current}
+          onClose={() => setOpen(false)}
+        />
       )}
     </>
   );

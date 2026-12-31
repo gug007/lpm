@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState } from "react";
-import { Captions, Maximize2, Pause, Play } from "lucide-react";
+import { Captions, Maximize2, Pause, Play, Volume2, VolumeX } from "lucide-react";
+import { captionAt } from "../../../captions";
 import { chapterAt } from "../../../gallery/galleryModel";
 import type { AnswerVideoLine } from "../../../conversation/answerVideo";
 import type { ReplyMedia } from "../../../conversation/types";
 import { keepVideoPlace, videoPlace } from "../../../conversation/videoPlace";
+import { pauseChatAudio } from "../../../store/chatAudio";
 import { useMakingVideosStore } from "../../../store/makingVideos";
-import { nextVideoSpeed, toggleVideoCaptions, useVideoPlayerStore } from "../../../store/videoPlayer";
+import { pickVideoCaptions, useVideoPlayerStore } from "../../../store/videoPlayer";
+import { useGallerySrc } from "../../gallery/useGallerySrc";
 import { clock, useMediaPreview } from "../../mediaPreview";
+import { useCaptions } from "../../useCaptions";
+import { MediaSpeedMenu } from "./MediaSpeedMenu";
 import type { Back } from "./useMediaViewer";
 
 const CONTROL =
@@ -15,7 +20,8 @@ const CONTROL =
 // The video playing in the reply. Its bar is one segment per chapter, each as
 // long as the chapter runs; a click on one seeks to that point. The controls
 // step aside while it plays and come back on hover. It goes on from where it was
-// left, and captions need the `lines` it says.
+// left. What it says over it is `lines`, or else its captions file; with the sound
+// off that shows even when captions are.
 export function MediaVideoPlayer({
   media,
   poster,
@@ -37,13 +43,20 @@ export function MediaVideoPlayer({
   const video = useRef<HTMLVideoElement>(null);
   const [from] = useState(() => startAt ?? videoPlace(media.path));
   const speed = useVideoPlayerStore((s) => s.speed);
-  const captions = useVideoPlayerStore((s) => s.captions);
+  const picked = useVideoPlayerStore((s) => s.captions ?? false);
+  const srcOf = useGallerySrc();
+  const read = useCaptions(lines?.length ? null : srcOf(media.captions ?? null, media.version));
+  const says = lines?.length ? lines : read;
+  const [muted, setMuted] = useState(false);
+  const [silent, setSilent] = useState(false);
+  const captions = says.length > 0 && (picked || silent);
+  const [choosing, setChoosing] = useState(false);
   const [time, setTime] = useState(from);
   const [length, setLength] = useState(media.duration ?? 0);
   const [playing, setPlaying] = useState(false);
   const chapters = media.chapters?.length ? media.chapters : [{ at: 0, title: "" }];
   const current = chapterAt(chapters, time);
-  const said = captions ? lines?.findLast((line) => line.at <= time)?.text : undefined;
+  const said = captions ? captionAt(says, time) : undefined;
 
   useEffect(() => {
     if (video.current) video.current.playbackRate = speed;
@@ -53,14 +66,24 @@ export function MediaVideoPlayer({
   };
   const goes = (el: HTMLVideoElement, on: boolean) => {
     setPlaying(on);
-    if (on) useMakingVideosStore.getState().openFile(media.path);
-    else keep(el, true);
+    if (on) {
+      pauseChatAudio();
+      useMakingVideosStore.getState().openFile(media.path);
+    } else keep(el, true);
   };
   const toggle = () => {
     const el = video.current;
     if (!el) return;
     if (el.paused) void el.play().catch(() => {});
     else el.pause();
+  };
+  const toggleCaptions = () => {
+    setSilent(false);
+    pickVideoCaptions(!captions);
+  };
+  const toggleSound = () => {
+    setMuted(!muted);
+    setSilent(!muted);
   };
   const seek = (seconds: number) => {
     const el = video.current;
@@ -86,6 +109,7 @@ export function MediaVideoPlayer({
         src={preview.src}
         poster={poster ?? undefined}
         autoPlay
+        muted={muted}
         playsInline
         preload="metadata"
         onPlay={(e) => goes(e.currentTarget, true)}
@@ -108,7 +132,7 @@ export function MediaVideoPlayer({
       {said && (
         <p
           className={`pointer-events-none absolute inset-x-0 m-0 flex justify-center px-10 transition-[bottom] ${
-            playing ? "bottom-4 group-focus-within/player:bottom-16 group-hover/player:bottom-16" : "bottom-16"
+            playing && !choosing ? "bottom-4 group-focus-within/player:bottom-16 group-hover/player:bottom-16" : "bottom-16"
           }`}
         >
           <span className="text-balance rounded-md bg-black/80 px-2.5 py-1 text-center text-[13px] leading-[18px] text-white">
@@ -118,7 +142,7 @@ export function MediaVideoPlayer({
       )}
       <div
         className={`absolute inset-x-0 bottom-0 flex flex-col gap-1 bg-gradient-to-b from-transparent to-black/60 px-3.5 pb-2.5 pt-12 transition-opacity ${
-          playing ? "opacity-0 focus-within:opacity-100 group-hover/player:opacity-100" : "opacity-100"
+          playing && !choosing ? "opacity-0 focus-within:opacity-100 group-hover/player:opacity-100" : "opacity-100"
         }`}
       >
         <div role="group" aria-label="Chapters" className="flex gap-1">
@@ -154,27 +178,28 @@ export function MediaVideoPlayer({
           <span className="ml-auto shrink-0 pl-2 pr-1.5 tabular-nums opacity-80">
             {clock(Math.floor(time))} / {clock(Math.floor(length))}
           </span>
-          <button
-            type="button"
-            aria-label={`Speed, ${speed}×`}
-            title="Speed"
-            onClick={nextVideoSpeed}
-            className={`${CONTROL} w-11 font-semibold tabular-nums`}
-          >
-            {speed}×
-          </button>
-          {!!lines?.length && (
+          <MediaSpeedMenu open={choosing} onOpen={setChoosing} className={CONTROL} />
+          {says.length > 0 && (
             <button
               type="button"
               aria-label="Captions"
               aria-pressed={captions}
               title="Captions"
-              onClick={toggleVideoCaptions}
+              onClick={toggleCaptions}
               className={`${CONTROL} ${captions ? "" : "opacity-60 hover:opacity-100"}`}
             >
               <Captions size={16} />
             </button>
           )}
+          <button
+            type="button"
+            aria-label={muted ? "Turn sound on" : "Turn sound off"}
+            title={muted ? "Turn sound on" : "Turn sound off"}
+            onClick={toggleSound}
+            className={CONTROL}
+          >
+            {muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
+          </button>
           <button
             type="button"
             aria-label="Full window"

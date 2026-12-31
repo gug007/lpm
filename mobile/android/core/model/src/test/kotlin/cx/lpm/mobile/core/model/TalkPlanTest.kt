@@ -37,6 +37,17 @@ class TalkPlanTest {
     }
 
     @Test
+    fun `an action says what it runs`() {
+        val steps = parse(
+            """{"kind":"steps","where":"here","steps":[
+                {"do":"action","project":"glimpse","action":"deploy","cmd":"./deploy.sh"},
+                {"do":"action","project":"glimpse","action":"report","page":true}]}"""
+        )?.steps.orEmpty()
+        assertEquals(listOf("./deploy.sh", ""), steps.map { it.cmd })
+        assertEquals(listOf(false, true), steps.map { it.opensPage })
+    }
+
+    @Test
     fun `Approve waits for a project and a prompt`() {
         assertTrue(plan(TalkPlace.Here).canRun)
         assertFalse(plan(TalkPlace.Here, project = "").canRun)

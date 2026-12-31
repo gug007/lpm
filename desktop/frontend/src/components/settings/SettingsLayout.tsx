@@ -8,6 +8,9 @@ import {
   type SettingsNavGroup,
   type SettingsSearchEntry,
 } from "../../settings-registry";
+import { openDiskSettings } from "../../openDiskSettings";
+import { openSitesFromSettings, sitesProject } from "../../openSitesPage";
+import type { PeerClient } from "../../peer/usePeerState";
 import type { SettingsMachine } from "../../settingsMachine";
 import { searchHints } from "../../settingsSearchHits";
 import { settingShortcutKeys } from "../../settingsShortcutKeys";
@@ -16,6 +19,7 @@ import { useAppStore, type SettingsTab, type View } from "../../store/app";
 import { settingsReturnLabel, useSettingsReturn } from "../../store/settingsReturn";
 import { NO_SETTINGS_SEARCH } from "../../store/settingsSearch";
 import { GlobalConfigEditor } from "../GlobalConfigEditor";
+import { displayNameForProjectName } from "../ProjectNameDisplay";
 import { SettingsSearch } from "../SettingsSearch";
 import { NAV_ICONS } from "./navIcons";
 import { revealSettingsRow } from "./revealSettingsRow";
@@ -37,6 +41,8 @@ const PAGE_SUBTITLES: Partial<Record<SettingsTab, string>> = {
   git: "Keep projects up to date, and choose how pull, push and fetch behave",
 };
 
+const NO_PEERS: readonly PeerClient[] = [];
+
 // The page last open, unless the machine shown has no such page.
 function shownTab(groups: SettingsNavGroup[], tab: SettingsTab): SettingsTab {
   const listed = groups.some((g) => g.items.some((item) => item.kind === "tab" && item.tab === tab));
@@ -49,6 +55,7 @@ export function SettingsLayout({
   notice,
   picker,
   subpage,
+  peers = NO_PEERS,
   onNavigate,
 }: {
   machine: SettingsMachine;
@@ -57,6 +64,7 @@ export function SettingsLayout({
   notice?: ReactNode;
   picker: ReactNode;
   subpage?: ReactNode;
+  peers?: readonly PeerClient[];
   onNavigate: (view: View) => void;
 }) {
   const activeTab = useAppStore((s) => s.settingsTab);
@@ -76,9 +84,17 @@ export function SettingsLayout({
     () => visibleNavGroups({ experimentalTTS }, machine),
     [experimentalTTS, machine],
   );
+  const slug = machine.kind === "peer" ? machine.slug : "";
+  const sitesIn = useAppStore((s) => sitesProject(s, slug, peers));
+  const sitesLabel = useAppStore((s) => sitesIn && displayNameForProjectName(sitesIn, s.projects));
   const searchEntries = useMemo(
-    () => buildSearchEntries({ experimentalTTS, machine }),
-    [experimentalTTS, machine],
+    () =>
+      buildSearchEntries({
+        experimentalTTS,
+        machine,
+        sitesProject: sitesIn && sitesLabel ? { name: sitesIn, label: sitesLabel } : undefined,
+      }),
+    [experimentalTTS, machine, sitesIn, sitesLabel],
   );
   const searchResults = useMemo(() => matchSettings(searchEntries, query), [searchEntries, query]);
   const hints = useMemo(() => searchHints(searchEntries), [searchEntries]);
@@ -99,7 +115,9 @@ export function SettingsLayout({
   const activateEntry = (entry: SettingsSearchEntry) => {
     setSearch({ query, opened: entry.id });
     if (entry.kind === "view") {
-      onNavigate(entry.view);
+      if (entry.view === "disk") openDiskSettings(slug, true);
+      else if (entry.project) openSitesFromSettings(entry.project);
+      else onNavigate(entry.view);
     } else {
       selectTab(entry.tab);
       // The nav widens as a search starts, which moves every row on the page: a

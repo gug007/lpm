@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.data.codex.CodexAccountsStore
 import cx.lpm.mobile.core.data.commands.McpServersStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.conversation.ChatCommandsStore
+import cx.lpm.mobile.core.data.conversation.ChatModelStore
 import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.StopAgentStore
 import cx.lpm.mobile.core.data.conversation.TakeBackStore
@@ -172,6 +173,7 @@ class SessionHarness(test: TestScope) {
             SessionStore.Factory(::ChatCommandsStore),
             SessionStore.Factory(::UndoTurnStore),
             SessionStore.Factory(::StopAgentStore),
+            SessionStore.Factory(::ChatModelStore),
             SessionStore.Factory(::TakeBackStore),
             SessionStore.Factory(::McpServersStore),
             SessionStore.Factory(::ProjectFilesStore),

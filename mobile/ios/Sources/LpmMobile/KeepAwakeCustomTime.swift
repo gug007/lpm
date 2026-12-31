@@ -12,6 +12,7 @@ struct KeepAwakeCustomTime: View {
     @State private var until = Self.defaultUntil()
 
     private var total: Int { hours * 60 + minutes }
+    private var after: String { model.keepAwake.state?.afterSetTime ?? "then sleeps on its usual schedule" }
 
     var body: some View {
         Form {
@@ -51,7 +52,7 @@ struct KeepAwakeCustomTime: View {
             .pickerStyle(.wheel)
             .labelsHidden()
         } footer: {
-            Text("Stays awake for \(MacKeepAwake.span(total)), then sleeps on its usual schedule.")
+            Text("Stays awake for \(MacKeepAwake.span(total)), \(after).")
         }
     }
 
@@ -79,8 +80,8 @@ struct KeepAwakeCustomTime: View {
         let end = untilEnd(from: now)
         let time = end.formatted(date: .omitted, time: .shortened)
         return Calendar.current.isDate(end, inSameDayAs: now)
-            ? "Stays awake until \(time) today, then sleeps on its usual schedule."
-            : "Stays awake until \(time) tomorrow, then sleeps on its usual schedule."
+            ? "Stays awake until \(time) today, \(after)."
+            : "Stays awake until \(time) tomorrow, \(after)."
     }
 
     /// Two hours from now, on the hour.

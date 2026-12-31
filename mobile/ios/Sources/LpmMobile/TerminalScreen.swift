@@ -84,6 +84,7 @@ struct TerminalScreen: View {
         // too: the bar, the keys and the composer. The terminal keeps its dark theme.
         let chrome: ColorScheme = conversation != nil && keptAnswer == nil ? appScheme : .dark
         let mode = conversation != nil && keptAnswer == nil ? model.conversations.list(term.id).mode : nil
+        let chatting = conversation != nil && keptAnswer == nil ? AnswerSource(terminal: term.id, project: term.project) : nil
         let ground = chrome == .dark ? theme.backgroundColor : .white
         // The terminal sits WITHIN the safe area (below the nav bar), so its top
         // rows aren't hidden under the title; the composer sits below it and rides
@@ -234,6 +235,7 @@ struct TerminalScreen: View {
                 ToolbarItem(placement: .principal) { TerminalTitle(term: term, axis: barAxis) }
             }
             .followsGitChanges(term.project)
+            .followsChatModel(chatting)
             .projectMenuToolbar(project: liveProject, terminal: term,
                                 onFind: controlled && ended == nil && conversation == nil ? { find.open() } : nil,
                                 onUndoTurns: model.canUndoTurn && !term.cli.isEmpty && conversation == nil
@@ -241,6 +243,9 @@ struct TerminalScreen: View {
                                 viewMode: views,
                                 modeMenu: conversation.flatMap { source in
                                     mode.map { ConversationModeMenu(source: source, mode: $0) }
+                                },
+                                modelMenu: chatting.flatMap { source in
+                                    model.chatModels.known[term.id].map { ConversationModelMenu(source: source, running: $0) }
                                 },
                                 onSpawnedTerminal: openSpawned)
             .navigationDestination(item: $switched) { TerminalScreen(term: $0, project: liveProject).environment(model) }

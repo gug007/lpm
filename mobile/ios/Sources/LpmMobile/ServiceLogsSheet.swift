@@ -4,9 +4,10 @@ import SwiftUI
 /// ended while its pane is still open — the mobile counterpart of the desktop's
 /// service pane. The Mac pushes it as it changes (`serviceLogsWatch`); one that
 /// predates that is polled every 3s instead. The toolbar carries the service's
-/// Start/Stop toggle, or Restart once it ended, with Stop Trying while the Mac is
-/// bringing a crashed one back. Error lines are red, and under a
-/// crashed service's log Fix with … rows hand the crash to an agent in a new tab.
+/// Start/Stop toggle, or Restart once it ended; the line under it Restart while it
+/// runs, or Stop Trying while the Mac is bringing a crashed one back. Error lines are
+/// red, and under a crashed service's log, read from its last error on, Fix with …
+/// rows hand the crash to an agent in a new tab.
 struct ServiceLogsSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -19,6 +20,8 @@ struct ServiceLogsSheet: View {
     @State private var gauntlet = ActionRunGauntlet()
     /// The fixing option whose inputs or confirmation are up.
     @State private var fixing: LaunchpadOption?
+    /// The restarts asked for here, each taking the reader to the output it brings.
+    @State private var restarts: [String] = []
 
     /// A service that `crashed` opens tall, its log and the ways to fix it both in view.
     init(project: String, service: Service, crashed: Bool = false,
@@ -32,7 +35,9 @@ struct ServiceLogsSheet: View {
     private var live: Project? { model.projects.first(where: { $0.name == project }) }
     private var running: Bool { live?.liveServiceNames.contains(service.name) ?? false }
     private var ended: Service? { live?.endedServices[service.name] }
-    private var pending: Bool { model.pendingServiceToggle[project]?[service.name] != nil }
+    private var desired: Bool? { model.pendingServiceToggle[project]?[service.name] }
+    private var pending: Bool { desired != nil }
+    private var refused: String? { model.startRefusals.reason(project, service.name) }
     // Pane index from the last `services` discovery; nil until it loads (or while
     // the service is stopped), so the poll loop keeps re-discovering.
     private var discovered: ServiceInfo? { model.services[project]?.first(where: { $0.name == service.name }) }
@@ -47,7 +52,11 @@ struct ServiceLogsSheet: View {
 
     var body: some View {
         NavigationStack {
-            FollowingScrollView(follow: Follow(text: text, crashed: crashed, agents: model.agentLaunch.options?.count)) {
+            let crash = crashed && !text.isEmpty ? CrashStart(log: text) : nil
+            let agents = model.agentLaunch.options?.count
+            let landing = crash.map { "crash \($0.line) of \(text.count), \(agents ?? 0)" }
+            FollowingScrollView(follow: Follow(text: text, crashed: crashed, agents: agents), sending: restarts,
+                                landing: landing, keepsLanding: true) {
                 VStack(alignment: .leading, spacing: 0) {
                     if let fetchError, text.isEmpty {
                         Text(fetchError)
@@ -67,6 +76,11 @@ struct ServiceLogsSheet: View {
                             .font(.system(.caption, design: .monospaced))
                             .textSelection(.enabled)
                             .frame(maxWidth: .infinity, alignment: .leading)
+                            .background(alignment: .top) {
+                                if let crash, let landing {
+                                    CrashStartMark(crash: crash, id: conversationRowTop(landing))
+                                }
+                            }
                             .padding()
                     }
                     if crashed {
@@ -85,9 +99,7 @@ struct ServiceLogsSheet: View {
                     if pending {
                         ProgressView().controlSize(.small)
                     } else if ended != nil {
-                        Button(ended?.restarting == nil ? "Restart" : "Start Now") {
-                            model.restartService(project, service: service.name)
-                        }
+                        Button(ended?.restarting == nil ? "Restart" : "Start Now", action: restart)
                     } else if running {
                         Button("Stop", role: .destructive) { model.toggleService(project, service: service.name) }
                     } else {
@@ -130,6 +142,11 @@ struct ServiceLogsSheet: View {
         }
     }
 
+    private func restart() {
+        restarts.append(UUID().uuidString)
+        model.restartService(project, service: service.name)
+    }
+
     private func fix(_ option: LaunchpadOption) {
         fixing = option
         if let action = option.action, gauntlet.begin(action) { return }
@@ -160,6 +177,22 @@ struct ServiceLogsSheet: View {
     }
 
     private var statusBar: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            statusLine
+            if let refused {
+                Text(refused)
+                    .font(.footnote)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.bar)
+    }
+
+    private var statusLine: some View {
         HStack(spacing: 8) {
             Circle().fill(statusColor).frame(width: 8, height: 8)
             Text(statusText).font(.subheadline.weight(.medium)).lineLimit(1)
@@ -173,11 +206,11 @@ struct ServiceLogsSheet: View {
             if !pending, ended?.restarting != nil {
                 Button("Stop Trying") { model.stopRestarting(project, service: service.name) }
                     .font(.subheadline)
+            } else if !pending, ended == nil, running, model.canRestartServices {
+                Button("Restart", action: restart)
+                    .font(.subheadline)
             }
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.bar)
     }
 
     private var statusColor: Color {
@@ -189,7 +222,7 @@ struct ServiceLogsSheet: View {
         return running ? .green : Color(.systemGray3)
     }
     private var statusText: String {
-        if pending { return running ? "Stopping…" : "Starting…" }
+        if let desired { return desired ? "Starting…" : "Stopping…" }
         if let ended { return ended.endedText.prefix(1).uppercased() + ended.endedText.dropFirst() }
         return running ? "Running" : "Stopped"
     }

@@ -70,6 +70,10 @@ struct ActionInputsSheet: View {
                         }
                     }
                 }
+                let command = ActionCommand.parts(action, answers)
+                if !command.isEmpty {
+                    Section("Runs") { ActionCommandPreview(parts: command) }
+                }
             }
             .navigationTitle(action.label)
             .navigationBarTitleDisplayMode(.inline)
@@ -104,10 +108,13 @@ struct ActionInputsSheet: View {
         Binding(get: { values[input.key] ?? input.defaultValue },
                 set: { values[input.key] = $0 })
     }
-    private func submit() {
+    private var answers: [String: String] {
         var out: [String: String] = [:]
         for input in action.inputs { out[input.key] = values[input.key] ?? input.defaultValue }
-        onSubmit(out)
+        return out
+    }
+    private func submit() {
+        onSubmit(answers)
         dismiss()
     }
 }

@@ -28,6 +28,8 @@ interface YamlConfigEditorProps {
   backTitle?: string;
   icon?: LucideIcon;
   docsUrl?: string;
+  // At the right of the page's title.
+  actions?: ReactNode;
   // Shown while the file is empty.
   placeholder?: string;
 }
@@ -43,6 +45,7 @@ export function YamlConfigEditor({
   backTitle = "Settings",
   icon,
   docsUrl,
+  actions,
   placeholder,
 }: YamlConfigEditorProps) {
   const {
@@ -82,7 +85,7 @@ export function YamlConfigEditor({
         description={description}
         back={onBack ? { label: backTitle, onClick: onBack } : undefined}
         actions={
-          docsUrl && (
+          docsUrl ? (
             <button
               type="button"
               onClick={() => BrowserOpenURL(docsUrl)}
@@ -92,6 +95,8 @@ export function YamlConfigEditor({
               <BookOpen size={13} strokeWidth={2} />
               Docs
             </button>
+          ) : (
+            actions
           )
         }
       />

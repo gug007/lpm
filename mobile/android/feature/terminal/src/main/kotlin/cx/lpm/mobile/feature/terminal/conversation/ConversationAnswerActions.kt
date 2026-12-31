@@ -27,6 +27,7 @@ import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.PinnableMessage
 import cx.lpm.mobile.core.model.ReplyFooter
 import cx.lpm.mobile.core.model.ReplyFooterItem
+import cx.lpm.mobile.core.ui.shareText
 import cx.lpm.mobile.feature.terminal.R
 
 /**

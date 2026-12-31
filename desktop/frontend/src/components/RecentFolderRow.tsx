@@ -3,6 +3,7 @@ import { appColor, protectedNote, usedLine, type RecentFolder } from "../recentF
 import type { AddStep } from "../store/addRecentFolders";
 import { shortPath } from "../toolkit";
 import { CheckIcon, FolderIcon } from "./icons";
+import { TickBox } from "./ui/TickBox";
 
 interface Props {
   folder: RecentFolder;
@@ -40,15 +41,7 @@ export function RecentFolderRow({ folder, checked, step, focusable, onToggle, on
           <CheckIcon />
         </span>
       ) : (
-        <span
-          className={`flex h-4 w-4 shrink-0 items-center justify-center rounded-[4.5px] border-[1.5px] transition-colors ${
-            checked
-              ? "border-[var(--text-primary)] bg-[var(--text-primary)] text-[var(--bg-primary)]"
-              : "border-[color-mix(in_srgb,var(--text-muted)_75%,transparent)]"
-          }`}
-        >
-          {checked && <CheckIcon />}
-        </span>
+        <TickBox on={checked} />
       )}
       <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--bg-primary)] text-[#facc15]">
         <FolderIcon size={15} />

@@ -52,10 +52,10 @@ export interface PromptItem extends Entry {
   undoneFiles?: string[];
 }
 
-// A picture or video the reply names that is a file (agent_conversation_media.rs).
+// A picture, video or sound the reply names that is a file (agent_conversation_media.rs).
 export interface ReplyMedia {
   path: string;
-  kind: "image" | "video";
+  kind: "image" | "video" | "audio";
   /** When the file was last written, in epoch ms: one written again at the same
    *  path is another. Absent from a host that doesn't say. */
   version?: number;
@@ -63,9 +63,13 @@ export interface ReplyMedia {
   made?: boolean;
   width?: number;
   height?: number;
-  /** A video's length in seconds. */
+  /** A sound lpm made that isn't at its path anymore. */
+  gone?: boolean;
+  /** A video's or a sound's length in seconds. */
   duration?: number;
   poster?: string;
+  /** What a video says, as a WebVTT file. */
+  captions?: string;
   chapters?: GalleryChapter[];
 }
 

@@ -37,9 +37,10 @@ export function VideoCloudRows({
   onKeysChange: () => void;
 }) {
   const openai = provider === "openai";
-  const afterKey = () => {
+  const afterKey = <T,>(outcome: T): T => {
     forgetSpeechVoices(VIDEO_SPEECH, model.key);
     onKeysChange();
+    return outcome;
   };
   const saved = keys ? keys[model.key] : null;
   const timedHere = !openai && videoTiming(keys, localVoiceReady) === "here";
@@ -61,6 +62,7 @@ export function VideoCloudRows({
         extraCents={timingCents(timedHere)}
         keyRow={
           <SpeechKeyRow
+            key={model.key}
             keyId={model.key}
             keyLabel={model.keyLabel}
             saved={saved}

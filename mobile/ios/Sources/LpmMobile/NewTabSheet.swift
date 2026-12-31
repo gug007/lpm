@@ -44,6 +44,12 @@ struct NewTabSheet: View {
     /// version the Mac can't ask.
     private var modes: [AgentModeOption] { project.isRemote ? [] : bareAgent?.modes ?? [] }
     private var accounts: NewTabAccounts? { option.flatMap { model.newTabAccounts($0.agent, in: project) } }
+    /// The picked option's agent when the Mac doesn't have it. An SSH project's runs on its
+    /// host, which the Mac can't ask.
+    private var missingAgent: AgentOption? {
+        guard let option, option.startsByName, !project.isRemote else { return nil }
+        return options?.first { $0.id == option.agent && $0.missing != nil }
+    }
     /// A remembered agent can't show as picked until the Mac says it still offers it.
     private var awaitingOptions: Bool { options == nil && picked != NewTabLastOption.terminal }
 
@@ -51,6 +57,11 @@ struct NewTabSheet: View {
         NavigationStack {
             Form {
                 startSection
+                if let option, let missingAgent {
+                    NewTabMissingAgent(agent: missingAgent.label, install: missingAgent.missing?.install,
+                                       computer: model.macName, onInstall: { install(option) },
+                                       onCheck: { model.agentLaunch.loadOptions() })
+                }
                 if let bareAgent, !bareAgent.models.isEmpty || !modes.isEmpty {
                     modelSection(bareAgent)
                 } else if let accounts {
@@ -84,13 +95,14 @@ struct NewTabSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Open", action: open).disabled(awaitingOptions)
+                    Button("Open", action: open).disabled(awaitingOptions || missingAgent != nil)
                 }
             }
         }
         .presentationDetents([.medium, .large], selection: $detent)
         .onAppear {
             fitPick()
+            if prompt.isEmpty { prompt = model.agentLaunch.keptTasks[project.name] ?? "" }
             model.agentLaunch.loadOptions()
             model.loadLaunchAccounts()
         }
@@ -173,6 +185,16 @@ struct NewTabSheet: View {
         }
     }
 
+    /// Installs the picked agent in a tab, where it can be read. The pick and the task stay
+    /// for when it's there.
+    private func install(_ option: LaunchpadOption) {
+        NewTabLastOption.save(option.id)
+        model.agentLaunch.keptTasks[project.name] = prompt
+        Haptics.tap()
+        model.installAgent(project.name, agent: option.agent, onSpawn: onOpen)
+        dismiss()
+    }
+
     private func open() {
         NewTabLastOption.save(option?.id ?? NewTabLastOption.terminal)
         guard let option else { return launch(AgentLaunch()) }
@@ -192,6 +214,7 @@ struct NewTabSheet: View {
 
     private func launch(_ launch: AgentLaunch) {
         Haptics.tap()
+        if !launch.agent.isEmpty { model.agentLaunch.keptTasks[project.name] = nil }
         model.newTerminal(project.name, launch: launch, onSpawn: onOpen)
         dismiss()
     }
@@ -204,6 +227,7 @@ struct NewTabSheet: View {
             ActionPrimaryMemory.shared.remember(key, project: project.name, group: group.name)
         }
         Haptics.tap()
+        model.agentLaunch.keptTasks[project.name] = nil
         model.runAction(project.name, action: action.name, inputValues: inputValues, confirmed: true,
                         prompt: task, account: accounts?.launch(account), onSpawn: onOpen)
         dismiss()

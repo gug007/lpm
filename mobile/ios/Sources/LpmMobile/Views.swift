@@ -71,6 +71,7 @@ struct ContentView: View {
             if let target = TabHandoff.target(activity) { model.pendingNotificationTarget = target }
         }
         .onChange(of: model.macs.isEmpty) { _, _ in model.presentPairLink() }
+        .task { model.reopenScanner() }
         .onChange(of: BuiltInTailscale.shared.status.state) { _, state in model.tailnetChanged(state) }
         .onChange(of: scenePhase) { _, phase in
             AppLock.shared.sceneChanged(phase)
@@ -156,6 +157,14 @@ struct ContentView: View {
             model.pendingNotificationTarget = nil
             return
         }
+        // A full disk: the projects list, with the sheet that frees space over it.
+        if target.kind == .disk {
+            place.open(twoColumns: twoColumns)
+            if let notice = target.diskNotice { model.disk.openTapped(notice) }
+            model.notificationOpens += 1
+            model.pendingNotificationTarget = nil
+            return
+        }
         // Talk, asked for from Siri or Control Center: its sheet, over the projects
         // list, once the Mac can make plans.
         if target.kind == .talk {
@@ -194,7 +203,7 @@ struct ContentView: View {
             guard known else { awaitedProject = target; return }
             project = target.project
             model.pendingNewTab = target.project
-        case .keepAwake, .generate, .signin, .share, .talk:
+        case .keepAwake, .disk, .generate, .signin, .share, .talk:
             return
         }
         var next = place
@@ -215,7 +224,6 @@ struct ProjectsView: View {
     @Environment(\.detailOpener) private var opener
     /// In two columns: what's open beside the list.
     var selection: Binding<SidebarPick?>?
-    @State private var expandedOverride: [String: Bool] = [:]
     @State private var showingSettings = false
     @State private var addingProject = false
     // The duplicate pending removal-confirmation. Removing deletes its folder from
@@ -246,7 +254,7 @@ struct ProjectsView: View {
     @State private var seenExpanded: Set<String> = []
     @State private var rowsInView = ListRowsInView()
 
-    private func isExpanded(_ g: ProjectFolder) -> Bool { expandedOverride[g.id] ?? !g.collapsed }
+    private func isExpanded(_ g: ProjectFolder) -> Bool { model.foldOpen(g.id) ?? !g.collapsed }
 
     private func agentRows(_ project: Project,
                            tabTitles: [String: String]? = nil) -> [ProjectAgentRow] {
@@ -261,6 +269,11 @@ struct ProjectsView: View {
                               tabTitles: model.agentTabTitles[project.name] ?? [:])
     }
 
+    private func rollup(_ members: [SidebarRow]) -> FolderRollup {
+        FolderRollup(members.flatMap { listedAgents($0.project) },
+                     automations: members.flatMap { model.automationsAtWork[$0.project.name] ?? [] })
+    }
+
     private var listIsEmpty: Bool { model.projects.isEmpty && model.listedMachineSections.isEmpty }
 
     @ViewBuilder
@@ -269,8 +282,9 @@ struct ProjectsView: View {
         case .project(let row):
             projectLink(row, indented: false)
         case .folder(let g, let members):
-            FolderHeader(name: g.name, count: members.filter { !$0.isChild }.count, expanded: isExpanded(g)) {
-                expandedOverride[g.id] = !isExpanded(g)
+            FolderHeader(name: g.name, count: members.filter { !$0.isChild }.count, expanded: isExpanded(g),
+                         rollup: isExpanded(g) ? FolderRollup() : rollup(members)) {
+                model.setFold(g.id, open: !isExpanded(g))
             }
             .contextMenu {
                 Button { folderNameText = g.name; renamingFolder = g } label: {
@@ -288,7 +302,7 @@ struct ProjectsView: View {
             }
         case .machine(let section):
             let key = "m:" + section.id
-            let open = expandedOverride[key] ?? true
+            let open = model.foldOpen(key) ?? true
             Section {
                 if open {
                     ForEach(section.rows) { row in
@@ -301,8 +315,10 @@ struct ProjectsView: View {
                     }
                 }
             } header: {
-                MachineHeader(section: section, expanded: open) { expandedOverride[key] = !open }
+                MachineHeader(section: section, expanded: open) { model.setFold(key, open: !open) }
                     .tracksListRow(ListEdgeRow.machineID(section.id))
+            } footer: {
+                if let note = section.wakeNote { Text(note) }
             }
         }
     }
@@ -451,7 +467,7 @@ struct ProjectsView: View {
                     ListEdgeRow.project($0.project, agents: listedAgents($0.project), asking: live)
                 }
             case .machine(let section):
-                guard expandedOverride["m:" + section.id] ?? true else {
+                guard model.foldOpen("m:" + section.id) ?? true else {
                     let agents = section.rows.map { ($0.project, agentRows($0.project, tabTitles: [:])) }
                     return [ListEdgeRow(id: ListEdgeRow.machineID(section.id), states: agents.flatMap(\.1).edgeStates,
                                         asks: section.canOpen ? agents.flatMap {
@@ -499,6 +515,7 @@ struct ProjectsView: View {
         let unreadMessages = model.agentReplies().count(where: \.unread)
         projectList {
             if let selection { HomeSidebarRows(selection: selection) }
+            DiskLowSection()
             TipSection(tip: model.projects.isEmpty ? nil : TipsStore.shared.first([.projectMenu]))
             if !pinned.isEmpty {
                 Section("Pinned") {
@@ -658,6 +675,7 @@ struct ProjectsView: View {
             }
         }
         .animation(.default, value: model.projectsLoaded)
+        .animation(.default, value: model.disk.state?.low)
         .animation(.default, value: model.link.visibleIssue)
         .animation(.default, value: listAge)
         .modifier(RemoveCopiesQuestion(
@@ -681,12 +699,7 @@ struct ProjectsView: View {
             deletingFolder: $deletingFolder,
             folderNameText: $folderNameText
         ))
-        .safeAreaInset(edge: .bottom) {
-            if let progress = model.duplicateProgress {
-                DuplicateProgressBar(progress: progress)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
+        .showsDuplicateProgress()
         .safeAreaInset(edge: .bottom) {
             MacUpdateBar()
         }
@@ -696,7 +709,6 @@ struct ProjectsView: View {
                 DemoBanner { model.exitDemo() }
             }
         }
-        .animation(.default, value: model.duplicateProgress == nil)
     }
 }
 
@@ -771,36 +783,6 @@ struct NotificationTerminalDestination: View {
             let tab = await model.savedAgentTabs(projectName).first { $0.id == terminalId }
             if let tab { kept = (mac, tab) }
         }
-    }
-}
-
-/// A bottom HUD shown while a duplicate batch runs, streaming per-copy progress.
-private struct DuplicateProgressBar: View {
-    let progress: DuplicateProgress
-
-    var body: some View {
-        HStack(spacing: 12) {
-            ProgressView().controlSize(.small)
-            VStack(alignment: .leading, spacing: 2) {
-                Text("Duplicating \(progress.source)")
-                    .font(.subheadline.weight(.medium))
-                    .lineLimit(1)
-                Text(progress.total > 0 ? "\(progress.done) of \(progress.total)" : "Working…")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .monospacedDigit()
-            }
-            Spacer()
-            if progress.total > 1 {
-                ProgressView(value: Double(progress.done), total: Double(progress.total))
-                    .frame(width: 64)
-            }
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-        .padding(.horizontal)
-        .padding(.bottom, 6)
     }
 }
 
@@ -912,8 +894,9 @@ private struct ProjectRowActions: ViewModifier {
                         Label(pinned ? "Unpin" : "Pin to top", systemImage: pinned ? "pin.slash" : "pin")
                     }
                 }
+                if !project.isRemote { moveToFolderMenu }
+                if !project.isDuplicate { ProjectNotifyMenu(project: project) }
                 if !project.isRemote {
-                    moveToFolderMenu
                     Button { duplicating = project } label: {
                         Label("Duplicate", systemImage: "plus.square.on.square")
                     }
@@ -961,26 +944,6 @@ private extension View {
     ) -> some View {
         modifier(ProjectRowActions(project: project, removing: removing,
                                    duplicating: duplicating, newFolderForProject: newFolderForProject))
-    }
-}
-
-struct FolderHeader: View {
-    let name: String
-    let count: Int
-    let expanded: Bool
-    let toggle: () -> Void
-
-    var body: some View {
-        Button(action: toggle) {
-            HStack(spacing: 8) {
-                Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                    .font(.caption2).foregroundStyle(.secondary)
-                Text(name).fontWeight(.medium)
-                Spacer()
-                Text("\(count)").font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .buttonStyle(.plain)
     }
 }
 

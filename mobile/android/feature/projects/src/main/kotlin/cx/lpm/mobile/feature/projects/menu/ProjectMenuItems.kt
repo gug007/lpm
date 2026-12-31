@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
 import cx.lpm.mobile.core.designsystem.component.ContextMenuItem
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentModeChoice
+import cx.lpm.mobile.core.model.ChatModelChoice
 import cx.lpm.mobile.core.model.GitAutoKind
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.TerminalViewChoice
@@ -34,6 +35,8 @@ class ProjectMenuActions(
     val view: TerminalViewChoice? = null,
     /** The mode that terminal's chat agent is in, to switch; null leaves the item out. */
     val mode: AgentModeChoice? = null,
+    /** The model and level it runs on, to switch; null leaves the item out. */
+    val model: ChatModelChoice? = null,
     /** Mark that terminal's finished agent read, or unread again; null leaves the item out. */
     val markRead: (() -> Unit)? = null,
     val markUnread: (() -> Unit)? = null,
@@ -61,6 +64,8 @@ class ProjectMenuActions(
     val rename: () -> Unit = {},
     /** Null leaves About… out: the Mac can't keep one. */
     val about: (() -> Unit)? = null,
+    /** Null leaves Duplicate… out: an SSH project makes no copies. */
+    val duplicate: (() -> Unit)? = null,
     val configure: () -> Unit = {},
     val terminalSettings: () -> Unit = {},
     val git: GitMenuActions = GitMenuActions(),
@@ -70,9 +75,10 @@ class ProjectMenuActions(
 )
 
 /**
- * The project's "More" menu: View over an agent's tab, its chat's Mode, Mark as Read or
+ * The project's "More" menu: View over an agent's tab, its chat's Mode and Model, Mark as Read or
  * Unread, Find in Terminal, Mark as finished, Undo last turn, Start/Stop, Tell Me When It Finishes, Review Changes, Files, Resume Session, Git, CI, Memory, Commands, Notes, Automations, Claude
- * Account, Codex Account, Status, its profiles, then Rename, Configure and Terminal Settings.
+ * Account, Codex Account, Status, its profiles, then Rename, About, Duplicate, Configure and
+ * Terminal Settings.
  */
 @Composable
 fun ColumnScope.ProjectMenuItems(
@@ -90,8 +96,9 @@ fun ColumnScope.ProjectMenuItems(
         actions.finishPaused,
         actions.undoTurns
     )
-    if (actions.mode != null || terminalItems.any { it != null }) {
+    if (actions.mode != null || actions.model != null || terminalItems.any { it != null }) {
         actions.mode?.let { AgentModeSubmenu(it) }
+        actions.model?.let { ChatModelSubmenu(it) }
         actions.markRead?.let {
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.reply_mark_read),
@@ -244,6 +251,13 @@ fun ColumnScope.ProjectMenuItems(
             title = stringResource(ProjectsR.string.about_menu),
             onClick = it,
             icon = painterResource(R.drawable.ic_info)
+        )
+    }
+    actions.duplicate?.let {
+        ContextMenuItem(
+            title = stringResource(ProjectsR.string.menu_duplicate),
+            onClick = it,
+            icon = painterResource(R.drawable.ic_library_add)
         )
     }
     ContextMenuItem(

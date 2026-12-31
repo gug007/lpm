@@ -45,7 +45,13 @@ class MergedOfferTest {
         t.settle()
         assertNull(vm.mergedOffer.value)
 
-        t.store<GitStore>().createPr(copy.name, "Fix the feed", "", closeIssue = null)
+        t.store<GitStore>().createPr(
+            copy.name,
+            "Fix the feed",
+            "",
+            draft = false,
+            closeIssue = null
+        )
         t.settle(MERGE_MS)
         val checks = t.store<GitChecksStore>()
         checks.load(copy.name)

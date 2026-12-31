@@ -27,7 +27,7 @@ pub(crate) const MAX_CHUNK: u64 = 1024 * 1024;
 const MAX_FULL_READ: u64 = 8 * MAX_CHUNK;
 
 const VIDEO_EXT: &[&str] = &["mp4", "m4v", "mov", "webm", "mkv", "avi", "ogv"];
-const AUDIO_EXT: &[&str] = &[
+pub(crate) const AUDIO_EXT: &[&str] = &[
     "mp3", "m4a", "aac", "wav", "flac", "ogg", "oga", "opus", "weba", "caf", "aif", "aiff",
 ];
 pub(crate) const IMAGE_EXT: &[&str] = &["png", "jpg", "jpeg", "webp", "gif", "avif"];

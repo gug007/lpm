@@ -23,7 +23,7 @@ use std::sync::{LazyLock, Mutex};
 use std::time::Duration;
 
 /// Longer than a slow sign-in, and well past ssh's own `ConnectTimeout`.
-const LIMIT: Duration = Duration::from_secs(25);
+pub(crate) const LIMIT: Duration = Duration::from_secs(25);
 const MAX_ANSWER: u64 = 4 * 1024 * 1024;
 
 type Runs = HashMap<String, Sender<Event>>;
@@ -39,7 +39,7 @@ enum Event {
 }
 
 #[derive(Debug, PartialEq)]
-enum End {
+pub(crate) enum End {
     /// What was printed, and ssh's own lines when it is of no use.
     Answer(Vec<u8>, String),
     Cancelled,
@@ -91,7 +91,7 @@ pub fn cancel_ssh_list_folders(id: String) {
     }
 }
 
-fn settings(ssh: SshConfig) -> Result<SshSettings, String> {
+pub(crate) fn settings(ssh: SshConfig) -> Result<SshSettings, String> {
     let word = |text: &str| {
         let text = text.trim().to_string();
         let ok = !text.is_empty()
@@ -111,7 +111,7 @@ fn settings(ssh: SshConfig) -> Result<SshSettings, String> {
     })
 }
 
-fn command(
+pub(crate) fn command(
     ssh: &SshSettings,
     path: &str,
     or_home: bool,
@@ -145,7 +145,7 @@ impl Drop for Registered<'_> {
     }
 }
 
-fn run(id: &str, mut cmd: Command, limit: Duration) -> Result<End, String> {
+pub(crate) fn run(id: &str, mut cmd: Command, limit: Duration) -> Result<End, String> {
     let (tx, rx) = mpsc::channel();
     runs().insert(id.to_string(), tx.clone());
     let _registered = Registered(id);
@@ -187,7 +187,7 @@ fn run(id: &str, mut cmd: Command, limit: Duration) -> Result<End, String> {
     Ok(end)
 }
 
-fn problem_words(problem: Problem, path: &str, ssh: &SshSettings) -> String {
+pub(crate) fn problem_words(problem: Problem, path: &str, ssh: &SshSettings) -> String {
     let (host, user) = (&ssh.host, &ssh.user);
     let path = match path.trim() {
         "" => "~",
@@ -204,51 +204,90 @@ fn no_answer(host: &str) -> String {
     format!("{host} let lpm in but didn't list its folders. Type the folder's path instead.")
 }
 
-/// ssh gave no answer: what to ask the person, or to tell them.
-fn not_in(ssh: &SshSettings, stderr: &str, trusted: bool) -> Result<Value, String> {
-    let target = SshTarget {
+pub(crate) fn target_of(ssh: &SshSettings) -> SshTarget {
+    SshTarget {
         host: ssh.host.clone(),
         user: ssh.user.clone(),
         port: u16::try_from(ssh.port).unwrap_or(0),
         key: ssh.key.clone(),
-    };
+    }
+}
+
+/// ssh gave no answer: what to ask the person, or to tell them.
+fn not_in(ssh: &SshSettings, stderr: &str, trusted: bool) -> Result<Value, String> {
+    let target = target_of(ssh);
     let failure = explain::classify(stderr);
+    question(&target, &failure, stderr, trusted)
+        .ok_or_else(|| refused_words(&target, &failure, stderr))
+}
+
+/// What the person can settle about a server's identity, None for any other failure.
+pub(crate) fn question(
+    target: &SshTarget,
+    failure: &SshFailure,
+    stderr: &str,
+    trusted: bool,
+) -> Option<Value> {
     match failure {
         SshFailure::ChangedHost => {
-            let identity = peersshidentity::refused(&target, &failure, stderr);
-            Ok(json!({ "identity": identity }))
+            let identity = peersshidentity::refused(target, failure, stderr);
+            Some(json!({ "identity": identity }))
         }
         SshFailure::UnknownHost if !trusted => {
-            let key = crate::sshhostkey::scan(&target);
-            Ok(needs(Need::TrustHost {
+            let key = crate::sshhostkey::scan(target);
+            Some(needs(Need::TrustHost {
                 key_type: key.as_ref().map(|k| k.kind.clone()),
                 fingerprint: key.map(|k| k.fingerprint),
             }))
         }
-        _ => Err(refused_words(&target, &failure, stderr)),
+        _ => None,
     }
 }
 
-fn refused_words(target: &SshTarget, failure: &SshFailure, stderr: &str) -> String {
+/// What to say of a failure that means the same whatever ssh was run for, with the
+/// part of the login at fault, "" when it is none of them.
+pub(crate) fn common_fault(
+    target: &SshTarget,
+    failure: &SshFailure,
+) -> Option<(&'static str, String)> {
     let host = &target.host;
     let key = target.key.trim();
     match failure {
         SshFailure::Refused { .. }
             if !key.is_empty() && !std::path::Path::new(&config::ssh_local_path(key)).exists() =>
         {
-            format!("There is no identity file {key} on this computer.")
+            Some((
+                "key",
+                format!("There is no identity file {key} on this computer."),
+            ))
         }
+        SshFailure::ConnectionRefused => Some((
+            "port",
+            format!(
+                "{host} turned the connection away. Check the port, and that SSH is running there."
+            ),
+        )),
+        SshFailure::UnknownHost => Some((
+            "",
+            format!(
+                "lpm couldn't check the identity of {host}, or of a server on the way to it. \
+                 Connect once from a terminal (ssh {}), then try again.",
+                target.destination()
+            ),
+        )),
+        _ => None,
+    }
+}
+
+fn refused_words(target: &SshTarget, failure: &SshFailure, stderr: &str) -> String {
+    if let Some((_, words)) = common_fault(target, failure) {
+        return words;
+    }
+    let host = &target.host;
+    match failure {
         SshFailure::Refused { password: true } => format!(
             "{host} asks for a password or a code, which lpm can't answer while it looks for \
              folders. Type the folder's path instead, or set up an SSH key for {host}."
-        ),
-        SshFailure::ConnectionRefused => format!(
-            "{host} turned the connection away. Check the port, and that SSH is running there."
-        ),
-        SshFailure::UnknownHost => format!(
-            "lpm couldn't check the identity of {host}, or of a server on the way to it. Connect \
-             once from a terminal (ssh {}), then try again.",
-            target.destination()
         ),
         SshFailure::Other if stderr.trim().is_empty() => no_answer(host),
         _ => explain::plain_words(target, failure, stderr.trim()),

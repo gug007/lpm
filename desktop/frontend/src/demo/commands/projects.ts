@@ -74,6 +74,7 @@ function info(p: Project): ProjectInfo {
     sshHost: p.sshHost,
     ...copyPortsInfo(p),
     setup: p.setup,
+    installing: p.installing,
   };
 }
 

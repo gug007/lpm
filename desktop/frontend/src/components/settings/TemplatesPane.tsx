@@ -3,9 +3,9 @@ import { toast } from "../../notifications/toast";
 import { useAppStore } from "../../store/app";
 import { SettingsSection } from "../SettingsSection";
 import { LayoutTemplate, Plus } from "lucide-react";
-import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { EmptyState } from "../ui/EmptyState";
 import { BTN_PRIMARY, BTN_SECONDARY } from "../ui/buttons";
+import { TemplateDeleteDialog } from "./TemplateDeleteDialog";
 import { TemplateExample } from "./TemplateExample";
 import { NewTemplateModal } from "./NewTemplateModal";
 import { useSettingsTarget } from "./settingsTarget";
@@ -78,25 +78,10 @@ export function TemplatesPane() {
         </SettingsSection>
       )}
 
-      <ConfirmDialog
-        open={confirmDeleteTemplate !== null}
-        title="Delete template"
-        variant="destructive"
-        confirmLabel="Delete"
-        body={
-          <>
-            Delete{" "}
-            <span className="font-medium text-[var(--text-primary)]">
-              {confirmDeleteTemplate}
-            </span>
-            ? Configs that <code>extends</code> this template will fail to load until the reference is removed.
-          </>
-        }
-        onCancel={() => setConfirmDeleteTemplate(null)}
-        onConfirm={() => {
-          if (confirmDeleteTemplate) void attempt("delete", () => commands.remove(confirmDeleteTemplate)).catch(() => {});
-          setConfirmDeleteTemplate(null);
-        }}
+      <TemplateDeleteDialog
+        template={confirmDeleteTemplate}
+        commands={commands}
+        onClose={() => setConfirmDeleteTemplate(null)}
       />
 
       <NewTemplateModal

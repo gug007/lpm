@@ -7,6 +7,7 @@ import { toast } from "../notifications/toast";
 import { onProjectsRemoved } from "../sendLater/closeout";
 import { forgetProjectTerminals } from "../terminals";
 import type { ProjectInfo } from "../types";
+import { forgetVisits } from "../visitedPages";
 import type { AppGet, AppSet } from "./app";
 import { leaveDeleted } from "./leaveDeleted";
 
@@ -43,6 +44,7 @@ function forgetRemovedProjects(set: AppSet, get: AppGet, names: string[]) {
   for (const name of names) {
     forgetProjectTerminals(name);
     closeProjectPages(name);
+    forgetVisits(name);
     window.localStorage.removeItem(activeChatStorageKey(name));
   }
   const current: SidebarLayout = { order: get().sidebarOrder, groups: get().groups };

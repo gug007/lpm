@@ -30,4 +30,19 @@ final class ActionCommandTests: XCTestCase {
                        "deploy --env production --token ••••••")
         XCTAssertEqual(ActionCommand.shown(Action(["name": "page"]), [:]), "")
     }
+
+    func testAFormShowsAnswersAndTheQuestionsStillOpen() {
+        let action = Action(["name": "deploy", "cmd": "deploy --env {{env}} --note \"{{note}}\" `id {{who}}` {{token}}\n",
+                             "inputs": [["key": "env", "label": "Environment"], ["key": "note", "label": "Note"],
+                                        ["key": "who"], ["key": "token", "label": "Token", "type": "password"]]])
+        let shown = { (values: [String: String]) in ActionCommand.parts(action, values) }
+        XCTAssertEqual(shown(["env": "staging", "token": "s3cret"]), [
+            .init(text: "deploy --env ", from: .command), .init(text: "staging", from: .answer),
+            .init(text: " --note \"", from: .command), .init(text: "Note", from: .question),
+            .init(text: "\" `id ", from: .command), .init(text: action.inputs[2].label.isEmpty ? "who" : action.inputs[2].label, from: .question),
+            .init(text: "` ", from: .command), .init(text: "••••••", from: .answer),
+        ])
+        XCTAssertEqual(shown(["note": "a b"])[3], .init(text: "\"'a b'\"", from: .answer))
+        XCTAssertEqual(ActionCommand.parts(Action(["name": "page"]), [:]), [])
+    }
 }

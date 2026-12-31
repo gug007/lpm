@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.client.requestTodos
 import cx.lpm.mobile.core.data.client.todoAdd
 import cx.lpm.mobile.core.data.client.todoMove
 import cx.lpm.mobile.core.data.client.todoRemove
+import cx.lpm.mobile.core.data.client.todoResult
 import cx.lpm.mobile.core.data.client.todoRun
 import cx.lpm.mobile.core.data.client.todoRunInTab
 import cx.lpm.mobile.core.data.client.todoRunOpenTab
@@ -17,6 +18,7 @@ import cx.lpm.mobile.core.model.Haptic
 import cx.lpm.mobile.core.model.HapticCue
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
+import cx.lpm.mobile.core.model.TodoResult
 import cx.lpm.mobile.core.model.TodoScope
 import cx.lpm.mobile.core.model.next
 import cx.lpm.mobile.core.protocol.TodoList
@@ -45,6 +47,10 @@ data class TodosState(
      * for one the phone had already sent it to.
      */
     val sendsToOpenTabs: Boolean = false,
+    /** The Mac tells what a run left. */
+    val tellsResults: Boolean = false,
+    /** What the runs of the ones to review left, by to-do, each read as it's opened. */
+    val results: Map<String, TodoResult> = emptyMap(),
     /** The Mac's list as it last said it. */
     val listed: List<Todo> = emptyList(),
     /** Deleted here and waiting on Undo: the Mac hasn't heard yet. */
@@ -80,6 +86,11 @@ class TodosStore(private val session: MacSession) : SessionStore {
 
     override fun wire(client: LpmClient) {
         client.onTodos = { if (client === session.client) apply(it) }
+        client.onTodoResult = { result ->
+            if (client === session.client) {
+                mutable.update { it.copy(results = it.results + (result.id to result)) }
+            }
+        }
     }
 
     private val removal = UndoWindow(session.scope)
@@ -94,6 +105,7 @@ class TodosStore(private val session: MacSession) : SessionStore {
         val takesDay = client.hostFeatures.contains(LpmClient.TODOS_NEXT_ON_FEATURE)
         val runsInTabs = client.hostFeatures.contains(LpmClient.TODO_RUN_IN_TAB_FEATURE)
         val sendsToOpenTabs = client.hostFeatures.contains(LpmClient.TODO_RUN_OPEN_TAB_FEATURE)
+        val tellsResults = client.hostFeatures.contains(LpmClient.TODO_RESULT_FEATURE)
         mutable.update {
             if (available) {
                 it.copy(
@@ -101,7 +113,8 @@ class TodosStore(private val session: MacSession) : SessionStore {
                     unsupported = false,
                     takesDay = takesDay,
                     runsInTabs = runsInTabs,
-                    sendsToOpenTabs = sendsToOpenTabs
+                    sendsToOpenTabs = sendsToOpenTabs,
+                    tellsResults = tellsResults
                 )
             } else {
                 TodosState(unsupported = true)
@@ -116,6 +129,12 @@ class TodosStore(private val session: MacSession) : SessionStore {
 
     fun load() {
         if (state.value.available) client?.requestTodos()
+    }
+
+    /** Asks what the run of [todo], one to review, left. */
+    fun loadResult(todo: Todo) {
+        if (!state.value.tellsResults || todo.status != Todo.Status.Review) return
+        client?.todoResult(todo.id)
     }
 
     /** [nextOn] is the day it waits for, "YYYY-MM-DD", or "" for any day. */
@@ -210,11 +229,22 @@ class TodosStore(private val session: MacSession) : SessionStore {
         mutable.update { it.copy(error = null) }
     }
 
+    /** Another run of a to-do leaves its own result, so the last one's goes. */
+    private fun TodosState.resultsFor(items: List<Todo>): Map<String, TodoResult> {
+        if (results.isEmpty()) return results
+        val ended = listed.associate { it.id to it.endedAt }
+        val same = items
+            .filter { it.status == Todo.Status.Review && it.endedAt == ended[it.id] }
+            .mapTo(mutableSetOf()) { it.id }
+        return results.filterKeys { it in same }
+    }
+
     private fun apply(list: TodoList) {
         mutable.update { s ->
             val fresh = list.rev > s.rev
             s.copy(
                 rev = if (fresh) list.rev else s.rev,
+                results = if (fresh) s.resultsFor(list.items) else s.results,
                 listed = if (fresh) list.items else s.listed,
                 loaded = s.loaded || fresh,
                 error = list.error ?: s.error,

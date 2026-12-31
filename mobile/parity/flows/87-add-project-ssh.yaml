@@ -30,6 +30,61 @@ tags: [demo, config, projects]
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-host-picked
+# Another account than the server takes: the form stays, and its User is marked.
+- scrollUntilVisible:
+    element: "Connect to host"
+    direction: UP
+- tapOn:
+    text: "deploy"
+    index: 0
+- eraseText
+- inputText: "root"
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "staging answered but refused the login.*"
+    timeout: 5000
+- assertVisible: "Add Anyway"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2a-login-refused
+- tapOn: "OK"
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2b-user-marked
+# A whole ssh command in Host fills in the fields it names.
+- tapOn:
+    text: "staging"
+    index: 0
+- eraseText
+- inputText: "ssh -p 2222 deploy@web-1"
+- tapOn:
+    text: "2222|22|root|User"
+    index: 0
+- extendedWaitUntil:
+    visible: "From “ssh -p 2222 deploy@web-1”"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2c-from-command
+- tapOn: "Add"
+- extendedWaitUntil:
+    visible: "Your Mac hasn.t connected to web-1 before"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2d-new-server
+- tapOn: "Cancel"
+- scrollUntilVisible:
+    element: "Connect to host"
+    direction: UP
+- tapOn: "Connect to host"
+- extendedWaitUntil:
+    visible: "staging — deploy"
+    timeout: 5000
+- tapOn: "staging — deploy"
+- extendedWaitUntil:
+    notVisible: "From “ssh -p 2222 deploy@web-1”"
+    timeout: 5000
 - tapOn: "Add"
 - extendedWaitUntil:
     notVisible: "Connect to host"

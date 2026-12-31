@@ -55,6 +55,8 @@ struct ShareWaiting: Identifiable, Equatable {
 struct TabShare: Identifiable, Equatable {
     let id: String
     let terminalId: String
+    /// The project the tab is in, by its id; empty from an older Mac.
+    let project: String
     let label: String
     /// What people let in from now on may do.
     let canType: Bool
@@ -73,6 +75,7 @@ struct TabShare: Identifiable, Equatable {
         else { return nil }
         self.id = id
         self.terminalId = terminalId
+        project = o["project"] as? String ?? ""
         label = o["label"] as? String ?? ""
         canType = o["canType"] as? Bool ?? false
         link = o["link"] as? String ?? ""

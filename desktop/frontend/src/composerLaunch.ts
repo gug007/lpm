@@ -9,6 +9,8 @@ export interface ComposerLaunch {
   placeholder: string;
   // Send's face: "Start Claude".
   label: string;
+  // Why it can't start, above the toolbar, which turns Send off.
+  blocked?: ReactNode;
   // In the model's seat beside Send: what the agent opens with.
   controls: ReactNode;
   // False when it can't start yet, which keeps the prompt in the field.

@@ -37,7 +37,9 @@ export function DeviceMachineRow({
 }) {
   const name = device.name || nearby?.name || M.Noun;
   const connected = !!device.connected;
-  const idle = <DeviceStatus hostEnabled={hostEnabled} connected={connected} nearby={!!nearby?.seen} />;
+  const idle = (
+    <DeviceStatus hostEnabled={hostEnabled} connected={connected} nearby={!!nearby?.seen} seen={device} />
+  );
 
   return (
     <MachineRowShell

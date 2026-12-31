@@ -44,6 +44,17 @@ pub(super) fn nap(free: Option<u64>) -> Duration {
     }
 }
 
+/// What a cleanup comes for.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum Why {
+    /// It's time for it, once nobody is around.
+    Due,
+    /// The disk is nearly full.
+    Full,
+    /// Its owner clicked for one now (asked.rs).
+    Asked,
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Plan {
     /// Seconds from one cleanup to the next.
@@ -92,6 +103,14 @@ impl Plan {
     /// is around. Never for someone who said not to clean up early.
     pub fn is_urgent(&self, free: Option<u64>) -> bool {
         self.below > 0 && is_nearly_full(free)
+    }
+
+    pub fn why_now(&self, is_asked: bool, free: Option<u64>) -> Why {
+        match (is_asked, self.is_urgent(free)) {
+            (true, _) => Why::Asked,
+            (_, true) => Why::Full,
+            _ => Why::Due,
+        }
     }
 
     /// When the next one is due, with `free` bytes free now. Space that stays low
@@ -207,7 +226,7 @@ mod tests {
         assert_eq!(plan.next(&nothing, Some(GB)), 2_000 + 6 * HOUR);
         let mut helped = nothing;
         helped.last.as_mut().unwrap().cleaned = vec![super::super::Gone {
-            group: super::super::Group::Build,
+            group: crate::disk::Group::Build,
             name: "web".into(),
             freed: GB,
         }];

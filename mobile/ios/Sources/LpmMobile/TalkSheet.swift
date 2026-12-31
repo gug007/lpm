@@ -61,8 +61,10 @@ struct TalkSheet: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            TalkHeard()
             VStack(spacing: 4) {
-                TalkSheetButton("Try again", prominent: true) { talk.tryAgain() }
+                TalkSheetButton("Say again", prominent: true) { talk.sayAgain() }
+                TalkSheetButton("Edit") { talk.editSentence() }
                 TalkSheetButton(talk.changing ? "Back to the plan" : "Cancel") { talk.cancel() }
             }
         }

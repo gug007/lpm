@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
-import { bytesOf, type DiskGroupRow } from "../../diskItems";
+import { bytesOf, undecidedBytes, type DiskGroupRow } from "../../diskItems";
 import { formatDisk } from "../../formatDisk";
 import type { DiskSpace } from "../../diskSpace";
 import { hasPicks } from "../../diskPicks";
-import { plural } from "../../projectArchive";
-import { useDisk, type CleanRun } from "../../store/disk";
+import { afterRun, freedBy, type CleanRun } from "../../diskRun";
+import { useDisk } from "../../store/disk";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
 import { CARD_CLASS } from "../ui/fields";
 import { DiskBar, type DiskBarPart } from "./DiskBar";
@@ -18,10 +18,9 @@ const QUIET = `${ACTION} border border-[var(--border)] text-[var(--text-primary)
 const RESET = `${ACTION} px-3! text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]`;
 
 const GONE = "bg-[var(--accent-cyan)]";
+const OPEN = "bg-[color-mix(in_srgb,var(--accent-cyan)_38%,var(--bg-active))]";
 const USED = "bg-[var(--text-muted)]";
 const FREE = "bg-[var(--bg-active)]";
-
-const freedBy = (run: CleanRun) => Object.values(run.results).reduce((n, r) => n + r.freed, 0);
 
 interface Said {
   title: string;
@@ -32,7 +31,7 @@ interface Said {
 
 /** How much can go, with the button that starts it, and how it went. */
 export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[]; onClean: () => void }) {
-  const { disk, run, error, checkedAt, waiting, toCheck, picks, memory, stop, finish, reset } = useDisk();
+  const { disk, run, error, checkedAt, sizesFrom, waiting, toCheck, picks, memory, stop, finish, reset } = useDisk();
   const chosen = groups.reduce((n, g) => n + g.chosen, 0);
   const forGood = groups.reduce((n, g) => n + (g.gone ? g.chosen : 0), 0);
 
@@ -50,7 +49,9 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
     }
     if (run) return { ...afterRun(run, disk), action: done(finish) };
     if (error) return { title: "Couldn't check", text: error };
-    if (checkedAt === null) {
+    // While it checks again the last list stays, and cleaning waits for the new one.
+    const isAgain = sizesFrom !== null && groups.length > 0;
+    if (checkedAt === null && !isAgain) {
       return {
         title: chosen > 0 ? `${formatDisk(chosen)} found so far` : "Checking…",
         text: toCheck > 0 ? `${toCheck - waiting.length} of ${toCheck} places checked.` : "Looking for what can go.",
@@ -64,7 +65,7 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
     const clean = (
       <div className="flex flex-wrap items-center gap-2">
         {undo}
-        <button type="button" className={chosen > 0 ? PRIMARY : QUIET} onClick={onClean} disabled={chosen === 0}>
+        <button type="button" className={chosen > 0 ? PRIMARY : QUIET} onClick={onClean} disabled={chosen === 0 || isAgain}>
           Clean up…
         </button>
       </div>
@@ -105,7 +106,7 @@ export function DiskHero({ groups, onClean }: { groups: readonly DiskGroupRow[];
         </div>
         {action}
       </div>
-      <DiskBar parts={bar(run, disk, chosen)} />
+      <DiskBar parts={bar(run, disk, chosen, undecidedBytes(groups))} />
       {!run && !error && <DiskOutlook />}
     </section>
   );
@@ -117,23 +118,7 @@ const done = (finish: () => void) => (
   </button>
 );
 
-function afterRun(run: CleanRun, disk: DiskSpace | null): Said {
-  const freed = freedBy(run);
-  const gained = disk && run.freeBefore !== null ? disk.free - run.freeBefore : freed;
-  const problems = Object.values(run.results).filter((r) => r.problem).length;
-  const kept = Object.values(run.results).reduce((n, r) => n + (r.kept ?? 0), 0);
-  const stopped = run.plan.some((item) => !run.results[item.id]);
-  const text = [
-    disk && `${formatDisk(disk.free)} is free now.`,
-    freed > 1e9 && gained < freed / 2 && "It can take a while until all of it shows as free.",
-    kept > 0 && `Kept ${plural(kept, "finished app build")}.`,
-    stopped && "You stopped early. Everything else is untouched.",
-    problems > 0 && `${problems === 1 ? "One thing" : `${problems} things`} couldn't be fully cleaned.`,
-  ];
-  return { title: freed > 0 ? `Freed ${formatDisk(freed)}` : "Nothing was deleted", text: text.filter(Boolean).join(" ") };
-}
-
-function bar(run: CleanRun | null, disk: DiskSpace | null, chosen: number): DiskBarPart[] {
+function bar(run: CleanRun | null, disk: DiskSpace | null, chosen: number, undecided: number): DiskBarPart[] {
   if (run && !run.over) {
     const freed = freedBy(run);
     return [
@@ -146,7 +131,8 @@ function bar(run: CleanRun | null, disk: DiskSpace | null, chosen: number): Disk
   const freeNow = { name: "Free now", bytes: disk.free, color: FREE };
   if (run) return [{ name: "Used", bytes: used, color: USED }, freeNow];
   return [
-    { name: "Stays", bytes: Math.max(0, used - chosen), color: USED },
+    { name: "Stays", bytes: Math.max(0, used - chosen - undecided), color: USED },
+    ...(undecided > 0 ? [{ name: "You decide", bytes: undecided, color: OPEN }] : []),
     { name: "Selected", bytes: chosen, color: GONE },
     freeNow,
   ];

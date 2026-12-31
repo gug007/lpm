@@ -73,15 +73,7 @@ struct PairingView: View {
                         otherWays
                         if let issue { issueCard(issue).id(Self.issueAnchor) }
                     }
-                    if onCancel == nil {
-                        Button {
-                            model.enterDemo()
-                        } label: {
-                            Label("No computer nearby? Try the demo", systemImage: "play.circle")
-                                .font(.subheadline)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
+                    if onCancel == nil { withoutAComputer }
                 }
                 .padding(.horizontal, 20)
                 .padding(.bottom, 32)
@@ -100,6 +92,9 @@ struct PairingView: View {
         .onChange(of: model.pairLink, initial: true) { _, link in
             if link != nil { receivePairLink() }
         }
+        .onChange(of: model.scannerReturn, initial: true) { _, kept in
+            if kept != nil { reopenScanner() }
+        }
         .background(Color(uiColor: .systemGroupedBackground).ignoresSafeArea())
         .toolbar {
             if let onCancel {
@@ -112,7 +107,7 @@ struct PairingView: View {
             EnterCodeView(host: target.host, port: target.port)
         }
         .sheet(isPresented: $scanning) {
-            QRScannerView(onScan: scanned)
+            QRScannerView(onScan: scanned, onEnterCode: { codeTarget = CodeTarget() }, onOpenSettings: keepScanner)
         }
         .sheet(isPresented: Binding(
             get: { model.approvalPairing != nil },
@@ -210,6 +205,23 @@ struct PairingView: View {
         }
     }
 
+    /// For a phone with no computer to pair: the sample one, and the link to put lpm
+    /// on a computer.
+    private var withoutAComputer: some View {
+        VStack(spacing: 19) {
+            Button {
+                model.enterDemo()
+            } label: {
+                Label("No computer nearby? Try the demo", systemImage: "play.circle")
+            }
+            ShareLink(item: HelpSection.tellFriendLink) {
+                Label("Need lpm on your computer? Send the link", systemImage: "square.and.arrow.up")
+            }
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity)
+    }
+
     private var otherWays: some View {
         HStack(spacing: 10) {
             wayTile(icon: "qrcode.viewfinder", title: repairTarget == nil ? "Scan QR code" : "Scan QR code instead") {
@@ -257,6 +269,18 @@ struct PairingView: View {
     }
 
     // MARK: flows
+
+    private func keepScanner() {
+        ScannerReturn(adding: onCancel != nil, repairMacId: model.link.repairMacId, localOnly: localOnly).keep()
+    }
+
+    /// Back from allowing the camera in Settings, which restarted the app.
+    private func reopenScanner() {
+        guard let kept = model.scannerReturn, kept.adding == (onCancel != nil) else { return }
+        model.scannerReturn = nil
+        localOnly = kept.localOnly
+        scanning = true
+    }
 
     private func scanned(_ payload: PairPayload) {
         if wifiOnly(payload) { heldScan = payload } else { pair(payload) }

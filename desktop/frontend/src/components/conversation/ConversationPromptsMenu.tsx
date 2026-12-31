@@ -1,8 +1,10 @@
-import { useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { inOwnWords } from "../../conversation/ownWords";
 import { promptLabel, promptsWith } from "../../conversation/promptLabel";
 import { isImeComposing } from "../../imeComposing";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
 import { ConversationPromptOption } from "./ConversationPromptOption";
+import { ConversationScopeContext } from "./conversationScope";
 import type { ListedPrompt } from "./ConversationPromptList";
 
 /** More prompts than this get a field to filter them. */
@@ -28,7 +30,15 @@ export function ConversationPromptsMenu({
 }) {
   const filters = prompts.length > UNFILTERED;
   const [query, setQuery] = useState("");
-  const labelled = useMemo(() => prompts.map((prompt) => ({ ...prompt, ...promptLabel(prompt.item.text) })), [prompts]);
+  const own = useContext(ConversationScopeContext)?.own;
+  const labelled = useMemo(
+    () =>
+      prompts.map(({ row, item: sent }) => {
+        const item = inOwnWords(sent, own);
+        return { row, item, ...promptLabel(item.text) };
+      }),
+    [prompts, own],
+  );
   const shown = useMemo(() => (filters ? promptsWith(labelled, query) : labelled), [filters, labelled, query]);
   const [picked, setPicked] = useState(() => prompts.find(({ item }) => item.id === reading)?.row ?? prompts.at(-1)?.row);
   const at = Math.max(0, shown.findIndex(({ row }) => row === picked));

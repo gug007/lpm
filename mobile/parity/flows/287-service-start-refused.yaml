@@ -1,0 +1,101 @@
+# A service the Mac won't start says why under its row: api's variables point at a
+# secret 1Password doesn't have. The row doesn't wait for a service that isn't coming,
+# and trying again takes the line away first.
+appId: cx.lpm.mobile
+name: 287-service-start-refused
+tags: [demo, projects, services]
+---
+- runFlow: subflows/enter-demo.yaml
+- tapOn: "storefront"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- retry:
+    maxRetries: 3
+    commands:
+      - tapOn: "More"
+      - extendedWaitUntil:
+          visible: "Review Changes.*"
+          timeout: 5000
+      - runFlow: subflows/scroll-project-menu.yaml
+      - runFlow:
+          when:
+            platform: iOS
+          commands:
+            - swipe:
+                start: 64%, 60%
+                end: 64%, 25%
+                duration: 400
+            - waitForAnimationToEnd:
+                timeout: 3000
+      - tapOn: "Configure…"
+      - extendedWaitUntil:
+          visible: "Configuration"
+          timeout: 5000
+- tapOn: "api"
+- extendedWaitUntil:
+    visible: "Edit Service"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Add variable"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "Add variable"
+- scrollUntilVisible:
+    element: "KEY"
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "KEY"
+- inputText: "MAIL_TOKEN"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertVisible: "MAIL_TOKEN"
+# A filled value answers to its placeholder too on iOS, so it's the one under the last row.
+- tapOn:
+    text: "value"
+    below: "Dev › Stripe › secret key.*"
+- waitForAnimationToEnd:
+    timeout: 3000
+- inputText: "op://Dev/Mailer/token"
+- assertVisible: "op://Dev/Mailer/token"
+- tapOn: "Save"
+# api runs, so the Mac offers to restart it with the new settings.
+- extendedWaitUntil:
+    visible: "api still runs with its old settings\\."
+    timeout: 8000
+- tapOn: "Not Now"
+- extendedWaitUntil:
+    notVisible: "Edit Service"
+    timeout: 8000
+- tapOn: "Done"
+- extendedWaitUntil:
+    visible: "Tabs"
+    timeout: 5000
+- scrollUntilVisible:
+    element: "worker"
+    direction: DOWN
+    centerElement: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn: "api"
+- extendedWaitUntil:
+    visible: "Restart"
+    timeout: 5000
+- tapOn: "Stop"
+- extendedWaitUntil:
+    visible: "Start"
+    timeout: 8000
+- tapOn: "Start"
+- extendedWaitUntil:
+    visible: "api needs MAIL_TOKEN.*"
+    timeout: 8000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 1-in-its-log
+- tapOn: "Close"
+- extendedWaitUntil:
+    visible: ".*api needs MAIL_TOKEN.*"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2-on-its-row

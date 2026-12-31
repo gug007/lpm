@@ -64,6 +64,7 @@ object PreferenceKeys {
     const val GIT_REVIEW_WRAP = "gitReview.wrap"
     const val GIT_REVIEW_HIDE_WHITESPACE = "gitReview.hideWhitespace"
     const val PR_DRAFTS = "prDrafts"
+    const val PR_AS_DRAFT = "prAsDraft"
     const val GIT_REVIEW_COMMENTED = "gitReview.commented"
     const val GIT_REVIEW_PICTURES = "gitReview.pictures"
     const val CODE_BLOCK_WRAP = "codeBlock.wrap"
@@ -75,6 +76,7 @@ object PreferenceKeys {
     const val ALL_MACHINES = "lpm.allMachines"
     const val SHOWN_MACHINES = "lpm.shownMachines"
     const val HIDDEN_MACHINES = "lpm.hiddenMachines"
+    const val LIST_FOLDS = "lpm.listFolds"
     const val AWAY_PROJECTS = "lpm.awayProjects"
 
     const val TOKEN_ACTIVITY_RANGE = "tokenActivity.range"

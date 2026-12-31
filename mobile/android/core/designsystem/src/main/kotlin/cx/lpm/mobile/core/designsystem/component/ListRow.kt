@@ -42,6 +42,7 @@ fun ListRow(
     indent: Dp = 0.dp,
     verticalPadding: Dp = ListDefaults.RowVerticalPadding,
     trailing: (@Composable RowScope.() -> Unit)? = null,
+    verticalAlignment: Alignment.Vertical = Alignment.CenterVertically,
     content: @Composable RowScope.() -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -81,7 +82,7 @@ fun ListRow(
             .heightIn(min = ListDefaults.RowMinHeight)
             .padding(start = ListDefaults.RowPadding + indent, end = ListDefaults.RowPadding)
             .padding(vertical = verticalPadding),
-        verticalAlignment = Alignment.CenterVertically
+        verticalAlignment = verticalAlignment
     ) {
         if (leading != null) {
             Box(Modifier.width(leadingSlot.width), contentAlignment = Alignment.Center) {

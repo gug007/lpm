@@ -10,11 +10,13 @@ import { usePeerSettings } from "./usePeerSettings";
 // pages and rows that mean something there, saved there as they change.
 export function PeerSettings({
   peer,
+  peers,
   picker,
   subpage,
   onNavigate,
 }: {
   peer: PeerClient;
+  peers?: readonly PeerClient[];
   picker: ReactNode;
   subpage?: ReactNode;
   onNavigate: (view: View) => void;
@@ -28,6 +30,7 @@ export function PeerSettings({
     <SettingsLayout
       machine={machine}
       target={target}
+      peers={peers}
       notice={
         <PeerSettingsNotice
           name={machine.name}

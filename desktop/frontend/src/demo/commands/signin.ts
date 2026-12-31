@@ -7,7 +7,7 @@ import {
   type MissedSignIn,
   type SignInRequest,
 } from "../../signin";
-import { host, recordSignIn, siteLogin, siteSignedIn } from "./sites";
+import { host, recordSignIn, setSiteNever, siteLogins, siteNever, siteSignedIn } from "./sites";
 
 // An agent's `lpm signin` in the demo: the card the app floats over the window,
 // and Allow typing the sample project's saved login in. The agent's turn waits
@@ -50,12 +50,23 @@ function missedChanged(next: MissedSignIn[]) {
 
 // Nobody answered the card, or typed the code, in time.
 function giveUp(entry: Pending) {
-  const { id, agent, project, site, stage } = entry.request;
+  const { id, agent, pane, project, site, stage } = entry.request;
   if ((stage !== "asking" && stage !== "code") || !pending.includes(entry)) return;
   end(entry, "timeout", "");
   missedChanged([
     ...missed.filter((m) => m.project !== project || m.site !== site),
-    { id, agent, project, site, stage, minutes: WAIT_MINUTES, machine: "", signIn: true },
+    {
+      id,
+      agent,
+      pane,
+      project,
+      site,
+      stage,
+      minutes: WAIT_MINUTES,
+      at: Math.floor(Date.now() / 1000),
+      machine: "",
+      signIn: true,
+    },
   ]);
 }
 
@@ -86,18 +97,26 @@ async function fill(entry: Pending, always: boolean, code?: string) {
 // sample address never has.
 const pageOf = (url: string) => url.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
-/** Asks the person to let `agent` in to the site at `url`; `cancel` withdraws
- * the card, as an interrupted turn does. */
-export function askSignIn(project: string, agent: string, url: string, reason: string) {
+// The account picked on the card, which the login goes on with.
+function pick(request: SignInRequest, id: unknown) {
+  request.login = request.accounts.find((a) => a.id === id) ?? request.login;
+}
+
+/** Asks the person to let `agent` in the tab `pane` in to the site at `url`;
+ * `cancel` withdraws the card, as an interrupted turn does. */
+export function askSignIn(project: string, agent: string, pane: string, url: string, reason: string) {
   const site = host(url);
   let cancel = () => {};
   const outcome = new Promise<SignInOutcome>((settle) => {
+    if (siteNever(project, site)) return settle("denied");
     if (siteSignedIn(project, site)) return settle("signed_in");
+    const accounts = siteLogins(project, site);
     const entry: Pending = {
       settle,
       request: {
         id: `demo-signin-${nextId++}`,
         agent,
+        pane,
         project,
         site,
         url,
@@ -105,10 +124,16 @@ export function askSignIn(project: string, agent: string, url: string, reason: s
         reason,
         browser: "lpm",
         stage: "asking",
-        login: siteLogin(project, site),
+        login: accounts.reduce<SignInRequest["login"]>(
+          (last, a) => (last && last.lastUsed >= a.lastUsed ? last : a),
+          null,
+        ),
+        accounts: accounts.length > 1 ? accounts : [],
         note: "",
         refusedCodes: 0,
         canCancel: false,
+        turnedAway: false,
+        canNever: true,
         machine: "",
         signInThere: false,
       },
@@ -126,17 +151,31 @@ export function askSignIn(project: string, agent: string, url: string, reason: s
 
 export const signinCommands: CommandMap = {
   signin_requests: (): SignInRequest[] => pending.map((p) => structuredClone(p.request)),
-  signin_answer: ({ id, decision, always, code }) => {
+  signin_answer: ({ id, decision, always, code, login }) => {
     const entry = pending.find((p) => p.request.id === id);
     if (!entry) return;
     if (decision === "deny" || decision === "cancel") return end(entry, "denied", "mac");
+    if (decision === "never") {
+      end(entry, "denied", "mac");
+      return setSiteNever(entry.request.project, entry.request.site, true);
+    }
     if (decision === "done") return end(entry, "signed_in", "self");
     if (decision === "self") {
       Object.assign(entry.request, { stage: "signingIn", note: "" });
       return changed();
     }
-    if (decision === "allow") void fill(entry, !!always);
+    if (decision === "allow" || decision === "password") {
+      pick(entry.request, login);
+      void fill(entry, !!always);
+    }
     if (decision === "code") void fill(entry, false, String(code));
+  },
+  signin_my_chrome: ({ id }) => {
+    const entry = pending.find((p) => p.request.id === id);
+    if (!entry) return false;
+    Object.assign(entry.request, { browser: "my-chrome", stage: "signingIn", turnedAway: false, note: "" });
+    changed();
+    return true;
   },
   signin_missed: (): MissedSignIn[] => structuredClone(missed),
   signin_missed_close: ({ id }) => missedChanged(missed.filter((m) => m.id !== id)),

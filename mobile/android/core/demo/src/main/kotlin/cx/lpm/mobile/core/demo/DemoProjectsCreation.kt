@@ -81,6 +81,11 @@ internal fun DemoServer.registerCreationHandlers() {
     }
     register("listDirs") { o ->
         val path = canonicalPath(o.string("path") ?: "")
+        if (!demoHasDir(path)) {
+            val error = "cannot open $path: No such file or directory (os error 2)"
+            push(mapOf("t" to "listDirs", "ok" to false, "error" to error))
+            return@register
+        }
         val reply = mutableMapOf<String, Any?>(
             "t" to "listDirs",
             "ok" to true,
@@ -90,30 +95,33 @@ internal fun DemoServer.registerCreationHandlers() {
         parentPath(path)?.let { reply["parent"] = it }
         push(reply)
     }
-    register("listSshHosts") {
+    register("makeDir") { o ->
+        val parent = canonicalPath(o.string("path") ?: "")
+        val name = (o.string("name") ?: "").trimmingWhitespacesAndNewlines()
+        val refusal = when {
+            "/" in name -> "A name can't contain / or \\"
+            demoDirs(parent).any { it.equals(name, ignoreCase = true) } -> "$name already exists"
+            else -> null
+        }
+        if (refusal != null) {
+            push(mapOf("t" to "makeDir", "ok" to false, "error" to refusal))
+            return@register
+        }
+        madeDirs[parent] = madeDirs[parent].orEmpty() + name
         push(
             mapOf(
-                "t" to "listSshHosts",
+                "t" to "makeDir",
                 "ok" to true,
-                "hosts" to listOf(
-                    mapOf(
-                        "name" to "dev-server",
-                        "hostName" to "dev-server.local",
-                        "user" to "demo",
-                        "port" to 22,
-                        "identityFile" to ""
-                    ),
-                    mapOf(
-                        "name" to "staging",
-                        "hostName" to "staging.internal",
-                        "user" to "deploy",
-                        "port" to 22,
-                        "identityFile" to "~/.ssh/id_ed25519"
-                    )
-                )
+                "path" to if (parent == "/") "/$name" else "$parent/$name",
+                "parent" to parent,
+                "dirs" to emptyList<String>()
             )
         )
     }
+    register("listSshHosts") {
+        push(mapOf("t" to "listSshHosts", "ok" to true, "hosts" to DEMO_SSH_HOSTS))
+    }
+    register("checkSshProject") { o -> demoCheckSsh(o) }
 }
 
 private fun creationError(t: String, name: String, error: String): Dict =
@@ -135,7 +143,17 @@ private fun parentPath(path: String): String? {
     return if (up.isEmpty()) "/" else "/" + up.joinToString("/")
 }
 
-private fun demoDirs(path: String): List<String> = when (path) {
+private fun DemoServer.demoDirs(path: String): List<String> {
+    val made = madeDirs[path] ?: return seedDirs(path)
+    return (seedDirs(path) + made).sortedBy { it.lowercase() }
+}
+
+private fun DemoServer.demoHasDir(path: String): Boolean {
+    val parent = parentPath(path) ?: return true
+    return path.substringAfterLast('/') in demoDirs(parent)
+}
+
+private fun seedDirs(path: String): List<String> = when (path) {
     "/" -> listOf("Applications", "Library", "System", "Users")
 
     "/Users" -> listOf("Shared", "demo")

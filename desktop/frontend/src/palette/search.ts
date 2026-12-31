@@ -1,10 +1,12 @@
 import { queryTokens, rankItems, type Scored } from "./match";
-import { KIND_TITLES, scopeDef, type PaletteItem, type PaletteKind, type PaletteScope } from "./types";
+import { KIND_TITLES, ownScope, scopeDef, type PaletteItem, type PaletteKind, type PaletteScope } from "./types";
 
 export interface PaletteGroup {
   kind: PaletteKind;
   title: string;
   rows: Scored[];
+  // How many matched, when that's more than the rows listed.
+  total?: number;
 }
 
 // The order kinds read in before anything is typed, and among equals after.
@@ -17,11 +19,12 @@ const KIND_ORDER: readonly PaletteKind[] = [
   "command",
   "skill",
   "todo",
+  "awake",
   "setting",
   "chat",
 ];
 
-const PER_KIND_ALL = 5;
+export const PER_KIND_ALL = 5;
 const PER_SCOPE = 60;
 
 // The rows a kind keeps aside go behind its others, however well they match.
@@ -43,10 +46,15 @@ function grouped(rows: Scored[], cap: number, orderByBest: boolean): PaletteGrou
   const byKind = new Map<PaletteKind, Scored[]>();
   for (const row of asideLast(rows)) {
     const list = byKind.get(row.item.kind) ?? [];
-    if (list.length < cap) list.push(row);
+    list.push(row);
     byKind.set(row.item.kind, list);
   }
-  const groups = [...byKind].map(([kind, list]) => ({ kind, title: KIND_TITLES[kind], rows: list }));
+  const groups = [...byKind].map(([kind, list]): PaletteGroup => ({
+    kind,
+    title: KIND_TITLES[kind],
+    rows: list.slice(0, cap),
+    ...(list.length > cap && { total: list.length }),
+  }));
   const best = (group: PaletteGroup) => Math.max(...group.rows.map((row) => row.score));
   const place = (kind: PaletteKind) => KIND_ORDER.indexOf(kind);
   return groups.sort((a, b) =>
@@ -75,6 +83,25 @@ export function searchPalette(
     return grouped(byBoost(shown), all ? PER_KIND_ALL : PER_SCOPE, false);
   }
   return grouped(rankItems(pool, tokens), all ? PER_KIND_ALL : PER_SCOPE, all);
+}
+
+// What All leaves out of a kind: a last row that takes the words to the kind's own
+// list, which has them all.
+export function withMoreRows(groups: PaletteGroup[], toScope: (scope: PaletteScope) => void): PaletteGroup[] {
+  return groups.map((group) => {
+    const scope = ownScope(group.kind);
+    if (!group.total || !scope) return group;
+    const item: PaletteItem = {
+      id: `more-${group.kind}`,
+      kind: group.kind,
+      icon: "list",
+      title: `Show all ${group.total}`,
+      detail: `in ${scope.label}`,
+      stay: true,
+      open: { label: "Show", run: () => toScope(scope.id) },
+    };
+    return { ...group, rows: [...group.rows, { item, score: 0, ranges: [] }] };
+  });
 }
 
 export function flatRows(groups: readonly PaletteGroup[]): Scored[] {

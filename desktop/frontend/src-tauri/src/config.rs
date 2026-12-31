@@ -16,6 +16,7 @@ pub(crate) mod popup;
 mod repo_load;
 pub(crate) mod repo_reach;
 pub(crate) mod repo_trust;
+pub(crate) mod template_use;
 use serde_json::{json, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::PathBuf;
@@ -3015,6 +3016,9 @@ fn to_project_info(
     }
     if let Some(setup) = crate::copy_setup::of(file_name) {
         info["setup"] = json!(setup);
+    }
+    if let Some(installing) = crate::start_installs::of(file_name) {
+        info["installing"] = json!(installing);
     }
     info
 }

@@ -2,14 +2,17 @@
 //! [project] ...` — clone N throwaway copies (standalone or linked Git
 //! worktrees) via the running app, optionally grouping them and queueing an
 //! action/command on each. Streams a `created <name> (i/N)` line per copy as
-//! the app reports progress.
+//! the app reports progress, under which a terminal shows the one being made
+//! (`copy_making`).
 
 use crate::config::{self, Ctx};
 use crate::control;
+use crate::copy_making::Making;
 use crate::error::{resolve_or_infer, RunError};
 use crate::launch_pick::LaunchPick;
 use crate::statussock::{self, checked_arg, quote_arg, text_opt};
 use serde_json::{json, Value};
+use std::io::IsTerminal;
 
 fn duplicate_command(worktree: bool) -> &'static str {
     if worktree {
@@ -127,9 +130,21 @@ pub fn run(
         line.push_str(&text_opt("from", branch));
     }
 
+    let shows_steps = !as_json && std::io::stdout().is_terminal() && std::io::stderr().is_terminal();
+    let mut making = shows_steps.then(|| Making::new(count));
+    if making.is_some() {
+        line.push_str(" --steps=true");
+    }
+
     let final_line = statussock::request_lines(&ctx.socket_path(), &line, |payload| {
         if as_json {
             return;
+        }
+        if let Some(making) = &mut making {
+            if payload.starts_with('{') {
+                return making.step(payload);
+            }
+            making.made();
         }
         // payload == "<done> <total> <name>"
         let mut it = payload.splitn(3, ' ');
@@ -137,8 +152,9 @@ pub fn run(
         let _total = it.next();
         let name = it.next().unwrap_or("");
         println!("created {name} ({done}/{count})");
-    })
-    .map_err(RunError::Internal)?;
+    });
+    drop(making);
+    let final_line = final_line.map_err(RunError::Internal)?;
 
     if let Some(message) = final_line.strip_prefix("ERROR:") {
         let message = message.trim();

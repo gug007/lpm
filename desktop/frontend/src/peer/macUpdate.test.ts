@@ -53,6 +53,17 @@ describe("macUpdateLine", () => {
     expect(macUpdateLine(undefined, { ...behind, updateChannel: "beta" }, "1.43.0", "beta")).not.toBeNull();
   });
 
+  it("says an update waits there, and can call it off", () => {
+    const updateWait = { version: "1.43.0", waiting: "1 action in mobile-app" };
+    expect(macUpdateLine(undefined, { ...behind, updateWait }, "1.43.0")).toEqual({
+      kind: "busy",
+      text: "Updates when done ·",
+      detail: "lpm 1.43.0 installs once these finish there: 1 action in mobile-app",
+      action: { kind: "unschedule", label: "Cancel" },
+    });
+    expect(macUpdateLine(undefined, { ...behind, connected: false, updateWait }, "1.43.0")).toBeNull();
+  });
+
   it("can be cancelled until the app starts being replaced", () => {
     expect(macUpdateLine(update({ phase: "downloading", progress: 62 }), behind, "1.43.0")).toEqual({
       kind: "busy",

@@ -11,7 +11,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import cx.lpm.mobile.core.data.config.SshCheckState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.SshFault
 import cx.lpm.mobile.core.model.SshHostInfo
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -110,6 +112,40 @@ class AddProjectScreenTest {
         compose.onNodeWithText("staging — deploy").performClick()
         compose.onNodeWithText("deploy-staging").assertExists()
         compose.onNodeWithText("Connection").assertExists()
+    }
+
+    @Test
+    fun theHostSaysWhereItCameFromOrWhatItCantKeep() {
+        val draft = AddProjectDraft(hostPick = MANUAL_HOST_PICK)
+        show(
+            AddProjectUiState(
+                AddProjectMode.Ssh,
+                draft.copy(host = "ssh -p 2222 deploy@web-1").settlingHost()
+            )
+        )
+        compose.onNodeWithText("From “ssh -p 2222 deploy@web-1”").assertExists()
+        compose.onNodeWithText("2222").assertExists()
+    }
+
+    @Test
+    fun anOptionLpmCantKeepIsSaidUnderTheHost() {
+        val draft = AddProjectDraft(hostPick = MANUAL_HOST_PICK, user = "deploy", name = "web")
+        show(AddProjectUiState(AddProjectMode.Ssh, draft.copy(host = "ssh -J jump web-1")))
+        compose.onNodeWithText(
+            "lpm can't keep -J here. Put it in ~/.ssh/config under a name, then type that name."
+        ).assertExists()
+        compose.onNode(hasText("Add") and hasClickAction()).assertIsNotEnabled()
+    }
+
+    @Test
+    fun whatTheServerSaidIsUnderItsFields() {
+        val draft = AddProjectDraft(hostPick = MANUAL_HOST_PICK, host = "web-1", user = "deploy")
+        val fault = SshFault(SshFault.Field.Dir, "There is no folder /srv/shop on web-1.")
+        show(AddProjectUiState(AddProjectMode.Ssh, draft, sshCheck = SshCheckState(fault = fault)))
+        compose.onNodeWithText("There is no folder /srv/shop on web-1.").assertExists()
+        compose.onNodeWithText("Leave the identity file blank", substring = true)
+            .assertDoesNotExist()
+        compose.onNodeWithText("Opens one folder on a server", substring = true).assertExists()
     }
 
     @Test

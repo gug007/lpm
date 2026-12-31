@@ -142,8 +142,15 @@ final class TalkStore {
     }
 
     /// Back to the field: the sentence again, or from a change that failed, the change.
-    func tryAgain() {
+    func editSentence() {
         phase = .ask
+    }
+
+    /// The same, said instead of typed: an empty field and a new take.
+    func sayAgain() {
+        text = ""
+        phase = .ask
+        dictate()
     }
 
     /// The plan stays as it is while a change to it is said, then made.

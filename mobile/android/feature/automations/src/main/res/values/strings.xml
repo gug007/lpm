@@ -100,6 +100,7 @@
     <string name="chat_replying">Replying…</string>
     <string name="chat_copy">Copy message</string>
     <string name="chat_copy_output">Copy output</string>
+    <string name="chat_fix_detail">Opens a new tab with what it printed</string>
     <string name="chat_run_again">Run again</string>
     <string name="chat_continue">Continue in terminal</string>
     <string name="chat_continue_hint">Opens this conversation in a terminal on your computer</string>
@@ -129,6 +130,7 @@
     <string name="editor_new_title">New Automation</string>
     <string name="editor_edit_title">Edit Automation</string>
     <string name="editor_save">Save</string>
+    <string name="editor_noun">automation</string>
     <string name="editor_loading">Loading automation…</string>
     <string name="editor_save_failed">Couldn\'t save automation</string>
     <string name="editor_load_failed">Couldn\'t load automation</string>

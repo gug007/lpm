@@ -97,12 +97,14 @@ export function ComposerToolbar({
   onDraftsClose,
 }: ComposerToolbarProps) {
   // Dictating into this composer: the recorder's strip takes the tools' place
-  // and Send waits, dimmed, until the words are in. A failed take's notice
-  // keeps the strip but gives Send back.
+  // and Send stops the take and sends it, dimmed until the words are in. A
+  // failed take's notice keeps the strip but gives Send back.
   const dictationPhase = useDictationHost(boxRef);
   const dictating = dictationPhase !== null;
   const asking = useDictationStore((s) => s.discardAsked !== null) && dictating;
   const recording = dictating && dictationPhase !== "error";
+  const sendAsked = useDictationStore((s) => s.sendAfter);
+  const sendsTake = (dictationPhase === "recording" || dictationPhase === "transcribing") && !sendAsked;
   // Nothing Send can do: an empty field, unless video is on and asks for a recap.
   const sendIdle = send.disabled && !send.subjects;
   const layout = useComposerToolbar({
@@ -255,10 +257,10 @@ export function ComposerToolbar({
   );
 
   return (
-    <div data-dictation-host className="@container flex items-center gap-2 px-2 pb-1">
+    <div data-dictation-host="sends" className="@container flex items-center gap-2 px-2 pb-1">
       {dictating ? (
         <div className="dictation-tone-composer flex min-w-0 flex-1">
-          <DictationStrip />
+          <DictationStrip wordsInField />
         </div>
       ) : (
         <div ref={room.ref} className="flex min-w-7 flex-1 items-center gap-1">
@@ -299,7 +301,8 @@ export function ComposerToolbar({
         {!(stop && sendIdle && !recording) && (
           <SendSplitButton
             {...send}
-            busy={send.busy || recording}
+            {...(sendsTake && { dictating: true, subjects: undefined, onSend: () => useDictationStore.getState().stop(true) })}
+            busy={send.busy || (recording && !sendsTake)}
             seat={stop && (recording ? stopSeatClass(stop.keys) : sendBesideStopClass(stop.keys))}
             onEscape={() => editorRef.current?.focus()}
           />

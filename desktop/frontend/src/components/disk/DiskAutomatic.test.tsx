@@ -31,6 +31,11 @@ const { useSettingsStore } = await import("../../store/settings");
 const { useDisk } = await import("../../store/disk");
 const { NO_PICKS } = await import("../../diskPicks");
 const { DiskAutomatic } = await import("./DiskAutomatic");
+const { useAutoCleanup } = await import("../../hooks/useAutoCleanup");
+
+function Shown({ machine }: { machine: string }) {
+  return <DiskAutomatic machine={machine} auto={useAutoCleanup(machine)} />;
+}
 
 const SLUG = "aaaaaaaa";
 const now = () => Math.floor(Date.now() / 1000);
@@ -38,7 +43,7 @@ const off: AutoCleanupStatus = { next: null, last: null };
 let container: HTMLElement;
 let root: Root;
 
-const render = (machine: string) => act(async () => root.render(<DiskAutomatic machine={machine} />));
+const render = (machine: string) => act(async () => root.render(<Shown machine={machine} />));
 const click = (el: Element | null | undefined) => act(async () => void (el as HTMLElement).click());
 const toggle = () => container.querySelector('[role="switch"]');
 const button = (text: string) => [...container.querySelectorAll("button")].find((b) => b.textContent?.includes(text));
@@ -72,6 +77,22 @@ describe("Clean up automatically", () => {
     expect(container.textContent).toContain("Next cleanup: tomorrow");
     await click(button("Every day"));
     expect(useSettingsStore.getState().autoCleanup).toMatchObject({ on: true, every: "day" });
+  });
+
+  it("says what a limit above the free space means, until there is room again", async () => {
+    const said = "80 GB is free now, so it cleans up every day until there is more room.";
+    useSettingsStore.setState({ autoCleanup: { on: true, every: "week", unusedDays: 3, belowGb: 100 } });
+    useDisk.setState({ disk: { free: 80e9, total: 500e9, clones: true } });
+    await render("");
+    expect(container.textContent).toContain(said);
+    await act(async () => useDisk.setState({ disk: { free: 120e9, total: 500e9, clones: true } }));
+    expect(container.textContent).not.toContain("is free now");
+    await act(async () => useDisk.setState({ disk: { free: 80e9, total: 500e9, clones: true } }));
+    for (const change of [{ every: "day" as const }, { belowGb: 0 }]) {
+      await act(async () => useSettingsStore.setState((s) => ({ autoCleanup: { ...s.autoCleanup!, every: "week", belowGb: 100, ...change } })));
+      expect(container.textContent).not.toContain("is free now");
+    }
+    useDisk.setState({ disk: null });
   });
 
   it("lists what the last one deleted, unfolded when its notice led here", async () => {

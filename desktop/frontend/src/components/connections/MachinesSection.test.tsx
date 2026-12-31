@@ -2,7 +2,9 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { toast } from "sonner";
 import { MACHINE as M } from "../../machineWords";
+import { isMac } from "../../platform";
 import { encodeInvite } from "../../peer/invite";
 import type { PeerHostState } from "../../peer/usePeerState";
 
@@ -127,6 +129,34 @@ describe("Add a Mac, On this network", () => {
   });
 });
 
+describe("macOS keeping lpm off the network", () => {
+  afterEach(() => vi.useRealTimers());
+
+  it.runIf(isMac)("is said with the way to turn it on, until it is on", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    command("LocalNetworkBlocked").mockResolvedValue(true);
+    await show();
+    await openAdd();
+    expect(dialog()!.textContent).toContain("macOS blocks it on this Mac.");
+    await click("Open settings", dialog()!);
+    expect(command("OpenLocalNetworkSettings")).toHaveBeenCalled();
+
+    command("LocalNetworkBlocked").mockResolvedValue(false);
+    await act(async () => void vi.advanceTimersByTime(3000));
+    expect(dialog()!.textContent).toContain(`No ${M.plural} found yet`);
+    expect(dialog()!.textContent).not.toContain("Open settings");
+    const asked = command("LocalNetworkBlocked").mock.calls.length;
+    await act(async () => void vi.advanceTimersByTime(60000));
+    expect(command("LocalNetworkBlocked").mock.calls.length).toBe(asked);
+  });
+
+  it.skipIf(isMac)("is never asked about anywhere else", async () => {
+    await show();
+    await openAdd();
+    expect(command("LocalNetworkBlocked")).not.toHaveBeenCalled();
+  });
+});
+
 describe("a request to a nearby Mac", () => {
   it("shows its refusal on its own row, and not under the invite field", async () => {
     command("PeerPairRequest").mockRejectedValueOnce("pairing declined");
@@ -200,6 +230,40 @@ describe("a Mac that opens this one and is nearby", () => {
   });
 });
 
+describe("an invite that connects both ways", () => {
+  const ALSO = `Also let it open ${M.thisMachine}`;
+  const both = () => dialog()!.querySelector<HTMLInputElement>("label input[type=checkbox]");
+
+  it("is offered once the invite is whole, unticked, saying what it turns on", async () => {
+    command("PeerAdd").mockResolvedValue({ slug: "aaaa1111", opensThis: "yes" });
+    await show({ enabled: false });
+    await openAdd();
+    expect(both()).toBeNull();
+    await type(field(`Invite from ${M.otherMachine}`), INVITE);
+    expect(both()!.checked).toBe(false);
+    expect(dialog()!.textContent).toContain(ALSO);
+    expect(dialog()!.textContent).toContain("Turns on Allow control, so other");
+
+    await act(async () => both()!.click());
+    await click("Connect", dialog()!);
+    expect(command("PeerAdd")).toHaveBeenCalledWith(["10.0.0.9"], 8766, "K7Q2M9", "", undefined, true);
+    expect(dialog()).toBeNull();
+  });
+
+  it("says when only the first way worked", async () => {
+    const warned = vi.spyOn(toast, "warning").mockReturnValue("");
+    command("PeerAdd").mockResolvedValue({ slug: "aaaa1111", name: "Air", opensThis: "tooOld" });
+    await show();
+    await openAdd();
+    await type(field(`Invite from ${M.otherMachine}`), INVITE);
+    expect(dialog()!.textContent).not.toContain("Turns on Allow control, so other");
+    await act(async () => both()!.click());
+    await click("Connect", dialog()!);
+    expect(dialog()).toBeNull();
+    expect(warned.mock.calls[0][0]).toBe(`Connected to Air, but it can't open ${M.thisMachine} yet`);
+  });
+});
+
 describe("a failed invite", () => {
   const failOnce = async () => {
     command("PeerAdd").mockRejectedValueOnce("own invite");
@@ -258,7 +322,7 @@ describe("details typed by hand", () => {
     await click("Enter details manually", dialog()!);
     await type(field("Address"), "0D8B-B028 · 192.168.1.40:9000");
     await act(async () => [...dialog()!.querySelectorAll("button")].filter((b) => b.textContent === "Connect")[1].click());
-    expect(command("PeerAdd")).toHaveBeenCalledWith(["192.168.1.40"], 9000, "0D8B-B028", "", undefined);
+    expect(command("PeerAdd")).toHaveBeenCalledWith(["192.168.1.40"], 9000, "0D8B-B028", "", undefined, false);
     expect([field("Address").value, field("Port").value, field("Pairing code").value]).toEqual([
       "192.168.1.40",
       "9000",
@@ -276,6 +340,45 @@ describe("details typed by hand", () => {
     expect(command("PeerAdd")).not.toHaveBeenCalled();
     expect(field("Address").value).toBe("192.168.1.40:99999");
     expect(dialog()!.textContent).toContain(`"99999" isn't a port.`);
+  });
+});
+
+describe("who used the invite", () => {
+  const AIR_DEVICE = { id: "d1", name: "MacBook Air", hostId: "air" };
+
+  it("is named in the dialog until it closes, with the way to take it back", async () => {
+    await show({ pairing: PAIRING });
+    await openAdd();
+    await emit("peer-invite-used", { id: "d1" });
+    await show({ devices: [AIR_DEVICE] });
+    expect(dialog()!.textContent).toContain(`MacBook Air joinedIt can open ${M.thisMachine}'s projects now.`);
+    expect(dialog()!.textContent).not.toContain("Waiting for");
+    await click("Remove access for MacBook Air…", dialog()!);
+    expect(document.body.textContent).toContain(`need a new invite to open ${M.thisMachine} again`);
+    await click("Remove access");
+    expect(command("PeerHostRevokeDevice")).toHaveBeenCalledWith("d1");
+    await show({ devices: [] });
+    expect(dialog()!.textContent).not.toContain("joined");
+
+    await show({ devices: [AIR_DEVICE] });
+    await click("Done");
+    await openAdd();
+    expect(dialog()!.textContent).not.toContain("joined");
+  });
+
+  it("is nobody when the invite was cancelled, or a computer got in another way", async () => {
+    await show({ pairing: PAIRING });
+    await openAdd();
+    command("PeerHostCancelPairing").mockResolvedValue({ enabled: true, inviteWithdrawn: true });
+    await click("Cancel the invite", dialog()!);
+    await show({ devices: [AIR_DEVICE] });
+    expect(dialog()!.textContent).toContain("Invite cancelled.");
+    expect(dialog()!.textContent).not.toContain("joined");
+  });
+
+  it("is waited for only so long, which the invite says", async () => {
+    await show({ pairing: { ...PAIRING, expiresAt: Date.now() + 8.5 * 60_000 } });
+    expect(container.textContent).toContain("Runs out in 9 minutes");
   });
 });
 

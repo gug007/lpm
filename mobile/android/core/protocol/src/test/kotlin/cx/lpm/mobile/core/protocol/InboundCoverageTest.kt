@@ -32,7 +32,7 @@ class InboundCoverageTest {
         "historySaveDraft", "historyToggleFavorite", "historySetFolder", "historyDelete",
         "historyRestore",
         "historyRenameFolder", "historyDeleteFolder", "historyFolders", "historyCreateFolder",
-        "listDirs", "listSshHosts",
+        "listDirs", "makeDir", "listSshHosts", "checkSshProject",
         "machines", "machinePair", "createProject", "createSshProject", "cloneProject",
         "readConfig", "saveConfig", "serviceBody", "actionBody", "saveService", "deleteService",
         "saveProfile", "deleteProfile", "saveAction", "deleteAction", "memory", "memorySession",
@@ -42,13 +42,14 @@ class InboundCoverageTest {
         "notesEditMessage", "notesDeleteMessage", "notesSearch", "notesSearchOthers",
         "notesAttachment", "updateCheck",
         "updateProgress", "updateInstall", "updateCancel", "updateScheduled", "updateSchedule",
-        "updateUnschedule", "pong", "restartService",
+        "updateUnschedule", "pong", "start", "toggleService", "restartService",
         "stopRestarting",
         "stopService", "resumeSession", "revealTerminal", "openTab",
         "continueWithModel", "continueAtReset",
         "agentOptions", "agentSessions", "chatSearch", "listDir",
         "locatePath",
         "answerAgent", "rewindAgent", "stopAgent", "setAgentMode", "agentStatus",
+        "chatModel", "setChatModel",
         "startCheck", "startFix",
         "liveActivity", "weeklyRecap", "limitReminders", "readUsage", "wake", "sidebar-changed",
         "sidebarPin",
@@ -56,6 +57,7 @@ class InboundCoverageTest {
         "gitChecks", "gitChecksRerun", "gitMergePr", "gitCommitChecks",
         "gitMergePrWhenReady", "gitMergePrCancel", "gitMergeWatch",
         "gitCommitFiles", "gitCommitPatch", "ciFixLoop",
+        "disk", "diskClean",
         "keepAwake", "keepAwakeSet", "power", "lockScreen", "sleepNow", "sleepWhenIdle",
         "launchLpm",
         "lpmCommands", "lpmCommandSave", "lpmCommandDelete", "lpmCommandFolder",
@@ -79,7 +81,8 @@ class InboundCoverageTest {
         "gitMergeContinue", "gitConflictTake", "gitConflictResolved", "gitMergeRun", "answers",
         "talkPlan", "talkRun", "runAfter", "runAfterOptions", "runAfterArm",
         "terminalRun", "tellWhens", "tellWhen", "tellWhenDone",
-        "todos", "queued", "mergedCopies", "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
+        "todos", "todoResult", "queued", "mergedCopies",
+        "undoTurns", "undoTurnPlan", "undoTurn", "undoTurnRedo",
         "undoFilePlan", "undoFile", "takeBack",
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "mcpServersChanged", "tabShares", "shareTab", "shareEdit", "shareTyped",
@@ -93,7 +96,7 @@ class InboundCoverageTest {
 
     @Test
     fun decodesExactlyTheTypesIosDoesPlusAndroidsOwn() {
-        assertEquals(298, iosTypes.size)
+        assertEquals(307, iosTypes.size)
         assertEquals(iosTypes + androidOnlyTypes, inboundParsers.keys)
     }
 

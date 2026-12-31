@@ -45,7 +45,7 @@ extension DemoServer {
         }
     }
 
-    private func demoSecretState(_ value: String, _ secret: EnvSecret, ask: Bool) -> [String: Any] {
+    func demoSecretState(_ value: String, _ secret: EnvSecret, ask: Bool) -> [String: Any] {
         if world.keptSecrets.contains(value) { return ["state": "found", "message": ""] }
         if secret.store == .keychain {
             return ["state": "missing", "message": ask ? "The keychain on this Mac has no “\(secret.place)”." : ""]

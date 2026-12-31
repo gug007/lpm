@@ -3,7 +3,7 @@ import { PeerSetAutoSync, PeerSyncStatus } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
 import { subscribePeerGlobalEvent } from "./route";
 import type { PeerClient } from "./usePeerState";
-import type { SyncItem } from "../components/connections/SyncPreviewModal";
+import type { SyncItem } from "./syncItems";
 import { relativeTime } from "../relativeTime";
 import { MACHINE as M } from "../machineWords";
 
@@ -27,6 +27,8 @@ export interface SyncPreview {
   items: SyncItem[];
   // Opened by turning sync on, so the two stay in sync once this one ran.
   keeps: boolean;
+  // The two already sync by themselves.
+  inStep: boolean;
 }
 
 export function syncPill(peer: PeerClient, diff: SyncDiff | undefined): SyncPill {
@@ -191,7 +193,7 @@ export function usePeerSync(peers: PeerClient[]) {
       try {
         const items = await load(peer.slug);
         if (items && items.length > 0) {
-          setPreview({ slug: peer.slug, name: peer.alias || peer.host, items, keeps });
+          setPreview({ slug: peer.slug, name: peer.alias || peer.host, items, keeps, inStep: !!peer.autoSync });
         } else if (items && keeps) {
           await PeerSetAutoSync(peer.slug, true);
         }

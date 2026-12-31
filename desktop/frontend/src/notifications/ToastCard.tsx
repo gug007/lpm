@@ -27,7 +27,7 @@ const errorText = (model: ToastModel) =>
   model.copy ??
   errorCopyText(
     plainText(model.title),
-    [plainText(model.description), model.quote].filter(Boolean).join("\n"),
+    [model.reason ?? plainText(model.description), model.quote].filter(Boolean).join("\n"),
     model.details,
   );
 

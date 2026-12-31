@@ -19,14 +19,16 @@ tags: [demo, automations]
 - assertVisible: "Problem during the run"
 - waitForAnimationToEnd:
     timeout: 3000
+# The switch is in plain sight, and the failed run says what failed.
+- assertVisible: "Automation on"
+- assertVisible: ".*failed.*"
 - takeScreenshot: 1-automation-detail
-# Both groups open: the switch, next and last run, and the command in full.
+# Both groups open: next and last run, and the command in full.
 - tapOn: "Schedule"
 - tapOn: "Does"
 - extendedWaitUntil:
-    visible: "Automation on"
+    visible: "Next run"
     timeout: 5000
-- assertVisible: "Next run"
 - assertVisible: "Last run"
 - waitForAnimationToEnd:
     timeout: 3000

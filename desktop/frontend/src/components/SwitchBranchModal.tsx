@@ -61,7 +61,7 @@ export function SwitchBranchModal({ open, projectName, projectPath, gitState, on
       toast.success(`Switched to ${b.name}`);
       onClose();
     } catch (err) {
-      toast.error(`Checkout ${b.name}: ${err}`);
+      toast.error(`Couldn't switch to ${b.name}: ${err}`);
     } finally {
       setBusy(false);
     }

@@ -1,4 +1,4 @@
-import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pencil, Pin, PinOff, Settings2, Square, Users } from "lucide-react";
+import { Archive, ArrowUpRight, Circle, CircleCheck, CircleDot, Copy, GitFork, Pencil, Pin, PinOff, Settings2, Square, Users, Volume2 } from "lucide-react";
 import { ARCHIVE_AGENT_CHORD } from "../agentArchive";
 import { isMovableAgent, movesByMemory } from "../agentMovePlan";
 import { moveAgent } from "../agentMoves";
@@ -15,7 +15,7 @@ import { ContextMenuItem } from "./ui/ContextMenuItem";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
-export type AgentTabAction = "rename" | "stop" | "copyAnswer" | "fork" | "share" | "pin" | "close";
+export type AgentTabAction = "rename" | "stop" | "copyAnswer" | "readAnswer" | "fork" | "share" | "pin" | "close";
 
 interface SidebarAgentMenuProps {
   x: number;
@@ -31,6 +31,8 @@ interface SidebarAgentMenuProps {
   onMarkUnread?: () => void;
   // Whether its turn can be stopped from here.
   canStop?: boolean;
+  // Its last answer can be read aloud from here, or is being read.
+  read?: "offered" | "reading";
   // Present while the row is paused: says its work is over.
   onFinishPause?: () => void;
   onSettings?: () => void;
@@ -50,6 +52,7 @@ export function SidebarAgentMenu({
   onMarkSeen,
   onMarkUnread,
   canStop,
+  read,
   onFinishPause,
   onSettings,
   onClose,
@@ -80,6 +83,13 @@ export function SidebarAgentMenu({
       {act && (
         <>
           <ContextMenuItem label="Copy last answer" icon={<Copy size={12} />} onClick={act("copyAnswer")} />
+          {read && (
+            <ContextMenuItem
+              label={read === "reading" ? "Stop reading" : "Read last answer"}
+              icon={read === "reading" ? <Square size={12} /> : <Volume2 size={12} />}
+              onClick={act("readAnswer")}
+            />
+          )}
           <ContextMenuItem label="Fork session" icon={<GitFork size={12} />} onClick={act("fork")} />
           {!peerSlugOf(projectName) && (
             <ContextMenuItem label="Share tab…" icon={<Users size={12} />} onClick={act("share")} />

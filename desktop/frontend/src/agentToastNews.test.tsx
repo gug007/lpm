@@ -1,10 +1,12 @@
 // @vitest-environment happy-dom
+import type { ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
 import { agentToastOf, turnRan, type AgentNews } from "./agentToastNews";
+import { plainText } from "./notifications/toastText";
 import { STATUS_ERROR } from "./types";
 
 const NOW = new Date(2026, 11, 27, 12, 0).getTime();
@@ -32,6 +34,17 @@ describe("agentToastOf", () => {
       title: "Fix login finished",
       options: { description: "ml-pipeline · Codex" },
     });
+  });
+
+  it("names the connected computer, whose name outlives a long project's", () => {
+    const { description } = agentToastOf(
+      news("error", { computer: "Studio", ran: 252_400, row: { title: "Fix login", provider: "Codex", state: "error" } }),
+      NOW,
+    ).options;
+    expect(plainText(description)).toBe("ml-pipeline on Studio · Codex · after 4m 12s");
+    const [project, rest] = (description as ReactElement<{ children: ReactElement<{ className: string }>[] }>).props.children;
+    expect(project.props.className).toContain("shrink-[1000]");
+    expect(rest.props.className).not.toContain("shrink-[");
   });
 
   it("shows what the agent asks", () => {

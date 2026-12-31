@@ -1,7 +1,9 @@
+import { useState } from "react";
 import { VideoClearKey, VideoSetKey } from "../../../bridge/commands";
 import { useSpeechPriceUnit } from "../../hooks/useSpeechPricing";
 import { MACHINE } from "../../machineWords";
 import { pricePer, WHISPER_CENTS_PER_MINUTE } from "../../speech";
+import { KeyNote, type KeyOutcome } from "../KeyNote";
 import { OpenAIKeyField } from "../OpenAIKeyField";
 import { SettingsRow } from "../SettingsRow";
 import { NeededNote } from "../speech/NeededNote";
@@ -19,8 +21,11 @@ export function VideoTimingRow({
   onChange: () => void;
 }) {
   const unit = useSpeechPriceUnit();
+  const [note, setNote] = useState<KeyOutcome | null>(null);
   const description =
-    openaiKey === null ? (
+    note ? (
+      <KeyNote note={note} />
+    ) : openaiKey === null ? (
       "Checking…"
     ) : openaiKey ? (
       `Whisper times the words with your OpenAI key, in any language · ${pricePer(WHISPER_CENTS_PER_MINUTE, unit)}`
@@ -36,8 +41,13 @@ export function VideoTimingRow({
     <SettingsRow label="Word timing" description={description}>
       <OpenAIKeyField
         saved={openaiKey}
-        label="OpenAI API key"
-        onSave={(key) => VideoSetKey("openai", key).then(onChange)}
+        note={note}
+        onNote={setNote}
+        onSave={async (key) => {
+          const kept = await VideoSetKey("openai", key);
+          onChange();
+          return kept;
+        }}
         onClear={() => VideoClearKey("openai").then(onChange)}
       />
     </SettingsRow>

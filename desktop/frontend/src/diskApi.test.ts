@@ -25,6 +25,10 @@ const h = vi.hoisted(() => ({
 vi.mock("../bridge/commands", () => h.bridge);
 vi.mock("./store/app", () => ({ useAppStore: { getState: () => h.app } }));
 vi.mock("./store/mergedCopies", () => ({ useMergedCopies: { getState: () => ({ entries: h.entries }) } }));
+vi.mock("./diskIdleCopies", async (original) => ({
+  ...(await original<typeof import("./diskIdleCopies")>()),
+  idleCopies: () => [],
+}));
 vi.mock("./sidebarAgents", () => ({ agentBusy: () => h.busy }));
 vi.mock("./mergedCopies", async (original) => ({
   ...(await original<typeof import("./mergedCopies")>()),

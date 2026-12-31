@@ -20,6 +20,7 @@ vi.mock("./notifications/toast", () => ({ toast: mocks.toast }));
 vi.mock("../bridge/commands", () => ({ CheckForUpdate: mocks.check }));
 
 import { checkForUpdates } from "./checkForUpdates";
+import { isPutOff, skipVersion, useUpdatePutOff } from "./store/updatePutOff";
 import { useUpdateCheck } from "./store/updateCheck";
 import { IDLE_UPDATE_INSTALL, useUpdateInstallState } from "./store/updateInstall";
 
@@ -39,6 +40,13 @@ describe("checkForUpdates", () => {
     await checkForUpdates();
     expect(last()).toMatchObject({ kind: "default", title: "lpm 2.17.0 is available" });
     expect(useUpdateCheck.getState().info?.latestVersion).toBe("2.17.0");
+  });
+
+  it("offers a version again that was put off, as it was asked for", async () => {
+    skipVersion("2.17.0");
+    mocks.check.mockResolvedValueOnce({ updateAvail: true, latestVersion: "2.17.0" });
+    await checkForUpdates();
+    expect(isPutOff(useUpdatePutOff.getState(), "2.17.0", Date.now())).toBe(false);
   });
 
   it("names the version it calls up to date", async () => {

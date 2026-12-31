@@ -3,21 +3,29 @@ import { useConfirmFlash } from "../../hooks/useConfirmFlash";
 import { SettingsRow } from "../SettingsRow";
 import { BTN_SECONDARY } from "../ui/buttons";
 import { ConfirmNote } from "../ui/ConfirmNote";
-import { checkKokoro, installKokoro, uninstallKokoro, useKokoroEngines, type KokoroStatus } from "./kokoroEngine";
+import {
+  checkKokoro,
+  installingWords,
+  installKokoro,
+  uninstallKokoro,
+  useKokoroEngines,
+  type KokoroStatus,
+} from "./kokoroEngine";
+import { LOCAL_COMMANDS } from "./machineCommands";
 import { useSettingsTarget } from "./settingsTarget";
 import { Spinner } from "./Spinner";
 
-const KOKORO_DESCRIPTION: Record<KokoroStatus, string> = {
+const KOKORO_DESCRIPTION: Record<Exclude<KokoroStatus, "installing">, string> = {
   checking: "Checking...",
   installed: "Installed",
   "not-installed": "Not installed",
-  installing: "Installing...",
   uninstalling: "Uninstalling...",
 };
 
 export function KokoroEngineRow() {
   const { commands } = useSettingsTarget();
   const status = useKokoroEngines((state) => state.status.get(commands)) ?? "checking";
+  const progress = useKokoroEngines((state) => (commands === LOCAL_COMMANDS ? state.progress : null));
   const [confirmed, flashConfirmed] = useConfirmFlash();
 
   useEffect(() => {
@@ -33,7 +41,7 @@ export function KokoroEngineRow() {
   };
 
   return (
-    <SettingsRow id="tts.kokoro" label="Kokoro Engine" description={KOKORO_DESCRIPTION[status]}>
+    <SettingsRow id="tts.kokoro" label="Kokoro Engine" description={status === "installing" ? installingWords(progress) : KOKORO_DESCRIPTION[status]}>
       {confirmed ? (
         <ConfirmNote>{status === "installed" ? "Installed" : "Uninstalled"}</ConfirmNote>
       ) : status === "installed" ? (

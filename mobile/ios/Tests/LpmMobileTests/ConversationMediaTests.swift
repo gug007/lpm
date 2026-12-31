@@ -30,6 +30,16 @@ final class ConversationMediaTests: XCTestCase {
         XCTAssertNil(ConversationMedia(media("/p/a.png"))?.version, "a Mac that doesn't say")
     }
 
+    func testASoundComesWithItsLengthAndSaysWhenItsGone() {
+        let sound: [String: Any] = ["kind": "audio", "made": true]
+        let there = ConversationMedia(media("/m/welcome.mp3", sound.merging(["duration": 4.5]) { $1 }))
+        XCTAssertEqual(there?.kind, .audio)
+        XCTAssertEqual(there?.duration, 4.5)
+        XCTAssertEqual(there?.gone, false)
+        let gone = media("/m/welcome.mp3", sound.merging(["gone": true]) { $1 })
+        XCTAssertEqual(ConversationMedia.placed([text("a", gone)]).made.map(\.gone), [true])
+    }
+
     func testIsNamedByItsPathsLastPartOnWindowsToo() {
         let name = { ConversationMedia(self.media($0))?.name }
         XCTAssertEqual(name("/Users/me/shot.png"), "shot.png")

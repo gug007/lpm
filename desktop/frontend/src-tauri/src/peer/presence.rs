@@ -36,19 +36,19 @@ impl Presence {
         here(&self.links.lock().unwrap())
     }
 
-    /// Whether `change` made a machine come or go. One with a second link, as
-    /// while it reconnects, stays.
-    fn moved(&self, change: impl FnOnce(&mut HashMap<u64, Link>)) -> bool {
+    /// The machines `change` made come or go. One with a second link, as while
+    /// it reconnects, stays.
+    fn moved(&self, change: impl FnOnce(&mut HashMap<u64, Link>)) -> Vec<String> {
         let mut links = self.links.lock().unwrap();
         let before = here(&links);
         change(&mut links);
-        here(&links) != before
+        here(&links).symmetric_difference(&before).cloned().collect()
     }
 
-    /// Whether a machine went quiet, or spoke again, since the last look. The
+    /// The machines that went quiet, or spoke again, since the last look. The
     /// links don't look themselves: one writing to a machine that is gone waits
     /// on that for minutes.
-    pub(super) fn sweep(&self, now: Instant) -> bool {
+    pub(super) fn sweep(&self, now: Instant) -> Vec<String> {
         self.moved(|links| {
             for link in links.values_mut() {
                 let heard = *link.heard.lock().unwrap();
@@ -96,7 +96,9 @@ impl Here {
     }
 
     fn change(&self, change: impl FnOnce(&mut HashMap<u64, Link>)) {
-        if self.hub.inner.presence.moved(change) {
+        let moved = self.hub.inner.presence.moved(change);
+        if !moved.is_empty() {
+            super::lastseen::save(&self.hub, &moved);
             (self.tell)();
         }
     }
@@ -147,14 +149,14 @@ mod tests {
         let (hub, told) = (PeerHub::default(), Rc::default());
         let presence = &hub.inner.presence;
         let link = joined(&hub, 1, "air", &told);
-        assert!(!presence.sweep(Instant::now() + QUIET_AFTER / 2));
+        assert!(presence.sweep(Instant::now() + QUIET_AFTER / 2).is_empty());
         assert!(connected(&hub, "air"));
         let gone = Instant::now() + QUIET_AFTER;
-        assert!(presence.sweep(gone));
+        assert_eq!(presence.sweep(gone), ["air"]);
         assert!(!connected(&hub, "air"));
-        assert!(!presence.sweep(gone), "said once");
+        assert!(presence.sweep(gone).is_empty(), "said once");
         link.heard();
-        assert!(presence.sweep(Instant::now()));
+        assert_eq!(presence.sweep(Instant::now()), ["air"]);
         assert!(connected(&hub, "air"));
         presence.sweep(Instant::now() + QUIET_AFTER);
         drop(link);

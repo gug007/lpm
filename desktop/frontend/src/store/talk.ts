@@ -21,6 +21,7 @@ import { runTalkPlan } from "../talk/run";
 import { announceTalkRun } from "../talk/announce";
 import { talkChangeSummary } from "../talk/change";
 import { talkFocus } from "../talk/focus";
+import { plainParts } from "../tts/speechParts";
 import { useAppStore } from "./app";
 import { useSettingsStore } from "./settings";
 import { useTTSStore } from "./tts";
@@ -197,7 +198,7 @@ export const useTalkStore = create<TalkState>()((set, get) => {
       if (mine !== asked || get().phase !== "planning") return;
       if (reply.ok && "answer" in reply) {
         set({ phase: "answer", answer: reply.answer, base: null });
-        if (voice && useSettingsStore.getState().ttsEnabled) void useTTSStore.getState().read(reply.answer.say, "talk");
+        if (voice && useSettingsStore.getState().ttsEnabled) void useTTSStore.getState().read(plainParts(reply.answer.say), "talk");
         return;
       }
       if (reply.ok) {
@@ -286,7 +287,12 @@ export const useTalkStore = create<TalkState>()((set, get) => {
       reask(base?.text ?? get().text);
     },
 
-    sayAgain: () => reask(""),
+    // A change that failed is said again to the same plan.
+    sayAgain: () => {
+      const { base, phase } = get();
+      if (base && phase === "failed") return set({ phase: "ask", text: "", failure: null });
+      reask("");
+    },
 
     // The plan stays as it is while a change to it is said, then made.
     sayChange: () => {

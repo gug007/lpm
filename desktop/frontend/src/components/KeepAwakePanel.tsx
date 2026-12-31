@@ -1,10 +1,12 @@
 import type { KeepAwakeSession } from "../hooks/useKeepAwakeSession";
 import { KEEP_AWAKE_LABELS } from "../keepAwakeModes";
+import { offDetail } from "../keepAwakeWords";
+import { KeepAwakeAgentOptions } from "./KeepAwakeAgentOptions";
 import { KeepAwakeLidNote } from "./KeepAwakeLidNote";
 import { KeepAwakeModeRow } from "./KeepAwakeModeRow";
 import { KeepAwakeOptions } from "./KeepAwakeOptions";
+import { KeepAwakeReachLine } from "./KeepAwakeReachLine";
 import { KeepAwakeStatusHeader } from "./KeepAwakeStatusHeader";
-import { KeepAwakeTailChips } from "./KeepAwakeTailChips";
 import { KeepAwakeTime } from "./KeepAwakeTime";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";
 
@@ -24,6 +26,7 @@ export function KeepAwakePanel({
   slug?: string | null;
 }) {
   const { state, endsAt, set, extend, setPrefs } = session;
+  const agentsDetail = state?.agentsAfter ? "On again when the set time ends" : "Stays awake while any agent works";
 
   return (
     <div className="w-[300px] pb-1">
@@ -34,17 +37,18 @@ export function KeepAwakePanel({
             <KeepAwakeModeRow
               checked={state.mode === "off"}
               label={KEEP_AWAKE_LABELS.off}
-              detail="Sleeps on its usual schedule"
+              detail={offDetail(state)}
               onSelect={() => set("off")}
             />
             <KeepAwakeModeRow
               checked={state.mode === "agents"}
               label={KEEP_AWAKE_LABELS.agents}
-              detail={state.mode === "agents" ? undefined : "Stays awake while any agent works"}
+              detail={agentsDetail}
+              bright={state.agentsAfter}
               onSelect={() => set("agents")}
             >
-              {state.mode === "agents" && (
-                <KeepAwakeTailChips value={state.tailMinutes} onChange={(tailMinutes) => setPrefs({ tailMinutes })} />
+              {(state.mode === "agents" || state.sleepAfter) && (
+                <KeepAwakeAgentOptions state={state} detail={agentsDetail} onChange={setPrefs} />
               )}
             </KeepAwakeModeRow>
             <KeepAwakeModeRow checked={state.mode === "timed"} label={KEEP_AWAKE_LABELS.timed}>
@@ -62,8 +66,9 @@ export function KeepAwakePanel({
             />
           </div>
           <ContextMenuSeparator />
-          <KeepAwakeOptions state={state} onChange={setPrefs} />
+          <KeepAwakeOptions state={state} slug={slug} onChange={setPrefs} />
           <KeepAwakeLidNote slug={slug} on={state.mode !== "off"} />
+          {state.reach && <KeepAwakeReachLine slug={slug} />}
         </>
       )}
     </div>

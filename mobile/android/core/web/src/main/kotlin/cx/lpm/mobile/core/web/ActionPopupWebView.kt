@@ -29,8 +29,9 @@ import androidx.webkit.WebViewFeature
  * `lpm.run` and `lpm.refresh` from the page itself (not a frame inside it), and
  * [onMessage]'s reply goes back through `window.__lpmReply`. A refresh that keeps the
  * page ([pushes] changes, not [page]) hands its new values to `window.__lpmPush`
- * without reloading it. A renderer that dies reports [onFailure] and is never touched
- * again.
+ * without reloading it. A mini app's page, one with a [name], also tells what goes wrong
+ * on it (`page-errors.js`) to [onErrors], and forgets it as [clears] changes. A renderer
+ * that dies reports [onFailure] and is never touched again.
  *
  * @param payload what `window.lpm` starts with, as JSON.
  * @param push the values the last refresh brought, as JSON.
@@ -47,6 +48,9 @@ fun ActionPopupWebView(
     pushes: Int,
     onFailure: () -> Unit,
     modifier: Modifier = Modifier,
+    name: String? = null,
+    clears: Int = 0,
+    onErrors: (String) -> Unit = {},
     onMessage: ((message: String, reply: (String) -> Unit) -> Unit)? = null
 ) {
     val host = remember { PopupHost() }
@@ -55,6 +59,7 @@ fun ActionPopupWebView(
     val uriHandler = LocalUriHandler.current
     val failure by rememberUpdatedState(onFailure)
     val message by rememberUpdatedState(onMessage)
+    val errors by rememberUpdatedState(onErrors)
     AndroidView(
         factory = { context ->
             WebView(context).apply {
@@ -80,6 +85,10 @@ fun ActionPopupWebView(
                         ->
                         val data = posted.data
                         if (!mainFrame || data == null || host.dead) return@addWebMessageListener
+                        if (ActionPopupPage.isErrorReport(data)) {
+                            errors(data)
+                            return@addWebMessageListener
+                        }
                         val page = host.page
                         message?.invoke(data) { reply ->
                             if (!host.dead && host.page == page) {
@@ -107,20 +116,38 @@ fun ActionPopupWebView(
             if (host.page != page) {
                 host.page = page
                 host.pushes = pushes
+                host.clears = clears
+                val base = files?.let { ActionPageFiles.BASE }
                 val script = ActionPopupPage.bootstrap(
                     ActionPopupPage.template(web.context),
                     payload
                 )
                 web.loadDataWithBaseURL(
-                    files?.let { ActionPageFiles.BASE },
-                    ActionPopupPage.withScript(html, script),
+                    base,
+                    if (name == null) {
+                        ActionPopupPage.withScript(html, script)
+                    } else {
+                        ActionPopupPage.withScripts(
+                            page = html,
+                            script = script,
+                            errors = ActionPopupPage.errorsTemplate(web.context),
+                            name = name,
+                            base = base.orEmpty()
+                        )
+                    },
                     "text/html",
                     "utf-8",
                     null
                 )
-            } else if (host.pushes != pushes) {
+                return@AndroidView
+            }
+            if (host.pushes != pushes) {
                 host.pushes = pushes
                 web.evaluateJavascript("window.__lpmPush && window.__lpmPush($push);", null)
+            }
+            if (host.clears != clears) {
+                host.clears = clears
+                web.evaluateJavascript(ActionPopupPage.CLEAR_ERRORS, null)
             }
         }
     )
@@ -130,6 +157,7 @@ fun ActionPopupWebView(
 private class PopupHost {
     var page = -1
     var pushes = 0
+    var clears = 0
     var dead = false
 }
 

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const bridge = vi.hoisted(() => ({
   DiskLargest: vi.fn(),
   DiskOthers: vi.fn(async () => [{ id: "projects", name: "Your projects" }]),
+  DiskOtherParts: vi.fn(),
   DiskOtherSize: vi.fn(async () => 60e9),
   PeerInvoke: vi.fn(),
   RevealInFinder: vi.fn(async () => null),
@@ -16,6 +17,7 @@ vi.mock("../../../bridge/commands", async (original) => ({
 }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 
+const { useAppStore } = await import("../../store/app");
 const { useDisk } = await import("../../store/disk");
 const { useDiskOthers } = await import("../../store/diskOthers");
 const { DiskOthers } = await import("./DiskOthers");
@@ -67,4 +69,44 @@ it("asks for an update when the other computer's lpm can't tell", async () => {
   await open("aaaaaaaa");
   await click(button("See what's in it"));
   expect(container.textContent).toContain("Update lpm on that computer to see what's in it.");
+});
+
+const line = (id: string, name: string, parts = true) => ({ id, name, parts });
+const part = (id: string, name: string, more = {}) => ({ id, name, bytes: null, project: null, archived: false, ...more });
+
+it("unfolds the projects, biggest first, each opening on a click", async () => {
+  const sizes: Record<string, number> = { projects: 60e9, "projects/web": 20e9, "projects/api": 40e9, chats: 3e9 };
+  bridge.DiskOthers.mockResolvedValueOnce([line("projects", "Your projects"), line("chats", "Agents' chat history")] as never);
+  bridge.DiskOtherSize.mockImplementation((async (id: string) => sizes[id]) as never);
+  bridge.DiskOtherParts.mockResolvedValue([
+    part("projects/web", "Web", { project: "web" }),
+    part("projects/api", "API", { project: "api", archived: true }),
+  ]);
+  const [selectProject, openArchived] = [vi.fn(), vi.fn(async () => {})];
+  useAppStore.setState({ projects: [{ name: "web" }] as never, selectProject, openArchived });
+  await open("");
+  expect(bridge.DiskOtherSize.mock.calls.flat()).toEqual(["projects", "chats"]);
+  expect(bridge.DiskOtherParts).not.toHaveBeenCalled();
+
+  await click(button("Your projects"));
+  const rows = [...container.querySelectorAll('[aria-label="Your projects"] li')].map((li) => li.textContent);
+  expect(rows).toEqual(["API · Archived40 GB", "Web20 GB"]);
+  await click(button("Web"));
+  expect(selectProject).toHaveBeenCalledWith("web");
+  await click(button("API"));
+  expect(openArchived).toHaveBeenCalledWith("api");
+  expect(container.textContent).toContain("397 GB");
+});
+
+it("says what Docker keeps beside its name, and counts it", async () => {
+  bridge.DiskOthers.mockResolvedValueOnce([line("docker", "Docker")] as never);
+  bridge.DiskOtherSize.mockResolvedValueOnce(38e9);
+  bridge.DiskOtherParts.mockResolvedValue([
+    part("docker/images", "images", { bytes: 24.1e9 }),
+    part("docker/volumes", "volumes", { bytes: 13.9e9 }),
+  ]);
+  await open("");
+  expect(container.textContent).toContain("Docker images 24.1 GB, volumes 13.9 GB38 GB");
+  expect(container.textContent).toContain("422 GB");
+  expect(button("Docker")).toBeUndefined();
 });

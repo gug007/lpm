@@ -3,6 +3,7 @@ import { toast } from "../notifications/toast";
 import { VoiceToTextAvailable } from "../../bridge/commands";
 import { isMac } from "../platform";
 import { captureDictationTarget, focusDictationField, type DictationTarget } from "../dictation/insert";
+import { dictationNames } from "../dictation/names";
 import { ACTIVE_PHASES, useDictationStore, type DictationHint } from "../store/dictation";
 
 // VoiceToText is a macOS app; elsewhere the composer offers no dictation.
@@ -19,15 +20,16 @@ export function useVoiceDictation() {
   const active = ACTIVE_PHASES.has(phase);
 
   // `into` is the field the mic belongs to, and so where the words go;
-  // without it, whichever field has focus. `hint` says what the take is likely
-  // to hear.
-  const toggle = useCallback(async (into?: HTMLElement | null, hint?: DictationHint) => {
+  // without it, whichever field has focus. `names` says what the take is likely
+  // to hear; without it, what the field's project has.
+  const toggle = useCallback(async (into?: HTMLElement | null, names?: DictationHint) => {
     const { phase, start, stop, cancel } = useDictationStore.getState();
     if (phase === "recording") return stop();
     if (phase === "transcribing") return;
     if (ACTIVE_PHASES.has(phase)) return cancel();
     if (into) focusDictationField(into);
     const target = captureDictationTarget(into ?? document.activeElement);
+    const hint = names ?? dictationNames(target?.element);
     try {
       if (!(await VoiceToTextAvailable())) {
         pending.current = { target, hint };

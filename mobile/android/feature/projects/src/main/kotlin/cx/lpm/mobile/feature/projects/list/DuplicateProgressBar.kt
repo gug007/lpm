@@ -1,5 +1,10 @@
 package cx.lpm.mobile.feature.projects.list
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -22,6 +27,18 @@ import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicatorSize
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.feature.projects.R
+
+/** The [DuplicateProgressBar] while copies are being made, over the bottom of a screen. */
+@Composable
+fun DuplicateProgressHud(progress: DuplicateProgress?) {
+    AnimatedVisibility(
+        visible = progress != null,
+        enter = slideInVertically { it } + fadeIn(),
+        exit = slideOutVertically { it } + fadeOut()
+    ) {
+        progress?.let { DuplicateProgressBar(it) }
+    }
+}
 
 /** A bottom HUD while a duplicate batch runs, counting the copies as they land. */
 @Composable

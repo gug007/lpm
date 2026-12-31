@@ -2,17 +2,23 @@
 //
 // ExportConfig writes a tar.gz of the portable subset of ~/.lpm (projects/,
 // zdotdir/, a few top-level files, sanitized settings.json). Notes (encrypted
-// db + blobs) and templates/ are deliberately EXCLUDED. ImportConfig snapshots
-// the current config to ~/.lpm.backup-<ts> first, then merges the archive in:
-// projects honor `overwrite` (kept ones reported as skipped); top-level files
-// always clobber; settings.json always merges (preserving per-machine keys).
+// db + blobs) are deliberately EXCLUDED. PreviewImport (transfer/preview.rs) reads
+// an archive and changes nothing; ImportConfig snapshots the current config to
+// ~/.lpm.backup-<ts> first, then merges the archive in: projects, templates and
+// folders that exist already are replaced only when named (kept ones reported as
+// skipped); top-level files always clobber; settings.json always merges
+// (preserving per-machine keys).
 use crate::rt::AppHandle;
 use crate::{config, fsperm};
 use serde::Serialize;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::path::{Component, Path, PathBuf};
+use std::time::{Duration, UNIX_EPOCH};
 use tauri::Emitter;
+
+pub mod locate;
+pub mod preview;
 
 // The top-level files, per-machine settings keys, and exported dirs all come from
 // syncsurface.rs, the single manifest shared with peersync.rs so the two surfaces
@@ -28,6 +34,7 @@ const MAX_TOTAL_BYTES: u64 = 512 * 1024 * 1024;
 // Newest pre-mutation snapshots kept; older `~/.lpm.backup-*` dirs are pruned so
 // they don't accumulate without bound.
 const BACKUP_KEEP: usize = 10;
+const PROJECTS: &str = "projects";
 const TEMPLATES: &str = "templates";
 
 #[derive(Serialize, Default)]
@@ -88,7 +95,7 @@ fn build_archive(path: &Path) -> Result<(), String> {
 
     let projects = config::projects_dir();
     if projects.is_dir() {
-        tw.append_dir_all("projects", &projects)
+        tw.append_dir_all(PROJECTS, &projects)
             .map_err(|e| e.to_string())?;
     }
     // A project can take its actions from a template, so they travel together.
@@ -153,39 +160,15 @@ fn sanitized_settings() -> Result<Option<Vec<u8>>, String> {
 
 // ---- import ----------------------------------------------------------------
 
+/// Brings in the archive at `path`. What exists already is replaced only when
+/// its id (preview.rs) is in `replace`.
 #[tauri::command]
 pub async fn import_config(
     app: AppHandle,
-    overwrite: bool,
-) -> Result<Option<ImportReport>, String> {
-    use tauri_plugin_dialog::DialogExt;
-    // Clone: the original `app` is still needed for the projects-changed emit below.
-    let Some(archive) = crate::files::pick_path(app.clone(), |app| {
-        app.dialog()
-            .file()
-            .set_title("Import lpm config")
-            .blocking_pick_file()
-    })
-    .await?
-    else {
-        return Ok(None);
-    };
-
-    let tmp = tempfile::Builder::new()
-        .prefix("lpm-import-")
-        .tempdir()
-        .map_err(|e| e.to_string())?;
-    let unportable =
-        extract_tar_gz(&archive, tmp.path()).map_err(|e| format!("extract archive: {e}"))?;
-
-    let valid = std::iter::once("projects")
-        .chain(std::iter::once("settings.json"))
-        .chain(export_top_level_files())
-        .any(|n| tmp.path().join(n).exists());
-    if !valid {
-        return Err("archive does not contain an lpm config".into());
-    }
-
+    path: String,
+    replace: Vec<String>,
+) -> Result<ImportReport, String> {
+    let (tmp, unportable) = open_archive(Path::new(&path))?;
     let backup = snapshot_backup().map_err(|e| format!("snapshot existing config: {e}"))?;
 
     let mut report = ImportReport {
@@ -193,7 +176,7 @@ pub async fn import_config(
         unportable,
         ..Default::default()
     };
-    apply_import(tmp.path(), overwrite, &mut report)?;
+    apply_import(tmp.path(), &replace.into_iter().collect(), &mut report)?;
     let (roots, tools) = detect_import_issues();
     report.missing_roots = roots;
     report.missing_tools = tools;
@@ -202,7 +185,26 @@ pub async fn import_config(
     let _ = app.emit("templates-changed", ());
     let _ = app.emit("config-imported", ());
     crate::commands_real::settings_saved(&config::load_settings());
-    Ok(Some(report))
+    Ok(report)
+}
+
+/// The archive unpacked into a folder of its own, and what it holds that this
+/// platform can't name.
+fn open_archive(archive: &Path) -> Result<(tempfile::TempDir, Vec<String>), String> {
+    let tmp = tempfile::Builder::new()
+        .prefix("lpm-import-")
+        .tempdir()
+        .map_err(|e| e.to_string())?;
+    let unportable =
+        extract_tar_gz(archive, tmp.path()).map_err(|e| format!("extract archive: {e}"))?;
+    let valid = std::iter::once("projects")
+        .chain(std::iter::once("settings.json"))
+        .chain(export_top_level_files())
+        .any(|n| tmp.path().join(n).exists());
+    if !valid {
+        return Err("archive does not contain an lpm config".into());
+    }
+    Ok((tmp, unportable))
 }
 
 /// Unpack `src` into `dst`. Returns the entries left out because this platform
@@ -258,6 +260,9 @@ fn extract_tar_gz(src: &Path, dst: &Path) -> Result<Vec<String>, String> {
                 .open(&target)
                 .map_err(|e| e.to_string())?;
                 std::io::copy(&mut entry, &mut out).map_err(|e| e.to_string())?;
+                if let Ok(secs) = entry.header().mtime() {
+                    let _ = out.set_modified(UNIX_EPOCH + Duration::from_secs(secs));
+                }
             }
             _ => {} // symlinks / hardlinks / special: silently ignored (matches Go)
         }
@@ -448,26 +453,30 @@ pub(crate) fn snapshot_lpm(src: &Path, dst: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn apply_import(tmp: &Path, overwrite: bool, report: &mut ImportReport) -> Result<(), String> {
+fn apply_import(
+    tmp: &Path,
+    replace: &HashSet<String>,
+    report: &mut ImportReport,
+) -> Result<(), String> {
     let dst = config::lpm_dir();
     std::fs::create_dir_all(&dst).map_err(|e| e.to_string())?;
 
     import_ymls(
-        &tmp.join("projects"),
+        &tmp.join(PROJECTS),
         &config::projects_dir(),
-        overwrite,
-        "",
+        PROJECTS,
+        replace,
         report,
     )?;
     import_ymls(
         &tmp.join(TEMPLATES),
         &config::templates_dir(),
-        overwrite,
-        " (template)",
+        TEMPLATES,
+        replace,
         report,
     )?;
 
-    // Top-level files: always clobber (overwrite ignored).
+    // Top-level files: always clobber (`replace` ignored).
     for n in export_top_level_files() {
         let src = tmp.join(n);
         if src.is_file() {
@@ -489,38 +498,44 @@ fn apply_import(tmp: &Path, overwrite: bool, report: &mut ImportReport) -> Resul
     }
     crate::codex_accounts::import(&tmp.join(crate::codex_accounts::REGISTRY))?;
 
-    // Exported dirs (zdotdir): copy when absent or overwriting (replacing the tree).
+    import_dirs(tmp, &dst, replace, report)
+}
+
+/// The exported folders (zdotdir, scripts): copied when absent, or when named in
+/// `replace`, which replaces the whole tree.
+fn import_dirs(
+    tmp: &Path,
+    dst: &Path,
+    replace: &HashSet<String>,
+    report: &mut ImportReport,
+) -> Result<(), String> {
     for dir in export_global_dirs() {
         let src = tmp.join(dir);
         if !src.is_dir() {
             continue;
         }
         let dst_dir = dst.join(dir);
-        let exists = dst_dir.exists();
-        if !exists || overwrite {
-            if exists {
-                std::fs::remove_dir_all(&dst_dir).map_err(|e| e.to_string())?;
+        if dst_dir.exists() {
+            if !replace.contains(dir) {
+                if !preview::same_tree(&src, &dst_dir) {
+                    report.skipped.push(shown_name(dir, dir));
+                }
+                continue;
             }
-            let mode = fsperm::mode(&std::fs::metadata(&src).map_err(|e| e.to_string())?);
-            copy_tree(&src, &dst_dir, mode)?;
+            std::fs::remove_dir_all(&dst_dir).map_err(|e| e.to_string())?;
         }
+        let mode = fsperm::mode(&std::fs::metadata(&src).map_err(|e| e.to_string())?);
+        copy_tree(&src, &dst_dir, mode)?;
+        report.imported.push(shown_name(dir, dir));
     }
     Ok(())
 }
 
-/// Copy every `.yml` in `src` to `dst`. One that is there already is skipped, and
-/// reported so, unless `overwrite`. `kind` follows its name in the report.
-fn import_ymls(
-    src: &Path,
-    dst: &Path,
-    overwrite: bool,
-    kind: &str,
-    report: &mut ImportReport,
-) -> Result<(), String> {
-    let Ok(entries) = std::fs::read_dir(src) else {
-        return Ok(());
+/// The `.yml` files directly in `dir`, by name.
+fn yml_files(dir: &Path) -> Vec<String> {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return Vec::new();
     };
-    std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
     let mut names: Vec<String> = entries
         .flatten()
         .filter(|e| {
@@ -529,10 +544,36 @@ fn import_ymls(
         .filter_map(|e| e.file_name().to_str().map(String::from))
         .collect();
     names.sort();
-    for file in names {
-        let shown = format!("{}{kind}", file.trim_end_matches(".yml"));
+    names
+}
+
+/// What the report calls `name`, which came from the archive's `section`.
+fn shown_name(section: &str, name: &str) -> String {
+    match section {
+        PROJECTS => name.to_string(),
+        TEMPLATES => format!("{name} (template)"),
+        _ => format!("{name} (folder)"),
+    }
+}
+
+/// Copy every `.yml` in `src` to `dst`. One that is there already is skipped, and
+/// reported so, unless its id, `section/name`, is in `replace`.
+fn import_ymls(
+    src: &Path,
+    dst: &Path,
+    section: &str,
+    replace: &HashSet<String>,
+    report: &mut ImportReport,
+) -> Result<(), String> {
+    if !src.is_dir() {
+        return Ok(());
+    }
+    std::fs::create_dir_all(dst).map_err(|e| e.to_string())?;
+    for file in yml_files(src) {
+        let name = file.trim_end_matches(".yml");
+        let shown = shown_name(section, name);
         let dst_file = dst.join(&file);
-        if dst_file.exists() && !overwrite {
+        if dst_file.exists() && !replace.contains(&preview::item_id(section, name)) {
             report.skipped.push(shown);
             continue;
         }
@@ -603,19 +644,17 @@ pub(crate) fn merge_settings_bytes(incoming: &[u8], current: &[u8]) -> Result<Ve
 /// Advisory lists for the import report: local projects whose root is gone, and
 /// referenced command tools missing from PATH. Never blocks import.
 fn detect_import_issues() -> (Vec<MissingRoot>, Vec<String>) {
-    let mut missing_roots = Vec::new();
+    let missing_roots = locate::missing()
+        .into_iter()
+        .map(|(project, root)| MissingRoot {
+            project,
+            root: config::collapse_home(&root),
+        })
+        .collect();
     let mut missing_tools = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
 
     for name in config::project_names() {
-        if let Ok((root, is_remote)) = config::project_root(&name) {
-            if !is_remote && !root.is_empty() && !Path::new(&root).is_dir() {
-                missing_roots.push(MissingRoot {
-                    project: name.clone(),
-                    root,
-                });
-            }
-        }
         for cmd in config::project_cmd_strings(&name) {
             if let Some(tool) = program_token(&cmd) {
                 if tool.contains(std::path::is_separator) || !seen.insert(tool.clone()) {
@@ -627,7 +666,6 @@ fn detect_import_issues() -> (Vec<MissingRoot>, Vec<String>) {
             }
         }
     }
-    missing_roots.sort_by(|a, b| a.project.cmp(&b.project));
     missing_tools.sort();
     (missing_roots, missing_tools)
 }
@@ -915,31 +953,81 @@ mod tests {
     }
 
     #[test]
-    fn templates_come_in_under_the_same_overwrite_rule_as_projects() {
+    fn only_what_is_named_replaces_what_exists() {
         let tmp = tempfile::tempdir().unwrap();
         let (src, dst) = (tmp.path().join("archive"), tmp.path().join("templates"));
         std::fs::create_dir_all(&src).unwrap();
         std::fs::create_dir_all(&dst).unwrap();
         std::fs::write(src.join("database.yml"), "actions: {}\n").unwrap();
-        std::fs::write(src.join("web.yml"), "theirs\n").unwrap();
+        for name in ["web.yml", "api.yml"] {
+            std::fs::write(src.join(name), "theirs\n").unwrap();
+            std::fs::write(dst.join(name), "ours\n").unwrap();
+        }
         std::fs::write(src.join("notes.txt"), "x").unwrap();
-        std::fs::write(dst.join("web.yml"), "ours\n").unwrap();
+        let named = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<HashSet<_>>();
 
         let mut report = ImportReport::default();
-        import_ymls(&src, &dst, false, " (template)", &mut report).unwrap();
+        import_ymls(
+            &src,
+            &dst,
+            TEMPLATES,
+            &named(&["projects/web"]),
+            &mut report,
+        )
+        .unwrap();
         assert_eq!(report.imported, ["database (template)"]);
-        assert_eq!(report.skipped, ["web (template)"]);
-        assert!(dst.join("database.yml").is_file());
+        assert_eq!(report.skipped, ["api (template)", "web (template)"]);
         assert!(!dst.join("notes.txt").exists());
         assert_eq!(std::fs::read(dst.join("web.yml")).unwrap(), b"ours\n");
 
         let mut report = ImportReport::default();
-        import_ymls(&src, &dst, true, " (template)", &mut report).unwrap();
-        assert_eq!(report.imported, ["database (template)", "web (template)"]);
+        import_ymls(
+            &src,
+            &dst,
+            TEMPLATES,
+            &named(&["templates/web"]),
+            &mut report,
+        )
+        .unwrap();
+        assert_eq!(report.skipped, ["api (template)", "database (template)"]);
+        assert_eq!(report.imported, ["web (template)"]);
         assert_eq!(std::fs::read(dst.join("web.yml")).unwrap(), b"theirs\n");
+        assert_eq!(std::fs::read(dst.join("api.yml")).unwrap(), b"ours\n");
 
-        import_ymls(&tmp.path().join("none"), &dst, true, "", &mut report).unwrap();
-        assert_eq!(report.imported.len(), 2);
+        let none = tmp.path().join("none");
+        import_ymls(&none, &dst, PROJECTS, &named(&[]), &mut report).unwrap();
+        assert_eq!(report.imported.len(), 1);
+    }
+
+    #[test]
+    fn a_folder_that_exists_is_kept_until_it_is_named() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (src, dst) = (tmp.path().join("archive"), tmp.path().join("lpm"));
+        std::fs::create_dir_all(src.join("scripts")).unwrap();
+        std::fs::create_dir_all(src.join("zdotdir")).unwrap();
+        std::fs::create_dir_all(dst.join("scripts")).unwrap();
+        std::fs::write(src.join("scripts/clean.sh"), "theirs").unwrap();
+        std::fs::write(src.join("zdotdir/.zshrc"), "x").unwrap();
+        std::fs::write(dst.join("scripts/clean.sh"), "ours").unwrap();
+        std::fs::write(dst.join("scripts/mine.sh"), "ours").unwrap();
+
+        let mut report = ImportReport::default();
+        import_dirs(&src, &dst, &HashSet::new(), &mut report).unwrap();
+        assert_eq!(report.imported, ["zdotdir (folder)"]);
+        assert_eq!(report.skipped, ["scripts (folder)"]);
+        assert!(dst.join("zdotdir/.zshrc").is_file());
+        assert_eq!(
+            std::fs::read(dst.join("scripts/clean.sh")).unwrap(),
+            b"ours"
+        );
+
+        let named = HashSet::from(["scripts".to_string()]);
+        import_dirs(&src, &dst, &named, &mut ImportReport::default()).unwrap();
+        assert_eq!(
+            std::fs::read(dst.join("scripts/clean.sh")).unwrap(),
+            b"theirs"
+        );
+        assert!(!dst.join("scripts/mine.sh").exists());
     }
 
     #[test]

@@ -15,6 +15,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
 import cx.lpm.mobile.core.data.push.AgentAnswerAction
+import cx.lpm.mobile.core.data.push.DiskNotice
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.PushAlert
 import cx.lpm.mobile.core.data.push.PushChangedFile
@@ -281,6 +282,8 @@ internal fun Context.macNoticeNotification(
 ): NotificationCompat.Builder = macNotification(
     notice.serverId,
     when {
+        notice.disk != null -> DiskNotice.TARGET
+
         notice.target != PushMacNotice.OPEN_TAB && notice.target != PushMacNotice.TELL_WHEN ->
             notice.target
 
@@ -313,7 +316,8 @@ internal fun Context.macNoticeNotification(
     tag,
     quiet && notice.target != PushMacNotice.OPEN_TAB,
     notice.project,
-    notice.terminalId
+    notice.terminalId,
+    notice.disk
 )
 
 /** The weekly recap as the Mac words it; a tap opens that Mac's recap on last week. */
@@ -361,11 +365,16 @@ internal fun Context.macNotification(
     tag: String,
     quiet: Boolean,
     project: String? = null,
-    terminalId: String? = null
+    terminalId: String? = null,
+    disk: DiskNotice? = null
 ): NotificationCompat.Builder {
     val extras = Bundle().apply {
         putString(NotificationOpenTarget.SERVER_ID, serverId)
         putString(NotificationOpenTarget.TARGET, target)
+        disk?.let {
+            putString(DiskNotice.TITLE, it.title)
+            putString(DiskNotice.BODY, it.body)
+        }
         project?.let { putString(NotificationOpenTarget.PROJECT, it) }
         terminalId?.let { putString(NotificationOpenTarget.TERMINAL_ID, it) }
     }

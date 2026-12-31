@@ -101,12 +101,18 @@ struct AutomationTimeRow: View {
 
 struct AutomationHistoryRow: View {
     let thread: AutomationThread
-    let previews: Bool
+    let runKind: String
     /// The run landed after the automation was last read — it keeps its marker
     /// until this row is opened.
     var unread: Bool = false
 
     private var entry: AutomationHistoryEntry { thread.tail }
+
+    /// An agent answer opens with its point, so its first line previews well; a
+    /// command's log opens with boilerplate, and only one that failed says a line of it.
+    private var preview: String? {
+        runKind == "prompt" ? automationFirstLine(entry.output) : automationFailedLine(entry, runKind: runKind)
+    }
 
     private var meta: String {
         var parts = [automationClockText(entry.at)]
@@ -144,8 +150,8 @@ struct AutomationHistoryRow: View {
                             .background(Color.accentColor.opacity(0.15), in: Capsule())
                     }
                 }
-                if previews, let snippet = automationFirstLine(entry.output) {
-                    Text(snippet)
+                if let preview {
+                    Text(preview)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)

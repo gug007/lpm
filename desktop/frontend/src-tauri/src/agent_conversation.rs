@@ -67,8 +67,8 @@ pub(crate) enum Body {
         #[serde(rename = "undoneFiles", skip_serializing_if = "Vec::is_empty")]
         undone_files: Vec<String>,
     },
-    /// What the agent said, as the markdown it wrote, and the pictures and
-    /// videos it names (agent_conversation_media.rs).
+    /// What the agent said, as the markdown it wrote, and the pictures, videos
+    /// and sounds it names (agent_conversation_media.rs).
     Text {
         text: String,
         #[serde(skip_serializing_if = "Vec::is_empty")]

@@ -1,5 +1,6 @@
 package cx.lpm.mobile.feature.mac.di
 
+import cx.lpm.mobile.core.data.mac.DiskStore
 import cx.lpm.mobile.core.data.mac.KeepAwakeStore
 import cx.lpm.mobile.core.data.session.SessionStore
 import cx.lpm.mobile.feature.mac.data.GenerateStore
@@ -22,6 +23,10 @@ object MacModule {
     @Provides
     @IntoSet
     fun keepAwakeStoreFactory(): SessionStore.Factory = SessionStore.Factory(::KeepAwakeStore)
+
+    @Provides
+    @IntoSet
+    fun diskStoreFactory(): SessionStore.Factory = SessionStore.Factory(::DiskStore)
 
     @Provides
     @IntoSet

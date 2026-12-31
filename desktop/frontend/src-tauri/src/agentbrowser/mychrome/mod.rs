@@ -20,6 +20,7 @@ use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
+use std::time::Duration;
 
 const SETTINGS: &str = "my-chrome.json";
 const FOLDER: &str = "chrome-extension";
@@ -97,6 +98,16 @@ pub fn resume() {
 /// Start the bridge and write the extension's folder for `lpm browser extension`.
 pub fn prepare() -> Result<(), String> {
     bridge::ensure()
+}
+
+/// How long an extension that was added before may take to come back.
+const COMES_BACK: Duration = Duration::from_secs(2);
+
+/// Whether the person's Chrome is there through the extension. Asking starts
+/// the bridge, so one added before finds its way back.
+pub fn connected() -> Result<bool, String> {
+    bridge::ensure()?;
+    Ok(bridge::wait_for_link(COMES_BACK).is_some())
 }
 
 pub fn status() -> Value {

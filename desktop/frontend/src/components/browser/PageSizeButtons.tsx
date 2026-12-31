@@ -5,19 +5,19 @@ import { PAGE_SIZES } from "./pageSizes";
 interface PageSizeButtonsProps {
   id: string;
   disabled: boolean;
-  /** The page's real width while its pane has no room for the picked one. */
-  squeezed: number | null;
+  /** How much smaller the page is drawn while its pane has no room for the width. */
+  fit: number | null;
 }
 
 /** The browser toolbar's page widths. Only the width changes: the page is told
  *  nothing about a device. */
-export function PageSizeButtons({ id, disabled, squeezed }: PageSizeButtonsProps) {
+export function PageSizeButtons({ id, disabled, fit }: PageSizeButtonsProps) {
   const width = useBrowserWidths((s) => s.widths[id] ?? null);
   const setWidth = useBrowserWidths((s) => s.setWidth);
 
   return (
     <div role="group" aria-label="Page width" className="flex shrink-0 items-center">
-      {width !== null && <PageWidthLabel width={width} squeezed={squeezed} />}
+      {width !== null && <PageWidthLabel width={width} fit={fit} />}
       {PAGE_SIZES.map(({ size, Icon, title }) => (
         <button
           key={title}

@@ -6,6 +6,8 @@ import cx.lpm.mobile.core.data.link.LinkStatusLine
 import cx.lpm.mobile.core.data.link.MacReach
 import cx.lpm.mobile.core.data.link.QueuedAction
 import cx.lpm.mobile.core.data.machines.MachineSection
+import cx.lpm.mobile.core.data.prefs.NotificationPrefs
+import cx.lpm.mobile.core.data.prefs.ProjectNotifyLevel
 import cx.lpm.mobile.core.data.projects.DuplicateProgress
 import cx.lpm.mobile.core.data.projects.PendingAgentArchive
 import cx.lpm.mobile.core.data.projects.ProjectsState
@@ -34,7 +36,6 @@ import cx.lpm.mobile.core.model.projectAgentList
 import cx.lpm.mobile.core.model.projectAgentRows
 import cx.lpm.mobile.core.model.withTabFacts
 import cx.lpm.mobile.core.ui.AgentAsk
-import cx.lpm.mobile.core.ui.ask
 import java.time.Instant
 
 data class ProjectsUiState(
@@ -167,7 +168,11 @@ sealed interface ProjectsListRow {
         /** What stands under each stopped agent, by status key. */
         val problems: Map<String, AgentProblem> = emptyMap(),
         /** The automations at work in it, or in a run's copy listed as it. */
-        val automations: List<AutomationAtWork> = emptyList()
+        val automations: List<AutomationAtWork> = emptyList(),
+        /** How much of it this phone hears; null on a copy, which follows its original. */
+        val notify: ProjectNotifyLevel? = null,
+        /** Notifications are on at all in Settings. */
+        val notifyEnabled: Boolean = true
     ) : ProjectsListRow {
         override val key: String get() = (if (pinLink) "pin:" else "p:") + project.name
 
@@ -185,7 +190,9 @@ sealed interface ProjectsListRow {
         val expanded: Boolean,
         /** The agents its members hold while it is shut, for the list's end lines. */
         val foldedAgents: List<EdgeTone> = emptyList(),
-        override val waiting: List<ProjectAsk> = emptyList()
+        override val waiting: List<ProjectAsk> = emptyList(),
+        /** What those agents need, for the line under its name while it is shut. */
+        val rollup: FolderRollup = FolderRollup()
     ) : ProjectsListRow {
         override val key: String get() = "g:" + folder.id
     }
@@ -245,8 +252,13 @@ data class MachineTroubleEntry(
     val lastSeen: Instant? = null,
     /** The live Mac's name, for what can only be fixed on it. */
     val mac: String? = null,
-    val macNoun: String = "Mac"
+    val macNoun: String = "Mac",
+    /** What to check on it after a wake got no answer. */
+    val wakeHint: WakeHint? = null
 )
+
+/** Why a computer may not have woken, by what its system has to set. */
+enum class WakeHint { Mac, Other }
 
 /** The line under a machine's name. */
 sealed interface MachineDetail {
@@ -316,7 +328,8 @@ data class RowInputs(
     /** It moves through a question form's tabs. */
     val dialogForm: Boolean = false,
     /** The automations at work, by the project they show under. */
-    val automations: Map<String, List<AutomationAtWork>> = emptyMap()
+    val automations: Map<String, List<AutomationAtWork>> = emptyMap(),
+    val notify: NotificationPrefs = NotificationPrefs()
 )
 
 /**
@@ -340,7 +353,8 @@ fun ProjectsState.listRows(inputs: RowInputs): List<ProjectsListRow> {
                     folder = item.folder,
                     count = item.rows.count { !it.isChild },
                     expanded = open,
-                    foldedAgents = if (open) emptyList() else item.rows.foldedAgents(inputs)
+                    foldedAgents = if (open) emptyList() else item.rows.foldedAgents(inputs),
+                    rollup = if (open) FolderRollup() else rollup(item.rows, inputs)
                 )
                 header.over(item.rows.map { projectEntry(it, indented = true, inputs) })
             }
@@ -359,6 +373,15 @@ internal fun List<SidebarRow>.foldedAgents(inputs: RowInputs): List<EdgeTone> = 
         .withTabFacts(emptyList(), AgentTabFacts(limits = limits))
         .flatMap { it.edgeStates }
 }
+
+private fun ProjectsState.rollup(rows: List<SidebarRow>, inputs: RowInputs): FolderRollup =
+    FolderRollup.of(
+        rows.flatMap { row ->
+            val facts = inputs.tabFacts[row.project.name] ?: AgentTabFacts.None
+            listedAgentRows(row.project, inputs.now, emptyMap(), inputs.archivable, facts)
+        },
+        automations = rows.flatMap { inputs.automations[it.project.name].orEmpty() }
+    )
 
 /** This folder's rows with its [members] under it, or shut, standing for those waiting in them. */
 private fun ProjectsListRow.FolderEntry.over(members: List<ProjectsListRow>) =
@@ -407,21 +430,8 @@ private fun ProjectsState.projectEntry(
         asks = inputs.dialogs?.let { agents.rows.asks(it, inputs.dialogInput, inputs.dialogForm) },
         tabs = tabs,
         problems = agents.rows.problems(tabs, inputs.problems),
-        automations = inputs.automations[name].orEmpty()
+        automations = inputs.automations[name].orEmpty(),
+        notify = if (row.project.isDuplicate) null else inputs.notify.level(name),
+        notifyEnabled = inputs.notify.enabled
     )
 }
-
-/** The questions the waiting agents among these rows ask, by status key. */
-private fun List<ProjectAgentRow>.asks(
-    dialogs: AgentDialogState,
-    input: Boolean,
-    form: Boolean
-): Map<String, AgentAsk> = mapNotNull { row ->
-    row.waitingTerminal
-        ?.let { dialogs.ask(it, row.id) }
-        ?.let { row.id to it.copy(input = input, form = form) }
-}.toMap()
-
-/** The terminal of an agent waiting on the user, which may show a question to answer. */
-internal val ProjectAgentRow.waitingTerminal: String?
-    get() = terminalId?.takeIf { state == AgentState.NeedsYou }

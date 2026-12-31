@@ -73,28 +73,33 @@ final class SignInStore {
 
     // MARK: to the Mac
 
-    /// "deny", "self" or "allow" while it asks ("always" sets the login to
-    /// Always), "code" with the code the site asks for, "cancel" while the Mac types the
-    /// login in, "done" or "cancel" while signing in. Approving a Face ID login asks for Face ID first.
-    func answer(_ request: SignInRequest, decision: String, always: Bool = false, code: String? = nil) {
+    /// "deny", "never", "self" or "allow" while it asks ("always" sets the login to
+    /// Always, `login` is the account picked here), "password" with a new one for a
+    /// login the site refused, "code" with the code the site asks for, "cancel" while
+    /// the Mac types the login in, "done" or "cancel" while signing in. Having the Mac
+    /// type a Face ID login in asks for Face ID first.
+    func answer(
+        _ request: SignInRequest, decision: String, always: Bool = false, code: String? = nil,
+        login: String? = nil, password: String? = nil
+    ) {
         error = nil
-        guard decision == "allow", request.login?.faceID == true else {
-            return send(request, decision: decision, always: always, code: code)
+        let send = { [weak self] in
+            guard let self else { return }
+            answering = request.id
+            model?.client?.answerSignIn(
+                id: request.id, decision: decision, always: always, code: code, login: login, password: password
+            )
         }
+        guard decision == "allow" || decision == "password", request.login?.faceID == true else { return send() }
         answering = request.id
         Task {
             if await AppLock.ownerConfirms("Sign \(request.who) in to \(request.site)") {
-                send(request, decision: decision, always: always, code: code)
+                send()
             } else {
                 answering = nil
                 error = "Face ID didn't confirm it."
             }
         }
-    }
-
-    private func send(_ request: SignInRequest, decision: String, always: Bool, code: String?) {
-        answering = request.id
-        model?.client?.answerSignIn(id: request.id, decision: decision, always: always, code: code)
     }
 
     /// Stop everything on the live Mac, after the person said yes.

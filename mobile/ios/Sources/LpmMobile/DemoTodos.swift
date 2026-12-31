@@ -163,6 +163,7 @@ extension DemoServer {
             guard self.world.todos.count < before else { return self.pushTodos(error: "That to-do is gone.") }
             self.todosChanged()
         }
+        register("todoResult") { [weak self] o in self?.answerTodoResult(o["id"] as? String ?? "") }
         register("todoRun") { [weak self] o in
             guard let self else { return }
             guard let at = self.world.todos.firstIndex(where: { $0.id == o["id"] as? String }) else {

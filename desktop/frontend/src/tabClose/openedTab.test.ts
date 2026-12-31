@@ -39,6 +39,12 @@ describe("reportOpenedTab", () => {
     ]);
   });
 
+  it("says what the task waits for in the window", () => {
+    const asks = { kind: "confirm", label: "Deploy", command: "./deploy.sh" } as const;
+    reportOpenedTab(12, { asks });
+    expect(bridge.AnswerTabRequest.mock.calls).toEqual([[12, { tab: null, reused: false, startsTurn: false, asks }]]);
+  });
+
   it("says when there is no tab, and why one couldn't open", () => {
     reportOpenedTab(9, {});
     reportOpenedTab(10, { error: "couldn't open a terminal in api" });

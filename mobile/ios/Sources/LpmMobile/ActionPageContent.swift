@@ -11,6 +11,10 @@ struct ActionPageContent: View {
     let action: Action
     let view: ActionPageView
     let height: CGFloat?
+    /// What the page is called, where its errors and its failure name it.
+    var title = ""
+    /// Where the tab a fix opened goes.
+    var onFixed: ((TerminalInfo) -> Void)? = nil
 
     private var store: ActionPopupStore { model.actionPopups }
     private var state: ActionPopupState { store.state(project: project, action: action.name, view: view) }
@@ -34,6 +38,10 @@ struct ActionPageContent: View {
             }
             .padding(.horizontal, height == nil ? 24 : 0)
             .frame(maxWidth: .infinity, minHeight: height, maxHeight: height == nil ? .infinity : nil)
+        case .broken(let failure):
+            ActionPageFailedView(project: project, name: title, failure: failure, onRetry: {
+                store.reload(project: project, action: action.name, view: view)
+            }, onSpawned: onFixed)
         case .shown(let content):
             VStack(alignment: .leading, spacing: 8) {
                 ActionPopupWebView(
@@ -47,7 +55,12 @@ struct ActionPageContent: View {
                     push: { ActionPopupPayload.push(content) },
                     page: state.page,
                     pushes: state.pushes,
+                    name: view == .tab ? title : nil,
+                    clears: state.clears,
                     onFailure: { store.pageFailed(project: project, action: action.name, view: view) },
+                    onErrors: { report in
+                        store.pageReported(report, project: project, action: action.name, view: view)
+                    },
                     onAsk: ask
                 )
                 .frame(height: height)

@@ -182,6 +182,7 @@ import { SidebarOriginAction } from "./SidebarOriginAction";
 import { recheckOrigin } from "../originActions";
 import { logDiagnostic } from "../diagnostics";
 import { SidebarPeerSection } from "./SidebarPeerSection";
+import { SidebarSharedByYou } from "./share/SidebarSharedByYou";
 import { SidebarSharedTabs } from "./share/SidebarSharedTabs";
 import { PeerFolderMenus } from "./PeerFolderMenus";
 import {
@@ -203,7 +204,7 @@ import {
 } from "./peerRowOrder";
 import { isPeerName, peerRawName, peerSlugOf, stripMarker } from "../peer/markers";
 import { peerAlias, usePeerState } from "../peer/usePeerState";
-import { isLinuxHost } from "../peer/platform";
+import { hasSitesPage } from "../sitesPage";
 import { useMacUpdateWatch } from "../peer/useMacUpdateWatch";
 import { SidebarSendLaterMark } from "./SidebarSendLaterMark";
 import { SidebarPinned } from "./SidebarPinned";
@@ -212,6 +213,7 @@ import { partitionRemoval, removalVerb } from "../removalGroups";
 import { askArchiveProjects } from "../store/projectArchive";
 import { openReleasePage, UPDATES_INSTALL_IN_APP } from "../releasePage";
 import { checkForUpdate, noteUpdateCheck, useUpdateCheck } from "../store/updateCheck";
+import { useIsPutOff } from "../store/updatePutOff";
 
 // Half a row: `py-2` (8px twice) around `text-sm`'s 20px line. The elbows meet a
 // row here, and a row showing its agents is taller than the block it sits in, so
@@ -321,6 +323,7 @@ interface PeerRowOptions {
 export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, onCollapsedChange, onSelect, onOpenProjectView, onToggle, onTerminals, onTerminalTab, onStats, onUsage, onScheduled, onMobile, onFeedback, onSettings, onAddProject, onBulkDuplicate, onRemoveProject, onRemoveProjectCascade, onRemoveProjectFromDisk, onRemoveProjectsBatch, onRenameProject, onSetWorkStatus, onMoveProjectRoot, onApplySidebarLayout, onReorderDuplicate, onCreateGroup, onRenameGroup, onDeleteGroup, onToggleGroupCollapsed, onMoveProjectToGroup, onMoveProjectsToGroup, onDetachProject, onAttachProject, detached, detachedSelf, showTerminals, showStats, showUsage, showMobile, showScheduled, showSettings, duplicatingNames, pendingDuplicates }: SidebarProps) {
   const checkedUpdate = useUpdateCheck((s) => s.info);
   const updateInfo = checkedUpdate?.updateAvail ? checkedUpdate : null;
+  const updatePutOff = useIsPutOff(updateInfo?.latestVersion ?? "");
   const update = useUpdateInstall();
   const cloning = useCloneRuns((s) => s.runs.length > 0);
   const [contextMenu, setContextMenu] = useState<{ name: string; x: number; y: number } | null>(null);
@@ -455,8 +458,6 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
     : null;
   // A host's project files into that host's folders, when it shares them.
   const contextSlug = contextMenu && isPeerName(contextMenu.name) ? peerSlugOf(contextMenu.name) : null;
-  // A paired server keeps no logins: its projects' are kept here (SERVER_LOGIN_COMMANDS).
-  const contextOnServer = peerState.peers.some((p) => p.slug === contextSlug && isLinuxHost(p));
   const contextHostFolders = contextSlug ? hostFolders[contextSlug] : undefined;
   const selectionHostFolders = selectScope ? hostFolders[selectScope] : undefined;
   const sideBySideColumns = useSideBySideColumns(selected);
@@ -1578,10 +1579,12 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
           version={section.version}
           selfUpdate={section.selfUpdate}
           updateChannel={section.updateChannel}
+          updateReview={section.updateReview}
+          updateWait={section.updateWait}
           projects={section.projects}
           away={section.away}
           strays={section.strays}
-          keepsAccess={peerState.host.devices.some((d) => !!d.hostId && d.hostId === section.hostId)}
+          openerId={peerState.host.devices.find((d) => !!d.hostId && d.hostId === section.hostId)?.id}
           selected={selected}
           edgeAgents={unpinnedEdgeAgents([...section.projects, ...section.strays.map((stray) => stray.project)])}
         >
@@ -1648,7 +1651,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       if (!section) return null;
       return (
         <span className="flex min-w-0 items-center gap-2">
-          <span className={`${HEADER_PLATE_CLASS} ${peerPlateClass(section.status.tone)}`}>
+          <span className={`${HEADER_PLATE_CLASS} ${peerPlateClass(section.status)}`}>
             {section.linuxHost ? <ServerIcon /> : <LaptopIcon size={11} />}
           </span>
           <span className="truncate font-medium">{section.alias}</span>
@@ -2044,9 +2047,9 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
             onOpenAI={() => onOpenProjectView(contextMenu.name, "ai")}
             onOpenMemory={() => onOpenProjectView(contextMenu.name, "memory")}
             onOpenSites={
-              contextProject?.isRemote || (isPeerName(contextMenu.name) && !contextOnServer)
-                ? undefined
-                : () => onOpenProjectView(contextMenu.name, "sites")
+              hasSitesPage(contextMenu.name, !!contextProject?.isRemote, peerState.peers)
+                ? () => onOpenProjectView(contextMenu.name, "sites")
+                : undefined
             }
             onOpenGallery={() => onOpenProjectView(contextMenu.name, "gallery")}
             onBulkDuplicate={() => setBulkDuplicate({ name: contextMenu.name, mode: "copy" })}
@@ -2276,6 +2279,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
       />
 
       <SidebarSharedTabs />
+      <SidebarSharedByYou />
 
       <SidebarMergedOffer
         projects={projects}
@@ -2283,7 +2287,7 @@ export function Sidebar({ projects, groups, sidebarOrder, selected, collapsed, o
         onRemove={onRemoveProjectsBatch}
       />
 
-      {(updateInfo || update.active || update.error || update.scheduled) && (
+      {((updateInfo && !updatePutOff) || update.active || update.error || update.scheduled) && (
         <SidebarUpdateRow
           currentVersion={updateInfo?.currentVersion ?? ""}
           latestVersion={updateInfo?.latestVersion ?? ""}

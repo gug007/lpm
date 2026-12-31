@@ -8,6 +8,7 @@ pub(crate) use super::request::{LoginCard, Request};
 use crate::logins::fill::Stop;
 use crate::logins::Rule;
 use crate::rt::AppHandle;
+use serde::{Deserialize, Serialize};
 use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, Sender};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -27,9 +28,22 @@ pub(crate) const SIGNING_IN: &str = "signingIn";
 pub(crate) enum Decision {
     Deny,
     SignInMyself,
+    /// Type a saved login in: the one the card is on, or the one picked there.
     Allow {
         always: bool,
+        login: String,
     },
+    /// The site refused the login's password: save this one, and try again.
+    NewPassword {
+        password: Zeroizing<String>,
+        login: String,
+    },
+    /// The project is on the person's own Chrome now: sign in there.
+    MyChrome,
+    /// They went to add the lpm extension to their Chrome.
+    SettingUpChrome,
+    /// Deny, and never ask for this site in this project again.
+    Never,
     /// Bring the site they sign in on to the front again.
     Show,
     Done,
@@ -52,6 +66,51 @@ pub(crate) enum From {
 pub(crate) struct Answer {
     pub decision: Decision,
     pub from: From,
+}
+
+/// What the person chose on the card, as the card, a phone or the Mac driving
+/// this one sends it.
+#[derive(Serialize, Deserialize, Clone, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct Choice {
+    pub decision: String,
+    pub always: bool,
+    /// The code the site asks for.
+    pub code: Option<String>,
+    /// The account picked on the card, when the project has more than one.
+    pub login: Option<String>,
+    /// The new password for a login whose own the site refused.
+    pub password: Option<String>,
+}
+
+impl Choice {
+    /// It has lpm type a saved login in.
+    fn signs_in(&self) -> bool {
+        matches!(&*self.decision, "allow" | "password")
+    }
+
+    fn into_decision(self) -> Decision {
+        let login = self.login.unwrap_or_default();
+        match &*self.decision {
+            "self" => Decision::SignInMyself,
+            "allow" => Decision::Allow {
+                always: self.always,
+                login,
+            },
+            "password" => Decision::NewPassword {
+                password: Zeroizing::new(self.password.unwrap_or_default()),
+                login,
+            },
+            "never" => Decision::Never,
+            "show" => Decision::Show,
+            "done" => Decision::Done,
+            "cancel" => Decision::Cancel,
+            "code" => Decision::Code(Zeroizing::new(
+                self.code.unwrap_or_default().trim().to_string(),
+            )),
+            _ => Decision::Deny,
+        }
+    }
 }
 
 struct Pending {
@@ -102,15 +161,12 @@ impl Session {
         answer_while(&self.rx, limit, crate::agentexec::TICK, there)
     }
 
-    /// Move the request on, with lpm's note on why when it couldn't sign in.
-    pub fn set(&self, stage: &'static str, note: Option<String>, can_fill: Option<bool>) {
+    /// Move the request on, with what lpm has to say about it.
+    pub fn set(&self, stage: &'static str, note: Option<String>) {
         self.update(|req| {
             req.stage = stage;
             if let Some(note) = note {
                 req.note = note;
-            }
-            if let (Some(can_fill), Some(login)) = (can_fill, req.login.as_mut()) {
-                login.can_fill = can_fill;
             }
         });
     }
@@ -124,7 +180,7 @@ impl Session {
         });
     }
 
-    fn update(&self, change: impl FnOnce(&mut Request)) {
+    pub fn update(&self, change: impl FnOnce(&mut Request)) {
         let req = {
             let mut list = list();
             let Some(p) = list.iter_mut().find(|p| p.req.id == self.id) else {
@@ -209,11 +265,12 @@ pub(crate) fn own_requests() -> Vec<Request> {
     list().iter().map(|p| p.req.clone()).collect()
 }
 
-/// Answer request `id`: "deny", "self" or "allow" while it asks ("always" sets
-/// its login to Always), "code" with the code the site asks for, "self" or
-/// "cancel" while the site waits for them to approve it, "cancel" while lpm
-/// types the login in, "done", "show" (bring the site forward again) or
-/// "cancel" while the person signs in themselves.
+/// Answer request `id`: "deny", "never", "self" or "allow" while it asks
+/// ("always" sets its login to Always, `login` picks another account), or
+/// "password" with a new one for a login the site refused; "code" with the code
+/// the site asks for, "self" or "cancel" while the site waits for them to
+/// approve it, "cancel" while lpm types the login in, "done", "show" (bring the
+/// site forward again) or "cancel" while the person signs in themselves.
 #[tauri::command(async)]
 pub fn signin_answer(
     app: AppHandle,
@@ -221,56 +278,68 @@ pub fn signin_answer(
     decision: String,
     always: Option<bool>,
     code: Option<String>,
+    login: Option<String>,
+    password: Option<String>,
 ) -> Result<(), String> {
-    answer(
-        &app,
-        &id,
-        &decision,
-        always.unwrap_or(false),
+    let choice = Choice {
+        decision,
+        always: always.unwrap_or(false),
         code,
-        From::Mac,
-    )
+        login,
+        password,
+    };
+    answer(&app, &id, choice, From::Mac)
 }
 
 /// The answer to request `id`, from this Mac's card or a phone's, or the Mac
 /// driving this one. Allowing an "Ask with Touch ID" login here asks for Touch
 /// ID first; a phone asks for Face ID itself before it sends the answer. A
 /// paired Mac's request goes back to that Mac.
-pub(crate) fn answer(
-    app: &AppHandle,
-    id: &str,
-    decision: &str,
-    always: bool,
-    code: Option<String>,
-    from: From,
-) -> Result<(), String> {
-    if decision == "allow" && from == From::Mac {
+pub(crate) fn answer(app: &AppHandle, id: &str, choice: Choice, from: From) -> Result<(), String> {
+    if choice.signs_in() && from == From::Mac {
         let req = signin_requests()
             .into_iter()
             .find(|r| r.id == id)
             .ok_or("that request is gone")?;
-        if req.login.as_ref().is_some_and(|l| l.rule == Rule::TouchId) {
+        let picked = req.account(choice.login.as_deref().unwrap_or_default());
+        if picked.is_some_and(|l| l.rule == Rule::TouchId) {
             crate::logins::touchid::confirm(&format!("sign {} in to {}", who(&req), req.site))?;
         }
     }
     let mine = list().iter().any(|p| p.req.id == id);
     if !mine && from != From::OtherMac {
-        if let Some(sent) = super::peers::answer(app, id, decision, always, code.as_deref()) {
+        if let Some(sent) = super::peers::answer(app, id, &choice) {
             return sent;
         }
     }
-    let decision = match decision {
-        "self" => Decision::SignInMyself,
-        "allow" => Decision::Allow { always },
-        "show" => Decision::Show,
-        "done" => Decision::Done,
-        "cancel" => Decision::Cancel,
-        "code" => Decision::Code(Zeroizing::new(code.unwrap_or_default().trim().to_string())),
-        _ => Decision::Deny,
-    };
+    decide(app, id, choice.into_decision(), from)
+}
+
+pub(super) fn decide(
+    app: &AppHandle,
+    id: &str,
+    decision: Decision,
+    from: From,
+) -> Result<(), String> {
     take_answer(id, Answer { decision, from })?;
     let _ = app.emit(REQUEST_EVENT, ());
     Ok(())
+}
+
+/// The person said "Never" to `req`: whatever else its project asks for the
+/// same site goes with it.
+pub(super) fn deny_alike(app: &AppHandle, req: &Request) {
+    let family = |r: &Request| crate::session_memory_scope::memory_owner(&r.project);
+    let owner = family(req);
+    let alike: Vec<String> = own_requests()
+        .into_iter()
+        .filter(|r| r.id != req.id && r.stage == ASKING)
+        .filter(|r| r.site == req.site && r.machine == req.machine && family(r) == owner)
+        .map(|r| r.id)
+        .collect();
+    for id in alike {
+        let _ = decide(app, &id, Decision::Never, From::Mac);
+    }
 }
 
 /// The request ended where it came from (a paired server): its card goes.
@@ -312,14 +381,24 @@ fn take_answer(id: &str, answer: Answer) -> Result<(), String> {
         .position(|p| p.req.id == id)
         .ok_or("that request is gone")?;
     let req = &list[i].req;
-    let can_fill = req
-        .login
-        .as_ref()
-        .is_some_and(|l| l.can_fill && l.rule != Rule::Myself);
+    let picked = match &answer.decision {
+        Decision::Allow { login, .. } => req
+            .account(login)
+            .filter(|l| l.can_fill && l.rule != Rule::Myself),
+        Decision::NewPassword { login, password } => req
+            .account(login)
+            .filter(|l| l.wrong_password && !password.is_empty()),
+        _ => None,
+    }
+    .cloned();
     let next = match (&answer.decision, req.stage) {
-        (Decision::Deny, ASKING) => None,
+        (Decision::Deny | Decision::Never, ASKING) => None,
         (Decision::SignInMyself, ASKING | CODE | APPROVING) => Some(SIGNING_IN),
-        (Decision::Allow { .. }, ASKING) if can_fill => Some(FILLING),
+        (Decision::Allow { .. } | Decision::NewPassword { .. }, ASKING) if picked.is_some() => {
+            Some(FILLING)
+        }
+        (Decision::MyChrome, ASKING) if req.turned_away => Some(SIGNING_IN),
+        (Decision::SettingUpChrome, ASKING) if req.turned_away => Some(ASKING),
         (Decision::Code(code), CODE) if !code.is_empty() => Some(FILLING),
         (Decision::Show, SIGNING_IN) => Some(SIGNING_IN),
         (Decision::Cancel, FILLING) if req.can_cancel => None,
@@ -333,6 +412,9 @@ fn take_answer(id: &str, answer: Answer) -> Result<(), String> {
             req.stage = stage;
             req.can_cancel = stage == FILLING && can_stop;
             req.note.clear();
+            if picked.is_some() {
+                req.login = picked;
+            }
             let _ = list[i].answer.send(answer);
         }
         None => end_with(list.remove(i), answer),

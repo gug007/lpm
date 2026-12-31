@@ -52,26 +52,39 @@ fn route(method: &str, path: &str, cookie: &str, body: &str) -> (String, String)
     let signed_in = cookie.contains("sid=in");
     let html = |body: &str| (String::new(), format!("<!doctype html><body>{body}</body>"));
     match (method, path) {
-        ("POST", "/session") if body.contains(PASSWORD) => (
-            "Location: /home\r\nSet-Cookie: sid=in; HttpOnly; Path=/\r\nSet-Cookie: step=; Max-Age=0; Path=/\r\n".into(),
-            String::new(),
-        ),
+        ("POST", "/session") if body.contains(PASSWORD) => {
+            let who = body
+                .split('&')
+                .find_map(|field| field.strip_prefix("email="));
+            let who = who.unwrap_or_default();
+            (
+                format!("Location: /home\r\nSet-Cookie: sid=in; HttpOnly; Path=/\r\nSet-Cookie: who={who}; Path=/\r\nSet-Cookie: step=; Max-Age=0; Path=/\r\n"),
+                String::new(),
+            )
+        }
         ("POST", "/code-next") => (
             "Location: /code\r\nSet-Cookie: step=two; HttpOnly; Path=/\r\n".into(),
             String::new(),
         ),
-        ("GET", "/code") if cookie.contains("step=two") => {
-            html(r#"<form method="post" action="/check"><input name="otp" autocomplete="one-time-code"></form>"#)
-        }
+        ("GET", "/code") if cookie.contains("step=two") => html(
+            r#"<form method="post" action="/check"><input name="otp" autocomplete="one-time-code"></form>"#,
+        ),
         ("GET", "/two") => html(&FORM.replace("/session", "/code-next")),
         ("GET", "/slow") => html(&FORM.replace("/session", "/slow-next")),
         ("POST", "/slow-next") => {
             std::thread::sleep(Duration::from_secs(12));
-            ("Location: /home\r\nSet-Cookie: sid=in; HttpOnly; Path=/\r\n".into(), String::new())
+            (
+                "Location: /home\r\nSet-Cookie: sid=in; HttpOnly; Path=/\r\n".into(),
+                String::new(),
+            )
         }
-        (_, "/home") if signed_in => html("<h1>Welcome back</h1>"),
-        ("GET", "/in-local") => html(&KEEPS.replace("STORED", "localStorage.getItem('token') === 't'")),
-        ("GET", "/in-database") => html(&KEEPS.replace("STORED", "kept && kept.token.of[0] === 't'")),
+        (_, "/home") if signed_in => html(&format!("<h1>Welcome back</h1>{cookie}")),
+        ("GET", "/in-local") => {
+            html(&KEEPS.replace("STORED", "localStorage.getItem('token') === 't'"))
+        }
+        ("GET", "/in-database") => {
+            html(&KEEPS.replace("STORED", "kept && kept.token.of[0] === 't'"))
+        }
         ("GET", "/bound") => html(&KEEPS.replace("STORED", "window.name === 'in'").replace(
             "localStorage.setItem(\"token\", \"t\")",
             "window.name = 'in'",
@@ -212,12 +225,8 @@ impl Spy {
 fn sign_in_at(browser: &TestBrowser, site: &str, path: &str) -> Result<(), String> {
     let (login, secret) = (login(site, Code::None), secret(PASSWORD, false));
     let signin = browser.signin(&format!("http://{site}{path}"));
-    sign_in_on(signin, &login, &secret, &mut tester(), &Stop::default()).map_err(|failure| {
-        match failure {
-            Failure::Reason(why) => why,
-            _ => "gave up".into(),
-        }
-    })
+    sign_in_on(signin, &login, &secret, &mut tester(), &Stop::default())
+        .map_err(|failure| failure.why().unwrap_or("gave up".into()))
 }
 
 fn shows(browser: &TestBrowser, site: &str, path: &str) -> String {
@@ -266,6 +275,41 @@ fn carries_over_a_session_the_site_keeps_in_the_page() {
     }
     let why = sign_in_at(&browser, &site, "/bound").unwrap_err();
     assert!(why.contains("asked again"), "{why}");
+}
+
+#[test]
+#[ignore = "drives a real Chrome"]
+fn another_account_takes_the_place_of_the_one_signed_in() {
+    let (site, browser) = (serve(), TestBrowser::new());
+    let sign_in_as = |who: &str, another| {
+        let mut login = login(&site, Code::None);
+        login.username = format!("{who}@acme.dev");
+        let mut person = tester();
+        person.another = another;
+        let signin = browser.signin(&format!("http://{site}/home#orders"));
+        let secret = secret(PASSWORD, false);
+        let result = sign_in_on(signin, &login, &secret, &mut person, &Stop::default());
+        assert!(
+            result.is_ok(),
+            "{who}: {:?}",
+            result.err().and_then(Failure::why)
+        );
+        shows(&browser, &site, "/home")
+    };
+    assert!(sign_in_as("ada", false).contains("who=ada"));
+    let mut there = browser.tab(&format!("http://{site}/other"));
+    settled(there.as_mut(), FORM_WAIT);
+    agentbrowser::evaluate(there.as_mut(), "localStorage.setItem('me', 'ada')").unwrap();
+    assert!(
+        sign_in_as("tester", false).contains("who=ada"),
+        "signed in already, by whoever it was"
+    );
+    assert!(sign_in_as("tester", true).contains("who=tester"));
+    let kept = agentbrowser::evaluate(there.as_mut(), "localStorage.getItem('me')").unwrap();
+    assert!(
+        kept.is_null(),
+        "nothing of the first account is left: {kept}"
+    );
 }
 
 #[test]

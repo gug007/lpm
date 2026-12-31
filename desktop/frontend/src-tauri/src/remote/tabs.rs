@@ -48,12 +48,17 @@ pub(super) fn terminals_frame(app: &AppHandle, hub: &RemoteHub, project: &str) -
 /// project whose terminals it hasn't fetched.
 pub(crate) fn name_agent_tabs(project: &mut Value, name_of: impl Fn(&str) -> Option<String>) {
     for list in ["statusEntries", "seenEntries"] {
-        let entries = project.get_mut(list).and_then(Value::as_array_mut);
-        for entry in entries.into_iter().flatten() {
-            let pane = entry.get("paneID").and_then(Value::as_str);
-            if let Some(name) = pane.and_then(&name_of) {
-                entry["tab"] = json!(name);
-            }
+        if let Some(entries) = project.get_mut(list).and_then(Value::as_array_mut) {
+            name_tabs(entries, &name_of);
+        }
+    }
+}
+
+pub(crate) fn name_tabs(entries: &mut [Value], name_of: impl Fn(&str) -> Option<String>) {
+    for entry in entries {
+        let pane = entry.get("paneID").and_then(Value::as_str);
+        if let Some(name) = pane.and_then(&name_of) {
+            entry["tab"] = json!(name);
         }
     }
 }

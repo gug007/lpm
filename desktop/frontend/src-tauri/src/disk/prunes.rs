@@ -62,7 +62,7 @@ impl Prune {
     }
 
     fn ask(self, base: &Path, args: &[&str], patience: Duration) -> Result<String, String> {
-        output_within(self.command(base, args), patience)
+        Ok(output_within(self.command(base, args), patience)?)
     }
 
     fn command(self, base: &Path, args: &[&str]) -> Command {

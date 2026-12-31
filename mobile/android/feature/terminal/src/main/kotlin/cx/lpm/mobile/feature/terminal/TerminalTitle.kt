@@ -50,8 +50,9 @@ internal class TitleAgents(
 )
 
 /**
- * A terminal screen's title: the tab's name, how long its agent has been at it
- * above (or the command the Mac will tell the end of), and the project's uncommitted changes below. The connection's status
+ * A terminal screen's title: the tab's name, its project above with how long the agent has
+ * been at it (or the command the Mac will tell the end of), and the uncommitted changes
+ * below. The connection's status
  * takes the top line whenever the Mac isn't connected. While the Mac has other
  * agents, a tap lists them all, the ones waiting on you first, and a swipe across
  * the title moves to the next or the previous one.
@@ -59,6 +60,7 @@ internal class TitleAgents(
 @Composable
 internal fun TerminalTitle(
     label: String,
+    project: String,
     statusLine: LinkStatusLine?,
     agent: AgentTiming?,
     tells: TerminalRun?,
@@ -113,8 +115,9 @@ internal fun TerminalTitle(
         ) {
             when {
                 statusLine != null -> BarConnectionLine(statusLine)
-                agent != null -> AgentLine(agent)
-                tells != null -> TerminalTellLine(tells)
+                agent != null -> TitleProjectLine(project) { AgentLine(agent) }
+                tells != null -> TitleProjectLine(project) { TerminalTellLine(tells) }
+                else -> TitleProjectLine(project)
             }
         }
         if (switches) {
@@ -125,10 +128,7 @@ internal fun TerminalTitle(
 
 private const val SWIPE_DP = 44
 
-/**
- * How long the agent has been at it, with its state named when that isn't plain
- * work, in the state's color when it wants a look.
- */
+/** The agent's state and how long it has been at it, in the state's color when it wants a look. */
 @Composable
 private fun AgentLine(agent: AgentTiming) {
     val colors = LpmTheme.colors
@@ -137,14 +137,12 @@ private fun AgentLine(agent: AgentTiming) {
         AgentState.Error -> colors.red
         else -> colors.secondaryLabel
     }
-    val word = agent.state.label.takeUnless { agent.state == AgentState.Working }
     val elapsed = elapsed(agent.since, agent.until)
     val pause = agent.pause
     Text(
         text = when {
             pause != null -> "${AgentPause.LABEL} · ${pause.shellsLabel}"
-            word != null -> "$word · $elapsed"
-            else -> elapsed
+            else -> "${agent.state.label} $elapsed"
         },
         style = barTitleLineStyle(FontWeight.SemiBold),
         color = textColor,

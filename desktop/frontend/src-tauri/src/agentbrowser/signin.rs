@@ -91,7 +91,8 @@ impl Signin {
 
     /// lpm signed in: give the sign-in to the agent browser. The tab that comes
     /// back is there, on the page the sign-in ended on, to see that it took.
-    pub fn finish(self) -> Result<Option<Box<dyn Tab>>, String> {
+    /// `another` account's sign-in takes the place of what the page kept there.
+    pub fn finish(self, another: bool) -> Result<Option<Box<dyn Tab>>, String> {
         let Signin { mut tab, apart } = self;
         let Some(apart) = apart else {
             tab.close();
@@ -100,6 +101,9 @@ impl Signin {
         let (moved, page) = apart.hand_back(tab.as_mut())?;
         let id = apart.agents.open("about:blank", true)?;
         let mut there = apart.agents.tab(&id, Some(apart.slot.visit()))?;
+        if another {
+            carry::clear_storage(there.as_mut(), &moved);
+        }
         carry::put_storage(there.as_mut(), &moved);
         there.call("Page.navigate", json!({ "url": page }))?;
         Ok(Some(there))

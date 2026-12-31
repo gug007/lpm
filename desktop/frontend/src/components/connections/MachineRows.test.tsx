@@ -81,6 +81,51 @@ describe("a computer this one opens", () => {
     expect(document.activeElement?.getAttribute("aria-label")).toBe(`Invite from ${M.otherMachine}`);
   });
 
+  it("is offered by name when it is on this network, and stays one row", async () => {
+    const found = { id: "studio", name: "Studio.local", hosts: ["10.0.0.9"], port: 8766, dev: false };
+    command("PeerDiscoveryStart").mockResolvedValue([{ ...found, id: "mini", name: "Mini" }, found]);
+    command("PeerPairRequest").mockResolvedValue({ slug: "abcd1234" });
+    await show([studio({ lastError: "unauthorized" })]);
+    expect(container.textContent).not.toContain("Studio.local");
+    expect(container.textContent!.match(/Studio/g)).toHaveLength(1);
+
+    await act(async () => button("Pair again…")!.click());
+    const dialog = document.body.querySelector<HTMLElement>("[role=dialog]")!;
+    expect(dialog.textContent).toContain("Pair with Studio again");
+    expect(dialog.textContent).toContain(`It no longer accepts ${M.thisMachine}. Connect here, then accept on Studio.`);
+    expect(dialog.textContent!.indexOf("Nearby on this network")).toBeLessThan(dialog.textContent!.indexOf("Mini"));
+    const connect = dialog.querySelector<HTMLButtonElement>('button[aria-label="Connect to Studio"]')!;
+    await act(async () => connect.click());
+    expect(command("PeerPairRequest")).toHaveBeenCalledWith(["10.0.0.9"], 8766);
+    expect(document.body.querySelector("[role=dialog]")).toBeNull();
+  });
+
+  it("isn't offered to pair with while it still accepts this one", async () => {
+    command("PeerDiscoveryStart").mockResolvedValue([
+      { id: "studio", name: "Studio.local", hosts: ["10.0.0.9"], port: 8766, dev: false },
+    ]);
+    await show([studio({ lastError: "Operation timed out (os error 60)" })]);
+    await act(async () => container.querySelector<HTMLButtonElement>("[data-settings-row='connections.addMac'] button, button[data-settings-row='connections.addMac']")!.click());
+    expect(document.body.querySelector("[role=dialog]")!.textContent).not.toContain("Studio");
+  });
+
+  it("can stop opening this one as it is disconnected, only when it does", async () => {
+    await show([studio({ connected: true })]);
+    await act(async () => button("Studio")?.click());
+    await act(async () => button("Disconnect…")!.click());
+    expect(document.body.querySelector("[role=dialog] input[type=checkbox]")).toBeNull();
+    await act(async () => button("Cancel")!.click());
+
+    await show([studio({ connected: true })], [{ id: "d2", name: "Studio", hostId: "studio" }]);
+    await act(async () => button("Disconnect…")!.click());
+    const both = document.body.querySelector<HTMLInputElement>("[role=dialog] input[type=checkbox]")!;
+    expect(both.checked).toBe(false);
+    await act(async () => both.click());
+    await act(async () => button("Disconnect")!.click());
+    expect(command("PeerRemove")).toHaveBeenCalledWith("abcd1234");
+    expect(command("PeerHostRevokeDevice")).toHaveBeenCalledWith("d2");
+  });
+
   it("says it is paused, and is resumed from the closed row", async () => {
     await show([studio({ enabled: false, lastError: "Operation timed out (os error 60)" })]);
     expect(container.textContent).toContain("Paused · its projects don't show here");
@@ -100,6 +145,16 @@ describe("a computer that opens this one", () => {
     expect(container.textContent).toContain(here);
     await show([], [{ ...air, connected: false }]);
     expect(container.textContent).not.toContain("Connected now");
+  });
+
+  it("says when it last was, in the phones' words", async () => {
+    const weeks = Date.now() - 22 * 86_400_000;
+    await show([], [{ ...air, lastSeen: weeks }]);
+    expect(container.textContent).toContain("Last connected 3 weeks ago");
+    await show([], [{ ...air, lastSeen: 0, createdAt: weeks }]);
+    expect(container.textContent).toContain("Not seen since pairing on ");
+    await show([studio({ lastError: "timed out" })], [{ id: "d2", name: "Studio", hostId: "studio", lastSeen: weeks }]);
+    expect(container.textContent).toContain("Last connected 3 weeks ago");
   });
 
   it("still shows it on a row for both ways that this one paused", async () => {

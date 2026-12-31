@@ -172,6 +172,7 @@
     <string name="git_pr_field_description">Description</string>
     <string name="git_pr_draft_from">Draft from %1$s</string>
     <string name="git_pr_draft_clear">Clear</string>
+    <string name="git_pr_as_draft">Create as a draft</string>
     <string name="git_pr_close_issue">Close #%1$d on merge</string>
     <string name="git_pr_close_issue_footer">Adds “Closes #%1$d” to the description.</string>
     <string name="git_pr_generate">Generate with AI</string>
@@ -185,6 +186,7 @@
     <string name="git_ai_limit_write_with">Or write it with</string>
     <string name="git_ai_limit_dismiss">Dismiss</string>
     <string name="git_pr_created">Pull request created</string>
+    <string name="git_pr_created_draft">Draft pull request created</string>
     <string name="git_pr_open">Open in Browser</string>
     <string name="git_pr_error">Something went wrong</string>
 
@@ -204,7 +206,12 @@
     <string name="git_branch_busy_many_message">The files here become those of %1$s, and their next edits land there.</string>
     <string name="git_branch_busy_switch">Switch</string>
     <string name="git_branch_new_placeholder">branch-name</string>
-    <string name="git_branch_new_message">Creates a new branch off the current HEAD and checks it out.</string>
+    <string name="git_branch_new_from">Starts from %1$s and switches to it.</string>
+    <string name="git_branch_new_from_head">what’s checked out</string>
+    <plurals name="git_branch_new_along">
+        <item quantity="one">Your uncommitted file comes along.</item>
+        <item quantity="other">Your %1$d uncommitted files come along.</item>
+    </plurals>
     <string name="git_branch_create">Create</string>
     <string name="git_branch_switch_failed">Couldn\'t switch branch</string>
     <string name="git_branch_local">Local</string>

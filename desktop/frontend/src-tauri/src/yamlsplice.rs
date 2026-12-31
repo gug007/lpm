@@ -50,9 +50,9 @@ pub(crate) fn edit_entry(
 
 /// One key of a block mapping: the comments and blank lines above it, then the
 /// lines that hold its value.
-struct Entry<'a> {
-    lead: &'a str,
-    body: &'a str,
+pub(crate) struct Entry<'a> {
+    pub(crate) lead: &'a str,
+    pub(crate) body: &'a str,
 }
 
 fn splice(text: &str, old: &Mapping, new: &Mapping) -> Option<String> {
@@ -158,7 +158,7 @@ fn written(key: &Value, value: &Value, indent: usize, eol: &str) -> Option<Strin
 
 /// The keys of the block mapping `text` holds, how far it is indented, and what
 /// follows its last value.
-fn entries(text: &str) -> Option<(Vec<Entry<'_>>, usize, &str)> {
+pub(crate) fn entries(text: &str) -> Option<(Vec<Entry<'_>>, usize, &str)> {
     let mut found: Vec<Entry> = Vec::new();
     let mut indent = None;
     // Where the lines after the last value start, and that value itself.

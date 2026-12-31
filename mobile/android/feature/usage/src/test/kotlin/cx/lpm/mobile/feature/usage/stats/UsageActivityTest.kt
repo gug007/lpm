@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.usage.stats
 
 import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.model.UsageDaily
+import cx.lpm.mobile.core.model.UsageDailyModel
 import cx.lpm.mobile.core.model.UsageTokens
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -36,9 +37,27 @@ class UsageActivityTest {
         assertTrue(activity.hourly)
         assertEquals(24, activity.count)
         assertEquals(6, activity.stride)
-        assertEquals(listOf(UsageActivity.Bar(9, 7, 2)), activity.bars)
+        assertEquals(listOf(UsageActivity.Bar(9, hours.single())), activity.bars)
+        assertEquals("9 AM", activity.label(activity.bars.single(), clock24 = false))
         assertEquals("6 AM", hourLabel(6, clock24 = false))
         assertEquals("18", hourLabel(18, clock24 = true))
+    }
+
+    @Test
+    fun `a picked day says its date, total and cost`() {
+        val spent = UsageTokens(5_000_000, 0, 0, 0, 0, 200_000, 0, 5_200_000)
+        val day = UsageDaily(
+            "2026-10-01",
+            15_000_000,
+            2_400_000,
+            17_400_000,
+            listOf(UsageDailyModel("claude", "claude-opus-5-5", spent, false, false))
+        )
+        val activity = UsageActivity.of(stats(7, emptyList()).copy(daily = listOf(day)), 7)!!
+        val bar = activity.bars.single()
+        assertEquals("Thu, Oct 1", activity.label(bar, clock24 = false))
+        assertEquals("17M · ≈ \$24", bar.total)
+        assertEquals("900", UsageActivity.Bar(0, UsageDaily("2026-10-02", 900, 0, 900)).total)
     }
 
     @Test

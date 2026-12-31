@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { EventsOn } from "../../bridge/runtime";
 import { GenerateAnswer, GenerateRequests } from "../../bridge/commands";
-import { GENERATE_REQUEST_EVENT, type GenerateDecision, type GenerateRequest } from "../generate";
+import { GENERATE_REQUEST_EVENT, type GenerateAnswerGiven, type GenerateRequest } from "../generate";
+import { askedTogether } from "../generateBatch";
 import { toast } from "../notifications/toast";
+import { GenerateBatchCard } from "./GenerateBatchCard";
 import { GenerateRequestCard } from "./GenerateRequestCard";
 
 // An agent's `lpm generate` waiting for a yes (generate/approval.rs). It floats
@@ -23,18 +25,40 @@ export function GenerateApproval() {
     return EventsOn(GENERATE_REQUEST_EVENT, () => void refresh());
   }, [refresh]);
 
-  const active = requests[0] ?? null;
-  if (!active) return null;
+  const batch = askedTogether(requests);
+  if (batch.length === 0) return null;
 
-  const answer = async (decision: GenerateDecision, prompt?: string, key?: string) => {
-    try {
-      await GenerateAnswer(active.id, decision, prompt, key);
-      setRequests((cur) => cur.filter((r) => r.id !== active.id));
-    } catch (err) {
-      toast.error(key ? "Couldn't save the key" : "Couldn't answer the request", { description: String(err) });
-      void refresh();
+  const answer = async (answers: GenerateAnswerGiven[]) => {
+    for (const { id, decision, prompt, key } of answers) {
+      try {
+        await GenerateAnswer(id, decision, prompt, key);
+        setRequests((cur) => cur.filter((r) => r.id !== id));
+      } catch (err) {
+        toast.error(key ? "Couldn't save the key" : "Couldn't answer the request", { description: String(err) });
+        void refresh();
+        return;
+      }
     }
   };
 
-  return <GenerateRequestCard key={active.id} request={active} waiting={requests.length - 1} onAnswer={answer} />;
+  const waiting = requests.length - batch.length;
+  const [first] = batch;
+  if (batch.length > 1) {
+    return (
+      <GenerateBatchCard
+        key={`${first.agent}\n${first.project}`}
+        batch={batch}
+        waiting={waiting}
+        onAnswer={answer}
+      />
+    );
+  }
+  return (
+    <GenerateRequestCard
+      key={first.id}
+      request={first}
+      waiting={waiting}
+      onAnswer={(decision, prompt, key) => answer([{ id: first.id, decision, prompt, key }])}
+    />
+  );
 }

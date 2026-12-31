@@ -116,11 +116,12 @@ class WireAutomationsGitTest {
         )
         assertFrame(
             """{ "t": "gitCreatePr", "project": "a", "title": "Fix", "body": "Body" }""",
-            Wire.gitCreatePr("a", "Fix", "Body", closeIssue = null)
+            Wire.gitCreatePr("a", "Fix", "Body", draft = false, closeIssue = null)
         )
         assertFrame(
-            """{ "t": "gitCreatePr", "project": "a", "title": "Fix", "body": "", "closeIssue": false }""",
-            Wire.gitCreatePr("a", "Fix", "", closeIssue = false)
+            """{ "t": "gitCreatePr", "project": "a", "title": "Fix", "body": "", "draft": true,
+                 "closeIssue": false }""",
+            Wire.gitCreatePr("a", "Fix", "", draft = true, closeIssue = false)
         )
         assertFrame("""{ "t": "gitIssues", "project": "a" }""", Wire.gitIssues("a"))
         assertFrame(

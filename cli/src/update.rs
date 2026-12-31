@@ -12,10 +12,8 @@ use crate::control;
 use crate::error::RunError;
 use crate::job::value_text as text;
 use crate::statussock;
-use crate::style::Style;
 use crate::util::print_json;
 use serde_json::{json, Value};
-use std::io::IsTerminal;
 use std::time::{Duration, Instant};
 
 /// How long a restarting app has to answer again.
@@ -74,9 +72,7 @@ fn check(ctx: &Ctx, json: bool) -> Result<(), RunError> {
         print_json(&info);
         return failed.map_or(Ok(()), Err);
     }
-    let style = Style {
-        on: std::io::stdout().is_terminal(),
-    };
+    let style = crate::term::stdout_style();
     let current = text(&info, "currentVersion");
     let channel = match text(&info, "channel") {
         "beta" => "Beta",

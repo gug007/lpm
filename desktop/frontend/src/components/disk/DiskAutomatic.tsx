@@ -1,7 +1,8 @@
-import { BELOW_GB, CLEANUP_EVERY, nextCleanupText, UNUSED_DAYS } from "../../autoCleanup";
+import { useEffect, useRef } from "react";
+import { BELOW_GB, CLEANUP_EVERY, lowSpaceText, nextCleanupText, UNUSED_DAYS } from "../../autoCleanup";
 import { autoKinds } from "../../autoCleanupItems";
 import { NO_PICKS } from "../../diskPicks";
-import { useAutoCleanup } from "../../hooks/useAutoCleanup";
+import type { useAutoCleanup } from "../../hooks/useAutoCleanup";
 import { MACHINE } from "../../machineWords";
 import { plural } from "../../projectArchive";
 import { useDisk } from "../../store/disk";
@@ -18,9 +19,14 @@ import { DiskWouldClean } from "./DiskWouldClean";
 const CACHES = " Download caches go about once a month, even if you use them, and sooner when space is low.";
 
 /** Cleaning up what's ticked without being asked: whether, how often and what. */
-export function DiskAutomatic({ machine }: { machine: string }) {
-  const { settings, status, change } = useAutoCleanup(machine);
-  const { items, picks: ticked, memory } = useDisk();
+export function DiskAutomatic({ machine, auto }: { machine: string; auto: ReturnType<typeof useAutoCleanup> }) {
+  const { settings, status, change } = auto;
+  const { items, picks: ticked, memory, automaticFirst, disk } = useDisk();
+  const ref = useRef<HTMLElement>(null);
+  const isKnown = !!settings;
+  useEffect(() => {
+    if (automaticFirst && isKnown) ref.current?.scrollIntoView({ block: "nearest" });
+  }, [automaticFirst, isKnown]);
   if (!settings) return null;
   const { on, every, unusedDays, belowGb, forGood } = settings;
   // An older lpm there goes by its own choice.
@@ -33,7 +39,7 @@ export function DiskAutomatic({ machine }: { machine: string }) {
   const next = status && nextCleanupText(status, Date.now(), machine ? "that computer" : `your ${MACHINE.noun}`);
 
   return (
-    <section aria-label="Automatic cleanup" className={`divide-y divide-[var(--border)] ${CARD_CLASS}`}>
+    <section ref={ref} aria-label="Automatic cleanup" className={`divide-y divide-[var(--border)] ${CARD_CLASS}`}>
       <div className="flex items-center justify-between gap-4 px-4 py-3.5">
         <div className="min-w-0">
           <h2 className="text-[14px] font-semibold text-[var(--text-primary)]">Clean up automatically</h2>
@@ -68,7 +74,7 @@ export function DiskAutomatic({ machine }: { machine: string }) {
               ))}
             </SettingsSelect>
           </DiskAutomaticRow>
-          <DiskAutomaticRow label="Also clean up when free space is">
+          <DiskAutomaticRow label="Also clean up when free space is" warning={lowSpaceText(settings, disk)}>
             <SettingsSelect
               aria-label="Also clean up when free space is"
               value={belowGb}

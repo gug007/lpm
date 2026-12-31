@@ -97,6 +97,9 @@ final class LpmClient: NSObject {
     var onSendQueueFull: (() -> Void)?
     // A runAction/newTerminal the Mac couldn't execute — stop the creating
     // placeholder for the project and surface the message.
+    var onStartReply: ((_ project: String?, _ error: String?) -> Void)?
+    var onToggleReply: ((_ project: String?, _ service: String?, _ error: String?) -> Void)?
+    var onRestartReply: ((_ project: String?, _ service: String?, _ error: String?) -> Void)?
     var onActionFailed: ((_ project: String, _ message: String) -> Void)?
     // The Mac's Open on <phone>: a tab to open here.
     var onOpenTab: ((_ project: String, _ id: String) -> Void)?
@@ -130,6 +133,7 @@ final class LpmClient: NSObject {
     var onRunAfter: ((_ waits: [RunAfterWait]) -> Void)?
     var onTellWhen: ((_ event: TellWhenEvent) -> Void)?
     var onTodos: ((_ rev: Int, _ items: [TodoItem], _ error: String?) -> Void)?
+    var onTodoResult: ((TodoResult) -> Void)?
     var onQueued: ((_ rev: Int, _ items: [QueuedPrompt], _ refused: RefusedPrompt?) -> Void)?
     /// The answer to a kept prompt, by the `reqId` it was sent with.
     var onPromptAnswer: ((_ reqId: String, _ answer: PromptOutbox.Answer) -> Void)?
@@ -205,6 +209,8 @@ final class LpmClient: NSObject {
     var onBuild: ((_ build: MacBuild?) -> Void)?
     var onKeepAwake: ((_ state: MacKeepAwake) -> Void)?
     var onKeepAwakeSet: ((_ state: MacKeepAwake?, _ error: String?) -> Void)?
+    var onDisk: ((_ state: MacDisk) -> Void)?
+    var onDiskClean: ((_ state: MacDisk?, _ error: String?) -> Void)?
     var onPower: ((_ state: MacPower) -> Void)?
     var onPowerSet: ((_ action: MacPower.Action, _ state: MacPower?, _ error: String?) -> Void)?
     var onUpdateCheck: ((_ check: MacUpdateCheck) -> Void)?
@@ -223,6 +229,7 @@ final class LpmClient: NSObject {
     var onStopAgent: ((_ reqId: String, _ back: Bool?, _ error: String?) -> Void)?
     var onTakeBack: ((_ reqId: String, _ taken: QueuedTaken?, _ error: String?) -> Void)?
     var onAgentMode: ((_ reqId: String, _ mode: ConversationMode?, _ error: String?) -> Void)?
+    var onChatModel: ((_ reqId: String, _ model: ChatModel?, _ error: String?) -> Void)?
     var onUndoTurns: ((_ reqId: String, _ turns: [TurnCheckpoint]?, _ error: String?) -> Void)?
     var onUndoTurnPlan: ((_ reqId: String, _ plan: UndoPlan?, _ error: String?) -> Void)?
     var onUndoTurn: ((_ reqId: String, _ undo: String?, _ error: String?) -> Void)?
@@ -297,7 +304,9 @@ final class LpmClient: NSObject {
     // Project creation / discovery + config editing replies. Reads carry a decoded
     // payload (nil on failure); writes carry only the error to surface (nil = ok).
     var onListDirs: ((_ listing: DirListing?, _ error: String?) -> Void)?
+    var onMakeDir: ((_ listing: DirListing?, _ error: String?) -> Void)?
     var onListSshHosts: ((_ hosts: [SshHostInfo], _ error: String?) -> Void)?
+    var onCheckSshProject: ((_ reqId: String, _ answer: SshCheckAnswer) -> Void)?
     var onMachines: ((_ machines: [RemoteMachine]) -> Void)?
     var onMachinePair: ((_ slug: String, _ offer: MachinePairOffer?, _ error: String?) -> Void)?
     var onCreateProject: ((_ name: String, _ error: String?) -> Void)?
@@ -417,6 +426,8 @@ final class LpmClient: NSObject {
     static let stopAgentFeature = "stopAgent"
     /// The Mac starts agents in a permission mode, says the one Claude Code is in, and switches it.
     static let agentModeFeature = "agentMode"
+    /// The Mac says what a chat's agent runs on, and switches its model and level.
+    static let chatModelFeature = "chatModel"
     /// The Mac undoes an agent's turn from the files lpm saved as it started.
     static let undoTurnFeature = "undoTurn"
     /// The Mac undoes one file of a turn.
@@ -475,6 +486,8 @@ final class LpmClient: NSObject {
     static let ciFixLoopFeature = "ciFixLoop"
     static let keepAwakeFeature = "keepAwake"
     static let powerFeature = "power"
+    // `disk` and `diskClean`, and the `disk` push.
+    static let diskCleanFeature = "diskClean"
     // Only the login helper answers it: its `ready` names nothing else.
     static let launchLpmFeature = "launchLpm"
     static let lpmCommandsFeature = "lpmCommands"
@@ -539,6 +552,10 @@ final class LpmClient: NSObject {
     static let worktreeFromFeature = "worktreeFrom"
     static let gitCheckLogFeature = "gitCheckLog"
     static let writeFileFeature = "writeFile"
+    /// `makeDir`: New Folder… in the folder picker.
+    static let makeDirFeature = "makeDir"
+    /// `checkSshProject`: an SSH project's login and folder tried before it is added.
+    static let checkSshProjectFeature = "checkSshProject"
     static let talkFeature = "talk"
     /// `current` on `talkPlan`: a plan changed by saying what to change.
     static let talkChangeFeature = "talkChange"
@@ -557,6 +574,8 @@ final class LpmClient: NSObject {
     // `where: "tab"` on `todoRun`: the Mac puts a to-do in an open tab's prompt
     // box, or sends it to the tab's agent.
     static let todoRunOpenTabFeature = "todoRunOpenTab"
+    // `todoResult`: what the run of a to-do to review left.
+    static let todoResultFeature = "todoResult"
     // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
     // push: prompts sent while an agent works wait on the Mac for it to finish.
     static let queuedPromptsFeature = "queuedPrompts"
@@ -803,6 +822,7 @@ final class LpmClient: NSObject {
                              Self.agentConversationFeature, Self.conversationAgentsFeature, Self.rewindAgentFeature,
                              Self.agentStatusFeature,
                              Self.restartTerminalFeature, Self.restartAgentFeature, Self.agentLaunchFeature, Self.launchAccountFeature, Self.agentModeFeature,
+                             Self.chatModelFeature,
                              Self.agentSessionsFeature,
                              Self.chatSearchFeature,
                              Self.actionPromptFeature, Self.typedTerminalFeature, Self.listDirFeature, Self.locatePathFeature, Self.tabMenuFeature,
@@ -811,7 +831,7 @@ final class LpmClient: NSObject {
                              Self.weeklyRecapFeature, Self.recapMonthFeature, Self.agentArchiveFeature, Self.pauseJobsFeature,
                              Self.limitRemindersFeature, Self.readUsageFeature, Self.codexAccountsFeature, Self.allowClaudeAccountFeature, Self.projectPinsFeature, Self.notesPinFeature, Self.notesSearchOthersFeature, Self.memorySearchFeature, Self.gitHistoryFeature,
                              Self.gitHistorySearchFeature, Self.gitBranchPullsFeature, Self.gitBranchIssueFeature,
-                             Self.keepAwakeFeature, Self.powerFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
+                             Self.keepAwakeFeature, Self.powerFeature, Self.diskCleanFeature, Self.signinStopFeature, Self.lpmCommandsFeature, Self.lpmOtherSkillsFeature, Self.lpmNestedFoldersFeature,
                              Self.lpmSkillUpdatesFeature, Self.lpmSkillChangesFeature, Self.lpmSkillAgentUseFeature,
                              Self.gitChecksFeature, Self.gitCommitChecksFeature, Self.gitMergeFeature,
                              Self.gitMergeWhenReadyFeature,
@@ -826,9 +846,9 @@ final class LpmClient: NSObject {
                              Self.gitReviewThreadsFeature, Self.prReviewFeature, Self.gitPicturesFeature, Self.gitIssuesFeature, Self.startFromIssueFeature,
                              Self.worktreeFromFeature, Self.mergedCopiesFeature,
                              Self.copySetupFeature, Self.copyMergeFeature, Self.copyPromptsFeature,
-                             Self.gitCheckLogFeature, Self.writeFileFeature, Self.talkFeature, Self.talkChangeFeature,
+                             Self.gitCheckLogFeature, Self.writeFileFeature, Self.makeDirFeature, Self.checkSshProjectFeature, Self.talkFeature, Self.talkChangeFeature,
                              Self.runAfterFeature, Self.tellWhenFeature, Self.todosFeature, Self.todosNextOnFeature,
-                             Self.todoRunInTabFeature, Self.todoRunOpenTabFeature,
+                             Self.todoRunInTabFeature, Self.todoRunOpenTabFeature, Self.todoResultFeature,
                              Self.queuedPromptsFeature, Self.historyRestoreFeature,
                              Self.historyRenameFolderFeature, Self.projectAboutFeature,
                              Self.linkIconFeature, Self.copyPortsFeature, Self.copyScriptsFeature, Self.undoTurnFeature,
@@ -1236,8 +1256,10 @@ final class LpmClient: NSObject {
         send(Wire.answerGenerate(id: id, decision: decision, prompt: prompt, key: key))
     }
     func requestSignInRequests() { send(Wire.signinRequests()) }
-    func answerSignIn(id: String, decision: String, always: Bool = false, code: String? = nil) {
-        send(Wire.answerSignin(id: id, decision: decision, always: always, code: code))
+    func answerSignIn(
+        id: String, decision: String, always: Bool = false, code: String? = nil, login: String? = nil, password: String? = nil
+    ) {
+        send(Wire.answerSignin(id: id, decision: decision, always: always, code: code, login: login, password: password))
     }
     func stopSignins() { send(Wire.stopSignins()) }
     /// Any tab share request (built by the `Wire` share helpers).
@@ -1405,8 +1427,8 @@ final class LpmClient: NSObject {
     }
     func cancelActionBackground(runId: String) { send(Wire.cancelActionBackground(runId: runId)) }
     func requestBackgroundRuns(project: String) { send(Wire.backgroundRuns(project: project)) }
-    func newTerminal(project: String, launch: AgentLaunch = AgentLaunch(), typed: String = "") {
-        send(Wire.newTerminal(project: project, launch: launch, typed: typed))
+    func newTerminal(project: String, launch: AgentLaunch = AgentLaunch(), typed: String = "", install: String = "") {
+        send(Wire.newTerminal(project: project, launch: launch, typed: typed, install: install))
     }
     func requestAgentOptions() { send(Wire.agentOptions()) }
     func requestAgentSessions(project: String, search: String, limit: Int) {
@@ -1578,7 +1600,11 @@ final class LpmClient: NSObject {
     // writes run on the Mac's worker thread and reply when done (cloneProject can
     // take a while — the model arms a longer timeout around it).
     func requestDirs(path: String) { send(Wire.listDirs(path: path)) }
+    func makeDir(path: String, name: String) { send(Wire.makeDir(path: path, name: name)) }
     func requestSshHosts() { send(Wire.listSshHosts()) }
+    func checkSshProject(reqId: String, ssh: SshTarget, trustHost: Bool) {
+        send(Wire.checkSshProject(reqId: reqId, ssh: ssh, trustHost: trustHost))
+    }
     func requestMachines() { send(Wire.machines()) }
     func requestMachinePair(slug: String) { send(Wire.machinePair(slug: slug)) }
     func requestMachineStep(slug: String, step: MachineTrouble.Step) {
@@ -1688,8 +1714,8 @@ final class LpmClient: NSObject {
     func gitGenPr(project: String, retry: AIRetry? = nil) {
         send(Wire.gitGenPr(project: project, retry: hasAILimit ? retry : nil))
     }
-    func gitCreatePr(project: String, title: String, body: String, closeIssue: Bool?) {
-        send(Wire.gitCreatePr(project: project, title: title, body: body, closeIssue: closeIssue))
+    func gitCreatePr(project: String, title: String, body: String, draft: Bool, closeIssue: Bool?) {
+        send(Wire.gitCreatePr(project: project, title: title, body: body, draft: draft, closeIssue: closeIssue))
     }
     func gitPull(project: String) { send(Wire.gitPull(project: project)) }
     func gitFetch(project: String) { send(Wire.gitFetch(project: project)) }
@@ -1795,6 +1821,7 @@ final class LpmClient: NSObject {
     func todoUpdate(id: String, nextOn: String) { send(Wire.todoUpdate(id: id, nextOn: nextOn)) }
     func todoMove(id: String, before: String?, after: String?) { send(Wire.todoMove(id: id, before: before, after: after)) }
     func todoRemove(id: String) { send(Wire.todoRemove(id: id)) }
+    func todoResult(id: String) { send(Wire.todoResult(id: id)) }
     func requestQueued() { send(Wire.queued()) }
     func queuePrompt(project: String, terminalId: String, text: String, todo: String?, at: Double?,
                      draft: String?) {
@@ -1869,6 +1896,12 @@ final class LpmClient: NSObject {
     func setAgentMode(project: String, terminalId: String, mode: String, reqId: String) {
         send(Wire.setAgentMode(project: project, terminalId: terminalId, mode: mode, reqId: reqId))
     }
+    func chatModel(project: String, terminalId: String, reqId: String) {
+        send(Wire.chatModel(project: project, terminalId: terminalId, reqId: reqId))
+    }
+    func setChatModel(project: String, terminalId: String, model: String, effort: String, reqId: String) {
+        send(Wire.setChatModel(project: project, terminalId: terminalId, model: model, effort: effort, reqId: reqId))
+    }
     func undoTurns(terminalId: String, reqId: String) {
         send(Wire.undoTurns(terminalId: terminalId, reqId: reqId))
     }
@@ -1914,6 +1947,8 @@ final class LpmClient: NSObject {
     func updateUnschedule() { send(Wire.updateUnschedule()) }
     func keepAwake() { send(Wire.keepAwake()) }
     func keepAwakeSet(mode: String, minutes: Int?) { send(Wire.keepAwakeSet(mode: mode, minutes: minutes)) }
+    func disk() { send(Wire.disk()) }
+    func diskClean() { send(Wire.diskClean()) }
     func power() { send(Wire.power()) }
     func lockScreen() { send(Wire.lockScreen()) }
     func sleepNow() { send(Wire.sleepNow()) }
@@ -2330,6 +2365,11 @@ final class LpmClient: NSObject {
             case .locatePath(let located): self.onLocatePath?(located)
             case .serviceOp(let error):
                 if let error { self.onActionError?(error) } else { self.onProjectsChanged?() }
+            case .startReply(let project, let error): self.onStartReply?(project, error)
+            case .toggleReply(let project, let service, let error): self.onToggleReply?(project, service, error)
+            case .restartReply(let project, let service, let error):
+                self.onRestartReply?(project, service, error)
+                if error == nil { self.onProjectsChanged?() }
             case .projectsChanged: self.onProjectsChanged?()
             case .statusChanged(let proj): self.onStatusChanged?(proj)
             case .git(let proj, let snapshot, let error):
@@ -2364,6 +2404,7 @@ final class LpmClient: NSObject {
             case .runAfter(let waits): self.onRunAfter?(waits)
             case .tellWhen(let event): self.onTellWhen?(event)
             case .todos(let rev, let items, let error): self.onTodos?(rev, items, error)
+            case .todoResult(let result): self.onTodoResult?(result)
             case .queued(let rev, let items, let refused, let reqId):
                 // A kept prompt that's refused stays kept, not put back in the field.
                 self.onQueued?(rev, items, reqId == nil ? refused : nil)
@@ -2421,6 +2462,8 @@ final class LpmClient: NSObject {
             case .updateUnschedule(let cancelled): self.onUpdateUnschedule?(cancelled)
             case .keepAwake(let state): self.onKeepAwake?(state)
             case .keepAwakeSet(let state, let error): self.onKeepAwakeSet?(state, error)
+            case .disk(let state): self.onDisk?(state)
+            case .diskClean(let state, let error): self.onDiskClean?(state, error)
             case .power(let state): self.onPower?(state)
             case .powerSet(let action, let state, let error): self.onPowerSet?(action, state, error)
             case .launchLpm(let error): self.onLaunchLpm?(error)
@@ -2436,6 +2479,7 @@ final class LpmClient: NSObject {
             case .stopAgent(let reqId, let back, let error): self.onStopAgent?(reqId, back, error)
             case .takeBack(let reqId, let taken, let error): self.onTakeBack?(reqId, taken, error)
             case .setAgentMode(let reqId, let mode, let error): self.onAgentMode?(reqId, mode, error)
+            case .chatModel(let reqId, let model, let error): self.onChatModel?(reqId, model, error)
             case .undoTurns(let reqId, let turns, let error): self.onUndoTurns?(reqId, turns, error)
             case .undoTurnPlan(let reqId, let plan, let error): self.onUndoTurnPlan?(reqId, plan, error)
             case .undoTurn(let reqId, let undo, let error): self.onUndoTurn?(reqId, undo, error)
@@ -2473,7 +2517,9 @@ final class LpmClient: NSObject {
             case .historyFolders(let folders): self.onHistoryFolders?(folders)
             case .historyCreateFolder(let folder, let error): self.onHistoryCreateFolder?(folder, error)
             case .listDirs(let listing, let error): self.onListDirs?(listing, error)
+            case .makeDir(let listing, let error): self.onMakeDir?(listing, error)
             case .listSshHosts(let hosts, let error): self.onListSshHosts?(hosts, error)
+            case .checkSshProject(let reqId, let answer): self.onCheckSshProject?(reqId, answer)
             case .machines(let machines): self.onMachines?(machines)
             case .machinePair(let slug, let offer, let error): self.onMachinePair?(slug, offer, error)
             case .createProject(let name, let error): self.onCreateProject?(name, error)

@@ -159,3 +159,31 @@ describe("ServiceForm's port", () => {
     expect(await save("api", "pnpm api")).toMatchObject({ api: { cmd: "pnpm api", port: 3000 } });
   });
 });
+
+describe("closing the ServiceForm", () => {
+  const web = { name: "web", cmd: "pnpm dev", cwd: "", port: 3000 } as ServiceInfo;
+  const button = (label: string) =>
+    [...document.querySelectorAll("button")].filter((b) => b.textContent?.trim() === label).at(-1);
+  const settle = () => act(async () => void (await new Promise((r) => setTimeout(r, 60))));
+
+  it("offers Save for a changed service, and only Discard while a field is wrong", async () => {
+    disk.config = "name: notes\nroot: ~/notes\nservices:\n  web:\n    cmd: pnpm dev\n    port: 3000\n";
+    const onClose = vi.fn();
+    show(undefined, { services: [web], editing: web, onClose });
+    await settle();
+    type("cmd", "");
+    await settle();
+    await act(async () => button("Cancel")!.click());
+    expect(document.body.textContent).toMatch(/Discard your changes to web\?They can't be saved yet\. \S/);
+    expect(button("Save")).toBeUndefined();
+    await act(async () => button("Cancel")!.click());
+
+    type("cmd", "pnpm start");
+    await settle();
+    await act(async () => button("Cancel")!.click());
+    expect(document.body.textContent).toContain("Save your changes to web?");
+    await act(async () => button("Save")!.click());
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(YAML.parse(disk.config).services.web.cmd).toBe("pnpm start");
+  });
+});

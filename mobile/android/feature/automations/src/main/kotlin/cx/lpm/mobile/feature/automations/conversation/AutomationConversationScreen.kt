@@ -17,6 +17,7 @@ import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.BlockReading
 import cx.lpm.mobile.core.designsystem.component.GlassCapsuleButton
 import cx.lpm.mobile.core.designsystem.component.GlassIconButton
+import cx.lpm.mobile.core.designsystem.component.ListCard
 import cx.lpm.mobile.core.designsystem.component.LpmTopBar
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AutomationAsk
@@ -27,7 +28,8 @@ import cx.lpm.mobile.feature.automations.R
  * turns top to bottom, a reply on its way or the run's live output at the end, the
  * reader's mini player over the reply box ([speechBar], with the block it's speaking
  * highlighted and followed through [reading]; [onUserScroll] hears the reader drag the
- * conversation) and the reply box ([composer]) for an agent's run.
+ * conversation) and the reply box ([composer]) for an agent's run, or [fixRows] under a
+ * command that failed.
  */
 @Composable
 fun AutomationConversationScreen(
@@ -44,6 +46,7 @@ fun AutomationConversationScreen(
     onSendCheck: (String) -> Unit = {},
     askCard: @Composable (AutomationAsk) -> Unit = {},
     readAloud: @Composable (MessageUi) -> Unit = {},
+    fixRows: @Composable (prompt: String) -> Unit = {},
     composer: @Composable () -> Unit = {}
 ) {
     Column(
@@ -106,6 +109,7 @@ fun AutomationConversationScreen(
                 } else if (state.liveRunGoes || olderMacsRun) {
                     LiveRunBody(state)
                 }
+                state.fixPrompt?.let { prompt -> ListCard { fixRows(prompt) } }
                 state.runActions?.let { AutomationRunActions(it, onRunAgain, onContinue) }
                 state.runAsks.forEach { ask -> key(ask.id) { askCard(ask) } }
             }

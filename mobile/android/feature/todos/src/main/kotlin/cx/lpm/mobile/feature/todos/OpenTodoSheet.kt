@@ -27,6 +27,11 @@ internal fun OpenTodoSheet(
                 onClose()
                 actions.openTab(project, tab)
             },
+            loadResult = { actions.loadResult(todo) },
+            openChanges = { project ->
+                onClose()
+                actions.openChanges(project)
+            },
             media = actions.media.closing(onClose)
         ),
         onDismiss = onClose

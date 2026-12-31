@@ -5,6 +5,8 @@ import { BrowserTools, type BrowserToolsProps } from "./BrowserTools";
 import { BrowserToolsMenu } from "./BrowserToolsMenu";
 import { LoadingLine } from "./LoadingLine";
 import { PageErrorsButton } from "./PageErrorsButton";
+import { PageWidthLabel } from "./PageWidthLabel";
+import { PageZoomButton } from "./PageZoomButton";
 import { PickButton } from "./PickButton";
 import { ReloadButton } from "./ReloadButton";
 import { TOOLBAR_BTN } from "./toolbarButton";
@@ -12,7 +14,6 @@ import type { PageLoading } from "./usePageLoading";
 import { useToolbarFold } from "./useToolbarFold";
 
 interface BrowserToolbarProps extends BrowserToolsProps {
-  projectName: string;
   loading: PageLoading | null;
   onBack: () => void;
   onForward: () => void;
@@ -23,7 +24,6 @@ interface BrowserToolbarProps extends BrowserToolsProps {
 }
 
 export function BrowserToolbar({
-  projectName,
   loading,
   onBack,
   onForward,
@@ -32,11 +32,11 @@ export function BrowserToolbar({
   children,
   ...tools
 }: BrowserToolbarProps) {
-  const { id, pick, squeezed } = tools;
+  const { id, projectName, pick, fit, zoom } = tools;
   const fieldRef = useRef<HTMLDivElement>(null);
   const toolsRef = useRef<HTMLDivElement>(null);
-  const labelled = useBrowserWidths((s) => s.widths[id] !== undefined);
-  const folded = useToolbarFold(fieldRef, toolsRef, `${labelled} ${squeezed !== null} ${pick.picking}`);
+  const width = useBrowserWidths((s) => s.widths[id]);
+  const folded = useToolbarFold(fieldRef, toolsRef, `${width !== undefined} ${fit !== null} ${zoom.level !== 1} ${pick.picking} ${pick.count} ${pick.target?.to}`);
 
   return (
     <div className="relative flex items-center gap-1 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1.5">
@@ -54,6 +54,8 @@ export function BrowserToolbar({
       <div ref={toolsRef} className="flex shrink-0 items-center gap-1">
         {folded ? (
           <>
+            <PageZoomButton zoom={zoom} disabled={tools.disabled} />
+            {fit !== null && width !== undefined && <PageWidthLabel width={width} fit={fit} />}
             {pick.picking && <PickButton pick={pick} disabled={tools.disabled} className={TOOLBAR_BTN} />}
             <BrowserToolsMenu {...tools} />
           </>

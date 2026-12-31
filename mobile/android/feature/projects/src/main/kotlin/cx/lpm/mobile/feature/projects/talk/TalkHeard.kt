@@ -26,11 +26,13 @@ import cx.lpm.mobile.core.data.talk.TalkState
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.trimmingWhitespace
 import cx.lpm.mobile.feature.projects.R
 
 /**
  * The sentence the plan or answer came from, as it was heard or typed, and the changes
- * said to the plan since (iOS `TalkHeard`). Change keeps the plan and asks what to change.
+ * said to the plan since; for a change that couldn't be made, only what was said as the
+ * change (iOS `TalkHeard`). Change keeps the plan and asks what to change.
  */
 @Composable
 internal fun TalkHeard(talk: TalkState, onChange: (() -> Unit)? = null) {
@@ -45,11 +47,15 @@ internal fun TalkHeard(talk: TalkState, onChange: (() -> Unit)? = null) {
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                stringResource(R.string.talk_heard, talk.sentence),
+                if (talk.changing) {
+                    stringResource(R.string.talk_change_line, talk.text.trimmingWhitespace())
+                } else {
+                    stringResource(R.string.talk_heard, talk.sentence)
+                },
                 style = type.callout,
                 color = colors.label
             )
-            talk.changes.forEach { change ->
+            talk.changes.takeUnless { talk.changing }.orEmpty().forEach { change ->
                 Text(
                     stringResource(R.string.talk_changed_line, change),
                     style = type.footnote,

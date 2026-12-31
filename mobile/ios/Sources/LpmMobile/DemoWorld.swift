@@ -141,8 +141,13 @@ struct DemoWorld {
     // Keep awake: the demo Mac starts kept awake while its agents work.
     var keepAwakeMode = "agents"
     var keepAwakeEndsAt: Date?
+    // A set time picked while it follows agents goes back to them.
+    var keepAwakeAgentsAfter = false
     // Lock or Sleep: whether the demo Mac sleeps once its agents finish.
     var powerArmed = false
+    // The disk: which item a cleanup is on, and whether one made room.
+    var diskStep: Int?
+    var diskCleaned = false
     // lpm commands: the global list, and each project's own once it's asked for.
     var commandsGlobal = DemoWorld.globalCommandsSeed
     var commandsByProject: [String: CommandList] = [:]
@@ -223,6 +228,9 @@ struct DemoWorld {
         var limitStop: [String: Any]?
         // The permission mode its Claude is in.
         var mode = "default"
+        // The model and level its agent runs on; empty for the ones it starts with.
+        var model = ""
+        var effort = ""
         // Where its chat and a fork of it part, as forking it here set them (`ForkMark`).
         var forks: [[String: Any]] = []
         // On a fork: its number among the forks of its conversation, and the tab that

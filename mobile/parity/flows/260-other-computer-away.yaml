@@ -24,6 +24,10 @@ tags: [demo, projects, machines]
 - extendedWaitUntil:
     visible: "Didn't wake.*"
     timeout: 15000
+# What to check, in the desktop's words.
+- assertVisible: "It may be shut down or running on battery.*"
+- waitForAnimationToEnd:
+    timeout: 3000
 - takeScreenshot: 3-didnt-wake
 - tapOn: ".*photo-sorter-sync.*"
 - extendedWaitUntil:

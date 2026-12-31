@@ -215,6 +215,7 @@ export function GlobalTerminalsView({
             items={footerItems}
             layout={layout}
             onRunAction={handleRunAction}
+            active={visible}
           />
         </div>
 

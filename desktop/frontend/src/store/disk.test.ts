@@ -73,7 +73,7 @@ describe("checking", () => {
     useDisk.getState().open();
     await scanned();
     expect(ids()).toEqual(["build/web"]);
-    expect(useDisk.getState().left.map((l) => l.why)).toEqual(["Its services are running", "Couldn't be checked"]);
+    expect(useDisk.getState().left.map((l) => l.why)).toEqual(["Its services are running", "It couldn't be read"]);
     expect(useDisk.getState().disk?.free).toBe(1000);
   });
 
@@ -139,6 +139,47 @@ describe("checking", () => {
     expect(api.readPlaces).toHaveBeenCalledTimes(1);
   });
 
+  it("keeps the last list while it checks again, and renews it place by place", async () => {
+    api.lookIn.mockImplementation(async (_: string, { id }: DiskPlace) => ({
+      items: [item(id.replace("project", "build"))],
+      leftAlone: id === "project/api" ? { why: "Its services are running", inUse: true } : null,
+    }));
+    void useDisk.getState().scan();
+    await scanned();
+    const before = useDisk.getState().checkedAt;
+    const answers: ((look: DiskLook) => void)[] = [];
+    api.lookIn.mockImplementation(() => new Promise((resolve) => answers.push(resolve)));
+    useDisk.getState().pick("build", false, [item("build/api")]);
+    api.readPicksOn.mockResolvedValue(useDisk.getState().picks);
+    void useDisk.getState().scan();
+    await vi.waitFor(() => expect(answers).toHaveLength(2));
+    expect(ids()).toEqual(["build/web", "build/api"]);
+    expect(useDisk.getState()).toMatchObject({ checkedAt: null, sizesFrom: before, toCheck: 2 });
+    expect(useDisk.getState().left).toHaveLength(1);
+    await useDisk.getState().clean();
+    expect(api.cleanItem).not.toHaveBeenCalled();
+
+    answers[1]!(found());
+    await vi.waitFor(() => expect(ids()).toEqual(["build/web"]));
+    expect(useDisk.getState().left).toEqual([]);
+    answers[0]!(found(item("build/web", { bytes: 70 })));
+    await scanned();
+    expect(useDisk.getState().items).toMatchObject([{ id: "build/web", bytes: 70 }]);
+    expect(useDisk.getState().sizesFrom).toBeNull();
+  });
+
+  it("drops what is in a place that is gone, and starts empty on another computer", async () => {
+    void useDisk.getState().scan();
+    await scanned();
+    api.readPlaces.mockResolvedValue([place("project/api")]);
+    void useDisk.getState().scan();
+    await scanned();
+    expect(ids()).toEqual(["build/api"]);
+    void useDisk.getState().scan("aaaaaaaa");
+    expect(ids()).toEqual([]);
+    expect(useDisk.getState().sizesFrom).toBeNull();
+  });
+
   it("asks for an update when the other computer's lpm is too old", async () => {
     api.readPlaces.mockRejectedValue("Command disk_places not found");
     await useDisk.getState().scan("aaaaaaaa");
@@ -175,6 +216,29 @@ describe("cleaning", () => {
     await over;
     expect(api.cleanItem).toHaveBeenCalledTimes(1);
     expect(useDisk.getState().run?.over).toBe(true);
+  });
+
+  it("cleans one row alone, and leaves every tick as it was", async () => {
+    useDisk.getState().pick("build", false, [item("build/api")]);
+    const { picks } = useDisk.getState();
+    await useDisk.getState().cleanThese("", [item("build/api")]);
+    expect(api.cleanItem.mock.calls.map(([, one]) => one.id)).toEqual(["build/api"]);
+    expect(useDisk.getState().picks).toEqual(picks);
+    useDisk.getState().finish();
+    expect(ids()).toEqual(["build/web"]);
+    expect(api.savePickOn).toHaveBeenCalledTimes(1);
+  });
+
+  it("checks a computer that was cleaned before anyone looked at it", async () => {
+    useDisk.getState().open();
+    api.lookIn.mockClear();
+    await useDisk.getState().cleanThese("aaaaaaaa", [item("build/web")]);
+    expect(api.cleanItem).toHaveBeenCalledWith("aaaaaaaa", item("build/web"));
+    expect(useDisk.getState()).toMatchObject({ machine: "aaaaaaaa", items: [], checkedAt: null });
+    expect(api.lookIn).not.toHaveBeenCalled();
+    useDisk.getState().finish();
+    await scanned();
+    expect(api.lookIn).toHaveBeenCalledTimes(2);
   });
 
   it("goes on past an item that couldn't be deleted", async () => {
@@ -340,6 +404,19 @@ describe("remembering what is ticked", () => {
     useDisk.getState().reset();
     expect(ticked()).toEqual(["build/web", "build/api"]);
     await vi.waitFor(() => expect(api.resetPicksOn).toHaveBeenCalledWith(""));
+  });
+
+  it("unticks what was only for this once", async () => {
+    api.lookIn.mockImplementation(async (_: string, { id }: DiskPlace) =>
+      found(item(id.replace("project", "build")), item(id.replace("project", "packages"), { group: "packages", tick: false })),
+    );
+    useDisk.getState().open();
+    await scanned();
+    useDisk.getState().pick("packages", true);
+    await useDisk.getState().clean(false, ["packages"]);
+    expect(api.cleanItem.mock.calls.map(([, one]) => one.id)).toContain("packages/web");
+    expect(useDisk.getState().picks).toEqual(NO_PICKS);
+    expect(api.savePickOn).toHaveBeenLastCalledWith("", { group: "packages", items: null, on: null });
   });
 
   it("forgets the tick of what is deleted for good", async () => {

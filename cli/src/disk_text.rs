@@ -2,7 +2,8 @@
 
 use crate::disk::{Cleaned, Found, Group, Item};
 use crate::style::Style;
-use crate::util::relative;
+use crate::term::write_stderr;
+use crate::util::{cut, relative};
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::HashMap;
@@ -48,13 +49,6 @@ pub fn full_name(group: &Group, item: &Item) -> String {
     format!("{} · {}", group.name, item.title())
 }
 
-fn cut(name: &str) -> String {
-    match name.chars().count() > LONGEST_NAME {
-        true => name.chars().take(LONGEST_NAME - 1).chain(['…']).collect(),
-        false => name.to_string(),
-    }
-}
-
 fn row(s: &Style, item: &Item, mark: &str, width: usize, now_ms: i64) -> String {
     let used = item
         .used_at
@@ -65,7 +59,7 @@ fn row(s: &Style, item: &Item, mark: &str, width: usize, now_ms: i64) -> String 
         .collect();
     let line = format!(
         "    {mark} {:<width$}  {:>8}  {}  {}",
-        cut(&item.title()),
+        cut(&item.title(), LONGEST_NAME),
         size(item.bytes),
         s.dim(&item.id),
         s.dim(&about.join(" · ")),
@@ -75,7 +69,7 @@ fn row(s: &Style, item: &Item, mark: &str, width: usize, now_ms: i64) -> String 
 
 fn widest<'a>(items: impl Iterator<Item = &'a Item>) -> usize {
     items
-        .map(|item| cut(&item.title()).chars().count())
+        .map(|item| cut(&item.title(), LONGEST_NAME).chars().count())
         .max()
         .unwrap_or(0)
 }
@@ -258,8 +252,8 @@ impl Progress {
 
     fn now(&self, step: &Value) -> Option<String> {
         let what = match (step["checking"].as_str(), step["cleaning"].as_str()) {
-            (Some(place), _) => format!("Checking {}", cut(place)),
-            (_, Some(id)) => format!("Cleaning {}", cut(self.name(id))),
+            (Some(place), _) => format!("Checking {}", cut(place, LONGEST_NAME)),
+            (_, Some(id)) => format!("Cleaning {}", cut(self.name(id), LONGEST_NAME)),
             _ => return None,
         };
         Some(format!("{what}… {} of {}", step["nth"], step["of"]))
@@ -274,10 +268,6 @@ impl Progress {
             write_stderr("\r\x1b[K");
         }
     }
-}
-
-fn write_stderr(text: &str) {
-    crate::printing::write_to("stderr", std::io::stderr(), format_args!("{text}"));
 }
 
 #[cfg(test)]

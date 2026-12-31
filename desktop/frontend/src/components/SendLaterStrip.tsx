@@ -18,6 +18,7 @@ import { SendLaterStripDot } from "./SendLaterStripDot";
 export function SendLaterStrip({ historyKey, editing }: { historyKey: string; editing?: string }) {
   const all = useSendLater((s) => s.items);
   const holds = useSendLater((s) => s.holds);
+  const left = useSendLater((s) => s.left);
   const items = useMemo(
     () => all.filter((i) => i.historyKey === historyKey && !isQueued(i) && i.id !== editing),
     [all, historyKey, editing],
@@ -46,7 +47,7 @@ export function SendLaterStrip({ historyKey, editing }: { historyKey: string; ed
 
   if (!any) return null;
 
-  const statusOf = (item: ScheduledPrompt) => promptStatus(item, holds[item.id], now);
+  const statusOf = (item: ScheduledPrompt) => promptStatus(item, holds[item.id], now, left[item.id]);
 
   const labelOf = (group: StripGroup, first: boolean) => {
     const [lead] = group.items;

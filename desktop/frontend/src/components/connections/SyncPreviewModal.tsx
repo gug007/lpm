@@ -1,27 +1,18 @@
 import { useState } from "react";
-import { ArrowRight, RefreshCw, Trash2, X } from "lucide-react";
+import { RefreshCw, X } from "lucide-react";
 import { Modal } from "../ui/Modal";
 import { PeerSetAutoSync, PeerSyncRun } from "../../../bridge/commands";
+import { plural } from "../../projectArchive";
+import { useNow } from "../../hooks/useNow";
 import { MACHINE as M } from "../../machineWords";
-
-export interface SyncItem {
-  kind: "project" | "global" | "template" | "skill" | "kept-skill" | "shared-skill";
-  // A kept-skill names its project too, as `<project>/<skill>`.
-  name: string;
-  direction: "toLocal" | "toRemote";
-  localMtime: number;
-  remoteMtime: number;
-  // Changed on both Macs since they last matched; one version wins.
-  conflict?: boolean;
-  // Removes the file on the destination side rather than copying content.
-  deleted?: boolean;
-}
+import { syncItemKey, type SyncItem } from "../../peer/syncItems";
+import { SyncItemRow } from "./SyncItemRow";
 
 export interface SyncRunResult {
   applied: number;
   pushed: number;
   errors: string[];
-  conflicts?: string[];
+  conflicts?: SyncItem[];
   backupPath?: string;
 }
 
@@ -34,74 +25,13 @@ const KIND_ORDER: { kind: SyncItem["kind"]; label: string }[] = [
   { kind: "shared-skill", label: "Shared skills" },
 ];
 
-function itemLabel(item: SyncItem): string {
-  if (item.kind === "skill") return `/${item.name}`;
-  if (item.kind !== "kept-skill") return item.name;
-  const cut = item.name.lastIndexOf("/");
-  return `/${item.name.slice(cut + 1)} in ${item.name.slice(0, cut)}`;
-}
-
-function DirectionArrow({
-  direction,
-  peerName,
-}: {
-  direction: SyncItem["direction"];
-  peerName: string;
-}) {
-  const from = direction === "toRemote" ? M.ThisMachine : peerName;
-  const to = direction === "toRemote" ? peerName : M.ThisMachine;
-  return (
-    <span className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--text-muted)]">
-      <span className="max-w-[90px] truncate">{from}</span>
-      <ArrowRight size={11} className="shrink-0 text-[var(--text-muted)]" />
-      <span className="max-w-[90px] truncate">{to}</span>
-    </span>
-  );
-}
-
-function RemoveLabel({
-  kind,
-  direction,
-  peerName,
-}: {
-  kind: SyncItem["kind"];
-  direction: SyncItem["direction"];
-  peerName: string;
-}) {
-  const where = direction === "toRemote" ? peerName : M.ThisMachine;
-  const what = kind === "skill" || kind === "kept-skill" || kind === "shared-skill" ? "skill" : "file";
-  return (
-    <span
-      className="flex shrink-0 items-center gap-1 text-[11px] text-[var(--accent-red)]"
-      title={`This ${what} was deleted and will be removed on ${where}. A backup is kept.`}
-    >
-      <Trash2 size={11} className="shrink-0" />
-      <span className="max-w-[120px] truncate">Removed on {where}</span>
-    </span>
-  );
-}
-
-function ConflictBadge() {
-  return (
-    <span
-      title={`Changed on both ${M.plural} — one version is kept, with a backup of the other.`}
-      className="shrink-0 rounded-full px-1.5 py-0.5 text-[10px] font-medium"
-      style={{
-        color: "var(--accent-amber)",
-        backgroundColor: "color-mix(in srgb, var(--accent-amber) 14%, transparent)",
-      }}
-    >
-      Both changed
-    </span>
-  );
-}
-
 export function SyncPreviewModal({
   open,
   peerName,
   slug,
   items,
   keeps = false,
+  inStep = false,
   onClose,
   onSynced,
 }: {
@@ -111,17 +41,35 @@ export function SyncPreviewModal({
   items: SyncItem[];
   // This sync turns on keeping the two in step.
   keeps?: boolean;
+  // They already sync by themselves, so whatever was left out would follow soon.
+  inStep?: boolean;
   onClose: (synced: boolean) => void;
   onSynced?: () => void;
 }) {
   const [running, setRunning] = useState(false);
   const [result, setResult] = useState<SyncRunResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [leftOut, setLeftOut] = useState<ReadonlySet<string>>(new Set());
+  useNow(open && !result, 30_000);
+
+  const picks = !keeps && !inStep;
+  const ticked = (item: SyncItem) => !picks || !leftOut.has(syncItemKey(item));
+  const count = items.filter(ticked).length;
+  const tick = (item: SyncItem, on: boolean) => {
+    if (running) return;
+    setLeftOut((prev) => {
+      const next = new Set(prev);
+      if (on) next.delete(syncItemKey(item));
+      else next.add(syncItemKey(item));
+      return next;
+    });
+  };
 
   const close = () => {
     if (running) return;
     setResult(null);
     setError(null);
+    setLeftOut(new Set());
     onClose(result !== null);
   };
 
@@ -137,7 +85,7 @@ export function SyncPreviewModal({
         onClose(true);
         return;
       }
-      const r = (await PeerSyncRun(slug, items)) as SyncRunResult;
+      const r = (await PeerSyncRun(slug, items.filter((item) => !ticked(item)))) as SyncRunResult;
       if (keeps) await PeerSetAutoSync(slug, true);
       setResult(r);
       onSynced?.();
@@ -236,22 +184,13 @@ export function SyncPreviewModal({
               </p>
               <div className="divide-y divide-[var(--border)] overflow-hidden rounded-xl border border-[var(--border)]">
                 {g.rows.map((it) => (
-                  <div
-                    key={`${it.kind}:${it.name}`}
-                    className="flex items-center justify-between gap-3 px-3 py-2"
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span className="min-w-0 truncate text-[13px] text-[var(--text-primary)]">
-                        {itemLabel(it)}
-                      </span>
-                      {it.conflict && <ConflictBadge />}
-                    </div>
-                    {it.deleted ? (
-                      <RemoveLabel kind={it.kind} direction={it.direction} peerName={peerName} />
-                    ) : (
-                      <DirectionArrow direction={it.direction} peerName={peerName} />
-                    )}
-                  </div>
+                  <SyncItemRow
+                    key={syncItemKey(it)}
+                    item={it}
+                    peerName={peerName}
+                    ticked={ticked(it)}
+                    onTick={picks ? (on) => tick(it, on) : undefined}
+                  />
                 ))}
               </div>
             </div>
@@ -273,14 +212,14 @@ export function SyncPreviewModal({
           <button
             type="button"
             onClick={confirm}
-            disabled={running || (items.length === 0 && !matches)}
+            disabled={running || (count === 0 && !matches)}
             className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-[13px] font-medium text-[var(--bg-primary)] shadow-sm transition-opacity hover:opacity-90 disabled:opacity-40"
           >
             {running
               ? "Syncing…"
               : matches
                 ? "Keep in sync"
-                : `Sync ${items.length} item${items.length === 1 ? "" : "s"}`}
+                : `Sync ${plural(count, "item")}`}
           </button>
         )}
       </div>

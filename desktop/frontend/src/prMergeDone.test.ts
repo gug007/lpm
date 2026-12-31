@@ -66,7 +66,7 @@ describe("afterMerge", () => {
     await afterMerge("/p", 42, false, { base: "main" });
     offered()!.onClick();
     await vi.waitFor(() =>
-      expect(mocks.error).toHaveBeenCalledWith("Switch to main: Your local changes would be overwritten", { id: "t1" }),
+      expect(mocks.error).toHaveBeenCalledWith("Couldn't switch to main: Your local changes would be overwritten", { id: "t1" }),
     );
     expect(mocks.pull).not.toHaveBeenCalled();
   });

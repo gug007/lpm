@@ -20,6 +20,7 @@ export function LoginDialog({
   rows,
   projects,
   touchId,
+  onePassword,
   shareable = true,
   onSave,
   onClose,
@@ -33,6 +34,8 @@ export function LoginDialog({
   rows: SiteRow[];
   projects: string[];
   touchId: boolean;
+  /** A login can be picked from 1Password. */
+  onePassword: boolean;
   /** False for a paired server's project: its logins are its own, and filled
    * on a computer nobody can sign in on by hand. */
   shareable?: boolean;
@@ -60,6 +63,7 @@ export function LoginDialog({
         rows={rows}
         projects={projects}
         touchId={touchId}
+        onePassword={onePassword}
         shareable={shareable}
         onSave={(login) => onSave(login, target.editing)}
         onChangePassword={(row, password) =>

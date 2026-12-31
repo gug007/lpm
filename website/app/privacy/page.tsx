@@ -142,8 +142,9 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>1Password</strong>: only when you pick a 1Password item for
-            a project&rsquo;s env, or start something whose env points at one.
-            The desktop app reads it with 1Password&rsquo;s own command line
+            a project&rsquo;s env or as a site&rsquo;s login, start something
+            whose env points at one, or lpm signs an agent in with one. The
+            desktop app reads it with 1Password&rsquo;s own command line
             tool, under your account.
           </li>
           <li>

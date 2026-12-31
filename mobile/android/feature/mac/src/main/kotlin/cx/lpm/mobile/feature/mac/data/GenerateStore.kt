@@ -5,8 +5,9 @@ import cx.lpm.mobile.core.data.client.answerGenerate
 import cx.lpm.mobile.core.data.client.requestGenerateRequests
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.SessionStore
+import cx.lpm.mobile.core.model.GenerateAnswer
+import cx.lpm.mobile.core.model.GenerateBatch
 import cx.lpm.mobile.core.model.GenerateRequest
-import cx.lpm.mobile.core.model.trimmingWhitespace
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,11 +20,20 @@ data class GenerateState(
     val answering: String? = null,
     val error: String? = null,
     /** Requests swiped away here; they stay open on the Mac. */
-    val setAside: Set<String> = emptySet()
+    val setAside: Set<String> = emptySet(),
+    /**
+     * Answers sent one at a time: the project's yes comes after the prompts changed
+     * here, since it starts what else the project has waiting.
+     */
+    val next: List<GenerateAnswer> = emptyList()
 ) {
-    /** The request the sheet shows: the oldest one not set aside. */
-    val shown: GenerateRequest? get() = requests.firstOrNull { it.id !in setAside }
-    val waiting: Int get() = maxOf(0, requests.size - 1)
+    /**
+     * The requests the sheet shows, those not set aside: the oldest with the others its
+     * agent waits for in the same project.
+     */
+    val batch: GenerateBatch
+        get() = GenerateBatch.askedTogether(requests.filter { it.id !in setAside })
+    val waiting: Int get() = maxOf(0, requests.size - maxOf(1, batch.requests.size))
 }
 
 /**
@@ -53,7 +63,7 @@ class GenerateStore(private val session: MacSession) : SessionStore {
     }
 
     override fun onConnectionReset() {
-        mutable.update { it.copy(answering = null, error = null) }
+        mutable.update { it.copy(answering = null, next = emptyList(), error = null) }
     }
 
     private fun apply(list: List<GenerateRequest>) {
@@ -65,6 +75,7 @@ class GenerateStore(private val session: MacSession) : SessionStore {
                 answering = it.answering?.takeIf { id -> id in open }
             )
         }
+        sendNext()
     }
 
     private fun answered(id: String, error: String?) {
@@ -72,23 +83,29 @@ class GenerateStore(private val session: MacSession) : SessionStore {
             it.copy(
                 answering = it.answering?.takeIf { current -> current != id },
                 error = error,
-                requests = it.requests.filter { r -> error != null || r.id != id }
+                requests = it.requests.filter { r -> error != null || r.id != id },
+                next = if (error == null) it.next else emptyList()
             )
         }
+        sendNext()
     }
 
-    fun answer(request: GenerateRequest, decision: String, prompt: String, key: String) {
-        mutable.update { it.copy(error = null, answering = request.id) }
-        val edited = prompt.trimmingWhitespace()
-        session.client?.answerGenerate(
-            id = request.id,
-            decision = decision,
-            prompt = edited.takeIf { it.isNotEmpty() && it != request.prompt },
-            key = if (decision == "deny") null else key.trimmingWhitespace()
-        )
+    fun answer(answers: List<GenerateAnswer>) {
+        mutable.update { it.copy(error = null, answering = null, next = answers) }
+        sendNext()
     }
 
-    fun setAside(request: GenerateRequest) {
-        mutable.update { it.copy(setAside = it.setAside + request.id) }
+    private fun sendNext() {
+        val state = mutable.value
+        if (state.answering != null || state.next.isEmpty()) return
+        val open = state.requests.map { it.id }.toSet()
+        val left = state.next.dropWhile { it.id !in open }
+        val answer = left.firstOrNull()
+        mutable.update { it.copy(answering = answer?.id, next = left.drop(1)) }
+        answer?.let { session.client?.answerGenerate(it.id, it.decision, it.prompt, it.key) }
+    }
+
+    fun setAside(requests: List<GenerateRequest>) {
+        mutable.update { it.copy(setAside = it.setAside + requests.map { r -> r.id }) }
     }
 }

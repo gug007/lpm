@@ -29,6 +29,8 @@ pub struct AiCliAvailability {
     pub codex: bool,
     pub gemini: bool,
     pub opencode: bool,
+    /// The ones a terminal wouldn't find either, and what installs each.
+    pub missing: Vec<crate::agent_install::MissingAgent>,
 }
 
 // Name = snake("CheckAICLIs") as emitted by the binding generator.
@@ -39,6 +41,7 @@ pub fn check_aicl_is() -> AiCliAvailability {
         codex: crate::sys::which("codex"),
         gemini: crate::sys::which("gemini"),
         opencode: crate::sys::which("opencode"),
+        missing: crate::agent_install::missing(),
     }
 }
 

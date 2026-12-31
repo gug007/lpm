@@ -11,6 +11,7 @@ export function SignInSegmented<T extends string>({
   onChange,
   disabled,
   detail,
+  hint,
   hideLegend = false,
 }: {
   legend: string;
@@ -19,6 +20,8 @@ export function SignInSegmented<T extends string>({
   onChange: (value: T) => void;
   disabled: boolean;
   detail?: ReactNode;
+  /** In place of what the picked choice means. */
+  hint?: ReactNode;
   /** For a row that already names the setting. */
   hideLegend?: boolean;
 }) {
@@ -45,11 +48,12 @@ export function SignInSegmented<T extends string>({
         }))}
       />
       {detail}
-      {picked?.hint && (
-        <p className="text-[11.5px] leading-snug text-[var(--text-muted)]">
-          {picked.hint}
-        </p>
-      )}
+      {hint ??
+        (picked?.hint && (
+          <p className="text-[11.5px] leading-snug text-[var(--text-muted)]">
+            {picked.hint}
+          </p>
+        ))}
     </fieldset>
   );
 }

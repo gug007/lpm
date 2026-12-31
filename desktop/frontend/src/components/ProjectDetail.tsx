@@ -26,7 +26,7 @@ import { DeleteServiceDialog } from "./project-detail/DeleteServiceDialog";
 import { ServiceContextMenu } from "./project-detail/ServiceContextMenu";
 import { ServiceForm } from "./project-detail/ServiceForm";
 import { ResumeSessionModal } from "./project-detail/ResumeSessionModal";
-import { continueTodoChat, launchRemoteAgent, resumeRemoteSession } from "../remoteAgentTabs";
+import { continueTodoChat, launchRemoteAgent, resumeRemoteSession, runRemoteInstall } from "../remoteAgentTabs";
 import { todoReopened } from "../todoChat";
 import { attachTodoTab } from "../todoRun";
 import { todoTabRef } from "../todos";
@@ -96,6 +96,7 @@ import { RepoSetupBar } from "./project-detail/RepoSetupBar";
 import { NoServicesBar } from "./project-detail/NoServicesBar";
 import { placeholderService } from "../placeholderService";
 import { StartCheckBar } from "./project-detail/StartCheckBar";
+import { StartInstallsBar } from "./project-detail/StartInstallsBar";
 import { CloseColumnButton } from "./project-detail/CloseColumnButton";
 import { useFollowState } from "../hooks/useFollowState";
 import { peerSlugOf } from "../peer/markers";
@@ -376,6 +377,8 @@ export function ProjectDetail({
         );
       } else if (tab?.resume) {
         resumeRemoteSession(terminalRef.current, project.name, tab.resume);
+      } else if (tab?.install) {
+        runRemoteInstall(terminalRef.current, tab.install, background);
       } else {
         terminalRef.current?.createTerminal(background, undefined, tab?.typed);
       }
@@ -892,6 +895,8 @@ export function ProjectDetail({
           )}
 
           {project.setup && <CopySetupBar projectName={project.name} setup={project.setup} visible={visible} />}
+
+          {project.installing && <StartInstallsBar installing={project.installing} visible={visible} />}
 
           {project.repoConfigError && detailView !== "config" && (
             <RepoConfigErrorBar

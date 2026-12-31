@@ -77,7 +77,7 @@ internal fun InputsSections(draft: ActionDraft, onEdit: DraftEdit) {
 }
 
 @Composable
-private fun problemText(problem: ActionInputsProblem): String = when (problem) {
+internal fun problemText(problem: ActionInputsProblem): String = when (problem) {
     ActionInputsProblem.BadName -> stringResource(ActionsR.string.actions_editor_input_bad_name)
 
     is ActionInputsProblem.Duplicate ->

@@ -7,10 +7,9 @@ use crate::job_runtime::{self, Target};
 use crate::error::{resolve_or_infer, RunError};
 use crate::statussock::quote_arg;
 use crate::style::Style;
-use crate::util::{now_millis, print_json, relative};
+use crate::util::{day_and_time, now_millis, print_json, relative, took};
 use clap::Subcommand;
 use serde_json::{json, Value};
-use std::io::IsTerminal;
 
 #[derive(Subcommand)]
 pub enum Command {
@@ -216,17 +215,22 @@ pub(crate) fn request_value_within(
 
 fn list(ctx: &Ctx, project: Option<&str>, all: bool, as_json: bool) -> Result<(), RunError> {
     control::require_app(ctx)?;
-    let (scope, mut jobs) = if all {
-        let rows = request_value(ctx, "list_all_jobs")?;
-        (None, value_array(rows)?)
-    } else {
-        let project = resolve_or_infer(ctx, project)?;
+    // Outside any project, everything is what there is to list.
+    let project = match project {
+        _ if all => None,
+        Some(name) => Some(resolve_or_infer(ctx, Some(name))?),
+        None => resolve_or_infer(ctx, None).ok(),
+    };
+    let (scope, mut jobs) = if let Some(project) = project {
         let rows = request_value(ctx, &format!("list_jobs {}", quote_arg(&project)))?;
         let mut jobs = value_array(rows)?;
         for job in &mut jobs {
             job["project"] = json!(project);
         }
         (Some(project), jobs)
+    } else {
+        let rows = request_value(ctx, "list_all_jobs")?;
+        (None, value_array(rows)?)
     };
     jobs.sort_by(|a, b| {
         value_text(a, "project")
@@ -242,9 +246,7 @@ fn list(ctx: &Ctx, project: Option<&str>, all: bool, as_json: bool) -> Result<()
             None => println!("no automations"),
         }
     } else {
-        let style = Style {
-            on: std::io::stdout().is_terminal(),
-        };
+        let style = crate::term::stdout_style();
         let now = now_millis() / 1000;
         print!("{}", render_table(&style, &jobs, now));
         if let Some(note) = job_pause::list_note(&jobs, now) {
@@ -419,17 +421,18 @@ pub(crate) fn render_history(style: &Style, entries: &[Value], now_ms: i64) -> S
             meta.push(project.to_string());
         }
         if let Some(duration) = entry.get("durationSecs").and_then(Value::as_u64) {
-            meta.push(format!("{duration}s"));
+            meta.push(took(duration));
         }
         if let Some(cost) = entry.get("costUsd").and_then(Value::as_f64) {
-            meta.push(format!("${cost:.4}"));
+            meta.push(crate::util::cost(cost));
         }
         if let Some(copy) = entry.get("copy").and_then(Value::as_str) {
             meta.push(copy.to_string());
         }
+        meta.push(format!("run {at}"));
         output.push_str(&format!(
             "{}  {}  {}\n",
-            style.bold(&at.to_string()),
+            style.bold(&day_and_time(at, now_ms)),
             result,
             style.dim(&meta.join(" · "))
         ));
@@ -525,7 +528,7 @@ fn gap_text(seconds: i64) -> String {
     }
 }
 
-fn humanize_schedule(schedule: &Value) -> String {
+pub(crate) fn humanize_schedule(schedule: &Value) -> String {
     let strings = |key: &str| -> Vec<String> {
         schedule
             .get(key)
@@ -837,8 +840,18 @@ mod tests {
             ],
             100_000,
         );
+        assert!(output.contains("  completed  just now · run 100\n"), "{output}");
+        assert!(!output.starts_with("100 "), "{output}");
         assert!(output.contains("> continue"));
         assert!(output.contains("done"));
+    }
+
+    #[test]
+    fn history_heads_a_run_with_its_day_and_what_it_took() {
+        let run = json!({ "at": 100, "result": "completed", "durationSecs": 1284, "costUsd": 1.8304 });
+        let output = render_history(&Style { on: false }, &[run], 100_000);
+        assert!(output.contains("completed  just now · 21m 24s · $1.83 · run 100\n"), "{output}");
+        assert!(output.starts_with(&day_and_time(100, 100_000)), "{output}");
     }
 
     #[test]

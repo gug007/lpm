@@ -4,16 +4,19 @@
 //! never forced, so it looks once more and refuses too. The branch and its commits
 //! stay in the project.
 use super::projects::{on_one_disk, place_id};
-use super::{at_unix, keep, last_size, unix, unused_for, Group, Item, Look, Place, DAY, SIZES};
+use super::{keep, last_size, unix, unused_for, Group, Item, Look, Place, DAY, SIZES};
 use crate::agentapprove::capitalized;
 use crate::claude_dirs::modified;
+use crate::copy_used::last_logged;
 use crate::foldersize;
 use crate::git::git_out;
 use crate::gitautopull::{current_branch, HALFWAY};
 use crate::ignored_own::{self, Status};
+use crate::rt::AppHandle;
 use crate::{config, copy_worktrees, deletable, inuse, project_size};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
+use tauri::Emitter;
 
 pub(super) const PLACE: &str = "worktrees";
 pub(super) const PREFIX: &str = "worktree";
@@ -294,12 +297,29 @@ impl Worktree {
     }
 }
 
-/// When the last commit or checkout was, by Git's log of them in `own`. The file is
-/// also written anew each time Git tidies up, so its own date says nothing.
-fn last_logged(own: &Path) -> Option<SystemTime> {
-    let log = std::fs::read_to_string(own.join("logs/HEAD")).ok()?;
-    let (who, _) = log.lines().last()?.split_once('\t')?;
-    at_unix(who.rsplit(' ').nth(1)?.parse().ok()?)
+/// Lists a leftover worktree under its project, as it is, and returns the name it has
+/// from now on.
+#[tauri::command]
+pub async fn disk_open_worktree(app: AppHandle, item: String) -> Result<String, String> {
+    super::in_background(move || {
+        let which = item.strip_prefix(PREFIX).and_then(|s| s.strip_prefix('/'));
+        let name = open(which.unwrap_or_default())?;
+        let _ = app.emit("projects-changed", ());
+        Ok(name)
+    })
+    .await
+}
+
+fn open(which: &str) -> Result<String, String> {
+    let gone = || "That worktree isn't there any more, or is in the sidebar already.".to_string();
+    let (project, name) = which.rsplit_once('/').ok_or_else(gone)?;
+    let (repo, left) = left_of(project)?.ok_or_else(gone)?;
+    let tree = left.into_iter().find(|tree| tree.name == name);
+    let tree = tree.ok_or_else(gone)?;
+    // A copy may stand for the repository it was made from.
+    let original = config::peek_parent(project).unwrap_or_else(|| project.into());
+    let title = tree.title(&repo.root);
+    crate::projects_crud::list_worktree(&original, &title, tree.folder)
 }
 
 /// `which` is a project and the worktree's name: "web/agent-a1b2".

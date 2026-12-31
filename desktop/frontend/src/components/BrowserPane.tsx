@@ -1,44 +1,32 @@
 import { useEffect, useRef, useState } from "react";
-import {
-  OpenBrowser,
-  SetBrowserBounds,
-  SetBrowserTheme,
-  NavigateBrowser,
-  BrowserBack,
-  BrowserForward,
-  BrowserReload,
-  HideBrowser,
-  StopBrowser,
-} from "../../bridge/commands";
-import { EventsOn } from "../../bridge/runtime";
+import { usePageHoles } from "../pageHoles/pageHoles";
 import { useLivePage } from "../pageHoles/useLivePage";
-import { useBrowserUrls } from "../store/browserUrls";
 import { useBrowserWidths } from "../store/browserWidths";
 import { getSettings, saveSettings } from "../store/settings";
 import { isDarkTheme } from "../theme";
-import { isLinux, isWindows } from "../platform";
-import { toWindowPoints, useInterfaceZoom } from "../interfaceZoom";
-import { toast } from "../notifications/toast";
-import { peerSlugOf } from "../peer/markers";
-import { projectAddress } from "../peer/projectPorts";
-import { serverDown, serverName, serviceOf } from "../localServer";
-import { isAddress, toTarget } from "./browserTarget";
-import { browserStartUrl, forgetBrowserStartUrl, setBrowserStartUrl } from "../browserStartUrls";
-import { keptPageTaken, keptPageUrl, letPageGo } from "../keptPages";
+import { isLinux } from "../platform";
+import { useInterfaceZoom } from "../interfaceZoom";
+import { serverName } from "../localServer";
 import type { BrowserService } from "../browserServices";
 import { ExternalBrowserPane } from "./ExternalBrowserPane";
 import { serviceAddress } from "./BrowserServiceList";
 import { AddressField } from "./browser/AddressField";
 import { BrowserStartPage } from "./browser/BrowserStartPage";
 import { BrowserToolbar } from "./browser/BrowserToolbar";
+import { FailedPage } from "./browser/FailedPage";
+import { PageFindBar } from "./browser/PageFindBar";
 import { PageWidthHandle } from "./browser/PageWidthHandle";
 import { DARK_PAGE, LIGHT_PAGE } from "./browser/pageTones";
 import { ParkedPage } from "./browser/ParkedPage";
 import { StalePageLine } from "./browser/StalePageLine";
-import { usePageLoading } from "./browser/usePageLoading";
+import { useBrowserKeys } from "./browser/useBrowserKeys";
+import { useBrowserPage } from "./browser/useBrowserPage";
+import { usePageFind } from "./browser/usePageFind";
+import { usePageFit } from "./browser/usePageFit";
+import { usePagePlace } from "./browser/usePagePlace";
+import { useZoomedPage } from "./browser/usePageZoom";
 import { usePickInBrowser } from "./browser/usePickInBrowser";
-import { useServerWait } from "./browser/useServerWait";
-import { useSqueezedWidth } from "./browser/useSqueezedWidth";
+import { useRecordVisits } from "./browser/useRecordVisits";
 import { WaitingForService } from "./browser/WaitingForService";
 
 export interface BrowserPaneProps {
@@ -68,227 +56,41 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
   const areaRef = useRef<HTMLDivElement>(null);
   const holeRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  // Set when the page is still open from before: the app's window reloaded, or
-  // the tab was drawn anew in another pane.
-  const [kept] = useState(() => keptPageUrl(id));
-  const openedRef = useRef(kept !== undefined);
-  const lastRectRef = useRef<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [address, setAddress] = useState(kept ?? "");
-  const typingRef = useRef(false);
-  const [opened, setOpened] = useState(kept !== undefined);
   const [dark, setDark] = useState(() => {
     const remembered = getSettings().browserTheme;
     return remembered ? remembered === "dark" : isDarkTheme(getSettings().theme);
   });
-  const darkRef = useRef(dark);
-  darkRef.current = dark;
 
-  const [loading, endLoading] = usePageLoading(id);
-  // Counts what was asked for, so an answer to anything before it is dropped.
-  const turnRef = useRef(0);
-  const { wait, up, hold, drop, dropStale, start } = useServerWait(projectName, (answered) => {
-    if (answered.stale) void BrowserReload(id);
-    else load(answered.target);
-  });
-  // A page waited for has the area to itself; the one before it is out of sight.
-  const waiting = wait !== null && !wait.stale;
-  const onPage = opened && !waiting;
-  const own = useBrowserUrls((s) => s.urls[id]) ?? "";
+  const placeRef = useRef(() => ({ x: 0, y: 0, w: 1, h: 1 }));
+  const page = useBrowserPage(id, projectName, { dark, place: () => placeRef.current() });
+  const { address, setAddress, typing, opened, onPage, own, wait, waiting, up, failure } = page;
 
   const width = useBrowserWidths((s) => s.widths[id]);
   const zoom = useInterfaceZoom((s) => s.zoom);
   const narrowed = onPage && width !== undefined;
-  const squeezed = useSqueezedWidth(holeRef, narrowed ? width : null);
+  const fit = usePageFit(holeRef, narrowed ? width : null);
+  const pageZoom = useZoomedPage(id, { projectName, url: own, opened, fit });
+  const find = usePageFind(id, onPage);
+  useBrowserKeys(id, (key) => {
+    if (key === "find") find.open();
+    else if (onPage) pageZoom.step(key === "zoomIn" ? 1 : key === "zoomOut" ? -1 : 0);
+  });
 
+  const overPage = usePageHoles((s) => s.cuts);
   const { shown: onScreen, still, backing } = useLivePage(onPage ? id : null, holeRef, active);
-  const shown = onScreen && !waiting;
+  const shown = onScreen && !waiting && failure === null;
   const pick = usePickInBrowser(id, projectName, shown);
-
-  useEffect(() => {
-    if (!opened) return; // lazy: no webview to place until the first navigation
-    if (!shown) {
-      HideBrowser(id);
-      lastRectRef.current = null; // force a reposition on re-show (it's parked offscreen)
-      return;
-    }
-    let raf = 0;
-    const sync = () => {
-      const el = holeRef.current;
-      if (!el) return;
-      const r = el.getBoundingClientRect();
-      const rect = toWindowPoints({ x: r.left, y: r.top, w: r.width, h: r.height });
-      const last = lastRectRef.current;
-      if (last && last.x === rect.x && last.y === rect.y && last.w === rect.w && last.h === rect.h) {
-        return; // unchanged — skip the IPC (e.g. unrelated scrolling)
-      }
-      lastRectRef.current = rect;
-      SetBrowserBounds(id, rect.x, rect.y, rect.w, rect.h);
-    };
-    const schedule = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(sync);
-    };
-    schedule();
-    const ro = new ResizeObserver(schedule);
-    if (holeRef.current) ro.observe(holeRef.current);
-    // A narrowed page keeps its size as the pane around it changes, but not its place.
-    if (areaRef.current) ro.observe(areaRef.current);
-    window.addEventListener("resize", schedule);
-    window.addEventListener("scroll", schedule, true); // capture: any scroll container
-    return () => {
-      cancelAnimationFrame(raf);
-      ro.disconnect();
-      window.removeEventListener("resize", schedule);
-      window.removeEventListener("scroll", schedule, true);
-    };
-  }, [opened, shown, id]);
-
-  useEffect(() => {
-    keptPageTaken(id);
-    if (kept !== undefined) useBrowserUrls.getState().setUrl(id, kept);
-    return () => letPageGo(id);
-  }, [id, kept]);
-
-  useEffect(() => {
-    if (openedRef.current) SetBrowserTheme(id, dark);
-  }, [id, dark]);
+  useRecordVisits(id, projectName);
+  placeRef.current = usePagePlace(id, { holeRef, areaRef, opened, shown });
 
   useEffect(() => {
     if (active && !opened) inputRef.current?.focus();
   }, [active, opened]);
 
-  useEffect(
-    () =>
-      EventsOn("browser-url-changed", (p: { id: string; url: string }) => {
-        if (p?.id === id && p.url && p.url !== "about:blank") {
-          if (!typingRef.current) setAddress(p.url);
-          useBrowserUrls.getState().setUrl(id, p.url);
-          dropStale();
-        }
-      }),
-    [id, dropStale],
-  );
-
-  useEffect(
-    () => () => {
-      turnRef.current++;
-    },
-    [],
-  );
-
-  const load = (target: string) => {
-    forgetBrowserStartUrl(id);
-    // Known before the page reports it, so a second link to the same server
-    // finds this tab instead of opening another.
-    useBrowserUrls.getState().setUrl(id, target);
-    const failed = (err: unknown) => toast.error(`Couldn't open ${target}: ${err}`);
-    if (openedRef.current) {
-      NavigateBrowser(id, target).catch(failed);
-      return;
-    }
-    const r = holeRef.current?.getBoundingClientRect();
-    const rect = r ? toWindowPoints({ x: r.left, y: r.top, w: r.width, h: r.height }) : { x: 0, y: 0, w: 1, h: 1 };
-    lastRectRef.current = rect;
-    openedRef.current = true;
-    OpenBrowser(id, target, rect.x, rect.y, rect.w, rect.h).catch(failed);
-    SetBrowserTheme(id, darkRef.current);
-    setOpened(true);
-  };
-
-  const open = async (raw: string) => {
-    const typed = raw.trim();
-    const asked = toTarget(typed);
-    if (!asked) return;
-    if (!isAddress(asked)) {
-      toast.error(`${typed} isn't an address lpm can open`);
-      return;
-    }
-    const turn = ++turnRef.current;
-    let target = asked;
-    try {
-      target = await projectAddress(projectName, asked);
-    } catch (err) {
-      if (turn === turnRef.current) toast.error(`Couldn't open ${asked}: ${err}`);
-      return;
-    }
-    const down = await serverDown(projectName, target);
-    if (turn !== turnRef.current) return;
-    if (!down) {
-      drop();
-      load(target);
-      return;
-    }
-    const service = serviceOf(projectName, target);
-    if (service?.up) {
-      // A tab drawn anew in another pane goes on waiting there.
-      if (!openedRef.current) setBrowserStartUrl(id, asked);
-      hold({ target, typed, service: service.name, stale: false });
-      return;
-    }
-    drop();
-    toast.error(`Nothing is running at ${serverName(projectName, target)}`, {
-      description: "Start its server, then open the address again.",
-    });
-  };
-
-  const reload = async () => {
-    if (waiting) return void open(wait.typed);
-    const url = useBrowserUrls.getState().urls[id];
-    if (!openedRef.current || !url) return;
-    const turn = ++turnRef.current;
-    // A connected computer takes most of a second to say its server is up. The
-    // page needn't wait for that where a failed reload leaves it as it was.
-    const now = peerSlugOf(projectName) !== null && !isWindows;
-    if (now) void BrowserReload(id);
-    const down = await serverDown(projectName, url);
-    if (turn !== turnRef.current) return;
-    if (down) {
-      hold({ target: url, typed: url, service: serviceOf(projectName, url)?.name ?? null, stale: true });
-      return;
-    }
-    drop();
-    if (!now) void BrowserReload(id);
-  };
-
-  const stopWaiting = () => {
-    turnRef.current++;
-    forgetBrowserStartUrl(id);
-    drop();
-    if (waiting) setAddress(own);
-  };
-
-  const stop = () => {
-    endLoading();
-    void StopBrowser(id);
-  };
-
-  // A tab made for a page opens on it. Deferred a tick, and cancelled with the
-  // effect, so a mount StrictMode undoes doesn't leave a webview it closed.
-  useEffect(() => {
-    const start = browserStartUrl(id);
-    if (!start || openedRef.current) return;
-    const timer = setTimeout(() => {
-      forgetBrowserStartUrl(id);
-      setAddress(start);
-      void open(start);
-    }, 0);
-    return () => clearTimeout(timer);
-  }, [id]);
-
-  const openService = (addr: string) => {
-    setAddress(addr);
-    void open(addr);
-  };
-
   const go = () => {
-    typingRef.current = false;
-    if (address.trim() || opened || !services[0]) void open(address);
-    else openService(serviceAddress(services[0].port));
-  };
-
-  const step = (move: (id: string) => Promise<unknown>) => () => {
-    if (waiting) stopWaiting();
-    void move(id);
+    typing.current = false;
+    if (address.trim() || opened || !services[0]) void page.open(address);
+    else page.openAddress(serviceAddress(services[0].port));
   };
 
   const toggleDark = () => {
@@ -303,31 +105,35 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
       <BrowserToolbar
         id={id}
         projectName={projectName}
-        loading={onPage ? loading : null}
-        onBack={step(BrowserBack)}
-        onForward={step(BrowserForward)}
-        onReload={() => void reload()}
-        onStop={stop}
+        loading={onPage ? page.loading : null}
+        onBack={page.back}
+        onForward={page.forward}
+        onReload={() => void page.reload()}
+        onStop={page.stop}
         disabled={!onPage}
-        squeezed={squeezed}
+        fit={fit}
+        zoom={pageZoom}
         pick={pick}
         dark={dark}
         onToggleDark={toggleDark}
       >
         <AddressField
+          projectName={projectName}
+          services={services}
           inputRef={inputRef}
           value={address}
-          own={waiting ? wait.typed : own}
+          own={own}
           onType={(text) => {
-            typingRef.current = true;
+            typing.current = true;
             setAddress(text);
           }}
           onRestore={() => {
-            typingRef.current = false;
-            setAddress(waiting ? wait.typed : own);
+            typing.current = false;
+            setAddress(own);
           }}
-          onLeave={() => (typingRef.current = false)}
+          onLeave={() => (typing.current = false)}
           onGo={go}
+          onOpen={page.openAddress}
         />
       </BrowserToolbar>
       {wait?.stale && (
@@ -335,33 +141,44 @@ function EmbeddedBrowserPane({ id, projectName, projectLabel, active, services =
           server={serverName(projectName, wait.target)}
           service={wait.service}
           up={up}
-          onStart={() => void start()}
-          onCancel={stopWaiting}
+          onStart={() => void page.start()}
+          onCancel={page.stopWaiting}
         />
       )}
       {/* The native webview floats over this hole once a page is opened. Before
           that, and while it's parked, the React layer shows. */}
-      <div ref={areaRef} className="flex min-h-0 flex-1 justify-center">
+      {find.request > 0 && !overPage && <PageFindBar find={find} over={false} shown={shown} />}
+      <div ref={areaRef} className="relative flex min-h-0 flex-1 justify-center">
+        {find.request > 0 && overPage && <PageFindBar find={find} over shown={shown} />}
         <div
           ref={holeRef}
           className={`relative min-w-0 ${narrowed ? "shrink" : "flex-1"} ${tones.surface}`}
           style={{ background: backing, width: narrowed ? width / zoom : undefined }}
         >
-          {waiting ? (
+          {waiting && wait ? (
             <WaitingForService
+              key={wait.target}
+              projectName={projectName}
               service={wait.service ?? ""}
               server={serverName(projectName, wait.target)}
               up={up}
               tones={tones}
-              onStart={() => void start()}
-              onCancel={stopWaiting}
+              onStart={() => void page.start()}
+              onCancel={page.stopWaiting}
+            />
+          ) : failure ? (
+            <FailedPage
+              failure={failure}
+              site={serverName(projectName, failure.url)}
+              tones={tones}
+              onRetry={() => void page.reload()}
             />
           ) : !opened ? (
             <BrowserStartPage
               projectLabel={projectLabel}
               services={services}
               tones={tones}
-              onOpen={openService}
+              onOpen={page.openAddress}
               onFocusAddress={() => inputRef.current?.focus()}
             />
           ) : still ? (

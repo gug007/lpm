@@ -41,9 +41,11 @@ pub(crate) fn capture(wv: &crate::rt::Webview, clip: Clip) -> Option<String> {
             return;
         }
         let config: Retained<AnyObject> = msg_send![class, new];
+        // The rect is in the view's points, which a zoomed page's pixels aren't.
+        let zoom: f64 = msg_send![view, pageZoom];
         let rect = NSRect::new(
-            NSPoint::new(clip.x, clip.y),
-            NSSize::new(clip.width, clip.height),
+            NSPoint::new(clip.x * zoom, clip.y * zoom),
+            NSSize::new(clip.width * zoom, clip.height * zoom),
         );
         let _: () = msg_send![&*config, setRect: rect];
         let done = RcBlock::new(move |image: *mut AnyObject, _error: *mut AnyObject| {

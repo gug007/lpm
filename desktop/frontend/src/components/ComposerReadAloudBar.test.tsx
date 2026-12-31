@@ -9,6 +9,8 @@ type Reading = {
   source: string | null;
   origin: { projectName: string; terminalId: string; label: string } | null;
   text: string;
+  parts: number[];
+  held: boolean;
   at: number | null;
   progress: number;
   duration: number;
@@ -18,18 +20,24 @@ const calls = vi.hoisted(() => ({
   togglePause: vi.fn(),
   seekBack: vi.fn(),
   seekTo: vi.fn(),
+  skipPart: vi.fn(),
   stopReading: vi.fn(),
 }));
 const stores = vi.hoisted(() => ({ tts: null as unknown as UseBoundStore<StoreApi<Reading>> }));
 
 vi.mock("../store/tts", () => {
-  stores.tts = create<Reading>(() => ({ status: "idle", source: null, origin: null, text: "", at: null, progress: 0, duration: 0 }));
+  stores.tts = create<Reading>(() => ({ status: "idle", source: null, origin: null, text: "", parts: [], held: false, at: null, progress: 0, duration: 0 }));
   return { useTTSStore: (select: (s: object) => unknown) => stores.tts((s) => select({ ...s, ...calls })) };
 });
 const goToReading = vi.hoisted(() => vi.fn());
 vi.mock("../tts/goToReading", () => ({ goToReading }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ label: "main", onFocusChanged: async () => () => {}, listen: async () => () => {} }),
+}));
+vi.mock("./ReadAloudOffer", () => ({ ReadAloudOffer: () => <p>offer</p> }));
 vi.mock("./TTSSpeedMenu", () => ({ TTSSpeedMenu: () => <button type="button">1.5×</button> }));
 
+import { useVoiceOffer } from "../store/voiceOffer";
 import { ComposerReadAloudBar } from "./ComposerReadAloudBar";
 
 const TEXT = "The four reviews are running. I'll apply fixes once all of them report.";
@@ -43,7 +51,7 @@ const show = (node: React.ReactNode) => act(() => root.render(node));
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   Object.values(calls).forEach((c) => c.mockClear());
-  stores.tts.setState({ status: "playing", source: null, origin: null, text: TEXT, at: TEXT.indexOf("them"), progress: 40, duration: 31 });
+  stores.tts.setState({ status: "playing", source: null, origin: null, text: TEXT, parts: [0, TEXT.indexOf("I\'ll")], held: false, at: TEXT.indexOf("them"), progress: 40, duration: 31 });
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
@@ -96,4 +104,33 @@ it("says whose reply it is in another tab, and goes to it", () => {
 
   show(<ComposerReadAloudBar docked terminalId="t9" projectName="docs-site" />);
   expect(host.textContent).not.toContain("Claude");
+});
+
+it("offers a voice in the player's place, only while there's none to read with", () => {
+  stores.tts.setState({ status: "idle" });
+  const at = <ComposerReadAloudBar docked terminalId="t1" projectName="app" />;
+  show(at);
+  expect(host.textContent).toBe("");
+  const pending = { spoken: { text: TEXT, parts: [0] }, source: null, origin: null };
+  act(() => useVoiceOffer.setState({ pending }));
+  expect(host.textContent).toBe("offer");
+  act(() => stores.tts.setState({ status: "loading" }));
+  expect(bar()).not.toBeNull();
+  act(() => useVoiceOffer.setState({ pending: null }));
+});
+
+it("goes on to the next paragraph, dimmed in the last one", () => {
+  show(<ComposerReadAloudBar docked terminalId="t1" projectName="app" />);
+  expect(labelled("Next paragraph")!.disabled).toBe(true);
+  act(() => stores.tts.setState({ at: 0 }));
+  act(() => labelled("Next paragraph")!.click());
+  expect(calls.skipPart).toHaveBeenCalledOnce();
+});
+
+it("says it's quiet only while the reader dictates", () => {
+  stores.tts.setState({ status: "paused", held: true });
+  show(<ComposerReadAloudBar docked terminalId="t1" projectName="app" />);
+  expect(host.textContent).toContain("Paused while you dictate");
+  act(() => stores.tts.setState({ held: false }));
+  expect(host.textContent).not.toContain("while you dictate");
 });

@@ -64,6 +64,11 @@ export function peerSlugOf(value: unknown): string | null {
   return parsePeerMarker(value)?.slug ?? null;
 }
 
+/** The computer a project or tab is on: a paired one's slug, "" for this one. */
+export function machineOf(value: unknown): string {
+  return peerSlugOf(value) ?? "";
+}
+
 export function prefixName(slug: string, raw: string): string {
   return `peer-${slug}-${raw}`;
 }

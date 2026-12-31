@@ -4,8 +4,8 @@
 //! stays, as a build that names none takes one like it.
 use super::emulators::{self, set, value};
 use super::tools::{names_folder, output_within, running_programs};
-use super::{is_real_dir, last_size, projects, whole_size, Group, Item, Look, Place, SIZES};
-use crate::{git, osproc, sys};
+use super::{is_real_dir, last_size, mentions, projects, whole_size, Group, Item, Look, Place, SIZES};
+use crate::{osproc, sys};
 use std::cmp::Reverse;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -100,24 +100,11 @@ fn version(part: &Part) -> Vec<u64> {
     version.split('.').map(|n| n.parse().unwrap_or(0)).collect()
 }
 
-/// Which of `names` the files of the projects here mention, but for what Git
-/// ignores in them.
+/// Which of `names` the files of the projects here mention.
 fn named(names: &[String], roots: &[PathBuf]) -> Result<Vec<String>, String> {
     let mut found = Vec::new();
     for root in roots {
-        let mut args = vec!["grep", "--no-index", "--exclude-standard", "-ohwF"];
-        for name in names {
-            args.extend(["-e", name]);
-        }
-        let out = git::git_command(&root.to_string_lossy(), &args, &[])
-            .output()
-            .map_err(|e| e.to_string())?;
-        // 1 is that there are none.
-        if !matches!(out.status.code(), Some(0 | 1)) {
-            return Err(String::from_utf8_lossy(&out.stderr).trim().to_string());
-        }
-        let said = String::from_utf8_lossy(&out.stdout);
-        found.extend(said.lines().map(str::to_string));
+        found.extend(mentions::in_files(root, names, &[])?);
         found.sort_unstable();
         found.dedup();
         if names.iter().all(|name| found.contains(name)) {

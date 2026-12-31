@@ -1,15 +1,18 @@
-//! `lpm logs [service] [--project <name>] [-n <lines>] [--pane <idx>] [--json]`
-//! — dump a running service pane's recent scrollback. A service name maps to the
+//! `lpm logs [service] [--project <name>] [-n <lines>] [-f] [--pane <idx>] [--json]`
+//! — dump a running service pane's recent scrollback, or with no service named
+//! every one's (logs_all.rs); `-f` keeps printing (logs_follow.rs). A service name maps to the
 //! pane the app labelled with it; panes are created in run order (profile, then
 //! `dependsOn`), which needn't match declaration order. Unlabelled panes (an
 //! older daemon) fall back to the declaration-order index. `--pane <idx>`
 //! addresses a pane directly.
 
 use crate::config::{self, Ctx};
-use crate::error::{resolve_run_target, RunError};
-use crate::sessions;
+use crate::error::{project_flag, resolve_run_target, RunError};
+use crate::near::quoted;
+use crate::sessions::{self, Pane};
+use crate::style::Style;
+use crate::{logs_all, logs_follow, term};
 use serde_json::json;
-
 
 /// Pick a service by name (exact, else unambiguous prefix) or, when omitted, the
 /// sole declared service. Returns the service's index in declaration order.
@@ -69,24 +72,41 @@ fn pane_index(labels: &[&str], name: &str, ordinal: usize) -> Option<usize> {
 
 /// Last `n` lines of `text`. `capture-pane -S -<n>` returns the visible pane
 /// plus `n` scrollback lines, so the raw capture can exceed the requested count.
-fn tail_lines(text: &str, n: i64) -> String {
+pub fn tail_lines(text: &str, n: i64) -> String {
     let lines: Vec<&str> = text.lines().collect();
     let skip = lines.len().saturating_sub(n.max(0) as usize);
     lines[skip..].join("\n")
 }
 
-pub fn run(
-    ctx: &Ctx,
-    service: Option<&str>,
-    project: Option<&str>,
-    lines: i64,
-    pane: Option<usize>,
-    as_json: bool,
-) -> Result<(), RunError> {
-    let file_name = resolve_run_target(ctx, project)?;
+/// The last `n` lines a pane shows.
+pub fn tail_of(pane: &Pane, n: i64) -> Result<String, RunError> {
+    let text = sessions::capture_pane(&pane.id, n).map_err(RunError::Internal)?;
+    Ok(tail_lines(&text, n))
+}
+
+const LINES: i64 = 200;
+
+pub struct Asked<'a> {
+    pub service: Option<&'a str>,
+    pub project: Option<&'a str>,
+    pub lines: Option<i64>,
+    pub pane: Option<usize>,
+    pub follow: bool,
+    pub as_json: bool,
+}
+
+pub fn run(ctx: &Ctx, asked: &Asked) -> Result<(), RunError> {
+    let as_json = asked.as_json;
+    if asked.follow && as_json {
+        return Err(RunError::NotFound(
+            "--follow prints each line as it comes, so it can't go with --json".into(),
+        ));
+    }
+    let file_name = resolve_run_target(ctx, asked.project)?;
     let p = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
 
-    if !sessions::session_exists(&p.session) {
+    let panes = sessions::list_panes_brief(&p.session);
+    if panes.is_empty() {
         if sessions::blocked() {
             return Err(crate::control::app_blocked());
         }
@@ -94,13 +114,17 @@ pub fn run(
             "project {file_name:?} is not running"
         )));
     }
-    let panes = sessions::list_panes(&p.session);
+    let every = asked.service.is_none() && asked.pane.is_none() && p.services.len() > 1;
+    if every && !as_json && !asked.follow {
+        return logs_all::run(&p, &panes, asked.lines);
+    }
+    let lines = asked.lines.unwrap_or(LINES);
 
-    let (idx, service_name) = match pane {
+    let (idx, service_name) = match asked.pane {
         Some(i) => (i, None),
         None => {
             let names: Vec<String> = p.services.iter().map(|s| s.name.clone()).collect();
-            let i = select_service(&names, service).map_err(RunError::NotFound)?;
+            let i = select_service(&names, asked.service).map_err(RunError::NotFound)?;
             let name = names[i].clone();
             let labels: Vec<&str> = panes.iter().map(|p| p.service.as_str()).collect();
             let idx = pane_index(&labels, &name, i).ok_or_else(|| {
@@ -124,10 +148,18 @@ the service-to-pane mapping may be off",
             panes.len()
         )));
     };
+    let named = service_name
+        .clone()
+        .or_else(|| Some(target.service.clone()).filter(|name| !name.is_empty()));
+    if asked.follow {
+        let at = project_flag(ctx, &file_name);
+        let service = p.services.iter().find(|s| Some(&s.name) == named.as_ref());
+        let restarts = service.is_some_and(|s| s.restart_on_crash);
+        return logs_follow::run(&p, target, named.as_deref(), restarts, lines, &at);
+    }
 
-    let text = sessions::capture_pane(&target.id, lines).map_err(RunError::Internal)?;
-    let text = tail_lines(&text, lines);
-
+    let text = tail_of(target, lines)?;
+    let ended = target.has_run() && target.ended;
     if as_json {
         crate::util::print_json(&json!({
             "project": file_name,
@@ -136,11 +168,31 @@ the service-to-pane mapping may be off",
             "paneIndex": idx,
             "lines": lines,
             "text": text,
+            "ended": ended,
+            "exitCode": target.code.filter(|_| ended),
         }));
     } else {
         println!("{text}");
+        if let Some(name) = named.filter(|_| ended) {
+            let at = project_flag(ctx, &file_name);
+            eprintln!("\n{}", ended_text(&term::stderr_style(), &name, target.code, &at));
+        }
     }
     Ok(())
+}
+
+/// Why no more output is coming, and what brings the service back. `at` is the
+/// project's flag, when the command needs one.
+pub fn ended_text(s: &Style, service: &str, code: Option<i32>, at: &str) -> String {
+    let why = match code {
+        Some(code) => format!("it exited with code {code}"),
+        None => "it was stopped".into(),
+    };
+    format!(
+        "{} Start it again: lpm service {} restart{at}",
+        s.yellow(&format!("{service} isn't running: {why}.")),
+        quoted(service)
+    )
 }
 
 #[cfg(test)]
@@ -179,6 +231,19 @@ mod tests {
         assert_eq!(tail_lines("a\nb\nc\nd", 2), "c\nd");
         assert_eq!(tail_lines("a\nb", 5), "a\nb");
         assert_eq!(tail_lines("", 3), "");
+    }
+
+    #[test]
+    fn an_ended_service_says_why_and_what_starts_it() {
+        let plain = Style { on: false };
+        assert_eq!(
+            ended_text(&plain, "worker", Some(1), ""),
+            "worker isn't running: it exited with code 1. Start it again: lpm service worker restart"
+        );
+        assert_eq!(
+            ended_text(&plain, "my job", None, " -p shop"),
+            "my job isn't running: it was stopped. Start it again: lpm service 'my job' restart -p shop"
+        );
     }
 
     #[test]

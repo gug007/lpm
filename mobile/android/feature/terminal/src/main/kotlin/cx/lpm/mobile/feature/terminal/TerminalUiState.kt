@@ -60,6 +60,8 @@ data class TerminalUiState(
     /** Replaces the agent's timing under the title while the Mac isn't connected. */
     val statusLine: LinkStatusLine? = null,
     val look: TerminalLook = TerminalLook(),
+    /** The project by its label, named over the tab's title. */
+    val projectLabel: String = "",
     /** How long the tab's agent has been at it; null for a plain shell. */
     val agent: AgentTiming? = null,
     /** The command running here, once the Mac will tell when it ends. */

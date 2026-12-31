@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -18,6 +19,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -55,8 +58,9 @@ class ServiceRowActions(
  * One configured service: its name and port, with a switch that starts or stops it
  * (a spinner while a toggle is in flight). One whose command ended says how, in red
  * when it failed and orange while the Mac is starting it again, and offers Restart in
- * place of the switch. Tapping the name side opens its logs (that target stops short of the switch); a long press offers Restart
- * and Stop where the Mac takes them ([canStop]).
+ * place of the switch. One the Mac refused to start says why in its place. Tapping the
+ * name side opens its logs (that target stops short of the switch); a long press offers
+ * Restart and Stop where the Mac takes them ([canStop]).
  */
 @Composable
 fun ServiceRow(
@@ -107,7 +111,10 @@ fun ServiceRow(
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
         ) {
             NameLine(service)
-            if (ended != null) ExitLine(ended)
+            when {
+                entry.refused != null -> NoteLine(entry.refused, LpmTheme.colors.red)
+                ended != null -> ExitLine(ended)
+            }
         }
         Spacer(Modifier.width(8.dp))
         Box {
@@ -178,17 +185,18 @@ private fun ExitLine(ended: Service) {
         ended.crashed -> LpmTheme.colors.red
         else -> LpmTheme.colors.secondaryLabel
     }
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        StatusDot(color = color, size = 6.dp)
-        Text(
-            text = serviceEndedText(ended),
-            style = LpmTheme.typography.caption1,
-            color = color,
-            maxLines = 1
-        )
+    NoteLine(serviceEndedText(ended), color)
+}
+
+@Composable
+private fun NoteLine(text: String, color: Color) {
+    val style = LpmTheme.typography.caption1
+    val line = with(LocalDensity.current) { style.lineHeight.toDp() }
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        Box(Modifier.height(line), contentAlignment = Alignment.Center) {
+            StatusDot(color = color, size = 6.dp)
+        }
+        Text(text = text, style = style, color = color)
     }
 }
 

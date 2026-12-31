@@ -5,6 +5,7 @@
 use crate::notifychannels::NotificationEvent;
 use crate::rt::AppHandle;
 use crate::statusnotify::{notify_now, should_notify};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::{Emitter, Manager};
 
@@ -48,53 +49,95 @@ fn title(machine: &str, left_ms: i64) -> String {
     format!("{machine} can sleep in {minutes} min")
 }
 
-fn reason_text(reason: &str) -> &'static str {
-    if reason == "timed" {
-        "The time you set is running out."
-    } else {
-        "Agents finished, and the time after them is running out."
+/// The end that is coming, with the machine's agents then.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub(crate) struct Ending<'a> {
+    /// The mode that ends: "timed" or "agents".
+    pub(crate) reason: &'a str,
+    #[serde(rename = "endsIn")]
+    pub(crate) left_ms: i64,
+    /// At work, not counting those that wait for an answer.
+    pub(crate) agents: usize,
+    pub(crate) waiting: usize,
+}
+
+impl Default for Ending<'_> {
+    fn default() -> Self {
+        Ending {
+            reason: "agents",
+            left_ms: LEAD_MS,
+            agents: 0,
+            waiting: 0,
+        }
     }
 }
 
-fn banner(app: &AppHandle, machine: &str, reason: &str, left_ms: i64) {
+impl Ending<'_> {
+    fn text(&self) -> String {
+        match (self.reason, self.agents, self.waiting) {
+            ("timed", 0, _) => "The time you set is running out.".into(),
+            ("timed", 1, _) => {
+                "The time you set is running out, and 1 agent is still working.".into()
+            }
+            ("timed", n, _) => {
+                format!("The time you set is running out, and {n} agents are still working.")
+            }
+            (_, _, 0) => "Agents finished, and the time after them is running out.".into(),
+            (_, _, 1) => {
+                "The time after your agents is running out, and 1 agent waits for you.".into()
+            }
+            (_, _, n) => {
+                format!("The time after your agents is running out, and {n} agents wait for you.")
+            }
+        }
+    }
+
+    fn way_out(&self) -> &'static str {
+        if self.reason == "timed" && self.agents > 0 {
+            "Open lpm to wait for them."
+        } else {
+            "Open lpm to add an hour."
+        }
+    }
+}
+
+fn banner(app: &AppHandle, machine: &str, ending: &Ending) {
     if should_notify(
         app,
         NotificationEvent::KeepAwake,
         crate::projectnotify::About::App,
     ) {
-        let body = format!("{} Open lpm to add an hour.", reason_text(reason));
-        notify_now(app, &title(machine, left_ms), &body);
+        let body = format!("{} {}", ending.text(), ending.way_out());
+        notify_now(app, &title(machine, ending.left_ms), &body);
     }
 }
 
-fn phone_payload(server_id: &str, machine: &str, reason: &str, left_ms: i64, ts: i64) -> String {
+fn phone_payload(server_id: &str, machine: &str, ending: &Ending, ts: i64) -> String {
     json!({
         "serverId": server_id,
         "target": "keepAwake",
-        "title": title(machine, left_ms),
-        "body": reason_text(reason),
+        "title": title(machine, ending.left_ms),
+        "body": ending.text(),
         "ts": ts,
         "key": "keepAwake",
     })
     .to_string()
 }
 
-/// This machine's heads-up. `reason` is the mode that ends: "timed" or "agents".
-pub(crate) fn send(app: &AppHandle, reason: &'static str, left_ms: i64) {
-    let _ = app.emit(
-        HEADS_UP_EVENT,
-        json!({ "reason": reason, "endsIn": left_ms }),
-    );
+/// This machine's heads-up.
+pub(crate) fn send(app: &AppHandle, ending: &Ending) {
+    let _ = app.emit(HEADS_UP_EVENT, json!(ending));
     let this = if cfg!(target_os = "macos") {
         "This Mac"
     } else {
         "This computer"
     };
-    banner(app, this, reason, left_ms);
+    banner(app, this, ending);
     if let Some(hub) = app.try_state::<crate::remote::RemoteHub>() {
         let machine = crate::sys::machine_name();
         crate::remote::send_mac_alert(hub.inner(), "keepAwake", |server_id, ts| {
-            phone_payload(server_id, &machine, reason, left_ms, ts)
+            phone_payload(server_id, &machine, ending, ts)
         });
     }
 }
@@ -105,13 +148,12 @@ pub(crate) fn from_peer(app: &AppHandle, slug: &str, payload: &Value) {
         return;
     };
     let machine = crate::ignoredsync::machine_name(hub.inner(), slug);
-    let reason = payload["reason"].as_str().unwrap_or("agents");
-    let left_ms = payload["endsIn"].as_i64().unwrap_or(LEAD_MS);
-    let _ = app.emit(
-        PEER_HEADS_UP_EVENT,
-        json!({ "slug": slug, "machine": machine, "reason": reason, "endsIn": left_ms }),
-    );
-    banner(app, &machine, reason, left_ms);
+    let ending = Ending::deserialize(payload).unwrap_or_default();
+    let mut event = json!(ending);
+    event["slug"] = json!(slug);
+    event["machine"] = json!(machine);
+    let _ = app.emit(PEER_HEADS_UP_EVENT, event);
+    banner(app, &machine, &ending);
 }
 
 #[cfg(test)]
@@ -169,12 +211,57 @@ mod tests {
 
     #[test]
     fn the_phone_hears_which_machine_and_why() {
+        let ending = Ending {
+            reason: "timed",
+            left_ms: 5 * MIN,
+            ..Ending::default()
+        };
         let payload: Value =
-            serde_json::from_str(&phone_payload("srv", "Studio", "timed", 5 * MIN, 7)).unwrap();
+            serde_json::from_str(&phone_payload("srv", "Studio", &ending, 7)).unwrap();
         assert_eq!(payload["target"], "keepAwake");
         assert_eq!(payload["title"], "Studio can sleep in 5 min");
         assert_eq!(payload["body"], "The time you set is running out.");
         assert_eq!(payload["key"], "keepAwake");
         assert_eq!(payload["serverId"], "srv");
+    }
+
+    #[test]
+    fn agents_at_work_are_counted_and_waited_for() {
+        let ending = |reason, agents, waiting| Ending {
+            reason,
+            agents,
+            waiting,
+            ..Ending::default()
+        };
+        let set = ending("timed", 2, 1);
+        assert_eq!(
+            set.text(),
+            "The time you set is running out, and 2 agents are still working."
+        );
+        assert_eq!(set.way_out(), "Open lpm to wait for them.");
+        assert_eq!(
+            ending("timed", 0, 1).text(),
+            "The time you set is running out."
+        );
+        assert_eq!(
+            ending("timed", 0, 1).way_out(),
+            "Open lpm to add an hour."
+        );
+        assert_eq!(
+            ending("agents", 0, 1).text(),
+            "The time after your agents is running out, and 1 agent waits for you."
+        );
+        assert_eq!(
+            ending("agents", 0, 0).text(),
+            "Agents finished, and the time after them is running out."
+        );
+    }
+
+    #[test]
+    fn a_connected_computer_with_an_older_lpm_counts_no_agents() {
+        let payload = json!({ "reason": "timed", "endsIn": 60_000 });
+        let ending = Ending::deserialize(&payload).unwrap();
+        assert_eq!((ending.reason, ending.left_ms), ("timed", 60_000));
+        assert_eq!((ending.agents, ending.waiting), (0, 0));
     }
 }

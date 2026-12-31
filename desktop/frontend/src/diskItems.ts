@@ -1,6 +1,7 @@
 import { checkState, type CheckState } from "./components/checkState";
 import { listNames } from "./components/ignored/syncWords";
-import { GROUPS, type DiskGroup, type DiskGroupId } from "./diskGroups";
+import { GROUPS, isProjectCopy, type DiskGroup, type DiskGroupId } from "./diskGroups";
+import { goingPart } from "./diskAge";
 import { isTicked, type DiskPicks } from "./diskPicks";
 import { formatDisk } from "./formatDisk";
 import { plural } from "./projectArchive";
@@ -27,6 +28,8 @@ export interface DiskItem {
   // How much of it nothing used for so many days, for each choice of
   // UNUSED_DAYS; empty when that can't be told.
   aged?: { days: number; bytes: number }[];
+  // Only what nothing used for so many days goes, and `bytes` is that much.
+  days?: number;
   // Whether lpm picks it, until someone says otherwise (diskPicks.ts).
   tick: boolean;
   // A finished copy's pull request.
@@ -43,6 +46,8 @@ export interface DiskItem {
   busy?: string | null;
   // The folder its parts are in, when it isn't a project's.
   root?: string | null;
+  // The place it was found in; the store writes it down.
+  place?: string;
 }
 
 export interface DiskPlace {
@@ -59,6 +64,10 @@ export interface LeftAloneReason {
   why: string;
   inUse: boolean;
   kept?: boolean;
+  // It couldn't be looked in, and another look may work.
+  unchecked?: boolean;
+  // The projects whose services are all that uses it.
+  services?: string[];
 }
 
 export interface DiskLook {
@@ -71,12 +80,16 @@ export interface DiskCleaned {
   problem: string | null;
   // The finished app builds that stayed.
   kept?: number;
+  // Only the old part went.
+  isPart?: boolean;
 }
 
 export type LeftAlone = DiskPlace & LeftAloneReason;
 
 export interface DiskItemRow extends DiskItem {
   checked: boolean;
+  // What goes of it: all of it, or only the old part.
+  going: DiskItem;
 }
 
 export interface DiskGroupRow extends DiskGroup {
@@ -98,9 +111,9 @@ export function bytesOf(items: readonly DiskItem[]): number {
 /** Whether an item goes with one of `going`: what a copy or a simulator holds. */
 export function goesWith(going: readonly DiskItem[]): (item: DiskItem) => boolean {
   const ids = new Set(going.map((i) => i.id));
-  const copies = new Set(going.filter((i) => i.group === "copies").map((i) => i.project));
+  const copies = new Set(going.filter((i) => isProjectCopy(i.group)).map((i) => i.project));
   return (item) =>
-    (!!item.within && ids.has(item.within)) || (item.group !== "copies" && !!item.project && copies.has(item.project));
+    (!!item.within && ids.has(item.within)) || (!isProjectCopy(item.group) && !!item.project && copies.has(item.project));
 }
 
 const MOST_TOOLS = 5;
@@ -121,20 +134,58 @@ export function groupRows(items: readonly DiskItem[], picks: DiskPicks): DiskGro
   return GROUPS.flatMap((group) => {
     const own = items
       .filter((i) => i.group === group.id && !isCovered(i))
-      .map((i) => ({ ...i, checked: isPicked(i) }))
+      .map((i) => ({ ...i, checked: isPicked(i), going: goingPart(i, picks) }))
       .sort((a, b) => b.bytes - a.bytes);
     if (own.length === 0) return [];
     const chosen = own.filter((i) => i.checked);
+    const state = checkState(chosen.length, own.filter((i) => !i.busy).length);
     const text = group.id === "caches" ? `Kept by ${toolsOf(own)} to install faster` : group.text;
     return [
-      { ...group, text, items: own, bytes: bytesOf(own), chosen: bytesOf(chosen), state: checkState(chosen.length, own.filter((i) => !i.busy).length) },
+      {
+        ...group,
+        text,
+        items: own,
+        bytes: bytesOf(own),
+        chosen: bytesOf(chosen.map((i) => i.going)),
+        state: state === "all" && chosen.some((i) => i.going.days) ? "some" : state,
+      },
     ];
   });
 }
 
+/** What else could go: listed, not ticked and not in use. What is part of a ticked
+ *  one, or has a ticked part, counts once. */
+export function undecidedBytes(groups: readonly DiskGroupRow[]): number {
+  const free = groups.flatMap((g) => g.items.filter((i) => !i.busy));
+  return Math.max(0, bytesOf(free) - bytesOf(free.filter((i) => i.checked).map((i) => i.going)));
+}
+
+/** One row by itself, as if nothing else were ticked. */
+export function onlyRow(item: DiskItem, picks: DiskPicks): DiskGroupRow[] {
+  const going = goingPart(item, picks);
+  const { bytes } = going;
+  return GROUPS.filter((g) => g.id === item.group).map((group) => ({
+    ...group,
+    items: [{ ...item, checked: true, going }],
+    bytes,
+    chosen: bytes,
+    state: "all",
+  }));
+}
+
+/** How much of a partly ticked group lpm left out for being used in the last day,
+ *  while the choice is still lpm's own. */
+export function recentBytes({ id, items, state }: DiskGroupRow, picks: DiskPicks, nowMs: number): number {
+  const hasOwn = picks.groups[id] !== undefined || Object.values(picks.items).some((pick) => pick.group === id);
+  if (state !== "some" || hasOwn) return 0;
+  const isRecent = (i: DiskItem) => i.usedAt !== null && i.usedAt > nowMs / 1000 - DAY_S;
+  // One with a note is left out for what that says.
+  return bytesOf(items.filter((i) => !i.checked && !i.busy && !i.tick && !i.note && isRecent(i)));
+}
+
 /** What Clean up deletes, in the order the page lists it. */
 export function cleaningPlan(groups: readonly DiskGroupRow[]): DiskItem[] {
-  return groups.flatMap((g) => g.items.filter((i) => i.checked));
+  return groups.flatMap((g) => g.items.filter((i) => i.checked).map((i) => i.going)).filter((i) => !i.days || i.bytes > 0);
 }
 
 export interface CleaningStep {
@@ -171,13 +222,19 @@ export function afterCleaning(
   items: readonly DiskItem[],
   results: Readonly<Record<string, DiskCleaned>>,
 ): DiskItem[] {
-  const gone = (item: DiskItem) => !!results[item.id] && !results[item.id].problem;
+  const gone = ({ id, bytes }: DiskItem) => {
+    const done = results[id];
+    return !!done && !done.problem && (!done.isPart || done.freed >= bytes);
+  };
   const isCovered = goesWith(items.filter(gone));
   const freed = (item: DiskItem) =>
     [item, ...items.filter((i) => i.within === item.id)].reduce((n, i) => n + (results[i.id]?.freed ?? 0), 0);
   return items
     .filter((i) => !gone(i) && !isCovered(i))
-    .map((i) => ({ ...i, bytes: Math.max(0, i.bytes - freed(i)) }));
+    .map((i) => {
+      const less = (bytes: number) => Math.max(0, bytes - freed(i));
+      return { ...i, bytes: less(i.bytes), ...(i.aged && { aged: i.aged.map((a) => ({ ...a, bytes: less(a.bytes) })) }) };
+    });
 }
 
 export const DAY_S = 86_400;
@@ -196,6 +253,7 @@ export function itemNote(item: DiskItem, nowMs: number): string {
     const changed = item.usedAt !== null && `Changed ${ago(item.usedAt, nowMs)}`;
     return [item.busy || item.note, changed].filter(Boolean).join(" · ");
   }
+  if (item.group === "idle") return `Used ${ago(item.usedAt ?? 0, nowMs)} · ${item.note ?? "nothing left to save"}`;
   if (item.busy || item.note) return item.busy || item.note!;
   if (item.mergedIn) return `Merged in #${item.mergedIn}`;
   if (item.group === "caches") return "All projects";
@@ -204,7 +262,6 @@ export function itemNote(item: DiskItem, nowMs: number): string {
   return item.group === "build" && !item.project && !item.folder ? `All projects, used ${used}` : `Used ${used}`;
 }
 
-export const UNCHECKED: LeftAloneReason = { why: "Couldn't be checked", inUse: false };
 export const KEPT: LeftAloneReason = { why: "You asked lpm never to clean this", inUse: false, kept: true };
 
 const PROJECT = "project/";

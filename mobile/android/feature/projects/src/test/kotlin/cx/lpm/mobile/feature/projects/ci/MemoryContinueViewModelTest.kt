@@ -40,6 +40,7 @@ class MemoryContinueViewModelTest {
             features = if (launches) listOf(LpmClient.AGENT_LAUNCH_FEATURE) else emptyList()
         )
         socket.receive("""{"t":"projects","projects":[{"name":"storefront","running":true}]}""")
+        socket.receive("""{"t":"terminals","project":"storefront","terminals":[]}""")
         testScheduler.runCurrent()
         return t to socket
     }

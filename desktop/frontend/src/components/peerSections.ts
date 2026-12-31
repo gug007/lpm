@@ -1,8 +1,9 @@
 import { isWindowsHostPath, parsePeerMarker, peerSlugOf, stripMarker } from "../peer/markers";
 import { isLinuxHost, peerNoun, type PeerNoun } from "../peer/platform";
 import { peerStatus, type PeerStatus } from "../peer/peerStatus";
-import type { AwayProject, AwayProjects } from "../peer/awayProjects";
+import { awayProjectsOf, type AwayProject, type AwayProjects } from "../peer/awayProjects";
 import type { FollowState } from "../followApi";
+import type { MacUpdateWait } from "../peer/macUpdate";
 import type { PeerClient } from "../peer/usePeerState";
 import type { UpdateChannel } from "../store/settings";
 import type { ProjectInfo } from "../types";
@@ -46,6 +47,9 @@ export interface PeerSection {
   version: string;
   selfUpdate: boolean;
   updateChannel?: UpdateChannel;
+  /// Whether it says what that would stop, and the update waiting there.
+  updateReview?: boolean;
+  updateWait?: MacUpdateWait | null;
   /// Its lpm's own id, which also names it among the machines that open this one.
   hostId?: string;
   /// The Mac's own project rows; empty while it is away.
@@ -96,9 +100,11 @@ export function buildPeerSections(
       version: peer.version ?? "",
       selfUpdate: Boolean(peer.supportsSelfUpdate),
       updateChannel: peer.updateChannel,
+      updateReview: peer.supportsUpdateReview,
+      updateWait: peer.updateWait,
       hostId: peer.hostId,
       projects: listed,
-      away: listed.length > 0 ? [] : awayProjects(peer, lastKnown),
+      away: listed.length > 0 ? [] : awayProjectsOf(peer, lastKnown),
       mirrors: new Map(),
       strays: [],
     };
@@ -128,13 +134,6 @@ export function buildPeerSections(
     ),
     hostedRemotely,
   };
-}
-
-// One paused here shows no projects at all: that is what pausing it is for.
-// One that just connected keeps its dimmed rows until the live ones are in.
-function awayProjects(peer: PeerClient, { bySlug, current }: AwayProjects): AwayProject[] {
-  if (!peer.enabled || (peer.connected && current[peer.slug])) return [];
-  return bySlug[peer.slug]?.projects ?? [];
 }
 
 /// The sync a sidebar row belongs to, whichever end of it the row is: a local copy

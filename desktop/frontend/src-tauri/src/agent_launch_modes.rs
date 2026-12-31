@@ -53,12 +53,13 @@ pub(crate) fn warm() {
     std::thread::spawn(all);
 }
 
-/// Answers `agentOptions` with `agents` and the modes each takes. The first read
+/// Answers `agentOptions` with `agents`, the modes each takes and which aren't here. The first read
 /// of a CLI's help can take seconds: the list goes out without it then, and again
 /// once it's known.
-pub(crate) fn reply(out: &SyncSender<String>, agents: Value) {
+pub(crate) fn reply(out: &SyncSender<String>, mut agents: Value) {
     let out = out.clone();
     std::thread::spawn(move || {
+        crate::agent_install::mark(&mut agents, &crate::agent_install::missing());
         let (tx, rx) = channel();
         std::thread::spawn(move || tx.send(all()));
         let send = |modes: &[Value; 2]| {

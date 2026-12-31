@@ -46,6 +46,14 @@
     <string name="todo_did_it">%1$s did it</string>
     <string name="todo_was_stopped">%1$s was stopped</string>
     <string name="todo_open_tab">Open Tab</string>
+    <string name="todo_ran_in">Ran in %1$s</string>
+    <string name="todo_reading_answer">Reading its answer…</string>
+    <string name="todo_answer_more">Show more</string>
+    <string name="todo_answer_less">Show less</string>
+    <string name="todo_changes">Changes</string>
+    <string name="todo_changes_uncommitted">Uncommitted changes</string>
+    <string name="todo_changes_none_run">This run changed no files.</string>
+    <string name="todo_changes_none">No uncommitted changes.</string>
     <string name="todo_needs_you_body">It stopped to ask you something. Answer in its tab and it carries on.</string>
     <string name="todo_send_to">Send To</string>
     <string name="todo_tab">Tab</string>

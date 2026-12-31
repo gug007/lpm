@@ -46,4 +46,27 @@ describe("revealSettingsRow", () => {
     frames(60);
     expect(flashed()).toEqual([]);
   });
+
+  const opener = (expanded: boolean) => {
+    const el = document.createElement("button");
+    el.dataset.settingsRow = "connections.addMac";
+    el.dataset.settingsOpens = "";
+    el.setAttribute("aria-expanded", String(expanded));
+    el.onclick = vi.fn();
+    document.body.appendChild(el);
+    return el;
+  };
+
+  it("opens the form a row is the button to, unless it is open already", () => {
+    const closed = opener(false);
+    revealSettingsRow("connections.addMac");
+    frames(5);
+    expect(closed.onclick).toHaveBeenCalledTimes(1);
+
+    closed.remove();
+    const open = opener(true);
+    revealSettingsRow("connections.addMac");
+    frames(5);
+    expect(open.onclick).not.toHaveBeenCalled();
+  });
 });

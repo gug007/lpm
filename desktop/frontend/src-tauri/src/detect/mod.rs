@@ -23,7 +23,7 @@ mod tests;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-pub use node::{package_manager_of, PackageManager};
+pub use node::package_manager_of;
 
 /// Enough to cover a large workspace without turning a monorepo into a wall.
 const MAX_SERVICES: usize = 20;

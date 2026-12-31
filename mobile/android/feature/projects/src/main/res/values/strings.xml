@@ -57,6 +57,8 @@
     <string name="machine_trouble_check_on_mac">%1$s. Check it in lpm on %2$s.</string>
     <string name="machine_trouble_last_seen">" · Last seen %1$s"</string>
     <string name="machine_trouble_your_mac">your %1$s</string>
+    <string name="machine_wake_hint">It may be shut down or running on battery, or its network card may not be set to wake it.</string>
+    <string name="machine_wake_hint_mac">It may be shut down or running on battery, or Wake for network access may be off in its Battery or Energy settings.</string>
     <string name="machine_step_wake">Wake</string>
     <string name="machine_step_reconnect">Reconnect</string>
     <string name="machine_step_pair_again">Pair again</string>
@@ -76,6 +78,18 @@
     <!-- Project rows -->
     <string name="row_config_error">Config error</string>
     <string name="row_not_connected">%1$s, not connected</string>
+    <plurals name="folder_need_you">
+        <item quantity="one">%1$d needs you</item>
+        <item quantity="other">%1$d need you</item>
+    </plurals>
+    <plurals name="folder_problems">
+        <item quantity="one">%1$d problem</item>
+        <item quantity="other">%1$d problems</item>
+    </plurals>
+    <plurals name="folder_working">
+        <item quantity="one">%1$d working</item>
+        <item quantity="other">%1$d working</item>
+    </plurals>
     <plurals name="row_terminals">
         <item quantity="one">%1$d terminal</item>
         <item quantity="other">%1$d terminals</item>
@@ -131,6 +145,10 @@
     <string name="row_move_to_folder">Move to folder</string>
     <string name="row_new_folder">New folder…</string>
     <string name="row_no_folder">No folder</string>
+    <string name="row_notifications">Notifications</string>
+    <string name="row_notifications_all">All</string>
+    <string name="row_notifications_off">Off</string>
+    <string name="row_notifications_waiting">Only when it needs me</string>
     <string name="row_duplicate">Duplicate</string>
     <string name="row_remove">Remove</string>
     <string name="row_remove_duplicate">Remove duplicate</string>
@@ -404,6 +422,11 @@
     <string name="menu_view_chat_view">Chat View</string>
     <string name="menu_mode">Mode</string>
     <string name="menu_mode_switching">Switching…</string>
+    <string name="menu_model">Model</string>
+    <string name="menu_model_level">Level</string>
+    <string name="menu_model_more">More models</string>
+    <string name="menu_model_not_reported">Not reported yet</string>
+    <string name="menu_model_codex_default">Codex saves this as your default for new sessions too.</string>
     <string name="menu_find_in_terminal">Find in Terminal</string>
     <string name="menu_stop">Stop</string>
     <string name="menu_start">Start</string>
@@ -427,6 +450,7 @@
     <string name="menu_last_used">Last used</string>
     <string name="menu_rename">Rename…</string>
     <string name="menu_rename_tab">Rename Tab…</string>
+    <string name="menu_duplicate">Duplicate…</string>
     <string name="menu_configure">Configure…</string>
     <string name="menu_terminal_settings">Terminal Settings</string>
     <string name="git_pull">Pull</string>
@@ -569,7 +593,6 @@
     <string name="logs_fix_description">Opens a new tab with the crash</string>
     <string name="logs_fix_footer">The agent is told the command, the exit code and the errors in the log.</string>
     <string name="logs_copy">Copy log</string>
-    <string name="logs_copied">Copied</string>
 
     <!-- Service editor -->
     <string name="service_add_title">Add Service</string>
@@ -578,6 +601,11 @@
     <string name="no_services_just_terminals">Just Terminals</string>
     <string name="no_services_remove_failed">Couldn\'t remove the placeholder service</string>
     <string name="service_edit_title">Edit Service</string>
+    <string name="service_noun">service</string>
+    <string name="service_no_name">Give this service a name.</string>
+    <string name="service_name_taken">Another service already uses that name.</string>
+    <string name="service_no_command">Enter a command to start it.</string>
+    <string name="service_bad_port">Enter a port between 1 and 65535.</string>
     <string name="service_loading">Loading service…</string>
     <string name="service_save_failed">Couldn\'t save service</string>
     <string name="service_load_failed">Couldn\'t load service</string>
@@ -657,6 +685,9 @@
     <string name="new_tab_model_footer">Applies to this tab only.</string>
     <string name="new_tab_first_prompt">First prompt</string>
     <string name="new_tab_prompt_placeholder">Task for %1$s (optional)</string>
+    <string name="new_tab_missing_agent">%1$s isn\'t installed on %2$s</string>
+    <string name="new_tab_missing_agent_node">%1$s isn\'t installed on %2$s. Installing it takes Node.js, which isn\'t there either.</string>
+    <string name="new_tab_install">Install</string>
     <string name="new_tab_resume">Resume a Past Session…</string>
 
     <!-- Resume Session -->
@@ -745,7 +776,7 @@
     <string name="talk_planning">Making the plan…</string>
     <string name="talk_unsupported_title">I can\'t do that from here</string>
     <string name="talk_failed_title">Couldn\'t make the plan</string>
-    <string name="talk_try_again">Try again</string>
+    <string name="talk_say_again">Say again</string>
     <string name="talk_plan_title">Run this plan?</string>
     <string name="talk_which_project">Which project?</string>
     <string name="talk_change">Change</string>
@@ -775,6 +806,7 @@
     <string name="talk_back_to_plan">Back to the plan</string>
     <string name="talk_heard">“%1$s”</string>
     <string name="talk_changed_line">Changed: “%1$s”</string>
+    <string name="talk_change_line">Change: “%1$s”</string>
     <string name="talk_say_change">Say what to change</string>
     <string name="talk_ask_again">Ask something else</string>
     <string name="talk_close">Close</string>
@@ -791,6 +823,7 @@
     <string name="talk_move_up">Move up</string>
     <string name="talk_move_down">Move down</string>
     <string name="talk_step">Step</string>
+    <string name="talk_opens_page">Opens a page</string>
     <string name="talk_add_step">Add a step</string>
     <string name="talk_answer_reader">Talk</string>
     <!-- Reviewing pull requests (iOS PrInboxScreen, PrReviewScreen, PrFilesScreen, PrReviewersSheet) -->

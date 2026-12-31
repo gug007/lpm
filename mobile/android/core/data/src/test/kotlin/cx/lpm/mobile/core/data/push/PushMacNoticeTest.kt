@@ -48,6 +48,20 @@ class PushMacNoticeTest {
     }
 
     @Test
+    fun `only the news that the disk is low opens its card, also from an older Mac`() {
+        fun disk(title: String, more: String = "") = PushMacNotice.parse(
+            obj("""{"target":"keepAwake","title":"$title","body":"b","key":"disk"$more}""")
+        )?.disk
+        assertEquals(DiskNotice("Studio is full", "b"), disk("Studio is full", ""","low":true"""))
+        assertEquals(
+            DiskNotice("Studio is low on disk space", "b"),
+            disk("Studio is low on disk space")
+        )
+        assertNull(disk("Freed 12 GB on Studio"))
+        assertNull(PushMacNotice.parse(obj(keepAwake))?.disk)
+    }
+
+    @Test
     fun `only Mac notices with a title are read`() {
         assertEquals(
             PushMacNotice.USAGE,

@@ -23,6 +23,8 @@ export interface AgentHost {
 export interface AgentLaunch {
   kind: AgentKind;
   project: string;
+  // The tab it runs in, when it runs in one.
+  tab?: string;
   cwd: string;
   // Absent for a folder with nothing seeded: the agent answers generically.
   reply?: ReplyContext;

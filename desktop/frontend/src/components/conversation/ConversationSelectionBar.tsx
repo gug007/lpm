@@ -1,11 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
 import { Check, Copy, GitFork, ListChecks, Quote, Volume2, X } from "lucide-react";
 import { writeClipboard } from "../../copyToClipboard";
+import { chordLabel } from "../../keys";
 import { useConfirmFlashFor } from "../../hooks/useConfirmFlash";
 import { useSettingsStore } from "../../store/settings";
 import { useTTSStore } from "../../store/tts";
 import { keepWordsAsTodo, todoListName } from "../../todoKeep";
-import { preprocessForTTS } from "../../tts/textProcessor";
+import { READ_CHORD } from "../../tts/readChord";
+import { plainParts } from "../../tts/speechParts";
 import { Tooltip } from "../ui/Tooltip";
 import { FLOATING_SURFACE, useConversationScope } from "./conversationScope";
 import { selectionSpot } from "./selectionSpot";
@@ -26,6 +28,7 @@ export function ConversationSelectionBar({
 }) {
   const { quote, askAside, origin, projectName } = useConversationScope();
   const canRead = useSettingsStore((s) => Boolean(s.ttsEnabled));
+  const hotkey = useSettingsStore((s) => Boolean(s.experimentalTTS));
   const bar = useRef<HTMLDivElement>(null);
   const selected = useAnswerSelection(scroller, bar, active);
   const saving = useRef(false);
@@ -106,11 +109,12 @@ export function ConversationSelectionBar({
       {canRead && (
         <button
           type="button"
-          onClick={take(() => void useTTSStore.getState().read(preprocessForTTS(text), null, origin?.() ?? null))}
+          onClick={take(() => void useTTSStore.getState().read(plainParts(text), null, origin?.() ?? null))}
           className={BUTTON}
         >
           <Volume2 size={13} aria-hidden="true" />
           Read
+          {hotkey && <span className="text-[11px] font-normal text-[var(--text-muted)]">{chordLabel(READ_CHORD)}</span>}
         </button>
       )}
     </div>

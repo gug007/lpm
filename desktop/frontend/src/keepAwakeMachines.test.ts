@@ -1,18 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { KeepAwakeState } from "./keepAwake";
 import { firstPick, keepAwakeMachines, type KeepAwakeReading } from "./keepAwakeMachines";
+import { KEEP_AWAKE_OFF } from "./keepAwake.fixtures";
 
 const state = (patch: Partial<KeepAwakeState>): KeepAwakeState => ({
-  supported: true,
-  screenSupported: true,
+  ...KEEP_AWAKE_OFF,
   mode: "off",
   active: false,
   agents: 0,
-  endsIn: null,
-  tailMinutes: 5,
   screen: false,
   battery: true,
-  floor: 20,
   power: "idle",
   ...patch,
 });

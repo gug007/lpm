@@ -128,6 +128,7 @@ fun AutomationDetailScreen(
                         ListSection { askCard(ask) }
                     }
                     ListSection {
+                        if (job.valid) OnSwitch(state, actions)
                         ScheduleGroup(state, actions)
                         SetupGroup(state, actions)
                     }

@@ -240,7 +240,7 @@ fn stream(
     Ok(())
 }
 
-fn progress(app: &AppHandle, token: &str, name: &str, sent: u64, total: u64) {
+pub(crate) fn progress(app: &AppHandle, token: &str, name: &str, sent: u64, total: u64) {
     let _ = app.emit(
         "peer-upload-progress",
         Progress {

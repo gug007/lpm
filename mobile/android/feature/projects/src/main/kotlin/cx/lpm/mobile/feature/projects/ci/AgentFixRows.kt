@@ -11,13 +11,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.feature.projects.ActionRunStepHost
+import cx.lpm.mobile.feature.projects.menu.TerminalAlerts
 import cx.lpm.mobile.feature.projects.newtab.ActionInputsSlot
 
 /**
  * The CI sheet's Fix with … rows on another feature's screen (the commit sheet's hook
  * panel): each pick opens a new tab whose agent's first prompt is [prompt]'s, after
  * its action's inputs and confirmation ([actionInputs]). [onStart] runs as the tab is
- * asked for; [onSpawnedTerminal] gets it once it's open.
+ * asked for; [onSpawnedTerminal] gets it once it's open. A screen that [showsAlerts] has
+ * nothing else on it to say why the machine refused.
  */
 @Composable
 fun AgentFixRows(
@@ -28,6 +30,7 @@ fun AgentFixRows(
     onStart: () -> Unit,
     onSpawnedTerminal: (TerminalInfo) -> Unit,
     actionInputs: ActionInputsSlot,
+    showsAlerts: Boolean = false,
     viewModel: AgentFixViewModel = hiltViewModel<AgentFixViewModel, AgentFixViewModel.Factory>(
         key = "agent-fix:$session:$project",
         creationCallback = { it.create(project, session) }
@@ -40,7 +43,7 @@ fun AgentFixRows(
         onStart()
     }
     LaunchedEffect(viewModel) { viewModel.loadAgents() }
-    CiFixRows(state.tabs, detail = detail, onFix = { option ->
+    CiFixRows(state.tabs, detail = detail, enabled = !state.starting, onFix = { option ->
         val text = prompt() ?: return@CiFixRows
         if (viewModel.fix(option, text, onSpawnedTerminal)) started()
     })
@@ -54,4 +57,7 @@ fun AgentFixRows(
         },
         onDismiss = viewModel::dismissStep
     )
+    if (showsAlerts) {
+        TerminalAlerts(state.alerts, viewModel::dismissError, viewModel::dismissNotice)
+    }
 }

@@ -36,6 +36,9 @@ pub(crate) struct InUse {
     pub short: String,
     /// Whether lpm could look at all.
     pub checked: bool,
+    /// The projects whose services run here, where nothing else of lpm's does: once
+    /// they're stopped it's free.
+    pub services: Vec<String>,
 }
 
 /// What is using `root`; None when nothing is.
@@ -180,6 +183,7 @@ impl Folder {
                 said: format!("{names} is running in this folder. Close it first."),
                 short: format!("{names} is running here"),
                 checked: true,
+                services: Vec::new(),
             }),
             None => Ok(()),
         }
@@ -191,6 +195,7 @@ fn unchecked(why: &str) -> InUse {
         said: format!("lpm couldn't check what's using this folder: {why}"),
         short: "lpm couldn't check what's using it".into(),
         checked: false,
+        services: Vec::new(),
     }
 }
 
@@ -240,12 +245,18 @@ fn first_use(
     sessions: &HashSet<String>,
     uses: &[(String, Use)],
 ) -> Option<InUse> {
-    if let Some(place) = places.iter().find(|p| sessions.contains(&p.session)) {
-        return Some(said(&Use::Service, &place.label));
-    }
-    uses.iter().find_map(|(project, what)| {
+    let mut others = uses.iter().filter_map(|(project, what)| {
         let place = places.iter().find(|p| p.project == *project)?;
         Some(said(what, &place.label))
+    });
+    let running = || places.iter().filter(|p| sessions.contains(&p.session));
+    let Some(first) = running().next() else {
+        return others.next();
+    };
+    let names = || running().map(|p| p.project.clone()).collect();
+    Some(InUse {
+        services: others.next().map_or_else(names, |_| Vec::new()),
+        ..said(&Use::Service, &first.label)
     })
 }
 
@@ -280,6 +291,7 @@ fn said(what: &Use, label: &str) -> InUse {
         said,
         short,
         checked: true,
+        services: Vec::new(),
     }
 }
 

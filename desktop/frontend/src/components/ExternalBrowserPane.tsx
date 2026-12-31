@@ -3,6 +3,7 @@ import { toast } from "../notifications/toast";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import { projectAddress } from "../peer/projectPorts";
 import { serverDown, serverName, serviceOf } from "../localServer";
+import { recordVisit } from "../visitedPages";
 import { toTarget } from "./browserTarget";
 import { BrowserServiceList, serviceAddress } from "./BrowserServiceList";
 import type { BrowserPaneProps } from "./BrowserPane";
@@ -29,6 +30,7 @@ export function ExternalBrowserPane({ projectName, projectLabel, active, service
   const turnRef = useRef(0);
   const show = (target: string) => {
     BrowserOpenURL(target);
+    recordVisit(projectName, target);
     setOpened(target);
   };
   const { wait, up, hold, drop, start } = useServerWait(projectName, (answered) => show(answered.target));
@@ -44,7 +46,7 @@ export function ExternalBrowserPane({ projectName, projectLabel, active, service
     try {
       const target = await projectAddress(projectName, typed);
       const service = serviceOf(projectName, target);
-      if (service?.up && (await serverDown(projectName, target))) {
+      if (service && (await serverDown(projectName, target))) {
         if (turn === turnRef.current) hold({ target, typed: raw, service: service.name, stale: false });
         return;
       }
@@ -65,6 +67,8 @@ export function ExternalBrowserPane({ projectName, projectLabel, active, service
       <div className="flex items-center gap-1 border-b border-[var(--border)] bg-[var(--bg-secondary)] px-2 py-1.5">
         <div className="min-w-0 flex-1">
           <AddressField
+            projectName={projectName}
+            services={services}
             inputRef={inputRef}
             value={address}
             own={opened}
@@ -72,12 +76,18 @@ export function ExternalBrowserPane({ projectName, projectLabel, active, service
             onRestore={() => setAddress(opened)}
             onLeave={() => {}}
             onGo={go}
+            onOpen={(target) => {
+              setAddress(target);
+              void open(target);
+            }}
           />
         </div>
       </div>
       {wait ? (
         <div className={`relative min-h-0 flex-1 ${APP_PAGE.surface}`}>
           <WaitingForService
+            key={wait.target}
+            projectName={projectName}
             service={wait.service ?? ""}
             server={serverName(projectName, wait.target)}
             up={up}

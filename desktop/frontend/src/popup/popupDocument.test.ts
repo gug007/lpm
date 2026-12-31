@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { injectHead, popupDocument, scriptJson } from "./popupDocument";
+import { appDocument, injectHead, popupDocument } from "./popupDocument";
 import type { PopupPayload } from "./popupTypes";
+import { scriptJson } from "./scriptJson";
 
 const payload: PopupPayload = {
   view: "popup",

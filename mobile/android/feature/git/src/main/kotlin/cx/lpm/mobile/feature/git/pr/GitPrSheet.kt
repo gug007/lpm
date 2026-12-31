@@ -101,6 +101,7 @@ fun GitPrRoute(
         onTitle = viewModel::setTitle,
         onBody = viewModel::setBody,
         onCloseIssue = viewModel::setCloseIssue,
+        onAsDraft = viewModel::setAsDraft,
         onGenerate = { viewModel.generate() },
         onCreate = viewModel::create,
         onCommit = { committing = true },
@@ -151,6 +152,7 @@ fun GitPrSheet(
     onGenerate: () -> Unit,
     onCreate: () -> Unit,
     modifier: Modifier = Modifier,
+    onAsDraft: (Boolean) -> Unit = {},
     onCommit: () -> Unit = {},
     onClearDraft: () -> Unit = {},
     limit: PrLimitActions = PrLimitActions(),
@@ -190,13 +192,14 @@ fun GitPrSheet(
         )
         val url = state.createdUrl
         if (url != null) {
-            Created(url) { createdMerge(url) }
+            Created(url, state.asDraft) { createdMerge(url) }
         } else {
             PrForm(
                 state,
                 onTitle,
                 onBody,
                 onCloseIssue,
+                onAsDraft,
                 onGenerate,
                 onCommit,
                 onClearDraft,
@@ -212,6 +215,7 @@ private fun PrForm(
     onTitle: (String) -> Unit,
     onBody: (String) -> Unit,
     onCloseIssue: (Boolean) -> Unit,
+    onAsDraft: (Boolean) -> Unit,
     onGenerate: () -> Unit,
     onCommit: () -> Unit,
     onClearDraft: () -> Unit,
@@ -251,8 +255,16 @@ private fun PrForm(
                 maxLines = 16
             )
         }
-        state.issue?.let { issue ->
-            ListSection(footer = stringResource(R.string.git_pr_close_issue_footer, issue)) {
+        ListSection(
+            footer = state.issue?.let { stringResource(R.string.git_pr_close_issue_footer, it) }
+        ) {
+            ToggleRow(
+                title = stringResource(R.string.git_pr_as_draft),
+                checked = state.asDraft,
+                onCheckedChange = onAsDraft,
+                enabled = !state.creating
+            )
+            state.issue?.let { issue ->
                 ToggleRow(
                     title = stringResource(R.string.git_pr_close_issue, issue),
                     checked = state.closeIssue,
@@ -321,7 +333,7 @@ private fun GenerateRow(generating: Boolean, onClick: () -> Unit) {
 
 /** The created pull request: its link, selectable, and Open, then [merge]. */
 @Composable
-private fun Created(url: String, merge: @Composable () -> Unit) {
+private fun Created(url: String, draft: Boolean, merge: @Composable () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -343,7 +355,9 @@ private fun Created(url: String, merge: @Composable () -> Unit) {
                     modifier = Modifier.size(45.dp)
                 )
                 Text(
-                    text = stringResource(R.string.git_pr_created),
+                    text = stringResource(
+                        if (draft) R.string.git_pr_created_draft else R.string.git_pr_created
+                    ),
                     style = LpmTheme.typography.headline,
                     textAlign = TextAlign.Center
                 )

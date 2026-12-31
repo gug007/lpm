@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Under a crashed service's log: the CI sheet's Fix with … rows, each opening a
 /// new tab whose agent is told how the service crashed, and Copy log.
@@ -8,8 +7,6 @@ struct ServiceCrashPanel: View {
     let project: String
     let log: String
     let onFix: (LaunchpadOption) -> Void
-
-    @State private var copied = false
 
     private var tabs: [LaunchpadTab]? { model.fixTabs(project) }
 
@@ -20,7 +17,7 @@ struct ServiceCrashPanel: View {
                     CiFixRows(tabs: tabs, detail: "Opens a new tab with the crash", panel: true, onFix: onFix)
                 }
                 if !log.isEmpty {
-                    copyRow.overlay(alignment: .top) {
+                    PanelCopyRow(title: "Copy log", text: log).overlay(alignment: .top) {
                         if model.canLaunchAgents { PanelRowDivider() }
                     }
                 }
@@ -37,25 +34,5 @@ struct ServiceCrashPanel: View {
         .padding(.top, 4)
         .padding(.bottom, 20)
         .onAppear { if model.canLaunchAgents { model.agentLaunch.loadOptions() } }
-    }
-
-    private var copyRow: some View {
-        Button {
-            UIPasteboard.general.string = log
-            Haptics.success()
-            copied = true
-        } label: {
-            Label {
-                Text(copied ? "Copied" : "Copy log")
-            } icon: {
-                Image(systemName: copied ? "checkmark" : "doc.on.doc").frame(width: 20)
-            }
-            .panelRowFrame(true)
-        }
-        .task(id: copied) {
-            guard copied else { return }
-            try? await Task.sleep(nanoseconds: 1_500_000_000)
-            copied = false
-        }
     }
 }

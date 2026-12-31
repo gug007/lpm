@@ -20,7 +20,11 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -70,6 +74,9 @@ fun DirBrowserPage(
         onOpenChild = viewModel::openChild,
         onPick = onPick,
         onBack = onBack,
+        onMakeDir = viewModel::makeDir,
+        onForgetNewDirError = viewModel::forgetNewDirError,
+        onForgetError = viewModel::forgetError,
         modifier = modifier
     )
 }
@@ -82,8 +89,49 @@ fun DirBrowserScreen(
     onOpenChild: (String) -> Unit,
     onPick: (String) -> Unit,
     onBack: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onMakeDir: (String) -> Unit = {},
+    onForgetNewDirError: () -> Unit = {},
+    onForgetError: () -> Unit = {}
 ) {
+    var naming by remember { mutableStateOf(false) }
+    var newName by remember { mutableStateOf("") }
+    if (naming || state.newDirError != null) {
+        NewFolderAlert(
+            name = newName,
+            onName = { newName = it },
+            error = state.newDirError,
+            onCreate = { onMakeDir(newName) },
+            onDismiss = {
+                naming = false
+                onForgetNewDirError()
+            }
+        )
+    }
+    var goingTo by remember { mutableStateOf(false) }
+    var typedPath by remember { mutableStateOf("") }
+    // The typed path the Mac was asked for, until the list shows it.
+    var asked by remember { mutableStateOf(false) }
+    LaunchedEffect(state.loading, state.listing) {
+        if (!state.loading && state.error == null) asked = false
+    }
+    val typedError = state.error.takeIf { asked }
+    if (goingTo || typedError != null) {
+        GoToFolderAlert(
+            path = typedPath,
+            onPath = { typedPath = it },
+            error = typedError,
+            onOpen = {
+                asked = true
+                onOpen(typedPath.trim())
+            },
+            onCancel = {
+                if (asked) onForgetError()
+                asked = false
+            },
+            onDismiss = { goingTo = false }
+        )
+    }
     Column(
         modifier
             .fillMaxSize()
@@ -111,9 +159,21 @@ fun DirBrowserScreen(
                     .verticalScroll(rememberScrollState())
                     .padding(top = ListTopPadding, bottom = 24.dp)
             ) {
-                DirList(state, onOpen, onOpenChild)
+                DirList(
+                    state = state,
+                    onOpen = onOpen,
+                    onOpenChild = onOpenChild,
+                    onGoTo = {
+                        typedPath = ""
+                        goingTo = true
+                    },
+                    onNewFolder = {
+                        newName = ""
+                        naming = true
+                    }
+                )
             }
-            state.error?.let { error ->
+            state.error?.takeUnless { asked }?.let { error ->
                 EmptyState(
                     title = stringResource(R.string.config_dirs_error),
                     icon = painterResource(DesignR.drawable.ic_folder_limited),
@@ -139,7 +199,9 @@ fun DirBrowserScreen(
 private fun DirList(
     state: DirBrowserUiState,
     onOpen: (String) -> Unit,
-    onOpenChild: (String) -> Unit
+    onOpenChild: (String) -> Unit,
+    onGoTo: () -> Unit,
+    onNewFolder: () -> Unit
 ) {
     val listing = state.listing
     if (listing == null) {
@@ -163,9 +225,26 @@ private fun DirList(
         listing.parent?.let { parent ->
             ListRow(
                 onClick = { onOpen(parent) },
-                leading = { RowIcon(DesignR.drawable.ic_arrow_upward, 24.dp) }
+                leading = { RowIcon(DesignR.drawable.ic_arrow_upward, 24.dp) },
+                leadingSlot = FolderSlot
             ) {
                 Text(stringResource(R.string.config_dirs_up), style = body, color = tint)
+            }
+        }
+        ListRow(
+            onClick = onGoTo,
+            leading = { RowIcon(DesignR.drawable.ic_arrow_circle_right, 22.dp) },
+            leadingSlot = FolderSlot
+        ) {
+            Text(stringResource(R.string.config_dirs_go), style = body, color = tint)
+        }
+        if (state.canMakeDirs) {
+            ListRow(
+                onClick = onNewFolder,
+                leading = { RowIcon(DesignR.drawable.ic_create_new_folder, 22.dp) },
+                leadingSlot = FolderSlot
+            ) {
+                Text(stringResource(R.string.config_dirs_new), style = body, color = tint)
             }
         }
         if (listing.dirs.isEmpty()) {
