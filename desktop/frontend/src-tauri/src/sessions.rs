@@ -538,7 +538,7 @@ mod tests {
     /// shell's prompt; neither belongs in the service's log.
     #[test]
     fn a_service_log_starts_at_its_own_output() {
-        if !shell_reports_prompts() {
+        if !shell_reports_starts() {
             return;
         }
         let session = SessionGuard::new("echo");
@@ -641,6 +641,19 @@ mod tests {
             crate::shellwrap::shell_name(&crate::sys::login_shell()),
             "zsh" | "bash"
         )
+    }
+
+    /// bash does so from 4.4 on (panehook.rs), and macOS ships 3.2.
+    fn shell_reports_starts() -> bool {
+        let shell = crate::sys::login_shell();
+        match crate::shellwrap::shell_name(&shell) {
+            "zsh" => true,
+            "bash" => std::process::Command::new(&shell)
+                .args(["-c", "((BASH_VERSINFO[0] * 100 + BASH_VERSINFO[1] >= 404))"])
+                .status()
+                .is_ok_and(|status| status.success()),
+            _ => false,
+        }
     }
 
     #[test]

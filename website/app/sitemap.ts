@@ -14,7 +14,7 @@ import {
   TERMS_PATH,
   VS_BASE_PATH,
 } from "@/lib/links";
-// Per-route git content dates; regenerate with `pnpm sitemap:dates`.
+// Per-route git content dates, regenerated on every deploy.
 import sitemapDates from "@/lib/sitemap-dates.json";
 import { STACKS } from "@/lib/stacks";
 import { youtubeLesson } from "@/lib/youtube-lessons";
