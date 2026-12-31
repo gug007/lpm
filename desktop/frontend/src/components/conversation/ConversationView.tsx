@@ -159,7 +159,7 @@ export function ConversationView({
   const activity = useMemo(() => workingActivity(list.items), [list.items]);
   const tray = useAgentTray(terminalId, list.items, feed.live, { busy, asking: status?.state === "needs-you", activity });
   const agentOpen = tray.open !== null;
-  const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, list, {
+  const { pending, dismiss: dismissPending } = usePendingPrompts(terminalId, feed, {
     live,
     active,
     panels: panelAgent(provider),

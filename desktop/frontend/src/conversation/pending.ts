@@ -11,6 +11,8 @@ export interface PendingPrompt {
   parts?: string[];
   /** Epoch ms. */
   at: number;
+  /** The newest settled entry the list had then, as `newestSettled` has it: only what came after can be this. */
+  after?: string | null;
   /** Sent while the agent was busy with a turn: it takes it at its next step. */
   queued: boolean;
   /** Never showed up in the conversation: it didn't reach the agent. */
@@ -139,23 +141,39 @@ export function newestSettled(items: ConversationItem[]): string | null {
 // when the list was never read. Each prompt after it takes the pending one with
 // its words, else the oldest still on its way, as an agent takes them in order;
 // with nothing to go from, only the words count. One that failed goes by its
-// words alone, and only when none on its way has them: they're nowhere else.
+// words alone, and only when none on its way has them: they're nowhere else. None
+// is an entry from before it was sent.
 export function settlePending(
   pending: PendingPrompt[],
   items: ConversationItem[],
   known: string | null | undefined,
 ): PendingPrompt[] {
   if (pending.length === 0) return pending;
-  const anchor = typeof known === "string" ? items.findIndex((item) => item.id === known) : -1;
+  const placeOf = (id: string | null | undefined) => (id ? items.findIndex((item) => item.id === id) : -1);
+  const left = pending.map((prompt) => ({ prompt, after: placeOf(prompt.after) }));
+  const anchor = Math.max(placeOf(known), left[0].after);
   const inOrder = known === null || anchor !== -1;
-  const left = [...pending];
-  for (const item of inOrder ? items.slice(anchor + 1) : items) {
-    if (item.kind !== "prompt" || left.length === 0) continue;
+  for (let at = anchor + 1; at < items.length && left.length > 0; at++) {
+    const item = items[at];
+    if (item.kind !== "prompt") continue;
+    const take = (fits: (prompt: PendingPrompt) => boolean) => {
+      const match = left.findIndex(({ prompt, after }) => after < at && fits(prompt));
+      if (match !== -1) left.splice(match, 1);
+      return match !== -1;
+    };
     const same = (prompt: PendingPrompt) => says(item, prompt.text);
-    let match = left.findIndex((prompt) => !prompt.failed && same(prompt));
-    if (match === -1) match = left.findIndex(same);
-    if (match === -1 && inOrder) match = left.findIndex((prompt) => !prompt.failed);
-    if (match !== -1) left.splice(match, 1);
+    if (take((prompt) => !prompt.failed && same(prompt)) || take(same)) continue;
+    if (inOrder) take((prompt) => !prompt.failed);
   }
-  return left.length === pending.length ? pending : left;
+  return left.length === pending.length ? pending : left.map(({ prompt }) => prompt);
 }
+
+// How far behind this computer's clock the one running the chat may be.
+const SKEW_MS = 60_000;
+
+// Tells an entry from before `oldest`, the first of the prompts on their way, was
+// sent, or that they were settled by already: a list with one holds all that came since.
+export const predates =
+  (oldest: PendingPrompt, known: string | null | undefined) =>
+  (item: ConversationItem): boolean =>
+    item.id === known || item.id === oldest.after || (item.at ?? Infinity) < oldest.at - SKEW_MS;

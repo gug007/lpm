@@ -27,11 +27,13 @@ struct ConversationList: Equatable {
     var videosOff: String?
     /// The videos its own agent makes.
     var agentVideos: [AgentVideo] = []
+    /// Set while what `sending` can have landed in isn't all read.
+    var gap: ConversationGap?
 
     /// A whole list. What was scrolled back to stays when the list goes on from
     /// it; anything else is another conversation.
     mutating func reset(_ update: ConversationUpdate) {
-        let before = items
+        let gap = gap ?? ConversationGap(self)
         let head = update.items.first.flatMap { first in items.firstIndex { $0.id == first.id } }
         if let head, head > 0 {
             items = items[..<head] + update.items
@@ -40,7 +42,7 @@ struct ConversationList: Equatable {
             more = update.more
         }
         start = update.items.first?.id
-        settle(update.items, after: before)
+        settle(after: gap)
     }
 
     /// Entries that changed, and new ones.
@@ -50,9 +52,10 @@ struct ConversationList: Equatable {
                 items[at] = item
             } else {
                 items.append(item)
-                settle([item], inOrder: true)
+                if gap == nil { settle([item], inOrder: true) }
             }
         }
+        if let gap { settle(after: gap) }
     }
 }
 
@@ -60,6 +63,9 @@ struct ConversationList: Equatable {
 struct PendingPrompt: Identifiable, Equatable {
     let id = UUID()
     let text: String
+    var at = Date()
+    /// The newest entry its chat had then: only what came after can be this.
+    var after: String?
     /// Sent while the agent was busy with a turn: it takes it when it gets to it.
     var queued: Bool
     /// Sent without scrolling: the reader stays where they are.
@@ -123,6 +129,13 @@ final class ConversationStore {
     private static let wholesKept = 8
     /// The terminals on screen, each with how many screens show it.
     @ObservationIgnored private var watched: [String: (source: AnswerSource, screens: Int)] = [:]
+    /// The terminals whose list was read since they came on screen: only that one says
+    /// what became of a prompt.
+    @ObservationIgnored private var upToDate: Set<String> = []
+    /// The terminals whose prompts are being looked for further back.
+    @ObservationIgnored private var settlingBack: Set<String> = []
+    /// The prompts given their time to show up.
+    @ObservationIgnored private var lapsing: Set<UUID> = []
     @ObservationIgnored private let pages = MacRequests<ConversationPage>(timeout: .seconds(20))
     @ObservationIgnored private let parts = MacRequests<[ConversationPart]>(timeout: .seconds(20))
     @ObservationIgnored private let pins = MacRequests<[ConversationPin]>(timeout: .seconds(20))
@@ -161,6 +174,13 @@ final class ConversationStore {
 
     func list(_ terminal: String) -> ConversationList { lists[terminal] ?? ConversationList() }
 
+    /// The list as its chat shows it.
+    func shown(_ terminal: String) -> ConversationList {
+        var list = list(terminal)
+        list.sending = list.stillSending
+        return list
+    }
+
     // MARK: Following a terminal
 
     /// Keeps a terminal's conversation current until cancelled. The Mac forgets a
@@ -173,6 +193,7 @@ final class ConversationStore {
         let left = (watched[id]?.screens ?? 1) - 1
         watched[id] = left > 0 ? (source, left) : nil
         guard left <= 0 else { return }
+        upToDate.remove(id)
         client?.unwatchConversation(id: source.terminal, agent: source.agent)
         // No frame says any more when it's over.
         if lists[id]?.held != nil { lists[id]?.held = nil }
@@ -198,9 +219,32 @@ final class ConversationStore {
             if update.reset || update.agentVideos != nil { list.agentVideos = update.agentVideos ?? [] }
             if update.agent == nil { seen.arrived(update.id, newest: list.items.last?.id) }
         }
-        guard lists[key] != list else { return }
-        lists[key] = list
-        if update.reset { sayKept(update.id, agent: update.agent) }
+        if lists[key] != list {
+            lists[key] = list
+            if update.reset { sayKept(update.id, agent: update.agent) }
+        }
+        guard update.error == nil, let source = watched[key]?.source else { return }
+        upToDate.insert(key)
+        guard update.reset else { return }
+        list.sending.filter(\.delivered).forEach { giveTime($0, source) }
+        settleBack(source)
+    }
+
+    /// Reads what came in between where a chat's prompts were last settled and its list, which
+    /// has only the newest entries as it's sent whole.
+    private func settleBack(_ source: AnswerSource) {
+        let key = source.key
+        guard let gap = lists[key]?.gap else { return }
+        // What's left on its way may need no more than the list has.
+        lists[key]?.settle(after: gap)
+        guard let list = lists[key], list.gap != nil, let first = list.items.first?.id,
+              settlingBack.insert(key).inserted else { return }
+        Task { [weak self] in
+            let back = await self?.entriesBack(source, from: first, to: list.predatesSent(after: gap))
+            self?.settlingBack.remove(key)
+            guard let back else { return }
+            if self?.lists[key]?.settle(reading: back.items, before: first) == false { self?.settleBack(source) }
+        }
     }
 
     /// The entries the list holds from before the Mac's are kept current too.
@@ -235,22 +279,9 @@ final class ConversationStore {
     /// list has them.
     func loadBack(_ source: AnswerSource, to id: String) async -> Bool {
         let key = source.key
-        guard let first = lists[key]?.items.first?.id else { return false }
-        var found: [ConversationItem] = []
-        var before = first
-        var more = true
-        while more, !found.contains(where: { $0.id == id }) {
-            let page = try? await pages.request { [weak self] reqId in
-                self?.client?.requestConversationPage(id: source.terminal, project: source.project, before: before,
-                                                      until: id, reqId: reqId, agent: source.agent)
-            }
-            guard let page else { return false }
-            found = page.items + found
-            more = page.more
-            guard let start = page.items.first?.id else { break }
-            before = start
-        }
-        guard var list = lists[key] else { return false }
+        guard let first = lists[key]?.items.first?.id,
+              let (found, more) = await entriesBack(source, from: first, until: id, to: { $0.id == id }),
+              var list = lists[key] else { return false }
         // What was scrolled back to meanwhile is in both.
         let known = Set(list.items.map(\.id))
         guard let at = list.items.firstIndex(where: { $0.id == first }) else { return false }
@@ -264,6 +295,27 @@ final class ConversationStore {
             lists[key]?.more = more
         }
         return lists[key]?.items.contains { $0.id == id } == true
+    }
+
+    /// The entries before `first`, back past the nearest `sought` one; nil when they couldn't
+    /// be read. With `until`, the Mac knows which it is, and sends as many as fit at once.
+    private func entriesBack(_ source: AnswerSource, from first: String, until: String? = nil,
+                             to sought: (ConversationItem) -> Bool) async -> (items: [ConversationItem], more: Bool)? {
+        var found: [ConversationItem] = []
+        var before = first
+        var more = true
+        while more, !found.contains(where: sought) {
+            let page = try? await pages.request { [weak self] reqId in
+                self?.client?.requestConversationPage(id: source.terminal, project: source.project, before: before,
+                                                      until: until, reqId: reqId, agent: source.agent)
+            }
+            guard let page else { return nil }
+            found = page.items + found
+            more = page.more
+            guard let start = page.items.first?.id else { break }
+            before = start
+        }
+        return (found, more)
     }
 
     /// Pins a message, for every device; gives what went wrong.
@@ -456,7 +508,8 @@ final class ConversationStore {
         let text = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let source = watched[terminal]?.source, !text.isEmpty else { return }
         let busy = model?.isAgentWorking(source) == true && !(lists[terminal]?.items.isEmpty ?? true)
-        var prompt = PendingPrompt(text: text, queued: busy, stay: stay)
+        var prompt = PendingPrompt(text: text, after: ConversationGap.newestSettled(list(terminal).items),
+                                   queued: busy, stay: stay)
         // Codex runs a command at once, even while it's at work.
         if prompt.command, model?.conversationProvider(source) == "codex" { prompt.queued = false }
         lists[terminal, default: ConversationList()].sending.append(prompt)
@@ -466,14 +519,29 @@ final class ConversationStore {
             if let at = self?.lists[terminal]?.sending.firstIndex(where: { $0.id == prompt.id }) {
                 self?.lists[terminal]?.sending[at].delivered = true
             }
+            self?.giveTime(prompt, source)
+        }
+    }
+
+    /// Says a prompt never reached the agent once it had its time to show up, and all it can
+    /// have landed in is read. Off screen nothing says whether it did: it's given its time
+    /// again with the next whole list.
+    private func giveTime(_ prompt: PendingPrompt, _ source: AnswerSource) {
+        let key = source.key
+        guard prompt.onItsWay, lapsing.insert(prompt.id).inserted else { return }
+        Task { [weak self] in
             repeat {
                 try? await Task.sleep(for: Self.sendingLapse)
-            } while self?.model?.isAgentWorking(source) == true
-            guard let at = self?.lists[terminal]?.sending.firstIndex(where: { $0.id == prompt.id && $0.onItsWay }) else { return }
+                if self?.upToDate.contains(key) == true { self?.settleBack(source) }
+            } while self?.upToDate.contains(key) == true
+                && (self?.model?.isAgentWorking(source) == true || self?.lists[key]?.gap != nil)
+            self?.lapsing.remove(prompt.id)
+            guard self?.upToDate.contains(key) == true,
+                  let at = self?.lists[key]?.sending.firstIndex(where: { $0.id == prompt.id && $0.onItsWay }) else { return }
             if prompt.command {
-                self?.lists[terminal]?.sending[at].inTerminal = true
+                self?.lists[key]?.sending[at].inTerminal = true
             } else {
-                self?.lists[terminal]?.sending[at].failed = true
+                self?.lists[key]?.sending[at].failed = true
             }
         }
     }
@@ -495,6 +563,7 @@ final class ConversationStore {
     // MARK: Connection
 
     func handleConnectionReset() {
+        upToDate.removeAll()
         pages.failAll()
         pins.failAll()
         films.failAll()

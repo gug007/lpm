@@ -33,7 +33,7 @@ beforeEach(() => {
 
 afterEach(() => act(() => root.unmount()));
 
-const finds = (id: string | undefined, entries: number) => lookBack.mockResolvedValue({ id, entries, show: say("load") as () => void });
+const finds = (id: string | undefined, entries: number) => lookBack.mockResolvedValue({ id, entries, onward: () => [], show: say("load") as () => void });
 
 it("opens find on the words at the entry picked, once the chat is loaded", async () => {
   findIntents.set("s1", { query: "gift card", item: "b" });

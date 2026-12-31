@@ -34,7 +34,8 @@ function Chat({ query = "lamp", count = 0, current = -1, first = "z", more = tru
 const draw = (shown: Shown = {}) => act(async () => root.render(<Chat {...shown} />));
 const wait = (ms = TYPED_MS) => act(async () => vi.advanceTimersByTimeAsync(ms));
 const show = vi.fn();
-const finds = (id: string | undefined, entries = 40) => lookBack.mockResolvedValue({ id, entries, show });
+const onward = () => [];
+const finds = (id: string | undefined, entries = 40) => lookBack.mockResolvedValue({ id, entries, onward, show });
 
 beforeEach(() => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -94,7 +95,7 @@ it("stops for words typed since, and once find is on the other chats", async () 
   expect(wanted()).toBe(true);
   await draw({ query: "lampshade" });
   expect(wanted()).toBe(false);
-  await act(async () => found({ id: "a", entries: 40, show }));
+  await act(async () => found({ id: "a", entries: 40, onward, show }));
   expect(show).not.toHaveBeenCalled();
   await wait();
   const again = lookBack.mock.calls[1][1]!;
@@ -126,7 +127,7 @@ it("starts over from the chat's new start when entries went in above meanwhile",
   await wait();
   await draw({ first: "m" });
   finds("a");
-  await act(async () => found({ id: "a", entries: 40, show: () => {} }));
+  await act(async () => found({ id: "a", entries: 40, onward, show: () => {} }));
   expect(lookBack).toHaveBeenCalledTimes(2);
   expect(show).toHaveBeenCalledTimes(1);
   await draw({ first: "a", count: 1, current: 0 });

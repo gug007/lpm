@@ -9,7 +9,7 @@ struct UnansweredPrompt: Equatable {
     var images = 0
 
     static func of(_ list: ConversationList) -> UnansweredPrompt? {
-        if let sent = list.sending.last(where: \.onItsWay) {
+        if let sent = list.stillSending.last(where: \.onItsWay) {
             return sent.queued ? nil : UnansweredPrompt(text: sent.text)
         }
         // A thought isn't an answer yet.

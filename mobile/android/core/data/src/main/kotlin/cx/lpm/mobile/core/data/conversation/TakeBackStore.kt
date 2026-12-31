@@ -55,7 +55,7 @@ class TakeBackStore(private val session: MacSession) : SessionStore {
      */
     fun takeBack(terminal: String, project: String, id: String, onBack: (String) -> Unit) {
         val conversations = session.store<ConversationStore>()
-        val queued = conversations.state.value.lists[terminal]?.sending.orEmpty()
+        val queued = conversations.state.value.lists[terminal]?.stillSending.orEmpty()
             .filter { it.waits }
         val at = queued.indexOfFirst { it.id == id }
         val client = session.client ?: return

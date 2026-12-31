@@ -76,6 +76,18 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     /** The terminals on screen: their project, and how many screens show each. */
     private val watched = mutableMapOf<String, Watch>()
+
+    /**
+     * The terminals whose list was read since they came on screen: only that one says what
+     * became of a prompt.
+     */
+    private val upToDate = mutableSetOf<String>()
+
+    /** The terminals whose prompts are being looked for further back. */
+    private val settlingBack = mutableSetOf<String>()
+
+    /** The prompts given their time to show up. */
+    private val lapsing = mutableSetOf<String>()
     private val pages = MacRequests<ConversationPageReply>(REQUEST_TIMEOUT_MS)
     private val pins = MacRequests<ConversationPinsReply>(REQUEST_TIMEOUT_MS)
     private val videos = MacRequests<AnswerVideosReply>(REQUEST_TIMEOUT_MS)
@@ -118,7 +130,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         client.onConversation = { update ->
             if (update.id.isNotEmpty()) {
                 edit(update.key) { it.with(update) }
-                if (update.error == null && update.reset) sayKept(update.key)
+                if (update.error == null) arrived(update.key, whole = update.reset)
                 if (update.error == null && update.agent == null) {
                     seen.arrived(update.id, state.value.lists[update.id]?.items?.lastOrNull()?.id)
                 }
@@ -136,6 +148,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
 
     override fun reset() {
         mutable.value = ConversationState()
+        upToDate.clear()
         wholes.clear()
         failRequests()
     }
@@ -149,6 +162,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
     }
 
     override fun onConnectionReset() {
+        upToDate.clear()
         mutable.update { s ->
             s.copy(
                 lists = s.lists.mapValues { (_, list) -> list.copy(loadingEarlier = false) },
@@ -227,6 +241,7 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             watched[terminal] = watch.copy(screens = watch.screens - 1)
         } else {
             watched.remove(terminal)
+            upToDate.remove(terminal)
             val (id, agent) = splitConversationKey(terminal)
             client?.unwatchConversation(id, agent)
             // No frame says any more when it's over.
@@ -234,6 +249,38 @@ class ConversationStore(private val session: MacSession) : SessionStore {
             if (list?.held != null || list?.mode != null) {
                 edit(terminal) { it.copy(held = null, mode = null) }
             }
+        }
+    }
+
+    /** A frame came in, a [whole] list or what changed. */
+    private fun arrived(terminal: String, whole: Boolean) {
+        if (whole) sayKept(terminal)
+        val project = watched[terminal]?.project ?: return
+        upToDate += terminal
+        if (!whole) return
+        state.value.lists[terminal]?.sending.orEmpty().filter { it.delivered }
+            .forEach { giveTime(terminal, project, it) }
+        settleBack(terminal, project)
+    }
+
+    /**
+     * Reads what came in between where a chat's prompts were last settled and its list, which
+     * has only the newest entries as it's sent whole.
+     */
+    private fun settleBack(terminal: String, project: String) {
+        val gap = state.value.lists[terminal]?.gap ?: return
+        // What's left on its way may need no more than the list has.
+        edit(terminal) { it.settledAfter(gap) }
+        val list = state.value.lists[terminal]?.takeIf { it.gap != null } ?: return
+        val first = list.items.firstOrNull()?.id ?: return
+        if (!settlingBack.add(terminal)) return
+        session.scope.launch {
+            val back = entriesBack(terminal, project, first, sought = list.predatesSent(gap))
+            settlingBack -= terminal
+            val now = state.value.lists[terminal]
+            if (back == null || now == null) return@launch
+            val settled = now.settledReading(back.items, first)
+            if (settled != null) edit(terminal) { settled } else settleBack(terminal, project)
         }
     }
 
@@ -280,20 +327,9 @@ class ConversationStore(private val session: MacSession) : SessionStore {
      * them.
      */
     suspend fun loadBack(terminal: String, project: String, id: String): Boolean {
-        val client = client ?: return false
         val first = state.value.lists[terminal]?.items?.firstOrNull()?.id ?: return false
-        val (tab, agent) = splitConversationKey(terminal)
-        var found = emptyList<ConversationItem>()
-        var before = first
-        var more = true
-        while (more && found.none { it.id == id }) {
-            val page = pages.request {
-                client.requestConversationPage(tab, project, before, it, agent, until = id)
-            }?.page ?: return false
-            found = page.items + found
-            more = page.more
-            before = page.items.firstOrNull()?.id ?: break
-        }
+        val (found, more) = entriesBack(terminal, project, first, until = id) { it.id == id }
+            ?: return false
         edit(terminal) { list ->
             // What was scrolled back to meanwhile is in both.
             val known = list.items.mapTo(HashSet()) { it.id }
@@ -306,6 +342,35 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         }
         sayKept(terminal)
         return state.value.lists[terminal]?.items.orEmpty().any { it.id == id }
+    }
+
+    private data class EntriesBack(val items: List<ConversationItem>, val more: Boolean)
+
+    /**
+     * The entries before [first], back past the nearest [sought] one; null when they couldn't
+     * be read. With [until], the Mac knows which it is, and sends as many as fit at once.
+     */
+    private suspend fun entriesBack(
+        terminal: String,
+        project: String,
+        first: String,
+        until: String? = null,
+        sought: (ConversationItem) -> Boolean
+    ): EntriesBack? {
+        val client = client ?: return null
+        val (tab, agent) = splitConversationKey(terminal)
+        var found = emptyList<ConversationItem>()
+        var before = first
+        var more = true
+        while (more && found.none(sought)) {
+            val page = pages.request {
+                client.requestConversationPage(tab, project, before, it, agent, until)
+            }?.page ?: return null
+            found = page.items + found
+            more = page.more
+            before = page.items.firstOrNull()?.id ?: break
+        }
+        return EntriesBack(found, more)
     }
 
     /** Pins a message, for every device; what went wrong, or null. */
@@ -523,7 +588,14 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         val prompt = text.trim().takeIf { it.isNotEmpty() } ?: return
         val busy = isWorking(project, terminal) &&
             state.value.lists[terminal]?.items?.isNotEmpty() == true
-        val sent = PendingPrompt(UUID.randomUUID().toString(), prompt, queued = busy, stay = stay)
+        val sent = PendingPrompt(
+            UUID.randomUUID().toString(),
+            prompt,
+            queued = busy,
+            stay = stay,
+            at = System.currentTimeMillis(),
+            after = state.value.lists[terminal]?.items?.newestSettled()
+        )
         // Codex runs a command at once, even while it's at work.
         val pending = if (sent.command &&
             runsCodex(project, terminal)
@@ -537,9 +609,26 @@ class ConversationStore(private val session: MacSession) : SessionStore {
         session.scope.launch {
             while (session.store<TerminalsStore>().isSubmitting(terminal)) delay(SUBMITTING_LOOK_MS)
             noteDelivered(terminal, pending.id)
+            giveTime(terminal, project, pending)
+        }
+    }
+
+    /**
+     * Says a prompt never reached the agent once it had its time to show up, and all it can
+     * have landed in is read. Off screen nothing says whether it did: it's given its time
+     * again with the next whole list.
+     */
+    private fun giveTime(terminal: String, project: String, pending: PendingPrompt) {
+        if (!pending.onItsWay || !lapsing.add(pending.id)) return
+        session.scope.launch {
             do {
                 delay(SENDING_LAPSE_MS)
-            } while (isWorking(project, terminal))
+                if (terminal in upToDate) settleBack(terminal, project)
+            } while (terminal in upToDate &&
+                (isWorking(project, terminal) || state.value.lists[terminal]?.gap != null)
+            )
+            lapsing -= pending.id
+            if (terminal !in upToDate) return@launch
             val sending = state.value.lists[terminal]?.sending.orEmpty()
             if (sending.none { it.id == pending.id }) return@launch
             edit(terminal) { list ->

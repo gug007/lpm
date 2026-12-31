@@ -26,7 +26,8 @@ let provider = "claude";
 
 function Probe({ items, live }: { items: ConversationItem[]; live: boolean }) {
   const list: ConversationList = { items, more: false, loaded: true };
-  pending = usePendingPrompts("t1", list, { live, active: true, panels: null, provider, sessionId }).pending;
+  const feed = { list, caughtUp: true, look: async () => null };
+  pending = usePendingPrompts("t1", feed, { live, active: true, panels: null, provider, sessionId }).pending;
   return null;
 }
 

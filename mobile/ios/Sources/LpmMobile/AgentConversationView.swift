@@ -66,7 +66,7 @@ struct AgentConversationView: View {
     private var surface: Color { scheme == .dark ? background : Color(.systemBackground) }
 
     var body: some View {
-        let list = model.conversations.list(source.terminal)
+        let list = model.conversations.shown(source.terminal)
         let agent = model.agentRow(terminal: source.terminal, project: source.project)
         // The agent is at work or waiting on an answer. The rows take it with the
         // entries it goes with (`ConversationPace`).
