@@ -13,8 +13,9 @@ const seconds = (stamp: string) => stamp.split(":").reduce((sum, part) => sum * 
 const plain = (lines: string[]) =>
   lines
     .join(" ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&[a-z]+;/g, (entity) => ENTITIES[entity] ?? entity)
+    .split(/<(?=\S)[^>]*>?/)
+    .map((text) => text.replace(/&[a-z]+;/g, (entity) => ENTITIES[entity] ?? entity))
+    .join("")
     .replace(/\s+/g, " ")
     .trim();
 

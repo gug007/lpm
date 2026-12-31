@@ -59,7 +59,8 @@ describe("the errors a framed page reports", () => {
 
   const run = (base?: string) => {
     const { doc } = page(true, base);
-    const script = /<script>([\s\S]*?)<\/script>/.exec(doc)![1].replace('"__lpmErrors"', `"__lpmErrors_${runs++}"`);
+    const first = new DOMParser().parseFromString(doc, "text/html").scripts[0];
+    const script = first.textContent.replace('"__lpmErrors"', `"__lpmErrors_${runs++}"`);
     // The page's own window here has no frame around it to tell.
     new Function("window", script)(
       new Proxy(window, {

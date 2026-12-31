@@ -23,6 +23,16 @@ describe("captions", () => {
     expect(parseCaptions("not captions")).toEqual([]);
   });
 
+  it("keeps escaped text literal and skips unfinished cue tags", () => {
+    const cue = "00:01.000 --> 00:02.000\n<v Sam>Type &lt;b&gt; <i>here</i></v> <ScRiPt";
+    expect(parseCaptions(cue)).toEqual([{ at: 1, end: 2, text: "Type <b> here" }]);
+  });
+
+  it("doesn't assemble an entity across cue tags", () => {
+    const cue = "00:01.000 --> 00:02.000\n&l<b>t;</b>script";
+    expect(parseCaptions(cue)[0].text).toBe("&lt;script");
+  });
+
   it("shows a line until its end, or the next when it has none", () => {
     const read = parseCaptions(VTT);
     expect(captionAt(read, 0)).toBeUndefined();
