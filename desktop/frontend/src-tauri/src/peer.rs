@@ -21,7 +21,7 @@
 // Security posture (v1) matches mobile: a per-device bearer token established by a
 // single-use pairing code, only sha256(token) stored, plaintext WebSocket bound
 // to loopback by default (LAN/tailnet is an explicit opt-in).
-use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
+use crate::linkwatch::{nothing_yet, InboundWatch, Pace, Woke, WAKE};
 use crate::ptyring::PtyRings;
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
@@ -1238,6 +1238,14 @@ fn accept_ws(stream: TcpStream) -> Option<ConnWs> {
     accept_hdr_with_config(inner, refuse_browsers, crate::wslimit::signing_in()).ok()
 }
 
+/// Stop the commands `conn_id`'s agents were running here, and let the next one
+/// waiting have the turn it held.
+fn end_agent_work(conn_id: u64) {
+    agentexec::drop_conn(conn_id);
+    agentwork::drop_conn(conn_id);
+    agentturn::drop_conn(conn_id);
+}
+
 fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64) {
     let Some(mut ws) = accept_ws(stream) else {
         return;
@@ -1283,6 +1291,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     let here = presence::Here::join(&hub, conn_id, &device_id, move || {
         let _ = teller.emit(presence::CHANGED_EVENT, ());
     });
+    here.carried_by(ws.get_ref().tcp());
     // The loop sleeps until a frame is queued for the machine, the machine sends
     // something (`watch`), or a second passes. What auth left buffered is read
     // first.
@@ -1330,10 +1339,7 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
                             pace.hurry(Instant::now(), within);
                         }
                     }
-                    Err(WsError::Io(ref e))
-                        if e.kind() == std::io::ErrorKind::WouldBlock
-                            || e.kind() == std::io::ErrorKind::TimedOut =>
-                    {
+                    Err(WsError::Io(ref e)) if nothing_yet(e.kind()) => {
                         break;
                     }
                     Err(_) => break 'main,
@@ -1390,23 +1396,13 @@ fn handle_conn(stream: TcpStream, hub: PeerHub, app: AppHandle, generation: u64)
     drop(here);
     crate::tabshare::machine_left(&app); // what it shared here ends if no Mac comes back
     crate::agent_limits_share::drop_conn(conn_id); // stop sending it usage limits
-    agentexec::drop_conn(conn_id); // stop the commands its agents were running here
-    agentwork::drop_conn(conn_id); // ...and let the next one waiting have its turn
-    agentturn::drop_conn(conn_id);
+    end_agent_work(conn_id);
     crate::gitwatchhost::drop_conn(conn_id); // stop watching folders for a gone follower
     crate::gitwatch::drop_conn(&app, conn_id); // and the projects its review panes watched
     crate::peerlogwatch::drop_conn(conn_id); // and the service logs its windows showed
     crate::porttunnel::drop_host_conn(conn_id); // close the streams it had open here
     crate::remote::relayed::drop_conn(conn_id); // end the phones it was carrying here
-                                                // Release any terminal control this peer held so ownership transfers back to a
-                                                // host window (or another presenter) instead of stranding on a gone client.
-    let owner = ownership::owner(&hub, &device_id);
-    for (id, new_owner) in app
-        .state::<crate::control::ControlState>()
-        .drop_surface(&owner)
-    {
-        crate::control::broadcast(&app, &id, &new_owner);
-    }
+    ownership::link_ended(&hub, &app, &device_id);
     let _ = ws.close(None);
     let _ = ws.flush();
 }

@@ -307,11 +307,15 @@ impl Landed {
     }
 }
 
-/// Whether `device` may read `path` now: the folder its last run finished in.
-pub(super) fn readable(device: &str, path: &Path) -> bool {
-    held()
-        .values()
-        .any(|h| h.device == device && std::fs::canonicalize(&h.folder).is_ok_and(|f| f == path))
+/// Whether `device` may read `path` now: the folder its last run finished in. A
+/// copy names its `run`, so one that comes late doesn't get the files of the run
+/// after it, which used the same folder. An lpm from before that names none.
+pub(super) fn readable(device: &str, run: &str, path: &Path) -> bool {
+    held().iter().any(|((_, id), h)| {
+        h.device == device
+            && (run.is_empty() || id == run)
+            && std::fs::canonicalize(&h.folder).is_ok_and(|f| f == path)
+    })
 }
 
 /// A command was stopped, perhaps while it waited for its turn.
@@ -332,6 +336,9 @@ pub(super) fn drop_conn(conn_id: u64) {
     };
     drop(gone);
 }
+
+#[cfg(test)]
+pub(super) use tests::{hold_for_test, next_for_test};
 
 #[cfg(test)]
 #[path = "agentwork_tests.rs"]
