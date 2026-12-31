@@ -110,3 +110,8 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Opus 5.5 vs Opus 5.6: the giraffe test
 - Claude's copy works. Merge it back
 - Claude said all tests pass. Prod is on fire
+- When every task is urgent, run 4 Claudes at once
+- Who can take this? Me. Also me. Still me
+- Developers in the wild. The project manager can smell free time
+- 6 minutes to the weekend and everyone needs one thing
+- Dinner rush, but it's dev work
