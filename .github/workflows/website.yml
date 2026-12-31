@@ -1,7 +1,8 @@
 name: Website
 
-# Fails when website/lib/sitemap-dates.json is behind the pages it dates, so
-# search engines keep getting the real date of each page's last change.
+# Every deploy dates the sitemap's pages from git and falls back to the live
+# sitemap's dates when that fails, so this is where a broken script shows. The
+# clone is shallow, as Vercel's is.
 
 on:
   push:
@@ -26,12 +27,8 @@ jobs:
   sitemap-dates:
     runs-on: ubuntu-latest
     steps:
-      # The dates come from the whole history, not just the last commit.
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-          filter: blob:none
       - uses: actions/setup-node@v7
         with:
           node-version: "22"
-      - run: node website/scripts/generate-sitemap-dates.mjs --check
+      - run: node website/scripts/generate-sitemap-dates.mjs

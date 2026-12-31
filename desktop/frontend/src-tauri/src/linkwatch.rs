@@ -17,6 +17,16 @@ pub(crate) const IDLE_TICK: Duration = Duration::from_secs(1);
 /// write its goodbye.
 const WATCH_TICK: Duration = Duration::from_secs(5);
 
+/// Whether a read that failed with `kind` just found nothing there yet. Windows
+/// names a read's own timeout as every other system names a link that died.
+pub(crate) fn nothing_yet(kind: io::ErrorKind) -> bool {
+    match kind {
+        io::ErrorKind::WouldBlock | io::ErrorKind::Interrupted => true,
+        io::ErrorKind::TimedOut => cfg!(windows),
+        _ => false,
+    }
+}
+
 /// Queued in place of a frame to wake the loop. No frame is ever empty.
 pub(crate) const WAKE: String = String::new();
 
@@ -104,13 +114,7 @@ fn watch(
                 return;
             }
             match tcp.peek(&mut byte) {
-                Err(e)
-                    if matches!(
-                        e.kind(),
-                        io::ErrorKind::WouldBlock
-                            | io::ErrorKind::TimedOut
-                            | io::ErrorKind::Interrupted
-                    ) => {}
+                Err(e) if nothing_yet(e.kind()) => {}
                 _ => break,
             }
         }

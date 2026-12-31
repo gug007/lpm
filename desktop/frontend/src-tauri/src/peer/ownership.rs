@@ -61,6 +61,27 @@ pub(super) fn apply(
     }
 }
 
+/// A link of paired Mac `device_id` ended, so what it held passes to the next
+/// surface, but for the terminals it follows on another link: it's back there.
+pub(super) fn link_ended(hub: &PeerHub, app: &AppHandle, device_id: &str) {
+    let dropped = app
+        .state::<ControlState>()
+        .drop_surface_but(&owner(hub, device_id), &followed(hub, device_id));
+    for (id, new_owner) in dropped {
+        crate::control::broadcast(app, &id, &new_owner);
+    }
+}
+
+/// The terminals paired Mac `device_id` follows on the links it has now.
+fn followed(hub: &PeerHub, device_id: &str) -> HashSet<String> {
+    let clients = hub.inner.clients.lock().unwrap();
+    clients
+        .values()
+        .filter(|c| !c.guest && c.device_id == device_id)
+        .flat_map(|c| c.subs.lock().unwrap().clone())
+        .collect()
+}
+
 /// Tell every paired Mac showing terminal `id` who holds it now.
 pub(crate) fn push_control(app: &AppHandle, id: &str, owner: &Option<Owner>) {
     if app.try_state::<PeerHub>().is_none() {
@@ -109,8 +130,10 @@ fn frame(id: &str, device_id: &str, owner: &Option<Owner>, host: &str) -> String
 
 #[cfg(test)]
 mod tests {
+    use super::super::Conn;
     use super::*;
     use serde_json::Value;
+    use std::sync::{Arc, Mutex};
 
     fn elsewhere(owner: Option<Owner>) -> Value {
         let v: Value = serde_json::from_str(&frame("web-1", "mac-b", &owner, "Mac mini")).unwrap();
@@ -148,6 +171,30 @@ mod tests {
         assert!(!shows_any_in(&state, "mac-c", &subs));
         state.unpresent("web-2", &mac);
         assert!(!shows_any_in(&state, "mac-b", &subs));
+    }
+
+    #[test]
+    fn a_mac_follows_what_any_of_its_links_does() {
+        let hub = PeerHub::default();
+        let mut links = hub.inner.clients.lock().unwrap();
+        for (key, device_id, terminal, guest) in [
+            (1, "mac-b", "web-1", false),
+            (2, "mac-b", "web-2", false),
+            (3, "mac-c", "web-3", false),
+            (4, "mac-b", "web-4", true),
+        ] {
+            let conn = Conn {
+                tx: std::sync::mpsc::sync_channel(1).0,
+                subs: Arc::new(Mutex::new([terminal.to_string()].into())),
+                device_id: device_id.into(),
+                missed_event: Arc::default(),
+                guest,
+            };
+            links.insert(key, conn);
+        }
+        drop(links);
+        let both = HashSet::from(["web-1".to_string(), "web-2".to_string()]);
+        assert_eq!(followed(&hub, "mac-b"), both);
     }
 
     #[test]

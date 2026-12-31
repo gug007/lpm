@@ -394,7 +394,10 @@ impl SentCode<'_> {
             hub: self.hub,
             slug: self.slug.to_string(),
             cwd: string_of(results, "root"),
-            agent: Some(AgentCopy { force: false }),
+            agent: Some(AgentCopy {
+                force: false,
+                run: self.exec_id.clone(),
+            }),
         });
         // An older lpm there doesn't say what the run left as it was.
         let untouched = serde_json::from_value(results["untouched"].clone()).unwrap_or_default();

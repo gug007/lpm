@@ -113,6 +113,18 @@ describe("settlePending", () => {
     expect(settlePending([sent("!npm test")], [prompt("a", "! npm test")], undefined)).toEqual([]);
   });
 
+  it("takes no prompt for one from before it was sent, by its words or in order", () => {
+    const pending = [sent("one"), { ...sent("again"), after: "c" }];
+    const items = [reply("a"), prompt("b", "again"), prompt("c", "other words")];
+    expect(texts(settlePending(pending, items, "a"))).toEqual(["again"]);
+    expect(settlePending(pending, [...items, prompt("d", "again")], "a")).toEqual([]);
+  });
+
+  it("goes in order from where the list was as the oldest was sent, once the entry seen is gone", () => {
+    const pending = [{ ...sent("next"), after: "b" }];
+    expect(settlePending(pending, [prompt("a"), reply("b"), prompt("c", "next, reworded")], "gone")).toEqual([]);
+  });
+
   it("leaves pending prompts when only the agent wrote", () => {
     const pending = [sent("next")];
     expect(settlePending(pending, [prompt("a"), reply("b")], "a")).toBe(pending);

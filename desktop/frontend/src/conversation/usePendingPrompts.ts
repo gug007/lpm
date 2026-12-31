@@ -1,15 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useAgentStarting } from "../agentStarting";
 import { useDelivering } from "../components/terminal/deliveries";
 import { runsAsShell } from "../composerShell";
 import { Kept } from "./kept";
-import type { ConversationList } from "./list";
-import { isCommand, newestSettled, onPromptReturned, onPromptSent, settlePending, type PendingPrompt } from "./pending";
+import { isCommand, newestSettled, onPromptReturned, onPromptSent, predates, settlePending, type PendingPrompt } from "./pending";
+import type { ConversationItem } from "./types";
 import { useCommandPanel, type PanelAgent } from "./useCommandPanel";
+import type { ConversationFeed } from "./useConversationFeed";
 
 // How long a prompt may take to show up once the agent isn't at work, as on
 // lpm Link: past that it never reached the agent, and says so.
 const LAPSE_MS = 12_000;
+// How soon what couldn't be read is asked for again, as often as the feed does.
+const RETRY_MS = 2000;
 
 let nextId = 0;
 
@@ -28,7 +31,7 @@ const left = new Kept<Left>(20);
 // the terminal, looked out for while the chat is on screen (`active`).
 export function usePendingPrompts(
   terminalId: string,
-  list: ConversationList,
+  { list, caughtUp, look }: Pick<ConversationFeed, "list" | "caughtUp" | "look">,
   {
     live,
     active,
@@ -45,7 +48,12 @@ export function usePendingPrompts(
   listRef.current = list;
   const liveRef = useRef(live);
   liveRef.current = live;
+  const lookRef = useRef(look);
+  lookRef.current = look;
   const known = useRef<string | null | undefined>(left.get(chat)?.known);
+  // Entries came in between `known` and the list that aren't read yet, as in a chat
+  // back on screen, which has only its newest: a prompt can have landed there.
+  const [behind, setBehind] = useState(false);
   const idleSince = useRef(Date.now());
   // What's sent while the agent starts goes out once it's up, and Claude takes its
   // Enter once it has loaded.
@@ -60,9 +68,10 @@ export function usePendingPrompts(
         const runsNow = provider === "codex" && isCommand(sent);
         const queued = liveRef.current && listRef.current.items.length > 0 && !runsNow;
         const shell = runsAsShell(provider, sent.text);
+        const after = listRef.current.loaded ? newestSettled(listRef.current.items) : undefined;
         setPending((was) => [
           ...was,
-          { id: `pending:${nextId++}`, ...sent, at: Date.now(), queued, ...(shell && { shell }), ...(stay && { stay }) },
+          { id: `pending:${nextId++}`, ...sent, at: Date.now(), after, queued, ...(shell && { shell }), ...(stay && { stay }) },
         ]);
       }),
     [terminalId, provider],
@@ -87,24 +96,58 @@ export function usePendingPrompts(
     [chat],
   );
 
-  useLayoutEffect(() => {
-    if (!list.loaded) return;
-    const newest = newestSettled(list.items);
+  // Settles the prompts by `items`, unless entries from since the oldest was sent
+  // can be missing before them. Says whether it did.
+  const settleBy = useCallback((items: ConversationItem[], fromStart: boolean): boolean => {
     const from = known.current;
-    if (newest === from) return;
-    known.current = newest;
-    setPending((was) => settlePending(was, list.items, from));
-  }, [list.items, list.loaded]);
+    const [oldest] = pendingRef.current;
+    if (oldest && !fromStart && !items.some(predates(oldest, from))) return false;
+    known.current = newestSettled(items);
+    setPending((was) => settlePending(was, items, from));
+    setBehind(false);
+    return true;
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!list.loaded || newestSettled(list.items) === known.current) return;
+    if (!settleBy(list.items, !list.more)) setBehind(true);
+  }, [list.items, list.loaded, list.more, settleBy]);
+
+  const reading = behind && caughtUp && pending.length > 0;
+  useEffect(() => {
+    if (!reading) return;
+    let wanted = true;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const read = async () => {
+      if (settleBy(listRef.current.items, !listRef.current.more)) return;
+      const sought = predates(pendingRef.current[0], known.current);
+      const back = await lookRef.current(sought, () => wanted).catch(() => null);
+      if (!wanted) return;
+      const items = back?.onward();
+      if (!back || !items || !settleBy(items, back.id === undefined)) retry = setTimeout(read, RETRY_MS);
+    };
+    void read();
+    return () => {
+      wanted = false;
+      clearTimeout(retry);
+    };
+  }, [reading, settleBy]);
+
+  // One the list already has doesn't show twice while the rest is read.
+  const shown = useMemo(
+    () => (behind ? settlePending(pending, list.items, undefined) : pending),
+    [behind, pending, list.items],
+  );
 
   useEffect(() => {
     if (!live) idleSince.current = Date.now();
-  }, [live, active, underWay]);
+  }, [live, caughtUp, underWay]);
 
   useEffect(() => {
-    // Only the screen tells what became of some commands, and it's read while the chat shows.
-    const judged = (prompt: PendingPrompt) => !prompt.failed && !prompt.panel && !prompt.shell && (active || !panels || !isCommand(prompt));
+    const judged = (prompt: PendingPrompt) => !prompt.failed && !prompt.panel && !prompt.shell;
     const waiting = pending.filter(judged);
-    if (live || underWay || waiting.length === 0) return;
+    // A chat out of sight isn't read, so nothing says yet what became of its prompts.
+    if (live || underWay || !caughtUp || behind || waiting.length === 0) return;
     const due = (prompt: PendingPrompt) => Math.max(prompt.at, idleSince.current) + LAPSE_MS;
     const wait = Math.max(0, Math.min(...waiting.map(due)) - Date.now());
     const timer = setTimeout(
@@ -117,10 +160,10 @@ export function usePendingPrompts(
       wait,
     );
     return () => clearTimeout(timer);
-  }, [live, underWay, active, panels, pending]);
+  }, [live, underWay, caughtUp, behind, pending]);
 
-  useCommandPanel(terminalId, pending, setPending, active ? panels : null);
+  useCommandPanel(terminalId, shown, setPending, active ? panels : null);
 
   const dismiss = useCallback((id: string) => setPending((was) => was.filter((prompt) => prompt.id !== id)), []);
-  return { pending, dismiss };
+  return { pending: shown, dismiss };
 }

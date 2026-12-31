@@ -18,6 +18,13 @@ export interface ToastProgress {
   steps: number;
 }
 
+/** More to read, folded under a button beside the title. Open, it says Hide and
+ *  the toast stays until it's folded again or closed. */
+export interface ToastFold {
+  label: string;
+  content: ReactNode;
+}
+
 /** What a notification is about, for the per-event channels in Settings. */
 export type NotificationEvent =
   | "agentWaiting"
@@ -59,6 +66,9 @@ export interface ToastOptions {
   progress?: ToastProgress;
   /** Rows of its own under the text, for toasts that list several things. */
   content?: ReactNode;
+  fold?: ToastFold;
+  /** Leaves off the draining bar, on news where it would read as work under way. */
+  hideCountdown?: boolean;
   event?: NotificationEvent;
   /** The project it's about, which can quiet it (projectNotify.ts). */
   project?: ToastProject;
@@ -92,6 +102,8 @@ export interface ToastModel {
   icon?: LucideIcon;
   progress?: ToastProgress;
   content?: ReactNode;
+  fold?: ToastFold;
+  hideCountdown?: boolean;
   actions: ToastAction[];
   actionBelow?: boolean;
   cancel?: ToastAction;

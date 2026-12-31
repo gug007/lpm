@@ -5,6 +5,7 @@
 use crate::rt::AppHandle;
 use crate::workoutput::{self, Ended};
 use crate::worksaved::{self, Kept};
+use crate::workwaits::{SentTo, Waits, Why};
 use serde::Serialize;
 use serde_json::json;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -45,6 +46,8 @@ struct Entry {
     /// Since when it has been on no computer, and for how long it was before.
     idle: Option<Instant>,
     waited: Duration,
+    sent_to: SentTo,
+    waits: Waits,
     /// When the command itself ended, with its exit code.
     ended: Option<(Instant, Option<i64>)>,
 }
@@ -67,6 +70,8 @@ impl Entry {
             on,
             at: crate::status::now_millis() - ms(over.elapsed()),
             waited_ms: ms(waited),
+            sent_to: Some(self.sent_to.clone()),
+            waits: self.waits.times(),
             ran_ms: ms(ran),
             took_ms: ms(over - self.asked),
             code: code.filter(|_| !self.stopped),
@@ -85,9 +90,11 @@ pub(crate) struct Run {
 }
 
 impl Run {
-    pub(crate) fn new(app: &AppHandle, project: &str, command: &str) -> Run {
+    pub(crate) fn new(app: &AppHandle, project: &str, command: &str, sent_to: SentTo) -> Run {
         let project = crate::config::original_of(project);
-        Run::listed(Some(app.clone()), project, command)
+        let run = Run::listed(Some(app.clone()), project, command);
+        run.with(|r| r.sent_to = sent_to);
+        run
     }
 
     fn listed(app: Option<AppHandle>, project: String, command: &str) -> Run {
@@ -106,6 +113,8 @@ impl Run {
             asked: now,
             idle: Some(now),
             waited: Duration::ZERO,
+            sent_to: SentTo::default(),
+            waits: Waits::default(),
             ended: None,
         });
         Run { app, id, project }
@@ -134,10 +143,16 @@ impl Run {
         }
     }
 
+    /// `computer`, its slug or "here", keeps it waiting for `why`, or no longer does.
+    pub(crate) fn kept_by(&self, computer: &str, why: Option<Why>) {
+        self.with(|r| r.waits.set(computer, why));
+    }
+
     /// It runs on `computer`, its slug or "here", from now.
     pub(crate) fn runs_on(&self, computer: &str) {
         let news = self.with(|r| {
             let there = matches!(&r.at, At::On(on, _) if on == computer);
+            r.waits.over();
             if let Some(since) = r.idle.take() {
                 r.waited += since.elapsed();
             }
@@ -313,6 +328,23 @@ mod tests {
         assert_eq!(ended.command.len(), LOGGED_CHARS);
         stop("menu-e", &[r.id]);
         assert_eq!(kept(&r).unwrap().code, None, "stopped");
+    }
+
+    #[test]
+    fn what_is_kept_says_what_it_waited_for_until_it_ran() {
+        let pause = || std::thread::sleep(Duration::from_millis(30));
+        let r = run("menu-f", "one");
+        r.kept_by("here", Some(Why::Busy));
+        r.kept_by("studio", Some(Why::Answer));
+        r.waits();
+        pause();
+        r.runs_on("studio");
+        let ran = r.with(|r| r.record()).flatten().unwrap();
+        assert!(ran.waits["here"][&Why::Busy] >= 30);
+        assert!(ran.waits["studio"][&Why::Answer] >= 30);
+        pause();
+        let later = r.with(|r| r.record()).flatten().unwrap();
+        assert_eq!(later.waits, ran.waits, "it waits nowhere once it runs");
     }
 
     #[test]

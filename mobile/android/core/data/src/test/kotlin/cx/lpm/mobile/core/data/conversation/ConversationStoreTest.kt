@@ -552,6 +552,136 @@ class ConversationStoreTest {
     }
 
     @Test
+    fun `a prompt off screen isn't said to have failed until its chat is read again`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push(prompt("a"), reset = true)
+        f.h.terminals.submit(TERM, "hello")
+        f.store.unwatch(TERM)
+        settleAlive(f.socket, 30_000)
+        assertEquals(listOf(false), f.list.sending.map { it.failed })
+
+        f.store.watch(TERM, "api")
+        f.push(prompt("a"), reset = true)
+        settleAlive(f.socket, 11_000)
+        assertEquals(listOf(false), f.list.sending.map { it.failed })
+        settleAlive(f.socket, 2_000)
+        assertEquals(listOf(true), f.list.sending.map { it.failed })
+    }
+
+    @Test
+    fun `a prompt that landed further back than a whole list goes is looked for there`() = runTest {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push(prompt("a"), reset = true)
+        f.h.terminals.submit(TERM, "continue")
+        f.h.terminals.submit(TERM, "lost")
+        f.store.unwatch(TERM)
+
+        f.store.watch(TERM, "api")
+        f.push(tool("z", "done"), reset = true, more = true)
+        assertEquals(listOf("continue", "lost"), f.list.sending.map { it.text })
+        val first = f.socket.sentOf("conversationPage").single()
+        assertEquals("z", first.string("before"))
+        f.receive(page(tool("y", "done"), true, first.string("reqId")))
+        val second = f.socket.sentOf("conversationPage").last()
+        assertEquals("y", second.string("before"))
+        val back = "${prompt("lost")},${prompt("a")},${prompt("continue")},${tool("x", "done")}"
+        f.receive(page(back, true, second.string("reqId")))
+        assertEquals(listOf("lost"), f.list.sending.map { it.text })
+        assertEquals(listOf("z"), f.ids)
+
+        settleAlive(f.socket, 13_000)
+        assertEquals(listOf(true), f.list.sending.map { it.failed })
+        assertEquals(2, f.socket.sentOf("conversationPage").size)
+    }
+
+    private fun TestScope.away(vararg sending: String): Fixture {
+        val f = ready()
+        f.h.terminals.openTerminalScreen(TERM, this, hooks())
+        f.store.watch(TERM, "api")
+        f.push(prompt("a"), reset = true)
+        sending.forEach { f.h.terminals.submit(TERM, it) }
+        f.store.unwatch(TERM)
+        return f
+    }
+
+    private fun Fixture.answerPage(items: String) = receive(
+        page(items, true, socket.sentOf("conversationPage").last().string("reqId"))
+    )
+
+    private fun Fixture.stillSending() = list.stillSending.map { it.text to it.failed }
+
+    @Test
+    fun `what couldn't be read is asked for again before a prompt is said to have failed`() =
+        runTest {
+            val f = away("continue")
+            f.store.watch(TERM, "api")
+            f.push(tool("z", "done"), reset = true, more = true)
+            settleAlive(f.socket, 25_000)
+            assertEquals(2, f.socket.sentOf("conversationPage").size)
+            assertEquals(listOf("continue" to false), f.stillSending())
+            f.answerPage("${prompt("a")},${prompt("continue")},${tool("x", "done")}")
+            assertEquals(emptyList<Any>(), f.stillSending())
+        }
+
+    @Test
+    fun `a whole list that comes once the chat is left still has what came before it read`() =
+        runTest {
+            val f = away("continue")
+            f.push(tool("z", "done"), reset = true, more = true)
+            assertEquals(0, f.socket.sentOf("conversationPage").size)
+            f.store.watch(TERM, "api")
+            f.push(tool("z", "done"), reset = true, more = true)
+            f.answerPage("${prompt("a")},${prompt("continue")},${tool("x", "done")}")
+            assertEquals(emptyList<Any>(), f.stillSending())
+        }
+
+    @Test
+    fun `a prompt the list has isn't shown on its way while the rest is read`() = runTest {
+        val f = away("continue", "next")
+        f.store.watch(TERM, "api")
+        f.push("${prompt("continue")},${tool("z", "done")}", reset = true, more = true)
+        assertEquals(1, f.socket.sentOf("conversationPage").size)
+        assertEquals(listOf("next" to false), f.stillSending())
+    }
+
+    @Test
+    fun `a prompt in other words is known once what came before it is read`() = runTest {
+        val f = away("continue")
+        f.store.watch(TERM, "api")
+        f.push("${prompt("reworded")},${tool("z", "done")}", reset = true, more = true)
+        assertEquals(listOf("continue" to false), f.stillSending())
+        f.answerPage("${prompt("a")},${tool("x", "done")}")
+        assertEquals(emptyList<Any>(), f.stillSending())
+    }
+
+    @Test
+    fun `a prompt sent while the rest is read takes no entry from before it`() = runTest {
+        val f = away("continue")
+        f.store.watch(TERM, "api")
+        f.push(tool("z", "done"), reset = true, more = true)
+        f.h.terminals.submit(TERM, "later")
+        f.answerPage("${prompt("a")},${prompt("continue")},${prompt("typed elsewhere")}")
+        assertEquals(listOf("later" to false), f.stillSending())
+        f.push(prompt("later"))
+        assertEquals(emptyList<Any>(), f.stillSending())
+    }
+
+    @Test
+    fun `nothing more is read once the prompt is dismissed`() = runTest {
+        val f = away("continue")
+        f.store.watch(TERM, "api")
+        f.push(tool("z", "done"), reset = true, more = true)
+        f.store.dismissSending(TERM, f.list.sending.single().id)
+        settleAlive(f.socket, 60_000)
+        assertEquals(1, f.socket.sentOf("conversationPage").size)
+        assertNull(f.list.gap)
+    }
+
+    @Test
     fun `a prompt kept out of an open panel fails at once and says what's in the way`() = runTest {
         val f = ready()
         f.h.terminals.openTerminalScreen(TERM, this, hooks())

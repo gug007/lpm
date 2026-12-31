@@ -1,0 +1,35 @@
+name: Retry release
+
+# GitHub gives up on a job that has waited about 20 minutes for a macOS runner,
+# and without the Mac builds nothing is published. This reruns such a release
+# until the machines turn up; a release that failed on its own is left alone.
+# GitHub runs this from main, whichever tag the release is for.
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+
+permissions:
+  contents: read
+  actions: write
+  checks: read
+
+jobs:
+  retry:
+    # The script follows its own reruns to the end, so a rerun it started must
+    # not start a second copy of it.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.triggering_actor.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+      - run: scripts/retry-no-runner.sh "$RUN_ID"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}

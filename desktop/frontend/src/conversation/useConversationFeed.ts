@@ -16,14 +16,16 @@ const POLL_MS = 500;
 const IDLE_MS = 2000;
 const RETRY_MS = 2000;
 
-/** An entry to look back for: that one, or the nearest that says the words. */
-export type Sought = { entry: string } | { words: string };
+/** An entry to look back for: that one, the nearest that says the words, or the nearest that will do. */
+export type Sought = { entry: string } | { words: string } | ((item: ConversationItem) => boolean);
 
 export interface LookedBack {
   /** The entry looked for; absent when the conversation doesn't hold it. */
   id: string | undefined;
   /** How many entries the list has once it's shown. */
   entries: number;
+  /** From that entry to the newest, or from the first when it isn't there; undefined once the list no longer goes on from it. */
+  onward: () => ConversationItem[] | undefined;
   show: () => void;
 }
 
@@ -186,7 +188,8 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
 
   const look = async (what: Sought, wanted?: () => boolean): Promise<LookedBack | null> => {
     const id = "entry" in what ? what.entry : undefined;
-    const sought = "entry" in what ? (item: ConversationItem) => item.id === what.entry : saysWords(what.words);
+    const sought =
+      typeof what === "function" ? what : "entry" in what ? (item: ConversationItem) => item.id === what.entry : saysWords(what.words);
     const first = list.items[0]?.id;
     if (!list.more || !first) return null;
     setLoadingEarlier(true);
@@ -201,6 +204,11 @@ export function useConversationFeed(projectName: string, session: AgentSessionRe
       return {
         id: page.hit,
         entries: page.items.length + list.items.length,
+        onward: () => {
+          const whole = prependPage(latest.current, first, page);
+          if (whole === latest.current) return undefined;
+          return whole.items.slice(Math.max(0, whole.items.findIndex((item) => item.id === page.hit)));
+        },
         show: () => change((now) => prependPage(now, first, page)),
       };
     } finally {

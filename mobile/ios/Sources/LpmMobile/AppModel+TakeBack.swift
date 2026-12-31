@@ -11,7 +11,7 @@ extension AppModel {
     /// composer; one that has to stay says why. The desktop's useTakeBack.ts.
     func takeBack(_ prompt: PendingPrompt, _ source: AnswerSource, edit: @escaping (String) -> Void) {
         let terminal = source.terminal
-        let queued = conversations.list(terminal).sending.filter(\.waits)
+        let queued = conversations.list(terminal).stillSending.filter(\.waits)
         guard let client, let at = queued.firstIndex(where: { $0.id == prompt.id }), takeBacks.begin(terminal) else { return }
         Haptics.tap()
         Task {

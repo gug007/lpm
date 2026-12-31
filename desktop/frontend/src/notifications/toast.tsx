@@ -49,6 +49,8 @@ function buildModel(kind: ToastKind, message: ReactNode, options: ToastOptions):
     icon: options.icon,
     progress: options.progress,
     content: options.content,
+    fold: options.fold,
+    hideCountdown: options.hideCountdown,
     actions: [options.action, ...(options.actions ?? [])].filter((a) => a !== undefined),
     actionBelow: options.actionBelow,
     cancel: options.cancel,
@@ -97,7 +99,7 @@ function present(model: ToastModel) {
   };
   sonner.custom(() => <ToastCard id={id} onToggleDetails={() => toggleDetails(id)} onClose={() => dismiss(id)} />, {
     id: key,
-    duration: model.duration,
+    duration: model.fold && model.detailsOpen ? Infinity : model.duration,
     onDismiss: closed,
     onAutoClose: closed,
   });
@@ -108,6 +110,13 @@ function present(model: ToastModel) {
 function toggleDetails(id: ToastId) {
   const model = findLiveToast(id);
   if (model) present({ ...model, detailsOpen: !model.detailsOpen });
+}
+
+/** For a toast whose content changed height by itself, like words that arrived
+ *  late: sonner measures a toast only when it's shown. */
+function remeasure(id: ToastId) {
+  const model = findLiveToast(id);
+  if (model) present(model);
 }
 
 // A project set quieter than usual keeps its news to itself; an agent waiting
@@ -173,6 +182,7 @@ export const toast = Object.assign((message: ReactNode, options?: ToastOptions) 
   loading: (message: ReactNode, options?: ToastOptions) => show("loading", message, options),
   promise,
   dismiss,
+  remeasure,
   custom: sonner.custom,
 });
 

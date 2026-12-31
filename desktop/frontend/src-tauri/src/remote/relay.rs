@@ -5,7 +5,7 @@
 // (remote/relayed.rs is the far end). Frames pass through unchanged, so past
 // the first one the phone holds an ordinary session with that machine.
 use super::{ClientWs, POLL, READ_SILENCE_DEAD, READ_SILENCE_PING, WRITE_TIMEOUT};
-use crate::linkwatch::{InboundWatch, Pace, Woke};
+use crate::linkwatch::{nothing_yet, InboundWatch, Pace, Woke};
 use crate::peer::QUICK_FOR;
 use crate::peerclient::{PeerClientHub, PhoneChannelError};
 use crate::rt::AppHandle;
@@ -87,10 +87,7 @@ pub(super) fn run(
                             }
                         }
                     }
-                    Err(WsError::Io(ref e))
-                        if e.kind() == std::io::ErrorKind::WouldBlock
-                            || e.kind() == std::io::ErrorKind::TimedOut =>
-                    {
+                    Err(WsError::Io(ref e)) if nothing_yet(e.kind()) => {
                         break;
                     }
                     Err(_) => break 'main,

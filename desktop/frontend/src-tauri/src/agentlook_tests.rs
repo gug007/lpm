@@ -39,9 +39,8 @@ fn a_busy_word_reaches_only_the_run_that_waits_for_that_turn() {
     let (tx, rx) = channel();
     let place = Place::of(Some(computer("studio")));
     let entry = Waiting {
-        tx,
-        i: 3,
         place: place.clone(),
+        busy: Box::new(move |why| tx.send(why).unwrap()),
     };
     waiting().lock().unwrap().insert("t1".into(), entry);
     route_busy("other", true);
@@ -52,7 +51,7 @@ fn a_busy_word_reaches_only_the_run_that_waits_for_that_turn() {
     assert!(place.is_another_that_can(), "only behind another run");
     waiting().lock().unwrap().remove("t1");
     let told: Vec<_> = rx.try_iter().collect();
-    assert!(matches!(told[..], [(3, Event::Busy), (3, Event::Busy)]));
+    assert_eq!(told, [Why::Room, Why::Busy]);
     place.gone.store(true, Ordering::SeqCst);
     assert!(!place.is_another_that_can());
     assert!(!Place::of(None).is_another_that_can(), "this one");

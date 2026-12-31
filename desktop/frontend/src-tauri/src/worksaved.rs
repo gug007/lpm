@@ -3,6 +3,7 @@
 //! commands that finished, and how much sooner that was because the computers worked
 //! at the same time.
 use crate::localday::midnight;
+use crate::workwaits::{SentTo, Times};
 use chrono::{Datelike, Duration, Local, NaiveDate};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -32,6 +33,11 @@ pub(crate) struct Kept {
     pub(crate) waited_ms: i64,
     pub(crate) ran_ms: i64,
     pub(crate) took_ms: i64,
+    /// None in a record from before it was kept, as `waits` is empty there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) sent_to: Option<SentTo>,
+    #[serde(default, skip_serializing_if = "Times::is_empty")]
+    pub(crate) waits: Times,
     /// None for one that was stopped or cut off.
     pub(crate) code: Option<i64>,
 }

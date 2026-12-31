@@ -31,7 +31,7 @@
 // sniffing the first byte; that branch can be dropped once the pinned app ships.
 // When enabled the server binds every interface (0.0.0.0) so a paired phone can
 // reach it over the LAN or tailnet.
-use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
+use crate::linkwatch::{nothing_yet, InboundWatch, Pace, Woke, WAKE};
 use crate::remotepresence::Route;
 use crate::remotestore::{
     config_status, is_dev_instance, load_config, refresh_devices, try_refresh_devices, update,
@@ -1646,10 +1646,7 @@ fn handle_conn(stream: TcpStream, hub: RemoteHub, app: AppHandle, generation: u6
                             }
                         }
                     }
-                    Err(WsError::Io(ref e))
-                        if e.kind() == std::io::ErrorKind::WouldBlock
-                            || e.kind() == std::io::ErrorKind::TimedOut =>
-                    {
+                    Err(WsError::Io(ref e)) if nothing_yet(e.kind()) => {
                         break;
                     }
                     Err(_) => break 'main,

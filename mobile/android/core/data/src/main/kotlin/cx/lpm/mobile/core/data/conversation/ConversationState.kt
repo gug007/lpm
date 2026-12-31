@@ -38,7 +38,9 @@ data class ConversationList(
     /** Why it makes none, when it says. */
     val videosOff: String? = null,
     /** The videos the agent itself makes. */
-    val agentVideos: List<AgentVideo> = emptyList()
+    val agentVideos: List<AgentVideo> = emptyList(),
+    /** Set while what [sending] can have landed in isn't all read. */
+    val gap: ConversationGap? = null
 ) {
     /** What it holds from before the entries the Mac keeps current. */
     val kept: ConversationKept? get() = ConversationKept.of(items, start)
@@ -70,12 +72,12 @@ data class ConversationList(
     private fun reset(update: ConversationUpdate): ConversationList {
         val first = update.items.firstOrNull()?.id
         val head = items.indexOfFirst { it.id == first }
-        val waiting = sending.settled(update.items, before = items, loaded = loaded)
-        return if (head > 0) {
-            copy(items = items.take(head) + update.items, start = first, sending = waiting)
+        val whole = if (head > 0) {
+            copy(items = items.take(head) + update.items, start = first)
         } else {
-            copy(items = update.items, more = update.more, start = first, sending = waiting)
+            copy(items = update.items, more = update.more, start = first)
         }
+        return whole.settledAfter(gap ?: ConversationGap(this))
     }
 
     /** Entries that changed, and new ones. */
@@ -88,10 +90,11 @@ data class ConversationList(
                 next[at] = item
             } else {
                 next += item
-                waiting = waiting.settled(listOf(item), inOrder = true)
+                if (gap == null) waiting = waiting.settled(listOf(item), inOrder = true)
             }
         }
-        return copy(items = next, sending = waiting)
+        val grown = copy(items = next, sending = waiting)
+        return if (gap == null) grown else grown.settledAfter(gap)
     }
 }
 
@@ -134,7 +137,11 @@ data class PendingPrompt(
     /** Sent without scrolling: the reader stays where they are. */
     val stay: Boolean = false,
     /** All of it is typed into the terminal. */
-    val delivered: Boolean = false
+    val delivered: Boolean = false,
+    /** When it was sent, in epoch ms. */
+    val at: Long = 0,
+    /** The newest entry its chat had then: only what came after can be this. */
+    val after: String? = null
 ) {
     /** A "!" command, which the conversation holds only once it has run. */
     val shell: Boolean get() = text.startsWith("!")

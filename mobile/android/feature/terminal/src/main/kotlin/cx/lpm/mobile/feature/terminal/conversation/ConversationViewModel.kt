@@ -19,6 +19,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.PendingPrompt
 import cx.lpm.mobile.core.data.conversation.TakeBackStore
 import cx.lpm.mobile.core.data.conversation.firstNew
+import cx.lpm.mobile.core.data.conversation.stillSending
 import cx.lpm.mobile.core.data.projects.ProjectsState
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.projects.SessionReadMark
@@ -421,7 +422,7 @@ class ConversationViewModel @AssistedInject constructor(
             loadingEarlier = list.loadingEarlier,
             loaded = list.loaded,
             error = list.error,
-            sending = list.sending,
+            sending = list.stillSending,
             details = fetched.details,
             held = fetched.held,
             images = fetched.images,
