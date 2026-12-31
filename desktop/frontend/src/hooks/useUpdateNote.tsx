@@ -1,7 +1,9 @@
 import { useEffect } from "react";
 import { GetVersion, TakeUpdateNote } from "../../bridge/commands";
+import { UpdateNotes } from "../components/UpdateNotes";
 import { toast } from "../notifications/toast";
 import { openReleasePage } from "../releasePage";
+import { loadReleaseNotes } from "../store/releaseNotes";
 import {
   dropUpdateNote,
   joinNotes,
@@ -14,14 +16,24 @@ import {
 
 const TOAST_ID = "lpm-updated";
 
+const remeasure = () => toast.remeasure(TOAST_ID);
+
 function tell(note: UpdateNote, stays: boolean) {
   if (stays) keepUpdateNote(note);
-  toast.success(`lpm updated from ${note.from} to ${note.to}`, {
+  loadReleaseNotes(note.from, note.to);
+  const openPage = () => {
+    toast.dismiss(TOAST_ID);
+    openReleasePage(note.to);
+  };
+  toast.success(`lpm updated to ${note.to}`, {
     id: TOAST_ID,
     description: restartSummary(note.restart) || undefined,
     duration: stays ? Infinity : undefined,
-    action: { label: "What's new", onClick: () => openReleasePage(note.to) },
-    cancel: { label: "Got it", onClick: () => {} },
+    hideCountdown: true,
+    fold: {
+      label: "What's new",
+      content: <UpdateNotes since={note.from} until={note.to} onOpenPage={openPage} onResize={remeasure} />,
+    },
     onClose: dropUpdateNote,
   });
 }

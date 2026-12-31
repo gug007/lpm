@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { act } from "react";
+import { act, type ReactElement } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { ExternalToast } from "sonner";
@@ -144,6 +144,39 @@ describe("toast", () => {
     expect(findLiveToast(id)).toBeDefined();
     click("Don't quit");
     expect(findLiveToast(id)).toBeUndefined();
+    act(() => root.unmount());
+    host.remove();
+  });
+
+  it("unfolds more to read beside the title, and stops the clock while it's open", () => {
+    const id = toast.success("lpm updated to 0.8.8", {
+      hideCountdown: true,
+      fold: { label: "What's new", content: <p>Chats reopen where you left off</p> },
+    });
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    const render = () => act(() => root.render((sonner.custom.mock.lastCall![0] as () => ReactElement)()));
+    const press = (label: string) => {
+      act(() => [...host.querySelectorAll("button")].find((b) => b.textContent === label)!.click());
+      render();
+    };
+    render();
+    expect(host.textContent).not.toContain("Chats reopen");
+    expect(host.querySelector(".toast-countdown")).toBeNull();
+    expect(presented().at(-1)!.duration).toBe(5000);
+
+    press("What's new");
+    expect(host.textContent).toContain("Chats reopen");
+    expect(presented().at(-1)!.duration).toBe(Infinity);
+
+    press("Hide");
+    expect(host.textContent).not.toContain("Chats reopen");
+    expect(presented().at(-1)!.duration).toBe(5000);
+
+    toast.dismiss(id);
+    sonner.custom.mockClear();
+    toast.remeasure(id);
+    expect(sonner.custom).not.toHaveBeenCalled();
     act(() => root.unmount());
     host.remove();
   });

@@ -17,7 +17,7 @@ const LONGEST_INLINE_LABEL = 18;
 /** A lone action sits beside the title; anything richer, or a label that would
  * squeeze the text beside it, gets a row of buttons. */
 function inlineAction(model: ToastModel): ToastAction | undefined {
-  const plain = !model.cancel && !model.retry && !model.details && !model.quote && !model.content;
+  const plain = !model.cancel && !model.retry && !model.details && !model.quote && !model.content && !model.fold;
   const [action, ...more] = model.actions;
   if (!action || more.length > 0 || !plain || model.actionBelow || model.kind === "error") return undefined;
   return model.description && action.label.length > LONGEST_INLINE_LABEL ? undefined : action;
@@ -39,12 +39,12 @@ export function ToastCard({ id, onToggleDetails, onClose }: ToastCardProps) {
     if (!action.staysOpen) onClose();
     action.onClick();
   };
-  const { retry, cancel, detailsOpen } = model;
+  const { retry, cancel, detailsOpen, fold } = model;
   const inline = inlineAction(model);
   const buttons = inline ? [] : model.actions;
   const copies = model.kind === "error" && model.copy !== null;
   const hasFooter = buttons.length > 0 || cancel || retry || copies;
-  const timed = Number.isFinite(model.duration) && model.kind !== "loading";
+  const timed = Number.isFinite(model.duration) && model.kind !== "loading" && !model.hideCountdown;
 
   return (
     <div className="toast-card" data-kind={model.kind} role={model.kind === "error" ? "alert" : "status"}>
@@ -63,12 +63,23 @@ export function ToastCard({ id, onToggleDetails, onClose }: ToastCardProps) {
             {inline.label}
           </button>
         )}
+        {fold && (
+          <button
+            type="button"
+            className="toast-button toast-button-inline"
+            aria-expanded={!!detailsOpen}
+            onClick={onToggleDetails}
+          >
+            {detailsOpen ? "Hide" : fold.label}
+          </button>
+        )}
         <button type="button" className="toast-close" aria-label="Dismiss" onClick={onClose}>
           <X size={14} aria-hidden />
         </button>
       </div>
 
       {model.quote && <blockquote className="toast-quote">{model.quote}</blockquote>}
+      {fold && detailsOpen && fold.content}
       {model.content && <div className="toast-content">{model.content}</div>}
       {model.progress && <ToastProgressBar progress={model.progress} />}
       {model.details && detailsOpen && <pre className="toast-details">{model.details}</pre>}
