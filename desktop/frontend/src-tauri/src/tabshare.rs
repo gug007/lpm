@@ -452,6 +452,8 @@ fn registry() -> MutexGuard<'static, Registry> {
 }
 
 fn changed(app: &AppHandle) {
+    let people = registry().people_here();
+    crate::keepawake_session::set_people(people);
     let _ = app.emit(CHANGED_EVENT, ());
 }
 

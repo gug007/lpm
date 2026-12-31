@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.protocol
 
+import cx.lpm.mobile.core.model.AgentMissing
 import cx.lpm.mobile.core.model.AgentModeOption
 import cx.lpm.mobile.core.model.ConversationMode
 import org.junit.Assert.assertEquals
@@ -19,6 +20,19 @@ class InboundAgentModeTest {
         ) as Inbound.AgentOptions
         assertEquals(listOf(AgentModeOption("", "Default"), plan), reply.agents.first().modes)
         assertEquals(emptyList<AgentModeOption>(), reply.agents.last().modes)
+    }
+
+    @Test
+    fun `an agent the Mac doesn't have says how it's installed`() {
+        val reply = Inbound.parse(
+            """{"t":"agentOptions","agents":[{"id":"claude"},
+                {"id":"codex","missing":{"install":"get codex"}},
+                {"id":"gemini","missing":{"install":null}}]}"""
+        ) as Inbound.AgentOptions
+        assertEquals(
+            listOf(null, AgentMissing("get codex"), AgentMissing(null)),
+            reply.agents.map { it.missing }
+        )
     }
 
     @Test

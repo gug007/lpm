@@ -4,38 +4,27 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { KeepAwakeSession } from "../hooks/useKeepAwakeSession";
 import type { KeepAwakeState } from "../keepAwake";
+import { KEEP_AWAKE_OFF } from "../keepAwake.fixtures";
 import { KeepAwakePanel } from "./KeepAwakePanel";
 
-const mocks = vi.hoisted(() => ({ keepAwakeLid: vi.fn(), peerInvoke: vi.fn() }));
+const mocks = vi.hoisted(() => ({ keepAwakeLid: vi.fn(), peerInvoke: vi.fn(), lock: vi.fn(), openReachSwitch: vi.fn() }));
 vi.mock("../../bridge/commands", () => ({
   KeepAwakeLid: mocks.keepAwakeLid,
   PeerInvoke: mocks.peerInvoke,
   KeepAwakeState: vi.fn(),
   KeepAwakeSet: vi.fn(),
   KeepAwakeSetPrefs: vi.fn(),
+  KeepAwakeLock: mocks.lock,
 }));
+vi.mock("../openReachSwitch", () => ({ openReachSwitch: mocks.openReachSwitch }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: vi.fn(() => () => {}) }));
 
 let container: HTMLDivElement;
 let root: Root;
 
-const STATE: KeepAwakeState = {
-  supported: true,
-  screenSupported: true,
-  mode: "off",
-  active: false,
-  agents: 0,
-  endsIn: null,
-  tailMinutes: 5,
-  screen: false,
-  battery: true,
-  floor: 20,
-  power: "idle",
-};
-
 function session(patch: Partial<KeepAwakeState>, endsAt: number | null = null): KeepAwakeSession {
   return {
-    state: { ...STATE, ...patch },
+    state: { ...KEEP_AWAKE_OFF, ...patch },
     endsAt,
     error: null,
     set: vi.fn(),
@@ -159,5 +148,89 @@ describe("KeepAwakePanel lid note", () => {
     await render(session({ mode: "agents" }), "studio");
     expect(mocks.peerInvoke).toHaveBeenCalledWith("studio", "keep_awake_lid", {});
     expect(container.textContent).toMatch(/lid/);
+  });
+});
+
+const box = (id: string) => container.querySelector<HTMLInputElement>(`#${id}`);
+
+describe("KeepAwakePanel while agents work", () => {
+  const agents = { mode: "agents", active: true, agents: 1, power: "awake" } as const;
+
+  it("counts waiting agents, and puts the machine to sleep after them", async () => {
+    const s = session(agents);
+    await render(s);
+    expect(box("keep-awake-waiting")!.checked).toBe(true);
+    click(box("keep-awake-waiting")!);
+    expect(s.setPrefs).toHaveBeenLastCalledWith({ countWaiting: false });
+    click(box("keep-awake-sleep")!);
+    expect(s.setPrefs).toHaveBeenLastCalledWith({ sleepAfter: true });
+  });
+
+  it("offers sleep only where it can, and while something is at work", async () => {
+    await render(session({ ...agents, canSleep: false }));
+    expect(box("keep-awake-sleep")).toBeNull();
+    await render(session({ ...agents, active: false, agents: 0 }));
+    expect(box("keep-awake-sleep")!.disabled).toBe(true);
+  });
+
+  it("shows sleep set from the phone whatever the mode", async () => {
+    await render(session({ mode: "off" }));
+    expect(box("keep-awake-sleep")).toBeNull();
+    await render(session({ mode: "off", sleepAfter: true }));
+    expect(box("keep-awake-sleep")!.checked).toBe(true);
+    expect(box("keep-awake-waiting")).toBeNull();
+  });
+
+  it("leaves waiting agents out of an older lpm's menu", async () => {
+    await render(session({ ...agents, countWaiting: null }));
+    expect(box("keep-awake-waiting")).toBeNull();
+  });
+
+  it("says that it is on again after a set time", async () => {
+    await render(session({ mode: "timed", active: true, agentsAfter: true }, Date.now() + 60_000));
+    expect(container.textContent).toContain("On again when the set time ends");
+  });
+});
+
+describe("KeepAwakePanel lock", () => {
+  const on = { mode: "always", active: true, power: "awake", screen: true } as const;
+
+  it("locks this machine, or the connected one it is for", async () => {
+    mocks.lock.mockResolvedValue(null);
+    await render(session(on));
+    expect(container.textContent).toContain("It won’t lock by itself meanwhile");
+    click(button("Lock now"));
+    expect(mocks.lock).toHaveBeenCalledOnce();
+
+    mocks.peerInvoke.mockResolvedValue(null);
+    await render(session(on), "studio");
+    click(button("Lock now"));
+    expect(mocks.peerInvoke).toHaveBeenCalledWith("studio", "keep_awake_lock", {});
+    expect(mocks.lock).toHaveBeenCalledOnce();
+  });
+
+  it("is only there while the screen is kept on, and only the line where it can't lock", async () => {
+    await render(session({ ...on, canLock: false }));
+    expect(container.textContent).toContain("It won’t lock by itself meanwhile");
+    expect(button("Lock now")).toBeUndefined();
+    for (const patch of [{ screen: false }, { mode: "off" }, { power: "battery" }] as const) {
+      await render(session({ ...on, ...patch }));
+      expect(container.textContent).not.toContain("lock by itself");
+    }
+  });
+});
+
+describe("KeepAwakePanel for remote control", () => {
+  it("names the switch that holds it, and leads there", async () => {
+    await render(session({ reach: "phones" }));
+    expect(container.textContent).toContain("Held for remote control while it’s plugged in");
+    expect(container.textContent).toContain("Only remote control keeps it awake");
+    click(button("Change…"));
+    expect(mocks.openReachSwitch).toHaveBeenCalledWith(null);
+
+    await render(session({ reach: "phones", mode: "always", active: true, power: "awake" }));
+    expect(container.textContent).toContain("Set under Mobile devices in Settings");
+    await render(session({}));
+    expect(container.textContent).not.toContain("Mobile devices");
   });
 });

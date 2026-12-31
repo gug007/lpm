@@ -19,6 +19,7 @@ vi.mock("../../../bridge/runtime", () => ({
   },
 }));
 
+const { useAppStore } = await import("../../store/app");
 const { useDisk } = await import("../../store/disk");
 const { DiskLeftAlone } = await import("./DiskLeftAlone");
 
@@ -44,7 +45,7 @@ beforeEach(() => {
   waiting = [];
   h.bridge.DiskWaiting.mockImplementation(async () => waiting);
   h.bridge.DiskWait.mockImplementation(async (place: string, on: boolean) => {
-    waiting = on ? [place] : [];
+    waiting = [...waiting.filter((one) => one !== place), ...(on ? [place] : [])];
   });
   h.bridge.DiskForgetFolder.mockResolvedValue(null);
   container = document.body.appendChild(document.createElement("div"));
@@ -101,5 +102,65 @@ it("takes a folder with unsaved work off the list, where it stays as it is", asy
   expect(button("Clean this when it's free")).toBeUndefined();
   await click(button("Stop listing"));
   expect(h.bridge.DiskForgetFolder).toHaveBeenCalledWith("folder/1");
+  expect(useDisk.getState().left).toEqual([]);
+});
+
+const api: LeftAlone = { id: "project/api", name: "API", why: "An agent is working here", inUse: true };
+const kept: LeftAlone = { id: "project/old", name: "Old", why: "You asked lpm never to clean this", inUse: false, kept: true };
+
+it("cleans all that is in use once it's free, with one click", async () => {
+  h.bridge.DiskLook.mockResolvedValue({ items: [], leftAlone: { why: api.why, inUse: true } });
+  await open([busy, api, kept]);
+  await click(button("Clean all when they're free"));
+  await change();
+  expect(waiting).toEqual(["project/web", "project/api"]);
+  const rows = () => [...container.querySelectorAll("li")].map((li) => li.textContent);
+  expect(rows()).toContain("API WaitingCancel");
+  await click(document.querySelector('[aria-label="Cancel: API"]')!);
+  await change();
+  expect(waiting).toEqual(["project/web"]);
+  await click(button("Clean all when they're free"));
+  await change();
+  await click(button("Cancel all"));
+  await change();
+  expect(waiting).toEqual([]);
+});
+
+it("has no button for all with one in use, or on an older lpm", async () => {
+  await open([busy, kept]);
+  expect(button("Clean all")).toBeUndefined();
+  act(() => root.unmount());
+  root = createRoot(container);
+  h.bridge.PeerInvoke.mockRejectedValue("Command disk_waiting not found");
+  await open([busy, api], "aaaaaaaa");
+  expect(button("Clean all")).toBeUndefined();
+});
+
+it("stops the services that hold it, there too, and looks at only that project again", async () => {
+  const stopProject = vi.fn(async () => {});
+  useAppStore.setState({ stopProject });
+  h.bridge.PeerInvoke.mockImplementation(async (_slug: string, command: string) =>
+    command === "disk_waiting" ? [] : { items: [], leftAlone: null },
+  );
+  await open([{ ...busy, services: ["web"] }, api], "aaaaaaaa");
+  expect(container.querySelectorAll('[aria-label^="Stop services"]')).toHaveLength(1);
+  await click(button("Stop services"));
+  expect(stopProject.mock.calls).toEqual([[expect.stringMatching(/aaaaaaaa.*web$/)]]);
+  const looked = h.bridge.PeerInvoke.mock.calls.filter(([, command]) => command === "disk_look");
+  expect(looked).toEqual([["aaaaaaaa", "disk_look", { place: "project/web" }]]);
+  expect(useDisk.getState().left).toEqual([api]);
+});
+
+it("looks once more in a place that couldn't be checked", async () => {
+  await open([{ id: "simulators", name: "Simulators", why: "Xcode's tools didn't answer for a minute", inUse: false, unchecked: true }]);
+  let fail = (_: string) => {};
+  h.bridge.DiskLook.mockImplementationOnce(() => new Promise((_, reject) => (fail = reject)));
+  await click(button("Check again"));
+  expect(container.textContent).toContain("Checking…");
+  expect(button("Check again")).toBeUndefined();
+  await act(async () => fail("Xcode's tools aren't set up."));
+  expect(container.textContent).toContain("Xcode's tools aren't set up");
+  h.bridge.DiskLook.mockResolvedValue({ items: [], leftAlone: null });
+  await click(button("Check again"));
   expect(useDisk.getState().left).toEqual([]);
 });

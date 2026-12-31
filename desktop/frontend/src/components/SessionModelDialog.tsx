@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { machineOf } from "../agentModelCatalogLoad";
+import { machineOf } from "../peer/markers";
 import { EMPTY_PICK } from "../agentModelSwitch";
 import { changeCommands, changeSessions, type SessionChange } from "../changeSessions";
 import { useAgentModelCatalog } from "../hooks/useAgentModelCatalog";

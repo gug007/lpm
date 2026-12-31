@@ -79,10 +79,10 @@ extension DemoServer {
     }
 
     /// The pull request the phone just opened, its checks only starting; its address.
-    func demoOpenPr(_ project: String, title: String) -> String {
+    func demoOpenPr(_ project: String, title: String, draft: Bool = false) -> String {
         // storefront's 42 is its feature branch's.
         let url = "https://github.com/demo/\(project)/pull/\(project == "storefront" ? 43 : 42)"
-        world.ciCreated[project] = DemoCreatedPr(url: url, title: title, branch: world.git[project]?.branch ?? "")
+        world.ciCreated[project] = DemoCreatedPr(url: url, title: title, branch: world.git[project]?.branch ?? "", draft: draft)
         world.ciRerunAt[project] = Date().addingTimeInterval(Self.createdSeconds - Self.rerunSeconds)
         world.ciMerged.remove(project)
         return url
@@ -205,7 +205,7 @@ extension DemoServer {
                     .merging(ran(from: opened, took: Self.createdSeconds, usual: 15, running: running)) { $1 }
             }
             reply["commit"] = NSNull()
-            reply["pr"] = ["number": pullRequestNumber(pr.url) ?? 42, "url": pr.url, "title": pr.title, "isDraft": false, "checks": checks,
+            reply["pr"] = ["number": pullRequestNumber(pr.url) ?? 42, "url": pr.url, "title": pr.title, "isDraft": pr.draft, "checks": checks,
                            "merge": ["mergeable": "MERGEABLE", "state": running ? "UNSTABLE" : "CLEAN", "review": "",
                                      "head": "5d1f0a7c3e9b2d4f6a8c0e1b3d5f7a9c2e4b6d80", "base": "main",
                                      "methods": ["merge", "squash", "rebase"], "deletesBranch": false]]
@@ -221,6 +221,7 @@ struct DemoCreatedPr {
     let url: String
     let title: String
     let branch: String
+    let draft: Bool
 }
 
 /// A demo Keep fixing until green run: two rounds, then green.

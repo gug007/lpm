@@ -13,6 +13,6 @@ pub(crate) fn push_mail_stopped(app: &AppHandle, id: &str, title: &str, body: &s
         hub.inner(),
         &key,
         |device| device.push_automation_error,
-        |server_id, ts| mac_alert::words(server_id, &key, title, body, ts),
+        |server_id, ts| mac_alert::words(server_id, &key, title, body, ts).to_string(),
     );
 }

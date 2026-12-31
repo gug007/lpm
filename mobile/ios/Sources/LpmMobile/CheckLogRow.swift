@@ -18,16 +18,11 @@ struct CheckLogRow: View {
                 Text("\(log.step) · failed")
                     .font(.caption)
                     .foregroundStyle(.secondary)
-                ScrollView(.horizontal, showsIndicators: false) {
-                    Text(text(log))
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.primary)
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: true, vertical: false)
-                        .padding(10)
-                }
-                .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-                .accessibilityLabel("Log of \(log.step)")
+                WrappedLogText(text: text(log), style: .caption2)
+                    .padding(10)
+                    .background(Color(.tertiarySystemFill), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel("Log of \(log.step)")
             } else if let error {
                 Text(error).font(.caption).foregroundStyle(.secondary)
                 Button("Try Again") { model.gitExtras.loadCheckLog(project, url: check.url) }

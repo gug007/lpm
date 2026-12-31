@@ -71,7 +71,12 @@ fun LpmClient.dismissJobQuestion(project: String, jobId: String, askId: String) 
 
 fun LpmClient.requestDirs(path: String) = send(Wire.listDirs(path))
 
+fun LpmClient.makeDir(path: String, name: String) = send(Wire.makeDir(path, name))
+
 fun LpmClient.requestSshHosts() = send(Wire.listSshHosts())
+
+fun LpmClient.checkSshProject(reqId: String, ssh: JsonObject, trustHost: Boolean) =
+    send(Wire.checkSshProject(reqId, ssh, trustHost))
 
 fun LpmClient.createProject(name: String, root: String) = send(Wire.createProject(name, root))
 
@@ -204,8 +209,13 @@ fun LpmClient.gitGenMessage(
 fun LpmClient.gitGenPr(project: String, retry: AIRetry? = null) =
     send(Wire.gitGenPr(project, retry.takeIf { hasAILimit }))
 
-fun LpmClient.gitCreatePr(project: String, title: String, body: String, closeIssue: Boolean?) =
-    send(Wire.gitCreatePr(project, title, body, closeIssue))
+fun LpmClient.gitCreatePr(
+    project: String,
+    title: String,
+    body: String,
+    draft: Boolean,
+    closeIssue: Boolean?
+) = send(Wire.gitCreatePr(project, title, body, draft, closeIssue))
 
 fun LpmClient.gitPull(project: String) = send(Wire.gitPull(project))
 

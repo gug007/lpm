@@ -9,15 +9,17 @@ import { PasteInviteField } from "./PasteInviteField";
 export function AddMacPanel({
   busy,
   focusInvite,
+  controlOn,
   onEdit,
   onInvite,
   onManual,
 }: {
   busy: boolean;
   focusInvite: boolean;
+  controlOn: boolean;
   onEdit: () => void;
   // Resolves false when the connection failed, which keeps the invite in the field.
-  onInvite: (raw: string) => Promise<boolean> | void;
+  onInvite: (raw: string, both: boolean) => Promise<boolean> | void;
   onManual: (address: string, port: number, code: string) => Promise<boolean>;
 }) {
   const [manualOpen, setManualOpen] = useState(false);
@@ -25,7 +27,13 @@ export function AddMacPanel({
   return (
     <>
       <div className="px-4 py-3">
-        <PasteInviteField busy={busy} autoFocus={focusInvite} onEdit={onEdit} onConnect={onInvite} />
+        <PasteInviteField
+          busy={busy}
+          autoFocus={focusInvite}
+          controlOn={controlOn}
+          onEdit={onEdit}
+          onConnect={onInvite}
+        />
       </div>
 
       <button

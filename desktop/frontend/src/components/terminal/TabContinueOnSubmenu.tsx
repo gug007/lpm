@@ -16,10 +16,12 @@ interface TabContinueOnSubmenuProps {
 
 /** "Continue on ▸" for an agent tab with a conversation to carry: the paired
  *  computers its session can move to, or this one for a tab that runs on a
- *  paired computer. Absent when no computer is paired. */
+ *  paired computer. One that only lacks the project offers to add it there.
+ *  Absent when no computer is paired. */
 export function TabContinueOnSubmenu({ projectName, byMemory = false, onPick, onClose }: TabContinueOnSubmenuProps) {
   const { state, loaded } = usePeerState();
   const projects = useAppStore((s) => s.projects);
+  const addProjectForPeer = useAppStore((s) => s.addProjectForPeer);
   const project = projects.find((p) => p.name === projectName);
   if (!loaded || !project) return null;
 
@@ -28,10 +30,19 @@ export function TabContinueOnSubmenu({ projectName, byMemory = false, onPick, on
       key={target.slug}
       label={label}
       icon={icon}
-      description={target.reason}
-      disabled={target.reason !== undefined}
+      description={
+        target.addable ? (
+          <>
+            {target.reason}. <span className="font-medium text-[var(--accent-blue-text)]">Add it…</span>
+          </>
+        ) : (
+          target.reason
+        )
+      }
+      disabled={target.reason !== undefined && !target.addable}
       onClick={() => {
-        onPick(target);
+        if (target.addable) addProjectForPeer(target.slug, target.label, true);
+        else onPick(target);
         onClose();
       }}
     />

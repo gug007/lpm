@@ -22,30 +22,6 @@ private enum AddProjectMode: String, CaseIterable, Identifiable {
     }
 }
 
-/// The in-flight state for all three modes. Each mode reads only the fields it
-/// needs; keeping them in one struct means switching modes preserves what was
-/// typed. `nameEdited` latches once the user types their own name so the
-/// auto-derived name stops overwriting it.
-private struct AddProjectDraft {
-    var localRoot = ""
-
-    var cloneUrl = ""
-    var cloneParent = ""
-    // The folders in cloneParent when it was picked, to tell a taken name.
-    var cloneSiblings: [String] = []
-    var branch = ""
-
-    var hostPick = ""               // "" = nothing picked; MANUAL_PICK = manual entry
-    var host = ""
-    var user = ""
-    var port = "22"
-    var identityFile = ""
-    var remoteDir = ""
-
-    var name = ""
-    var nameEdited = false
-}
-
 /// The mobile equivalent of the desktop add-project flows: point lpm at a local
 /// folder, clone a repository, or connect to a remote host over SSH. Presented as
 /// a sheet; each mode settles through the shared config-mutation cluster, so the
@@ -53,8 +29,6 @@ private struct AddProjectDraft {
 struct AddProjectSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-
-    private static let manualHostPick = "__manual__"
 
     @State private var mode: AddProjectMode = .local
     @State private var draft = AddProjectDraft()
@@ -71,7 +45,9 @@ struct AddProjectSheet: View {
             if !CloneInput(draft.cloneUrl).isRepository { return CloneInput.notARepository }
             if draft.cloneParent.trimmed.isEmpty { return "Choose where to put it." }
         case .ssh:
+            let draft = draft.settled
             if draft.host.trimmed.isEmpty { return "Enter a host to connect to." }
+            if let problem = SshHostLine.problem(draft.host) { return problem }
             if draft.user.trimmed.isEmpty { return "Enter a user to connect as." }
         }
         if ProjectNames.slugify(draft.name).isEmpty { return "Give this project a name." }
@@ -102,7 +78,7 @@ struct AddProjectSheet: View {
                 switch mode {
                 case .local: localSection
                 case .clone: cloneSection
-                case .ssh: sshSection
+                case .ssh: SshProjectSection(draft: $draft, rederiveName: rederiveName)
                 }
 
                 nameSection
@@ -114,7 +90,7 @@ struct AddProjectSheet: View {
                     Button("Cancel") { dismiss() }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    if model.configMutationInFlight {
+                    if model.configMutationInFlight || model.sshCheck.checking {
                         ProgressView()
                     } else {
                         Button(mode.createLabel) { submit() }
@@ -125,7 +101,13 @@ struct AddProjectSheet: View {
             }
         }
         .interactiveDismissDisabled(model.configMutationInFlight)
-        .onChange(of: mode) { _, _ in rederiveName() }
+        .onChange(of: mode) { _, _ in
+            model.sshCheck.clear()
+            rederiveName()
+        }
+        .onChange(of: draft.sshTarget) { _, ssh in model.sshCheck.keep(for: ssh) }
+        .onDisappear { model.sshCheck.clear() }
+        .modifier(SshCheckAlerts(host: draft.host.trimmed))
         .onChange(of: model.configMutationDoneToken) { _, token in
             if let pending = pendingToken, token > pending {
                 Haptics.success()
@@ -191,67 +173,6 @@ struct AddProjectSheet: View {
         }
     }
 
-    @ViewBuilder private var sshSection: some View {
-        if sshHostsLoading {
-            Section {
-                HStack {
-                    ProgressView()
-                    Text("Looking for saved hosts…").foregroundStyle(.secondary)
-                }
-            }
-        }
-
-        if !model.sshHosts.isEmpty {
-            Section {
-                Picker("Connect to host", selection: $draft.hostPick) {
-                    Text("Select…").tag("")
-                    ForEach(model.sshHosts) { h in
-                        Text(hostPickLabel(h)).tag(h.name)
-                    }
-                    Text("Enter manually").tag(Self.manualHostPick)
-                }
-                .onChange(of: draft.hostPick) { _, pick in applyHostPick(pick) }
-            } footer: {
-                Text("Pick a saved host to fill in its details, or enter a new one.")
-            }
-        }
-
-        if sshFieldsVisible {
-            Section {
-                TextField("Host", text: $draft.host)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: draft.host) { _, _ in
-                        detachHostPickIfEdited()
-                        rederiveName()
-                    }
-                TextField("User", text: $draft.user)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: draft.user) { _, _ in rederiveName() }
-                TextField("Port", text: $draft.port)
-                    .keyboardType(.numberPad)
-            } header: {
-                Text("Connection")
-            } footer: {
-                Text("Opens one folder on a server as a project. Its terminals, services, and actions run over SSH, and nothing is installed on the server. Keeping several projects on this server? Set it up as a Linux host in lpm on your Mac instead.")
-            }
-
-            Section {
-                TextField("Identity file (optional)", text: $draft.identityFile)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                TextField("Project folder on the server (optional)", text: $draft.remoteDir)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .onChange(of: draft.remoteDir) { _, _ in rederiveName() }
-            } footer: {
-                Text("Leave the identity file blank to use your existing connection defaults. Terminals open in the project folder, or the home folder if it's blank. For another folder on this server, add another SSH project.")
-            }
-        }
-    }
-
     private var nameSection: some View {
         Section {
             TextField("Project name", text: nameBinding)
@@ -295,54 +216,6 @@ struct AddProjectSheet: View {
         let input = CloneInput(draft.cloneUrl)
         if input.url != draft.cloneUrl { draft.cloneUrl = input.url }
         if !input.branch.isEmpty { draft.branch = input.branch }
-    }
-
-    // MARK: SSH picker helpers
-
-    private var sshHostsLoading: Bool {
-        !model.sshHostsLoaded && model.sshHostsError == nil && model.sshHosts.isEmpty
-    }
-
-    // Show the manual fields once a host (or "enter manually") is picked, when the
-    // Mac reports no saved hosts, or when they couldn't be loaded — mirrors the
-    // desktop's `showFields`.
-    private var sshFieldsVisible: Bool {
-        if !draft.hostPick.isEmpty { return true }
-        if model.sshHostsError != nil { return true }
-        return model.sshHostsLoaded && model.sshHosts.isEmpty
-    }
-
-    private func hostPickLabel(_ h: SshHostInfo) -> String {
-        h.user.isEmpty ? h.name : "\(h.name) — \(h.user)"
-    }
-
-    private func applyHostPick(_ pick: String) {
-        if pick.isEmpty || pick == Self.manualHostPick {
-            if pick == Self.manualHostPick {
-                draft.host = ""
-                draft.user = ""
-                draft.port = "22"
-                draft.identityFile = ""
-            }
-            rederiveName()
-            return
-        }
-        guard let match = model.sshHosts.first(where: { $0.name == pick }) else { return }
-        // Use the host alias, not its resolved address, so the connection still
-        // applies any alias-scoped options configured for it.
-        draft.host = match.name
-        draft.user = match.user
-        draft.port = match.port > 0 ? String(match.port) : "22"
-        draft.identityFile = match.identityFile
-        rederiveName()
-    }
-
-    // If the user edits Host after picking a saved host, drop back to manual so the
-    // picker's label doesn't misrepresent what they're connecting to.
-    private func detachHostPickIfEdited() {
-        guard !draft.hostPick.isEmpty, draft.hostPick != Self.manualHostPick else { return }
-        let expected = model.sshHosts.first(where: { $0.name == draft.hostPick })?.name ?? ""
-        if draft.host != expected { draft.hostPick = Self.manualHostPick }
     }
 
     // MARK: name derivation
@@ -401,6 +274,7 @@ struct AddProjectSheet: View {
     private func submit() {
         guard canCreate else { return }
         Haptics.tap()
+        if mode == .ssh { return submitSsh() }
         pendingToken = model.configMutationDoneToken
         let name = ProjectNames.slugify(draft.name)
         switch mode {
@@ -412,14 +286,19 @@ struct AddProjectSheet: View {
             model.cloneProject(name: name, url: input.url, branch: branch.isEmpty ? input.branch : branch,
                                destParent: draft.cloneParent.trimmed)
         case .ssh:
-            let ssh: [String: Any] = [
-                "host": draft.host.trimmed,
-                "user": draft.user.trimmed,
-                "port": Int(draft.port.trimmed) ?? 22,
-                "key": draft.identityFile.trimmed,
-                "dir": draft.remoteDir.trimmed,
-            ]
-            model.createSshProject(name: name, ssh: ssh)
+            break
+        }
+    }
+
+    /// The Mac tries the server first, so what's wrong is fixed here and not in the
+    /// project's config.
+    private func submitSsh() {
+        draft.settleHost()
+        rederiveName()
+        let ssh = draft.sshTarget
+        model.sshCheck.run(ssh) {
+            pendingToken = model.configMutationDoneToken
+            model.createSshProject(name: ProjectNames.slugify(draft.name), ssh: ssh.payload)
         }
     }
 }

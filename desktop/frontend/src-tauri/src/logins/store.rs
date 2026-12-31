@@ -302,6 +302,7 @@ mod tests {
             owner: String::new(),
             with: vec![],
             saved: 1,
+            item: String::new(),
         }
     }
 
@@ -316,6 +317,7 @@ mod tests {
         let secret = Secret {
             password: "hunter2-very-secret".into(),
             totp: None,
+            item: None,
         };
         place.put_secret(&sites_key, &login("a"), secret).unwrap();
         assert_eq!(place.logins().len(), 2);

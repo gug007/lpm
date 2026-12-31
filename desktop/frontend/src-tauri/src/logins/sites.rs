@@ -4,7 +4,7 @@
 // in the family's folder as state.json, with no secret in it.
 use super::{lock, own, shared, shares_with, Code, Login, Rule};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 const STATE: &str = "state.json";
 const IN: &str = "in";
@@ -25,6 +25,12 @@ pub struct Site {
     /// When lpm found it signed out.
     #[serde(default)]
     pub out_since: i64,
+    /// When lpm last signed an agent in with each login, by its id.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub used: BTreeMap<String, i64>,
+    /// Agents may not ask to sign in here (logins/never.rs).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub never: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -47,7 +53,12 @@ fn write(owner: &str, sites: Vec<Site>) -> Result<(), String> {
 
 /// The site before the change. One not on the list is added to it (`add`), or
 /// left off.
-fn change(owner: &str, site: &str, add: bool, edit: impl FnOnce(&mut Site)) -> Option<Site> {
+pub(super) fn change(
+    owner: &str,
+    site: &str,
+    add: bool,
+    edit: impl FnOnce(&mut Site),
+) -> Option<Site> {
     let _held = lock();
     let mut sites = read(owner);
     let at = match sites.iter().position(|s| s.site == site) {
@@ -69,10 +80,9 @@ fn change(owner: &str, site: &str, add: bool, edit: impl FnOnce(&mut Site)) -> O
 
 /// After a sign-in for an agent: where it asked, and that it's signed in.
 pub fn note(project: &str, site: &str, url: &str, signed_in: bool) {
-    let owner = crate::session_memory_scope::memory_owner(project);
-    if !crate::session_memory_scope::is_valid_project(&owner) {
+    let Some(owner) = crate::session_memory_scope::valid_owner(project) else {
         return;
-    }
+    };
     change(&owner, site, true, |s| {
         if !url.is_empty() {
             s.url = url.to_string();
@@ -114,6 +124,9 @@ pub fn removable(project: &str, site: &str) -> Result<Option<Row>, String> {
         Some(row) if row.belongs != "none" => {
             Err("a saved login uses this site, so it stays on the list".into())
         }
+        Some(row) if row.never => {
+            Err("agents can never sign in there: let them ask again first".into())
+        }
         row => Ok(row),
     }
 }
@@ -148,7 +161,7 @@ pub fn all_signed_out() {
     }
 }
 
-fn now() -> i64 {
+pub(super) fn now() -> i64 {
     chrono::Utc::now().timestamp()
 }
 
@@ -170,12 +183,16 @@ pub struct Row {
     pub mine: bool,
     pub rule: Option<Rule>,
     pub code: Option<Code>,
+    /// The 1Password item it's read from, by name.
+    pub item: String,
     pub url: String,
     pub status: String,
     pub checked: i64,
     pub out_since: i64,
     pub last_agent: String,
     pub last_used: i64,
+    /// Agents may not ask to sign in here.
+    pub never: bool,
 }
 
 /// The Sites list and the newest `limit` lines of activity, from one read of
@@ -195,10 +212,9 @@ pub fn list(project: &str) -> Vec<Row> {
 
 /// `acts` is the family's activity, newest first.
 fn rows(project: &str, acts: &[Act]) -> Vec<Row> {
-    let owner = crate::session_memory_scope::memory_owner(project);
-    if !crate::session_memory_scope::is_valid_project(&owner) {
+    let Some(owner) = crate::session_memory_scope::valid_owner(project) else {
         return Vec::new();
-    }
+    };
     let (mine, others) = {
         let _held = lock();
         let others: Vec<Login> = shared()
@@ -211,7 +227,7 @@ fn rows(project: &str, acts: &[Act]) -> Vec<Row> {
     let seen = read(&owner);
     let used = last_used(acts);
     let mut rows = Vec::new();
-    let mut covered: Vec<String> = Vec::new();
+    let (mut covered, mut named) = (Vec::<String>::new(), Vec::<String>::new());
     for (login, shared_login) in mine
         .into_iter()
         .map(|l| (l, false))
@@ -221,9 +237,10 @@ fn rows(project: &str, acts: &[Act]) -> Vec<Row> {
             .chain(login.asks.iter().map(String::as_str))
             .collect();
         covered.extend(hosts.iter().map(|h| h.to_string()));
+        named.push(login.site.clone());
         let site = seen
             .iter()
-            .filter(|s| hosts.contains(&s.site.as_str()))
+            .filter(|s| s.site == login.site || (!s.never && hosts.contains(&s.site.as_str())))
             .max_by_key(|s| s.checked)
             .cloned()
             .unwrap_or_default();
@@ -243,15 +260,22 @@ fn rows(project: &str, acts: &[Act]) -> Vec<Row> {
             mine: !shared_login || login.owner == owner,
             rule: Some(login.rule),
             code: Some(login.code),
+            item: login.item.clone(),
             url: site.url,
             status: site.status,
             checked: site.checked,
             out_since: site.out_since,
             last_agent,
             last_used,
+            never: seen.iter().any(|s| s.site == login.site && s.never),
         });
     }
-    for site in seen.iter().filter(|s| !covered.contains(&s.site)) {
+    // One lpm reaches through another site's login gets a row when it's Never.
+    let alone = |s: &&Site| {
+        let covered = if s.never { &named } else { &covered };
+        !covered.contains(&s.site)
+    };
+    for site in seen.iter().filter(alone) {
         let (last_agent, last_used) = used.get(&site.site).cloned().unwrap_or_default();
         rows.push(Row {
             site: site.site.clone(),
@@ -263,6 +287,7 @@ fn rows(project: &str, acts: &[Act]) -> Vec<Row> {
             out_since: site.out_since,
             last_agent,
             last_used,
+            never: site.never,
             ..Row::default()
         });
     }

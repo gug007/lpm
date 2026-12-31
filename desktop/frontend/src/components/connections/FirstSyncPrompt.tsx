@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { PeerSetAutoSync } from "../../../bridge/commands";
 import type { PeerClient } from "../../peer/usePeerState";
 import { canKeepInSync, compareConfig } from "../../peer/usePeerSync";
-import { SyncPreviewModal, type SyncItem } from "./SyncPreviewModal";
+import type { SyncItem } from "../../peer/syncItems";
+import { SyncPreviewModal } from "./SyncPreviewModal";
 import { useSaving } from "./useSaving";
 
 interface Asking {

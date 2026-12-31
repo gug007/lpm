@@ -435,6 +435,9 @@ class LpmClient internal constructor(
         // switches it.
         const val AGENT_MODE_FEATURE = "agentMode"
 
+        /** The Mac says what a chat's agent runs on, and switches its model and level. */
+        const val CHAT_MODEL_FEATURE = "chatModel"
+
         // The Mac undoes an agent's turn from the files lpm saved as it started.
         const val UNDO_TURN_FEATURE = "undoTurn"
 
@@ -539,6 +542,9 @@ class LpmClient internal constructor(
 
         // `power`, `lockScreen`, `sleepNow` and `sleepWhenIdle`, and the `power` push.
         const val POWER_FEATURE = "power"
+
+        // `disk` and `diskClean`, and the `disk` push.
+        const val DISK_CLEAN_FEATURE = "diskClean"
 
         // Only lpm's login helper answers `launchLpm`: its `ready` names nothing else.
         const val LAUNCH_LPM_FEATURE = "launchLpm"
@@ -669,6 +675,12 @@ class LpmClient internal constructor(
         // `writeFile`: saving an edit from the file preview.
         const val WRITE_FILE_FEATURE = "writeFile"
 
+        /** `makeDir`: New Folder… in the folder picker. */
+        const val MAKE_DIR_FEATURE = "makeDir"
+
+        /** `checkSshProject`: an SSH project's login and folder tried before it is added. */
+        const val CHECK_SSH_PROJECT_FEATURE = "checkSshProject"
+
         // `talkPlan` and `talkRun`: the Talk button.
         const val TALK_FEATURE = "talk"
 
@@ -695,6 +707,9 @@ class LpmClient internal constructor(
         // `where: "tab"` on `todoRun`: the Mac puts a to-do in an open tab's prompt
         // box, or sends it to the tab's agent.
         const val TODO_RUN_OPEN_TAB_FEATURE = "todoRunOpenTab"
+
+        // `todoResult`: what the run of a to-do to review left.
+        const val TODO_RESULT_FEATURE = "todoResult"
 
         // `queued`, `queuePrompt`, `queuedSendNow`, `queuedRemove` and the `queued`
         // push: prompts sent while an agent works wait on the Mac for it to finish.

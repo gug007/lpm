@@ -16,4 +16,5 @@ export const browserCommands: CommandMap = {
   },
   name_browser_pick: () => null,
   step_browser_pick: () => null,
+  send_browser_pick: () => null,
 };

@@ -23,6 +23,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
@@ -95,7 +96,27 @@ private fun InvalidRow(job: AutomationJob) {
     }
 }
 
-/** "Schedule": the switch, when it runs next, and how the last run went. */
+/** The automation's switch, over its groups; one that can't run keeps it in "Schedule". */
+@Composable
+fun OnSwitch(
+    state: AutomationDetailUiState,
+    actions: AutomationDetailActions,
+    modifier: Modifier = Modifier,
+    indent: Dp = 0.dp
+) {
+    val job = state.job ?: return
+    if (!job.hasOnOffSwitch) return
+    GroupToggleRow(
+        title = stringResource(AutomationsR.string.detail_enabled),
+        checked = job.enabled,
+        onCheckedChange = actions.setEnabled,
+        modifier = modifier,
+        enabled = job.valid && !state.pending,
+        indent = indent
+    )
+}
+
+/** "Schedule": when it runs next, and how the last run went. */
 @Composable
 fun ScheduleGroup(
     state: AutomationDetailUiState,
@@ -112,14 +133,7 @@ fun ScheduleGroup(
         note = state.clockNote
     )
     if (!state.scheduleOpen) return
-    if (job.hasOnOffSwitch) {
-        GroupToggleRow(
-            title = stringResource(AutomationsR.string.detail_enabled),
-            checked = job.enabled,
-            onCheckedChange = actions.setEnabled,
-            enabled = job.valid && !state.pending
-        )
-    }
+    if (!job.valid) OnSwitch(state, actions, indent = GroupIndent)
     state.nextRun?.let {
         GroupValueRow(
             title = stringResource(AutomationsR.string.detail_next_run),

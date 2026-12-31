@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PeerInvoke } from "../../bridge/commands";
+import { folderError } from "../folderPath";
+import { errorText } from "../hooks/useJobCommands";
 import { FolderListModal, type FolderListing } from "./FolderListModal";
 
 // Browse a paired Mac's filesystem to pick a folder there. Lists directories a
@@ -27,24 +29,29 @@ export function RemoteFolderBrowserModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
+  // Typing asks for one folder after another: only the last one counts.
+  const asked = useRef(0);
+
   const load = useCallback(
     async (path: string) => {
+      const ask = ++asked.current;
       setLoading(true);
       setError("");
       try {
         const result = (await PeerInvoke(slug, "list_dirs", { path })) as FolderListing;
-        setListing(result);
+        if (asked.current === ask) setListing(result);
       } catch (err) {
-        setError(err instanceof Error ? err.message : String(err ?? "Couldn't open folder"));
+        if (asked.current === ask) setError(folderError(errorText(err), path, alias));
       } finally {
-        setLoading(false);
+        if (asked.current === ask) setLoading(false);
       }
     },
-    [slug],
+    [slug, alias],
   );
 
   useEffect(() => {
     if (!open) {
+      asked.current++;
       setListing(null);
       setError("");
       return;

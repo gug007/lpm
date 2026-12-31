@@ -222,7 +222,7 @@ private fun DemoServer.registerGitDraftHandlers() {
                 "t" to "gitCreatePr",
                 "project" to project,
                 "ok" to true,
-                "url" to demoOpenPr(project, title)
+                "url" to demoOpenPr(project, title, draft = o.bool("draft") == true)
             )
         }
     }
@@ -258,7 +258,7 @@ internal fun DemoServer.pushGitChanged(project: String) {
 }
 
 /** The snapshot with the line totals a Mac counts, taken from the diffs served. */
-private fun DemoServer.gitSnapshot(project: String): Dict {
+internal fun DemoServer.gitSnapshot(project: String): Dict {
     val payload = world.gitSnapshotPayload(project)
     val repo = world.git[project]?.takeIf { it.isRepo } ?: return payload
     var added = 0

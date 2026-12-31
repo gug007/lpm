@@ -150,11 +150,13 @@ class DemoServerTest {
         "mcpServers", "mcpServer", "mcpServerSave", "mcpServerRemove", "mcpServerEnabled",
         "conversationDetail", "conversationPin", "conversationUnpin", "answerVideo",
         "answerVideoRemake", "answerVideoRemove",
-        "rewindAgent", "setAgentMode", "answers", "agentStatus", "renameProject",
+        "rewindAgent", "setAgentMode", "chatModel", "setChatModel", "answers", "agentStatus",
+        "renameProject",
         "setProjectAbout",
         "linkIcon", "readFile",
         "setWorkStatus", "remove", "duplicate",
-        "createProject", "createSshProject", "cloneProject", "listDirs", "listSshHosts",
+        "createProject", "createSshProject", "cloneProject", "listDirs", "makeDir", "listSshHosts",
+        "checkSshProject",
         "sidebarCreateFolder", "sidebarRenameFolder", "sidebarDeleteFolder", "sidebarMoveProject",
         "runAction", "runActionBackground", "actionBgOutput", "cancelActionBackground",
         "backgroundRuns", "actionPopup", "actionApp", "terminals", "sub", "unsub", "claim", "in",
@@ -195,6 +197,7 @@ class DemoServerTest {
         "machines", "machineStep",
         "weeklyRecap", "limitReminders", "setLimitReminder", "clearLimitReminder", "readUsage",
         "moveTerminal", "sidebarPin",
+        "disk", "diskClean",
         "keepAwake", "keepAwakeSet", "power", "lockScreen", "sleepNow", "sleepWhenIdle",
         "stopSignins",
         "gitHistory", "gitHistorySearch", "gitBranchPulls",
@@ -220,7 +223,7 @@ class DemoServerTest {
         "talkPlan", "talkRun",
         "runAfterList", "runAfterOptions", "runAfterArm", "runAfterCancel",
         "tellWhen", "tellWhenCancel", "tellWhenList",
-        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoRun",
+        "todos", "todoAdd", "todoUpdate", "todoMove", "todoRemove", "todoResult", "todoRun",
         "queued", "queuePrompt", "queuedSendNow", "queuedRemove", "queuedResume"
     )
 }

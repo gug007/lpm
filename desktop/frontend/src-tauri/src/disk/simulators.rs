@@ -44,7 +44,7 @@ pub(super) fn simctl(args: &[&str], patience: Duration) -> Result<String, String
     }
     let mut ask = osproc::command("/usr/bin/xcrun");
     ask.arg("simctl").args(args);
-    output_within(ask, patience)
+    Ok(output_within(ask, patience)?)
 }
 
 #[derive(Clone, Debug)]

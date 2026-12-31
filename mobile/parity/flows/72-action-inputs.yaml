@@ -3,6 +3,7 @@ name: 72-action-inputs
 tags: [demo, actions]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 - tapOn: "blog"
 - extendedWaitUntil:
     visible: "Tap a service for its logs."

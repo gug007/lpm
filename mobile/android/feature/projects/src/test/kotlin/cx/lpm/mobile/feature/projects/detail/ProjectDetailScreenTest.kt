@@ -5,6 +5,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -14,12 +15,19 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
 import cx.lpm.mobile.core.data.link.QueuedAction
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.model.AgentDialog
+import cx.lpm.mobile.core.model.AgentDialogOption
+import cx.lpm.mobile.core.model.AgentDialogRead
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.GitChecks
 import cx.lpm.mobile.core.model.GitFile
 import cx.lpm.mobile.core.model.GitSnapshot
+import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.Service
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.ui.AgentAsk
+import cx.lpm.mobile.feature.projects.list.DeckAsking
 import cx.lpm.mobile.feature.projects.project
 import java.time.Instant
 import org.junit.Assert.assertEquals
@@ -58,28 +66,75 @@ class ProjectDetailScreenTest {
         assertEquals(listOf("open Terminal 1"), events)
     }
 
-    private fun show(state: ProjectDetailUiState = this.state) = compose.setContent {
-        LpmTheme {
-            ProjectDetailScreen(
-                state = state,
-                refreshing = false,
-                onRefresh = {},
-                actions = ProjectDetailActions(
-                    openTerminal = { events += "open ${it.label}" },
-                    newTerminal = { events += "new" },
-                    toggleService = { events += "toggle ${it.name}" },
-                    restartService = { events += "restart ${it.name}" },
-                    stopService = { events += "stop ${it.name}" },
-                    cancelQueued = { events += "cancel" },
-                    openLogs = { events += "logs ${it.name}" },
-                    stopAll = { events += "stop all" },
-                    openBranch = { events += "branch" },
-                    openChanges = { events += "changes" },
-                    openChecks = { events += "checks" }
+    @Test
+    fun everyWaitingAgentAsksUnderItsOwnTab() {
+        fun waiting(id: String, question: String): Pair<TabEntry, AgentAsk> {
+            val row =
+                ProjectAgentRow(
+                    id = "claude_code_$id",
+                    state = AgentState.NeedsYou,
+                    title = "Claude",
+                    provider = "claude",
+                    terminalId = id,
+                    since = null,
+                    until = null
                 )
+            val dialog = AgentDialog(
+                id = "d-$id",
+                question = question,
+                details = emptyList(),
+                options = listOf(AgentDialogOption("1", "Yes", "", typed = false))
             )
+            val tab = terminal.copy(id = id, label = "Claude $id")
+            return TabEntry(tab, row) to
+                AgentAsk(AgentDialogRead("storefront", id, row.id, 42, dialog))
         }
+        val (first, ship) = waiting("a", "Ship it?")
+        val (second, tidy) = waiting("b", "Tidy up?")
+        show(
+            state.copy(tabs = listOf(first, second)),
+            DeckAsking(
+                asks = mapOf("claude_code_a" to ship, "claude_code_b" to tidy),
+                follow = { row, _ -> events += "follow ${row.id}" },
+                pick = { read, option, _ -> events += "pick ${read.terminalId} ${option.key}" }
+            )
+        )
+        val tops = listOf("Claude a", "Ship it?", "Claude b", "Tidy up?").map {
+            compose.onNodeWithText(it, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.top
+        }
+        assertEquals(tops.sorted(), tops)
+        compose.onAllNodesWithContentDescription("Option 1: Yes")[1].performClick()
+        compose.onNodeWithText("Claude a", useUnmergedTree = true).performClick()
+        assertEquals(
+            listOf("follow claude_code_a", "follow claude_code_b", "pick b 1", "open Claude a"),
+            events
+        )
     }
+
+    private fun show(state: ProjectDetailUiState = this.state, asking: DeckAsking? = null) =
+        compose.setContent {
+            LpmTheme {
+                ProjectDetailScreen(
+                    state = state,
+                    refreshing = false,
+                    onRefresh = {},
+                    actions = ProjectDetailActions(
+                        openTerminal = { events += "open ${it.label}" },
+                        newTerminal = { events += "new" },
+                        toggleService = { events += "toggle ${it.name}" },
+                        restartService = { events += "restart ${it.name}" },
+                        stopService = { events += "stop ${it.name}" },
+                        cancelQueued = { events += "cancel" },
+                        openLogs = { events += "logs ${it.name}" },
+                        stopAll = { events += "stop all" },
+                        openBranch = { events += "branch" },
+                        openChanges = { events += "changes" },
+                        openChecks = { events += "checks" }
+                    ),
+                    asking = asking
+                )
+            }
+        }
 
     @Test
     fun servicesToggleOpenLogsAndStopAll() {

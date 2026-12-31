@@ -9,7 +9,9 @@ import { BranchSwitcher } from "./BranchSwitcher";
 import { AppTip } from "./AppTip";
 import { PRModal } from "./PRModal";
 import { ReadAloudFooter } from "./ReadAloudFooter";
+import { ReadAloudOffer } from "./ReadAloudOffer";
 import { useFooterReadAloud } from "../store/readAloudDock";
+import { useVoiceOfferPlace } from "../store/voiceOffer";
 import { ComposerFooterToggle } from "./ComposerFooterToggle";
 import { WorkSharingButton } from "./WorkSharingButton";
 import { ActionsRow } from "./ActionsRow";
@@ -51,6 +53,7 @@ export function TerminalFooter({
   const alignTop = items.some((item) => item.kind === "zone");
   // A reading aloud no composer shows takes the tip's place.
   const reading = useFooterReadAloud();
+  useVoiceOfferPlace(active);
   const rowRef = useRef<HTMLDivElement>(null);
   const compact = useIsCompactFooter(rowRef);
   const [creatingPr, setCreatingPr] = useState(false);
@@ -63,7 +66,9 @@ export function TerminalFooter({
       className={`composer-terminal-surface flex ${alignTop ? "items-start" : "items-center"} gap-2 bg-[var(--terminal-bg)] px-3 py-2`}
     >
       <ComposerFooterToggle projectName={projectName} />
-      {reading ? (
+      {reading === "offer" ? (
+        <ReadAloudOffer compact />
+      ) : reading ? (
         <ReadAloudFooter projectName={projectName} rowHeight={alignTop ? FOOTER_ROW_PX : undefined} />
       ) : (
         <AppTip rowHeight={alignTop ? FOOTER_ROW_PX : undefined} />

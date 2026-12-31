@@ -1,5 +1,5 @@
 import { basename } from "../../path";
-import type { ZoneInfo } from "../../types";
+import type { ProjectInfo, ZoneInfo } from "../../types";
 import { uniqueKey } from "../../uniqueKey";
 import { parseLaunch } from "../agents/parse";
 import { emitEvent } from "../ipc";
@@ -54,6 +54,10 @@ export interface Project {
   toolSetup?: SeedToolSetup;
   // On a new copy, while its install or setup script "runs".
   setup?: { command: string; startedAt: number };
+  // While its Start "installs" the packages that were cleaned.
+  installing?: ProjectInfo["installing"];
+  // On a copy: when it was last used, in Unix seconds; unset for just now.
+  usedAt?: number;
 }
 
 export const projects = new Map<string, Project>();

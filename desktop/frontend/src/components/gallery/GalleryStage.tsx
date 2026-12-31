@@ -1,10 +1,14 @@
 import { useState, type Ref } from "react";
 import type { GalleryItem } from "../../gallery/galleryModel";
+import { useVideoPlayerStore } from "../../store/videoPlayer";
 import type { MediaPreview } from "../mediaPreview";
+import { GalleryPicture } from "./GalleryPicture";
+import type { PictureZoom } from "./usePictureZoom";
 
 interface GalleryStageProps {
   item: GalleryItem;
   image: string | null;
+  zoom: PictureZoom;
   video: MediaPreview;
   poster: string | null;
   captions: string | null;
@@ -18,19 +22,20 @@ const status = (text: string) => <p className="text-[13px] text-white/60">{text}
 
 // The open image, or the open video playing with its captions. Keyed by the
 // file, so nothing carries over from the one before.
-export function GalleryStage({ item, image, video, poster, captions, videoRef, onImageSize }: GalleryStageProps) {
+export function GalleryStage({ item, image, zoom, video, poster, captions, videoRef, onImageSize }: GalleryStageProps) {
   const [failed, setFailed] = useState(false);
+  const [showing] = useState(() => useVideoPlayerStore.getState().captions ?? true);
 
   if (item.kind === "image") {
     if (failed) return status("This image can’t be shown here. It may have moved, or its computer is offline.");
     if (!image) return status("Loading…");
     return (
-      <img
+      <GalleryPicture
         src={image}
         alt={item.prompt}
-        draggable={false}
+        zoom={zoom}
         onError={() => setFailed(true)}
-        onLoad={(e) => onImageSize(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+        onSize={onImageSize}
         className={`max-h-full max-w-full object-contain ${FRAME}`}
       />
     );
@@ -52,7 +57,7 @@ export function GalleryStage({ item, image, video, poster, captions, videoRef, o
       onLoadedMetadata={video.onLoadedMetadata}
       className={`max-h-full max-w-full bg-black ${FRAME}`}
     >
-      {captions && <track kind="captions" src={captions} srcLang="en" label="Captions" default />}
+      {captions && <track kind="captions" src={captions} srcLang="en" label="Captions" default={showing} />}
     </video>
   );
 }

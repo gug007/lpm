@@ -24,6 +24,7 @@ let container: HTMLDivElement;
 let root: Root;
 const scope = {
   quote: vi.fn(),
+  mention: vi.fn(),
   scroller: { current: null },
   session: { provider: "claude", sessionId: "s" },
   projectName: "app",
@@ -69,8 +70,25 @@ describe("a reply's pictures and videos", () => {
   it("puts several in a grid and a screenshot it names under the words", () => {
     const other: ReplyMedia = { path: "/p/two.png", kind: "image", made: true };
     show([hero, other], [{ path: "/p/shot.png", kind: "image" }]);
-    expect(order()).toEqual(["Here it is.", "2 images"]);
+    expect(order()).toEqual(["Here it is.", "hero.png", "two.png"]);
     expect(label("shot.png, full window")).not.toBeNull();
+  });
+
+  it("puts one of several into the message, and a click still opens it", () => {
+    show([hero, { path: "/p/two.png", kind: "image", made: true }]);
+    const use = () => container.querySelectorAll<HTMLButtonElement>('[aria-label="Use in message"]');
+    act(() => use()[1].click());
+    expect(scope.mention).toHaveBeenCalledWith("/p/two.png");
+    expect(container.querySelectorAll('[aria-label="Copy image"]')).toHaveLength(2);
+    act(() => label("two.png, full window")!.click());
+    expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+  });
+
+  it("keeps a long name's ending", () => {
+    const name = "an-envelope-with-a-paper-sheet-flat-soft-blue-2.png";
+    show([hero, { path: `/p/${name}`, kind: "image", made: true }]);
+    const shown = container.querySelector(`[title="${name}"] span:last-child`);
+    expect(shown!.textContent).toBe("lue-2.png");
   });
 
   it("loads a picture again once its file is written again", () => {

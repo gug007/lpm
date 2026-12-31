@@ -8,6 +8,9 @@ use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
+#[path = "onepassword_logins.rs"]
+pub(crate) mod logins;
+
 const TOOL: &str = "op";
 /// Long enough to notice the sign-in 1Password shows and answer it.
 const PATIENCE: Duration = Duration::from_secs(90);

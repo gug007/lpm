@@ -20,9 +20,11 @@ import { GalleryEmpty } from "./GalleryEmpty";
 import { GalleryGrid } from "./GalleryGrid";
 import { GalleryHeader, type GalleryScope } from "./GalleryHeader";
 import { GalleryMaking } from "./GalleryMaking";
+import { GallerySelectionBar } from "./GallerySelectionBar";
 import { GalleryTileMenu } from "./GalleryTileMenu";
 import { GalleryToolbar } from "./GalleryToolbar";
 import { GalleryViewer } from "./GalleryViewer";
+import { useGalleryPicks } from "./useGalleryPicks";
 import { useGallerySrc } from "./useGallerySrc";
 
 const MAX_CHIPS = 8;
@@ -79,6 +81,7 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
     [scoped, kind, query, projectName],
   );
   const sections = useMemo(() => gallerySections(shownItems, new Date()), [shownItems]);
+  const picks = useGalleryPicks(shownItems, shown, viewing !== null || menu !== null);
   const used = useMemo(() => (inScope === null ? projectCounts(all) : null), [inScope, all]);
   const chips = useMemo(
     () => used?.slice(0, MAX_CHIPS).map(({ project, count }) => ({ project, count, label: projectName(project) })) ?? null,
@@ -91,7 +94,7 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
     back && inScope === home ? back : inScope ? { label: projectName(inScope), onClick: () => selectProject(inScope) } : undefined;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col gap-3.5">
         <GalleryHeader
           global={home === null}
@@ -116,7 +119,7 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
           />
         )}
       </div>
-      <div className="-mx-6 mt-[18px] min-h-0 flex-1 overflow-y-auto px-6 pb-10">
+      <div className={`-mx-6 mt-[18px] min-h-0 flex-1 overflow-y-auto px-6 ${picks.picked.length > 0 ? "pb-20" : "pb-10"}`}>
         {shown && making.length > 0 && (
           <GalleryMaking videos={making} src={src} projectName={inScope === null ? projectName : null} />
         )}
@@ -125,6 +128,8 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
             sections={sections}
             src={src}
             projectName={inScope === null ? projectName : null}
+            ticked={picks.paths}
+            onTick={picks.toggle}
             onOpen={setViewing}
             onMenu={openMenu}
           />
@@ -132,6 +137,14 @@ export function GalleryPage({ home, back, shown }: GalleryPageProps) {
           loaded && making.length === 0 && <GalleryEmpty copy={galleryEmpty(scoped.length, kind, query, inScope && projectName(inScope))} />
         )}
       </div>
+      {picks.picked.length > 0 && (
+        <GallerySelectionBar
+          picked={picks.picked}
+          fallbackProject={current}
+          projectName={projectName}
+          onDone={picks.clear}
+        />
+      )}
       {shown && menu && (
         <GalleryTileMenu
           key={menu.item.path}

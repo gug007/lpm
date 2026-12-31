@@ -55,6 +55,18 @@ function agentOption(action: ActionInfo, group: ActionInfo | undefined, skipOwnT
 // Whether what's typed for an option reaches its agent.
 export const takesPrompt = ({ action }: LaunchpadOption): boolean => !action || promptAgent(action.cmd) !== null;
 
+const STARTS_COMMAND = /(^|[;&|])\s*(\w+=\S*\s+)*$/;
+
+// Whether an option starts its agent by name alone, so one its computer doesn't
+// have can't start. A path to it, or something like npx, finds it another way.
+export function runsBareAgent({ agent, action }: LaunchpadOption): boolean {
+  if (!action) return true;
+  const found = findAICLI(action.cmd);
+  if (!found) return false;
+  const upTo = action.cmd.slice(0, found.end);
+  return upTo.endsWith(agent) && STARTS_COMMAND.test(upTo.slice(0, -agent.length));
+}
+
 function singleTab(option: LaunchpadOption): LaunchpadTab {
   return { key: option.id, label: option.label, options: [option], primary: option };
 }

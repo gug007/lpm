@@ -8,21 +8,32 @@
 #[macro_use]
 mod printing;
 mod about;
+mod agent_rows;
 mod ask;
 mod auto_pull;
 mod awake;
 mod browser;
 mod close;
+mod complete;
+mod completions;
 mod config;
 mod config_cmd;
+mod config_problem;
 mod os_cmd;
 mod control;
+mod copy_making;
 mod cp;
 mod disk;
 mod disk_text;
+#[path = "../../desktop/frontend/src-tauri/src/agentkind.rs"]
+#[allow(dead_code)]
+mod agentkind;
 #[path = "../../desktop/frontend/src-tauri/src/copyports.rs"]
 #[allow(dead_code)]
 mod copyports;
+#[path = "../../desktop/frontend/src-tauri/src/yamlsplice.rs"]
+#[allow(dead_code)]
+mod yamlsplice;
 mod exec;
 #[cfg(unix)]
 mod exec_group;
@@ -34,6 +45,7 @@ mod focus;
 mod generate;
 mod duplicate;
 mod error;
+mod help_groups;
 mod hook;
 mod job;
 #[path = "../../desktop/frontend/src-tauri/src/jobcronline.rs"]
@@ -48,38 +60,52 @@ mod job_manage;
 mod job_move;
 mod job_open;
 mod job_pause;
+mod job_remove_ask;
 mod job_runtime;
 mod job_fields;
 mod launch_pick;
 mod list;
 mod logs;
+mod logs_all;
+mod logs_follow;
 mod lpm_commands;
 mod lpm_commands_agents;
 mod lpm_commands_lists;
 mod lpm_skill_changes;
 mod lpm_skill_updates;
 mod mobile;
+mod near;
+mod open_app;
 mod project;
+mod project_text;
 mod ready;
 mod refreshlabel;
 mod rename;
 mod restart;
+mod restart_project;
 mod remove;
 mod archive;
 mod run;
+mod run_asks;
+mod run_list;
 mod send;
 mod service;
 mod service_cmd;
 mod pair;
+mod peerstate;
+mod port_lookup;
 mod ports;
 mod setstatus;
 mod signin;
 mod start;
+mod start_ports;
+mod start_set;
 mod status;
 mod statussock;
 mod stop;
 mod style;
 mod tabreply;
+mod term;
 mod terminals;
 mod todo;
 mod todo_args;
@@ -90,9 +116,10 @@ mod when_done;
 mod util;
 mod wait;
 mod wait_exit;
+mod work_status;
 mod waitagent;
 
-use clap::{Parser, Subcommand};
+use clap::{CommandFactory, FromArgMatches, Parser, Subcommand};
 use std::process::ExitCode;
 
 /// Version reported by `--version`. In a CI release build `scripts/build-cli.sh`
@@ -115,7 +142,7 @@ control projects — start, stop, restart services, set agent status — by aski
 app over that socket (so the app stays the single owner of run-state).\n\n\
 Inspection commands: `list`, `project`, `logs`, `status`, `config resolve`, `config validate`. \
 Config transactions (need the app running): `config get`, `config apply`. Control commands: \
-`start`, `stop`, `service`, `set-status`, `clear-status`, `rename`, `work-status`, `duplicate`, `worktree`, `remove`, `run`, `close`, `refresh-label`, `automations`, `todo`, `skills`, `browser`, `signin`. \
+`start`, `stop`, `restart`, `service`, `set-status`, `clear-status`, `rename`, `work-status`, `duplicate`, `worktree`, `remove`, `run`, `close`, `refresh-label`, `automations`, `todo`, `skills`, `browser`, `signin`. \
 `auto-pull` shows whether the app pulls a project by itself; `auto-pull --set` changes it \
 through the running app. \
 Inside an automation run, `ask` puts a question to the user and waits for the answer. \
@@ -123,6 +150,7 @@ Connection commands (for a machine with no UI in front of it): `pair`, `connecti
 and `mobile` for the iOS companion app. `update` checks for and installs lpm updates \
 through the running app. `awake` keeps this machine from sleeping while agents work. \
 `disk` shows what can be cleaned up on this computer's disk, and `disk clean` cleans it. \
+`completions` sets up Tab completion in zsh, bash and fish. \
 `wait` polls client-side, except its `--agent` mode which queries the app. Inside an lpm \
 terminal or a project directory the project name \
 may be omitted — it is inferred from LPM_PROJECT_NAME or the current directory.\n\n\
@@ -180,13 +208,19 @@ a list, or free text. The question shows in the app, on paired phones and wherev
 automation reports to, and the first answer from any of them wins."
     )]
     Ask(ask::AskArgs),
-    /// List every project with its running state, service counts, and agents.
+    /// List your projects with their running state, services, agents, and work status.
+    ///
+    /// Archived ones are left out and counted. `--json` always has every project,
+    /// with its `archived` field.
     List {
+        /// Only the archived projects.
+        #[arg(long)]
+        archived: bool,
         /// Emit a single machine-readable JSON object (no ANSI).
         #[arg(long)]
         json: bool,
     },
-    /// Show everything about one project: services, terminals, actions, live status.
+    /// Show everything about one project: services, profiles, actions, live status.
     Project {
         /// Project stem, `name:` field, or unambiguous prefix. Omit to infer it.
         name: Option<String>,
@@ -197,16 +231,20 @@ automation reports to, and the first answer from any of them wins."
         #[arg(long)]
         full: bool,
     },
-    /// Print a running service pane's recent output (its scrollback).
+    /// Print the recent output of a service, or of every service.
     Logs {
-        /// Service name (exact or unambiguous prefix). Omit if only one exists.
+        /// Service name (exact or unambiguous prefix). Omit for all of them.
         service: Option<String>,
         /// Project to read from; omit to infer from the environment / cwd.
         #[arg(long, short = 'p')]
         project: Option<String>,
-        /// Number of trailing lines to capture (1..=10000).
-        #[arg(long, short = 'n', default_value_t = 200, value_parser = clap::value_parser!(i64).range(1..=10_000))]
-        lines: i64,
+        /// How many of the last lines to print (1..=10000). [default: 200, or 20
+        /// for each when no service is named]
+        #[arg(long, short = 'n', value_parser = clap::value_parser!(i64).range(1..=10_000))]
+        lines: Option<i64>,
+        /// Keep printing new lines as they come, until Ctrl-C or the service ends.
+        #[arg(long, short = 'f')]
+        follow: bool,
         /// Capture pane by index instead of by service (0-based).
         #[arg(long, conflicts_with = "service")]
         pane: Option<usize>,
@@ -223,10 +261,26 @@ automation reports to, and the first answer from any of them wins."
         json: bool,
     },
     /// Start a project's services via the running app.
+    ///
+    /// Services that already run are left alone, and one whose command has ended is
+    /// started again. `lpm restart` runs them all again.
     Start {
         /// Project stem, `name:` field, or unambiguous prefix. Omit to infer it.
         name: Option<String>,
         /// Start only a named profile's subset of services.
+        #[arg(long)]
+        profile: Option<String>,
+        /// Emit a single machine-readable JSON object.
+        #[arg(long)]
+        json: bool,
+    },
+    /// Restart a project's services on the profile they run with.
+    ///
+    /// A project that isn't running is started.
+    Restart {
+        /// Project stem, `name:` field, or unambiguous prefix. Omit to infer it.
+        name: Option<String>,
+        /// Switch to a named profile's subset of services.
         #[arg(long)]
         profile: Option<String>,
         /// Emit a single machine-readable JSON object.
@@ -342,9 +396,12 @@ is on now. Closing a laptop's lid still puts it to sleep."
     #[command(
         long_about = "List every TCP port this machine listens on, with the lpm project and \
 service whose process holds it, or the process name and PID when nothing of lpm's does. \
---computers adds each connected paired computer's ports."
+With a port, says who holds that one and how to free it; with a project's or service's name, \
+lists its ports. --computers adds each connected paired computer's ports."
     )]
     Ports {
+        /// A port, as 3000 or :3000, or the name of a project or service.
+        what: Option<String>,
         /// Include each connected paired computer's ports.
         #[arg(long)]
         computers: bool,
@@ -745,10 +802,11 @@ or type one yourself."
         #[arg(long)]
         json: bool,
     },
-    /// Remove a project (via the running app). Originals, SSH projects and copies with unsaved work require --force.
+    /// Remove projects (via the running app). Originals, SSH projects and copies with unsaved work require --force.
     Remove {
-        /// Project stem or `name:` field, in full (required): the start of a name isn't enough.
-        name: String,
+        /// Project stems or `name:` fields, each in full (at least one): the start of a name isn't enough. All are checked before the first goes.
+        #[arg(required = true, value_name = "NAME")]
+        names: Vec<String>,
         /// Also remove an original or SSH project (its folder is kept), or a copy with uncommitted files, ignored files that differ from the original's, stashes or commits found nowhere else (they are deleted for good).
         #[arg(long)]
         force: bool,
@@ -802,18 +860,21 @@ or type one yourself."
         #[arg(long)]
         json: bool,
     },
-    /// Queue a prompt for this tab, sent once another tab's agent finishes its turn.
+    /// Queue a prompt for this tab, sent once other tabs' agents finish their turns.
     ///
     /// Run from a terminal in lpm: lpm keeps the prompt in this tab's Send
-    /// later and types it in once that agent's turn ends (and this tab's agent
+    /// later and types it in once those agents' turns end (and this tab's agent
     /// is ready), so the agent asking can end its turn instead of waiting in
-    /// it. An agent that isn't working has nothing to wait for: nothing is
-    /// queued, and the reply says to go ahead. Exit codes: 0 queued (or nothing
-    /// to wait for), 1 refused, 2 no such tab, several, or not in an lpm tab.
+    /// it. Name several tabs, separated by commas, to get the prompt once, when
+    /// the last of them has finished. An agent that isn't working has nothing to
+    /// wait for: when none is, nothing is queued, and the reply says to go
+    /// ahead. Exit codes: 0 queued (or nothing to wait for), 1 refused, 2 no
+    /// such tab, several, or not in an lpm tab.
     #[command(name = "when-done")]
     WhenDone {
         /// The tab to wait on: its id, as `status` prints it, or its name in
-        /// the tab strip.
+        /// the tab strip. Several, separated by commas, to wait for them all.
+        #[arg(value_name = "TAB[,TAB…]")]
         tab: String,
         /// The prompt to send this tab then. Quote it; one that starts with a dash
         /// goes after `--`.
@@ -877,6 +938,23 @@ or type one yourself."
         #[arg(long)]
         json: bool,
     },
+    /// Set up Tab completion for commands, flags and your own projects, services,
+    /// profiles and actions.
+    #[command(
+        long_about = "Set up Tab completion for lpm's commands and flags and for your own projects, \
+services, profiles and actions. Prints the script for the shell; --install adds a line to its setup \
+file (~/.zshrc, ~/.bashrc, or ~/.bash_profile on macOS, or ~/.config/fish/config.fish) so every new \
+terminal loads it. The app does that by itself when it installs the lpm command, and takes the line \
+out when lpm is removed. Names come from your config files, so it works while the app is closed."
+    )]
+    Completions {
+        /// The shell to complete in.
+        #[arg(value_enum)]
+        shell: completions::Shell,
+        /// Add the line that loads it to the shell's setup file, once, instead of printing the script.
+        #[arg(long)]
+        install: bool,
+    },
     /// Rerun an action's label commands now (or every one in the project) and
     /// redraw labels built from git, via the running app.
     RefreshLabel {
@@ -897,6 +975,16 @@ fn exclude_uncommitted_override(exclude: bool, include: bool) -> Option<bool> {
     }
 }
 
+fn command() -> clap::Command {
+    help_groups::grouped(Cli::command())
+}
+
+fn parsed() -> Cli {
+    let mut command = command();
+    let matches = command.get_matches_mut();
+    Cli::from_arg_matches(&matches).unwrap_or_else(|error| error.format(&mut command).exit())
+}
+
 fn main() -> ExitCode {
     // Agent hooks bypass clap: a usage error exits 2, which Claude Code reads as
     // "block this tool call", so a hook always exits 0 whatever it was given.
@@ -907,13 +995,17 @@ fn main() -> ExitCode {
         hook::run(&args[2..]);
         return ExitCode::SUCCESS;
     }
+    if args.get(1).map(String::as_str) == Some("__complete") {
+        let words = args.iter().skip(2).skip_while(|word| *word == "--");
+        return complete::run(&config::Ctx::from_home(), &words.cloned().collect::<Vec<_>>());
+    }
     // Cursor runs the hooks in Claude's settings without their `args`, so the
     // Windows ones start this with none — and a usage error's exit 2 is Cursor's
     // "block this action" too.
     if args.len() == 1 && std::env::var_os("CURSOR_VERSION").is_some() {
         return ExitCode::SUCCESS;
     }
-    let cli = Cli::parse();
+    let cli = parsed();
     let ctx = config::Ctx::from_home();
 
     let result = match cli.command {
@@ -921,21 +1013,25 @@ fn main() -> ExitCode {
         Commands::Config { command } => config_cmd::run(&ctx, command),
         Commands::Automations { command } => job::run(&ctx, command),
         Commands::Saved { command } => lpm_commands::run(&ctx, command),
-        Commands::List { json } => list::run(&ctx, json),
+        Commands::List { archived, json } => list::run(&ctx, archived, json),
         Commands::Project { name, json, full } => project::run(&ctx, name.as_deref(), json, full),
         Commands::Logs {
             service,
             project,
             lines,
+            follow,
             pane,
             json,
         } => logs::run(
             &ctx,
-            service.as_deref(),
-            project.as_deref(),
-            lines,
-            pane,
-            json,
+            &logs::Asked {
+                service: service.as_deref(),
+                project: project.as_deref(),
+                lines,
+                pane,
+                follow,
+                as_json: json,
+            },
         ),
         Commands::Status { name, json } => status::run(&ctx, name.as_deref(), json),
         Commands::Start {
@@ -943,6 +1039,11 @@ fn main() -> ExitCode {
             profile,
             json,
         } => start::run(&ctx, name.as_deref(), profile.as_deref(), json),
+        Commands::Restart {
+            name,
+            profile,
+            json,
+        } => restart_project::run(&ctx, name.as_deref(), profile.as_deref(), json),
         Commands::Stop { name, json } => stop::run(&ctx, name.as_deref(), json),
         Commands::Service {
             service,
@@ -988,7 +1089,11 @@ fn main() -> ExitCode {
         Commands::Pair { cancel, lan, bind, json } => {
             pair::run(&ctx, cancel, lan, bind.as_deref(), json)
         }
-        Commands::Ports { computers, json } => ports::run(&ctx, computers, json),
+        Commands::Ports {
+            what,
+            computers,
+            json,
+        } => ports::run(&ctx, what.as_deref(), computers, json),
         Commands::Disk { command, json } => disk::run(&ctx, command, json),
         Commands::Todo { command, list } => {
             todo::run(&ctx, command.unwrap_or(todo_args::Command::List(list)))
@@ -1036,6 +1141,7 @@ fn main() -> ExitCode {
             json,
         } => signin::run(&ctx, &url, reason.as_deref(), project.as_deref(), json),
         Commands::Generate { command } => generate::run(&ctx, command),
+        Commands::Completions { shell, install } => completions::run(shell, install),
         Commands::Mobile { command } => mobile::run(&ctx, command),
         Commands::Focus {
             tab,
@@ -1167,11 +1273,11 @@ fn main() -> ExitCode {
             json,
         ),
         Commands::Remove {
-            name,
+            names,
             force,
             keep_branch,
             json,
-        } => remove::run(&ctx, &name, force, keep_branch, json),
+        } => remove::run(&ctx, &names, force, keep_branch, json),
         Commands::Archive { name, json } => archive::run(&ctx, &name, true, json),
         Commands::Unarchive { name, json } => archive::run(&ctx, &name, false, json),
         Commands::AutoPull {

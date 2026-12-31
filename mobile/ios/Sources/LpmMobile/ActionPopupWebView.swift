@@ -2,13 +2,14 @@ import SwiftUI
 import WebKit
 
 /// An action popup's or app's page (PROTOCOL.md, Action popups): the Mac's HTML
-/// loaded with no base URL, or under `ActionPageFiles.base` when it has files beside
-/// it on the Mac, `bootstrap.js` run before its own scripts, and nothing more. The
+/// loaded under `ActionPageFiles.base`, where the files beside it on the Mac are when
+/// it has any, `bootstrap.js` run before its own scripts, and nothing more. The
 /// page can't navigate away: a tapped web link, or one `lpm.open` asks
 /// for, opens outside the app; anything else is dropped. Its one way to the app is
 /// the `lpm` message handler, for `lpm.run` and `lpm.refresh`, and a run's result
 /// comes back through `window.__lpmReply`. A refresh hands its new values to
-/// `window.__lpmPush` without reloading the page.
+/// `window.__lpmPush` without reloading the page. A mini app's page also tells what
+/// goes wrong on it (`page-errors.js`).
 struct ActionPopupWebView: UIViewRepresentable {
     @Environment(AppModel.self) private var model
     let project: String
@@ -21,7 +22,14 @@ struct ActionPopupWebView: UIViewRepresentable {
     let push: () -> String
     let page: Int
     let pushes: Int
+    /// What a mini app's page is called in its errors; nil for a popup's, which has
+    /// nowhere to list them.
+    let name: String?
+    /// Changes when the page's errors were cleared.
+    let clears: Int
     let onFailure: () -> Void
+    /// A report of `page-errors.js`, as JSON.
+    let onErrors: (String) -> Void
     /// What the page asks for, and where a run's result goes.
     let onAsk: (ActionPageAsk, @escaping (ActionPageRunResult) -> Void) -> Void
 
@@ -44,6 +52,7 @@ struct ActionPopupWebView: UIViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         config.userContentController.add(context.coordinator, name: ActionPopupPage.handler)
+        config.userContentController.add(context.coordinator, name: ActionPopupPage.errorsHandler)
         context.coordinator.web = web
         return web
     }
@@ -51,6 +60,7 @@ struct ActionPopupWebView: UIViewRepresentable {
     func updateUIView(_ web: WKWebView, context: Context) {
         let coordinator = context.coordinator
         coordinator.onFailure = onFailure
+        coordinator.onErrors = onErrors
         coordinator.onAsk = onAsk
         coordinator.files.model = model
         coordinator.files.project = project
@@ -58,10 +68,17 @@ struct ActionPopupWebView: UIViewRepresentable {
         if coordinator.page != page {
             coordinator.page = page
             coordinator.pushes = pushes
-            coordinator.load(html, payload: payload(), base: files == nil ? nil : ActionPageFiles.base, in: web)
-        } else if coordinator.pushes != pushes {
+            coordinator.clears = clears
+            coordinator.load(html, payload: payload(), name: name, in: web)
+            return
+        }
+        if coordinator.pushes != pushes {
             coordinator.pushes = pushes
             web.evaluateJavaScript("window.__lpmPush && window.__lpmPush(\(push()));", completionHandler: nil)
+        }
+        if coordinator.clears != clears {
+            coordinator.clears = clears
+            web.evaluateJavaScript(ActionPopupPage.clearErrors, completionHandler: nil)
         }
     }
 
@@ -70,7 +87,8 @@ struct ActionPopupWebView: UIViewRepresentable {
         web.navigationDelegate = nil
         web.uiDelegate = nil
         web.configuration.userContentController.removeAllUserScripts()
-        web.configuration.userContentController.removeScriptMessageHandler(forName: ActionPopupPage.handler)
+        web.configuration.userContentController.removeAllScriptMessageHandlers()
+        coordinator.onErrors = nil
         coordinator.onAsk = nil
         coordinator.files.cancelAll()
     }
@@ -79,16 +97,22 @@ struct ActionPopupWebView: UIViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         var page = -1
         var pushes = 0
+        var clears = 0
         var onFailure: (() -> Void)?
+        var onErrors: ((String) -> Void)?
         var onAsk: ((ActionPageAsk, @escaping (ActionPageRunResult) -> Void) -> Void)?
         let files = ActionPageFiles()
         weak var web: WKWebView?
         /// The next main-frame navigation is the page's own load.
         private var loading = false
 
-        func load(_ html: String, payload: String, base: URL?, in web: WKWebView) {
+        func load(_ html: String, payload: String, name: String?, in web: WKWebView) {
             let scripts = web.configuration.userContentController
             scripts.removeAllUserScripts()
+            if let errors = name.flatMap(ActionPopupPage.errors) {
+                scripts.addUserScript(WKUserScript(source: errors, injectionTime: .atDocumentStart,
+                                                   forMainFrameOnly: true))
+            }
             if let bootstrap = ActionPopupPage.bootstrap(payload) {
                 scripts.addUserScript(WKUserScript(source: bootstrap, injectionTime: .atDocumentStart,
                                                    forMainFrameOnly: true))
@@ -96,7 +120,9 @@ struct ActionPopupWebView: UIViewRepresentable {
             scripts.addUserScript(WKUserScript(source: ActionPopupPage.viewport, injectionTime: .atDocumentEnd,
                                                forMainFrameOnly: true))
             loading = true
-            web.loadHTMLString(html, baseURL: base)
+            // Always under a base: WebKit tells a page with none nothing about its
+            // own errors.
+            web.loadHTMLString(html, baseURL: ActionPageFiles.base)
         }
 
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
@@ -110,7 +136,7 @@ struct ActionPopupWebView: UIViewRepresentable {
             let isWeb = scheme == "http" || scheme == "https"
             if let url, url.fragment != nil,
                let document = url.absoluteString.split(separator: "#", omittingEmptySubsequences: false).first,
-               document == "about:blank" || document == ActionPageFiles.base.absoluteString {
+               document == ActionPageFiles.base.absoluteString {
                 return .allow
             }
             if action.navigationType == .linkActivated {
@@ -128,7 +154,12 @@ struct ActionPopupWebView: UIViewRepresentable {
 
         /// `lpm.run` and `lpm.refresh` from the page itself, not a frame inside it.
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard message.frameInfo.isMainFrame, let ask = ActionPageAsk(message.body) else { return }
+            guard message.frameInfo.isMainFrame else { return }
+            if message.name == ActionPopupPage.errorsHandler {
+                if let report = message.body as? String { onErrors?(report) }
+                return
+            }
+            guard let ask = ActionPageAsk(message.body) else { return }
             let id: String
             switch ask {
             case .run(let asked, _, _): id = asked
@@ -166,13 +197,34 @@ enum ActionPopupPage {
     /// The message handler `bootstrap.js` posts to.
     static let handler = "lpm"
 
-    private static let template: String? = try? String(
-        contentsOf: TerminalWebPool.webDir.appendingPathComponent("popup/bootstrap.js"), encoding: .utf8)
+    /// The one `page-errors.js` posts to.
+    static let errorsHandler = "lpmPageErrors"
+    private static let errorsKey = "__lpmErrors"
+
+    private static let template = script("bootstrap")
+    private static let errorsTemplate = script("page-errors")
+
+    private static func script(_ name: String) -> String? {
+        try? String(contentsOf: TerminalWebPool.webDir.appendingPathComponent("popup/\(name).js"), encoding: .utf8)
+    }
 
     /// `bootstrap.js` with its payload in place of the token it's called with.
     static func bootstrap(_ payload: String) -> String? {
         template?.replacingOccurrences(of: token, with: payload)
     }
+
+    /// `page-errors.js` for a page called `name`. The app's scripts go in beside the
+    /// page rather than into it, so its lines are its own.
+    static func errors(_ name: String) -> String? {
+        let page: [String: Any] = ["name": name, "base": ActionPageFiles.base.absoluteString,
+                                   "at": 1, "added": 0, "shift": 0]
+        return errorsTemplate?
+            .replacingOccurrences(of: "__LPM_ERRORS_KEY__", with: "\"\(errorsKey)\"")
+            .replacingOccurrences(of: "__LPM_ERRORS_CHANNEL__", with: "\"\(errorsHandler)\"")
+            .replacingOccurrences(of: "__LPM_ERRORS_PAGE__", with: ActionPopupPayload.json(page))
+    }
+
+    static let clearErrors = "window.\(errorsKey) && window.\(errorsKey).clear();"
 
     /// A page with no viewport of its own is laid out at the sheet's width, as on
     /// the desktop, rather than as a 980-point desktop page.

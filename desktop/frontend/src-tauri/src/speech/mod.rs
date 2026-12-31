@@ -12,6 +12,7 @@ pub(crate) mod encode;
 pub(crate) mod gcloud;
 mod gemini;
 pub(crate) mod http;
+pub(crate) mod key_check;
 mod openai;
 pub(crate) mod pcm;
 mod realtime;

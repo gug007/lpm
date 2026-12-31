@@ -9,6 +9,9 @@ use std::time::Duration;
 use tauri::Emitter;
 
 use super::models::Provider;
+use super::plan::Source;
+use super::{ledger, today};
+use crate::speech::key_check;
 
 pub(crate) const REQUEST_EVENT: &str = "generate-request";
 const WAIT: Duration = Duration::from_secs(5 * 60);
@@ -28,14 +31,19 @@ pub(crate) struct Request {
     /// Short facts for the card's chips: "16:9", "Marin voice".
     pub details: Vec<String>,
     pub cost: String,
+    pub cents: f64,
     /// Where the file will be saved, as the project sees it.
     pub out: String,
+    /// The image it changes, when it starts from one.
+    pub source: Option<Source>,
     /// The key to ask for first ("gemini" or "openai"), when none is saved.
     pub needs_key: Option<&'static str>,
     pub key_label: &'static str,
     /// Whether "Allow in <project>" may be offered.
     pub project_grant: bool,
     pub over_limit: bool,
+    /// The limit "Allow up to $5 today" would set, when past today's.
+    pub raise: Option<u32>,
     /// "Today: 2 images, 7¢ of your $2 limit".
     pub today: String,
 }
@@ -45,6 +53,10 @@ pub(crate) enum Decision {
     Deny,
     Once,
     Project,
+    /// Lets the project spend up to this many dollars today.
+    Raise(u32),
+    /// Something it waited for changed: look again whether to ask.
+    Again,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -100,10 +112,10 @@ pub(crate) fn notice_words(req: &Request) -> (String, String) {
     } else {
         &req.agent
     };
-    let what = if req.kind == "speech" {
-        "make audio"
-    } else {
-        "make an image"
+    let what = match req.kind {
+        "speech" => "make audio",
+        _ if req.source.is_some() => "change an image",
+        _ => "make an image",
     };
     let mut prompt: String = req.prompt.chars().take(80).collect();
     if req.prompt.chars().nth(80).is_some() {
@@ -128,7 +140,7 @@ pub fn generate_requests() -> Vec<Request> {
         .collect()
 }
 
-/// Answer request `id` with "deny", "once" or "project". `prompt` is the prompt
+/// Answer request `id` with "deny", "once", "project" or "raise". `prompt` is the prompt
 /// as edited on the card; `key` is the key typed into it, saved before the
 /// answer goes back.
 #[tauri::command(async)]
@@ -154,20 +166,50 @@ pub(crate) fn answer(
     let decision = match decision {
         "once" => Decision::Once,
         "project" => Decision::Project,
+        // Up to which limit is the request's own (take_answer).
+        "raise" => Decision::Raise(0),
         _ => Decision::Deny,
     };
+    let mut key_for = None;
     if decision != Decision::Deny {
         if let Some(key) = key.as_deref().map(str::trim).filter(|k| !k.is_empty()) {
             let provider = provider_of(id).ok_or("that request is gone")?;
-            crate::secrets::set(provider.secret(), key)?;
+            key_check::save(provider.key(), key, |key| {
+                crate::secrets::set(provider.secret(), key)
+            })?;
+            key_for = Some(provider);
         }
     }
     let prompt = prompt
         .map(|p| p.trim().to_string())
         .filter(|p| !p.is_empty());
-    take_answer(id, Answer { decision, prompt })?;
+    let (decision, project) = take_answer(id, Answer { decision, prompt })?;
+    match decision {
+        Decision::Project => ledger::allow(&project),
+        Decision::Raise(dollars) => today::raise(&project, dollars),
+        _ => {}
+    }
+    // A yes for more than this request: the others that waited for the same look
+    // again, and go on when nothing is left to ask.
+    let granted = matches!(decision, Decision::Project | Decision::Raise(_));
+    release(|p| match p.req.needs_key {
+        None => granted && p.req.project == project,
+        Some(_) => key_for == Some(p.provider),
+    });
     let _ = app.emit(REQUEST_EVENT, ());
     Ok(())
+}
+
+fn release(which: impl Fn(&Pending) -> bool) {
+    let mut list = pending().lock().unwrap();
+    let (free, wait): (Vec<_>, Vec<_>) = list.drain(..).partition(|p| which(p));
+    *list = wait;
+    for p in &free {
+        let _ = p.answer.try_send(Answer {
+            decision: Decision::Again,
+            prompt: None,
+        });
+    }
 }
 
 fn provider_of(id: &str) -> Option<Provider> {
@@ -180,21 +222,25 @@ fn provider_of(id: &str) -> Option<Provider> {
 }
 
 /// Hands `answer` to the waiting side and takes the request off the list in the
-/// same step, so the list read on this answer's event no longer holds it.
-fn take_answer(id: &str, mut answer: Answer) -> Result<(), String> {
+/// same step, so the list read on this answer's event no longer holds it. Gives
+/// back what was decided and the request's project.
+fn take_answer(id: &str, mut answer: Answer) -> Result<(Decision, String), String> {
     let mut list = pending().lock().unwrap();
     let Some(i) = list.iter().position(|p| p.req.id == id) else {
         return Err("that request is gone".into());
     };
     let p = list.remove(i);
-    if answer.decision == Decision::Project && !p.req.project_grant {
-        answer.decision = Decision::Once;
-    }
+    answer.decision = match answer.decision {
+        Decision::Project if !p.req.project_grant => Decision::Once,
+        Decision::Raise(_) => p.req.raise.map_or(Decision::Once, Decision::Raise),
+        decision => decision,
+    };
     if answer.prompt.as_deref() == Some(p.req.prompt.as_str()) {
         answer.prompt = None;
     }
+    let decision = answer.decision;
     let _ = p.answer.try_send(answer);
-    Ok(())
+    Ok((decision, p.req.project))
 }
 
 #[cfg(test)]
@@ -212,6 +258,9 @@ mod tests {
             provider: "Google",
             details: vec!["1:1".into()],
             cost: "about 3¢".into(),
+            cents: 3.4,
+            source: None,
+            raise: None,
             out: "generated/a-fox.png".into(),
             needs_key: None,
             key_label: "Google Gemini",
@@ -262,6 +311,39 @@ mod tests {
                 prompt: None
             }
         );
+    }
+
+    #[test]
+    fn raising_takes_the_limit_the_card_offered() {
+        let answer = Answer {
+            decision: Decision::Raise(0),
+            prompt: None,
+        };
+        let offered = Request {
+            raise: Some(5),
+            ..request("gen-4", false)
+        };
+        let rx = push(offered);
+        take_answer("gen-4", answer.clone()).unwrap();
+        assert_eq!(rx.try_recv().unwrap().decision, Decision::Raise(5));
+        let rx = push(request("gen-5", false));
+        take_answer("gen-5", answer).unwrap();
+        assert_eq!(rx.try_recv().unwrap().decision, Decision::Once);
+    }
+
+    #[test]
+    fn a_yes_for_the_project_has_its_waiting_requests_look_again() {
+        let of = |id: &str, project: &str| Request {
+            project: project.into(),
+            ..request(id, true)
+        };
+        let mine = push(of("gen-6", "shop"));
+        let other = push(of("gen-7", "docs"));
+        release(|p| p.req.project == "shop");
+        assert_eq!(mine.try_recv().unwrap().decision, Decision::Again);
+        assert!(other.try_recv().is_err());
+        let left = |id: &str| generate_requests().iter().any(|r| r.id == id);
+        assert!(!left("gen-6") && left("gen-7"));
     }
 
     #[test]

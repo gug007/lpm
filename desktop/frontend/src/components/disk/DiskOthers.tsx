@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
-import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { useDiskOthers } from "../../store/diskOthers";
 import { CARD_CLASS } from "../ui/fields";
 import { DiskDisclosure } from "./DiskDisclosure";
+import { DiskOtherLine } from "./DiskOtherLine";
 import { DiskRest } from "./DiskRest";
 
 /** What takes the rest of the disk, for reading only. Measured once it's open. */
@@ -21,8 +21,6 @@ export function DiskOthers({ machine }: { machine: string }) {
   const rows = [...(others ?? [])].sort((a, b) => (b.bytes ?? 0) - (a.bytes ?? 0));
   const known = rows.length > 0 && rows.every((o) => o.bytes !== undefined);
   const rest = known && disk ? disk.total - disk.free - rows.reduce((n, o) => n + (o.bytes ?? 0), 0) : 0;
-  const size = (bytes: number | null | undefined) =>
-    bytes === undefined ? "Measuring…" : bytes === null ? "Couldn't be read" : formatDisk(bytes);
 
   return (
     <section className={CARD_CLASS}>
@@ -33,10 +31,7 @@ export function DiskOthers({ machine }: { machine: string }) {
         {failed && <li className="text-[var(--text-secondary)]">Couldn't look at the disk.</li>}
         {!others && !failed && <li className="text-[var(--text-secondary)]">Looking…</li>}
         {rows.map((other) => (
-          <li key={other.id} className="flex items-baseline gap-3">
-            <span className="min-w-0 flex-1 truncate font-medium text-[var(--text-primary)]">{other.name}</span>
-            <span className="shrink-0 tabular-nums text-[var(--text-secondary)]">{size(other.bytes)}</span>
-          </li>
+          <DiskOtherLine key={other.id} other={other} />
         ))}
         {rest > 0 && <DiskRest machine={machine} bytes={rest} />}
       </DiskDisclosure>

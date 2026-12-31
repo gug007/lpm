@@ -114,39 +114,36 @@ class SignInStore(private val session: MacSession) : SessionStore {
     }
 
     /**
-     * "deny", "self" or "allow" while it asks ([always] sets the login to Always), "code"
-     * with the [code] the site asks for, "done" or "cancel" while signing in. Approving a
-     * login that asks for Face ID on iOS asks for the phone's screen lock first, through
-     * [ownerConfirms]; without one it can't be approved here.
+     * Sends the [answer]. Having the Mac type in a login that asks for Face ID on iOS asks
+     * for the phone's screen lock first, through [ownerConfirms]; without one it can't be
+     * approved here.
      */
     fun answer(
         request: SignInRequest,
-        decision: String,
-        always: Boolean = false,
-        code: String? = null,
+        answer: SignInAnswer,
         ownerConfirms: (suspend (reason: String) -> Boolean)? = null
     ) {
         mutable.update { it.copy(error = null) }
-        if (decision != "allow" || request.login?.faceId != true) {
-            return send(request, decision, always, code)
-        }
+        if (!answer.signsIn || request.login?.faceId != true) return send(request, answer)
         mutable.update { it.copy(answering = request.id) }
         session.scope.launch {
             if (ownerConfirms?.invoke("Sign ${request.who} in to ${request.site}") == true) {
-                send(request, decision, always, code)
+                send(request, answer)
             } else {
                 mutable.update { it.copy(answering = null, error = NOT_CONFIRMED) }
             }
         }
     }
 
-    private fun send(request: SignInRequest, decision: String, always: Boolean, code: String?) {
+    private fun send(request: SignInRequest, answer: SignInAnswer) {
         mutable.update { it.copy(answering = request.id) }
         session.client?.answerSignIn(
             id = request.id,
-            decision = decision,
-            always = always,
-            code = code
+            decision = answer.decision,
+            always = answer.always,
+            code = answer.code,
+            login = answer.login,
+            password = answer.password
         )
     }
 

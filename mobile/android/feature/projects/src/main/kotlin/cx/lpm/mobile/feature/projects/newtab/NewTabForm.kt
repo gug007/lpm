@@ -43,7 +43,9 @@ class NewTabActions(
     val chooseMode: (String) -> Unit = {},
     val chooseAccount: (String) -> Unit = {},
     val setPrompt: (String) -> Unit = {},
-    val resume: () -> Unit = {}
+    val resume: () -> Unit = {},
+    val install: () -> Unit = {},
+    val checkAgents: () -> Unit = {}
 )
 
 /**
@@ -68,7 +70,7 @@ fun NewTabForm(
                 GlassCapsuleButton(
                     text = stringResource(R.string.new_tab_open),
                     onClick = actions.open,
-                    enabled = !state.awaitingOptions,
+                    enabled = !state.awaitingOptions && state.missingAgent == null,
                     textStyle = LpmTheme.typography.headline
                 )
             }
@@ -81,6 +83,9 @@ fun NewTabForm(
                 .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
         ) {
             StartSection(state, actions)
+            state.missingAgent?.let {
+                NewTabMissingAgent(it, state.computer, actions.install, actions.checkAgents)
+            }
             val modelled = state.bareAgent?.takeIf {
                 it.models.isNotEmpty() || state.modes.isNotEmpty()
             }

@@ -3,7 +3,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const h = vi.hoisted(() => ({ inspect: vi.fn(async () => {}), resized: new Set<() => void>() }));
+const h = vi.hoisted(() => ({
+  inspect: vi.fn(async () => {}),
+  outside: vi.fn(async () => {}),
+  resized: new Set<() => void>(),
+}));
+vi.mock("../../peer/projectPorts", () => ({ openPageOutside: h.outside }));
 vi.mock("../../../bridge/commands", () => ({ InspectBrowser: h.inspect, PageErrors: async () => null }));
 vi.mock("../../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../../platform", async (original) => ({
@@ -11,6 +16,7 @@ vi.mock("../../platform", async (original) => ({
   isWindows: false,
 }));
 
+import { useBrowserUrls } from "../../store/browserUrls";
 import { useBrowserWidths } from "../../store/browserWidths";
 import { BrowserToolbar } from "./BrowserToolbar";
 import type { PagePick } from "./usePickInBrowser";
@@ -26,6 +32,7 @@ let host: HTMLDivElement;
 let root: Root;
 const toggle = vi.fn(async () => {});
 const toggleDark = vi.fn();
+const step = vi.fn();
 const pick = (picking = false) => ({ picking, toggle, target: null, choices: [] }) as unknown as PagePick;
 
 class Resized {
@@ -43,7 +50,7 @@ const rows = () => [...host.querySelectorAll<HTMLButtonElement>("[data-context-m
 const row = (label: string) => rows().find((r) => r.textContent?.startsWith(label))!;
 const toolsWidth = () => (more() ? MENU : spread);
 
-function draw(props: { picking?: boolean; squeezed?: number | null; disabled?: boolean } = {}) {
+function draw(props: { picking?: boolean; fit?: number | null; level?: number; disabled?: boolean } = {}) {
   act(() =>
     root.render(
       <BrowserToolbar
@@ -55,7 +62,8 @@ function draw(props: { picking?: boolean; squeezed?: number | null; disabled?: b
         onReload={() => {}}
         onStop={() => {}}
         disabled={props.disabled ?? false}
-        squeezed={props.squeezed ?? null}
+        fit={props.fit ?? null}
+        zoom={{ level: props.level ?? 1, step }}
         pick={pick(props.picking)}
         dark
         onToggleDark={toggleDark}
@@ -124,7 +132,8 @@ describe("the browser toolbar in a narrow pane", () => {
     resize(290);
     act(() => more()!.click());
     expect(rows().map((r) => r.textContent)).toEqual([
-      "Full width", "Tablet width, 768 px", "Phone width, 390 px", "Pick an element", "Inspect the page", "Switch browser to light",
+      "Full width", "Tablet width, 768 px", "Phone width, 390 px", "Pick an element", "Inspect the page",
+      "Open in your default browser", "Switch browser to light",
     ]);
     expect(row("Full width").getAttribute("aria-checked")).toBe("true");
     act(() => row("Tablet").click());
@@ -150,16 +159,37 @@ describe("the browser toolbar in a narrow pane", () => {
     expect(rows().filter((r) => !r.disabled).map((r) => r.textContent)).toEqual(["Switch browser to light"]);
   });
 
-  it("says on the button that the page is narrower than picked, and lists a dragged width", () => {
+  it("says how small a page wider than the pane is drawn, and lists a dragged width", () => {
     useBrowserWidths.setState({ widths: { "browser-1": 768 } });
-    draw({ squeezed: 280 });
+    draw({ fit: 280 / 768 });
+    expect(host.textContent).toContain("768 at 36%");
     resize(290);
-    const note = "The page is 280 px wide. This pane has no room for 768.";
-    expect(more()!.title).toBe(note);
+    expect(more()!.title).toBe("Page tools. Page width 768 at 36%");
     act(() => more()!.click());
-    expect(row("Tablet").textContent).toContain(note);
+    expect(row("Tablet").textContent).toContain("768 at 36%");
     act(() => useBrowserWidths.getState().setWidth("browser-1", 510));
     expect(row("510 px").getAttribute("aria-checked")).toBe("true");
+  });
+
+  it("opens the very address of the page in the default browser", () => {
+    useBrowserUrls.setState({ urls: { "browser-1": "http://localhost:3000/cart?step=2" } });
+    draw();
+    act(() => host.querySelector<HTMLButtonElement>('[aria-label="Open in your default browser"]')!.click());
+    resize(290);
+    act(() => more()!.click());
+    act(() => row("Open in your default browser").click());
+    expect(h.outside.mock.calls).toEqual(Array(2).fill(["shop", "http://localhost:3000/cart?step=2"]));
+  });
+
+  it("shows the zoom only while it isn't 100%, folded or not, and a click takes it back", () => {
+    const level = () => host.querySelector<HTMLButtonElement>('[aria-label$="Back to 100%"]');
+    draw();
+    expect(level()).toBeNull();
+    draw({ level: 1.3 });
+    expect(level()!.textContent).toBe("130%");
+    resize(290);
+    act(() => level()!.click());
+    expect(step).toHaveBeenCalledWith(0);
   });
 
   it("keeps the pick in view while one is running", () => {

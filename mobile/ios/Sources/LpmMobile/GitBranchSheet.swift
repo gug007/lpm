@@ -12,6 +12,7 @@ struct GitBranchSheet: View {
 
     @State private var creatingBranch = false
     @State private var asked: BusySwitch?
+    @State private var query = ""
 
     private var name: String { project.name }
     private var branches: [GitBranch]? { model.git.branches[name] }
@@ -21,8 +22,12 @@ struct GitBranchSheet: View {
     private var current: String { model.git.currentBranch[name] ?? model.git.snapshots[name]?.branch ?? "" }
     private var checkingOut: String? { model.git.checkingOut[name] }
 
-    private var localBranches: [GitBranch] { (branches ?? []).filter { !$0.isRemote } }
-    private var remoteBranches: [GitBranch] { (branches ?? []).filter { $0.isRemote } }
+    private var shown: [GitBranch] {
+        let trimmed = query.trimmingCharacters(in: .whitespaces)
+        return (branches ?? []).filter { trimmed.isEmpty || $0.name.localizedCaseInsensitiveContains(trimmed) }
+    }
+    private var localBranches: [GitBranch] { shown.filter { !$0.isRemote } }
+    private var remoteBranches: [GitBranch] { shown.filter { $0.isRemote } }
 
     var body: some View {
         NavigationStack {
@@ -53,7 +58,7 @@ struct GitBranchSheet: View {
                 }
             }
             .sheet(isPresented: $creatingBranch) {
-                NewBranchSheet(project: name).environment(model)
+                NewBranchSheet(project: name, from: current).environment(model)
             }
             .alert(asked?.title ?? "", isPresented: Binding(get: { asked != nil }, set: { if !$0 { asked = nil } }),
                    presenting: asked) { asked in
@@ -91,6 +96,10 @@ struct GitBranchSheet: View {
                 }
             }
         }
+        .overlay {
+            if shown.isEmpty { ContentUnavailableView.search(text: query) }
+        }
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search branches")
     }
 
     private func branchRow(_ branch: GitBranch) -> some View {

@@ -5,11 +5,13 @@ import cx.lpm.mobile.core.model.AgentStats
 import cx.lpm.mobile.core.model.AgentStatusGroup
 import cx.lpm.mobile.core.model.AgentStatusReply
 import cx.lpm.mobile.core.model.CLAUDE_MAIN_LOGIN
+import cx.lpm.mobile.core.model.ChatModel
 import cx.lpm.mobile.core.model.ConversationMode
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.LimitReminder
 import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.MacBuild
+import cx.lpm.mobile.core.model.MacDisk
 import cx.lpm.mobile.core.model.MacKeepAwake
 import cx.lpm.mobile.core.model.MacPower
 import cx.lpm.mobile.core.model.MacUpdateCheck
@@ -91,6 +93,15 @@ internal val sessionParsers = parsers {
             mode = if (o.ok) o.obj("mode")?.let(ConversationMode::parse) else null,
             error = o.failure("The mode couldn't be switched.")
         )
+    }
+    listOf("chatModel", "setChatModel").forEach { verb ->
+        put(verb) { o ->
+            Inbound.ChatModelReply(
+                reqId = o["reqId"].reqIdString(),
+                model = if (o.ok) o.obj("model")?.let(ChatModel::parse) else null,
+                error = o.failure("The model couldn't be switched.")
+            )
+        }
     }
     put("agentStatus") { o ->
         Inbound.AgentStatus(
@@ -201,6 +212,13 @@ internal val sessionParsers = parsers {
         )
     }
     put("launchLpm") { o -> Inbound.LaunchLpm(error = o.failure("lpm didn't start.")) }
+    put("disk") { o -> Inbound.Disk(o.obj("state")?.let(MacDisk::parse) ?: MacDisk()) }
+    put("diskClean") { o ->
+        Inbound.DiskClean(
+            state = o.obj("state")?.let(MacDisk::parse),
+            error = o.failure("The cleanup didn't start.")
+        )
+    }
     put("power") { o -> Inbound.Power(o.obj("state")?.let(MacPower::parse) ?: MacPower()) }
     for (action in MacPower.Action.entries) {
         put(action.rawValue) { o ->

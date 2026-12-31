@@ -36,6 +36,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     /// A row at the end to bring to the top for a reader who's at the end, each time it
     /// changes. One that fits under the bar leaves the end in view.
     var landing: String?
+    /// A reader left on that row still counts as at the end for what comes next, until
+    /// they scroll up.
+    var keepsLanding = false
     /// Room left over a row brought to the top, for a bar drawn across it.
     var above: CGFloat = 0
     /// Changes when all that's listed is drawn another way: the end stays in view with
@@ -65,6 +68,8 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     @State private var placedFirst: String?
     /// When this view last scrolled to the end itself. Read only off the body.
     @State private var pinnedAt = Date.distantPast
+    /// On the row last landed on, short of the end, where `keepsLanding` holds the reader.
+    @State private var landed = false
     /// When `drawnAs` last changed. Read only off the body.
     @State private var redrawnAt = Date.distantPast
     @State private var scroller = Scroller()
@@ -110,9 +115,9 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     // keeps the end in view while the reader is at it. What the reader opened
                     // can grow in the middle of a scroll to the end.
                     if let old, frame.height > old.height, frame.minY == old.minY || scroller.opens(),
-                       follows, heading == nil {
+                       follows, !landed, heading == nil {
                         DispatchQueue.main.async {
-                            guard follows, heading == nil, !readerScrolls, !staysWithOpened() else { return }
+                            guard follows, !landed, heading == nil, !readerScrolls, !staysWithOpened() else { return }
                             pin(proxy, animated: Date.now.timeIntervalSince(redrawnAt) > ownScrollSpan)
                         }
                     }
@@ -130,13 +135,16 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                     // Only the reader going back up leaves the end: the screen getting
                     // taller or shorter moves the content too, and so does a scroll of
                     // this view's own while the rows it passes learn their heights.
-                    if end { atEnd = true } else if frame.minY > old.minY, !ownScroll { atEnd = false }
+                    if end { atEnd = true } else if frame.minY > old.minY, !ownScroll {
+                        atEnd = false
+                        landed = false
+                    }
                 }
             }
             .onGeometryChange(for: CGSize.self) { $0.size } action: { size in
                 viewportHeight = size.height
-                guard follows else { return }
-                DispatchQueue.main.async { if follows { pin(proxy, animated: false) } }
+                guard follows, !landed else { return }
+                DispatchQueue.main.async { if follows, !landed { pin(proxy, animated: false) } }
             }
             .overlay(alignment: .bottom) {
                 if entries != nil, !atEnd, heading == nil {
@@ -160,6 +168,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
                 guard let row, follows, !readerScrolls else { return }
                 let top = ConversationReveal.top(of: row)
                 open(at: top.id, within: top.within, proxy)
+                landed = keepsLanding
             }
             .onChange(of: drawnAs) { _, _ in
                 redrawnAt = .now
@@ -230,6 +239,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
 
     private func pin(_ proxy: ScrollViewProxy, animated: Bool) {
         pinnedAt = .now
+        landed = false
         if animated {
             withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(followBottomID, anchor: .bottom) }
         } else {
@@ -238,7 +248,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
         // The rows it passed learned their heights on the way, and a scroll asked for
         // while another moves doesn't take, so the end may not be where it stopped.
         DispatchQueue.main.asyncAfter(deadline: .now() + ownScrollSpan) {
-            guard follows, heading == nil, !readerScrolls, let placed, abs(beyondEnd(placed)) > 1,
+            guard follows, !landed, heading == nil, !readerScrolls, let placed, abs(beyondEnd(placed)) > 1,
                   !staysWithOpened() else { return }
             pinnedAt = .now
             proxy.scrollTo(followBottomID, anchor: .bottom)
@@ -272,6 +282,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
 
     private func toEnd(_ proxy: ScrollViewProxy) {
         scroller.letGo()
+        landed = false
         heading = .end
         atEnd = true
         settle()
@@ -315,7 +326,7 @@ struct FollowingScrollView<Content: View, Key: Equatable>: View {
     private func land(_ proxy: ScrollViewProxy) {
         guard heading == .start else { return }
         heading = nil
-        if let placed { atEnd = nearEnd(placed) }
+        if let placed { atEnd = nearEnd(placed) || landed }
         settle()
         endIfPast(proxy)
     }

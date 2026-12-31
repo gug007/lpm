@@ -8,7 +8,7 @@ use crate::file_browser::{checked_rel, HIDDEN_DIRS};
 use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 
-fn canonical_root(root: &str) -> Result<PathBuf, String> {
+pub(crate) fn canonical_root(root: &str) -> Result<PathBuf, String> {
     if root.trim().is_empty() {
         return Err("empty project root".into());
     }
@@ -42,14 +42,14 @@ fn entry_path(root: &Path, rel: &str) -> Result<(PathBuf, String), String> {
 }
 
 /// Where a new or moved entry goes.
-struct Place {
-    path: PathBuf,
-    name: String,
+pub(crate) struct Place {
+    pub(crate) path: PathBuf,
+    pub(crate) name: String,
     /// The folders on the way that aren't there yet, the outermost first.
     new_dirs: Vec<PathBuf>,
 }
 
-fn new_place(root: &Path, rel: &str) -> Result<Place, String> {
+pub(crate) fn new_place(root: &Path, rel: &str) -> Result<Place, String> {
     let rel = checked_rel(rel)?;
     let mut there = rel.rsplit_once('/').map_or("", |(dir, _)| dir);
     let mut missing = Vec::new();
@@ -99,7 +99,10 @@ fn new_place(root: &Path, rel: &str) -> Result<Place, String> {
 
 /// Makes the folders `place` needs, then does `act`. If either fails, the
 /// folders just made go again.
-fn with_folders<T>(place: &Place, act: impl FnOnce() -> std::io::Result<T>) -> std::io::Result<T> {
+pub(crate) fn with_folders<T>(
+    place: &Place,
+    act: impl FnOnce() -> std::io::Result<T>,
+) -> std::io::Result<T> {
     let mut made = Vec::new();
     let done = place
         .new_dirs
@@ -114,7 +117,7 @@ fn with_folders<T>(place: &Place, act: impl FnOnce() -> std::io::Result<T>) -> s
     done
 }
 
-fn checked_name(name: &str) -> Result<(), String> {
+pub(crate) fn checked_name(name: &str) -> Result<(), String> {
     if name.trim().is_empty() {
         return Err("Enter a name".into());
     }
@@ -155,7 +158,7 @@ fn windows_name_problem(name: &str) -> Option<String> {
     device.then(|| format!("\"{name}\" is reserved by Windows"))
 }
 
-fn io_message(name: &str, e: std::io::Error) -> String {
+pub(crate) fn io_message(name: &str, e: std::io::Error) -> String {
     if e.kind() == ErrorKind::AlreadyExists {
         format!("{name} already exists")
     } else {

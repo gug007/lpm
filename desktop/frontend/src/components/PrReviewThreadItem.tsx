@@ -5,12 +5,12 @@ import { toast } from "../notifications/toast";
 import { isMac } from "../platform";
 import { relativeTime } from "../relativeTime";
 import { openRepoFile } from "../repoFileOpen";
+import { PRIMARY_ENTER } from "../shortcutHints";
 import type { ReviewThread } from "../types";
 import { PrCommentText } from "./PrCommentText";
 
 const ACTION =
   "rounded px-1.5 py-0.5 text-[11px] text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50";
-const SEND_KEY = isMac ? "⌘↩" : "Ctrl+Enter";
 
 /** One open review comment on the PR card: who said what where, its replies,
  *  and replying to it or resolving it on GitHub (or GitLab). */
@@ -126,7 +126,7 @@ export function PrReviewThreadItem({
             className="w-full resize-y rounded border border-[var(--border)] bg-[var(--bg-primary)] px-2 py-1 text-[11.5px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent-blue)]"
           />
           <div className="mt-1 flex items-center gap-1">
-            <span className="text-[10px] text-[var(--text-muted)]">{SEND_KEY} to send</span>
+            <span className="text-[10px] text-[var(--text-muted)]">{PRIMARY_ENTER} to send</span>
             <button type="button" onClick={() => setReplying(false)} className={`${ACTION} ml-auto`}>
               Cancel
             </button>

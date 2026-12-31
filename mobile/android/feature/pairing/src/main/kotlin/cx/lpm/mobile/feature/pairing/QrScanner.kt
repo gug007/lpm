@@ -46,15 +46,20 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.CapsuleButton
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
+import cx.lpm.mobile.core.designsystem.component.PlainIconButton
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 
 /** Full-screen QR scanner: hands the first pairing code it reads to [onScan] and closes. */
 @Composable
-internal fun QrScannerSheet(onScan: (PairPayload) -> Unit, onDismiss: () -> Unit) {
+internal fun QrScannerSheet(
+    onScan: (PairPayload) -> Unit,
+    onEnterCode: () -> Unit,
+    onDismiss: () -> Unit
+) {
     val sheet = rememberModalSheetState()
     ModalSheet(
         onDismissRequest = onDismiss,
@@ -67,6 +72,12 @@ internal fun QrScannerSheet(onScan: (PairPayload) -> Unit, onDismiss: () -> Unit
                 onScan(payload)
                 sheet.dismiss(onDismiss)
             },
+            onEnterCode = {
+                sheet.dismiss {
+                    onDismiss()
+                    onEnterCode()
+                }
+            },
             onClose = { sheet.dismiss(onDismiss) }
         )
     }
@@ -78,16 +89,12 @@ internal enum class CameraProblem { Denied, Unavailable }
 @Composable
 internal fun QrScanner(
     onScan: (PairPayload) -> Unit,
+    onEnterCode: () -> Unit,
     onClose: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var granted by remember {
-        mutableStateOf(
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) ==
-                PackageManager.PERMISSION_GRANTED
-        )
-    }
+    var granted by remember { mutableStateOf(context.cameraAllowed()) }
     var problem by remember { mutableStateOf<CameraProblem?>(null) }
     var hasTorch by remember { mutableStateOf(false) }
     var torchOn by remember { mutableStateOf(false) }
@@ -96,6 +103,14 @@ internal fun QrScanner(
         if (!ok) problem = CameraProblem.Denied
     }
     LaunchedEffect(Unit) { if (!granted) ask.launch(Manifest.permission.CAMERA) }
+    // Back from Settings with the camera allowed.
+    LifecycleResumeEffect(Unit) {
+        if (!granted && context.cameraAllowed()) {
+            granted = true
+            problem = null
+        }
+        onPauseOrDispose {}
+    }
     Box(modifier.fillMaxSize().background(Color.Black)) {
         if (granted) {
             CameraPreview(
@@ -111,14 +126,15 @@ internal fun QrScanner(
             onClose = onClose,
             torchOn = torchOn.takeIf { hasTorch },
             onToggleTorch = { torchOn = !torchOn },
-            onOpenSettings = context::openAppSettings
+            onOpenSettings = context::openAppSettings,
+            onEnterCode = onEnterCode
         )
     }
 }
 
 /**
  * Over the camera: the square to hold the code in, Close, the torch when [torchOn]
- * isn't null, and what to scan — or, with the camera off, the way to Settings.
+ * isn't null, and what to scan — or, with the camera off, the ways on without it.
  */
 @Composable
 internal fun ScannerChrome(
@@ -127,7 +143,8 @@ internal fun ScannerChrome(
     modifier: Modifier = Modifier,
     torchOn: Boolean? = null,
     onToggleTorch: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onEnterCode: () -> Unit = {}
 ) {
     val material = LpmTheme.colors.systemBackground.copy(alpha = 0.75f)
     val shape = RoundedCornerShape(10.dp)
@@ -145,57 +162,47 @@ internal fun ScannerChrome(
 
             null -> ViewfinderCorners(Modifier.align(Alignment.Center).size(240.dp))
 
-            CameraProblem.Denied -> Unit
+            CameraProblem.Denied -> CameraOff(onOpenSettings, onEnterCode)
         }
-        Icon(
-            painter = painterResource(DesignR.drawable.ic_cancel_fill),
+        if (problem != CameraProblem.Denied) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                if (torchOn != null) TorchButton(on = torchOn, onClick = onToggleTorch)
+                Text(
+                    stringResource(R.string.scanner_hint),
+                    style = LpmTheme.typography.footnote,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .background(material, shape)
+                        .padding(16.dp)
+                )
+            }
+        }
+        PlainIconButton(
+            icon = painterResource(DesignR.drawable.ic_close),
             contentDescription = stringResource(R.string.close),
-            tint = Color.White,
+            onClick = onClose,
+            tint = LpmTheme.colors.label,
+            iconSize = 24.dp,
+            frame = 44.dp,
             modifier = Modifier
                 .align(Alignment.TopEnd)
                 .padding(16.dp)
-                .size(30.dp)
-                .clickable(role = Role.Button, onClick = onClose)
-        )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .navigationBarsPadding()
-                .padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            if (torchOn != null && problem != CameraProblem.Denied) {
-                TorchButton(on = torchOn, onClick = onToggleTorch)
-            }
-            Column(
-                modifier = Modifier
-                    .background(material, shape)
-                    .padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Text(
-                    stringResource(
-                        if (problem == CameraProblem.Denied) {
-                            R.string.scanner_denied
-                        } else {
-                            R.string.scanner_hint
-                        }
-                    ),
-                    style = LpmTheme.typography.footnote,
-                    textAlign = TextAlign.Center
+                .background(
+                    if (problem == CameraProblem.Denied) {
+                        LpmTheme.colors.secondarySystemFill
+                    } else {
+                        material
+                    },
+                    CircleShape
                 )
-                if (problem == CameraProblem.Denied) {
-                    CapsuleButton(
-                        text = stringResource(R.string.scanner_open_settings),
-                        onClick = onOpenSettings,
-                        prominent = true,
-                        textStyle = LpmTheme.typography.body
-                    )
-                }
-            }
-        }
+        )
     }
 }
 
@@ -253,6 +260,10 @@ private fun ViewfinderCorners(modifier: Modifier = Modifier) {
         }
     }
 }
+
+private fun Context.cameraAllowed(): Boolean =
+    ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) ==
+        PackageManager.PERMISSION_GRANTED
 
 private fun Context.openAppSettings() {
     startActivity(

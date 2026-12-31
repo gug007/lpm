@@ -113,7 +113,7 @@ class TalkStoreChangeTest {
         f.ask("make it faster")
         f.reply(""""ok":false,"error":"I didn't catch what to change.","unsupported":false""")
         assertEquals(TalkPhase.Failed(false, "I didn't catch what to change."), f.state.phase)
-        f.store.tryAgain()
+        f.store.editSentence()
         assertEquals(TalkPhase.Ask, f.state.phase)
         assertEquals("make it faster", f.state.text)
         assertTrue(f.state.changing)

@@ -9,6 +9,9 @@ const h = vi.hoisted(() => ({
   app: null as unknown as PopupContent,
   dark: true,
   asked: new Set<(p: unknown) => void>(),
+  errors: new Set<(p: unknown) => void>(),
+  startFix: vi.fn(),
+  copied: vi.fn(async (_text: string) => true),
 }));
 
 vi.mock("../../bridge/commands", () => {
@@ -19,7 +22,14 @@ vi.mock("../../bridge/commands", () => {
   const names = ["PopupViewOpen", "PopupViewClose", "PopupViewPlace", "PopupViewPush", "PopupViewReply", "CutPages"];
   return {
     ...Object.fromEntries(names.map((n) => [n, record(n)])),
-    ActionApp: async () => h.app,
+    ActionApp: async (...args: unknown[]) => {
+      h.calls.push(["ActionApp", ...args]);
+      return h.app;
+    },
+    PageErrors: async () => ({ errors: [], more: 0 }),
+    ClearPageErrors: async () => {},
+    ForgetPageErrors: async () => {},
+    FramedPageErrors: async () => {},
     ActionPopup: async () => null,
     HtmlPreviewRoot: async () => "tok",
     CanCutPages: async () => true,
@@ -28,8 +38,9 @@ vi.mock("../../bridge/commands", () => {
 });
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (name: string, fn: (p: unknown) => void) => {
-    if (name === "popup-view-message") h.asked.add(fn);
-    return () => h.asked.delete(fn);
+    const heard = name === "popup-view-message" ? h.asked : name === "browser-errors-changed" ? h.errors : null;
+    heard?.add(fn);
+    return () => heard?.delete(fn);
   },
 }));
 vi.mock("../platform", async (original) => ({
@@ -42,6 +53,16 @@ vi.mock("./popupTheme", () => {
   const [dark, light] = ["dark", "light"].map((mode) => ({ mode, colors: {} }));
   return { POPUP_FONT: "sans-serif", hexColor: () => "#262626", usePopupTheme: () => (h.dark ? dark : light) };
 });
+
+vi.mock("../ciFix", () => ({ startFix: h.startFix }));
+vi.mock("../copyToClipboard", () => ({ copyToClipboard: h.copied }));
+vi.mock("../components/FixWithAgentItems", () => ({
+  FixWithAgentItems: ({ onFix }: { onFix: (o: unknown) => void }) => (
+    <button data-fix onClick={() => onFix({ id: "claude" })}>
+      Fix with Claude
+    </button>
+  ),
+}));
 
 import { AppTabView } from "./AppTabView";
 
@@ -140,5 +161,94 @@ describe("an app's tab drawn anew in another pane", () => {
     expect(closed()).toEqual([id]);
     await draw(tab());
     expect(opened()).toHaveLength(2);
+  });
+});
+
+const button = (name: string) =>
+  [...document.querySelectorAll("button")].find((b) => b.textContent === name || b.getAttribute("aria-label") === name);
+const click = async (name: string) => {
+  act(() => button(name)!.click());
+  await act(() => new Promise<void>((r) => setTimeout(r, 40)));
+};
+
+describe("a mini app's page that can't be made", () => {
+  const failed = { source: "./sales.sh", command: true, ended: "exited with 1", said: "Error: no database" };
+  const broken: PopupContent = {
+    refresh: 0,
+    data: null,
+    updatedAt: 1,
+    error: "The page's command exited with 1: Error: no database.",
+    failed,
+  };
+
+  it("names the command and its error, and hands both to an agent", async () => {
+    h.app = broken;
+    await draw(tab());
+    const alert = container.querySelector("[role=alert]")!;
+    expect(alert.textContent).toContain("Sales couldn’t load");
+    expect(alert.textContent).toContain("its command exited with 1");
+    expect(alert.querySelector(".select-text")!.textContent).toBe("$ ./sales.shError: no database");
+    await click("Copy error");
+    expect(h.copied).toHaveBeenCalledWith("$ ./sales.sh\nError: no database");
+    await click("Fix");
+    act(() => document.querySelector<HTMLButtonElement>("[data-fix]")!.click());
+    expect(h.startFix).toHaveBeenCalledWith("shop", { id: "claude" }, expect.stringContaining("`./sales.sh` exited with 1"));
+  });
+
+  it("runs it again, and shows the page once it works", async () => {
+    h.app = broken;
+    await draw(tab());
+    h.calls.length = 0;
+    h.app = { refresh: 0, html: "<p>Sales</p>", data: 1, updatedAt: 2 };
+    await click("Try again");
+    expect(called("ActionApp")).toEqual([["shop", "sales", true]]);
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(opened()).toHaveLength(1);
+  });
+
+  it("keeps what only waits as plain words", async () => {
+    h.app = { refresh: 0, data: null, updatedAt: 1, error: "This page waits until you allow it in lpm." };
+    await draw(tab());
+    expect(container.querySelector("[role=alert]")).toBeNull();
+    expect(container.textContent).toContain("This page waits until you allow it in lpm.");
+    expect(button("Try again")).toBeUndefined();
+  });
+});
+
+describe("the errors of a mini app's page", () => {
+  const report = async (count: number) => {
+    act(() => h.errors.forEach((fn) => fn({ id: `popup-${opened().at(-1)}`, count })));
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+  };
+
+  it("are counted in its bar, and nothing is there without one", async () => {
+    await draw(tab());
+    expect(button("1 error on this page")).toBeUndefined();
+    await report(1);
+    expect(button("1 error on this page")).toBeDefined();
+  });
+
+  it("go with a refresh, which starts the page over", async () => {
+    await draw(tab());
+    await report(2);
+    const before = opened().length;
+    await click("Refresh");
+    expect(opened().length).toBe(before + 1);
+    expect(closed()).toContain(opened()[before - 1]);
+    expect(button("2 errors on this page")).toBeUndefined();
+  });
+
+  it("leave a page without any open through a refresh", async () => {
+    await draw(tab());
+    const before = opened().length;
+    await click("Refresh");
+    expect(opened().length).toBe(before);
+  });
+
+  it("are told apart from the document lpm wrote the page into", async () => {
+    await draw(tab());
+    const origin = called("PopupViewOpen")[0][4] as { name: string; added: number };
+    expect(origin.name).toBe("sales.html");
+    expect(origin.added).toBeGreaterThan(10);
   });
 });

@@ -9,6 +9,8 @@ export interface UpdateReview {
   impact: UpdateImpact;
   /** An update can wait for work to finish; a rollback can't. */
   canSchedule: boolean;
+  /** The other computer the update is for; this one when absent. */
+  computer?: string;
 }
 
 interface UpdateImpactDialogProps {
@@ -19,9 +21,11 @@ interface UpdateImpactDialogProps {
 }
 
 // What updating now would stop, and the choice to wait for it instead: asked when
-// Update is pressed while something the restart can't keep is running.
+// Update is pressed, for this computer or another, while something the restart
+// can't keep is running.
 export function UpdateImpactDialog({ review, onCancel, onNow, onWait }: UpdateImpactDialogProps) {
   const impact = review?.impact;
+  const on = review?.computer ? ` on ${review.computer}` : "";
   const stops = (impact?.stops ?? []).map((stop) => ({ ...stop, key: stop.project }));
   const waits = (impact?.waits ?? []).map((w, i) => ({
     key: `${w.project}:${w.action}:${i}`,
@@ -33,7 +37,7 @@ export function UpdateImpactDialog({ review, onCancel, onNow, onWait }: UpdateIm
   return (
     <ConfirmDialog
       open={review !== null}
-      title={impact ? reviewTitle(impact) : ""}
+      title={impact ? reviewTitle(impact, on) : ""}
       widthClassName="w-[440px]"
       variant={wait ? "default" : "destructive"}
       confirmLabel={wait ? "Update when done" : nowLabel}
@@ -45,19 +49,23 @@ export function UpdateImpactDialog({ review, onCancel, onNow, onWait }: UpdateIm
         <div className="space-y-3">
           {stops.length > 0 && (
             <div>
-              <p>lpm restarts to update, and these terminals don't keep running through it:</p>
+              <p>lpm{on} restarts to update, and these terminals don't keep running through it:</p>
               <BusyAgentPlaceList places={stops} detail={stopDetail} />
               <p className="mt-1.5 text-xs text-[var(--text-muted)]">
                 Agents there stop mid-task, and other programs end.{" "}
                 {impact?.hosting
                   ? `They were opened before “${KEEP_RUNNING.label}” was on; new terminals keep running.`
-                  : `“${KEEP_RUNNING.label}” is off in Settings › ${TAB_TITLES[KEEP_RUNNING.tab]}.`}
+                  : `“${KEEP_RUNNING.label}” is off in Settings › ${TAB_TITLES[KEEP_RUNNING.tab]}${on}.`}
               </p>
             </div>
           )}
           {waits.length > 0 && (
             <div>
-              <p>These actions run inside lpm, so the restart stops them:</p>
+              <p>
+                {waits.length === 1
+                  ? `This action runs inside lpm${on}, so the restart stops it:`
+                  : `These actions run inside lpm${on}, so the restart stops them:`}
+              </p>
               <BusyAgentPlaceList places={waits} detail={(w) => w.project} />
             </div>
           )}

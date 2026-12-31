@@ -77,6 +77,7 @@ class AutomationConversationViewModelTest {
         val vm = conversation(t, oldest)
         assertEquals(1, vm.uiState.value.job?.unread)
         assertEquals("Problem during the run", vm.uiState.value.messages.single().label)
+        assertNull("something ran since", vm.uiState.value.fixPrompt)
     }
 
     @Test

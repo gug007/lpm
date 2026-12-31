@@ -187,4 +187,29 @@ describe("JobEditorModal", () => {
     expect(page()).toContain("api doesn't have the action “deploy”. Pick another action.");
     expect(page()).not.toContain("This automation ran");
   });
+
+  it("offers Save when closed with changes, and says what's wrong when it can't be", async () => {
+    disk.body = { label: "Triage", schedule: { at: "09:00" }, run: { action: "gone" } };
+    await show(true);
+    const escape = () =>
+      act(async () => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      });
+    const retitle = (value: string) =>
+      act(async () => {
+        const field = [...document.body.querySelectorAll("input")].find((i) => i.value)!;
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(field, value);
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      });
+    await retitle("Triage inbox");
+    await escape();
+    expect(page()).toContain("They can't be saved yet. Choose an action to run.");
+    await act(async () => [...document.body.querySelectorAll("button")].filter((b) => b.textContent === "Cancel").at(-1)!.click());
+    await click("Select an action");
+    await click("deploy");
+    await escape();
+    expect(page()).toMatch(/Save your changes to .+\?If you don't, they're lost\./);
+    await click("Save");
+    expect(disk.save).toHaveBeenCalledTimes(1);
+  });
 });

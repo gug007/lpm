@@ -186,7 +186,7 @@ Pause and resume with `lpm automations disable|enable` instead of editing; the a
 ## Remove
 
 ```bash
-lpm automations remove <id> [-p proj | --global] [--delete-copies]
+lpm automations remove <id> [-p proj | --global] [--delete-copies] [--yes]
 ```
 
 This deletes the definition and its run history; remove one only when the user asks. An automation in `global.yml` needs `--global`, because removing it affects every project it runs in. Copies its runs worked in stay unless you pass `--delete-copies`. Removing it stops a run that is still going; with `--delete-copies` it is refused until that run ends, and nothing is removed.

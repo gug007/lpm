@@ -66,11 +66,11 @@ describe("KokoroEngineRow", () => {
     const commands = engine(() => new Promise<void>((done) => (finish = done)));
     await show(commands);
     await click("Install");
-    expect(container.textContent).toContain("Installing...");
+    expect(container.textContent).toContain("Installing…");
 
     hide();
     await show(commands);
-    expect(container.textContent).toContain("Installing...");
+    expect(container.textContent).toContain("Installing…");
     expect(button("Install")).toBeUndefined();
     expect(commands.installKokoro).toHaveBeenCalledTimes(1);
     expect(commands.kokoroInstalled).toHaveBeenCalledTimes(1);

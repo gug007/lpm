@@ -7,6 +7,8 @@ interface Script {
   widen: () => void;
   narrow: () => void;
   name: (to: string | null) => void;
+  shot: () => void;
+  send: () => void;
   take: () => string | null;
   stop: () => void;
 }
@@ -26,6 +28,7 @@ let tests = 0;
 let script: Script;
 let drawn: { box: HTMLElement; label: HTMLElement; hint: HTMLElement };
 let under: Element | null;
+let shadow: ShadowRoot;
 
 const rect = ({ left, top, width, height }: Box) =>
   ({ left, top, width, height, right: left + width, bottom: top + height, x: left, y: top }) as DOMRect;
@@ -77,10 +80,11 @@ beforeEach(() => {
     return shadow;
   };
   const key = `__lpmPick_${tests++}`;
-  new Function(source.replace("__LPM_PICK_KEY__", `"${key}"`).replace("__LPM_PICK_AGENT__", '"Codex"'))();
+  new Function(source.replace("__LPM_PICK_KEY__", `"${key}"`).replace("__LPM_PICK_AGENT__", '"Codex"').replace("__LPM_PICK_MAC__", "true"))();
   Element.prototype.attachShadow = attach;
   script = (window as unknown as Record<string, Script>)[key];
-  const [box, , label, hint] = shadows[0].children as unknown as HTMLElement[];
+  shadow = shadows[0];
+  const [box, , label, hint] = shadow.children as unknown as HTMLElement[];
   drawn = { box, label, hint };
   hint.getBoundingClientRect = () =>
     rect({ ...HINT, top: hintAt() === "top" ? 10 : VIEW.height - 10 - HINT.height });
@@ -184,7 +188,7 @@ describe("the pick script's frame", () => {
 describe("the pick script's hint", () => {
   it("says who the pick goes to, and follows a change", () => {
     expect(drawn.hint.textContent).toBe(
-      "Click to send an element to Codex · ↑ picks the box around it · Shift-drag for an area · Esc to cancel",
+      "Click to send an element to Codex · ⌘-click picks several · ↑ picks the box around it · Shift-drag for an area · Esc to cancel",
     );
     script.name("Claude");
     expect(drawn.hint.textContent).toContain("to Claude ·");
@@ -224,5 +228,110 @@ describe("the pick script's hint", () => {
     expect(hintAt()).toBe("bottom");
     point(null, 700, 595);
     expect(hintAt()).toBe("top");
+  });
+});
+
+describe("picking several", () => {
+  const frames = () =>
+    ([...shadow.children] as HTMLElement[])
+      .filter((el) => el.firstElementChild && el.style.display !== "none")
+      .map((el) => `${el.firstElementChild!.textContent} ${el.style.width}×${el.style.height}`)
+      .sort();
+  const shown = () => (shadow.host as HTMLElement).style.visibility !== "hidden";
+  const told = () => {
+    vi.advanceTimersByTime(200);
+    const text = script.take();
+    return text && (JSON.parse(text) as { add?: number; pick?: BrowserPick; drop?: number; send?: boolean });
+  };
+  const add = (el: Element, x: number, y: number) => {
+    under = el;
+    send("click", { clientX: x, clientY: y, metaKey: true });
+  };
+  const addShot = (el: Element, x: number, y: number) => {
+    add(el, x, y);
+    const news = told();
+    script.shot();
+    return news;
+  };
+
+  it("numbers each and goes on, with nothing drawn while its picture is taken", () => {
+    add(find(".total"), 580, 220);
+    expect(shown()).toBe(false);
+    expect(told()).toMatchObject({ add: 1, pick: { tag: "td", rect: { x: 540, width: 100 } } });
+    script.shot();
+    expect(shown()).toBe(true);
+    expect(addShot(find("nav a"), 350, 30)).toMatchObject({ add: 2, pick: { tag: "a" } });
+    expect(frames()).toEqual(["1 100px×44px", "2 47px×23px"]);
+    expect(drawn.hint.textContent).toBe("2 picked · ⌘-click adds or removes one · ↵ sends them to Codex · Esc to cancel");
+    expect(told()).toBeNull();
+  });
+
+  it("takes one out on a second click, and numbers the rest again", () => {
+    addShot(find(".total"), 580, 220);
+    addShot(find("nav a"), 350, 30);
+    add(find(".total"), 580, 220);
+    expect(told()).toEqual({ drop: 1 });
+    expect(frames()).toEqual(["1 47px×23px"]);
+    expect(drawn.hint.textContent).toContain("1 picked · ⌘-click adds or removes one · ↵ sends it to Codex");
+    add(find("nav a"), 350, 30);
+    expect(told()).toEqual({ drop: 2 });
+    expect(drawn.hint.textContent).toContain("Click to send an element");
+  });
+
+  it("sends them on Enter, which is the page's own until there are any", () => {
+    expect(press("Enter").defaultPrevented).toBe(false);
+    addShot(find(".total"), 580, 220);
+    expect(press("Enter").defaultPrevented).toBe(true);
+    expect(told()).toEqual({ send: true });
+    expect(shadow.host.isConnected).toBe(false);
+  });
+
+  it("sends them for the app's button, once their pictures are taken", () => {
+    add(find(".total"), 580, 220);
+    script.send();
+    expect(told()).toMatchObject({ add: 1 });
+    expect(told()).toBeNull();
+    script.shot();
+    script.send();
+    expect(told()).toEqual({ send: true });
+  });
+
+  it("sends the last one along on a plain click", () => {
+    addShot(find(".total"), 580, 220);
+    point(find("nav a"), 350, 30, "click");
+    expect(told()).toMatchObject({ add: 2, pick: { tag: "a" } });
+    expect(told()).toEqual({ send: true });
+  });
+
+  it("keeps a frame on what it's for as the page moves, and hides it once that's gone", () => {
+    addShot(find(".total"), 580, 220);
+    lay(find(".total"), { left: 540, top: 90, width: 100, height: 60 });
+    window.dispatchEvent(new Event("scroll"));
+    expect(frames()).toEqual(["1 100px×60px"]);
+    find(".total").remove();
+    window.dispatchEvent(new Event("scroll"));
+    expect(frames()).toEqual([]);
+  });
+
+  it("takes a dragged area too", () => {
+    send("pointerdown", { clientX: 20, clientY: 100, button: 0, shiftKey: true });
+    under = find("table");
+    send("pointerup", { clientX: 220, clientY: 180, button: 0, shiftKey: true, metaKey: true });
+    expect(told()).toMatchObject({ add: 1, pick: { kind: "area", rect: { x: 20, y: 100, width: 200, height: 80 } } });
+    script.shot();
+    expect(frames()).toEqual(["1 200px×80px"]);
+  });
+
+  it("drops them all on Esc", () => {
+    addShot(find(".total"), 580, 220);
+    press("Escape");
+    expect(told()).toEqual({ cancel: true });
+    expect(shadow.host.isConnected).toBe(false);
+  });
+
+  it("shows itself again when no one takes the picture", () => {
+    add(find(".total"), 580, 220);
+    vi.advanceTimersByTime(4_100);
+    expect(shown()).toBe(true);
   });
 });

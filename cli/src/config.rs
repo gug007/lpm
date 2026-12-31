@@ -14,6 +14,7 @@
 mod lenient;
 mod repo_reach;
 
+use crate::work_status::WorkStatus;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -52,6 +53,13 @@ impl Ctx {
     }
     pub fn templates_dir(&self) -> PathBuf {
         self.lpm_dir.join("templates")
+    }
+    /// The template called `name`, when there is one.
+    pub fn template_file(&self, name: &str) -> Option<PathBuf> {
+        ["yml", "yaml"]
+            .map(|ext| self.templates_dir().join(format!("{name}.{ext}")))
+            .into_iter()
+            .find(|file| file.is_file())
     }
     pub fn global_path(&self) -> PathBuf {
         self.lpm_dir.join("global.yml")
@@ -458,6 +466,8 @@ struct ProjectYaml {
     services: BTreeMap<String, ServiceDef>,
     #[serde(default)]
     profiles: BTreeMap<String, Vec<String>>,
+    #[serde(default)]
+    work_status: Option<serde_norway::Value>,
 }
 
 /// Actions section parsed separately, entry by entry as in the app: a malformed
@@ -519,14 +529,16 @@ fn read_yaml_with<T: for<'de> Deserialize<'de>>(
     }
 }
 
-/// Why lpm can't read `source` as a config file, `own` being a project's or its
-/// repo's, which hold services too. A repo or global file it can't read counts as
-/// missing, and a project's as one with no actions, so nothing says so by itself.
-pub(crate) fn unreadable(source: &str, own: bool) -> Option<String> {
-    let services = own.then(|| serde_norway::from_str::<ProjectYaml>(source).err());
-    let error = services.flatten();
-    let error = error.or_else(|| serde_norway::from_str::<ActionsYaml>(source).err())?;
-    Some(error.to_string())
+/// The templates `source` extends, or why lpm can't read it as a config file, `own`
+/// being a project's or its repo's, which hold services too. A repo or global file
+/// it can't read counts as missing, and a project's as one with no actions, so
+/// nothing says so by itself.
+pub(crate) fn read_layer(source: &str, own: bool) -> Result<Vec<String>, String> {
+    if own {
+        serde_norway::from_str::<ProjectYaml>(source).map_err(|e| e.to_string())?;
+    }
+    let layer: ActionsYaml = serde_norway::from_str(source).map_err(|e| e.to_string())?;
+    Ok(template_names(layer))
 }
 
 fn parse_project_yaml_with(
@@ -833,6 +845,16 @@ fn build_base_layer(y: &ActionsYaml) -> BTreeMap<String, ActionFull> {
     m
 }
 
+/// The templates a config file extends.
+pub(crate) fn extends_of(path: &Path) -> Vec<String> {
+    template_names(read_yaml(path).unwrap_or_default())
+}
+
+fn template_names(layer: ActionsYaml) -> Vec<String> {
+    let names = layer.extends.into_iter();
+    names.filter(|name| is_bare_file_name(name)).collect()
+}
+
 /// Whether an `extends` entry names a template. A repo's `.lpm.yml` can write a
 /// path there, which would reach a file outside the templates folder.
 pub(crate) fn is_bare_file_name(name: &str) -> bool {
@@ -1032,6 +1054,7 @@ pub struct ResolvedProject {
     pub is_remote: bool,
     pub parent_name: String,
     pub worktree: bool,
+    pub work_status: Option<WorkStatus>,
     pub services: Vec<ResolvedService>,
     pub profiles: BTreeMap<String, Vec<String>>,
     /// Merged entries from `terminals:` blocks (launchable terminals).
@@ -1233,11 +1256,36 @@ fn resolve_project_with_source(
         is_remote,
         parent_name: y.parent_name,
         worktree: y.worktree,
+        work_status: WorkStatus::read(y.work_status),
         services,
         profiles,
         terminals,
         actions,
     })
+}
+
+/// The project's profiles as its files list them, its own first. The resolved
+/// ones are sorted by name.
+pub fn profiles_in_order(ctx: &Ctx, project: &ResolvedProject) -> Vec<(String, Vec<String>)> {
+    #[derive(Deserialize, Default)]
+    struct Listed {
+        #[serde(default)]
+        profiles: serde_norway::Mapping,
+    }
+    let mut files = vec![ctx.project_path(&project.file_name)];
+    if !project.parent_name.is_empty() {
+        files.push(ctx.project_path(&project.parent_name));
+    }
+    if !project.is_remote && !project.root.is_empty() {
+        files.push(Path::new(&project.root).join(".lpm.yml"));
+    }
+    let mut left = project.profiles.clone();
+    files
+        .iter()
+        .filter_map(|file| read_yaml::<Listed>(file))
+        .flat_map(|file| file.profiles)
+        .filter_map(|(name, _)| left.remove_entry(name.as_str()?))
+        .collect()
 }
 
 /// Split the merged action map into (terminals, actions) by origin block, each

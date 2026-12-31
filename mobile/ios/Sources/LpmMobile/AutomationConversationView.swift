@@ -20,6 +20,8 @@ struct AutomationConversationView: View {
     @State private var watching: Int?
     /// Run again was pressed, and its run opens once the Mac has started it.
     @State private var runningAgain = false
+    /// The tab a fix was handed to.
+    @State private var fixTab: TerminalInfo?
 
     private var isLive: Bool { rootAt == Self.liveRun }
     private var key: String { model.automationKey(project, jobId) }
@@ -32,6 +34,7 @@ struct AutomationConversationView: View {
     private var liveRunGoes: Bool {
         isLive && here.running && (here.run == nil || liveSince == nil || here.since == liveSince)
     }
+    private var owner: Project? { model.projects.first { $0.name == project } }
     private var threads: [AutomationThread] { automationThreads(model.automationHistory[key] ?? []) }
     private var composerId: String { "automation:\(project):\(jobId):\(rootAt)" }
 
@@ -75,6 +78,11 @@ struct AutomationConversationView: View {
                     AutomationLiveRunBody(here: here, runKind: job?.runKind ?? "", live: live)
                 }
                 if let job, let thread, reply == nil, scene.live == nil, !here.running {
+                    if owner != nil, model.canLaunchAgents, automationOffersFix(job, threads, thread) {
+                        AutomationFixRows(project: project, prompt: { automationFixPrompt(job, thread.root) }) {
+                            fixTab = $0
+                        }
+                    }
                     AutomationRunActions(job: job, project: project, threads: threads, thread: thread) {
                         runningAgain = true
                         model.runAutomation(job, in: project)
@@ -137,6 +145,9 @@ struct AutomationConversationView: View {
         .navigationDestination(item: $watching) { rootAt in
             AutomationConversationView(project: project, jobId: jobId, rootAt: rootAt)
                 .environment(model)
+        }
+        .navigationDestination(item: $fixTab) { term in
+            if let owner { TerminalScreen(term: term, project: owner).environment(model) }
         }
         .task {
             if isLive, liveSince == nil { liveSince = here.since ?? 0 }

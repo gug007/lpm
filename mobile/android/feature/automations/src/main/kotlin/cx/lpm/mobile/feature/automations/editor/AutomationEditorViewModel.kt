@@ -65,6 +65,10 @@ data class AutomationEditorUiState(
     val loading: Boolean = false,
     val saving: Boolean = false,
     val canSave: Boolean = false,
+    /** Why it can't be saved yet; null when it can. */
+    val problem: String? = null,
+    /** What an edited one is called; null for a new one. */
+    val savedName: String? = null,
     /** A shared job picks its projects; any other runs in the one whose config holds it. */
     val scopeEditable: Boolean = true,
     /** The project a fixed scope reads as. */
@@ -213,6 +217,8 @@ class AutomationEditorViewModel @AssistedInject constructor(
             loading = loading,
             saving = a.mutationInFlight,
             canSave = error == null && !loading && !a.mutationInFlight,
+            problem = error,
+            savedName = editingJob?.let { job -> job.label.ifEmpty { job.id } },
             scopeEditable = source == "global",
             scopeLabel = scopeLabel(p),
             everyProjectProblem = d.everyProjectProblem(

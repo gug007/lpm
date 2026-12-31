@@ -15,6 +15,8 @@ export function linkTrouble(peer: PeerClient | undefined, alias: string): LinkTr
   if (!peer || !link || link.health === "ok") return null;
   const status = peerStatus(peer);
   if (status.tone === "live") return null;
+  if (status.updating)
+    return { status, why: `lpm is being updated on ${alias}. Its terminals catch up once it answers again.` };
   const why =
     link.health === "silent"
       ? `${alias} isn't responding. Its terminals catch up once it answers, and lpm reconnects after a minute of silence.`

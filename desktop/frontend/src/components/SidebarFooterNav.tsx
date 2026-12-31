@@ -3,6 +3,7 @@ import { AGENT_STATE_LABEL, AGENT_STATE_TONE, computeProjectStatus } from "../ag
 import { SETTINGS_CHORD } from "../appMenuKeys";
 import { chordLabel } from "../keys";
 import { useJobsAmbient } from "../hooks/useJobsAmbient";
+import { useDiskNavEntry } from "../hooks/useDiskNavEntry";
 import { useFooterKeepAwake } from "../hooks/useFooterKeepAwake";
 import { useGalleryNavEntry } from "../hooks/useGalleryNavEntry";
 import { useLessonsNavEntry } from "../hooks/useLessonsNavEntry";
@@ -21,8 +22,7 @@ import {
   type NavItemId,
 } from "../sidebarNav";
 import { starOnGithub } from "../githubStarred";
-import { Archive, HardDrive, ListChecks } from "lucide-react";
-import { openMainView } from "../openMainView";
+import { Archive, ListChecks } from "lucide-react";
 import { openTodosView, useTodos } from "../store/todos";
 import { openCount } from "../todos";
 import { useAppStore } from "../store/app";
@@ -119,7 +119,6 @@ export function SidebarFooterNav({
   const recapOpen = useWeeklyRecapStore((s) => s.open);
   const archived = useArchivedCount();
   const showArchive = useAppStore((s) => s.view === "archive");
-  const showDisk = useAppStore((s) => s.view === "disk");
   const showTodos = useAppStore((s) => s.view === "todos");
   const showPorts = useAppStore((s) => s.view === "ports");
   const projectPorts = useListeningPorts((s) => projectPortCount(s.overview?.ports ?? []));
@@ -134,6 +133,7 @@ export function SidebarFooterNav({
   // The sidebar row's popup; in More, the row opens the same panel beside it.
   const gallery = useGalleryNavEntry();
   const lessons = useLessonsNavEntry();
+  const disk = useDiskNavEntry();
   const keepAwake = useFooterKeepAwake({ peers, footerRef, inSidebar: inSidebar.includes("awake") });
 
   // Agents in the global Terminals report under the reserved key, which no
@@ -289,14 +289,7 @@ export function SidebarFooterNav({
           </span>
         ) : undefined,
     },
-    disk: {
-      id: "disk",
-      label: "Disk space",
-      icon: <HardDrive size={14} strokeWidth={2} />,
-      active: showDisk,
-      onSelect: () => openMainView("disk"),
-      description: "Free up space from builds, installed packages, old test runs and caches.",
-    },
+    disk,
     usage: {
       id: "usage",
       label: "Usage",

@@ -6,7 +6,8 @@ import type { ActionInfo } from "../types";
 import type { PopupPayload } from "./popupTypes";
 
 const openUrl = vi.hoisted(() => vi.fn());
-vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: openUrl, EventsOnReady: vi.fn() }));
+vi.mock("../../bridge/runtime", () => ({ BrowserOpenURL: openUrl, EventsOnReady: vi.fn(), EventsOn: () => () => {} }));
+vi.mock("../../bridge/commands", () => ({ ForgetPageErrors: async () => {}, FramedPageErrors: async () => {} }));
 
 import { InlinePopupFrame } from "./InlinePopupFrame";
 import { givenInputs, PageRunContext, pageOutput, pageRunAskOf, type PageRunner } from "./pageRun";
@@ -80,9 +81,10 @@ describe("a framed page", () => {
         </PageRunContext.Provider>,
       );
     });
-    const page = container.querySelector("iframe")!.contentWindow!;
     const replies: unknown[] = [];
-    page.postMessage = ((message: unknown) => replies.push(message)) as typeof page.postMessage;
+    // happy-dom loads no page from a frame's `data:` address.
+    const page = { postMessage: (message: unknown) => replies.push(message) } as unknown as Window;
+    Object.defineProperty(container.querySelector("iframe"), "contentWindow", { value: page });
     const ask = async (data: unknown) => {
       await act(async () => {
         window.dispatchEvent(new MessageEvent("message", { data, source: page }));

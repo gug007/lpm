@@ -17,6 +17,15 @@ impl Registry {
         self.viewers.values().any(|v| v.guest == guest)
     }
 
+    /// How many people are in a shared tab right now.
+    pub(super) fn people_here(&self) -> usize {
+        self.shares
+            .iter()
+            .flat_map(|s| &s.guests)
+            .filter(|g| self.connected(&g.id))
+            .count()
+    }
+
     /// What guest `g` is told about the share: their own access, and the other
     /// people watching right now.
     pub(super) fn info(&self, s: &Share, g: &Guest) -> Value {

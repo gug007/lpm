@@ -19,9 +19,17 @@ const title = () =>
 /** Takes a file out of the Gallery behind an Undo: hidden now, moved to the
  *  Trash once the toast runs out. Trashing more while it shows adds to it. */
 export function trashGalleryItem(item: GalleryItem): void {
-  if (batch.some((held) => held.path === item.path)) return;
-  batch.push(item);
-  useGalleryStore.getState().setTrashing([item.path], true);
+  trashGalleryItems([item]);
+}
+
+export function trashGalleryItems(items: readonly GalleryItem[]): void {
+  const fresh = items.filter((item) => !batch.some((held) => held.path === item.path));
+  if (fresh.length === 0) return;
+  batch.push(...fresh);
+  useGalleryStore.getState().setTrashing(
+    fresh.map((item) => item.path),
+    true,
+  );
   showUndoCloseToast({
     toastId: TOAST_ID,
     title: title(),

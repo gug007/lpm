@@ -14,6 +14,7 @@ import { TalkPickMenu } from "./TalkPickMenu";
 import { TalkPlanRow } from "./TalkPlanRow";
 import { TalkServicesMenu } from "./TalkServicesMenu";
 import { TalkShown } from "./TalkShown";
+import { TalkStepCommand } from "./TalkStepCommand";
 import { TALK_ICON_BUTTON, TALK_QUIET_ACTION, TALK_TITLE_MENU } from "./talkStyles";
 
 const VERB_ICON: Record<TalkVerb, typeof Play> = { start: Play, stop: Square, restart: RotateCw, action: Zap };
@@ -77,6 +78,7 @@ export function TalkStepRows({ plan, part, onPicked }: TalkStepRowsProps) {
               status={status[i] ?? "idle"}
               last={i === plan.steps.length - 1}
               title={verb}
+              detail={step.do === "action" && <TalkStepCommand step={step} />}
               note={status[i] === "failed" ? error : undefined}
             >
               <div className="flex min-w-0 flex-1 items-center gap-1">

@@ -7,6 +7,7 @@ import cx.lpm.mobile.core.data.machines.MachineImportStatus
 import cx.lpm.mobile.core.data.machines.MachineSection
 import cx.lpm.mobile.core.data.machines.machineRows
 import cx.lpm.mobile.core.data.projects.ProjectsState
+import cx.lpm.mobile.core.model.AutomationAtWork
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
 import cx.lpm.mobile.core.model.RemoteMachine
@@ -81,6 +82,37 @@ class ListRowsTest {
             emptyList<EdgeTone>(),
             header(RowInputs(expanded = mapOf("g1" to true))).foldedAgents
         )
+    }
+
+    @Test
+    fun `a shut folder counts what its agents need, but not the finished ones`() {
+        fun entry(n: Int, value: String) = StatusEntry("claude_code_$n", value, 0, 500, "t$n", 0, 0)
+        val state = ProjectsState(
+            projects = listOf(
+                project(
+                    "blog",
+                    statusEntries = listOf(
+                        entry(1, "Running"),
+                        entry(2, "Waiting"),
+                        entry(3, "Waiting"),
+                        entry(4, "Done")
+                    )
+                ),
+                project("design", statusEntries = listOf(entry(5, "Error")))
+            ),
+            groups = listOf(folder.copy(members = listOf("blog", "design"), collapsed = true))
+        )
+        fun rollup(inputs: RowInputs) = state.listRows(inputs)
+            .filterIsInstance<ProjectsListRow.FolderEntry>().single().rollup
+        assertEquals(FolderRollup(problems = 1, waiting = 2, working = 1), rollup(RowInputs()))
+        fun automation(needsYou: Boolean) =
+            AutomationAtWork("triage", "Triage", "blog", needsYou, null, true, false)
+        val automations = mapOf("blog" to listOf(automation(true), automation(false)))
+        assertEquals(
+            FolderRollup(problems = 1, waiting = 3, working = 2),
+            rollup(RowInputs(automations = automations))
+        )
+        assertTrue(rollup(RowInputs(expanded = mapOf("g1" to true))).isEmpty)
     }
 
     @Test

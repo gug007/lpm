@@ -137,6 +137,71 @@ class MacKeepAwakeTest {
     }
 
     @Test
+    fun waitingAgentsAreToldFromThoseAtWork() {
+        val agents = base.copy(
+            mode = MacKeepAwake.Mode.Agents,
+            active = true,
+            power = MacKeepAwake.Power.Awake,
+            countWaiting = true
+        )
+        fun MacKeepAwake.says(left: Double? = null) = line(left, now, zone)
+        assertEquals(
+            "2 agents working, 1 waiting for you. Stays awake 5 min after the last one finishes.",
+            agents.copy(agents = 3, waiting = 1).says()
+        )
+        assertEquals(
+            "1 agent waits for you. Stays awake 5 min after the last one finishes, " +
+                "then goes to sleep.",
+            agents.copy(agents = 1, waiting = 1, sleepAfter = true).says()
+        )
+        val left = agents.copy(waiting = 1, countWaiting = false)
+        assertEquals(
+            "1 agent waits for you. Can sleep in 3:41 unless you answer.",
+            left.says(221.0)
+        )
+        assertEquals(
+            "2 agents wait for you. Stays awake once one works again.",
+            left.copy(waiting = 2).says()
+        )
+        assertEquals(
+            "On battery, so Studio can sleep while 1 agent is working.",
+            agents.copy(agents = 2, waiting = 1, power = MacKeepAwake.Power.Battery)
+                .pausedNote("Studio")
+        )
+    }
+
+    @Test
+    fun aSetTimeSaysWhatComesAfterIt() {
+        val timed = base.copy(
+            mode = MacKeepAwake.Mode.Timed,
+            active = true,
+            agentsAfter = true,
+            countWaiting = true
+        )
+        val line = timed.line(7200.0, now, zone)
+        assertTrue(line, line.endsWith("2 h left, then while agents work."))
+        assertEquals("then while agents work", timed.afterSetTime)
+        assertEquals(MacKeepAwake.AFTER_USUAL, timed.copy(agentsAfter = false).afterSetTime)
+        val older = base.copy(mode = MacKeepAwake.Mode.Agents)
+        assertEquals(MacKeepAwake.AFTER_USUAL, older.afterSetTime)
+    }
+
+    @Test
+    fun offNamesWhatStillHoldsIt() {
+        fun MacKeepAwake.says() = line(null, now, zone)
+        assertEquals(
+            "Only remote control keeps it awake.",
+            base.copy(reach = "phones").says()
+        )
+        val sharing = base.copy(sharing = true, power = MacKeepAwake.Power.Awake)
+        assertEquals("Only a shared tab keeps it awake.", sharing.says())
+        assertEquals(
+            "Sleeps on its usual schedule.",
+            sharing.copy(power = MacKeepAwake.Power.Battery).says()
+        )
+    }
+
+    @Test
     fun pausedSaysWhyAndWhatItLeavesAtRisk() {
         val always = base.copy(mode = MacKeepAwake.Mode.Always, active = true)
         val low = always.copy(power = MacKeepAwake.Power.Low)

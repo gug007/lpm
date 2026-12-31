@@ -8,6 +8,7 @@ import type { LiveSupportChat } from "../../support/supportChatStore";
 import { GLOBAL_TERMINALS_KEY } from "../../terminals";
 import { ConversationView } from "../conversation/ConversationView";
 import type { ConversationActions } from "../conversation/conversationScope";
+import { supportOwnWords } from "../../support/supportOwnWords";
 import { terminalChatActions } from "../conversation/terminalChatActions";
 
 // The whole checkout in the user's editor, where every change can be read; the
@@ -39,7 +40,7 @@ export function SupportConversation({
   shown: boolean;
   onShowTerminal: () => void;
 }) {
-  const { terminalId, cwd } = chat;
+  const { terminalId, cwd, report, images, attachments } = chat;
   const status = paneAgentStatus(useGlobalTerminalStatus(), terminalId);
   const latest = useRef({ label, session });
   latest.current = { label, session };
@@ -58,8 +59,9 @@ export function SupportConversation({
       }),
       reviewChanges: () => void reviewInEditor(cwd),
       showTerminal: onShowTerminal,
+      own: supportOwnWords({ report, images, attachments }),
     }),
-    [terminalId, historyKey, cwd, onShowTerminal],
+    [terminalId, historyKey, cwd, onShowTerminal, report, images, attachments],
   );
 
   return (

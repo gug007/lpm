@@ -1,7 +1,8 @@
 import { useCallback, useRef, useState } from "react";
 import { ConfirmDialog } from "../ui/ConfirmDialog";
 import { DisconnectPeerDialog } from "./DisconnectPeerDialog";
-import { PeerHostRevokeDevice, PeerRemove } from "../../../bridge/commands";
+import { PeerHostRevokeDevice } from "../../../bridge/commands";
+import { disconnectPeer } from "../../peer/disconnectPeer";
 import type { PeerClient, PeerHostDevice, PeerHostState } from "../../peer/usePeerState";
 import { usePeerConnect } from "../../peer/usePeerConnect";
 import { useHostInvite } from "../../peer/useHostInvite";
@@ -41,6 +42,7 @@ export function MachinesSection({
 }) {
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState<"any" | "invite" | null>(null);
+  const [again, setAgain] = useState<PeerClient | null>(null);
   const [disconnecting, setDisconnecting] = useState<PeerClient | null>(null);
   const [revoking, setRevoking] = useState<PeerHostDevice | null>(null);
   const connect = usePeerConnect({ peers, host, refresh, cancelOnUnmount: cancelPairingOnLeave });
@@ -54,15 +56,16 @@ export function MachinesSection({
   // or invite came to isn't about the next one.
   const visit = useRef(0);
   const { startOver } = connect;
-  const { clearNote } = invite;
+  const { startOver: forgetInvite } = invite;
   const showAdd = useCallback(
-    (next: "any" | "invite" | null) => {
+    (next: "any" | "invite" | null, peer: PeerClient | null = null) => {
       visit.current++;
       startOver();
-      clearNote();
+      forgetInvite();
       setAdding(next);
+      if (next) setAgain(peer);
     },
-    [startOver, clearNote],
+    [startOver, forgetInvite],
   );
 
   // A computer that pairs closes Add a Mac; one that fails leaves it open with
@@ -80,8 +83,11 @@ export function MachinesSection({
     setOpen(null);
     showAdd("invite");
   };
-  const disconnectKeepsAccess =
-    !!disconnecting && entries.some((e) => e.peer?.slug === disconnecting.slug && e.device);
+  const pairAgain = (peer: PeerClient) => {
+    setOpen(null);
+    showAdd("invite", peer);
+  };
+  const opener = entries.find((e) => e.peer && e.peer.slug === disconnecting?.slug)?.device ?? null;
 
   return (
     <section className="mt-8" data-settings-row={rowProps("connections.sync").id}>
@@ -105,7 +111,7 @@ export function MachinesSection({
               onDisconnect={setDisconnecting}
               onRemoveAccess={setRevoking}
               onAllow={() => void invite.create()}
-              onPairAgain={pasteInvite}
+              onPairAgain={() => pairAgain(peer)}
             />
           ) : (
             device && (
@@ -163,6 +169,7 @@ export function MachinesSection({
               ? `Nothing connected yet. Open ${M.anotherMachine}'s projects here, or let it open yours.`
               : "Paste the invite it created, or create one for it."
           }
+          settingsRow="connections.addMac"
           onClick={() => showAdd("any")}
         />
       </Group>
@@ -173,26 +180,29 @@ export function MachinesSection({
       <AddMachineModal
         open={adding !== null}
         focusInvite={adding === "invite"}
+        again={again}
         onClose={() => showAdd(null)}
         connect={connect}
         onPaired={closeOnPair}
         host={host}
         refresh={refresh}
         invite={invite}
+        onRemoveAccess={setRevoking}
       />
       <DisconnectPeerDialog
         open={disconnecting !== null}
         name={disconnecting?.alias || disconnecting?.host || ""}
         noun={disconnecting ? peerNoun(disconnecting) : "Mac"}
-        keepsAccess={disconnectKeepsAccess}
+        opensThis={!!opener}
         onCancel={() => setDisconnecting(null)}
-        onConfirm={() => {
-          if (disconnecting) void PeerRemove(disconnecting.slug).then(refresh);
+        onConfirm={(bothWays) => {
+          if (disconnecting) void disconnectPeer(disconnecting.slug, bothWays ? opener?.id : undefined).then(refresh);
           setDisconnecting(null);
         }}
       />
       <ConfirmDialog
         open={revoking !== null}
+        zIndexClassName="z-[70]"
         title={`Remove access for ${revoking?.name || M.Noun}`}
         variant="destructive"
         confirmLabel="Remove access"
@@ -216,6 +226,7 @@ export function MachinesSection({
         peerName={sync.preview?.name ?? ""}
         items={sync.preview?.items ?? []}
         keeps={sync.preview?.keeps}
+        inStep={sync.preview?.inStep}
         onClose={sync.closePreview}
         onSynced={() => void sync.refreshAll()}
       />

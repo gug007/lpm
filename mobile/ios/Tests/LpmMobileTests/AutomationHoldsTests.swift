@@ -54,8 +54,6 @@ final class AutomationHoldsTests: XCTestCase {
         XCTAssertEqual(automationCommandLog("\n\n\u{1B}[32m  ok\u{1B}[0m a.test\r\n10%\r50%\r100%\r\n\n"), "  ok a.test\n100%")
         XCTAssertEqual(automationCommandTail((1...30).map(String.init).joined(separator: "\n"), maxLines: 2), "29\n30")
         XCTAssertNil(automationCommandLog(" \n\n"))
-        let pieces = automationCommandPieces(String(repeating: "x", count: 1000) + "\ny")
-        XCTAssertEqual(pieces, [[400, 400, 200].map { String(repeating: "x", count: $0) }.joined(separator: "\n") + "\ny"])
     }
 
     func testOnlyWhatACommandPrintedIsShownAsOutput() {

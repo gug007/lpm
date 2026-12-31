@@ -29,6 +29,9 @@ class DemoServer(
     /** All mutable demo state (see [DemoWorld]). */
     internal val world = DemoWorld(clock)
 
+    /** The folders made in the picker, by the folder they are in. */
+    internal val madeDirs = mutableMapOf<String, List<String>>()
+
     private val handlers = mutableMapOf<String, (Dict) -> Unit>()
 
     internal val verbs: Set<String> get() = handlers.keys
@@ -42,6 +45,7 @@ class DemoServer(
         registerTerminalsHandlers()
         registerAgentHandlers()
         registerModeHandlers()
+        registerChatModelHandlers()
         registerTalkHandlers()
         registerRunAfterHandlers()
         registerTellWhenHandlers()
@@ -89,6 +93,7 @@ class DemoServer(
         registerLimitsHandlers()
         registerKeepAwakeHandlers()
         registerPowerHandlers()
+        registerDiskHandlers()
         registerSignInStopHandlers()
         registerTabShareHandlers()
         registerUploadHandlers()

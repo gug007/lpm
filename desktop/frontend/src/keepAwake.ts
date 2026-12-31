@@ -1,5 +1,4 @@
 import { count } from "./count";
-import { shortWhenLabel } from "./sendLater/time";
 
 // Keep awake (keepawake_session.rs): keep a machine awake while agents work and
 // for a while after, for a set time, or until turned off. What the backend
@@ -24,7 +23,23 @@ export interface KeepAwakeState {
   screenSupported: boolean;
   mode: KeepAwakeMode;
   active: boolean;
+  /** The agents that hold it: those at work, and those waiting for an answer
+   *  while they count. */
   agents: number;
+  /** Agents waiting for an answer, whether they hold it or not. */
+  waiting: number;
+  /** Null from an lpm that always counts them. */
+  countWaiting: boolean | null;
+  /** The set time goes back to following agents when it ends. */
+  agentsAfter: boolean;
+  /** Somebody is in a tab it shares, which holds it whatever the mode. */
+  sharing: boolean;
+  /** What the switch under Mobile devices holds it for right now. */
+  reach: "phones" | "computers" | null;
+  /** It goes to sleep once its agents finish, this one time. */
+  sleepAfter: boolean;
+  canSleep: boolean;
+  canLock: boolean;
   /** Milliseconds until a set time or the after-agents countdown ends. */
   endsIn: number | null;
   tailMinutes: number;
@@ -39,6 +54,8 @@ export interface KeepAwakePrefs {
   screen?: boolean;
   battery?: boolean;
   floor?: number;
+  countWaiting?: boolean;
+  sleepAfter?: boolean;
 }
 
 export const TIME_PRESETS = [30, 60, 120, 240, 480];
@@ -63,6 +80,14 @@ export function readKeepAwake(raw: unknown): KeepAwakeState | null {
     mode: r.mode as KeepAwakeMode,
     active: r.active === true,
     agents: num(r.agents, 0),
+    waiting: num(r.waiting, 0),
+    countWaiting: typeof r.countWaiting === "boolean" ? r.countWaiting : null,
+    agentsAfter: r.agentsAfter === true,
+    sharing: r.sharing === true,
+    reach: r.reach === "phones" || r.reach === "computers" ? r.reach : null,
+    sleepAfter: r.sleepAfter === true,
+    canSleep: r.canSleep === true,
+    canLock: r.canLock === true,
     endsIn: typeof r.endsIn === "number" ? r.endsIn : null,
     tailMinutes: num(r.tailMinutes, 5),
     screen: r.screen === true,
@@ -124,6 +149,30 @@ export function tailChoices(current: number): number[] {
 
 const agents = (n: number) => count(n, "agent", "agents");
 
+/** The agents that hold it, told apart: at work, and waiting for an answer. */
+export function holdingAgents(state: KeepAwakeState): { working: number; waiting: number } {
+  const waiting = state.countWaiting ? Math.min(state.waiting, state.agents) : 0;
+  return { working: state.agents - waiting, waiting };
+}
+
+/** "2 agents working", "1 agent waits for you", "2 agents working, 1 waiting for you". */
+export function holdingText(state: KeepAwakeState): string {
+  const { working, waiting } = holdingAgents(state);
+  if (working === 0) return waitingText(waiting);
+  return waiting > 0 ? `${agents(working)} working, ${waiting} waiting for you` : `${agents(working)} working`;
+}
+
+export const waitingText = (n: number) => `${agents(n)} ${n === 1 ? "waits" : "wait"} for you`;
+
+/** What holds it though no mode does: a shared tab, or the switch under Mobile
+ *  devices. */
+export function heldFor(state: KeepAwakeState): string | null {
+  if (state.active) return null;
+  if (state.sharing && state.power === "awake") return "a shared tab";
+  if (!state.reach) return null;
+  return state.reach === "phones" ? "remote control" : "Allow control";
+}
+
 /** What is left, in ms, at `now` for a state received with `endsAt`. */
 export function leftAt(endsAt: number | null, now: number): number | null {
   return endsAt === null ? null : Math.max(0, endsAt - now);
@@ -163,7 +212,7 @@ export function keepAwakeCupLabel(state: KeepAwakeState, left: number | null): s
     if (state.power === "low") return `battery at ${state.floor}% or less, so not held`;
     return "couldn't keep it awake";
   }
-  if (state.mode === "agents" && state.agents > 0) return `${agents(state.agents)} working`;
+  if (state.mode === "agents" && state.agents > 0) return holdingText(state);
   if (left !== null) return `${span(Math.max(1, Math.ceil(left / 60_000)))} left`;
   if (state.mode === "agents") return "ready for the next agent";
   return "until you turn it off";
@@ -196,71 +245,14 @@ export function keepAwakeBadge(state: KeepAwakeState | null, left: number | null
   }
 }
 
-/** The sentence under the menu's title, saying what holds and until when. */
-export function keepAwakeLine(state: KeepAwakeState, left: number | null, now = Date.now()): string {
-  switch (state.mode) {
-    case "off":
-      return "Sleeps on its usual schedule.";
-    case "agents": {
-      if (state.agents > 0) {
-        const working = `${agents(state.agents)} working.`;
-        return state.tailMinutes > 0
-          ? `${working} Stays awake ${span(state.tailMinutes)} after the last one finishes.`
-          : `${working} Can sleep as soon as the last one finishes.`;
-      }
-      if (left !== null) return `Agents finished. Can sleep in ${clock(left)} unless another one starts.`;
-      return "No agent is working. Stays awake when the next one starts.";
-    }
-    case "timed": {
-      const ms = left ?? 0;
-      return `Awake until ${shortWhenLabel(now + ms, now)} · ${span(Math.ceil(ms / 60_000))} left.`;
-    }
-    default:
-      return "Awake until you turn it off.";
-  }
-}
-
 export type KeepAwakeStatus = "off" | "waiting" | "awake" | "paused";
 
 /** The pill beside the menu's title: Off, Waiting (for an agent), Awake (held
- *  now) or Paused (on, but battery or the system lets it sleep). */
+ *  now, by a mode or by something else) or Paused (on, but battery or the system lets it sleep). */
 export function keepAwakeStatus(state: KeepAwakeState): KeepAwakeStatus {
-  if (state.mode === "off") return "off";
   if (keepAwakeStopped(state)) return "paused";
-  return state.active ? "awake" : "waiting";
-}
-
-/** A short line in runs, the `strong` ones set bold. */
-export type KeepAwakeWords = Array<string | { strong: string }>;
-
-/** The line under the menu's title: what holds it, and until when. */
-export function keepAwakeSummary(
-  state: KeepAwakeState,
-  left: number | null,
-  machine: string,
-  now = Date.now(),
-): KeepAwakeWords {
-  const stopped = keepAwakePowerNote(state, machine);
-  if (stopped) return [stopped];
-  switch (state.mode) {
-    case "off":
-      return ["Sleeps on its usual schedule"];
-    case "agents":
-      if (state.agents > 0) {
-        return [
-          { strong: agents(state.agents) },
-          state.tailMinutes > 0 ? ` working · then ${span(state.tailMinutes)} more` : " working · can sleep when they finish",
-        ];
-      }
-      if (left !== null) return ["Agents finished · can sleep in ", { strong: clock(left) }];
-      return ["Turns on when an agent starts"];
-    case "timed": {
-      const ms = left ?? 0;
-      return ["Until ", { strong: shortWhenLabel(now + ms, now) }, ` · ${span(Math.max(1, Math.ceil(ms / 60_000)))} left`];
-    }
-    default:
-      return ["Until you turn it off or quit lpm"];
-  }
+  if (state.active || heldFor(state)) return "awake";
+  return state.mode === "off" ? "off" : "waiting";
 }
 
 /** Why it isn't held right now although a mode is on, if that's the case. */
@@ -276,21 +268,6 @@ export function keepAwakePowerNote(state: KeepAwakeState, thisMachine: string): 
     default:
       return null;
   }
-}
-
-/** What the heads-up says, for `machine` ("This Mac", or a connected one's name). */
-export function keepAwakeHeadsUp(
-  machine: string,
-  reason: string | undefined,
-  endsIn: number,
-): { title: string; description: string } {
-  return {
-    title: `${machine} can sleep in ${Math.max(1, Math.ceil(endsIn / 60_000))} min`,
-    description:
-      reason === "timed"
-        ? "The time you set is running out."
-        : "Agents finished, and the time after them is running out.",
-  };
 }
 
 /** When the clock next reads `hours`:`minutes` after `now` (today while that's

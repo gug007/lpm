@@ -31,10 +31,13 @@ final class DictationStore {
     private(set) var heard = ""
 
     @ObservationIgnored let meter = DictationMeter()
-    /// Makes a take's engine; the hint ("talk") tells the Mac's VoiceToText what the words are likely to name.
+    /// A take's hint when its words are for `project`, whose names go ahead of the Mac's other projects'.
+    static func hint(for project: String) -> String { "project:" + project }
+
+    /// Makes a take's engine; the hint ("talk", or a project's) tells the Mac's VoiceToText what the words are likely to name.
     @ObservationIgnored var makeEngine: @MainActor (_ hint: String?) -> DictationEngine = { _ in SpeechDictationEngine() }
-    /// Runs before the microphone opens: read-aloud can't share it.
-    @ObservationIgnored var willRecord: (() -> Void)?
+    /// Told before the microphone opens, and once the take is over: read-aloud can't share it.
+    @ObservationIgnored var onMicrophone: ((_ open: Bool) -> Void)?
 
     /// Outlives a failed take only while its audio can be sent again.
     @ObservationIgnored private var engine: DictationEngine?
@@ -110,7 +113,7 @@ final class DictationStore {
         length = 0
         heard = ""
         phase = .starting
-        willRecord?()
+        onMicrophone?(true)
         let engine = makeEngine(hint)
         self.engine = engine
         Haptics.tap()
@@ -206,6 +209,7 @@ final class DictationStore {
         heard = ""
         meter.level = 0
         phase = .failed(failure)
+        onMicrophone?(false)
         Haptics.warning()
         failed?(failure)
     }
@@ -220,5 +224,6 @@ final class DictationStore {
         heard = ""
         meter.level = 0
         phase = .idle
+        onMicrophone?(false)
     }
 }

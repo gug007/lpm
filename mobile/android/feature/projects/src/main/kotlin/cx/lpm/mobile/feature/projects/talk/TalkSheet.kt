@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.zIndex
 import cx.lpm.mobile.core.data.talk.TalkPhase
+import cx.lpm.mobile.core.data.talk.TalkState
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.ModalSheetState
@@ -51,7 +52,10 @@ import cx.lpm.mobile.feature.projects.R
 internal class TalkSheetActions(
     val setText: (String) -> Unit = {},
     val makePlan: () -> Unit = {},
-    val tryAgain: () -> Unit = {},
+    /** The sentence in the field again, or from a change that failed, the change. */
+    val edit: () -> Unit = {},
+    /** The same, said instead of typed: an empty field and a new take. */
+    val sayAgain: () -> Unit = {},
     val close: () -> Unit = {},
     /** Cancel: back to the plan a change was being said to, or the sheet shut. */
     val cancel: () -> Unit = close,
@@ -122,6 +126,7 @@ internal fun TalkSheetContent(
             }
 
             is TalkPhase.Failed -> Failed(
+                talk = talk,
                 title = stringResource(
                     if (phase.unsupported) {
                         R.string.talk_unsupported_title
@@ -133,7 +138,8 @@ internal fun TalkSheetContent(
                 way = stringResource(
                     if (talk.changing) R.string.talk_back_to_plan else R.string.cancel
                 ),
-                onTryAgain = actions.tryAgain,
+                onSayAgain = actions.sayAgain,
+                onEdit = actions.edit,
                 onCancel = actions.cancel
             )
         }
@@ -172,10 +178,12 @@ private fun Waiting(sentence: String, onClose: () -> Unit) {
 
 @Composable
 private fun Failed(
+    talk: TalkState,
     title: String,
     message: String,
     way: String,
-    onTryAgain: () -> Unit,
+    onSayAgain: () -> Unit,
+    onEdit: () -> Unit,
     onCancel: () -> Unit
 ) {
     val colors = LpmTheme.colors
@@ -189,12 +197,14 @@ private fun Failed(
             )
             Text(message, style = type.callout, color = colors.secondaryLabel)
         }
+        TalkHeard(talk)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             TalkSheetButton(
-                text = stringResource(R.string.talk_try_again),
-                onClick = onTryAgain,
+                text = stringResource(R.string.talk_say_again),
+                onClick = onSayAgain,
                 prominent = true
             )
+            TalkSheetButton(text = stringResource(R.string.talk_edit), onClick = onEdit)
             TalkSheetButton(text = way, onClick = onCancel)
         }
     }

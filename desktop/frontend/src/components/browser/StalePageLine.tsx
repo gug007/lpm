@@ -11,13 +11,15 @@ interface StalePageLineProps {
   onCancel: () => void;
 }
 
-/** Under the toolbar, once Reload couldn't reach the page's server. */
+/** Under the toolbar, once the page's service stopped or Reload couldn't reach
+ *  its server. */
 export function StalePageLine({ server, service, up, onStart, onCancel }: StalePageLineProps) {
+  const gone = service === null ? `Nothing is running at ${server}.` : `${service} has stopped.`;
   return (
     <div className="flex items-center gap-2 border-b border-[var(--border)] bg-[var(--bg-secondary)] py-1 pl-3 pr-2 text-xs text-[var(--text-secondary)]">
       <span aria-hidden className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--accent-amber)]" />
       <span role="status" className="min-w-0 flex-1 py-0.5">
-        {up ? `Waiting for ${service} at ${server}.` : `Nothing is running at ${server}.`} You're still seeing the page
+        {up ? `Waiting for ${service} at ${server}.` : gone} You're still seeing the page
         from before.
       </span>
       {service !== null && (

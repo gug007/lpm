@@ -3,15 +3,13 @@ import { AtSign, Copy, FolderOpen, Image, Link, Trash2 } from "lucide-react";
 import { trashHint, type GalleryItem } from "../../gallery/galleryModel";
 import { trashGalleryItem } from "../../gallery/galleryTrash";
 import { revealLabel } from "../../machineWords";
-import { toast } from "../../notifications/toast";
 import { trashName } from "../../platform";
-import { copyImage } from "../conversation/media/copyImage";
 import { copyAbsolutePath, copyText, revealInFinder } from "../files/fileActions";
 import { mentionTarget } from "../files/mentionInAgent";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
-import { mentionHint, mentionInPrompt } from "./galleryActions";
+import { copyPicture, mentionHint, mentionInPrompt } from "./galleryActions";
 
 interface GalleryTileMenuProps {
   x: number;
@@ -32,10 +30,6 @@ export function GalleryTileMenu({ x, y, item, image, project, projectName, onClo
     onClose();
   };
   const canMention = project !== null && mentionTarget(project) !== null;
-  const copyPicture = (src: string) =>
-    void copyImage(src)
-      .then(() => toast.success("Image copied"))
-      .catch((err: unknown) => toast.error("Couldn't copy the image", { description: String(err) }));
   return createPortal(
     <ContextMenuShell x={x} y={y} minWidth={190} onClose={onClose}>
       <ContextMenuItem
@@ -46,7 +40,7 @@ export function GalleryTileMenu({ x, y, item, image, project, projectName, onClo
         onClick={close(() => project && mentionInPrompt(item, project))}
       />
       <ContextMenuSeparator />
-      {image && <ContextMenuItem label="Copy image" icon={<Image size={12} />} onClick={close(() => copyPicture(image))} />}
+      {image && <ContextMenuItem label="Copy image" icon={<Image size={12} />} onClick={close(() => void copyPicture(image))} />}
       {item.prompt && (
         <ContextMenuItem
           label="Copy prompt"

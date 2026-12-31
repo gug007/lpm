@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import source from "../../../src-tauri/src/browser_errors.js?raw";
+import source from "../../../../../mobile/shared/web/popup/page-errors.js?raw";
 import type { PageError } from "./pageErrors";
 
 interface Report {
@@ -22,6 +22,17 @@ const settle = async () => {
   for (let i = 0; i < 5; i++) await Promise.resolve();
 };
 
+function start(page: object | null = null) {
+  const key = `__lpmErrors_${tests++}`;
+  new Function(
+    source
+      .replace("__LPM_ERRORS_KEY__", `"${key}"`)
+      .replace("__LPM_ERRORS_CHANNEL__", '"lpmPageErrors"')
+      .replace("__LPM_ERRORS_PAGE__", JSON.stringify(page)),
+  )();
+  script = (window as unknown as Record<string, typeof script>)[key];
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   reports = [];
@@ -35,11 +46,7 @@ beforeEach(() => {
       },
     },
   });
-  const key = `__lpmErrors_${tests++}`;
-  new Function(
-    source.replace("__LPM_ERRORS_KEY__", `"${key}"`).replace("__LPM_ERRORS_CHANNEL__", '"lpmPageErrors"'),
-  )();
-  script = (window as unknown as Record<string, typeof script>)[key];
+  start();
 });
 
 afterEach(() => {
@@ -179,6 +186,19 @@ describe("the script in a browser tab's page", () => {
     ]);
   });
 
+  it("leaves out what the app turned down for Tauri's own scripts in the page", () => {
+    const rejected = (reason: unknown) =>
+      window.dispatchEvent(Object.assign(new Event("unhandledrejection"), { reason }));
+    rejected("Command plugin:notification|is_permission_granted not allowed by ACL");
+    rejected(
+      "notification.is_permission_granted not allowed. Permissions associated with this command: notification:default",
+    );
+    rejected("Origin header is not a valid URL");
+    rejected("Command failed");
+    after(0);
+    expect(errors()).toMatchObject([{ kind: "rejection", message: "Command failed" }]);
+  });
+
   it("leaves out answers that are fine and requests the page gave up", async () => {
     answer = () => Promise.resolve(new Response("ok"));
     await window.fetch("http://localhost/");
@@ -223,5 +243,67 @@ describe("the script in a browser tab's page", () => {
     after(1_000);
     // The other tests' scripts, still on this page, come back with it.
     expect(errors().filter((error) => error.message === "before leaving")).toHaveLength(1);
+  });
+});
+
+describe("the script in a mini app's page on a phone", () => {
+  // Beside the page there, a file's address starts with the page's own.
+  const base = () => window.location.href;
+  const thrown = (stack: string) => Object.assign(new Error("late"), { stack });
+
+  beforeEach(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    console.error = printed;
+    window.fetch = () => answer();
+    Object.assign(window, {
+      webkit: undefined,
+      lpmAndroid: { postMessage: (body: string) => reports.push(JSON.parse(body).lpmPageErrors) },
+    });
+    start({ name: "Costs", base: base(), at: 1, added: 0, shift: 0 });
+  });
+
+  afterEach(() => {
+    delete (window as { lpmAndroid?: unknown }).lpmAndroid;
+  });
+
+  it("names the page and the files beside it as the project does", () => {
+    console.error(thrown(`draw@${base()}js/app.js:7:3\nrun@${base()}:12:5`));
+    after(0);
+    expect(errors()[0]).toMatchObject({ file: "js/app.js", line: 7, stack: "draw@js/app.js:7:3\nrun@Costs:12:5" });
+  });
+
+  it("reports a file beside the page that isn't there", async () => {
+    answer = () => Promise.resolve(new Response("", { status: 404 }));
+    await window.fetch("costs.json");
+    await settle();
+    after(0);
+    expect(errors()[0]).toMatchObject({ kind: "request", message: "404 Not Found", request: "GET costs.json" });
+  });
+});
+
+describe("the script in a mini app's page whose address holds the whole page", () => {
+  const address = `data:text/html;charset=utf-8;base64,${"PGgxPkNvc3RzPC9oMT4K".repeat(300)}`;
+  const cut = address.slice(0, 1024);
+
+  beforeEach(() => {
+    window.dispatchEvent(new Event("pagehide"));
+    console.error = printed;
+    window.fetch = () => answer();
+    vi.stubGlobal("location", { href: address });
+    start({ name: "costs.html", base: "", at: 3, added: 10, shift: 4 });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("knows its lines in a stack that cuts the address short", () => {
+    const stack = `draw@${cut}:20:7\nlpm@${cut}:5:1\nglobal code@${cut}:22:1`;
+    console.error(Object.assign(new Error("late"), { stack }));
+    after(0);
+    expect(errors()[0]).toMatchObject({
+      file: "costs.html",
+      line: 10,
+      column: 7,
+      stack: "draw@costs.html:10:7\nglobal code@costs.html:12:1",
+    });
   });
 });

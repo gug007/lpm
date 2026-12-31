@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { PeerState } from "../../bridge/commands";
 import { useMounted } from "../hooks/useMounted";
+import { useSshConfigHosts } from "../hooks/useSshConfigHosts";
 import {
   parseSshTarget,
   sshAccount,
@@ -12,6 +13,7 @@ import { folderInstead } from "../peer/serverSetup";
 import { useServerSetup } from "../peer/useServerSetup";
 import { useAppStore } from "../store/app";
 import { modalInputClass, modalInputDefaults } from "../forms/styles";
+import { SshConfigHostList } from "./ssh-project/SshConfigHostList";
 import { ServerSetupSteps } from "./connections/ServerSetupSteps";
 import { ServerSetupQuestion } from "./connections/ServerSetupQuestion";
 import { SetupFailureNotice } from "./connections/SetupFailureNotice";
@@ -29,6 +31,8 @@ export function InstallLpmScreen() {
   const [value, setValue] = useState("");
   const [install, setInstall] = useState(true);
   const setup = useServerSetup();
+  const field = useRef<HTMLInputElement>(null);
+  const configHosts = useSshConfigHosts(true);
   // Backing out mid-install still pairs the server; it just shouldn't reopen
   // the picker afterwards.
   const mounted = useMounted();
@@ -54,6 +58,7 @@ export function InstallLpmScreen() {
         <span className="text-[11px] font-medium text-[var(--text-secondary)]">Server</span>
         <input
           {...modalInputDefaults}
+          ref={field}
           autoFocus
           value={value}
           disabled={setup.locked}
@@ -72,6 +77,16 @@ export function InstallLpmScreen() {
           </span>
         )}
       </label>
+      {!setup.steps && !setup.failure && (
+        <SshConfigHostList
+          hosts={configHosts}
+          typed={value}
+          onPick={(name) => {
+            setValue(name);
+            field.current?.focus();
+          }}
+        />
+      )}
       <label className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
         <input
           type="checkbox"

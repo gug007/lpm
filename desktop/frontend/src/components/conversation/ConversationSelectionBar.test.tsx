@@ -126,7 +126,7 @@ describe("ConversationSelectionBar", () => {
     show({ origin: () => origin });
     select(words("#first"), 4, words("#first"), 17);
     act(() => button("Read").click());
-    expect(tts.read).toHaveBeenCalledWith("queue retries", null, origin);
+    expect(tts.read).toHaveBeenCalledWith({ text: "queue retries", parts: [0] }, null, origin);
     expect(document.getSelection()!.toString()).toBe("");
   });
 

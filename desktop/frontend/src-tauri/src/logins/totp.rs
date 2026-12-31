@@ -49,11 +49,17 @@ impl Totp {
     }
 
     pub fn now(&self) -> Result<String, String> {
-        let unix = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_err(|e| e.to_string())?
-            .as_secs();
-        self.code_at(unix)
+        self.code_at(unix()?)
+    }
+
+    /// Seconds until the code changes.
+    pub fn left(&self) -> u64 {
+        self.left_at(unix().unwrap_or_default())
+    }
+
+    fn left_at(&self, unix: u64) -> u64 {
+        let period = self.period.max(1);
+        period - unix % period
     }
 
     pub fn code_at(&self, unix: u64) -> Result<String, String> {
@@ -74,6 +80,13 @@ impl Totp {
             width = digits as usize
         ))
     }
+}
+
+fn unix() -> Result<u64, String> {
+    Ok(std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_err(|e| e.to_string())?
+        .as_secs())
 }
 
 fn from_uri(rest: &str) -> Result<Totp, String> {
@@ -225,5 +238,13 @@ mod tests {
         assert_eq!(link("hotp/x?secret=JBSWY3DPEHPK3PXP"), OTHER_CODES);
         assert_eq!(link("totp/x?issuer=Acme"), BAD_LINK);
         assert_eq!(shown.code_at(0).unwrap().len(), 6);
+    }
+
+    #[test]
+    fn counts_down_to_the_next_code() {
+        let totp = Totp::parse("JBSWY3DPEHPK3PXP").unwrap();
+        assert_eq!((totp.left_at(0), totp.left_at(9)), (30, 21));
+        assert_eq!((totp.left_at(29), totp.left_at(30)), (1, 30));
+        assert_ne!(totp.code_at(29), totp.code_at(30));
     }
 }

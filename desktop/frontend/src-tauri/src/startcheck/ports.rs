@@ -23,9 +23,17 @@ pub(crate) fn check(app: &AppHandle, name: &str, profile: &str) -> Vec<StartItem
 
 /// The ports alone, for one service about to start with what it depends on.
 pub(crate) fn check_service(app: &AppHandle, name: &str, service: &str) -> Vec<StartItem> {
+    check_services(app, name, vec![service.into()])
+}
+
+pub(crate) fn check_services(
+    app: &AppHandle,
+    name: &str,
+    services: Vec<String>,
+) -> Vec<StartItem> {
     items(
         name,
-        &crate::portpolicy::service_conflicts(app, name, service),
+        &crate::portpolicy::services_conflicts(app, name, services),
     )
 }
 

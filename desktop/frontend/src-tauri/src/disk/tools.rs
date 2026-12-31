@@ -265,14 +265,38 @@ fn command_lines() -> Result<Vec<String>, String> {
         .collect())
 }
 
+/// Why there is nothing from [`output_within`].
+#[derive(Debug)]
+pub(super) enum ToolError {
+    /// It gave no answer at all in the time it had.
+    Silent(Duration),
+    Failed(String),
+}
+
+impl std::fmt::Display for ToolError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Silent(patience) => write!(f, "no answer after {} seconds", patience.as_secs()),
+            Self::Failed(why) => f.write_str(why),
+        }
+    }
+}
+
+impl From<ToolError> for String {
+    fn from(why: ToolError) -> Self {
+        why.to_string()
+    }
+}
+
 /// What `cmd` prints. One that takes longer than `patience` is ended.
-pub(super) fn output_within(mut cmd: Command, patience: Duration) -> Result<String, String> {
+pub(super) fn output_within(mut cmd: Command, patience: Duration) -> Result<String, ToolError> {
+    let failed = |e: std::io::Error| ToolError::Failed(e.to_string());
     let child = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| e.to_string())?;
+        .map_err(failed)?;
     let pid = child.id();
     let (done, finished) = channel();
     std::thread::spawn(move || done.send(child.wait_with_output()));
@@ -280,16 +304,16 @@ pub(super) fn output_within(mut cmd: Command, patience: Duration) -> Result<Stri
         Ok(Ok(out)) if out.status.success() => Ok(String::from_utf8_lossy(&out.stdout).into()),
         Ok(Ok(out)) => {
             let said = String::from_utf8_lossy(&out.stderr).trim().to_string();
-            Err(if said.is_empty() {
+            Err(ToolError::Failed(if said.is_empty() {
                 format!("it stopped with {}", out.status)
             } else {
                 said
-            })
+            }))
         }
-        Ok(Err(e)) => Err(e.to_string()),
+        Ok(Err(e)) => Err(failed(e)),
         Err(_) => {
             osproc::kill(pid);
-            Err(format!("no answer after {} seconds", patience.as_secs()))
+            Err(ToolError::Silent(patience))
         }
     }
 }

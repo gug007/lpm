@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useCloseOnLeave } from "../hooks/useCloseOnLeave";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
 type Place = { x: number; y: number; anchor?: undefined } | { anchor: HTMLElement; x?: undefined; y?: undefined };
@@ -19,6 +20,7 @@ export function KeepAwakeMenu({
   onClose: () => void;
   children: ReactNode;
 }) {
+  useCloseOnLeave(onClose);
   return createPortal(
     <ContextMenuShell {...place} align={align} trigger={trigger} minWidth={300} onClose={onClose}>
       {children}

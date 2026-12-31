@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { growthText } from "../../diskGrowth";
-import type { DiskGroupRow as Group } from "../../diskItems";
+import { recentBytes, type DiskGroupRow as Group } from "../../diskItems";
 import { formatDisk } from "../../formatDisk";
 import { useDisk } from "../../store/disk";
 import { ICON_ACTION } from "../ui/buttons";
@@ -13,16 +13,25 @@ import { DiskItemRow } from "./DiskItemRow";
 export function DiskGroupRow({ group }: { group: Group }) {
   const pick = useDisk((s) => s.pick);
   const earlier = useDisk((s) => s.earlier);
+  const picks = useDisk((s) => s.picks);
   const [open, setOpen] = useState(false);
   const listId = useId();
   const { id, name, text, items, bytes, chosen, state, single } = group;
   const now = Date.now();
   const grew = growthText(items, earlier, now);
+  // One with only its old part picked is ticked all the same.
+  const isAll = items.every((item) => item.checked || item.busy);
+  const recent = recentBytes(group, picks, now);
   const said = (
     <span className="min-w-0">
       <span className="block text-[13px] font-medium text-[var(--text-primary)]">{name}</span>
       <span className="block text-[12px] text-[var(--text-muted)]">{text}</span>
       {grew && <span className="block text-[12px] text-[var(--text-secondary)]">{grew}</span>}
+      {recent > 0 && (
+        <span className="block text-[12px] text-[var(--text-primary)]">
+          {formatDisk(recent)} stays, you used it in the last day
+        </span>
+      )}
     </span>
   );
 
@@ -34,7 +43,7 @@ export function DiskGroupRow({ group }: { group: Group }) {
         ) : (
           <DiskCheckbox
             state={state}
-            onToggle={(on) => pick(id, on)}
+            onToggle={() => pick(id, !isAll)}
             className="min-h-11 gap-3.5"
           >
             {said}

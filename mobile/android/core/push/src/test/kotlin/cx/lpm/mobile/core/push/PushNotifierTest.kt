@@ -11,6 +11,7 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import androidx.test.core.app.ApplicationProvider
 import cx.lpm.mobile.core.data.agents.AgentDialogStore
 import cx.lpm.mobile.core.data.push.DemoAlerts
+import cx.lpm.mobile.core.data.push.DiskNotice
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
 import cx.lpm.mobile.core.data.push.PushKind
 import cx.lpm.mobile.core.data.session.SessionStore
@@ -389,6 +390,27 @@ class PushNotifierTest {
                 project = "",
                 kind = NotificationOpenTarget.Kind.KeepAwake,
                 itemId = null
+            ),
+            NotificationOpenTarget.from(opens::getStringExtra)
+        )
+    }
+
+    @Test
+    fun aFullDiskOpensTheCardThatFreesSpace() = runTest {
+        val (notifier, t) = notifier()
+        val key = t.credentials.loadPushKey()!!
+        val low =
+            """{"serverId":"srv-2","target":"keepAwake","title":"Studio is low on disk space",""" +
+                """"body":"21 GB is free.","ts":7,"key":"disk","low":true}"""
+        notifier.handle(mapOf("blob" to seal(low, key)))
+        val opens = shadowOf(shown().single().contentIntent).savedIntent
+        assertEquals(
+            NotificationOpenTarget(
+                serverId = "srv-2",
+                project = "",
+                kind = NotificationOpenTarget.Kind.Disk,
+                itemId = null,
+                diskNotice = DiskNotice("Studio is low on disk space", "21 GB is free.")
             ),
             NotificationOpenTarget.from(opens::getStringExtra)
         )

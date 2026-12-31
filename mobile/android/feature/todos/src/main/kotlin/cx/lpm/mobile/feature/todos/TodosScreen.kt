@@ -65,6 +65,7 @@ fun TodosRoute(
     onBack: (() -> Unit)?,
     onOpenTab: (project: String, terminalId: String) -> Unit,
     onOpenFile: (path: String) -> Unit,
+    onOpenChanges: (project: String) -> Unit,
     modifier: Modifier = Modifier,
     leading: (@Composable () -> Unit)? = null,
     windowInsets: WindowInsets = WindowInsets.statusBars,
@@ -82,7 +83,7 @@ fun TodosRoute(
     TodosScreen(
         state = state,
         onBack = onBack,
-        actions = todosActions(viewModel, onOpenTab, media),
+        actions = todosActions(viewModel, onOpenTab, onOpenChanges, media),
         modifier = modifier,
         leading = leading,
         windowInsets = windowInsets
@@ -104,6 +105,8 @@ class TodosActions(
     val runInOpenTab: (Todo, tab: String, send: Boolean) -> Unit = { _, _, _ -> },
     val loadTabs: (project: String) -> Unit = {},
     val openTab: (project: String, terminalId: String) -> Unit = { _, _ -> },
+    val loadResult: (Todo) -> Unit = {},
+    val openChanges: (project: String) -> Unit = {},
     val clearError: () -> Unit = {},
     val media: ConversationMediaActions = ConversationMediaActions()
 )
@@ -111,6 +114,7 @@ class TodosActions(
 internal fun todosActions(
     viewModel: TodosViewModel,
     openTab: (project: String, terminalId: String) -> Unit,
+    openChanges: (project: String) -> Unit,
     media: ConversationMediaActions
 ) = TodosActions(
     refresh = viewModel::refresh,
@@ -126,6 +130,8 @@ internal fun todosActions(
     runInOpenTab = viewModel::runInOpenTab,
     loadTabs = viewModel::loadTabs,
     openTab = openTab,
+    loadResult = viewModel::loadResult,
+    openChanges = openChanges,
     clearError = viewModel::clearError,
     media = media
 )

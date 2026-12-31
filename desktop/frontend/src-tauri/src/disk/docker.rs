@@ -5,19 +5,21 @@
 //! computer is asked, never one it's set to use on a server. On Windows its disk
 //! doesn't shrink again.
 use super::auto::UNUSED_DAYS;
-use super::tools::output_within;
+use super::tools::{output_within, ToolError};
 use super::{unix, Aged, Group, Item, Look, Place, DAY};
+use crate::ttl_cache::TtlCache;
 use crate::{osproc, sys};
 use serde_json::Value;
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 pub(super) const PLACE: &str = "docker";
 const SOON: Duration = Duration::from_secs(20);
 const LONG: Duration = Duration::from_secs(120);
+const QUICK: Duration = Duration::from_secs(5);
 
-fn docker(args: &[&str], patience: Duration) -> Result<String, String> {
+fn docker(args: &[&str], patience: Duration) -> Result<String, ToolError> {
     let mut ask = osproc::command("docker");
     ask.args(args);
     output_within(ask, patience)
@@ -61,10 +63,13 @@ struct Record {
     is_free: bool,
 }
 
-fn records() -> Option<Vec<Record>> {
+fn records() -> Result<Option<Vec<Record>>, String> {
     let format = "{{json .BuildCache}}";
-    let said = docker(&["system", "df", "-v", "--format", format], LONG).ok()?;
-    records_in(&said)
+    match docker(&["system", "df", "-v", "--format", format], LONG) {
+        Ok(said) => Ok(records_in(&said)),
+        Err(why @ ToolError::Silent(_)) => Err(why.into()),
+        Err(_) => Ok(None),
+    }
 }
 
 /// None from a Docker that doesn't say this much.
@@ -126,11 +131,47 @@ fn item(records: &[Record], now: SystemTime) -> Item {
     }
 }
 
+/// Whether one runs on this computer, and not in a machine kept under one of
+/// `machines`.
+pub(super) fn is_running_outside(machines: &[PathBuf]) -> bool {
+    if !sys::which("docker") {
+        return false;
+    }
+    let is_outside = endpoint().is_some_and(|endpoint| match socket(&endpoint) {
+        Some(at) => dunce::canonicalize(at)
+            .is_ok_and(|at| !machines.iter().any(|m| dunce::canonicalize(m).is_ok_and(|m| at.starts_with(m)))),
+        // Docker Desktop on Windows.
+        None => endpoint.starts_with("npipe:////./pipe/"),
+    });
+    is_outside && docker(&["version", "--format", "{{.Server.Version}}"], QUICK).is_ok()
+}
+
+/// What it last said of what it keeps, so the line and its parts are of one answer.
+static STORED: TtlCache<(), Vec<(&'static str, u64)>> = TtlCache::new(Duration::from_secs(60));
+
+/// What its images, volumes and containers take, as `docker system df` says.
+pub(super) fn stored() -> Result<Vec<(&'static str, u64)>, String> {
+    STORED.try_get_or((), || {
+        let said = docker(&["system", "df", "--format", "{{json .}}"], LONG)?;
+        Ok(stored_in(&said))
+    })
+}
+
+fn stored_in(said: &str) -> Vec<(&'static str, u64)> {
+    let lines: Vec<Value> = said.lines().filter_map(|l| serde_json::from_str(l).ok()).collect();
+    let kinds = [("Images", "images"), ("Local Volumes", "volumes"), ("Containers", "containers")];
+    let of = |kind: &str| {
+        let line = lines.iter().find(|line| line["Type"] == kind)?;
+        size(line["Size"].as_str()?).filter(|bytes| *bytes > 0)
+    };
+    kinds.iter().filter_map(|(kind, name)| Some((*name, of(kind)?))).collect()
+}
+
 fn whole(bytes: u64) -> Item {
     Item::new(PLACE.into(), Group::Docker, "Docker build cache", bytes)
 }
 
-fn reclaimable() -> Result<u64, String> {
+fn reclaimable() -> Result<u64, ToolError> {
     let said = docker(&["system", "df", "--format", "{{json .}}"], LONG)?;
     Ok(build_cache(&said))
 }
@@ -164,11 +205,15 @@ pub(super) fn look() -> Result<Look, String> {
     if !is_here() {
         return Ok(Look::default());
     }
-    if let Some(records) = records() {
+    if let Some(records) = records()? {
         return Ok(Look::of([item(&records, SystemTime::now())]));
     }
-    // One that doesn't answer isn't running.
-    Ok(Look::of(reclaimable().ok().map(whole)))
+    match reclaimable() {
+        Ok(bytes) => Ok(Look::of([whole(bytes)])),
+        Err(why @ ToolError::Silent(_)) => Err(why.into()),
+        // One that says it can't isn't running.
+        Err(_) => Ok(Look::default()),
+    }
 }
 
 pub(super) fn clean() -> Result<u64, String> {
@@ -209,6 +254,21 @@ mod tests {
 {"Active":"0","Reclaimable":"11.2GB","Size":"12GB","TotalCount":"140","Type":"Build Cache"}"#;
         assert_eq!(build_cache(said), 11_200_000_000);
         assert_eq!(build_cache("Cannot connect to the Docker daemon"), 0);
+        assert_eq!(stored_in(said), [("images", 3_900_000_000)]);
+    }
+
+    #[test]
+    fn says_what_images_volumes_and_containers_take() {
+        let said = r#"{"Active":"2","Reclaimable":"3.1GB (80%)","Size":"24.1GB","TotalCount":"9","Type":"Images"}
+{"Active":"3","Reclaimable":"0B (0%)","Size":"1.3GB","TotalCount":"3","Type":"Containers"}
+{"Active":"0","Reclaimable":"0B","Size":"12.6GB","TotalCount":"4","Type":"Local Volumes"}
+{"Active":"0","Reclaimable":"11.2GB","Size":"12GB","TotalCount":"140","Type":"Build Cache"}"#;
+        let gb = 1_000_000_000;
+        assert_eq!(
+            stored_in(said),
+            [("images", 24_100_000_000), ("volumes", 12_600_000_000), ("containers", 13 * gb / 10)]
+        );
+        assert!(stored_in("Cannot connect to the Docker daemon").is_empty());
     }
 
     /// As Docker 29 wrote it, with two builds on the same image.

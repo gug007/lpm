@@ -9,6 +9,7 @@ use crate::copy_prune::{copied_whole, Prune};
 use crate::copy_pull::{self, Pull};
 use crate::copy_scripts::{self, Cleanup};
 use crate::copy_setup::Setup;
+use crate::copy_steps;
 use crate::copy_worktrees;
 use crate::copyports_app::with_free_slot;
 use crate::issue_branch::{self, IssueStart};
@@ -772,10 +773,6 @@ pub(crate) fn remove_linked_worktree(
 
 /// Login shell (`-ilc`) so PATH and version managers (nvm/fnm/volta, corepack)
 /// resolve the binary, matching how actions run.
-pub(crate) fn run_install(root: &Path, pm: crate::detect::PackageManager) -> Result<(), String> {
-    run_install_command(root, pm.install_cmd())
-}
-
 pub(crate) fn run_install_command(root: &Path, command: &str) -> Result<(), String> {
     let shell = crate::sys::login_shell();
     let script = format!(
@@ -812,6 +809,20 @@ pub(crate) struct DuplicatePlan {
 impl DuplicatePlan {
     pub(crate) fn source_root(&self) -> &Path {
         Path::new(&self.src_root)
+    }
+
+    /// What may still have to happen once the copy's files are there.
+    fn steps_after(&self, pull: bool, install: bool) -> Vec<copy_steps::Step> {
+        use copy_steps::Step;
+        let setup = self.runs_scripts && copy_scripts::setup_command(&self.original).is_some();
+        [
+            (pull, Step::Pull),
+            (install, Step::Install),
+            (setup, Step::Setup),
+        ]
+        .into_iter()
+        .filter_map(|(needed, step)| needed.then_some(step))
+        .collect()
     }
 }
 
@@ -895,9 +906,18 @@ pub(crate) fn run_duplicate(
     pull_latest: bool,
 ) -> Result<Option<String>, String> {
     let _awake = crate::appnap::hold();
+    copy_steps::begin(
+        &plan.new_name,
+        copy_steps::Step::Copy,
+        plan.steps_after(pull_latest, reinstall_deps),
+    );
     let pull = copy_and_fetch(plan, exclude_uncommitted, reinstall_deps, pull_latest)?;
+    if pull.is_some() {
+        copy_steps::at(copy_steps::Step::Pull);
+    }
     let behind = pull.and_then(Pull::finish);
     if let Some(why) = &behind {
+        copy_steps::missed();
         copy_pull::report(app, &plan.original, why);
     }
     settle_copy(app, plan, marks, true, reinstall_deps)?;
@@ -1095,6 +1115,34 @@ pub(crate) fn write_worktree_config(
     })
 }
 
+/// Lists the worktree of `original` that is in `root` already, under a free name, and
+/// leaves its files as they are: nothing is brought over, installed or run. Returns
+/// the name.
+pub(crate) fn list_worktree(original: &str, title: &str, root: PathBuf) -> Result<String, String> {
+    let title_part = worktree_branch_name(title);
+    let title_part = title_part.trim_start_matches("lpm/");
+    let name = adopt::free_project_name(format!("{original}-{title_part}"));
+    if name.is_empty() {
+        return Err(format!("No name is free for {title}."));
+    }
+    let branch = crate::gitbringhost::branch_of(&root.to_string_lossy());
+    let plan = DuplicatePlan {
+        src_root: config::project_root(original)?.0,
+        original: original.into(),
+        new_name: name,
+        new_root: root,
+        runs_scripts: false,
+    };
+    let marks = CopyMarks {
+        label: Some(title),
+        about: None,
+    };
+    write_worktree_config(&plan, marks, branch.as_deref())?;
+    // What the setup script makes isn't there for the cleanup script to take away.
+    copy_scripts::opt_out(&plan.new_name)?;
+    Ok(plan.new_name)
+}
+
 /// Brings over the files Git leaves out of a worktree whose config is written,
 /// then opens it as `open_copy` does.
 pub(crate) fn settle_worktree(
@@ -1123,6 +1171,11 @@ fn run_worktree_duplicate(
         Some(i) => issue_branch::free(source_root, &i.branch),
         None => worktree_branch_name(&plan.new_name),
     };
+    copy_steps::begin(
+        &plan.new_name,
+        copy_steps::Step::Worktree,
+        plan.steps_after(false, reinstall_deps),
+    );
     create_linked_worktree(source_root, &plan.new_root, &branch, start)?;
 
     let write = write_worktree_config(plan, marks, issue.map(|_| branch.as_str()));
@@ -1560,7 +1613,7 @@ fn resolve_destination(old_expanded: &str, new_root: &str) -> Result<String, Str
 
 /// Rewrite only the `root` field of a project's config, preserving everything
 /// else (mirrors set_project_label's read-mutate-write at commands_real.rs).
-fn rewrite_project_root(name: &str, dest_expanded: &str) -> Result<(), String> {
+pub(crate) fn rewrite_project_root(name: &str, dest_expanded: &str) -> Result<(), String> {
     let path = config::project_path(name);
     let text = std::fs::read_to_string(&path).map_err(|e| e.to_string())?;
     let mut doc: Yaml = serde_norway::from_str(&text).map_err(|e| e.to_string())?;
@@ -1748,6 +1801,7 @@ fn remove_one(
     crate::sshsync::remove_project_sync(app, name); // watcher + local cache dir
     crate::workchoice::forget(name);
     crate::lastprofile::forget(name);
+    crate::laststart::forget(name);
 
     if is_duplicate {
         let is_worktree = info.as_ref().is_some_and(|i| i.worktree);

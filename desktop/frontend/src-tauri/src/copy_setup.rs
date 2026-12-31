@@ -3,6 +3,7 @@
 //! project says what runs in it (`setup`), and what that prints can be read and
 //! the rest called off.
 use crate::copy_script_run::{self, Line, Told};
+use crate::copy_steps;
 use crate::rt::AppHandle;
 use serde::Serialize;
 use std::cell::Cell;
@@ -23,6 +24,7 @@ const SHOWN: u64 = 64 * 1024;
 const LONGEST_END: Duration = Duration::from_secs(5);
 
 pub(crate) struct Step {
+    pub kind: copy_steps::Step,
     pub command: String,
     pub root: PathBuf,
     pub env: BTreeMap<String, String>,
@@ -108,6 +110,7 @@ impl Setup {
                 }
                 changed();
             }
+            copy_steps::at(step.kind);
             let ended =
                 copy_script_run::follow(&step.command, &step.root, &step.env, step.limit, &line);
             if let Err(e) = ended {

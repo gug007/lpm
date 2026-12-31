@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ShareKnockCard } from "./ShareKnockCard";
 import { ShareAskCard } from "./ShareAskCard";
 import { ShareKnockNote, type KnockNote } from "./ShareKnockNote";
-import { PersonAvatar } from "./PersonAvatar";
+import { ShareKnockBehind } from "./ShareKnockBehind";
 import {
   useTabShares,
   watchTabShares,
@@ -10,6 +10,7 @@ import {
   type ShareGuest,
   type ShareWaiting,
 } from "../../store/tabShares";
+import { useShareHome } from "../../share/useShareHome";
 import { declineAsk, respondToJoin, setGuestCanType } from "../../share/shareCalls";
 
 // A Deny waits this long for Undo before the asker is turned away.
@@ -119,8 +120,9 @@ export function ShareKnocks() {
     (k) =>
       !later.includes(k.id) && !denying.includes(k.id) && k.share.terminalId !== inPopover,
   );
-  if (shown.length === 0 && !note) return null;
   const [first, ...behind] = shown;
+  const home = useShareHome(first?.share);
+  if (!first && !note) return null;
 
   return (
     <div
@@ -132,6 +134,7 @@ export function ShareKnocks() {
         <ShareKnockCard
           waiting={first.waiting}
           label={first.share.label}
+          home={home}
           canType={first.share.canType}
           more={behind.length}
           onDeny={() => deny(first)}
@@ -148,20 +151,14 @@ export function ShareKnocks() {
           onLater={() => setLater((ids) => [...ids, first.id])}
         />
       )}
-      {behind.slice(0, SHOWN_BEHIND).map((k) => {
-        const name = k.kind === "join" ? k.waiting.name : k.guest.name;
-        return (
-          <div
-            key={k.id}
-            className="pointer-events-auto flex items-center gap-2.5 rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] px-3 py-2 text-[13px] text-[var(--text-secondary)] shadow-lg"
-          >
-            <PersonAvatar name={name} size={22} />
-            <span className="min-w-0 flex-1 truncate">
-              {k.kind === "join" ? `${name} is waiting to join ${k.share.label}` : `${name} asks to type`}
-            </span>
-          </div>
-        );
-      })}
+      {behind.slice(0, SHOWN_BEHIND).map((k) => (
+        <ShareKnockBehind
+          key={k.id}
+          name={k.kind === "join" ? k.waiting.name : k.guest.name}
+          share={k.share}
+          joins={k.kind === "join"}
+        />
+      ))}
     </div>
   );
 }

@@ -3,6 +3,9 @@
 export const FIELD_CLASS =
   "w-full rounded-lg border border-[var(--border)] bg-[var(--bg-secondary)] text-[13px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--accent-cyan)]";
 
+// Over FIELD_CLASS, for a field whose value won't do.
+export const FIELD_WRONG = "border-[var(--accent-red-text)]! focus:border-[var(--accent-red-text)]!";
+
 // A quiet, sentence-case label sitting to the left of a settings row's control.
 export const SECTION_LABEL =
   "text-[13px] font-medium text-[var(--text-secondary)]";

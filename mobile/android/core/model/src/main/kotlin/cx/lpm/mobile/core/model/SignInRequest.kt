@@ -43,7 +43,14 @@ data class SignInRequest(
     /** How many codes the site has refused; [note] says so of the last one. */
     val refusedCodes: Int = 0,
     /** While the Mac types the login in: Cancel still stops it. */
-    val canCancel: Boolean = false
+    val canCancel: Boolean = false,
+    /**
+     * Every login the project may use for the site, [login] included, when it has more
+     * than one. Empty from an older Mac.
+     */
+    val accounts: List<SignInLogin> = emptyList(),
+    /** "never" is an answer the Mac takes: not an older one. */
+    val canNever: Boolean = false
 ) {
     val who: String get() = agent.ifEmpty { "An agent" }
     val waiter: String get() = agent.ifEmpty { "The agent" }
@@ -66,6 +73,21 @@ data class SignInRequest(
     val fillable: Boolean
         get() = asking && login?.canFill == true && login.rule != "self"
 
+    /** The site refused the login's password: a new one can be saved and tried here. */
+    val needsPassword: Boolean get() = asking && login?.wrongPassword == true
+
+    /** The Mac types a login in once the person answers. */
+    val types: Boolean get() = fillable || needsPassword
+
+    /**
+     * The request with the account picked here as its login. What the Mac says of the
+     * login it tried isn't about another one.
+     */
+    fun withAccount(id: String?): SignInRequest {
+        val picked = accounts.firstOrNull { it.id == id }
+        return if (picked == null || id == login?.id) this else copy(login = picked, note = "")
+    }
+
     /**
      * The way from the agent's ask to signed in, as the Mac's card draws it (desktop
      * `signInSteps`): the Mac typing a saved login in, or the person signing in
@@ -74,7 +96,7 @@ data class SignInRequest(
      */
     val track: SignInTrack?
         get() {
-            val fills = filling || needsThem || fillable
+            val fills = filling || needsThem || types
             if (asking && !fills && elsewhere && !signInThere) return null
             val extra = when {
                 stage == "code" -> SignInStep.Code
@@ -130,7 +152,9 @@ data class SignInRequest(
                 signInThere = o.bool("signInThere") ?: false,
                 address = o.string("address").orEmpty(),
                 refusedCodes = o.int("refusedCodes") ?: 0,
-                canCancel = o.bool("canCancel") ?: false
+                canCancel = o.bool("canCancel") ?: false,
+                accounts = o.objects("accounts").orEmpty().mapNotNull(SignInLogin::parse),
+                canNever = o.bool("canNever") ?: false
             )
         }
     }

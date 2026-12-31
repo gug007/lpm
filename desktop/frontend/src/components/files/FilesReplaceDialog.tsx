@@ -31,6 +31,7 @@ export function FilesReplaceDialog({
       open={open}
       title="Replace all"
       confirmLabel={replacement ? "Replace all" : "Delete all"}
+      variant={replacement ? "default" : "destructive"}
       onCancel={onCancel}
       onConfirm={onConfirm}
       body={

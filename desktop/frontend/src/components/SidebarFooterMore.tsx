@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useCloseOnLeave } from "../hooks/useCloseOnLeave";
 import { useEventListener } from "../hooks/useEventListener";
 import { useOutsideClick } from "../hooks/useOutsideClick";
 import { NAV_TOOLS_IDS, strongestSignal, type NavItemId } from "../sidebarNav";
@@ -42,6 +43,7 @@ export function SidebarFooterMore({ entries, isDefault, onMove, onReset, onUpdat
     setRowMenu(null);
     setOpen(false);
   };
+  useCloseOnLeave(close);
 
   const anyActive = entries.some((entry) => entry.active);
   // The collapsed button speaks for the rows folded inside it.

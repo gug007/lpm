@@ -32,7 +32,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "1Password",
-    body: "Only when you pick a 1Password item for a project's env, or start something whose env points at one. The desktop app reads it with 1Password's own command line tool, under your account.",
+    body: "Only when you pick a 1Password item for a project's env or as a site's login, start something whose env points at one, or lpm signs an agent in with one. The desktop app reads it with 1Password's own command line tool, under your account.",
   },
   {
     what: "Support chat",
@@ -40,7 +40,7 @@ const CONNECTIONS: Connection[] = [
   },
   {
     what: "Cloud voices and images",
-    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Kokoro downloads its model once, from PyPI and Hugging Face; it and the local video voice send your text nowhere.",
+    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Saving a key asks its provider whether it works. Kokoro downloads its model once, from PyPI and Hugging Face; it and the local video voice send your text nowhere.",
   },
   {
     what: "Video answers",

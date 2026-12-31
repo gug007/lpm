@@ -64,6 +64,9 @@ struct TalkStep: Equatable {
     let action: String
     /// The action's button label.
     let label: String
+    /// The command the action runs, as the Mac's config has it, or that it opens a page.
+    var cmd = ""
+    var opensPage = false
 
     init(verb: TalkVerb, project: String, services: [String] = [], action: String = "", label: String = "") {
         self.verb = verb
@@ -80,6 +83,8 @@ struct TalkStep: Equatable {
         services = o["services"] as? [String] ?? []
         action = o["action"] as? String ?? ""
         label = o["label"] as? String ?? ""
+        cmd = o["cmd"] as? String ?? ""
+        opensPage = o["page"] as? Bool ?? false
     }
 
     var json: [String: Any] {

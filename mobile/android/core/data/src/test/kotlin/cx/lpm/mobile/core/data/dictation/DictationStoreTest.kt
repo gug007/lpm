@@ -65,6 +65,21 @@ class DictationStoreTest {
     }
 
     @Test
+    fun `tells when the microphone opens, and once the take is over`() {
+        val told = mutableListOf<Boolean>()
+        store.onMicrophone = { told += it }
+        start()
+        assertEquals(listOf(true), told)
+        store.stop()
+        assertEquals("its words are still coming", listOf(true), told)
+        engines.last().finished!!(DictationResult.Words("hi"))
+        assertEquals(listOf(true, false), told)
+        refuse = DictationFailure.Unavailable
+        start()
+        assertEquals(listOf(true, false, true, false), told)
+    }
+
+    @Test
     fun `only a take that asks for a hint carries one`() {
         start()
         store.cancel()

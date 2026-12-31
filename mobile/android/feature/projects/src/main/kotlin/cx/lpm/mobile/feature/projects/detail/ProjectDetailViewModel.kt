@@ -82,6 +82,9 @@ class ProjectDetailViewModel @AssistedInject constructor(
         .flatMapLatest { s -> s?.let(::detailState) ?: flowOf(ProjectDetailUiState()) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ProjectDetailUiState())
 
+    /** What the tabs' waiting agents ask, to answer under their rows. */
+    val questions = TabQuestions(key, sessions, uiState.map { it.tabs }, viewModelScope)
+
     /** The config writes this screen starts (Just Terminals), and why one failed. */
     val configWrites: StateFlow<ProjectConfigState> = sessions.session(key.session)
         .flatMapLatest { s ->

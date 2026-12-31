@@ -73,10 +73,15 @@ enum Wire {
     /// has "signinApproval".
     static func signinRequests() -> String { json(["t": "signinRequests"]) }
     /// "deny" or "self" while a request asks, "done" or "cancel" while signing in.
-    static func answerSignin(id: String, decision: String, always: Bool = false, code: String? = nil) -> String {
+    /// `login` is the account picked here, `password` a new one for a login the site refused.
+    static func answerSignin(
+        id: String, decision: String, always: Bool = false, code: String? = nil, login: String? = nil, password: String? = nil
+    ) -> String {
         var frame: [String: Any] = ["t": "answerSignin", "id": id, "decision": decision]
         if always { frame["always"] = true }
         if let code { frame["code"] = code }
+        if let login { frame["login"] = login }
+        if let password { frame["password"] = password }
         return json(frame)
     }
     /// Stop everything: every agent browser closed and signed out, every Always
@@ -292,9 +297,12 @@ enum Wire {
     }
     /// A launch with an agent only for a Mac whose `features` has "agentLaunch";
     /// without one it's the plain shell every Mac opens, with `typed` at its
-    /// prompt for one that has "terminalTyped".
-    static func newTerminal(project: String, launch: AgentLaunch = AgentLaunch(), typed: String = "") -> String {
+    /// prompt for one that has "terminalTyped", or installing the agent named by
+    /// `install`, which the Mac said it doesn't have.
+    static func newTerminal(project: String, launch: AgentLaunch = AgentLaunch(), typed: String = "",
+                            install: String = "") -> String {
         var o: [String: Any] = ["t": "newTerminal", "project": project]
+        if launch.agent.isEmpty, !install.isEmpty { o["install"] = install }
         if launch.agent.isEmpty, !typed.isEmpty { o["typed"] = typed }
         if !launch.agent.isEmpty {
             o["agent"] = launch.agent
@@ -713,6 +721,17 @@ enum Wire {
         json(["t": "setAgentMode", "project": project, "terminalId": terminalId, "mode": mode, "reqId": reqId])
     }
 
+    /// What a chat's agent runs on, with the models and levels it can be switched to. Only
+    /// for a Mac whose `features` has "chatModel", as is the one after it.
+    static func chatModel(project: String, terminalId: String, reqId: String) -> String {
+        json(["t": "chatModel", "project": project, "terminalId": terminalId, "reqId": reqId])
+    }
+    /// Switch a chat's agent to a model or a level, the other empty.
+    static func setChatModel(project: String, terminalId: String, model: String, effort: String, reqId: String) -> String {
+        json(["t": "setChatModel", "project": project, "terminalId": terminalId, "model": model, "effort": effort,
+              "reqId": reqId])
+    }
+
     /// The turns a tab's agent took that lpm can undo, newest first. Only for a Mac
     /// whose `features` has "undoTurn", as are the three after it.
     static func undoTurns(terminalId: String, reqId: String) -> String {
@@ -814,8 +833,9 @@ enum Wire {
         if let model = retry?.model { frame["model"] = model }
         return frame
     }
-    static func gitCreatePr(project: String, title: String, body: String, closeIssue: Bool?) -> String {
+    static func gitCreatePr(project: String, title: String, body: String, draft: Bool, closeIssue: Bool?) -> String {
         var o: [String: Any] = ["t": "gitCreatePr", "project": project, "title": title, "body": body]
+        if draft { o["draft"] = true }
         if let closeIssue { o["closeIssue"] = closeIssue }
         return json(o)
     }
@@ -971,6 +991,8 @@ enum Wire {
         return json(o)
     }
     static func todoRemove(id: String) -> String { json(["t": "todoRemove", "id": id]) }
+    /// What the run of a to-do to review left, for a Mac whose `features` has "todoResult".
+    static func todoResult(id: String) -> String { json(["t": "todoResult", "id": id]) }
 
     // MARK: queued prompts (a Mac whose `features` has "queuedPrompts")
 
@@ -1007,6 +1029,11 @@ enum Wire {
     static func todoRun(id: String, openTab: String, send: Bool) -> String {
         json(["t": "todoRun", "id": id, "where": "tab", "tab": openTab, "send": send])
     }
+
+    // MARK: freeing disk space (a Mac whose `features` has "diskClean")
+
+    static func disk() -> String { json(["t": "disk"]) }
+    static func diskClean() -> String { json(["t": "diskClean"]) }
 
     // MARK: lock or sleep (a Mac whose `features` has "power")
 
@@ -1097,6 +1124,10 @@ enum Wire {
     /// resolves to $HOME on the Mac; else an absolute path.
     static func listDirs(path: String) -> String {
         json(["t": "listDirs", "path": path])
+    }
+    /// Make the folder `name` inside `path`; answers with the new folder's listing.
+    static func makeDir(path: String, name: String) -> String {
+        json(["t": "makeDir", "path": path, "name": name])
     }
     static func listSshHosts() -> String { json(["t": "listSshHosts"]) }
     /// The machines this Mac connects to (its Linux servers and other Macs).
@@ -1358,6 +1389,11 @@ enum Wire {
         case listDir(ProjectDirContents)
         case locatePath(LocatedPath)
         case serviceOp(error: String?)
+        /// The answers to `start` and `toggleService`; an older Mac names neither
+        /// the project nor the service.
+        case startReply(project: String?, error: String?)
+        case toggleReply(project: String?, service: String?, error: String?)
+        case restartReply(project: String?, service: String?, error: String?)
         case projectsChanged
         case statusChanged(project: String)
         // Git review replies. Each carries the project it belongs to; `error` is
@@ -1396,6 +1432,8 @@ enum Wire {
         case tellWhen(TellWhenEvent)
         // The Mac's whole to-do list, as a reply to any to-do request or a push.
         case todos(rev: Int, items: [TodoItem], error: String?)
+        // What the run of a to-do to review left.
+        case todoResult(TodoResult)
         // Every tab's queued prompts, as a reply to any queue request or a push;
         // a prompt the Mac wouldn't queue comes back to go in its tab's input.
         case queued(rev: Int, items: [QueuedPrompt], refused: RefusedPrompt?, reqId: String?)
@@ -1460,6 +1498,8 @@ enum Wire {
         case takeBack(reqId: String, taken: QueuedTaken?, error: String?)
         // The mode a tab's agent is in now, after a switch; `error` is a sentence to show.
         case setAgentMode(reqId: String, mode: ConversationMode?, error: String?)
+        // What a tab's agent runs on, asked for or after a switch; `error` is a sentence to show.
+        case chatModel(reqId: String, model: ChatModel?, error: String?)
         // Undoing an agent's turn: the turns a tab can undo, what undoing one would
         // do, the undo, and its Undo.
         case undoTurns(reqId: String, turns: [TurnCheckpoint]?, error: String?)
@@ -1511,7 +1551,9 @@ enum Wire {
         // Project creation / discovery + config editing replies. Reads carry their
         // decoded payload (nil on failure); writes carry only the failure to surface.
         case listDirs(listing: DirListing?, error: String?)
+        case makeDir(listing: DirListing?, error: String?)
         case listSshHosts(hosts: [SshHostInfo], error: String?)
+        case checkSshProject(reqId: String, answer: SshCheckAnswer)
         // The Mac's own connections, and one of them's pairing offer for this phone.
         case machines([RemoteMachine])
         case machinePair(slug: String, offer: MachinePairOffer?, error: String?)
@@ -1579,6 +1621,8 @@ enum Wire {
         case keepAwakeSet(MacKeepAwake?, error: String?)
         // Lock or sleep: what the Mac can do and whether it sleeps once its
         // agents finish, and the answer to lockScreen / sleepNow / sleepWhenIdle.
+        case disk(MacDisk)
+        case diskClean(MacDisk?, error: String?)
         case power(MacPower)
         case powerSet(MacPower.Action, state: MacPower?, error: String?)
         // The login helper's answer to launchLpm: nil once lpm answers, else why not.
@@ -1892,7 +1936,14 @@ enum Wire {
                 return .fileChunk(FileChunk(obj))
             case "restartService", "stopService", "stopRestarting":
                 let ok = obj["ok"] as? Bool ?? false
-                return .serviceOp(error: ok ? nil : (obj["error"] as? String ?? "Couldn't change the service."))
+                let failed = ok ? nil : (obj["error"] as? String ?? "Couldn't change the service.")
+                return t != "restartService" ? .serviceOp(error: failed)
+                    : .restartReply(project: obj["name"] as? String, service: obj["service"] as? String, error: failed)
+            case "start", "toggleService":
+                let refused = obj["ok"] as? Bool ?? false ? nil : (obj["error"] as? String ?? "It didn't start.")
+                let project = obj["name"] as? String
+                return t == "start" ? .startReply(project: project, error: refused)
+                    : .toggleReply(project: project, service: obj["service"] as? String, error: refused)
             case "runAction", "newTerminal", "resumeSession":
                 if obj["ok"] as? Bool ?? true { return .unknown }
                 return .actionFailed(project: obj["project"] as? String ?? "",
@@ -2014,6 +2065,7 @@ enum Wire {
                 return .todos(rev: (obj["rev"] as? NSNumber)?.intValue ?? 0,
                               items: (obj["items"] as? [[String: Any]] ?? []).compactMap(TodoItem.init),
                               error: failed ? (obj["error"] as? String ?? "The Mac couldn't change the to-do.") : nil)
+            case "todoResult": return .todoResult(TodoResult(obj))
             case "queued":
                 let failed = obj["ok"] as? Bool == false
                 let refused = failed ? RefusedPrompt(terminal: obj["terminalId"] as? String ?? "",
@@ -2190,6 +2242,11 @@ enum Wire {
                 return .setAgentMode(reqId: Wire.reqIdString(obj["reqId"]),
                                      mode: ok ? ConversationMode(obj["mode"] as? [String: Any]) : nil,
                                      error: ok ? nil : (obj["error"] as? String ?? "The mode couldn't be switched."))
+            case "chatModel", "setChatModel":
+                let ok = obj["ok"] as? Bool ?? false
+                return .chatModel(reqId: Wire.reqIdString(obj["reqId"]),
+                                  model: ok ? ChatModel(obj["model"] as? [String: Any]) : nil,
+                                  error: ok ? nil : (obj["error"] as? String ?? "The model couldn't be switched."))
             case "undoTurns":
                 let ok = obj["ok"] as? Bool ?? false
                 return .undoTurns(reqId: Wire.reqIdString(obj["reqId"]),
@@ -2293,10 +2350,16 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .listDirs(listing: ok ? DirListing(obj) : nil,
                                  error: ok ? nil : (obj["error"] as? String ?? "Couldn't list folders."))
+            case "makeDir":
+                let ok = obj["ok"] as? Bool ?? false
+                return .makeDir(listing: ok ? DirListing(obj) : nil,
+                                error: ok ? nil : (obj["error"] as? String ?? "Couldn't create the folder."))
             case "listSshHosts":
                 let ok = obj["ok"] as? Bool ?? false
                 return .listSshHosts(hosts: ok ? (obj["hosts"] as? [[String: Any]] ?? []).map(SshHostInfo.init) : [],
                                      error: ok ? nil : (obj["error"] as? String ?? "Couldn't list SSH hosts."))
+            case "checkSshProject":
+                return .checkSshProject(reqId: obj["reqId"] as? String ?? "", answer: SshCheckAnswer(obj))
             case "machines":
                 return .machines((obj["machines"] as? [[String: Any]] ?? []).map(RemoteMachine.init))
             case "machinePair":
@@ -2496,6 +2559,12 @@ enum Wire {
                 let ok = obj["ok"] as? Bool ?? false
                 return .keepAwakeSet(MacKeepAwake(obj["state"] as? [String: Any] ?? [:]),
                                      error: ok ? nil : (obj["error"] as? String ?? "That change didn't go through."))
+            case "disk":
+                return .disk(MacDisk(obj["state"] as? [String: Any] ?? [:]))
+            case "diskClean":
+                let ok = obj["ok"] as? Bool ?? false
+                return .diskClean((obj["state"] as? [String: Any]).map(MacDisk.init),
+                                  error: ok ? nil : (obj["error"] as? String ?? "The cleanup didn't start."))
             case "power":
                 return .power(MacPower(obj["state"] as? [String: Any] ?? [:]))
             case "launchLpm":

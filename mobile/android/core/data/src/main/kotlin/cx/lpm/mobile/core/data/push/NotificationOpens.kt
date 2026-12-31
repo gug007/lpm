@@ -11,7 +11,9 @@ data class NotificationOpenTarget(
     val serverId: String?,
     val project: String,
     val kind: Kind,
-    val itemId: String?
+    val itemId: String?,
+    /** What the notification about a full disk said, for a Mac that can say no more. */
+    val diskNotice: DiskNotice? = null
 ) {
     enum class Kind {
         Project,
@@ -21,6 +23,7 @@ data class NotificationOpenTarget(
         Changes,
         Usage,
         KeepAwake,
+        Disk,
         NewTab,
         Generate,
         SignIn,
@@ -59,6 +62,7 @@ data class NotificationOpenTarget(
                 PushRecap.TARGET -> Kind.Recap
                 PushMacNotice.USAGE -> Kind.Usage
                 PushMacNotice.KEEP_AWAKE -> Kind.KeepAwake
+                DiskNotice.TARGET -> Kind.Disk
                 PushMacNotice.GENERATE -> Kind.Generate
                 PushMacNotice.SIGNIN -> Kind.SignIn
                 PushMacNotice.SHARE -> Kind.Share
@@ -70,7 +74,9 @@ data class NotificationOpenTarget(
                     serverId = serverId,
                     project = "",
                     kind = whole,
-                    itemId = null
+                    itemId = null,
+                    diskNotice = extra(DiskNotice.TITLE)?.takeIf { whole == Kind.Disk }
+                        ?.let { DiskNotice(it, extra(DiskNotice.BODY).orEmpty()) }
                 )
             }
             val project = extra(PROJECT)?.takeIf { it.isNotEmpty() } ?: return null

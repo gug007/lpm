@@ -39,6 +39,8 @@ const row = (over: Partial<SiteRow>): SiteRow => ({
   outSince: 0,
   lastAgent: "",
   lastUsed: 0,
+  never: false,
+  item: "",
   ...over,
 });
 

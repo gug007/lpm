@@ -1,5 +1,9 @@
 package cx.lpm.mobile.feature.projects.list
 
+import cx.lpm.mobile.core.data.prefs.ProjectNotifyLevel
+import cx.lpm.mobile.core.data.prefs.notificationPrefs
+import cx.lpm.mobile.core.data.prefs.setNotificationPrefs
+import cx.lpm.mobile.core.data.projects.ListFolds
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MachineVisit
 import cx.lpm.mobile.core.model.SessionKey
@@ -88,6 +92,49 @@ class ProjectsViewModelTest {
         vm.toggleFolder(folder.folder, expandedNow = false)
         t.settle()
         assertTrue("  design-system" in vm.uiState.value.labels)
+    }
+
+    @Test
+    fun `a folder shut here is still shut the next time, on its own Mac only`() = runTest {
+        val t = TestSession(this, ScreenStores)
+        val socket = t.connectReady()
+        socket.receive("""{"t":"projects","projects":[{"name":"blog"},{"name":"shop"}]}""")
+        socket.receive(
+            """{"t":"sidebar","order":["group:g1","group:g2"],
+                "groups":[{"id":"g1","name":"Work","members":["blog"]},
+                    {"id":"g2","name":"Shut","members":["shop"],"collapsed":true}]}"""
+        )
+        val vm = subscribed(t)
+        fun open(vm: ProjectsViewModel) = vm.uiState.value.rows
+            .filterIsInstance<ProjectsListRow.FolderEntry>().map { it.expanded }
+        assertEquals(listOf(true, false), open(vm))
+        val work = vm.uiState.value.rows.filterIsInstance<ProjectsListRow.FolderEntry>().first()
+        vm.toggleFolder(work.folder, expandedNow = true)
+        t.settle()
+        assertEquals(listOf(false, false), open(vm))
+
+        assertEquals(listOf(false, false), open(subscribed(t)))
+        val mac = t.session.state.value.activeMacId
+        assertEquals(mapOf("g1" to false), ListFolds.of(t.prefs, mac))
+        assertEquals(emptyMap<String, Boolean>(), ListFolds.of(t.prefs, "another"))
+    }
+
+    @Test
+    fun `how much of a project is heard is the choice Settings keeps`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        fun entry() = vm.uiState.value.rows.filterIsInstance<ProjectsListRow.ProjectEntry>()
+            .first { it.project.name == "storefront" }
+        assertEquals(ProjectNotifyLevel.All, entry().notify)
+        vm.setNotifyLevel(entry().project, ProjectNotifyLevel.Off)
+        t.settle()
+        assertEquals(ProjectNotifyLevel.Off, entry().notify)
+        assertEquals("off", t.prefs.notificationPrefs.projects["storefront"])
+        t.prefs.setNotificationPrefs(
+            t.prefs.notificationPrefs.withLevel("storefront", ProjectNotifyLevel.Waiting)
+        )
+        t.settle()
+        assertEquals(ProjectNotifyLevel.Waiting, entry().notify)
     }
 
     @Test

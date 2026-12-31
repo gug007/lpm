@@ -1,11 +1,19 @@
 package cx.lpm.mobile.feature.usage.stats
 
-import android.text.format.DateFormat
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -15,47 +23,136 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.core.ui.tint
+import kotlin.math.floor
 
 /**
  * The token chart by day or hour (Swift Charts' stacked `BarMark`s by provider): the
  * legend along the top, the token axis on the leading edge with solid grid lines, and the
- * time axis with dashed ones every [UsageActivity.stride], labeled from each line.
+ * time axis with dashed ones every [UsageActivity.stride], labeled from each line. With a
+ * bar [picked], the others fade. A tap or a slide says which bar it's on, null for none.
  */
 @Composable
-internal fun UsageActivityChart(axis: UsageActivity, modifier: Modifier = Modifier) {
+internal fun UsageActivityChart(
+    axis: UsageActivity,
+    clock24: Boolean,
+    picked: UsageActivity.Bar?,
+    onTap: (UsageActivity.Bar?) -> Unit,
+    onSlide: (UsageActivity.Bar?) -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = LpmTheme.colors
-    val claude = providerMeta("claude")
-    val codex = providerMeta("codex")
-    val claudeColor = claude.tint
-    val codexColor = codex.tint
     val measurer = rememberTextMeasurer()
-    val clock24 = DateFormat.is24HourFormat(LocalContext.current)
+    val density = LocalDensity.current
     val scale = remember(axis) { tokenScale(axis.peak) }
     val labelStyle = LpmTheme.typography.caption2.copy(color = colors.secondaryLabel)
-    val grid = colors.gray.copy(alpha = 0.5f)
-    Canvas(
+    val yLabels = remember(scale, labelStyle, density) {
+        scale.ticks.map { measurer.measure(formatTokenCount(it), labelStyle) }
+    }
+    val plotLeft = (yLabels.maxOfOrNull { it.size.width } ?: 0) +
+        with(density) { (LabelInset + LabelGap).toPx() }
+    // Under the legend and the upper half of the top token label, however large the font.
+    val labelHeight = yLabels.maxOfOrNull { it.size.height } ?: 0
+    val plotTop = maxOf(PlotTop, with(density) { (labelHeight * LEGEND_AND_HALF).toDp() })
+    val barAt = { x: Float, width: Int ->
+        val index = floor((x - plotLeft) / (width - plotLeft) * axis.count).toInt()
+        axis.bars.firstOrNull { it.index == index }
+    }
+    val tapped by rememberUpdatedState(onTap)
+    val slid by rememberUpdatedState(onSlide)
+    Box(
         modifier
             .fillMaxWidth()
             .height(ChartHeight)
+            .pointerInput(axis, plotLeft) {
+                detectTapGestures { tapped(barAt(it.x, size.width)) }
+            }
+            .pointerInput(axis, plotLeft) {
+                detectHorizontalDragGestures { change, _ ->
+                    slid(barAt(change.position.x, size.width))
+                }
+            }
     ) {
-        drawLegend(
-            measurer,
-            labelStyle,
-            listOf(claude.short to claudeColor, codex.short to codexColor)
-        )
-        val yLabels = scale.ticks.map { measurer.measure(formatTokenCount(it), labelStyle) }
-        val plotLeft = (yLabels.maxOfOrNull { it.size.width } ?: 0) +
-            (LabelInset + LabelGap).toPx()
-        val plotTop = PlotTop.toPx()
+        Bars(axis, clock24, picked, scale, yLabels, plotLeft, plotTop, measurer, labelStyle)
+        StatsActivityLegend(picked)
+        SpokenBars(axis, clock24, picked, onTap, with(density) { plotLeft.toDp() }, plotTop)
+    }
+}
+
+/** A stop for TalkBack on each bar, with its date and total. */
+@Composable
+private fun SpokenBars(
+    axis: UsageActivity,
+    clock24: Boolean,
+    picked: UsageActivity.Bar?,
+    onTap: (UsageActivity.Bar?) -> Unit,
+    left: Dp,
+    top: Dp
+) {
+    val bars = remember(axis) { axis.bars.associateBy { it.index } }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(Baseline)
+            .padding(start = left, top = top)
+    ) {
+        repeat(axis.count) { index ->
+            val bar = bars[index]
+            Box(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .then(
+                        if (bar == null) {
+                            Modifier
+                        } else {
+                            Modifier.semantics {
+                                contentDescription = "${axis.label(bar, clock24)}, ${bar.total}"
+                                selected = bar == picked
+                                onClick {
+                                    onTap(bar)
+                                    true
+                                }
+                            }
+                        }
+                    )
+            )
+        }
+    }
+}
+
+@Composable
+private fun Bars(
+    axis: UsageActivity,
+    clock24: Boolean,
+    picked: UsageActivity.Bar?,
+    scale: TokenScale,
+    yLabels: List<TextLayoutResult>,
+    plotLeft: Float,
+    top: Dp,
+    measurer: TextMeasurer,
+    labelStyle: TextStyle
+) {
+    val claudeColor = providerMeta("claude").tint
+    val codexColor = providerMeta("codex").tint
+    val grid = LpmTheme.colors.gray.copy(alpha = 0.5f)
+    Canvas(Modifier.fillMaxSize()) {
+        val plotTop = top.toPx()
         val baseline = Baseline.toPx()
         val plot = Size(size.width - plotLeft, baseline - plotTop)
         val y = { tokens: Long -> baseline - plot.height * tokens / scale.top }
@@ -103,38 +200,26 @@ internal fun UsageActivityChart(axis: UsageActivity, modifier: Modifier = Modifi
             val claudeTop = y(bar.claude)
             val codexTop = y(bar.claude + bar.codex)
             val seam = if (bar.claude > 0 && bar.codex > 0) 1f else 0f
+            val alpha = if (picked == null || picked == bar) 1f else FADED
             drawSegment(
-                claudeColor,
+                claudeColor.copy(alpha = alpha),
                 left,
                 width,
                 claudeTop + seam,
                 baseline,
-                rounded =
-                    bar.codex == 0L
+                rounded = bar.codex == 0L
             )
-            if (bar.codex >
-                0
-            ) {
-                drawSegment(codexColor, left, width, codexTop, claudeTop, rounded = true)
+            if (bar.codex > 0) {
+                drawSegment(
+                    codexColor.copy(alpha = alpha),
+                    left,
+                    width,
+                    codexTop,
+                    claudeTop,
+                    rounded = true
+                )
             }
         }
-    }
-}
-
-private fun DrawScope.drawLegend(
-    measurer: TextMeasurer,
-    style: TextStyle,
-    entries: List<Pair<String, Color>>
-) {
-    var x = 0f
-    entries.forEach { (name, color) ->
-        val text = measurer.measure(name, style)
-        val radius = LegendDot.toPx() / 2
-        val mid = text.size.height / 2f
-        drawCircle(color, radius, Offset(x + radius, mid))
-        x += radius * 2 + LegendDotGap.toPx()
-        drawText(text, topLeft = Offset(x, 0f))
-        x += text.size.width + LegendSpacing.toPx()
     }
 }
 
@@ -173,7 +258,6 @@ private val DateLabelGap = 5.dp
 private val GridWidth = 0.5.dp
 private val Dash = 2.dp
 private val BarCorner = 1.7.dp
-private val LegendDot = 7.3.dp
-private val LegendDotGap = 5.dp
-private val LegendSpacing = 9.dp
+private const val LEGEND_AND_HALF = 1.45f
 private const val BAR_WIDTH_RATIO = 0.7f
+private const val FADED = 0.34f

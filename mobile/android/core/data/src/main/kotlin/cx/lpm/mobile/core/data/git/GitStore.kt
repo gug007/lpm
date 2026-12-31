@@ -302,11 +302,17 @@ class GitStore(private val session: MacSession) : SessionStore {
 
     fun dismissPrLimit(project: String) = mutable.update { it.copy(prLimit = it.prLimit - project) }
 
-    fun createPr(project: String, title: String, body: String, closeIssue: Boolean?) = startPr(
+    fun createPr(
+        project: String,
+        title: String,
+        body: String,
+        draft: Boolean,
+        closeIssue: Boolean?
+    ) = startPr(
         GitOp.CreatePr,
         project,
         "Pull request creation timed out. Try again."
-    ) { it.gitCreatePr(project, title, body, closeIssue) }
+    ) { it.gitCreatePr(project, title, body, draft, closeIssue) }
 
     fun loadBranches(project: String) = branches.load(project)
 

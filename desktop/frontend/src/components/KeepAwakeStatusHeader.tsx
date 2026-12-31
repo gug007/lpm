@@ -1,5 +1,6 @@
 import { type KeepAwakeSession, useKeepAwakeLeft, useKeepAwakeSpan } from "../hooks/useKeepAwakeSession";
-import { keepAwakeStatus, keepAwakeSummary } from "../keepAwake";
+import { keepAwakeStatus } from "../keepAwake";
+import { keepAwakeSummary } from "../keepAwakeWords";
 import { CoffeeIcon } from "./icons";
 import { KeepAwakeStatusPill } from "./KeepAwakeStatusPill";
 import { ContextMenuSeparator } from "./ui/ContextMenuSeparator";

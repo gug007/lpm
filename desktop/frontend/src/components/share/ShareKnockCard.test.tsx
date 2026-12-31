@@ -28,6 +28,7 @@ const card = (canType: boolean) =>
       <ShareKnockCard
         waiting={{ id: "w1", name: "Ben", via: "browser" } as never}
         label="Claude"
+        home="docs-site"
         canType={canType}
         more={0}
         onDeny={vi.fn()}
@@ -42,6 +43,13 @@ it("says when letting someone in hands them the keyboard", () => {
   expect(container.textContent).toContain("Let in gives Ben the keyboard in this tab");
   card(false);
   expect(container.textContent).not.toContain("the keyboard");
+});
+
+it("names the project the tab is in, all of it on hover", () => {
+  card(false);
+  const line = container.querySelector('[title="From a browser · Claude in docs-site"]');
+  expect(line?.textContent).toBe("From a browser · Claude in docs-site");
+  expect(line?.className).toContain("truncate");
 });
 
 it("keeps the request to type short beside a long name", () => {

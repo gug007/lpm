@@ -12,6 +12,7 @@ import type {
   GenerateOptions as Options,
   GenerateProvider,
   GenerateUsage as Usage,
+  KeySaved,
 } from "../../generate";
 import { generateKeysOf } from "../../generate";
 import type { MachineRun } from "./machineCommands";
@@ -20,7 +21,8 @@ import type { MachineRun } from "./machineCommands";
 // are saved there and never read back.
 export interface GenerateCommands {
   keys: () => Promise<GenerateKeys>;
-  setKey: (provider: GenerateProvider, key: string) => Promise<void>;
+  // Null from a connected computer whose lpm saves a key without asking its provider.
+  setKey: (provider: GenerateProvider, key: string) => Promise<KeySaved | null>;
   clearKey: (provider: GenerateProvider) => Promise<void>;
   options: () => Promise<Options>;
   usage: () => Promise<Usage>;

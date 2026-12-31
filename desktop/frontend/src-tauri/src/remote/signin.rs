@@ -21,19 +21,13 @@ pub(super) fn frame() -> Value {
 /// `answerSignin`: off the read loop. A phone asks for Face ID itself before it
 /// allows an "Ask with Touch ID" login.
 pub(super) fn answer(app: &AppHandle, out: &SyncSender<String>, v: &Value) {
-    let field = |k: &str| {
-        v.get(k)
-            .and_then(Value::as_str)
-            .unwrap_or_default()
-            .to_string()
-    };
-    let (id, decision) = (field("id"), field("decision"));
-    let always = v.get("always").and_then(Value::as_bool).unwrap_or(false);
-    let code = v.get("code").and_then(Value::as_str).map(str::to_string);
+    let id = v["id"].as_str().unwrap_or_default().to_string();
+    let choice = serde_json::from_value::<approval::Choice>(v.clone()).map_err(|e| e.to_string());
     let (app, out) = (app.clone(), out.clone());
     std::thread::spawn(move || {
         let mut reply = json!({ "t": "answerSignin", "id": id, "ok": true });
-        if let Err(e) = approval::answer(&app, &id, &decision, always, code, From::Phone) {
+        let answered = choice.and_then(|c| approval::answer(&app, &id, c, From::Phone));
+        if let Err(e) = answered {
             reply["ok"] = json!(false);
             reply["error"] = json!(e);
         }

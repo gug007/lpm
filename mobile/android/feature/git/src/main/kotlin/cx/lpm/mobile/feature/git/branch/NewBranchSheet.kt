@@ -24,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -85,6 +86,8 @@ internal fun NewBranchSheet(
                     name = name,
                     issue = issue,
                     creating = state.creating,
+                    from = state.current,
+                    uncommitted = state.uncommitted,
                     canPickIssue = state.canBranchFromIssue,
                     actions = NewBranchActions(
                         cancel = { sheet.dismiss(onDismiss) },
@@ -126,6 +129,9 @@ internal fun NewBranchForm(
     creating: Boolean,
     canPickIssue: Boolean,
     modifier: Modifier = Modifier,
+    /** The branch that's checked out, which the new one starts from. */
+    from: String = "",
+    uncommitted: Int = 0,
     actions: NewBranchActions = NewBranchActions()
 ) {
     val focus = LocalFocusManager.current
@@ -160,7 +166,7 @@ internal fun NewBranchForm(
                 .verticalScroll(rememberScrollState())
                 .padding(top = ListDefaults.ContentTopPadding, bottom = 24.dp)
         ) {
-            ListSection(footer = stringResource(R.string.git_branch_new_message)) {
+            ListSection(footer = newBranchNote(from, uncommitted)) {
                 TextFieldRow(
                     value = name,
                     onValueChange = actions.setName,
@@ -177,6 +183,16 @@ internal fun NewBranchForm(
             if (canPickIssue) IssueSection(issue, actions)
         }
     }
+}
+
+/** What the branch starts from, and what comes along onto it (iOS `newBranchNote`). */
+@Composable
+private fun newBranchNote(from: String, uncommitted: Int): String {
+    val branch = from.ifEmpty { stringResource(R.string.git_branch_new_from_head) }
+    val start = stringResource(R.string.git_branch_new_from, branch)
+    if (uncommitted < 1) return start
+    val along = pluralStringResource(R.plurals.git_branch_new_along, uncommitted, uncommitted)
+    return "$start $along"
 }
 
 @Composable

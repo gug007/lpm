@@ -14,6 +14,8 @@ struct TodoSheet: View {
     @State private var openTab = ""
     @State private var sendNow = false
     @State private var preview: FilePreviewTarget?
+    /// The project whose changes are open over the to-do.
+    @State private var reviewing: String?
 
     private static let openTabPlace = "tab"
 
@@ -79,7 +81,9 @@ struct TodoSheet: View {
                     if let ref = todo.waitingTab { waitingSection(ref) }
                     runSections
                 } else if todo.status != .todo {
-                    if todo.status == .review || todo.status == .done, !todo.agent.isEmpty {
+                    if todo.status == .review, !todo.agent.isEmpty {
+                        TodoResultSection(todo: todo) { reviewing = $0 }
+                    } else if todo.status == .done, !todo.agent.isEmpty {
                         Section { TodoRunLine(todo: todo) }
                     }
                     if asks, let ref = todo.tabRef {
@@ -100,6 +104,13 @@ struct TodoSheet: View {
             }
             .task {
                 if model.agentLaunch.options == nil { model.agentLaunch.loadOptions() }
+            }
+            // Again on the way back from the changes, some of which may be committed now.
+            .task(id: ResultRead(todo, ready: model.link.isReady)) { model.todos.loadResult(todo) }
+            .navigationDestination(item: $reviewing) { name in
+                if let project = model.projects.first(where: { $0.name == name }) {
+                    GitReviewView(project: project).environment(model)
+                }
             }
             // Only once they're needed: the Mac answers by starting the project's
             // saved tabs again when it hasn't yet.
@@ -219,7 +230,7 @@ struct TodoSheet: View {
 
     @ViewBuilder private var doneSections: some View {
         Section {
-            if !asks, let ref = todo.tabRef, todo.status == .running || todo.status == .review {
+            if !asks, let ref = model.todos.openTab(of: todo), todo.status == .running || todo.status == .review {
                 Button("Open Tab") { onOpenTab(ref) }
             }
             if todo.status == .done {
@@ -234,6 +245,19 @@ struct TodoSheet: View {
                 }
             }
         }
+    }
+}
+
+/// When a finished run's result is read again: it ended anew, or the Mac came back.
+private struct ResultRead: Equatable {
+    let status: TodoItem.Status
+    let endedAt: Double
+    let ready: Bool
+
+    init(_ todo: TodoItem, ready: Bool) {
+        status = todo.status
+        endedAt = todo.endedAt
+        self.ready = ready
     }
 }
 

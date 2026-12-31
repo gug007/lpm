@@ -19,6 +19,7 @@ fun ProjectTodosSheet(
     session: SessionKey,
     onOpenTab: (project: String, terminalId: String) -> Unit,
     onOpenFile: (path: String) -> Unit,
+    onOpenChanges: (project: String) -> Unit,
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -36,6 +37,10 @@ fun ProjectTodosSheet(
                     onOpenFile = {
                         onDismiss()
                         onOpenFile(it)
+                    },
+                    onOpenChanges = {
+                        onDismiss()
+                        onOpenChanges(it)
                     },
                     leading = {
                         LinkButton(

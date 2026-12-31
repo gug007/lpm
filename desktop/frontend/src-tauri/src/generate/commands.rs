@@ -6,6 +6,7 @@ use serde_json::{json, Value};
 
 use super::ledger::{self, Record, Usage};
 use super::models::{self, Kind, Provider};
+use crate::speech::key_check::{self, KeySaved};
 
 fn provider(id: &str) -> Result<Provider, String> {
     Provider::from_key_id(id).ok_or_else(|| format!("no provider called {id}"))
@@ -21,13 +22,17 @@ pub fn generate_key_status() -> Value {
     })
 }
 
+/// Saves the key once its provider takes it, or can't be asked.
 #[tauri::command(async)]
-pub fn set_generate_key(provider: String, key: String) -> Result<(), String> {
+pub fn set_generate_key(provider: String, key: String) -> Result<KeySaved, String> {
     let key = key.trim();
     if key.is_empty() {
         return Err("the key is empty".into());
     }
-    crate::secrets::set(self::provider(&provider)?.secret(), key)
+    let provider = self::provider(&provider)?;
+    key_check::save(provider.key(), key, |key| {
+        crate::secrets::set(provider.secret(), key)
+    })
 }
 
 #[tauri::command(async)]

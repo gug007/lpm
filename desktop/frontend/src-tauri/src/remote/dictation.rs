@@ -21,7 +21,8 @@ pub(super) const FEATURE: &str = "dictation";
 
 // One take per connection, under one key in the connection's `watches`, apart from
 // the project names its git watches are keyed by. A take whose `hint` is "talk" is
-// a sentence for Talk: VoiceToText is told this Mac's project names to listen for.
+// a sentence for Talk, and one with "project:<name>" a prompt or a note of that
+// project: VoiceToText is told this Mac's project names to listen for.
 const WATCH: &str = "dictation\u{0}";
 #[cfg(target_os = "macos")]
 const OUTDATED: &str = "Update VoiceToText to dictate from your phone.";
@@ -48,6 +49,26 @@ enum Step {
     Stop,
     Started,
     Over,
+}
+
+// What a take's `hint` has VoiceToText listen for: every project's names, and
+// first those of `project`, when the words are for one.
+#[derive(Debug, PartialEq)]
+#[cfg_attr(not(target_os = "macos"), allow(dead_code))]
+struct Names {
+    project: Option<String>,
+}
+
+impl Names {
+    fn hinted(hint: &str) -> Option<Names> {
+        if hint == "talk" {
+            return Some(Names { project: None });
+        }
+        let project = hint.strip_prefix("project:")?.to_string();
+        Some(Names {
+            project: Some(project),
+        })
+    }
 }
 
 pub(super) struct Take {
@@ -92,8 +113,12 @@ pub(super) fn handle(
             id: id.to_string(),
             out: out.clone(),
         };
-        let talk = (v.get("hint").and_then(Value::as_str) == Some("talk")).then(|| app.clone());
-        spawn_take(phone, talk, feed.clone(), steps, stop.clone(), turn);
+        let names = v
+            .get("hint")
+            .and_then(Value::as_str)
+            .and_then(Names::hinted)
+            .map(|names| (app.clone(), names));
+        spawn_take(phone, names, feed.clone(), steps, stop.clone(), turn);
         let take = Take {
             id: id.to_string(),
             feed,
@@ -180,7 +205,7 @@ impl Phone {
 #[cfg(not(target_os = "macos"))]
 fn spawn_take(
     phone: Phone,
-    _: Option<AppHandle>,
+    _: Option<(AppHandle, Names)>,
     _: Sender<Step>,
     _: Receiver<Step>,
     _: Arc<AtomicBool>,
@@ -192,17 +217,18 @@ fn spawn_take(
     );
 }
 
-// The names a Talk sentence is likely to hold: this Mac's projects and its open
-// agent tabs, as the planner will match them.
+// The names a take is likely to hold: this Mac's projects and its open agent
+// tabs, as Talk's planner will match them, those of the project it's for first.
 #[cfg(target_os = "macos")]
-fn talk_vocabulary(app: &AppHandle) -> Vec<String> {
-    crate::talkplan::vocabulary_for(app, &crate::talkplan::local_projects(app))
+fn vocabulary(app: &AppHandle, names: &Names) -> Vec<String> {
+    let projects = crate::talkplan::local_projects(app);
+    crate::talkplan::vocabulary_for(app, &projects, names.project.as_deref())
 }
 
 #[cfg(target_os = "macos")]
 fn spawn_take(
     phone: Phone,
-    talk: Option<AppHandle>,
+    names: Option<(AppHandle, Names)>,
     feed: Sender<Step>,
     steps: Receiver<Step>,
     stop: Arc<AtomicBool>,
@@ -213,7 +239,9 @@ fn spawn_take(
         turn.wait();
         match api::open() {
             Ok(stream) => {
-                let vocabulary = talk.as_ref().map(talk_vocabulary).unwrap_or_default();
+                let vocabulary = names
+                    .map(|(app, names)| vocabulary(&app, &names))
+                    .unwrap_or_default();
                 run_take(stream, phone, &vocabulary, feed, steps, stop)
             }
             Err(Unavailable::NotInstalled) => {

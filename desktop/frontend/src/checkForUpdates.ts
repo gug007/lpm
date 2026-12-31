@@ -1,6 +1,7 @@
 import { toast } from "./notifications/toast";
 import { checkForUpdate, useUpdateCheck, type UpdateInfo } from "./store/updateCheck";
 import { useUpdateInstallState } from "./store/updateInstall";
+import { offerAgain } from "./store/updatePutOff";
 import { messageOf } from "./undoTurn/undoTurn";
 
 const TOAST_ID = "update-check";
@@ -41,8 +42,10 @@ function newestText(info: UpdateInfo): string {
 async function answer(): Promise<void> {
   try {
     const info = await checkForUpdate();
-    if (info?.updateAvail) toast(`lpm ${info.latestVersion} is available`, { id: TOAST_ID });
-    else toast.success("lpm is up to date", { id: TOAST_ID, description: info ? newestText(info) : undefined });
+    if (info?.updateAvail) {
+      offerAgain();
+      toast(`lpm ${info.latestVersion} is available`, { id: TOAST_ID });
+    } else toast.success("lpm is up to date", { id: TOAST_ID, description: info ? newestText(info) : undefined });
   } catch (err) {
     toast.error("Couldn't check for updates", { id: TOAST_ID, description: messageOf(err) });
   }
@@ -50,7 +53,7 @@ async function answer(): Promise<void> {
 
 /** Check for Updates on request, from the macOS menu, the app menu or ⌘K: it
  *  always answers, in one notice, and keeps what it found for the sidebar and
- *  Settings. Asked again meanwhile, it shows the check already running. */
+ *  Settings, an offer put off included. Asked again meanwhile, it shows the check already running. */
 export function checkForUpdates(): Promise<void> {
   if (tellUnderway()) return Promise.resolve();
   toast.loading("Checking for updates…", { id: TOAST_ID });

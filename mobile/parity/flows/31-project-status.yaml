@@ -3,6 +3,7 @@ name: 31-project-status
 tags: [demo, projects]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 # blog has no CI row, which would push Status below the fold on iOS, where Maestro can't scroll.
 - tapOn: "blog"
 - extendedWaitUntil:

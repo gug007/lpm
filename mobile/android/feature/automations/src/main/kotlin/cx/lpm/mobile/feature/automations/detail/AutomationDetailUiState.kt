@@ -26,6 +26,7 @@ import cx.lpm.mobile.feature.automations.format.automationAgentText
 import cx.lpm.mobile.feature.automations.format.automationDurationText
 import cx.lpm.mobile.feature.automations.format.automationEntryLabel
 import cx.lpm.mobile.feature.automations.format.automationEntryTone
+import cx.lpm.mobile.feature.automations.format.automationFailedLine
 import cx.lpm.mobile.feature.automations.format.automationFirstLine
 import cx.lpm.mobile.feature.automations.format.automationHoldLabel
 import cx.lpm.mobile.feature.automations.format.automationHoldSince
@@ -84,7 +85,10 @@ data class RunRowUi(
     val label: String,
     val tone: AutomationTone,
     val unread: Boolean,
-    /** An agent's answer opens with its point, so its first line previews well. */
+    /**
+     * An agent's answer opens with its point, so its first line previews well; a command's log
+     * opens with boilerplate, and only one that failed says a line of it.
+     */
     val preview: String?,
     val meta: String
 )
@@ -165,7 +169,7 @@ internal fun AutomationsState.detailState(
             // The line at the top says why nothing runs, so the runs it turned away don't.
             .filter { hold == null || it.root.result != AUTOMATION_SKIPPED_FOR_COPY }
             .sortedByDescending { it.tail.at }
-            .map { it.row(previews = job?.runKind == "prompt", clock) },
+            .map { it.row(job?.runKind.orEmpty(), clock) },
         historyLoading = key in historyLoading && entries == null,
         error = error
     )
@@ -277,7 +281,7 @@ private fun AutomationJob.setup(runsOn: String?): SetupUi? {
     )
 }
 
-private fun AutomationThread.row(previews: Boolean, clock: AutomationClock): RunRowUi {
+private fun AutomationThread.row(runKind: String, clock: AutomationClock): RunRowUi {
     val entry = tail
     val meta = buildList {
         add(clock.clock(entry.at))
@@ -296,7 +300,11 @@ private fun AutomationThread.row(previews: Boolean, clock: AutomationClock): Run
         label = if (waiting) AUTOMATION_WAITING_LABEL else automationEntryLabel(entry),
         tone = if (waiting) AutomationTone.Orange else automationEntryTone(entry),
         unread = unread,
-        preview = if (previews) automationFirstLine(entry.output) else null,
+        preview = if (runKind == "prompt") {
+            automationFirstLine(entry.output)
+        } else {
+            automationFailedLine(entry, runKind)
+        },
         meta = meta.joinToString(" · ")
     )
 }

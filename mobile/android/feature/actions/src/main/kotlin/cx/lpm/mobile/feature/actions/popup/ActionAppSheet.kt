@@ -2,7 +2,10 @@ package cx.lpm.mobile.feature.actions.popup
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -21,7 +24,7 @@ import cx.lpm.mobile.core.navigation.PresentationScope
  * its title, how old its data is, Refresh and Done. It asks again every `refresh`
  * seconds while it's open, and runs the project's actions the page asks for; one that
  * opens a terminal closes the sheet for [onSpawnedTerminal]. [onOpenFile] shows a failed
- * test's file.
+ * test's file. [fixRows] hand a page that couldn't be made, or its errors, to an agent.
  */
 @Composable
 fun ActionAppSheet(
@@ -31,7 +34,8 @@ fun ActionAppSheet(
     onDismiss: () -> Unit,
     onOpenFile: (FilePreviewKey) -> Unit,
     modifier: Modifier = Modifier,
-    onSpawnedTerminal: ((TerminalInfo) -> Unit)? = null
+    onSpawnedTerminal: ((TerminalInfo) -> Unit)? = null,
+    fixRows: AppFixRowsSlot? = null
 ) {
     PresentationScope {
         ActionAppSheetContent(
@@ -41,6 +45,7 @@ fun ActionAppSheet(
             onDismiss,
             onOpenFile,
             onSpawnedTerminal,
+            fixRows,
             modifier
         )
     }
@@ -54,6 +59,7 @@ private fun ActionAppSheetContent(
     onDismiss: () -> Unit,
     onOpenFile: (FilePreviewKey) -> Unit,
     onSpawnedTerminal: ((TerminalInfo) -> Unit)?,
+    fixRows: AppFixRowsSlot?,
     modifier: Modifier = Modifier,
     viewModel: ActionPopupViewModel =
         hiltViewModel<ActionPopupViewModel, ActionPopupViewModel.Factory>(
@@ -71,6 +77,13 @@ private fun ActionAppSheetContent(
             open?.invoke(terminal)
         }
     }
+    var showsErrors by rememberSaveable { mutableStateOf(false) }
+    val fix: (@Composable (Int, () -> String?) -> Unit)? =
+        if (state.canFix && fixRows != null && spawn != null) {
+            { detail, prompt -> fixRows(session, project, detail, prompt, spawn) }
+        } else {
+            null
+        }
     RefreshTicker(state.popup.content?.refresh ?: 0, viewModel::tick)
     ModalSheet(onDismissRequest = onDismiss, modifier = modifier, state = sheet) {
         ActionPopupScreen(
@@ -82,7 +95,23 @@ private fun ActionAppSheetContent(
             onPageFail = viewModel::pageFailed,
             view = ActionPageView.Tab,
             fileReader = viewModel.pageFiles,
-            onMessage = { message, answer -> runs.ask(message, viewModel::reload, spawn, answer) }
+            onMessage = { message, answer -> runs.ask(message, viewModel::reload, spawn, answer) },
+            onErrors = viewModel::pageReported,
+            onShowErrors = { showsErrors = true },
+            fixRows = fix
+        )
+    }
+    if (showsErrors && state.popup.errors.errors.isNotEmpty()) {
+        ActionPageErrorsSheet(
+            title = state.title,
+            action = action.name,
+            list = state.popup.errors,
+            onClear = {
+                showsErrors = false
+                viewModel.clearErrors()
+            },
+            onDismiss = { showsErrors = false },
+            fixRows = fix
         )
     }
     val step by runs.step.collectAsStateWithLifecycle()
@@ -94,6 +123,7 @@ private fun ActionAppSheetContent(
         onConfirm = runs::confirm,
         onDismiss = runs::dismiss,
         onOpenFile = onOpenFile,
-        onSpawnedTerminal = onSpawnedTerminal
+        onSpawnedTerminal = onSpawnedTerminal,
+        fixRows = fixRows
     )
 }

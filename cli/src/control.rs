@@ -4,6 +4,7 @@
 
 use crate::config::Ctx;
 use crate::error::RunError;
+use crate::open_app;
 use crate::statussock::{self, Reach};
 use serde_json::Value;
 use std::time::Duration;
@@ -13,10 +14,12 @@ use std::time::Duration;
 pub const SSH_REPLY: Duration = Duration::from_secs(60);
 
 /// Require the app to be reachable. A control verb is a no-op without it, so a
-/// missing app is a usage error (exit 2) rather than an internal failure.
+/// missing app is a usage error (exit 2) rather than an internal failure. Someone
+/// at a terminal gets the offer to open it first.
 pub fn require_app(ctx: &Ctx) -> Result<(), RunError> {
     match statussock::reach(&ctx.socket_path(), statussock::REQUEST_TIMEOUT) {
         Reach::Up => Ok(()),
+        Reach::Down if open_app::offered(ctx)? => Ok(()),
         Reach::Down => Err(RunError::NotFound(
             "lpm app is not running — start it to control projects".into(),
         )),

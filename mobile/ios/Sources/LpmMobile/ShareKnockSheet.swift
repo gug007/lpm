@@ -39,10 +39,15 @@ struct ShareKnockSheet: View {
         }
     }
 
+    /// The tab and the project it's in: most tabs that run an agent share its name.
+    private func place(_ share: TabShare) -> String {
+        share.project.isEmpty ? share.label : "\(share.label) in \(model.projectLabel(share.project))"
+    }
+
     private func join(_ share: TabShare, _ waiting: ShareWaiting) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             header(waiting.name, title: "\(waiting.name) wants to join",
-                   subtitle: "From \(waiting.via.name) · \(share.label)")
+                   subtitle: "From \(waiting.via.name) · \(place(share))")
             if !waiting.code.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     Text(waiting.code).font(.largeTitle)

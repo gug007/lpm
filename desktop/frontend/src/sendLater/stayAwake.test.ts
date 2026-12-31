@@ -5,6 +5,7 @@ vi.mock("../../bridge/commands", () => ({ KeepAwakeSet: mocks.set }));
 vi.mock("../notifications/toast", () => ({ toast: { warning: mocks.warning, error: mocks.error } }));
 
 import type { KeepAwakeState } from "../keepAwake";
+import { KEEP_AWAKE_OFF } from "../keepAwake.fixtures";
 import { awakeNeed, heldWords, needWords, stayAwakeUntil } from "./stayAwake";
 import { DAY, HOUR, MINUTE } from "./time";
 
@@ -12,16 +13,12 @@ const NOW = new Date(2026, 5, 10, 23, 0, 0).getTime();
 const TWO_AM = NOW + 3 * HOUR;
 
 const state = (patch: Partial<KeepAwakeState> = {}): KeepAwakeState => ({
-  supported: true,
-  screenSupported: true,
+  ...KEEP_AWAKE_OFF,
   mode: "off",
   active: false,
   agents: 0,
-  endsIn: null,
-  tailMinutes: 5,
   screen: true,
   battery: true,
-  floor: 20,
   power: "idle",
   ...patch,
 });

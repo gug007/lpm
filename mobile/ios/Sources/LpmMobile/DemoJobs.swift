@@ -282,9 +282,9 @@ extension DemoServer {
                            answers: [String: Any]?) -> RunScript {
         if question != nil { return followupScript(for: j, answers: answers) }
         switch j.id {
-        case "nightly-tests": return nightlyTestsScript()
+        case "nightly-tests" where command(of: j) == "npm test": return nightlyTestsScript()
         case "weekly-deps": return weeklyDepsScript()
-        default: return j.runKind == "prompt" ? genericPromptScript(for: j) : genericCmdScript(for: j)
+        default: return j.runKind == "prompt" ? genericPromptScript(for: j) : genericCmdScript(command(of: j))
         }
     }
 
@@ -349,16 +349,24 @@ extension DemoServer {
             costUsd: 0.09)
     }
 
-    private func genericCmdScript(for j: DemoWorld.Job) -> RunScript {
+    /// What `j` runs: its own command, or its action's.
+    private func command(of j: DemoWorld.Job) -> String {
         let run = j.body["run"] as? [String: Any]
-        let cmd: String
-        if let c = run?["cmd"] as? String {
-            cmd = c
-        } else if let actionName = run?["action"] as? String {
-            let actions = world.project(named: j.project)?.actions ?? []
-            cmd = findAction(actionName, in: actions)?["cmd"] as? String ?? actionName
-        } else {
-            cmd = "npm test"
+        if let cmd = run?["cmd"] as? String { return cmd }
+        guard let action = run?["action"] as? String else { return "npm test" }
+        let actions = world.project(named: j.project)?.actions ?? []
+        return findAction(action, in: actions)?["cmd"] as? String ?? action
+    }
+
+    private func genericCmdScript(_ cmd: String) -> RunScript {
+        if cmd.contains("exit 1") {
+            return RunScript(
+                steps: [(0.4, "$ \(cmd)\n"), (2.0, "Error: 2 checks failed\n")],
+                duration: 3.0,
+                result: "error",
+                output: "$ \(cmd)\nError: 2 checks failed\nexit status 1",
+                session: "",
+                costUsd: nil)
         }
         return RunScript(
             steps: [

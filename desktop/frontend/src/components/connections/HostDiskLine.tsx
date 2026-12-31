@@ -1,39 +1,33 @@
-import { useEffect, useState } from "react";
-import { PeerInvoke } from "../../../bridge/commands";
-import { diskSummary, isLow, parseDiskSpace, type DiskSpace } from "../../diskSpace";
+import { diskSummary, isLow } from "../../diskSpace";
+import { openMainView } from "../../openMainView";
+import { useDisk } from "../../store/disk";
+import { useHostDisk } from "./useHostDisk";
 
-// A server fills up over hours, not seconds.
-const EVERY_MS = 5 * 60_000;
-
-/** A connected host's free disk space under its status line, amber when low.
- *  Nothing shows while it's offline or when its lpm is too old to say. */
+/** A connected host's free disk space under its status line, amber when low, with
+ *  the way to free some. */
 export function HostDiskLine({ slug, connected }: { slug: string; connected: boolean }) {
-  const [disk, setDisk] = useState<DiskSpace | null>(null);
-
-  useEffect(() => {
-    setDisk(null);
-    if (!connected) return;
-    let current = true;
-    const load = () =>
-      PeerInvoke(slug, "machine_disk_space", {})
-        .then((d) => current && setDisk(parseDiskSpace(d)))
-        .catch(() => {});
-    void load();
-    const timer = window.setInterval(load, EVERY_MS);
-    return () => {
-      current = false;
-      window.clearInterval(timer);
-    };
-  }, [slug, connected]);
-
+  const { disk, cleanable } = useHostDisk(slug, connected);
   if (!disk) return null;
+
+  const freeUp = () => {
+    useDisk.getState().show(slug);
+    openMainView("disk");
+  };
+
   return (
-    <p
-      className={`truncate text-[11px] ${
-        isLow(disk) ? "text-[var(--accent-amber-text)]" : "text-[var(--text-muted)]"
-      }`}
-    >
-      {diskSummary(disk)}
-    </p>
+    <div className="flex min-w-0 items-center gap-2 text-[11px]">
+      <p className={`truncate ${isLow(disk) ? "text-[var(--accent-amber-text)]" : "text-[var(--text-muted)]"}`}>
+        {diskSummary(disk)}
+      </p>
+      {cleanable && (
+        <button
+          type="button"
+          onClick={freeUp}
+          className="shrink-0 rounded-sm font-medium text-[var(--text-primary)] underline underline-offset-2 outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-muted)]"
+        >
+          Free up space
+        </button>
+      )}
+    </div>
   );
 }

@@ -1,5 +1,5 @@
 import YAML, { type Document, type Node, type Pair, type YAMLMap } from "yaml";
-import { count } from "./count";
+import { count, shortList } from "./count";
 import { isPlainObject } from "./yamlSync";
 import { yamlText } from "./yamlText";
 
@@ -33,7 +33,6 @@ const KINDS = Object.keys(NOUNS) as LossKind[];
 const SECTIONS: Record<string, LossKind> = { services: "service", actions: "action", terminals: "terminal", profiles: "profile" };
 // Which project it is: a generated config always keeps these.
 const IDENTITY = new Set(["name", "root", "ssh"]);
-const NAMES_SHOWN = 4;
 
 type Dict = Record<string, unknown>;
 const dict = (value: unknown): Dict => (isPlainObject(value) ? value : {});
@@ -71,11 +70,6 @@ export function configLosses(current: string, generated: string): Loss[] | null 
     if (IDENTITY.has(key) || Object.hasOwn(after, key)) return [];
     return [{ kind: "setting", name: key, path: [key] }];
   });
-}
-
-function shortList(names: string[]): string {
-  const shown = names.slice(0, NAMES_SHOWN).join(", ");
-  return names.length > NAMES_SHOWN ? `${shown} and ${names.length - NAMES_SHOWN} more` : shown;
 }
 
 export function groupLosses(losses: readonly Loss[]): LossGroup[] {

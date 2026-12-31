@@ -48,6 +48,8 @@ fn read_step(s: &Value, projects: &[TalkProject]) -> Result<TalkStep, String> {
             services: Vec::new(),
             action: action.name.clone(),
             label,
+            cmd: action.cmd.clone(),
+            page: action.page,
         });
     }
     let mut services = Vec::new();
@@ -72,6 +74,8 @@ fn read_step(s: &Value, projects: &[TalkProject]) -> Result<TalkStep, String> {
         services,
         action: String::new(),
         label: String::new(),
+        cmd: String::new(),
+        page: false,
     })
 }
 

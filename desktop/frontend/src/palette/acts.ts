@@ -1,12 +1,16 @@
+import { KeepAwakeSet } from "../../bridge/commands";
 import { BrowserOpenURL } from "../../bridge/runtime";
 import type { AgentSessionSummary } from "../agentSessions";
 import { showBoard } from "../boardChat";
 import { checkForUpdates } from "../checkForUpdates";
 import { pullBranch } from "../gitPull";
 import { pullAndPush, pushBranch } from "../gitPushErrors";
+import { openDiskSettings } from "../openDiskSettings";
+import { toast } from "../notifications/toast";
 import { openLessonsView } from "../components/lessons/lessonLinks";
 import { revealSettingsRow } from "../components/settings/revealSettingsRow";
 import { revealTerminal } from "../revealTerminal";
+import { openPortInLpm, portTabLabel } from "../portLinks";
 import { showService } from "../showService";
 import { useAppStore, type ProjectDetailTarget, type SettingsTab, type View } from "../store/app";
 import { useCommandsOpen } from "../store/commandsOpen";
@@ -20,6 +24,7 @@ import { openTodosView } from "../store/todos";
 import { GLOBAL_TERMINALS_KEY } from "../terminals";
 import type { ActionActs } from "./sources/actions";
 import type { ArchivedActs } from "./sources/archived";
+import type { AwakeActs } from "./sources/awake";
 import type { ChatActs } from "./sources/chats";
 import type { CommandActs } from "./sources/commands";
 import type { GitActs } from "./sources/git";
@@ -76,6 +81,7 @@ export const serviceActs: ServiceActs = {
   },
   restart: (project, service) => void app().restartService(project, service),
   stop: (project, service) => void app().stopService(project, service),
+  openPage: (project, service, port) => openPortInLpm(project, port, { label: portTabLabel(port, service) }),
 };
 
 export const actionActs: ActionActs = {
@@ -113,7 +119,7 @@ export const settingActs: SettingActs = {
     app().openSettingsTab(tab);
     revealSettingsRow(id);
   },
-  view: (view: View) => app().setView(view),
+  view: (view: View) => (view === "disk" ? openDiskSettings("", app().view === "settings") : app().setView(view)),
 };
 
 export const commandActs: CommandActs = {
@@ -134,8 +140,15 @@ export const commandActs: CommandActs = {
   },
   resumeSession: (project) => usePalette.getState().ask({ kind: "resume", project }),
   duplicate: (project, mode) => useDuplicateRequest.getState().ask(project, mode),
+  joinSharedTab: () => useTabShares.getState().openJoinDialog(),
   shareTab: (project, terminalId, label) => useTabShares.getState().openShareDialog({ terminalId, project, label }),
   checkUpdates: () => void checkForUpdates(),
+};
+
+export const awakeActs: AwakeActs = {
+  set: (mode, minutes) => {
+    KeepAwakeSet(mode, minutes).catch((err: unknown) => toast.error(String(err)));
+  },
 };
 
 export const chatActs: ChatActs = {

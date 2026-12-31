@@ -47,6 +47,8 @@ import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.ui.RepoConfigErrorSection
 import cx.lpm.mobile.core.ui.UndoBar
 import cx.lpm.mobile.feature.projects.R as ProjectsR
+import cx.lpm.mobile.feature.projects.list.DeckAsking
+import cx.lpm.mobile.feature.projects.list.DuplicateProgressHud
 import cx.lpm.mobile.feature.projects.sync.UnfinishedSyncSection
 import cx.lpm.mobile.feature.projects.ui.TipCard
 
@@ -123,7 +125,8 @@ fun ProjectDetailScreen(
         TerminalInfo,
         agent: AgentState?
     ) -> Unit = { _, _ -> },
-    tabShares: TabShareState = TabShareState()
+    tabShares: TabShareState = TabShareState(),
+    asking: DeckAsking? = null
 ) {
     Column(
         modifier
@@ -186,7 +189,7 @@ fun ProjectDetailScreen(
                             }
                         }
                         QueuedSection(state, actions)
-                        TabsSection(state, actions, tabClaudeAccountMenu, tabShares)
+                        TabsSection(state, actions, tabClaudeAccountMenu, tabShares, asking)
                         ProjectGitSection(state, actions, mergeRow)
                         aboveServices()
                         ServicesSection(state, actions)
@@ -224,6 +227,7 @@ fun ProjectDetailScreen(
                     },
                     onUndo = actions.undoClose
                 )
+                DuplicateProgressHud(state.duplicateProgress)
             }
         }
     }
@@ -234,7 +238,8 @@ private fun TabsSection(
     state: ProjectDetailUiState,
     actions: ProjectDetailActions,
     claudeAccountMenu: @Composable ColumnScope.(TerminalInfo, AgentState?) -> Unit,
-    shares: TabShareState
+    shares: TabShareState,
+    asking: DeckAsking?
 ) {
     val tabs = state.tabs
     if (tabs != null && state.isEmpty) return
@@ -262,7 +267,8 @@ private fun TabsSection(
                     onRename = { actions.rename(tab.terminal) },
                     onClose = { actions.close(tab.terminal) },
                     extras = tabMenuExtras(state, tabs, tab, actions, claudeAccountMenu, shares),
-                    share = shares.share(tab.terminal.id)
+                    share = shares.share(tab.terminal.id),
+                    asking = asking
                 )
             }
         }

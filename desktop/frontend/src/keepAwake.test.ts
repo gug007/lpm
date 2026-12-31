@@ -6,13 +6,10 @@ import {
   keepAwakeBadge,
   keepAwakeCupLabel,
   keepAwakeStatus,
-  keepAwakeSummary,
   minutesUntil,
   tailChip,
   tailHint,
   untilAt,
-  keepAwakeHeadsUp,
-  keepAwakeLine,
   keepAwakePowerNote,
   readKeepAwake,
   shortLeft,
@@ -21,31 +18,22 @@ import {
   tailLabel,
   type KeepAwakeState,
 } from "./keepAwake";
+import { KEEP_AWAKE_OFF } from "./keepAwake.fixtures";
 
-const BASE: KeepAwakeState = {
-  supported: true,
-  screenSupported: true,
-  mode: "off",
-  active: false,
-  agents: 0,
-  endsIn: null,
-  tailMinutes: 5,
-  screen: false,
-  battery: true,
-  floor: 20,
-  power: "idle",
-};
 
-const with_ = (patch: Partial<KeepAwakeState>): KeepAwakeState => ({ ...BASE, ...patch });
+const with_ = (patch: Partial<KeepAwakeState>): KeepAwakeState => ({ ...KEEP_AWAKE_OFF, ...patch });
 
 describe("readKeepAwake", () => {
   it("reads the backend's state and fills what an older one leaves out", () => {
     expect(readKeepAwake({ mode: "agents", agents: 2, active: true })).toEqual({
-      ...BASE,
+      ...KEEP_AWAKE_OFF,
       mode: "agents",
       agents: 2,
       active: true,
       screenSupported: false,
+      countWaiting: null,
+      canSleep: false,
+      canLock: false,
     });
   });
 
@@ -123,38 +111,6 @@ describe("keepAwakeBadge", () => {
   });
 });
 
-describe("keepAwakeLine", () => {
-  const now = new Date(2026, 10, 2, 14, 0).getTime();
-
-  it("tells what holds and for how long", () => {
-    expect(keepAwakeLine(with_({}), null, now)).toBe("Sleeps on its usual schedule.");
-    expect(keepAwakeLine(with_({ mode: "agents", agents: 2, active: true }), null, now)).toBe(
-      "2 agents working. Stays awake 5 min after the last one finishes.",
-    );
-    expect(keepAwakeLine(with_({ mode: "agents", agents: 1, active: true, tailMinutes: 0 }), null, now)).toBe(
-      "1 agent working. Can sleep as soon as the last one finishes.",
-    );
-    expect(keepAwakeLine(with_({ mode: "agents", active: true }), 125_000, now)).toBe(
-      "Agents finished. Can sleep in 2:05 unless another one starts.",
-    );
-    expect(keepAwakeLine(with_({ mode: "agents" }), null, now)).toBe(
-      "No agent is working. Stays awake when the next one starts.",
-    );
-    expect(keepAwakeLine(with_({ mode: "always", active: true }), null, now)).toBe("Awake until you turn it off.");
-  });
-
-  it("names the day when a set time ends on another one", () => {
-    const line = keepAwakeLine(with_({ mode: "timed", active: true }), 12 * 3_600_000, now);
-    expect(line).toMatch(/^Awake until Tomorrow .+ · 12 h left\.$/);
-  });
-
-  it("names the end of a set time", () => {
-    const line = keepAwakeLine(with_({ mode: "timed", active: true }), 90 * 60_000, now);
-    expect(line).toMatch(/^Awake until .+ · 1 h 30 min left\.$/);
-    expect(line).toContain(new Date(now + 90 * 60_000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }));
-  });
-});
-
 describe("keepAwakePowerNote", () => {
   it("explains why a mode that is on doesn't hold right now", () => {
     expect(keepAwakePowerNote(with_({ mode: "always", power: "battery" }), "this Mac")).toContain("On battery");
@@ -167,19 +123,6 @@ describe("keepAwakePowerNote", () => {
 
   it("stays quiet while off", () => {
     expect(keepAwakePowerNote(with_({ power: "battery" }), "this Mac")).toBeNull();
-  });
-});
-
-describe("keepAwakeHeadsUp", () => {
-  it("names the machine, the minutes left and why", () => {
-    expect(keepAwakeHeadsUp("This Mac", "timed", 5 * 60_000)).toEqual({
-      title: "This Mac can sleep in 5 min",
-      description: "The time you set is running out.",
-    });
-    expect(keepAwakeHeadsUp("Studio", "agents", 4 * 60_000 + 1).title).toBe("Studio can sleep in 5 min");
-    expect(keepAwakeHeadsUp("Studio", "agents", 0).description).toBe(
-      "Agents finished, and the time after them is running out.",
-    );
   });
 });
 
@@ -262,32 +205,5 @@ describe("the menu's status", () => {
     expect(keepAwakeStatus(with_({ mode: "agents" }))).toBe("waiting");
     expect(keepAwakeStatus(with_({ mode: "agents", active: true, agents: 1 }))).toBe("awake");
     expect(keepAwakeStatus(with_({ mode: "always", power: "battery" }))).toBe("paused");
-  });
-
-  const text = (words: ReturnType<typeof keepAwakeSummary>) =>
-    words.map((w) => (typeof w === "string" ? w : `*${w.strong}*`)).join("");
-
-  it("says in one short line what holds it and until when", () => {
-    const at = new Date(2026, 10, 21, 9, 52).getTime();
-    expect(text(keepAwakeSummary(with_({}), null, "this Mac"))).toBe("Sleeps on its usual schedule");
-    expect(text(keepAwakeSummary(with_({ mode: "agents" }), null, "this Mac"))).toBe("Turns on when an agent starts");
-    expect(text(keepAwakeSummary(with_({ mode: "agents", active: true, agents: 2, tailMinutes: 15 }), null, "this Mac"))).toBe(
-      "*2 agents* working · then 15 min more",
-    );
-    expect(text(keepAwakeSummary(with_({ mode: "agents", active: true, agents: 1, tailMinutes: 0 }), null, "this Mac"))).toBe(
-      "*1 agent* working · can sleep when they finish",
-    );
-    expect(text(keepAwakeSummary(with_({ mode: "agents", active: true }), 724_000, "this Mac"))).toBe(
-      "Agents finished · can sleep in *12:04*",
-    );
-    expect(text(keepAwakeSummary(with_({ mode: "timed", active: true }), 90 * 60_000, "this Mac", at))).toMatch(
-      /^Until \*.+\* · 1 h 30 min left$/,
-    );
-    expect(text(keepAwakeSummary(with_({ mode: "always", active: true }), null, "this Mac"))).toBe(
-      "Until you turn it off or quit lpm",
-    );
-    expect(text(keepAwakeSummary(with_({ mode: "always", power: "battery" }), null, "Studio"))).toContain(
-      "On battery, so Studio can sleep.",
-    );
   });
 });

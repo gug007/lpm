@@ -8,11 +8,13 @@ const mocks = vi.hoisted(() => ({
   requests: [] as SignInRequest[],
   answer: vi.fn((..._args: unknown[]) => Promise.resolve()),
   changed: () => {},
+  myChrome: vi.fn((_id: string) => Promise.resolve(true)),
 }));
 
 vi.mock("../../bridge/commands", () => ({
   SignInRequests: vi.fn(() => Promise.resolve(mocks.requests)),
   SignInAnswer: mocks.answer,
+  SignInMyChrome: mocks.myChrome,
 }));
 vi.mock("../../bridge/runtime", () => ({
   EventsOn: (_event: string, changed: () => void) => {
@@ -21,11 +23,14 @@ vi.mock("../../bridge/runtime", () => ({
   },
 }));
 
+import { useAppStore } from "../store/app";
+import { useChromeSetup } from "../store/chromeSetup";
 import { SignInApproval } from "./SignInApproval";
 
 const request = (over: Partial<SignInRequest> = {}): SignInRequest => ({
   id: "s1",
   agent: "Codex",
+  pane: "",
   project: "storefront",
   site: "console.acme.dev",
   url: "https://console.acme.dev",
@@ -34,20 +39,27 @@ const request = (over: Partial<SignInRequest> = {}): SignInRequest => ({
   browser: "lpm",
   stage: "asking",
   login: null,
+  accounts: [],
   note: "",
   refusedCodes: 0,
   canCancel: false,
+  turnedAway: false,
+  canNever: true,
   machine: "",
   signInThere: false,
   ...over,
 });
 
 const login = (over: Partial<SignInLogin> = {}): SignInLogin => ({
+  id: "l1",
   username: "dev@acme.dev",
   rule: "ask",
   code: "none",
   shared: false,
+  owner: "",
+  lastUsed: 0,
   canFill: true,
+  wrongPassword: false,
   sensitive: false,
   keptOn: "",
   via: "",
@@ -164,12 +176,12 @@ describe("SignInApproval", () => {
     expect(button("I’ll sign in myself")).toBeDefined();
     expect(track()).toEqual(["[Asked]", "lpm types it in", "Signed in"]);
     await act(async () => button("Allow")?.click());
-    expect(answered()).toEqual(["s1", "allow", false]);
+    expect(answered()).toEqual(["s1", "allow", { always: false }]);
     const always = document.querySelector<HTMLButtonElement>('[role="switch"]');
     expect(always?.getAttribute("aria-checked")).toBe("false");
     await act(async () => always?.click());
     await act(async () => button("Allow")?.click());
-    expect(answered()).toEqual(["s1", "allow", true]);
+    expect(answered()).toEqual(["s1", "allow", { always: true }]);
   });
 
   it("warns before Always on an account that reaches email or money", async () => {
@@ -191,7 +203,7 @@ describe("SignInApproval", () => {
     );
     expect(document.querySelector('[role="switch"]')).toBeNull();
     await act(async () => button("Allow with Touch ID")?.click());
-    expect(answered()).toEqual(["s1", "allow", false]);
+    expect(answered()).toEqual(["s1", "allow", { always: false }]);
   });
 
   it("says why lpm couldn't sign in, and leaves the person to do it", async () => {
@@ -276,7 +288,7 @@ describe("SignInApproval", () => {
     expect(button("Continue")?.disabled).toBe(true);
     await type(" 482913 ");
     await act(async () => button("Continue")?.click());
-    expect(answered()).toEqual(["s1", "code", undefined, "482913"]);
+    expect(answered()).toEqual(["s1", "code", { code: "482913" }]);
   });
 
   it("names the provider a login signs in through", async () => {
@@ -320,7 +332,7 @@ describe("SignInApproval", () => {
     );
     expect(button("I’ll sign in myself")).toBeUndefined();
     await act(async () => button("Allow")?.click());
-    expect(answered()).toEqual(["s1", "allow", false]);
+    expect(answered()).toEqual(["s1", "allow", { always: false }]);
   });
 
   it("offers only Deny for a paired server's site with no saved login", async () => {
@@ -366,7 +378,7 @@ describe("SignInApproval", () => {
     expect(text).toContain("lpm on Studio types the password itself.");
     expect(button("I’ll sign in myself")).toBeUndefined();
     await act(async () => button("Allow with Touch ID")?.click());
-    expect(answered()).toEqual(["s1", "allow", false]);
+    expect(answered()).toEqual(["s1", "allow", { always: false }]);
   });
 
   it("points to the paired Mac for signing in yourself", async () => {
@@ -388,5 +400,21 @@ describe("SignInApproval", () => {
     );
     await act(async () => button("Done")?.click());
     expect(answered()).toEqual(["s1", "done"]);
+  });
+
+  it("moves to the person's own Chrome, or shows how to add the extension first", async () => {
+    const openPage = vi.fn();
+    useAppStore.setState({ openProjectDetailView: openPage });
+    useChromeSetup.getState().done();
+    await show(request({ turnedAway: true, login: login({ canFill: false }) }));
+    await act(async () => button("Use My Chrome")?.click());
+    expect(mocks.myChrome).toHaveBeenCalledWith("s1");
+    expect(openPage).not.toHaveBeenCalled();
+
+    mocks.myChrome.mockResolvedValueOnce(false);
+    await act(async () => button("Use My Chrome")?.click());
+    expect(openPage).toHaveBeenCalledWith("storefront", "sites");
+    expect(useChromeSetup.getState().project).toBe("storefront");
+    expect(button("Use My Chrome"), "the request keeps waiting").toBeDefined();
   });
 });

@@ -34,6 +34,7 @@ export function useRemoteTerminalOps(projectName: string, terminalRef: RefObject
     else if (op === "closeOthersWhenDone") view?.remoteCloseOthersWhenDone(id);
     else if (op === "keepOpen") view?.remoteKeepOpen(id);
     else if (op === "copyAnswer") view?.copyLastAnswer(id);
+    else if (op === "readAnswer") view?.readLastAnswer(id);
     else if (op === "account" && account) view?.remoteSwitchClaudeAccount(id, account);
     else if (op === "model" && label) void continueWithModel(projectName, id, claudeModelChoice(label));
     else if (op === "move" && label) void view?.moveTerminalOut(id, label);

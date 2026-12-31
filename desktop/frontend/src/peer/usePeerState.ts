@@ -4,6 +4,7 @@ import { EventsOn } from "../../bridge/runtime";
 import type { UpdateChannel } from "../store/settings";
 import { MACHINE } from "../machineWords";
 import type { HostZone } from "../hostZone";
+import type { MacUpdateWait } from "./macUpdate";
 import type { SshTarget } from "./sshTarget";
 
 export type AgentFilesAccess = "off" | "read" | "write";
@@ -25,6 +26,10 @@ export interface PeerHostDevice {
   hostId?: string;
   // Whether it is connected here right now.
   connected?: boolean;
+  createdAt?: number;
+  // Last connect or disconnect, in ms; 0 when not seen since pairing. Null for one
+  // paired before lpm kept it, until it connects again.
+  lastSeen?: number | null;
 }
 
 export interface PeerHostPairing {
@@ -32,6 +37,8 @@ export interface PeerHostPairing {
   port: number;
   hosts: string[];
   fp?: string;
+  // When it stops working, in ms.
+  expiresAt?: number;
 }
 
 export interface PeerPairRequest {
@@ -77,6 +84,8 @@ export interface PeerClient {
   connected: boolean;
   // The live connection runs over Tailscale (built-in or the app).
   overTailscale?: boolean;
+  // Its address when lpm found it at a new one, while that connection lasts.
+  foundAt?: string | null;
   // How the live connection is doing: its last ping's round trip, and how long a
   // ping has gone unanswered. Absent while disconnected and from older builds.
   link?: PeerLink | null;
@@ -91,12 +100,18 @@ export interface PeerClient {
   // The peer's build can take an attached file in chunks rather than one frame,
   // which is what lifts the 8 MB cap on sending it a file.
   supportsFileUpload?: boolean;
+  // ...and put one into a folder of a project there, from its Files tab.
+  supportsFilePut?: boolean;
   // The peer's build serves a video's byte ranges, so its videos preview here.
   supportsMediaRange?: boolean;
   // ...and an audio file's too, so its audio plays here.
   supportsMediaAudio?: boolean;
   // The peer's lpm installs its own updates when this Mac asks (a Mac).
   supportsSelfUpdate?: boolean;
+  // ...and says first what that would stop there, and can wait for it.
+  supportsUpdateReview?: boolean;
+  // The update waiting there for that work to end.
+  updateWait?: MacUpdateWait | null;
   // The releases it updates to.
   updateChannel?: UpdateChannel;
   // The peer's build shares its own settings, so they can be changed from here.

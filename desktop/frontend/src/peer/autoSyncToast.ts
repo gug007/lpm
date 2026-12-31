@@ -1,4 +1,5 @@
-import { MACHINE } from "../machineWords";
+import { MACHINE, type machineWords } from "../machineWords";
+import { syncItemLabel, type SyncItem } from "./syncItems";
 
 // Pure decision for what (if anything) an auto-sync run should tell the user.
 //
@@ -15,22 +16,41 @@ export interface AutoSyncResult {
   applied: number;
   pushed: number;
   errors: string[];
-  conflicts: string[];
+  // What changed on both, and which way it went: `toLocal` kept the other one's.
+  conflicts: SyncItem[];
+  // What this computer had before it took anything, empty when it took nothing.
+  backupPath: string;
 }
 
 export type AutoSyncToast =
-  | { kind: "conflict"; message: string }
+  | { kind: "conflict"; message: string; description: string; backupPath?: string }
   | { kind: "error"; message: string }
   | null;
 
 /// Minimum gap between error toasts for one peer.
 export const ERROR_TOAST_GAP_MS = 3 * 60_000;
 
-function conflictMessage(conflicts: string[]): string {
-  if (conflicts.length === 1) {
-    return `'${conflicts[0]}' changed on both ${MACHINE.plural} — kept one version. Backup saved.`;
+// Whose version of the one item stayed, and where the other went.
+function keptOne(item: SyncItem, peerName: string): string {
+  const theirs = item.direction === "toLocal";
+  if (item.deleted) {
+    return theirs
+      ? `Removed here too, as on ${peerName}. ${MACHINE.ThisMachine}'s version is in the backup.`
+      : `Removed on ${peerName} too, as here. Its version is in the backup there.`;
   }
-  return `${conflicts.length} items changed on both ${MACHINE.plural} — kept one version of each. Backup saved.`;
+  const newer = theirs ? item.remoteMtime > item.localMtime : item.localMtime > item.remoteMtime;
+  const kept = `Kept ${theirs ? peerName : MACHINE.thisMachine}'s version${newer ? ", which is newer" : ""}.`;
+  return theirs
+    ? `${kept} ${MACHINE.ThisMachine}'s is in the backup.`
+    : `${kept} ${peerName}'s is in the backup there.`;
+}
+
+function keptSeveral(items: SyncItem[], peerName: string, noun: string): string {
+  const theirs = items.filter((item) => item.direction === "toLocal").length;
+  const ours = items.length - theirs;
+  if (ours === 0) return `Kept all ${theirs} from ${peerName}. ${MACHINE.ThisMachine}'s are in the backup.`;
+  if (theirs === 0) return `Kept all ${ours} from ${MACHINE.thisMachine}. ${peerName}'s are in the backup there.`;
+  return `Kept ${theirs} from ${peerName} and ${ours} from ${MACHINE.thisMachine}. Each ${noun} has a backup of its own versions.`;
 }
 
 function errorMessage(peerName: string): string {
@@ -44,7 +64,7 @@ function errorMessage(peerName: string): string {
 /// whenever this returns an `error` toast.
 export function autoSyncToast(
   result: AutoSyncResult,
-  peerName: string,
+  peer: { name: string; words: Pick<ReturnType<typeof machineWords>, "noun" | "plural"> },
   lastErrorAt: number | undefined,
   now: number,
   gapMs: number = ERROR_TOAST_GAP_MS,
@@ -53,10 +73,19 @@ export function autoSyncToast(
   const conflicts = result.conflicts ?? [];
   if (errors > 0) {
     if (lastErrorAt !== undefined && now - lastErrorAt < gapMs) return null;
-    return { kind: "error", message: errorMessage(peerName) };
+    return { kind: "error", message: errorMessage(peer.name) };
   }
   if (conflicts.length > 0) {
-    return { kind: "conflict", message: conflictMessage(conflicts) };
+    const [first] = conflicts;
+    const what = conflicts.length === 1 ? syncItemLabel(first) : `${conflicts.length} items`;
+    const lostHere = conflicts.some((item) => item.direction === "toLocal");
+    return {
+      kind: "conflict",
+      message: `${what} changed on both ${peer.words.plural}`,
+      description:
+        conflicts.length === 1 ? keptOne(first, peer.name) : keptSeveral(conflicts, peer.name, peer.words.noun),
+      backupPath: (lostHere && result.backupPath) || undefined,
+    };
   }
   return null;
 }

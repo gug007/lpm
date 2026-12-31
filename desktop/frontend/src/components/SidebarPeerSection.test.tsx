@@ -11,6 +11,9 @@ const mocks = vi.hoisted(() => ({
   addProjectForPeer: vi.fn(),
   setAlias: vi.fn(() => Promise.resolve()),
   updateMac: vi.fn(() => new Promise(() => {})),
+  updateImpact: vi.fn((): Promise<unknown> => Promise.resolve({ keeps: 1, stops: [], waits: [], hosting: true })),
+  scheduleMac: vi.fn(() => Promise.resolve({})),
+  unscheduleMac: vi.fn(() => Promise.resolve(true)),
   openMachineSettings: vi.fn(),
   remotePair: vi.fn(() =>
     Promise.resolve({
@@ -25,10 +28,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../store/app", () => ({
-  useAppStore: (select: (state: unknown) => unknown) => select(mocks),
+  useAppStore: Object.assign((select: (state: unknown) => unknown) => select(mocks), {
+    getState: () => ({ projects: [] }),
+  }),
 }));
 vi.mock("../../bridge/commands", () => ({
   PeerRemove: vi.fn(),
+  PeerHostRevokeDevice: vi.fn(),
   PeerReconnect: vi.fn(() => Promise.resolve()),
   PeerWake: vi.fn(() => Promise.resolve()),
   PeerSetEnabled: vi.fn(() => Promise.resolve()),
@@ -36,6 +42,9 @@ vi.mock("../../bridge/commands", () => ({
   PeerRemotePair: mocks.remotePair,
   PeerInvoke: vi.fn(() => Promise.resolve({ devices: [], hasPendingCode: true })),
   PeerUpdateMac: mocks.updateMac,
+  PeerMacUpdateImpact: mocks.updateImpact,
+  PeerScheduleMacUpdate: mocks.scheduleMac,
+  PeerUnscheduleMacUpdate: mocks.unscheduleMac,
   PeerCancelMacUpdate: vi.fn(() => Promise.resolve(true)),
   GetVersion: vi.fn(() => Promise.resolve("1.43.0")),
 }));
@@ -336,13 +345,20 @@ describe("SidebarPeerSection header", () => {
     expect(disconnectDialogText({ linuxHost: true, noun: "server" })).toContain("Disconnect server");
   });
 
-  it("says what disconnecting does, and that it can still open this one", () => {
-    const text = disconnectDialogText({ keepsAccess: true });
+  it("says what disconnecting does, and offers to stop it opening this one", async () => {
+    expect(disconnectDialogText({})).not.toContain("Also stop it opening");
+    act(() => buttonNamed("Cancel")!.click());
+    const text = disconnectDialogText({ openerId: "d1" });
     expect(text).toContain("Its projects will no longer appear here");
     expect(text).toContain("Anything running on it keeps running.");
-    expect(text).toContain("It can still open");
-    expect(buttonNamed("Disconnect")).toBeTruthy();
+    expect(text).toContain("Also stop it opening");
     expect(buttonNamed("Remove")).toBeUndefined();
+    const both = document.querySelector<HTMLInputElement>("[role=dialog] input[type=checkbox]")!;
+    expect(both.checked).toBe(false);
+    act(() => both.click());
+    await act(async () => buttonNamed("Disconnect")!.click());
+    expect(commands.PeerRemove).toHaveBeenCalledWith("aabbccdd");
+    expect(commands.PeerHostRevokeDevice).toHaveBeenCalledWith("d1");
   });
 
   it("opens the machine's own settings from its menu", async () => {
@@ -402,6 +418,19 @@ describe("SidebarPeerSection state", () => {
     expect(commands.PeerWake).toHaveBeenCalledWith("aabbccdd");
   });
 
+  it("calls a server lpm updates updating, in grey and with nothing to press", () => {
+    const status: PeerStatus = { tone: "pending", text: "Updating lpm…", short: "Updating lpm…", detail: "", updating: true };
+    const header = render({ ...away, linuxHost: true, status });
+    expect(header.textContent).toContain("Updating lpm…");
+    expect(header.innerHTML).not.toMatch(/accent-(amber|red)/);
+    expect(buttonNamed("Reconnect")).toBeUndefined();
+  });
+
+  it("names a failed update, with why on hover", () => {
+    const header = render({ linuxHost: true, selfUpdate: false, status: { ...LIVE, updateFailed: "curl: (22) error: 404" } });
+    expect(header.querySelector('[title="Update failed. curl: (22) error: 404"]')?.textContent).toContain("Update failed");
+  });
+
   it("offers nothing while it is waking", () => {
     render({ ...away, status: { tone: "pending", text: "Waking it…", short: "Waking it…", detail: "", wake: "waking" } });
     expect(buttonNamed("Wake")).toBeUndefined();
@@ -458,15 +487,55 @@ describe("SidebarPeerSection state", () => {
 });
 
 describe("SidebarPeerSection update", () => {
-  it("offers the release this Mac runs to a machine that is behind, and starts it in one click", async () => {
-    render({ version: "1.42.0" });
+  const BEHIND = { alias: "Studio", version: "1.42.0", updateReview: true };
+  const press = (name: string) => act(async () => buttonNamed(name)!.click());
+
+  beforeEach(() => {
+    useMacUpdates.setState({}, true);
+    mocks.updateMac.mockClear();
+  });
+
+  it("offers the release this Mac runs to a machine that is behind, and starts it when nothing there would stop", async () => {
+    render(BEHIND);
     await act(async () => {});
     expect(container.textContent).toContain("lpm 1.42.0 ·");
 
-    act(() => buttonNamed("Update to 1.43.0")!.click());
+    await press("Update to 1.43.0");
     expect(mocks.updateMac).toHaveBeenCalledWith("aabbccdd");
     expect(container.textContent).toContain("Updating to 1.43.0 ·");
     expect(buttonNamed("Cancel")).toBeTruthy();
+  });
+
+  it("asks first when the restart would stop something there, and can wait for it", async () => {
+    mocks.updateImpact.mockResolvedValueOnce({
+      keeps: 1,
+      stops: [],
+      waits: [{ project: "mobile-app", name: "mobile-app", action: "Publish update" }],
+      hosting: true,
+    });
+    render(BEHIND);
+    await act(async () => {});
+    await press("Update to 1.43.0");
+    expect(mocks.updateMac).not.toHaveBeenCalled();
+    expect(document.body.textContent).toContain("This action runs inside lpm on Studio, so the restart stops it:");
+    expect(document.body.textContent).toContain("mobile-app");
+    await press("Update when done");
+    expect(mocks.scheduleMac).toHaveBeenCalledWith("aabbccdd");
+
+    render({ ...BEHIND, updateWait: { version: "1.43.0", waiting: "1 action in mobile-app" } });
+    expect(container.textContent).toContain("Updates when done ·");
+    await press("Cancel");
+    expect(mocks.unscheduleMac).toHaveBeenCalledWith("aabbccdd");
+  });
+
+  it("asks plainly when the lpm there can't say what is running", async () => {
+    render({ ...BEHIND, updateReview: false });
+    await act(async () => {});
+    await press("Update to 1.43.0");
+    expect(document.body.textContent).toContain("lpm restarts on Studio.");
+    expect(mocks.updateMac).not.toHaveBeenCalled();
+    await press("Update now");
+    expect(mocks.updateMac).toHaveBeenCalledWith("aabbccdd");
   });
 
   it("offers the update from the machine's menu too", async () => {

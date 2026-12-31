@@ -18,6 +18,7 @@ struct ProjectMenuHost: ViewModifier {
     let viewMode: Binding<TerminalViewMode>?
     // The mode that terminal's chat agent is in, while its chat shows it.
     var modeMenu: ConversationModeMenu? = nil
+    var modelMenu: ConversationModelMenu? = nil
     // Run a terminal action and switch to the terminal it spawns.
     let onSpawnedTerminal: ((TerminalInfo) -> Void)?
 
@@ -45,6 +46,7 @@ struct ProjectMenuHost: ViewModifier {
     @State private var renameText = ""
     @State private var renamingTab: TabRename?
     @State private var editingAbout = false
+    @State private var duplicating = false
     @State private var noteFor: WorkStatusChoice?
     @State private var claudeConsent: ClaudeConsentRequest?
 
@@ -62,7 +64,7 @@ struct ProjectMenuHost: ViewModifier {
     private var covered: Bool {
         let git = sharedGit ?? ownGit
         return git.branch || git.review || git.checks || git.createPr || showAutoSheet || reviewersFor != nil
-            || showResume || showActions || showTerminalSettings || showingConfig || editingAbout
+            || showResume || showActions || showTerminalSettings || showingConfig || editingAbout || duplicating
             || gauntlet.asksInputs || activeBgRun != nil || appAction != nil
     }
     /// Mark the paused agent of the terminal whose screen hosts the menu finished.
@@ -183,6 +185,12 @@ struct ProjectMenuHost: ViewModifier {
             .sheet(isPresented: $editingAbout) {
                 ProjectAboutSheet(project: project, editing: true).environment(model)
             }
+            .sheet(isPresented: $duplicating) {
+                DuplicateOptionsView(project: project, defaults: model.duplicateDefaults) { options in
+                    model.duplicateProject(project, options: options)
+                }
+                .environment(model)
+            }
             .claudeConsentPrompt($claudeConsent)
             .yieldsKeyboard(while: covered) {
                 terminal.map { model.composerStore(for: $0.id, project: $0.project, label: $0.label) }
@@ -228,10 +236,11 @@ struct ProjectMenuHost: ViewModifier {
                                       onMarkRead: markRead,
                                       onMarkUnread: markUnread,
                                       viewMode: viewMode,
-                                      modeMenu: modeMenu,
+                                      modeMenu: modeMenu, modelMenu: modelMenu,
                                       renamesTab: terminal != nil,
                                       onRename: rename,
                                       onAbout: model.canEditAbout ? { editingAbout = true } : nil,
+                                      onDuplicate: project.isRemote ? nil : { duplicating = true },
                                       onTerminalSettings: { showTerminalSettings = true },
                                       onConfigure: { showingConfig = true },
                                       noteFor: $noteFor,
@@ -304,9 +313,10 @@ extension View {
                             onFind: (() -> Void)? = nil, onUndoTurns: (() -> Void)? = nil,
                             viewMode: Binding<TerminalViewMode>? = nil,
                             modeMenu: ConversationModeMenu? = nil,
+                            modelMenu: ConversationModelMenu? = nil,
                             onSpawnedTerminal: ((TerminalInfo) -> Void)? = nil) -> some View {
         modifier(ProjectMenuHost(project: project, terminal: terminal, sharedGit: git, onFind: onFind,
-                                 onUndoTurns: onUndoTurns, viewMode: viewMode, modeMenu: modeMenu,
+                                 onUndoTurns: onUndoTurns, viewMode: viewMode, modeMenu: modeMenu, modelMenu: modelMenu,
                                  onSpawnedTerminal: onSpawnedTerminal))
     }
 }

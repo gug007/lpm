@@ -45,7 +45,9 @@ data class GitBranchUiState(
     /** The agents a switch would change the files under. */
     val working: List<String> = emptyList(),
     /** The Mac names a new branch's issue ("From Issue…"). */
-    val canBranchFromIssue: Boolean = false
+    val canBranchFromIssue: Boolean = false,
+    /** The changed files that would come along onto a new branch. */
+    val uncommitted: Int = 0
 ) {
     val local: List<GitBranch> get() = branches.orEmpty().filterNot { it.isRemote }
     val remote: List<GitBranch> get() = branches.orEmpty().filter { it.isRemote }
@@ -90,7 +92,8 @@ class GitBranchViewModel @AssistedInject constructor(
             switched = done,
             pulls = g.branchPulls[project].orEmpty(),
             working = working,
-            canBranchFromIssue = session?.store<GitExtrasStore>()?.canBranchFromIssue == true
+            canBranchFromIssue = session?.store<GitExtrasStore>()?.canBranchFromIssue == true,
+            uncommitted = g.snapshots[project]?.files?.size ?: 0
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GitBranchUiState())
 

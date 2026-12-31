@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.dictation.plusDictated
+import cx.lpm.mobile.core.data.dictation.projectHint
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.NoteAttachment
@@ -134,9 +135,10 @@ class NoteChatViewModel @AssistedInject constructor(
 
     fun setText(text: String) = editDraft { it.copy(text = text) }
 
-    fun startDictation() = dictation.start(dictationOwner, key.session) { words ->
-        editDraft { it.copy(text = it.text.plusDictated(words)) }
-    }
+    fun startDictation() =
+        dictation.start(dictationOwner, key.session, hint = projectHint(key.project)) { words ->
+            editDraft { it.copy(text = it.text.plusDictated(words)) }
+        }
 
     fun stopDictation() = dictation.stop()
 

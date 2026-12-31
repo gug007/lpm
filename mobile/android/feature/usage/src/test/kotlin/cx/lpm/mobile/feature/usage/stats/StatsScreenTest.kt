@@ -1,6 +1,7 @@
 package cx.lpm.mobile.feature.usage.stats
 
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -114,6 +115,19 @@ class StatsScreenTest {
         compose.onNodeWithText("storefront-fix").assertExists()
         compose.onNodeWithText("2 sessions · old-api").assertExists()
         compose.onNodeWithContentDescription("$0.01 API cost").assertExists()
+    }
+
+    @Test
+    fun aTappedDaySaysItsNumbersUntilTappedAgain() {
+        show(StatsUiState(days = 7, body = StatsBody.Loaded(stats, dimmed = false), now = now))
+        val day = compose.onNodeWithContentDescription("Thu, Oct 15, 4.0M")
+        compose.onNodeWithText("Thu, Oct 15").assertDoesNotExist()
+        day.performScrollTo().performClick().assertIsSelected()
+        compose.onNodeWithText("Thu, Oct 15").assertExists()
+        compose.onNodeWithText("3.0M").assertExists()
+        compose.onNodeWithText("4.0M").assertExists()
+        day.performClick()
+        compose.onNodeWithText("Thu, Oct 15").assertDoesNotExist()
     }
 
     @Test

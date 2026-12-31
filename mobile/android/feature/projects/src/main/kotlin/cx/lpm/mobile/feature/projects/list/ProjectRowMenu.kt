@@ -6,6 +6,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.data.agents.AskWords
+import cx.lpm.mobile.core.data.prefs.ProjectNotifyLevel
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.ContextMenu
 import cx.lpm.mobile.core.designsystem.component.ContextMenuDivider
@@ -41,6 +42,7 @@ class ProjectRowActions(
     val openTerminal: (Project, terminalId: String) -> Unit = { _, _ -> },
     val toggleSeenAgents: (Project) -> Unit = {},
     val setPinned: (Project, pinned: Boolean) -> Unit = { _, _ -> },
+    val setNotifyLevel: (Project, ProjectNotifyLevel) -> Unit = { _, _ -> },
     val archiveAgent: (Project, ProjectAgentRow) -> Unit = { _, _ -> },
     val markAgentSeen: (Project, ProjectAgentRow) -> Unit = { _, _ -> },
     val markAgentUnread: (Project, ProjectAgentRow) -> Unit = { _, _ -> },
@@ -72,17 +74,10 @@ class ProjectRowActions(
 )
 
 /**
- * Whether a long press on the row has anything to offer; [pinned] null hides Pin to top,
- * [about] false hides About….
- */
-fun Project.hasRowMenu(pinned: Boolean? = null, about: Boolean = false): Boolean =
-    (!running && profiles.isNotEmpty()) || canHaveWorkStatus || pinned != null || !isRemote ||
-        isDuplicate || about
-
-/**
  * The project row's long-press menu, matching the desktop's but scoped to what's
  * safe from a phone: start with a profile, its status, Pin to top or Unpin (when the
- * Mac pins projects, [pinned] not null), its folder, Duplicate, and Remove for a
+ * Mac pins projects, [pinned] not null), its folder, how much of it this phone hears
+ * ([notify], null on a copy, which follows its original), Duplicate, and Remove for a
  * duplicate (which deletes its folder, so it's confirmed first).
  */
 @Composable
@@ -95,7 +90,9 @@ fun ProjectRowMenu(
     statusChoices: List<WorkStatusChoice>,
     actions: ProjectRowActions,
     modifier: Modifier = Modifier,
-    pinned: Boolean? = null
+    pinned: Boolean? = null,
+    notify: ProjectNotifyLevel? = null,
+    notifyEnabled: Boolean = true
 ) {
     ContextMenu(expanded = expanded, onDismissRequest = onDismiss, modifier = modifier) {
         if (!project.running && project.profiles.isNotEmpty()) {
@@ -149,6 +146,13 @@ fun ProjectRowMenu(
                     )
                 }
             }
+        }
+        if (notify != null) {
+            NotifyLevelSubmenu(notify, enabled = notifyEnabled) {
+                actions.setNotifyLevel(project, it)
+            }
+        }
+        if (!project.isRemote) {
             ContextMenuItem(
                 title = stringResource(ProjectsR.string.row_duplicate),
                 onClick = { actions.duplicate(project) },

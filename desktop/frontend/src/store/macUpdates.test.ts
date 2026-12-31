@@ -3,22 +3,33 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   updateMac: vi.fn(),
   cancelMacUpdate: vi.fn(),
+  impact: vi.fn(),
+  schedule: vi.fn(),
+  unschedule: vi.fn(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }),
 }));
 
 vi.mock("../../bridge/commands", () => ({
   PeerUpdateMac: mocks.updateMac,
   PeerCancelMacUpdate: mocks.cancelMacUpdate,
+  PeerMacUpdateImpact: mocks.impact,
+  PeerScheduleMacUpdate: mocks.schedule,
+  PeerUnscheduleMacUpdate: mocks.unschedule,
 }));
 vi.mock("../notifications/toast", () => ({ toast: mocks.toast }));
 
 import {
   cancelMacUpdate,
+  macUpdateImpact,
   noteMacUpdateProgress,
   reconcileMacUpdates,
   startMacUpdate,
+  unscheduleMacUpdate,
   useMacUpdates,
 } from "./macUpdates";
+
+import { prefixName } from "../peer/markers";
+import type { ProjectInfo } from "../types";
 
 const SLUG = "aabbccdd";
 const current = () => useMacUpdates.getState()[SLUG];
@@ -103,6 +114,57 @@ describe("reconcileMacUpdates", () => {
     mocks.updateMac.mockReturnValue(new Promise(() => {}));
     void startMacUpdate(SLUG, "Studio Mac", "1.42.0", "1.43.0");
     reconcileMacUpdates([]);
+    expect(current()).toBeUndefined();
+  });
+});
+
+describe("macUpdateImpact", () => {
+  it("names each action as its button there does", async () => {
+    mocks.impact.mockResolvedValue({ keeps: 1, stops: [], waits: [{ project: "mobile-app", name: "mobile-app", action: "publish" }] });
+    const here = { name: "mobile-app", actions: [{ name: "publish", label: "Wrong Mac" }] };
+    const there = { name: prefixName(SLUG, "mobile-app"), actions: [{ name: "publish", label: "Publish update" }] };
+    const impact = await macUpdateImpact(SLUG, [here, there] as unknown as ProjectInfo[]);
+    expect(impact?.waits).toEqual([{ project: "mobile-app", name: "mobile-app", action: "Publish update" }]);
+  });
+
+  it("knows nothing about a Mac that can't say", async () => {
+    mocks.impact.mockRejectedValue("peer request timed out");
+    expect(await macUpdateImpact(SLUG, [])).toBeNull();
+  });
+});
+
+describe("an update that waited", () => {
+  const waiting = { slug: SLUG, alias: "Studio Mac", connected: true, version: "1.42.0", updateWait: { version: "1.43.0", waiting: "1 action in api" } };
+
+  it("is followed from its first step there to the new release", () => {
+    reconcileMacUpdates([waiting]);
+    reconcileMacUpdates([{ ...waiting, updateWait: null }]);
+    noteMacUpdateProgress({ slug: SLUG, phase: "checking" });
+    expect(current()).toMatchObject({ name: "Studio Mac", target: "1.43.0", phase: "checking" });
+    noteMacUpdateProgress({ slug: SLUG, progress: 40 });
+    noteMacUpdateProgress({ slug: SLUG, phase: "installing" });
+    reconcileMacUpdates([{ ...waiting, updateWait: null, connected: false }]);
+    expect(current()?.phase).toBe("reconnecting");
+    reconcileMacUpdates([{ ...waiting, updateWait: null, version: "1.43.0" }]);
+    expect(mocks.toast.success).toHaveBeenCalledWith("Studio Mac is on lpm 1.43.0");
+  });
+
+  it("says why it stopped short", () => {
+    reconcileMacUpdates([waiting]);
+    noteMacUpdateProgress({ slug: SLUG, phase: "checking" });
+    noteMacUpdateProgress({ slug: SLUG, phase: "idle" });
+    expect(current()).toBeUndefined();
+    noteMacUpdateProgress({ slug: SLUG, error: "No space left" });
+    expect(mocks.toast.error).toHaveBeenCalledWith("Couldn't update Studio Mac", { description: "No space left" });
+  });
+
+  it("is not followed once cancelled, nor is one its own Mac started", async () => {
+    noteMacUpdateProgress({ slug: SLUG, phase: "checking" });
+    expect(current()).toBeUndefined();
+    reconcileMacUpdates([waiting]);
+    mocks.unschedule.mockResolvedValue(true);
+    await unscheduleMacUpdate(SLUG);
+    noteMacUpdateProgress({ slug: SLUG, phase: "checking" });
     expect(current()).toBeUndefined();
   });
 });

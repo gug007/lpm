@@ -12,7 +12,6 @@ use crate::style::Style;
 use crate::util::print_json;
 use serde_json::{json, Value as JsonValue};
 use serde_norway::{Mapping, Value};
-use std::io::IsTerminal;
 
 const KEY: &str = "autoPull";
 
@@ -197,9 +196,7 @@ pub fn run(
     as_json: bool,
 ) -> Result<(), RunError> {
     let mode = read_mode(ctx);
-    let style = Style {
-        on: std::io::stdout().is_terminal(),
-    };
+    let style = crate::term::stdout_style();
     if all {
         let states: Vec<State> = config::project_names(ctx)
             .iter()

@@ -35,18 +35,3 @@ func automationIsCommandOutput(_ entry: AutomationHistoryEntry, runKind: String)
     return entry.result != "error" || entry.durationSecs != nil
         || entry.output.trimmingCharacters(in: .whitespacesAndNewlines).contains("\n")
 }
-
-/// `text` in pieces short enough to draw whole: a `Text` goes blank once it's a few
-/// thousand lines tall, or a line of it a few thousand letters wide.
-func automationCommandPieces(_ text: String, maxWidth: Int = 400) -> [String] {
-    let lines = text.split(separator: "\n", omittingEmptySubsequences: false).flatMap { line -> [Substring] in
-        var rows: [Substring] = []
-        var rest = line
-        while rest.count > maxWidth {
-            rows.append(rest.prefix(maxWidth))
-            rest = rest.dropFirst(maxWidth)
-        }
-        return rows + [rest]
-    }
-    return LogText.slices(lines.joined(separator: "\n"))
-}

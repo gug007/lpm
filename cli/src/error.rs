@@ -2,6 +2,7 @@
 //! a user-supplied (or inferred) project name into a resolved file-name stem.
 
 use crate::config::{self, Ctx, ResolveError};
+use crate::near;
 
 /// Exit-coded error for the CLI. `NotFound`/usage -> 2, everything else -> 1.
 #[derive(Clone, Debug)]
@@ -25,10 +26,13 @@ impl RunError {
 }
 
 /// Render a `ResolveError` as the user-facing `RunError::NotFound` message
-/// (exit 2), matching the wording the `project` command has always used.
-pub fn resolve_error(err: ResolveError) -> RunError {
+/// (exit 2): the name that was meant when one is near, else every name there is.
+pub fn resolve_error(ctx: &Ctx, err: ResolveError) -> RunError {
     match err {
         ResolveError::NotFound { query, available } => {
+            if let Some(meant) = near::suggestion(ctx, &query) {
+                return RunError::NotFound(format!("no project matches {query:?}. {meant}"));
+            }
             let list = if available.is_empty() {
                 "no projects found in ~/.lpm/projects".to_string()
             } else {
@@ -49,7 +53,7 @@ pub fn resolve_error(err: ResolveError) -> RunError {
 /// with a hint to pass a name explicitly.
 pub fn resolve_or_infer(ctx: &Ctx, name: Option<&str>) -> Result<String, RunError> {
     match name {
-        Some(query) => config::resolve_project_name(ctx, query).map_err(resolve_error),
+        Some(query) => config::resolve_project_name(ctx, query).map_err(|e| resolve_error(ctx, e)),
         None => config::infer_project_name(ctx)
             .map_err(|m| RunError::NotFound(format!("{m}\npass a project name or run `lpm list`"))),
     }
@@ -58,10 +62,10 @@ pub fn resolve_or_infer(ctx: &Ctx, name: Option<&str>) -> Result<String, RunErro
 /// The project `name` names in full, for the verbs that take a project away: a
 /// guess that happens to begin another project's name must not reach that one.
 pub fn resolve_in_full(ctx: &Ctx, name: &str) -> Result<String, RunError> {
-    if let Some(found) = config::resolve_full_name(ctx, name).map_err(resolve_error)? {
+    if let Some(found) = config::resolve_full_name(ctx, name).map_err(|e| resolve_error(ctx, e))? {
         return Ok(found);
     }
-    let near = config::resolve_project_name(ctx, name).map_err(resolve_error)?;
+    let near = config::resolve_project_name(ctx, name).map_err(|e| resolve_error(ctx, e))?;
     Err(RunError::NotFound(format!(
         "no project is called {name:?} — this needs the full name: did you mean {near:?}?"
     )))
@@ -101,6 +105,15 @@ pub fn resolve_status_target(ctx: &Ctx, name: Option<&str>) -> Result<String, Ru
         Some(config::GLOBAL_TERMINALS) => Ok(config::GLOBAL_TERMINALS.to_string()),
         None if in_global_tab() => Ok(config::GLOBAL_TERMINALS.to_string()),
         _ => resolve_or_infer(ctx, name),
+    }
+}
+
+/// " -p <name>" for a command printed for someone to run, or nothing where the
+/// command would find the project by itself.
+pub fn project_flag(ctx: &Ctx, project: &str) -> String {
+    match resolve_run_target(ctx, None) {
+        Ok(here) if here == project => String::new(),
+        _ => format!(" -p {}", near::quoted(project)),
     }
 }
 

@@ -10,7 +10,8 @@ extension KeepAwakeStore {
     func hold(_ id: String, until at: Date, now: Date = .now) {
         guard let state else { return }
         let minutes = LimitAwake.minutes(until: at, now: now)
-        held[id] = .init(mode: state.mode, endsAt: endsAt, until: now.addingTimeInterval(Double(minutes) * 60))
+        held[id] = .init(mode: state.mode, endsAt: endsAt, agentsAfter: state.agentsAfter,
+                         until: now.addingTimeInterval(Double(minutes) * 60))
         set(.timed, minutes: minutes)
     }
 
@@ -26,6 +27,6 @@ extension KeepAwakeStore {
               abs(endsAt.timeIntervalSince(before.until)) <= Self.moved else { return }
         guard before.mode == .timed else { return set(before.mode) }
         let left = Int(((before.endsAt ?? now).timeIntervalSince(now) / 60).rounded(.up))
-        if left > 0 { set(.timed, minutes: left) } else { set(.off) }
+        if left > 0 { set(.timed, minutes: left) } else { set(before.agentsAfter ? .agents : .off) }
     }
 }

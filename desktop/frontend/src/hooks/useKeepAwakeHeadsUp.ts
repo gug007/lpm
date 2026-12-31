@@ -6,24 +6,24 @@ import {
   KEEP_AWAKE_CHANGED,
   KEEP_AWAKE_HEADS_UP,
   PEER_KEEP_AWAKE_HEADS_UP,
-  keepAwakeHeadsUp,
   readKeepAwake,
+  type KeepAwakeChoice,
 } from "../keepAwake";
+import { keepAwakeHeadsUp, type KeepAwakeEnding } from "../keepAwakeWords";
 import { MACHINE } from "../machineWords";
 import { toast } from "../notifications/toast";
 
-interface HeadsUp {
+interface HeadsUp extends KeepAwakeEnding {
   slug?: string;
   machine?: string;
-  reason?: string;
-  endsIn?: number;
 }
 
 // An end read again within this much of the one announced is the same end.
 const SAME_END_MS = 5_000;
 
 /** Five minutes before Keep awake lets go by itself, here or on a connected
- *  computer, a toast offers an hour more. It goes once that end moves or passes,
+ *  computer, a toast offers an hour more, and first to wait for the agents still
+ *  at work. It goes once that end moves or passes,
  *  whoever moved it. */
 export function useKeepAwakeHeadsUp(): void {
   useEffect(() => {
@@ -33,7 +33,8 @@ export function useKeepAwakeHeadsUp(): void {
       watching.delete(id);
     };
 
-    const show = ({ slug, machine, reason, endsIn = 0 }: HeadsUp) => {
+    const show = ({ slug, machine, ...ending }: HeadsUp) => {
+      const endsIn = ending.endsIn ?? 0;
       const id = `keep-awake-heads-up:${slug ?? ""}`;
       const endsAt = Date.now() + endsIn;
       const onChange = (raw: unknown) => {
@@ -54,24 +55,24 @@ export function useKeepAwakeHeadsUp(): void {
             })
           : EventsOn(KEEP_AWAKE_CHANGED, onChange),
       );
-      const extend = () => {
+      const choose = (mode: KeepAwakeChoice, minutes?: number) => () => {
         stopWatching(id);
-        const request = slug
-          ? PeerInvoke(slug, "keep_awake_set", { mode: "extend", minutes: EXTRA_MINUTES })
-          : KeepAwakeSet("extend", EXTRA_MINUTES);
+        const request = slug ? PeerInvoke(slug, "keep_awake_set", { mode, minutes }) : KeepAwakeSet(mode, minutes);
         request.catch((err: unknown) => toast.error(String(err)));
       };
-      const { title, description } = keepAwakeHeadsUp(
+      const { title, description, wait } = keepAwakeHeadsUp(
         slug ? (machine ?? MACHINE.OtherMachine) : MACHINE.ThisMachine,
-        reason,
-        endsIn,
+        ending,
       );
+      const hour = { label: "+1 h", onClick: choose("extend", EXTRA_MINUTES) };
       toast.warning(title, {
         id,
         description,
         duration: Math.max(endsIn, 1_000),
         event: "keepAwake",
-        action: { label: "+1 h", onClick: extend },
+        ...(wait
+          ? { action: { label: "Wait for them", onClick: choose("agents") }, actions: [hour] }
+          : { action: hour }),
         cancel: { label: "Let it sleep", onClick: () => stopWatching(id) },
       });
     };

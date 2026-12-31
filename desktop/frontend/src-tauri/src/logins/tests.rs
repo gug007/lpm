@@ -33,6 +33,7 @@ fn a_login_serves_its_site_and_the_sites_it_was_asked_for_by() {
         owner: "storefront".into(),
         with: vec!["docs".into()],
         saved: 0,
+        item: String::new(),
     };
     assert!(login.serves("auth.acme.dev") && login.serves("console.acme.dev"));
     assert!(!login.serves("evil-acme.dev"));
@@ -52,6 +53,7 @@ fn a_login_for_every_project_stays_off_a_paired_servers() {
         owner: "storefront".into(),
         with: vec![EVERYONE.into()],
         saved: 0,
+        item: String::new(),
     };
     assert!(shares_with(&login, "docs"));
     assert!(!shares_with(&login, "peer-ab12cd34-docs"));
@@ -63,6 +65,7 @@ fn new_login(username: &str, password: &str, share: Share) -> NewLogin {
         asks: vec!["console.acme.dev".into()],
         username: username.into(),
         password: Zeroizing::new(password.into()),
+        item: None,
         totp: Some(totp::Totp::parse("JBSWY3DPEHPK3PXP").unwrap()),
         code: Code::Key,
         rule: Rule::Ask,
@@ -126,6 +129,7 @@ fn saves_shares_opens_and_forgets_logins() {
         NewLogin {
             rule: Rule::Myself,
             password: Zeroizing::new(String::new()),
+            item: None,
             ..new_login("ops", "", Share::Only)
         },
     )
@@ -203,6 +207,7 @@ fn lists_sites_and_changes_logins_by_hand() {
         site: "auth.acme.dev".into(),
         username: "ops@acme.dev".into(),
         password: None,
+        item: None,
         totp: None,
         code: Code::Key,
         rule: Rule::Always,
@@ -263,6 +268,7 @@ fn takes_a_site_with_no_login_off_the_list_until_an_agent_signs_in_again() {
             owner: String::new(),
             with: Vec::new(),
             saved: 0,
+            item: String::new(),
         }])
         .unwrap();
     let old = "pr-412.preview.acme.dev";

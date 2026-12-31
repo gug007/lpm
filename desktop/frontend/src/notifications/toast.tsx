@@ -41,6 +41,7 @@ function buildModel(kind: ToastKind, message: ReactNode, options: ToastOptions):
     kind,
     title: text?.title ?? message,
     description: text?.description ?? options.description,
+    reason: text?.reason,
     details: text?.details ?? options.details,
     copy: options.copy,
     quote: options.quote,

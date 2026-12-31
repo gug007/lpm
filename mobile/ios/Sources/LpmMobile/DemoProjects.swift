@@ -46,6 +46,16 @@ extension DemoServer {
             guard let self, let name = o["name"] as? String,
                   self.world.projectIndex(name) != nil else { return }
             let profile = o["profile"] as? String ?? ""
+            let refused = self.world.projectIndex(name).map { self.startTargets($0, profile: profile) }?
+                .compactMap { si in
+                    self.world.project(named: name).flatMap {
+                        self.startRefusal(project: name, service: $0.services[si].name)
+                    }
+                }.first
+            if let refused {
+                self.pushAfter(0.8, ["t": "start", "name": name, "ok": false, "error": refused])
+                return
+            }
             self.pushAfter(0.8) { [weak self] in
                 guard let self, let idx = self.world.projectIndex(name) else { return nil }
                 self.world.projects[idx].running = true
@@ -91,6 +101,9 @@ extension DemoServer {
                 else { return nil }
                 // Restarts one that ended, as the phone's Restart asks.
                 let svc = self.world.projects[idx].services[si]
+                if !svc.running || svc.exited, let refused = self.startRefusal(project: name, service: service) {
+                    return ["t": "toggleService", "name": name, "service": service, "ok": false, "error": refused]
+                }
                 if svc.running && !svc.exited {
                     self.world.projects[idx].services[si].stop()
                 } else {
@@ -381,19 +394,35 @@ extension DemoServer {
         register("listDirs") { [weak self] o in
             guard let self else { return }
             let path = self.canonicalPath(o["path"] as? String ?? "")
+            guard self.demoHasDir(path) else {
+                self.push(["t": "listDirs", "ok": false,
+                           "error": "cannot open \(path): No such file or directory (os error 2)"])
+                return
+            }
             var reply: [String: Any] = ["t": "listDirs", "ok": true, "path": path,
                                         "dirs": self.demoDirs(path)]
             if let parent = self.parentPath(path) { reply["parent"] = parent }
             self.push(reply)
         }
-        register("listSshHosts") { [weak self] _ in
-            self?.push(["t": "listSshHosts", "ok": true, "hosts": [
-                ["name": "dev-server", "hostName": "dev-server.local", "user": "demo",
-                 "port": 22, "identityFile": ""],
-                ["name": "staging", "hostName": "staging.internal", "user": "deploy",
-                 "port": 22, "identityFile": "~/.ssh/id_ed25519"],
-            ]])
+        register("makeDir") { [weak self] o in
+            guard let self else { return }
+            let parent = self.canonicalPath(o["path"] as? String ?? "")
+            let name = (o["name"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            let taken = self.demoDirs(parent).contains { $0.caseInsensitiveCompare(name) == .orderedSame }
+            let refusal = name.contains("/") ? "A name can't contain / or \\"
+                : taken ? "\(name) already exists" : nil
+            if let refusal {
+                self.push(["t": "makeDir", "ok": false, "error": refusal])
+                return
+            }
+            self.madeDirs[parent, default: []].append(name)
+            self.push(["t": "makeDir", "ok": true, "path": parent == "/" ? "/\(name)" : "\(parent)/\(name)",
+                       "parent": parent, "dirs": [String]()])
         }
+        register("listSshHosts") { [weak self] _ in
+            self?.push(["t": "listSshHosts", "ok": true, "hosts": Self.sshHosts])
+        }
+        register("checkSshProject") { [weak self] o in self?.demoCheckSsh(o) }
     }
 
     private func canonicalPath(_ raw: String) -> String {
@@ -411,6 +440,16 @@ extension DemoServer {
     }
 
     private func demoDirs(_ path: String) -> [String] {
+        guard let made = madeDirs[path] else { return seedDirs(path) }
+        return (seedDirs(path) + made).sorted { $0.lowercased() < $1.lowercased() }
+    }
+
+    private func demoHasDir(_ path: String) -> Bool {
+        guard let parent = parentPath(path), let name = path.split(separator: "/").last else { return path == "/" }
+        return demoDirs(parent).contains(String(name))
+    }
+
+    private func seedDirs(_ path: String) -> [String] {
         switch path {
         case "/": return ["Applications", "Library", "System", "Users"]
         case "/Users": return ["Shared", "demo"]

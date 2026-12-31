@@ -78,11 +78,6 @@ class AutomationHoldsTest {
             automationCommandTail((1..30).joinToString("\n"), maxLines = 2)
         )
         assertNull(automationCommandLog(" \n\n"))
-        assertEquals(
-            listOf(listOf(400, 400, 200).joinToString("\n") { "x".repeat(it) } + "\ny"),
-            automationCommandPieces("x".repeat(1000) + "\ny")
-        )
-        assertEquals(3, automationCommandPieces("\n".repeat(250)).size)
     }
 
     @Test

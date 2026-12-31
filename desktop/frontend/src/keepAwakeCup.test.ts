@@ -1,22 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { KeepAwakeState } from "./keepAwake";
 import { keepAwakeCup } from "./keepAwakeCup";
+import { KEEP_AWAKE_OFF } from "./keepAwake.fixtures";
 
-const BASE: KeepAwakeState = {
-  supported: true,
-  screenSupported: true,
-  mode: "off",
-  active: false,
-  agents: 0,
-  endsIn: null,
-  tailMinutes: 5,
-  screen: false,
-  battery: true,
-  floor: 20,
-  power: "idle",
-};
-
-const with_ = (patch: Partial<KeepAwakeState>): KeepAwakeState => ({ ...BASE, ...patch });
+const with_ = (patch: Partial<KeepAwakeState>): KeepAwakeState => ({ ...KEEP_AWAKE_OFF, ...patch });
 const HOUR = 3_600_000;
 
 describe("keepAwakeCup", () => {

@@ -126,6 +126,10 @@ export const HOTKEYS: HotkeyDef[] = hotkeyDefs();
 
 const HOTKEY_BY_ID = new Map(HOTKEYS.map((h) => [h.id, h]));
 
+// Saved for a shortcut that was turned off. It holds no key, so an lpm that
+// doesn't know the word leaves the shortcut without keys too.
+export const HOTKEY_OFF = "off";
+
 export type HotkeysConfig = Partial<Record<HotkeyId, string>>;
 
 export function normalizeHotkeys(raw: unknown): HotkeysConfig {

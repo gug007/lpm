@@ -487,6 +487,32 @@ impl StatusStore {
             .collect()
     }
 
+    /// The terminals among those with an agent at work, not only waiting for an answer.
+    pub fn working_agent_panes(&self) -> std::collections::BTreeSet<String> {
+        self.live_agent_entries()
+            .into_iter()
+            .filter(|(_, entry)| entry.value == STATUS_RUNNING)
+            .map(|(_, entry)| entry.pane_id)
+            .collect()
+    }
+
+    /// How many terminals have an agent at work, and how many only ones that wait
+    /// for an answer.
+    pub fn agent_pane_counts(&self) -> (usize, usize) {
+        let m = self.entries.read().unwrap();
+        let (mut live, mut working) = (HashSet::new(), HashSet::new());
+        for e in m.values().flat_map(|bucket| bucket.values()) {
+            if !is_agent_key(&e.key) || !is_live(&e.value) || e.pane_id.is_empty() {
+                continue;
+            }
+            live.insert(e.pane_id.as_str());
+            if e.value == STATUS_RUNNING {
+                working.insert(e.pane_id.as_str());
+            }
+        }
+        (working.len(), live.len() - working.len())
+    }
+
     /// [`Self::live_agent_entries`] of one terminal.
     pub fn live_agent_entries_on(&self, project: &str, pane_id: &str) -> Vec<StatusEntry> {
         let m = self.entries.read().unwrap();

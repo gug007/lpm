@@ -64,6 +64,9 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
     private val creatingBaseline = mutableMapOf<String, Set<String>>()
     private val creatingTimeout = GenerationTimeout<String>(session.scope)
 
+    /** New tabs waiting for a project's open ones to be known ([withKnownTabs]). */
+    private val tabWaits = mutableMapOf<String, () -> Unit>()
+
     // A "switch to the terminal this run spawns" watcher per project; any newer
     // create intent replaces it, so a stale run can't trigger a switch.
     private val spawnCallbacks = mutableMapOf<String, (TerminalInfo) -> Unit>()
@@ -134,6 +137,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
         tabCloseWindow.cancel()
         mutable.value = TerminalsState()
         creatingBaseline.clear()
+        tabWaits.clear()
         creatingTimeout.cancelAll()
         spawnCallbacks.clear()
         closingTerminals.clear()
@@ -151,6 +155,11 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
             list = list.filterNot { it.id in still }
         }
         mutable.update { it.copy(terminals = it.terminals + (project to list)) }
+        noteSpawned(project, list)
+        tabsArrived(project)
+    }
+
+    private fun noteSpawned(project: String, list: List<TerminalInfo>) {
         val base = creatingBaseline[project] ?: return
         val fresh = list.firstOrNull { it.id !in base } ?: return
         creatingBaseline.remove(project)
@@ -342,6 +351,25 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
     }
 
     fun newTerminal(project: String) = spawnTerminal(project, "New tab") { it.newTerminal(project) }
+
+    /**
+     * Runs [start], which opens a new tab in [project], once the project's open tabs are
+     * known: the new one is told from them. A screen outside the project hasn't asked.
+     */
+    fun withKnownTabs(project: String, start: () -> Unit) {
+        if (project in state.value.terminals || !session.state.value.isReady) return start()
+        tabWaits[project] = start
+        mutable.update { it.copy(creatingTerminals = it.creatingTerminals + project) }
+        loadTerminals(project)
+        creatingTimeout.arm(project, KNOWN_TABS_TIMEOUT_MS) { tabsArrived(project) }
+    }
+
+    private fun tabsArrived(project: String) {
+        val start = tabWaits.remove(project) ?: return
+        creatingTimeout.cancel(project)
+        mutable.update { it.copy(creatingTerminals = it.creatingTerminals - project) }
+        start()
+    }
 
     /**
      * Ask the Mac for a tab with [send], show a placeholder row until it lands, then
@@ -558,6 +586,7 @@ class TerminalsStore(internal val session: MacSession) : SessionStore {
 
     private companion object {
         const val CREATING_TIMEOUT_MS = 14_000L
+        const val KNOWN_TABS_TIMEOUT_MS = 8_000L
         const val CLOSING_TIMEOUT_MS = 10_000L
         const val CLOSED_BUFFER = 16
         const val QUEUED_PROMPT_DELAY_MS = 500L

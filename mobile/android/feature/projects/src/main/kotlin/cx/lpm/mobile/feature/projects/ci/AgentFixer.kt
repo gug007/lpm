@@ -5,6 +5,7 @@ import cx.lpm.mobile.core.data.actions.ActionsStore
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.session.MacSession
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.Action
 import cx.lpm.mobile.core.model.AgentLaunch
 import cx.lpm.mobile.core.model.LaunchpadOption
@@ -73,11 +74,14 @@ internal class AgentFixer(
             action == null -> {
                 val prompt = prompt() ?: return true
                 beforeStart(option)
-                session()?.store<AgentLaunchStore>()?.newTerminal(
-                    project,
-                    AgentLaunch(agent = option.agent, prompt = prompt),
-                    onSpawn
-                )
+                val s = session() ?: return true
+                s.store<TerminalsStore>().withKnownTabs(project) {
+                    s.store<AgentLaunchStore>().newTerminal(
+                        project,
+                        AgentLaunch(agent = option.agent, prompt = prompt),
+                        onSpawn
+                    )
+                }
             }
 
             action.inputs.isNotEmpty() -> ask(option, ActionRunStep.Inputs(action))
@@ -128,13 +132,16 @@ internal class AgentFixer(
         option.group?.let { group ->
             group.lastUsedKey(action)?.let { actionMemory.rememberChild(project, group.name, it) }
         }
-        session()?.store<ActionsStore>()?.runAction(
-            project,
-            action.name,
-            values,
-            confirmed = true,
-            prompt = prompt,
-            onSpawn = onSpawn
-        )
+        val s = session() ?: return
+        s.store<TerminalsStore>().withKnownTabs(project) {
+            s.store<ActionsStore>().runAction(
+                project,
+                action.name,
+                values,
+                confirmed = true,
+                prompt = prompt,
+                onSpawn = onSpawn
+            )
+        }
     }
 }

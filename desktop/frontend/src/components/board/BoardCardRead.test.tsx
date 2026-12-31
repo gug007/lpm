@@ -4,7 +4,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { AgentSessionRef } from "../../agentSession";
 import type { SidebarAgentRow } from "../../sidebarAgents";
-import { preprocessForTTS } from "../../tts/textProcessor";
 
 const calls = vi.hoisted(() => ({ read: vi.fn(), togglePause: vi.fn() }));
 vi.mock("../../store/tts", async () => {
@@ -80,7 +79,7 @@ describe("Read on a board card", () => {
     });
     expect(lastAnswer).toHaveBeenCalledOnce();
     expect(lastAnswer).toHaveBeenCalledWith("docs-site", "claude", "s1");
-    expect(calls.read).toHaveBeenCalledWith(preprocessForTTS("I wrote a **reference** page."), null, {
+    expect(calls.read).toHaveBeenCalledWith({ text: "I wrote a reference page.", parts: [0] }, null, {
       projectName: "docs-site",
       terminalId: "%1",
       label: "Write the CLI reference",

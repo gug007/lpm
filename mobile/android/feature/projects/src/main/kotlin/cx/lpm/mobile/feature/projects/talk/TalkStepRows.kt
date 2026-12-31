@@ -70,11 +70,14 @@ internal fun TalkStepRows(
                         StepMenu(plan, step, index, part, state, actions, enabled = !running)
                     }
                 ) {
-                    Text(
-                        state.stepLine(step),
-                        style = TalkPlanValueStyle,
-                        color = LpmTheme.colors.label
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            state.stepLine(step),
+                            style = TalkPlanValueStyle,
+                            color = LpmTheme.colors.label
+                        )
+                        TalkStepCommand(step)
+                    }
                 }
             }
         }

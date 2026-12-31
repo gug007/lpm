@@ -1,5 +1,6 @@
 import { useEffect } from "react";
 import { PopupViewClose } from "../../bridge/commands";
+import { usePageErrorCounts } from "../store/pageErrors";
 import { tabIsBack, unlessTabIsBack } from "../tabHandover";
 import type { PopupContent, PopupTheme } from "./popupTypes";
 import type { Rect } from "./useFollowRect";
@@ -17,6 +18,8 @@ export interface TabPage {
   size: Rect;
   /** Settles once the page is open, or with why it isn't. */
   ready: Promise<void>;
+  /** Set once the page is to start over: the next one doesn't carry it on. */
+  over?: boolean;
 }
 
 type Look = Pick<TabPage, "html" | "base" | "mode">;
@@ -41,9 +44,14 @@ export function takeTabPage(tabId: string, look: Look): TabPage | null {
   tabIsBack(pageKey(tabId));
   const page = pages.get(tabId);
   if (!page) return null;
-  if (page.html === look.html && page.base === look.base && page.mode === look.mode) return page;
+  if (!page.over && page.html === look.html && page.base === look.base && page.mode === look.mode) return page;
   closeTabPage(tabId, page);
   return null;
+}
+
+export function startTabPageOver(tabId: string): void {
+  const page = pages.get(tabId);
+  if (page) page.over = true;
 }
 
 export function letTabPageGo(tabId: string, page: TabPage): void {
@@ -53,6 +61,7 @@ export function letTabPageGo(tabId: string, page: TabPage): void {
 
 function closeTabPage(tabId: string, page: TabPage) {
   pages.delete(tabId);
+  usePageErrorCounts.getState().setCount(`popup-${page.id}`, 0);
   void PopupViewClose(page.id).catch(() => {});
 }
 

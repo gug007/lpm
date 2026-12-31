@@ -65,6 +65,7 @@ mod tests {
             asks: Vec::new(),
             username: username.into(),
             password: Zeroizing::new("s3cret!".into()),
+            item: None,
             totp: None,
             code: Code::None,
             rule: Rule::Ask,

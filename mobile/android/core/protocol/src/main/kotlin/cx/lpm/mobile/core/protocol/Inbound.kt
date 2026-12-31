@@ -15,6 +15,7 @@ import cx.lpm.mobile.core.model.AutomationJob
 import cx.lpm.mobile.core.model.AutomationLiveOutput
 import cx.lpm.mobile.core.model.AutomationMachine
 import cx.lpm.mobile.core.model.BackgroundRunSummary
+import cx.lpm.mobile.core.model.ChatModel
 import cx.lpm.mobile.core.model.ChatSearchPage
 import cx.lpm.mobile.core.model.CiCheck
 import cx.lpm.mobile.core.model.ClaudeAccounts as ClaudeAccountsReply
@@ -45,6 +46,7 @@ import cx.lpm.mobile.core.model.LimitReminder
 import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.LocatedPath
 import cx.lpm.mobile.core.model.MacBuild
+import cx.lpm.mobile.core.model.MacDisk
 import cx.lpm.mobile.core.model.MacKeepAwake
 import cx.lpm.mobile.core.model.MacPower
 import cx.lpm.mobile.core.model.MacUpdateCheck
@@ -67,6 +69,7 @@ import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SharedStart
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.SshCheckAnswer
 import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -278,8 +281,19 @@ sealed interface Inbound {
     // `warning` says what went wrong in the copy's cleanup script; it's gone all the same.
     data class Remove(val error: String?, val warning: String? = null) : Inbound
 
-    // A restartService/stopService reply; `error` is null when the Mac took it.
+    // A stopService/stopRestarting reply; `error` is null when the Mac took it.
     data class ServiceOp(val error: String?) : Inbound
+
+    /** The answer to `start`; an older Mac doesn't name the project. */
+    data class StartReply(val project: String?, val error: String?) : Inbound
+
+    /** The answer to `toggleService`; an older Mac names neither. */
+    data class ToggleReply(val project: String?, val service: String?, val error: String?) :
+        Inbound
+
+    /** The answer to `restartService`; an older Mac names neither. */
+    data class RestartReply(val project: String?, val service: String?, val error: String?) :
+        Inbound
     data class RenameProject(val project: String, val error: String?) : Inbound
 
     // A setProjectAbout reply, settled like a rename.
@@ -517,6 +531,10 @@ sealed interface Inbound {
     data class AgentMode(val reqId: String, val mode: ConversationMode?, val error: String?) :
         Inbound
 
+    // What a tab's agent runs on, asked for or after a switch; `error` is a sentence to show.
+    data class ChatModelReply(val reqId: String, val model: ChatModel?, val error: String?) :
+        Inbound
+
     // What Claude Code's /status says, or why it couldn't be read.
     data class AgentStatus(val reqId: String, val reply: AgentStatusReply) : Inbound
 
@@ -580,7 +598,10 @@ sealed interface Inbound {
     data class HistoryFolders(val folders: List<HistoryFolder>) : Inbound
     data class HistoryCreateFolder(val folder: HistoryFolder?, val error: String?) : Inbound
     data class ListDirs(val listing: DirListing?, val error: String?) : Inbound
+
+    data class MakeDir(val listing: DirListing?, val error: String?) : Inbound
     data class ListSshHosts(val hosts: List<SshHostInfo>, val error: String?) : Inbound
+    data class CheckSshProject(val reqId: String, val answer: SshCheckAnswer) : Inbound
     data class Machines(val machines: List<RemoteMachine>) : Inbound
     data class MachinePair(val slug: String, val offer: MachinePairOffer?, val error: String?) :
         Inbound
@@ -723,6 +744,10 @@ sealed interface Inbound {
     // answer to a change asked for here (`state` rides a refusal too).
     data class KeepAwake(val state: MacKeepAwake?) : Inbound
     data class KeepAwakeSet(val state: MacKeepAwake?, val error: String?) : Inbound
+
+    // The Mac's disk: how low it is and what could go, and the answer to freeing that.
+    data class Disk(val state: MacDisk) : Inbound
+    data class DiskClean(val state: MacDisk?, val error: String?) : Inbound
 
     // Lock or sleep: what the Mac can do and whether it sleeps once its agents
     // finish, and the answer to lockScreen / sleepNow / sleepWhenIdle.

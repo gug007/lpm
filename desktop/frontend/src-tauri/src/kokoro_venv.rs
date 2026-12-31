@@ -21,7 +21,7 @@ pub fn venv_python() -> PathBuf {
     venv_dir().join("bin").join("python3")
 }
 
-pub fn install() -> Result<(), String> {
+pub fn install(app: &crate::rt::AppHandle) -> Result<(), String> {
     let python = venv_python();
     // A request that waited for another's install finds Kokoro there.
     if kokoro_python::runs(&python, kokoro_python::IMPORTS) {
@@ -49,24 +49,9 @@ pub fn install() -> Result<(), String> {
         let _ = std::fs::remove_dir_all(&dir);
         return Err(venv_failed(&combined(&out)));
     }
-    let out = crate::osproc::command(&python)
-        .args([
-            "-m",
-            "pip",
-            "install",
-            "--disable-pip-version-check",
-            "kokoro",
-            "soundfile",
-        ])
-        .output()
-        .map_err(|e| e.to_string())?;
-    if !out.status.success() {
+    if let Err(e) = crate::kokoro_install::install(app, &python) {
         let _ = std::fs::remove_dir_all(&dir);
-        return Err(format!(
-            "pip install failed: {}\n{}",
-            out.status,
-            combined(&out)
-        ));
+        return Err(e);
     }
     Ok(())
 }

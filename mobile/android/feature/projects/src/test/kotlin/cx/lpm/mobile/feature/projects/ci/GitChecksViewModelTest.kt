@@ -98,6 +98,7 @@ class GitChecksViewModelTest {
         socket.receive(
             """{"t":"projects","projects":[{"name":"storefront","running":true,"actions":$actions}]}"""
         )
+        socket.receive("""{"t":"terminals","project":"storefront","terminals":[]}""")
         socket.receive(failing)
         testScheduler.runCurrent()
         return t to socket

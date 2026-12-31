@@ -1,12 +1,17 @@
 import { useMemo, useState } from "react";
 import { RotateCw } from "lucide-react";
+import { PageErrorsButton } from "../components/browser/PageErrorsButton";
+import { basename } from "../path";
 import type { ActionInfo } from "../types";
 import { stripMarker } from "../peer/markers";
+import { PageFailed } from "./PageFailed";
+import { pageProblem } from "./pageProblem";
 import { PopupAge } from "./PopupAge";
 import { PopupFrame } from "./PopupFrame";
 import { PopupNote } from "./PopupNote";
 import { usePopupTheme } from "./popupTheme";
 import { useActionPopup } from "./useActionPopup";
+import { usePageRestart } from "./usePageRestart";
 import { SHOWN_FORMATS, type PopupPayload } from "./popupTypes";
 import { tabContent, useKeptTabContent } from "./tabPages";
 
@@ -36,6 +41,7 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
   useKeptTabContent(tabId, content);
   const theme = usePopupTheme();
   const [frameFailure, setFrameFailure] = useState<string | null>(null);
+  const [errorsId, setErrorsId] = useState<string | null>(null);
 
   const payload = useMemo<PopupPayload | null>(
     () =>
@@ -54,11 +60,14 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
   );
 
   const title = page?.title || action?.label || label;
-  const problem = page?.problem
-    ? page.problem
-    : !drawn
-      ? `This mini app is a \`${page?.format}\` page, which needs a newer lpm.`
-      : content?.error || (content ? null : failure) || frameFailure;
+  const problem = pageProblem(page, content, failure, frameFailure);
+  const { round, beforeRefresh } = usePageRestart(tabId, errorsId, loading);
+  const file = content?.file && stripMarker(content.file);
+  const again = () => {
+    beforeRefresh();
+    setFrameFailure(null);
+    refresh();
+  };
   const refreshNote = content && !problem ? content.refreshError || failure : null;
   const note = refreshNote
     ? `Couldn't refresh: ${refreshNote}`
@@ -75,16 +84,16 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
         <span className="min-w-0 flex-1 truncate text-[11px] text-[var(--accent-amber)]" title={note ?? undefined}>
           {note}
         </span>
+        {errorsId && !problem && (
+          <PageErrorsButton id={errorsId} projectName={project} app={{ title, action: actionName, file }} />
+        )}
         {!!content?.updatedAt && !problem && <PopupAge updatedAt={content.updatedAt} />}
         {drawn && (
           <button
             type="button"
             aria-label="Refresh"
             title="Refresh"
-            onClick={() => {
-              setFrameFailure(null);
-              refresh();
-            }}
+            onClick={again}
             className="flex h-5 w-5 shrink-0 items-center justify-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--terminal-header-active)] hover:text-[var(--text-primary)]"
           >
             <RotateCw size={12} className={loading ? "animate-spin" : undefined} />
@@ -92,14 +101,23 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
         )}
       </div>
       <div className="relative min-h-0 flex-1">
-        {problem ? (
-          <PopupNote tone="error">{problem}</PopupNote>
+        {problem && "failure" in problem ? (
+          <PageFailed
+            projectName={project}
+            name={title}
+            failure={problem.failure}
+            fixable={problem.fixable}
+            retrying={loading}
+            onRetry={again}
+          />
+        ) : problem ? (
+          <PopupNote tone="error">{problem.note}</PopupNote>
         ) : content?.html && payload ? (
           <>
             <PopupNote>{title}</PopupNote>
             <div className="absolute inset-0">
               <PopupFrame
-                key={theme.mode}
+                key={`${theme.mode}-${round}`}
                 tabId={tabId}
                 html={content.html}
                 file={content.file}
@@ -107,6 +125,8 @@ export function AppTabView({ tabId, project, actionName, action, label, active }
                 width="100%"
                 height="100%"
                 shown={active}
+                name={file ? basename(file) : title}
+                onErrorsId={setErrorsId}
                 onFailure={setFrameFailure}
                 onRefresh={refresh}
               />

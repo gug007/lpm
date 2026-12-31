@@ -1,6 +1,8 @@
+import { useState } from "react";
 import type { GenerateProvider } from "../../generate";
 import { forgetSpeechVoices } from "../../hooks/useSpeechVoices";
 import { rowProps, type SettingsRowId } from "../../settings-registry";
+import { KeyNote, type KeyOutcome } from "../KeyNote";
 import { OpenAIKeyField } from "../OpenAIKeyField";
 import { SettingsRow } from "../SettingsRow";
 import { KeyLinks } from "../speech/KeyLinks";
@@ -23,12 +25,14 @@ export function GenerateKeyRow({
   const { machine, commands } = useSettingsTarget();
   const row = rowProps(id);
   const where = machine.kind === "local" ? "this computer" : machine.name;
-  const changed = () => {
+  const changed = <T,>(outcome: T): T => {
     forgetSpeechVoices(commands.speech, provider);
     onChange();
+    return outcome;
   };
+  const [note, setNote] = useState<KeyOutcome | null>(null);
   const description =
-    saved === null ? "Checking…" : saved ? `${row.description}. Saved on ${where}` : row.description;
+    note ? <KeyNote note={note} /> : saved === null ? "Checking…" : saved ? `${row.description}. Saved on ${where}` : row.description;
 
   return (
     <SettingsRow
@@ -40,7 +44,9 @@ export function GenerateKeyRow({
       <OpenAIKeyField
         saved={saved}
         placeholder={placeholder}
-        label={`${row.label} API key`}
+        who={row.label}
+        note={note}
+        onNote={setNote}
         onSave={(key) => commands.generate.setKey(provider, key).then(changed)}
         onClear={() => commands.generate.clearKey(provider).then(changed)}
       />

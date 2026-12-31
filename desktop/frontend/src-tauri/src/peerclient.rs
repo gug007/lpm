@@ -12,6 +12,7 @@
 // Style matches the rest of the codebase: std::thread + blocking tungstenite, one
 // thread per connection, no tokio in the connection path.
 use crate::linkwatch::{nothing_yet, InboundWatch, Pace, Woke, WAKE};
+use crate::hostautoupdate::HostWork;
 use crate::peer::{self, PeerEntry, SharedConfig, LAST_FRAME_GRACE};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
@@ -28,7 +29,9 @@ use tungstenite::{Error as WsError, Message, WebSocket};
 
 mod address;
 mod agentfiles;
+mod bothways;
 mod hostport;
+mod moved;
 mod pairqr;
 mod phone;
 mod removal;
@@ -132,16 +135,18 @@ struct Pending {
 }
 
 /// The features a host advertised, each under its key in the peers row.
-const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 22] = [
+const PEER_FEATURES: [(&str, fn(&PeerConn) -> &AtomicBool); 24] = [
     ("supportsSync", |c| &c.supports_sync),
     ("supportsSync2", |c| &c.supports_sync2),
     ("supportsGitBring", |c| &c.supports_git_bring),
     ("supportsIgnoredSync", |c| &c.supports_ignored_sync),
     ("supportsGitFollow", |c| &c.supports_git_follow),
     ("supportsFileUpload", |c| &c.supports_file_upload),
+    ("supportsFilePut", |c| &c.supports_file_put),
     ("supportsMediaRange", |c| &c.supports_media_range),
     ("supportsMediaAudio", |c| &c.supports_media_audio),
     ("supportsSelfUpdate", |c| &c.supports_self_update),
+    ("supportsUpdateReview", |c| &c.supports_update_review),
     ("supportsHostSettings", |c| &c.supports_host_settings),
     ("supportsHostFolders", |c| &c.supports_host_folders),
     ("supportsHostFolderFolds", |c| &c.supports_host_folder_folds),
@@ -185,10 +190,13 @@ struct PeerConn {
     supports_remote_pair: AtomicBool,  // host can arm its own phone pairing and hand back the QR
     supports_file_upload: AtomicBool,  // host can take an attached file in chunks, not one frame
     supports_file_save: AtomicBool,    // ...and save one over a file of its own (hostfilesave.rs)
+    supports_file_put: AtomicBool,     // ...and put one into a project's folder (fileput.rs)
     supports_media_range: AtomicBool,  // host serves a video's byte ranges for preview
     supports_media_audio: AtomicBool,  // ...and an audio file's
     supports_file_range: AtomicBool,   // host serves any file a chunk at a time
     supports_self_update: AtomicBool,  // a paired Mac can update lpm there (peermacupdate.rs)
+    supports_update_review: AtomicBool, // ...and says first what that would stop
+    update_wait: Mutex<Value>, // the update waiting there for work to end, or null
     beta_updates: AtomicBool, // the host follows the Beta update channel (updatechannel.rs)
     supports_host_settings: AtomicBool, // host shares the settings Settings shows (peersettings.rs)
     supports_host_folders: AtomicBool, // host shares its sidebar folders (hostfolders.rs)
@@ -218,6 +226,8 @@ struct PeerConn {
     health: crate::peerhealth::LinkHealth,
     // The address that answered last, dialled first next time.
     last_host: Mutex<Option<String>>,
+    // Whether it answers at an address none of the known ones was.
+    moved: moved::Moved,
     // Present only for a peer reached over SSH. Owned here so the forward is torn
     // down with the connection rather than outliving it as a stray ssh process.
     tunnel: Mutex<Option<crate::peertunnel::Tunnel>>,
@@ -274,10 +284,13 @@ impl PeerConn {
             supports_remote_pair: AtomicBool::new(false),
             supports_file_upload: AtomicBool::new(false),
             supports_file_save: AtomicBool::new(false),
+            supports_file_put: AtomicBool::new(false),
             supports_media_range: AtomicBool::new(false),
             supports_media_audio: AtomicBool::new(false),
             supports_file_range: AtomicBool::new(false),
             supports_self_update: AtomicBool::new(false),
+            supports_update_review: AtomicBool::new(false),
+            update_wait: Mutex::new(Value::Null),
             beta_updates: AtomicBool::new(false),
             supports_host_settings: AtomicBool::new(false),
             supports_host_folders: AtomicBool::new(false),
@@ -304,6 +317,7 @@ impl PeerConn {
             health: Default::default(),
             generation: AtomicU64::new(0),
             last_host: Mutex::new(None),
+            moved: Default::default(),
         }
     }
 
@@ -580,7 +594,7 @@ impl PeerClientHub {
                     && conn
                         .and_then(|c| c.last_host.lock().unwrap().clone())
                         .is_some_and(|h| crate::tailnet_dial::is_tailnet_host(&h));
-                let (updating, update_error) = crate::hostautoupdate::row_state(&p.slug);
+                let (updating, update_error) = crate::hostautoupdate::row_state(&p.slug, connected);
                 let wake = self.wake_state(&p.slug);
                 let mut row = json!({
                     "slug": p.slug,
@@ -592,9 +606,11 @@ impl PeerClientHub {
                     "connected": connected,
                     "link": conn.filter(|_| connected).map(|c| c.health.json()),
                     "overTailscale": over_tailscale,
+                    "foundAt": conn.filter(|_| connected).and_then(|c| c.moved.found_at()),
                     "agentFiles": agent_policy.access,
                     "agentScope": agent_policy.scope,
                     "agentRun": agent_policy.run,
+                    "updateWait": conn.map(|c| c.update_wait.lock().unwrap().clone()),
                     "updateChannel": if beta_updates { "beta" } else { "stable" },
                     // Whether the peer's identity is pinned (verified-encrypted). An
                     // auto run refuses an unpinned channel, so the UI hints on it.
@@ -793,8 +809,8 @@ impl PeerClientHub {
     /// first reachable candidate, send `pairRequest`, surface the SAS via
     /// `peer-pair-pending`, and wait (staying cancellable) for the host's `paired`.
     /// On success persist the peer and open its connection; if the reply asks for
-    /// reciprocal pairing, enable our own hosting and hand the requester an invite
-    /// so it can dial back. Runs blocking, off the UI thread.
+    /// reciprocal pairing, enable our own hosting and hand it an invite so it can
+    /// dial back (peerclient/bothways.rs). Runs blocking, off the UI thread.
     fn pair_request_blocking(&self, hosts: Vec<String>, port: u16) -> Result<Value, String> {
         let port = if port == 0 { 8766 } else { port };
         // A fresh request supersedes any prior in-flight one (and is itself
@@ -960,44 +976,12 @@ impl PeerClientHub {
         self.start_conn(&slug);
         emit_state_changed(self);
 
-        if reply.get("reciprocal").and_then(Value::as_bool) == Some(true) {
-            self.offer_reciprocal(ws);
+        if bothways::waits_for_invite(reply) {
+            bothways::offer(self, ws);
         }
         let _ = ws.close(None);
         let _ = ws.flush();
         Ok(json!({ "slug": slug }))
-    }
-
-    /// Enable this Mac's hosting and send the still-open socket a `reciprocalInvite`
-    /// so the host can pair back and control this Mac too. Never clobbers a manual
-    /// invite already in progress — an outstanding code is reused.
-    fn offer_reciprocal(&self, ws: &mut ClientWs) {
-        let Some(app) = self.app() else { return };
-        let (code, out_port, out_hosts) = {
-            let mut cfg = self.inner.config.lock().unwrap();
-            cfg.host.enabled = true;
-            cfg.host.before_invite = None;
-            // Reciprocal pairing needs the other Mac to reach us, and it arrives
-            // over the LAN. An explicit bind_address still wins — someone who
-            // pinned the listener to one interface meant it.
-            cfg.host.lan = true;
-            if cfg.host.pairing_code.is_empty() {
-                cfg.host.pairing_code = peer::gen_pairing_code();
-            }
-            let code = cfg.host.pairing_code.clone();
-            let out_port = peer::effective_port(cfg.host.port);
-            let snapshot = cfg.clone();
-            drop(cfg);
-            let _ = peer::save_config(&snapshot);
-            (code, out_port, peer::invite_hosts(&snapshot.host))
-        };
-        let peer_hub = app.state::<peer::PeerHub>().inner().clone();
-        peer::apply(&peer_hub, &app);
-        let _ = ws.send(Message::text(
-            json!({ "t": "reciprocalInvite", "code": code, "port": out_port, "hosts": out_hosts })
-                .to_string(),
-        ));
-        let _ = ws.flush();
     }
 
     pub(crate) fn invoke_blocking(
@@ -1173,6 +1157,16 @@ impl PeerClientHub {
             .unwrap()
             .get(slug)
             .is_some_and(|c| c.supports_file_save.load(Ordering::Relaxed))
+    }
+
+    /// Whether this peer puts a file into a project's folder (peerfileput.rs).
+    pub(crate) fn supports_file_put(&self, slug: &str) -> bool {
+        self.inner
+            .conns
+            .lock()
+            .unwrap()
+            .get(slug)
+            .is_some_and(|c| c.supports_file_put.load(Ordering::Relaxed))
     }
 
     /// Whether lpm on this peer can be updated from here.
@@ -1553,7 +1547,8 @@ impl PeerClientHub {
     /// after a local backup; pushes are sent for the host to back up + apply. When
     /// both Macs speak configSync2 the revision sidecar is updated for every unit
     /// synced (and every unit already in sync), keyed by the other Mac's id.
-    fn sync_run(&self, slug: &str, _hint: Vec<crate::peersync::SyncItem>) -> Result<Value, String> {
+    /// `left_out` stays as it is on both.
+    fn sync_run(&self, slug: &str, left_out: &[crate::syncpick::LeftOut]) -> Result<Value, String> {
         self.require_sync_peer(slug)?;
         let sync2 = self.supports_sync2(slug);
         let remote = self.fetch_remote_map(slug, sync2)?;
@@ -1561,13 +1556,13 @@ impl PeerClientHub {
         let v2 = sync2 && !remote.device.is_empty();
         let self_id = local.device.clone();
         let remote_id = remote.device.clone();
-        let plan = self.plan_for(&local, &remote, sync2);
-        // Names of units that resolved as a both-sides change (the newer won, a
-        // backup was kept), threaded out so an unattended run can surface them.
-        let conflicts: Vec<String> = plan
+        let plan = crate::syncpick::without(self.plan_for(&local, &remote, sync2), left_out);
+        // Units that resolved as a both-sides change (one version won, a backup of
+        // the other was kept), threaded out so an unattended run can surface them.
+        let conflicts: Vec<crate::peersync::SyncItem> = plan
             .iter()
             .filter(|i| i.conflict && !crate::peersync::is_folds_unit(&i.kind, &i.name))
-            .map(|i| i.name.clone())
+            .cloned()
             .collect();
         let (to_local, to_remote): (Vec<_>, Vec<_>) =
             plan.into_iter().partition(|i| i.direction == "toLocal");
@@ -1807,7 +1802,7 @@ impl crate::autosync::AutoSyncHost for PeerClientHub {
     }
 
     fn run_sync(&self, slug: &str) -> Result<crate::autosync::RunReport, String> {
-        self.sync_run(slug, Vec::new())
+        self.sync_run(slug, &[])
             .map(|v| parse_run_report(&v))
     }
 
@@ -1821,6 +1816,7 @@ impl crate::autosync::AutoSyncHost for PeerClientHub {
                     "pushed": report.pushed,
                     "errors": report.errors,
                     "conflicts": report.conflicts,
+                    "backupPath": report.backup_path,
                 }),
             );
         }
@@ -1844,7 +1840,15 @@ fn parse_run_report(v: &Value) -> crate::autosync::RunReport {
         applied: v.get("applied").and_then(Value::as_u64).unwrap_or(0),
         pushed: v.get("pushed").and_then(Value::as_u64).unwrap_or(0),
         errors: strings("errors"),
-        conflicts: strings("conflicts"),
+        conflicts: v
+            .get("conflicts")
+            .and_then(|c| serde_json::from_value(c.clone()).ok())
+            .unwrap_or_default(),
+        backup_path: v
+            .get("backupPath")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
     }
 }
 
@@ -2496,14 +2500,26 @@ fn connect_session(
     // the host is bound to loopback on its own machine and has no port we could
     // reach directly. Bringing the tunnel up is part of connecting, and a tunnel
     // that won't come up is reported as itself rather than as "host offline".
+    let mut found = None;
     let (mut ws, was_tls, captured_fp) = if entry.ssh.is_set() {
         let port = ensure_tunnel(conn, entry)?;
         dial_endpoint("127.0.0.1", port, entry, None)?
     } else {
         let last = conn.last_host.lock().unwrap().clone();
-        let (dialled, host) = dial_first(&dial_order(entry, last.as_deref()), |h, cap| {
-            dial_endpoint(h, entry.port, entry, cap)
-        })?;
+        let order = dial_order(entry, last.as_deref());
+        // With the network still to be asked, no address is worth the long wait.
+        let look = conn.moved.due(entry);
+        let dialled = dial_first(&order, |h, cap| {
+            dial_endpoint(h, entry.port, entry, cap.or(look.then_some(CONNECT_TIMEOUT)))
+        });
+        let (dialled, host) = match dialled {
+            Err(e) if look => {
+                let (dialled, host, port) = conn.moved.dial(hub, entry, &order, e)?;
+                found = Some((host.clone(), port));
+                (dialled, host)
+            }
+            known => known?,
+        };
         *conn.last_host.lock().unwrap() = Some(host);
         dialled
     };
@@ -2538,6 +2554,10 @@ fn connect_session(
     if let Some(fp) = pin_after_auth(entry.tls_fp.as_deref(), was_tls, captured_fp.as_deref()) {
         persist_tls_fp(hub, &conn.slug, &fp);
     }
+    if let Some((host, port)) = &found {
+        persist_entry(hub, &conn.slug, |p| moved::keep(p, host, *port));
+    }
+    conn.moved.settle(found.map(|(host, _)| host));
     persist_host_report(hub, &conn.slug, &rv);
     let guest = hub.is_joined(&conn.slug);
     conn.guest.store(guest, Ordering::Relaxed);
@@ -2590,6 +2610,10 @@ fn connect_session(
         has_feature(crate::hostfilesave::FILE_SAVE_FEATURE),
         Ordering::Relaxed,
     );
+    conn.supports_file_put.store(
+        has_feature(crate::fileput::FILE_PUT_FEATURE),
+        Ordering::Relaxed,
+    );
     conn.supports_media_range.store(
         has_feature(crate::mediapeer::MEDIA_RANGE_FEATURE),
         Ordering::Relaxed,
@@ -2606,6 +2630,11 @@ fn connect_session(
         has_feature(crate::peerupdate::SELF_UPDATE_FEATURE),
         Ordering::Relaxed,
     );
+    conn.supports_update_review.store(
+        has_feature(crate::peerupdate::REVIEW_FEATURE),
+        Ordering::Relaxed,
+    );
+    *conn.update_wait.lock().unwrap() = rv["updateWait"].clone();
     // A host too old to say follows stable releases.
     conn.beta_updates.store(
         rv.get("hostUpdateChannel").and_then(Value::as_str) == Some("beta"),
@@ -3094,10 +3123,16 @@ fn handle_frame(conn: &Arc<PeerConn>, app: Option<&AppHandle>, txt: &str) {
                     if let Some(sound) = crate::sound::StatusSound::from_payload(&payload) {
                         let (app, slug) = (app.clone(), slug.to_string());
                         std::thread::spawn(move || {
-                            crate::statusroute::announce_from_peer(&app, &slug, &sound);
+                            let alias = app.state::<PeerClientHub>().peer_alias(&slug);
+                            crate::statusroute::announce_from_peer(&app, &slug, &alias, &sound);
                         });
                     }
                 }
+                if name == crate::updateidle::SCHEDULED_EVENT {
+                    *conn.update_wait.lock().unwrap() = payload.clone();
+                    let _ = app.emit("peer-state-changed", ());
+                }
+                crate::peermacupdate::relay_event(app, slug, name, &payload);
                 if matches!(name, "projects-changed" | "status-changed") {
                     crate::remote_machines::notify_changed(app);
                 }
@@ -3239,7 +3274,7 @@ pub async fn peer_update_host(
             return Err("lpm can only update a host it reaches over SSH".into());
         }
         let password = sudo_password.as_deref().filter(|p| !p.is_empty());
-        let result = crate::hostautoupdate::exclusive(&hub, &slug, || {
+        let result = crate::hostautoupdate::exclusive(&hub, &slug, HostWork::Install, || {
             crate::peerssh::update_with(&target, password)
         });
         crate::peersshsetup::host_job(&target, password, result)
@@ -3288,7 +3323,7 @@ pub async fn peer_uninstall_host(
         // app is being stopped, and its retries would race the removal.
         hub_state.stop_conn(&removal_slug, "removing lpm from this host");
         let password = sudo_password.as_deref().filter(|p| !p.is_empty());
-        let removed = crate::hostautoupdate::exclusive(&hub_state, &removal_slug, || {
+        let removed = crate::hostautoupdate::exclusive(&hub_state, &removal_slug, HostWork::Remove, || {
             crate::peerssh::uninstall(&target, purge_data, password)
         });
         // A removal that failed leaves a host that is still there and still ours
@@ -3344,10 +3379,11 @@ pub async fn peer_add(
     code: String,
     alias: String,
     fp: Option<String>,
+    opens_this: Option<bool>,
 ) -> Result<Value, String> {
     let hub = hub.inner().clone();
     tauri::async_runtime::spawn_blocking(move || {
-        add_peer_blocking(&hub, hosts, port, code, alias, fp)
+        pair_with_invite(&hub, hosts, port, code, alias, fp, opens_this == Some(true))
     })
     .await
     .map_err(|e| e.to_string())?
@@ -3375,10 +3411,6 @@ pub fn peer_pair_cancel(hub: State<'_, PeerClientHub>) {
     hub.inner.pair_gen.fetch_add(1, Ordering::SeqCst);
 }
 
-/// Dial each candidate host in turn, pair with the first that answers, persist the
-/// working address + token + slug + host id, and open its connection. Shared by the
-/// invite path (`peer_add`) and the reciprocal reverse-dial from peer.rs, so it must
-/// stay blocking and self-contained (callers run it off the UI thread).
 pub(crate) fn add_peer_blocking(
     hub: &PeerClientHub,
     hosts: Vec<String>,
@@ -3387,10 +3419,47 @@ pub(crate) fn add_peer_blocking(
     alias: String,
     invite_fp: Option<String>,
 ) -> Result<Value, String> {
+    pair_with_invite(hub, hosts, port, code, alias, invite_fp, false)
+}
+
+/// Dial each candidate host in turn, pair with the first that answers, persist the
+/// working address + token + slug + host id, and open its connection. Shared by the
+/// invite path (`peer_add`) and the reciprocal reverse-dial from peer.rs, so it must
+/// stay blocking and self-contained (callers run it off the UI thread). `opens_this`
+/// lets the other machine open this one too, and the answer says what came of that.
+fn pair_with_invite(
+    hub: &PeerClientHub,
+    hosts: Vec<String>,
+    port: u16,
+    code: String,
+    alias: String,
+    invite_fp: Option<String>,
+    opens_this: bool,
+) -> Result<Value, String> {
     let port = if port == 0 { 8766 } else { port };
     let known = hub.known_device(&hosts, port, invite_fp.as_deref());
+    let asked_at = crate::status::now_millis();
+    let mut back = bothways::PairsBack::NotAsked;
     let (host, device_id, token, slug, host_name, host_id) = first_successful(&hosts, |h| {
-        dial_pair(h, port, &code, invite_fp.as_deref(), known.as_deref())
+        dial_pair(
+            h,
+            port,
+            &code,
+            invite_fp.as_deref(),
+            known.as_deref(),
+            opens_this,
+            |ws, reply| {
+                back = if !opens_this {
+                    bothways::PairsBack::NotAsked
+                } else if !bothways::waits_for_invite(reply) {
+                    bothways::PairsBack::TooOld
+                } else if bothways::offer(hub, ws) {
+                    bothways::PairsBack::Yes
+                } else {
+                    bothways::PairsBack::No
+                };
+            },
+        )
     })?;
     let alias = if alias.trim().is_empty() {
         hub.kept_alias(&host_id, invite_fp.as_deref())
@@ -3398,6 +3467,7 @@ pub(crate) fn add_peer_blocking(
     } else {
         alias
     };
+    let (name, paired_id) = (alias.clone(), host_id.clone());
     {
         let mut cfg = hub.inner.config.lock().unwrap();
         cfg.peers.push(PeerEntry {
@@ -3432,7 +3502,10 @@ pub(crate) fn add_peer_blocking(
     hub.keep_newest(&slug)?;
     hub.start_conn(&slug);
     emit_state_changed(hub);
-    Ok(json!({ "slug": slug }))
+    if back == bothways::PairsBack::Yes {
+        back = bothways::wait_for(hub, &paired_id, asked_at);
+    }
+    Ok(json!({ "slug": slug, "name": name, "opensThis": back.as_str() }))
 }
 
 /// Whether `p` is the machine `host_id`, or the one behind the certificate `fp`:
@@ -3505,13 +3578,16 @@ where
 /// An invite fingerprint pins the host during the handshake (wss-only, verified —
 /// the token is exchanged over a proven channel); without one the handshake goes
 /// over wss unpinned, or plaintext against an old host, and the pin is established on
-/// the first authed session instead.
+/// the first authed session instead. `on_paired` sees the reply while the socket is
+/// still open, once it is complete.
 fn dial_pair(
     host: &str,
     port: u16,
     code: &str,
     invite_fp: Option<&str>,
     replaces: Option<&str>,
+    pairs_back: bool,
+    on_paired: impl FnOnce(&mut ClientWs, &Value),
 ) -> Result<(String, String, String, String, String), DialFailure> {
     let unreachable = |e: String| DialFailure::Unreachable(e);
     let mut ws = match invite_fp {
@@ -3524,7 +3600,7 @@ fn dial_pair(
     };
     ws.send(Message::text(
         json!({ "t": "pair", "code": code, "name": local_name(), "hostId": peer::local_host_id(),
-            "platform": peer::platform_id(), "replaces": replaces })
+            "platform": peer::platform_id(), "replaces": replaces, "pairsBack": pairs_back })
         .to_string(),
     ))
     .map_err(|e| unreachable(e.to_string()))?;
@@ -3536,8 +3612,6 @@ fn dial_pair(
             Err(e) => return Err(unreachable(e.to_string())),
         }
     };
-    let _ = ws.close(None);
-    let _ = ws.flush();
     let v: Value = serde_json::from_str(&reply).map_err(|e| unreachable(e.to_string()))?;
     if v.get("t").and_then(Value::as_str) != Some("paired") {
         let err = v
@@ -3576,6 +3650,9 @@ fn dial_pair(
             "host sent an incomplete pairing reply".into(),
         ));
     }
+    on_paired(&mut ws, &v);
+    let _ = ws.close(None);
+    let _ = ws.flush();
     Ok((device_id, token, slug, host_name, host_id))
 }
 
@@ -3701,14 +3778,15 @@ pub async fn peer_sync_status(
 
 /// Apply a previously-previewed config-sync plan both directions and record the
 /// sync time. Each side that receives changes backs up its synced config first.
+/// Items in `left_out` are neither copied, replaced nor removed on either side.
 #[tauri::command]
 pub async fn peer_sync_run(
     hub: State<'_, PeerClientHub>,
     slug: String,
-    items: Vec<crate::peersync::SyncItem>,
+    left_out: Vec<crate::syncpick::LeftOut>,
 ) -> Result<Value, String> {
     let hub = hub.inner().clone();
-    tauri::async_runtime::spawn_blocking(move || hub.sync_run(&slug, items))
+    tauri::async_runtime::spawn_blocking(move || hub.sync_run(&slug, &left_out))
         .await
         .map_err(|e| e.to_string())?
 }
@@ -4401,17 +4479,21 @@ mod tests {
             "applied": 2,
             "pushed": 1,
             "errors": ["web: boom"],
-            "conflicts": ["api", "global.yml"],
+            "conflicts": [
+                { "kind": "project", "name": "api", "direction": "toLocal", "localMtime": 1, "remoteMtime": 2, "conflict": true, "deleted": false },
+            ],
             "backupPath": "/x",
         });
         let r = parse_run_report(&v);
         assert_eq!(r.applied, 2);
         assert_eq!(r.pushed, 1);
         assert_eq!(r.errors, vec!["web: boom".to_string()]);
+        assert_eq!(r.conflicts.len(), 1);
         assert_eq!(
-            r.conflicts,
-            vec!["api".to_string(), "global.yml".to_string()]
+            (r.conflicts[0].name.as_str(), r.conflicts[0].direction.as_str()),
+            ("api", "toLocal")
         );
+        assert_eq!(r.backup_path, "/x");
         // A clean run: counts zero, no errors, empty conflicts.
         let clean = json!({ "applied": 0, "pushed": 0, "errors": [], "conflicts": [] });
         let r2 = parse_run_report(&clean);

@@ -17,8 +17,8 @@ vi.mock("../../bridge/commands", () => {
     return Promise.resolve();
   };
   const names = [
-    "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "NavigateBrowser", "BrowserBack", "BrowserForward",
-    "BrowserReload", "InspectBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors",
+    "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "SetBrowserZoom", "FindInBrowser", "NavigateBrowser", "BrowserBack", "BrowserForward",
+    "BrowserReload", "InspectBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors", "CutPages",
   ];
   return {
     ...Object.fromEntries(names.map((n) => [n, record(n)])),
@@ -44,6 +44,7 @@ vi.mock("./browser/usePickInBrowser", () => ({ usePickInBrowser: () => ({ pickin
 vi.mock("../peer/projectPorts", () => ({
   projectAddress: async (_p: string, url: string) => url,
   projectPortBehind: (_p: string, port: number) => port,
+  ownPageUrl: (_p: string, url: string) => url,
 }));
 vi.mock("../store/settings", () => ({ getSettings: () => ({ browserTheme: "light" }), saveSettings: vi.fn() }));
 vi.mock("../theme", () => ({ isDarkTheme: () => false }));
@@ -113,8 +114,28 @@ describe("the address of a browser tab", () => {
   });
 });
 
+describe("an address that turns out to be a file", () => {
+  const downloads = (tab: string) =>
+    act(() => h.listeners.forEach((fn) => fn({ tab, phase: "started" } as never)));
+
+  it("gives way to the page that's still there", async () => {
+    await go("localhost:3000");
+    navigated("http://localhost:3000/orders");
+    await go("localhost:3000/orders.csv");
+    downloads("browser-2");
+    expect(input().value).toBe("localhost:3000/orders.csv");
+    downloads("browser-1");
+    expect(input().value).toBe("http://localhost:3000/orders");
+  });
+});
+
 describe("Esc in the address", () => {
-  const esc = () => act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  const press = () => act(() => void input().dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+  // The first closes the list of suggestions.
+  const esc = () => {
+    press();
+    press();
+  };
 
   it("puts the page's own address back and follows the page again", async () => {
     await go("localhost:3000");

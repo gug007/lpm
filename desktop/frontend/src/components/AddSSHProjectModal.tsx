@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Modal } from "./ui/Modal";
@@ -11,6 +11,8 @@ import { LinuxHostHint } from "./server/LinuxHostHint";
 import { SshFolderBrowserModal } from "./ssh-project/SshFolderBrowserModal";
 import { MANUAL_HOST, SshHostPicker } from "./ssh-project/SshHostPicker";
 import { SshProjectFields } from "./ssh-project/SshProjectFields";
+import { SshServerQuestionModal } from "./ssh-project/SshServerQuestionModal";
+import { useSshHostLine } from "./ssh-project/useSshHostLine";
 import type { main } from "../../bridge/models";
 import {
   EMPTY_SSH_PROJECT,
@@ -22,15 +24,18 @@ import {
 } from "../forms/sshProject";
 import { modalErrorBannerClass } from "../forms/styles";
 import { errorText } from "../hooks/useJobCommands";
+import { useSshCheck } from "../hooks/useSshCheck";
 import { useSshProjectName } from "../hooks/useSshProjectName";
 import { nameProblem } from "../sshProjectName";
 
+const SECONDARY_BUTTON =
+  "rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40";
 const SERVER_FIELDS = ["host", "user", "port", "key"] as const;
 
 export function AddSSHProjectModal() {
   const open = useAppStore((s) => s.sshModalOpen);
   const prefill = useAppStore((s) => s.sshPrefill);
-  const busy = useAppStore((s) => s.addingSSHProject);
+  const adding = useAppStore((s) => s.addingSSHProject);
   const onClose = useAppStore((s) => s.closeSSHModal);
   const onCreate = useAppStore((s) => s.addSSHProject);
   const setUpLinuxHost = useAppStore((s) => s.setUpLinuxHost);
@@ -46,6 +51,10 @@ export function AddSSHProjectModal() {
     mode: "onBlur",
   });
   const { getValues, handleSubmit, watch, setError, setValue, reset } = form;
+  const hostLine = useSshHostLine(form);
+  const check = useSshCheck(open);
+  const { clear: forgetCheck } = check;
+  const busy = adding || check.checking;
 
   useEffect(() => {
     if (!open) return;
@@ -105,8 +114,24 @@ export function AddSSHProjectModal() {
   );
   const name = useSshProjectName({ open, dir: watch("dir"), user: watch("user"), host, apply: applyName });
 
-  const onSubmit = handleSubmit(async (values) => {
-    setSubmitError("");
+  // What the server said is about the fields it was asked with.
+  useEffect(() => {
+    const typing = watch((_, { name: field }) => {
+      if (field && field !== "name") forgetCheck();
+    });
+    return () => typing.unsubscribe();
+  }, [watch, forgetCheck]);
+
+  // Once the fields can be typed in again.
+  useEffect(() => {
+    const field = check.fault?.field;
+    if (!field) return;
+    const timer = setTimeout(() => form.setFocus(field));
+    return () => clearTimeout(timer);
+  }, [check.fault, form]);
+
+  const add = async (values: SshProjectForm) => {
+    forgetCheck();
     const projectName = slugify(values.name);
     try {
       await onCreate({ ...sshTargetOf(values), name: projectName, port: Number(values.port) || 22, dir: values.dir });
@@ -117,15 +142,24 @@ export function AddSSHProjectModal() {
       if (problem) setTimeout(() => setError("name", { message: problem }, { shouldFocus: true }));
       else setSubmitError(said);
     }
-  });
+  };
+  const tryServer = async (values: SshProjectForm, trustHost: boolean) => {
+    setSubmitError("");
+    if (await check.run({ ...sshTargetOf(values), dir: values.dir.trim() }, trustHost)) await add(values);
+  };
+  const submit = handleSubmit((values) => tryServer(values, false));
+  const onSubmit = (e: FormEvent) => {
+    hostLine.settle();
+    void submit(e);
+  };
 
   return (
     <>
       <Modal
         open={open}
         onClose={onClose}
-        closeOnBackdrop={!busy}
-        closeOnEscape={!busy}
+        closeOnBackdrop={!adding}
+        closeOnEscape={!adding}
         zIndexClassName="z-[60]"
         contentClassName="flex max-h-[calc(100vh-2rem)] w-[460px] flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-5 shadow-xl"
       >
@@ -135,7 +169,7 @@ export function AddSSHProjectModal() {
             <button
               type="button"
               onClick={onClose}
-              disabled={busy}
+              disabled={adding}
               aria-label="Close"
               className="-mr-1 -mt-1 rounded p-1 text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-40"
             >
@@ -155,6 +189,11 @@ export function AddSSHProjectModal() {
               Couldn't add the SSH project. {submitError}
             </div>
           )}
+          {check.fault && (
+            <div role="alert" className={`mt-4 select-text [overflow-wrap:anywhere] ${modalErrorBannerClass}`}>
+              {check.fault.words}
+            </div>
+          )}
 
           {sshHosts.length > 0 && (
             <SshHostPicker hosts={sshHosts} value={picker} disabled={busy} onChange={applyPicker} />
@@ -171,6 +210,8 @@ export function AddSSHProjectModal() {
                 form={form}
                 busy={busy}
                 focus={!prefill ? "host" : prefill.user ? "dir" : "user"}
+                hostLine={hostLine}
+                marked={check.fault?.field ?? null}
                 nameHint={name.hint}
                 onNameTyped={name.typed}
                 onNameLeft={name.left}
@@ -183,17 +224,22 @@ export function AddSSHProjectModal() {
             <button
               type="button"
               onClick={onClose}
-              disabled={busy}
-              className="rounded-lg border border-[var(--border)] px-4 py-2 text-sm font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
+              disabled={adding}
+              className={SECONDARY_BUTTON}
             >
               Cancel
             </button>
+            {check.fault && (
+              <button type="button" onClick={handleSubmit(add)} className={SECONDARY_BUTTON}>
+                Add anyway
+              </button>
+            )}
             <button
               type="submit"
               disabled={busy}
               className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-40"
             >
-              {busy ? "Creating…" : "Add project"}
+              {adding ? "Creating…" : check.checking ? "Connecting…" : check.fault ? "Try again" : "Add project"}
             </button>
           </div>
         </form>
@@ -207,6 +253,15 @@ export function AddSSHProjectModal() {
             setBrowsing(false);
           }}
           onClose={() => setBrowsing(false)}
+        />
+      )}
+      {open && check.question && (
+        <SshServerQuestionModal
+          ssh={sshTargetOf(getValues())}
+          question={check.question}
+          onTrust={() => void tryServer(getValues(), true)}
+          onRetry={() => void tryServer(getValues(), false)}
+          onCancel={forgetCheck}
         />
       )}
     </>

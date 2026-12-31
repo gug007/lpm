@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 import { PeerAdd, ReadClipboardText } from "../../bridge/commands";
 import { decodeInvite, type PeerInvite } from "./invite";
+import { pairsBackNote, type PairsBack } from "./pairsBackNote";
 import type { PeerClient, PeerHostState } from "./usePeerState";
 import { useNearbyMacs } from "./useNearbyMacs";
 import { usePairTry } from "./usePairTry";
@@ -13,8 +15,15 @@ export interface ClipboardInvite {
 }
 
 // Empty alias → the host auto-names the peer after the remote machine.
-const addPeer = (hosts: string[], port: number, code: string, fp?: string) =>
-  PeerAdd(hosts, port, code, "", fp) as Promise<{ slug?: string } | null>;
+const addPeer = (hosts: string[], port: number, code: string, fp?: string, opensThis = false) =>
+  PeerAdd(hosts, port, code, "", fp, opensThis) as Promise<Paired | null>;
+
+interface Paired {
+  slug?: string;
+  name?: string;
+  // Whether it can open this computer too, when it was asked to.
+  opensThis?: PairsBack;
+}
 
 // Every way to pair with another computer running lpm: an invite (pasted, typed
 // in, or found in the clipboard), or asking one lpm found on this network to
@@ -45,14 +54,19 @@ export function usePeerConnect({
   const { connect: ask, clearFailures, searchFailed, searchAgain } = nearby;
 
   const connectInvite = useCallback(
-    async (raw: string): Promise<string | null> => {
+    async (raw: string, opensThis = false): Promise<string | null> => {
       const invite = decodeInvite(raw);
       if (!invite) {
         failTyped("That isn't a complete invite.");
         return null;
       }
       clearCopied();
-      return runTyped(() => addPeer(invite.hosts, invite.port, invite.code, invite.fp));
+      return runTyped(async () => {
+        const paired = await addPeer(invite.hosts, invite.port, invite.code, invite.fp, opensThis);
+        const note = pairsBackNote(paired?.opensThis, paired?.name);
+        if (note) toast.warning(note.title, { description: note.text, duration: 15000 });
+        return paired;
+      });
     },
     [runTyped, failTyped, clearCopied],
   );

@@ -45,9 +45,12 @@ function backtickEnd(cmd: string, open: number): number {
   return -1;
 }
 
+/** `shown` may change how an answer reads in its spot, for a command that's only
+ *  shown. */
 export function substituteCommand(
   cmd: string,
   values: Record<string, string>,
+  shown: (text: string, key: string) => string = (text) => text,
 ): string {
   let out = "";
   const stack: Context[] = [];
@@ -60,7 +63,7 @@ export function substituteCommand(
       const raw = name.endsWith("|raw");
       const key = raw ? name.slice(0, -4) : name;
       if (Object.hasOwn(values, key)) {
-        out += raw ? values[key] : quoted(values[key], ctx);
+        out += shown(raw ? values[key] : quoted(values[key], ctx), key);
         i += token[0].length;
         continue;
       }
@@ -72,6 +75,7 @@ export function substituteCommand(
       const body = substituteCommand(
         backtickBody(cmd.slice(i + 1, tickEnd), inDouble),
         values,
+        shown,
       );
       out += "`" + backtickRaw(body, inDouble) + "`";
       i = tickEnd + 1;

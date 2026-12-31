@@ -244,8 +244,8 @@ export function ActionPopup(projectName, actionName, fresh) {
 export function ActionApp(projectName, actionName, fresh) {
   return invoke("action_app", { projectName, actionName, fresh });
 }
-export function PopupViewOpen(id, html, rect, background) {
-  return invoke("popup_view_open", { id, html, rect, background });
+export function PopupViewOpen(id, html, rect, background, origin) {
+  return invoke("popup_view_open", { id, html, rect, background, origin });
 }
 export function PopupViewPlace(id, rect) {
   return invoke("popup_view_place", { id, rect });
@@ -642,6 +642,12 @@ export function DeleteRemoteTrackingRef(cwd, remote, name) {
 export function DeleteTemplate(name) {
   return invoke("delete_template", { name });
 }
+export function TemplateUse(name) {
+  return invoke("template_use", { name });
+}
+export function SetTemplateUse(name, project, on) {
+  return invoke("set_template_use", { name, project, on });
+}
 export function DetachProject(projectName) {
   return invoke("detach_project", { projectName });
 }
@@ -963,8 +969,14 @@ export function GitDiffStat(cwd) {
 export function GitFileLineCounts(cwd) {
   return invoke("git_file_line_counts", { cwd });
 }
-export function ImportConfig(overwrite) {
-  return invoke("import_config", { overwrite });
+export function ImportConfig(path, replace) {
+  return invoke("import_config", { path, replace });
+}
+export function PreviewImport() {
+  return invoke("preview_import");
+}
+export function LocateImportedProject(project, folder) {
+  return invoke("locate_imported_project", { project, folder });
 }
 export function InstallKokoro() {
   return invoke("install_kokoro");
@@ -1164,6 +1176,9 @@ export function ResumeJobs() {
 }
 export function ListSSHHosts() {
   return invoke("list_ssh_hosts");
+}
+export function CheckSSHProject(id, ssh, trustHost) {
+  return invoke("check_ssh_project", { id, ssh, trustHost });
 }
 export function SSHListFolders(id, ssh, path, orHome, trustHost) {
   return invoke("ssh_list_folders", { id, ssh, path, orHome, trustHost });
@@ -1417,6 +1432,9 @@ export function KeepAwakeSet(mode, minutes) {
 }
 export function KeepAwakeSetPrefs(prefs) {
   return invoke("keep_awake_set_prefs", { prefs });
+}
+export function KeepAwakeLock() {
+  return invoke("keep_awake_lock");
 }
 export function KeepAwakeLid() {
   return invoke("keep_awake_lid");
@@ -1674,6 +1692,9 @@ export function DuplicateSpace(name, worktree) {
 export function CopySpace(name) {
   return invoke("copy_space", { name });
 }
+export function CopyUsed(name, days) {
+  return invoke("copy_used", { name, days });
+}
 export function FreeCopySpace(name) {
   return invoke("free_copy_space", { name });
 }
@@ -1685,6 +1706,9 @@ export function DiskLook(place) {
 }
 export function DiskClean(item) {
   return invoke("disk_clean", { item });
+}
+export function DiskCleanUnused(item, days) {
+  return invoke("disk_clean_unused", { item, days });
 }
 export function DiskReset(item) {
   return invoke("disk_reset", { item });
@@ -1700,6 +1724,9 @@ export function DiskPicks() {
 }
 export function DiskPick(group, items, on) {
   return invoke("disk_pick", { group, items, on });
+}
+export function DiskPickAge(item, days) {
+  return invoke("disk_pick_age", { item, days });
 }
 export function DiskResetPicks() {
   return invoke("disk_reset_picks");
@@ -1728,14 +1755,29 @@ export function DiskChecked(sizes) {
 export function DiskLargest() {
   return invoke("disk_largest");
 }
+export function DiskOpenWorktree(item) {
+  return invoke("disk_open_worktree", { item });
+}
+export function DiskSimulatorApps(item) {
+  return invoke("disk_simulator_apps", { item });
+}
 export function DiskOthers() {
   return invoke("disk_others");
+}
+export function DiskOtherParts(id) {
+  return invoke("disk_other_parts", { id });
 }
 export function DiskOtherSize(id) {
   return invoke("disk_other_size", { id });
 }
 export function DiskAuto() {
   return invoke("disk_auto");
+}
+export function DiskAutoNow() {
+  return invoke("disk_auto_now");
+}
+export function DiskLow() {
+  return invoke("disk_low");
 }
 export function DiskOutlook() {
   return invoke("disk_outlook");
@@ -2137,11 +2179,26 @@ export function NameBrowserPick(id, agent) {
 export function StepBrowserPick(id, out) {
   return invoke("step_browser_pick", { id, out });
 }
+export function SendBrowserPick(id) {
+  return invoke("send_browser_pick", { id });
+}
+export function FindInBrowser(id, query, step) {
+  return invoke("find_in_browser", { id, query, step });
+}
+export function SetBrowserZoom(id, zoom) {
+  return invoke("set_browser_zoom", { id, zoom });
+}
 export function CancelBrowserPick(id) {
   return invoke("cancel_browser_pick", { id });
 }
 export function PageErrors(id) {
   return invoke("page_errors", { id });
+}
+export function FramedPageErrors(id, report) {
+  return invoke("framed_page_errors", { id, report });
+}
+export function ForgetPageErrors(id) {
+  return invoke("forget_page_errors", { id });
 }
 export function ClearPageErrors(id) {
   return invoke("clear_page_errors", { id });
@@ -2179,14 +2236,20 @@ export function VoiceToTextAvailable() {
 export function VoiceToTextToggle() {
   return invoke("voice_to_text_toggle");
 }
-export function VoiceToTextStart(projects) {
-  return invoke("voice_to_text_start", { projects });
+export function VoiceToTextStart(projects, here) {
+  return invoke("voice_to_text_start", { projects, here });
 }
 export function VoiceToTextStop() {
   return invoke("voice_to_text_stop");
 }
 export function VoiceToTextCancel() {
   return invoke("voice_to_text_cancel");
+}
+export function VoiceToTextMicrophoneAllowed() {
+  return invoke("voice_to_text_microphone_allowed");
+}
+export function VoiceToTextOpen(place) {
+  return invoke("voice_to_text_open", { place });
 }
 
 // Connect Macs — peer control. Host role manages who may drive this Mac; client
@@ -2211,6 +2274,12 @@ export function PeerAgentFilesSet(slug, files, scope, run) {
 }
 export function PeerAgentRequests() {
   return invoke("peer_agent_requests");
+}
+export function PeerAgentMissed() {
+  return invoke("peer_agent_missed");
+}
+export function PeerAgentMissedClose(id) {
+  return invoke("peer_agent_missed_close", { id });
 }
 export function AgentMentionComputers() {
   return invoke("agent_mention_computers");
@@ -2248,8 +2317,12 @@ export function GenerateAnswer(id, decision, prompt, key) {
 export function SignInRequests() {
   return invoke("signin_requests");
 }
-export function SignInAnswer(id, decision, always, code) {
-  return invoke("signin_answer", { id, decision, always: always ?? null, code: code ?? null });
+export function SignInAnswer(id, decision, options = {}) {
+  const { always = null, code = null, login = null, password = null } = options;
+  return invoke("signin_answer", { id, decision, always, code, login, password });
+}
+export function SignInMyChrome(id) {
+  return invoke("signin_my_chrome", { id });
 }
 export function SignInOffers() {
   return invoke("signin_offers");
@@ -2284,8 +2357,20 @@ export function SiteSignOut(project, site) {
 export function SiteRemove(project, site) {
   return invoke("site_remove", { project, site });
 }
+export function SiteAskAgain(project, site) {
+  return invoke("site_ask_again", { project, site });
+}
 export function LoginCheck(site, key) {
   return invoke("login_check", { site, key });
+}
+export function LoginCode(key) {
+  return invoke("login_code", { key });
+}
+export function LoginVaultItems(project) {
+  return invoke("login_vault_items", { project });
+}
+export function LoginVaultItem(project, item, vault) {
+  return invoke("login_vault_item", { project, item, vault });
 }
 export function LoginAdd(project, login) {
   return invoke("login_add", { project, login });
@@ -2367,11 +2452,17 @@ export function PeerDiscoveryStart() {
 export function PeerDiscoveryStop() {
   return invoke("peer_discovery_stop");
 }
+export function LocalNetworkBlocked() {
+  return invoke("local_network_blocked");
+}
+export function OpenLocalNetworkSettings() {
+  return invoke("open_local_network_settings");
+}
 export function PeerDispatchReply(reqId, ok, value) {
   return invoke("peer_dispatch_reply", { reqId, ok, value });
 }
-export function PeerAdd(hosts, port, code, alias, fp) {
-  return invoke("peer_add", { hosts, port, code, alias, fp });
+export function PeerAdd(hosts, port, code, alias, fp, opensThis) {
+  return invoke("peer_add", { hosts, port, code, alias, fp, opensThis });
 }
 export function PeerAddSshHost(target, alias, install, answers, setupId) {
   return invoke("peer_add_ssh_host", { target, alias, install, answers, setupId });
@@ -2384,6 +2475,15 @@ export function PeerUpdateMac(slug) {
 }
 export function PeerCancelMacUpdate(slug) {
   return invoke("peer_cancel_mac_update", { slug });
+}
+export function PeerMacUpdateImpact(slug) {
+  return invoke("peer_mac_update_impact", { slug });
+}
+export function PeerScheduleMacUpdate(slug) {
+  return invoke("peer_schedule_mac_update", { slug });
+}
+export function PeerUnscheduleMacUpdate(slug) {
+  return invoke("peer_unschedule_mac_update", { slug });
 }
 export function PeerSettingsGet(slug) {
   return invoke("peer_settings_get", { slug });
@@ -2427,14 +2527,17 @@ export function PeerSetAutoSync(slug, enabled) {
 export function PeerInvoke(slug, cmd, args) {
   return invoke("peer_invoke", { slug, cmd, args });
 }
+export function PeerPutFile(slug, root, rel, path, replace, token) {
+  return invoke("peer_put_file", { slug, root, rel, path, replace, token });
+}
 export function PeerUploadFile(slug, terminalId, path, token) {
   return invoke("peer_upload_file", { slug, terminalId, path, token });
 }
 export function PeerSyncStatus(slug) {
   return invoke("peer_sync_status", { slug });
 }
-export function PeerSyncRun(slug, items) {
-  return invoke("peer_sync_run", { slug, items });
+export function PeerSyncRun(slug, leftOut) {
+  return invoke("peer_sync_run", { slug, leftOut });
 }
 export function PeerRemotePair(slug) {
   return invoke("peer_remote_pair", { slug });

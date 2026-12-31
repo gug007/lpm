@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.actions
 
 import cx.lpm.mobile.core.data.actions.ActionPopupStore
 import cx.lpm.mobile.core.data.actions.ActionsStore
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.config.ProjectConfigStore
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.runafter.RunAfterStore
@@ -16,6 +17,7 @@ import kotlinx.coroutines.test.TestScope
 val ActionStores: Set<SessionStore.Factory> = setOf(
     SessionStore.Factory(::ActionsStore),
     SessionStore.Factory(::ActionPopupStore),
+    SessionStore.Factory(::AgentLaunchStore),
     SessionStore.Factory(::ProjectConfigStore),
     SessionStore.Factory(::RunAfterStore),
     SessionStore.Factory(::TellWhenStore)

@@ -5,6 +5,7 @@ import androidx.compose.runtime.Immutable
 import cx.lpm.mobile.core.designsystem.component.BlockReading
 import cx.lpm.mobile.core.designsystem.component.ReadingFollow
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.feature.automations.conversation.ReplyBar
 
 /** The reply box under a run's conversation (iOS `TerminalComposer` without terminal tools). */
@@ -60,5 +61,17 @@ class AutomationsSlots(
         session: SessionKey,
         copy: String,
         onDismiss: () -> Unit
-    ) -> Unit = { _, _, _ -> }
+    ) -> Unit = { _, _, _ -> },
+    /**
+     * The CI sheet's Fix with … rows (`:feature:projects`), under a failed command's output:
+     * each opens a new tab whose agent's first prompt is `prompt`'s, saying `detail` under a
+     * row when it's the only one. `onSpawnedTerminal` opens the tab.
+     */
+    val fixRows: @Composable (
+        session: SessionKey,
+        project: String,
+        detail: Int,
+        prompt: () -> String?,
+        onSpawnedTerminal: (TerminalInfo) -> Unit
+    ) -> Unit = { _, _, _, _, _ -> }
 )

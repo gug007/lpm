@@ -156,8 +156,10 @@ terminal again in its tab (`restartTerminal`); `"restartAgent"` — the same for
 still running (`running` on `restartTerminal`); `"agentLaunch"` — `agentOptions`, and
 `newTerminal` starting an agent; `"agentMode"` — an agent's permission mode: `modes` in
 `agentOptions`, `mode` on `newTerminal` and in `conversation` frames, and `setAgentMode`
-(An agent's mode); `"launchAccount"` — the `account` a `newTerminal`'s agent or a
-`runAction` starts on; `"terminalTyped"` — `newTerminal` with a command `typed`
+(An agent's mode); `"chatModel"` — what a chat's agent runs on, and switching it: `chatModel`
+and `setChatModel` (An agent's model); `"launchAccount"` — the `account` a `newTerminal`'s agent or a
+`runAction` starts on; `"makeDir"` — New Folder… in the folder
+picker (`makeDir`); `"terminalTyped"` — `newTerminal` with a command `typed`
 at the new shell's prompt; `"agentSessions"` — `agentSessions` and `resumeSession`;
 `"chatSearch"` — `chatSearch`; `"takeBack"` — taking back a message Claude Code hasn't read
 yet (`takeBack`); `"undoFile"` — undoing one file of a turn (`undoFilePlan`, `undoFile`);
@@ -210,6 +212,7 @@ to approve (see [Talk](#talk));
 and the `todos` push (see [To-dos](#to-dos)); `"todosNextOn"` — `nextOn` on `todoAdd`
 and `todoUpdate`, the day a to-do waits for; `"todoRunInTab"` — `tab` on `todoRun`;
 `"todoRunOpenTab"` — `"where": "tab"` on `todoRun`, a to-do put in an open tab's prompt box;
+`"todoResult"` — `todoResult`, what a finished to-do's run left;
 `"mergedCopies"` — `mergedCopies` and `remove`'s `names`, the offer to remove copies
 whose pull request has merged; `"queuedPrompts"` — `queued`, `queuePrompt`, `queuedSendNow` and `queuedRemove`, and the
 `queued` push (see [Queued prompts](#queued-prompts)); not offered by a headless host;
@@ -515,7 +518,7 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "actionBgOutput", "project": "<name>", "runId": "<uuid>" }` | `{ "t": "actionBgOutput", "ok": true, "found": bool, "runId": "<uuid>", "project": "<name>", "label": "<action>", "startedAt": <unix>, "text": "<accumulated output>", "running": bool, "success": bool, "error": "…", "tests": TestReport\|null, "cwd": "<folder>" }` — one poll of a background run's live output + terminal status (the phone polls every ~2s while `running`, mirroring `jobLiveOutput`). `found:false` once the run has been reaped (finished runs are retained ~5 min) or never existed. `tests` is what a test tool's output came to, read by the Mac once the run ended: `null` (or left out, by a Mac that predates it) when it ran none, or when the output can't be read for certain, and the phone then shows only the output. A `TestReport` is `{ failedLabel, passedLabel, failures: [{ name, file?, line?, message, tag? }…], passes: [{ name, count? }…], failuresNote?, passesNote?, rerun? }`: the labels are the tabs' names ("2 failed, 1 not run", "14 passed"), `""` when there are none and the tab isn't shown; `file` is named from `cwd`, the folder the run was in, where it was inside it, so it opens with `fileChunk` at `<cwd>/<file>` and then at `file`; `tag` is `"Not run"` or `"Error"`; `count` is how many tests a file stands for; the notes say what a list leaves out (it holds at most 100 failures and 300 passes); `rerun` is the command that runs only what failed, for the desktop's Run failed only |
 | `{ "t": "cancelActionBackground", "runId": "<uuid>" }` | `{ "t": "cancelActionBackground", "ok": true, "runId": "<uuid>" }` — reaps the run's process tree; a no-op if it already finished or is unknown |
 | `{ "t": "backgroundRuns", "project": "<name>" }` | `{ "t": "backgroundRuns", "ok": true, "project": "<name>", "runs": [{ "runId", "label", "startedAt", "running", "success", "error" }…] }` — running plus recently-finished background runs for the project (newest first), so a reconnecting phone can re-attach to a run it started before relaunch |
-| `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "mode"?: "<value>", "account"?: "<id>", "prompt"?: "<text>", "typed"?: "<command>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal; a non-blank `typed` (only when `features` has `"terminalTyped"`, and ignored with an `agent`) is left at its prompt once the shell is up, pasted as a paste is so a command of several lines waits whole, and is **not** run. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files) — on the Claude or Codex `account` it names (only when `features` has `"launchAccount"`), else on the project's own. The new terminal appears on a subsequent `terminals` re-request |
+| `{ "t": "newTerminal", "project": "<name>", "agent"?: "<agent id>", "model"?: "<value>", "effort"?: "<value>", "mode"?: "<value>", "account"?: "<id>", "prompt"?: "<text>", "typed"?: "<command>", "install"?: "<agent id>" }` | `{ "t": "newTerminal", "ok": true }` / `{ "ok": false, "project": "<name>", "error": "…" }` — same relay; opens a new tab in the project, behind whatever the Mac shows. Without `agent` (or with `""`) it is a plain terminal; a non-blank `typed` (only when `features` has `"terminalTyped"`, and ignored with an `agent`) is left at its prompt once the shell is up, pasted as a paste is so a command of several lines waits whole, and is **not** run. With one (an `id` from `agentOptions`, only when `features` has `"agentLaunch"`) the tab starts that agent — see [Agent tabs and files](#agent-tabs-and-files) — on the Claude or Codex `account` it names (only when `features` has `"launchAccount"`), else on the project's own. `install` (ignored with an `agent`) names an agent whose AgentOption has a `missing.install`: the tab runs the Mac's own command for it, which the phone never sends, and the phone keeps the task typed for when it's there. The new terminal appears on a subsequent `terminals` re-request |
 | `{ "t": "closeTerminal", "project": "<name>", "id": "<termId>", "whenDone"?: bool }` | `{ "t": "closeTerminal", "ok": true }` — owner-window relay; kills the terminal and removes its tab. A pinned tab stays open whoever asks, so the phone offers no Close on one until it's unpinned. Re-request `terminals` to refresh. The Mac doesn't ask, so the phone does when the tab's agent is mid-task (`Running` or `Waiting` in the project's status), as the desktop does: **Close Now** sends the close, **Close When Done** sends it with `whenDone: true` (only when `features` has `"closeWhenDone"`). The tab then stays, listed with `closesWhenDone`, and closes by itself once its agents report `Done` and it stands for a few seconds. A turn interrupted or stopped by an error, an agent that quits, a finish someone looks at and unsent text take the wait back: the tab stays, listed without it. A pinned tab isn't marked |
 | `{ "t": "revealTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "revealTerminal", "ok": true }` / `{ "t": "revealTerminal", "ok": false, "project": "<name>", "error": "…" }` — the phone's tab menu › **Show on <Mac>**: brings lpm's window forward on the Mac with the project open and the tab selected, in the project's own window when it's open in one. `ok: false` when lpm's window isn't open there ("Open the lpm app on your Mac to see this tab there."). Only when `features` has `"revealTab"`, which a headless Linux host never sends |
 | `{ "t": "keepTerminal", "project": "<name>", "id": "<termId>" }` | `{ "t": "keepTerminal", "ok": true }` — relay; the desktop's tab menu › **Keep open**: takes back a close that waits. A tab that was to close with its whole pane keeps the pane open. Only for a terminal listed with `closesWhenDone` |
@@ -563,13 +566,13 @@ holds no credential of its own, so removing it sends nothing.
 | `{ "t": "readFile", "project": "<name>", "path": "<relative path>" }` | `{ "t": "file", "project": "<name>", "path": "<path>", "ok": true, "content": "<utf-8 text>", "truncated": bool }` / `{ "ok": false, "error": "…" }` — reads a project file for the unchanged lines a diff leaves out, which the Changes screen puts back with a tap. The path is resolved through symlinks and **confined to the project root** (a `..` or symlink escaping the root is rejected), the read is capped at ~1 MB (`truncated: true` when the file is longer), and **non-UTF-8 (binary) content is refused** with an error. fs work runs on a worker thread, so the reply arrives **asynchronously** via the out-queue |
 | `{ "t": "fileChunk", "project": "<name>", "path": "<abs \| ~/… \| relative path>", "offset": N, "length": N, "page": "<token>"?, "git": PictureVersion?, "reqId": <any> }` | `{ "t": "fileChunk", "ok": true, "reqId": <any>, "path": "<resolved abs path>", "projectPath": "<path in the project>", "size": N, "mtime": <ms since epoch>, "offset": N, "data": "<base64>" }` / `{ "t": "fileChunk", "ok": false, "reqId": <any>, "missing": bool, "error": "…" }` — one byte range of **any** file, for the phone's file preview (a path tapped in a terminal, or the eye button in the @-mention list). `~/…` and absolute paths resolve on their own; a relative path resolves against `project`'s root. **Not** confined to the project (unlike `readFile`) — a paired phone already drives a shell on this machine. `length` is capped at 1 MiB; a range past the end returns empty `data`. Every reply carries the file's current `size` + `mtime`, so the phone can tell the file changed between ranges and start over. `missing: true` marks a path that doesn't exist: a path read off the terminal can be a guess (a long path the agent CLI line-wrapped, rejoined), so the phone then tries its next reading. `projectPath` is where the file sits in `project`, `/`-separated as git and `mentions` list it (`""` when it is outside the project); the phone names the file by it for Diff, Mention and Copy Path. A Mac that predates it leaves it out, and the phone then counts only a relative path as the project's. SSH projects are refused (their files are on another machine). With `"page": "<token>"` (an action page's [`files`](#action-popups)), `path` is instead relative to that page's folder and confined to it, as the desktop serves a page's own files: a folder answers with its `index.html`, a path that leaves the folder through `..` or a link is refused (`missing: false`), and a token the Mac no longer knows (it restarted) is refused with "Open this page again to load its files.". With `"git"`, it reads one version of a [changed picture](#changed-pictures) instead of the file on disk. Each range reads on its own worker thread, so replies arrive **out of order** — the phone keeps several ranges in flight, matches them by `reqId`, and re-asks a range whose reply was lost |
 | `{ "t": "writeFile", "project": "<name>", "path": "<relative or abs path>", "content": "<utf-8 text>", "base": "<sha256 hex>", "reqId": <any>? }` | `{ "t": "writeFile", "project": "<name>", "path": "<as sent>", "reqId": <any>?, "ok": true, "size": N, "mtime": <ms since epoch>, "sha256": "<hex>" }` / `{ …, "ok": false, "changed": bool, "error": "…" }` — saves an edit made in the phone's file preview. `base` is the SHA-256 of the bytes the phone opened; the file is written only while it still hashes to it, so a change made on the Mac meanwhile (an agent's) is never overwritten: `changed: true` says so, and the phone opens the file again. Only a UTF-8 text file inside the project (symlinks resolved, `.git` excluded), at most 1 MiB; SSH projects are refused. `sha256` is the new content's, the `base` of the next save. Only when `features` has `"writeFile"`. Inline |
-| `{ "t": "start", "name": "<name>", "profile": "" }` | `{ "t": "start", "ok": true }` / `{ "ok": false, "error": "…" }`. The optional `profile` starts exactly that profile's services (empty = the project's default set, and leaves `lastProfile` as it was; a name no profile has starts every service); the phone's Start sends `activeProfile`, else `lastProfile`, which it shows under Start, and it offers a "Start with profile" variant when `ProjectInfo.profiles` is non-empty, with All Services (`"default"`) unless a `default` profile is declared. A service's `portConflict` decides a held port, as on the desktop: `free` frees it first, `fail` answers `ok: false` and starts nothing (`portpolicy.rs`) |
+| `{ "t": "start", "name": "<name>", "profile": "" }` | `{ "t": "start", "ok": true, "name": "<name>" }` / `{ "ok": false, "error": "…", "name": "<name>" }`; the phone shows the error in an alert (an older desktop leaves `name` out). The optional `profile` starts exactly that profile's services (empty = the project's default set, and leaves `lastProfile` as it was; a name no profile has starts every service); the phone's Start sends `activeProfile`, else `lastProfile`, which it shows under Start, and it offers a "Start with profile" variant when `ProjectInfo.profiles` is non-empty, with All Services (`"default"`) unless a `default` profile is declared. A service's `portConflict` decides a held port, as on the desktop: `free` frees it first, `fail` answers `ok: false` and starts nothing (`portpolicy.rs`) |
 | `{ "t": "startCheck", "project": "<name>", "profile": "" }` | `{ "t": "startCheck", "project": "<name>", "profile": "", "items": [StartItem] \| null }` — what's missing before that start's services can run: packages nobody installed, an env file nobody copied, a tool that isn't on the machine, a database that isn't up, a port another project or process holds unless its service is `portConflict: free` (`startcheck/`). Asked before a Start the person tapped, never before a restart; `[]` or `null` (an SSH project, or no telling in time) means start as before, and so does no answer within a second. **StartItem**: `{ "id", "kind": "packages"\|"env"\|"tool"\|"database"\|"port", "title", "detail", "action": "<button>"\|null, "command": "…"\|null, "started": bool }`: `title` and `detail` are the words to show, `action` the button that sorts it out (null when lpm can't), `command` what that button runs, `started` when it was run and isn't done yet. `id` stays the same for the same finding, so Start anyway is remembered by the ids. Nothing in it comes out of an env file but a database's kind and port. Only when `features` has `"startCheck"`. With `"service": "<svc>"` (only when `features` has `"startCheckService"`) it is asked before one service is turned on: `items` holds only the ports that service and what it depends on need, services already up left out, and the reply echoes `service`. Async |
 | `{ "t": "startFix", "project": "<name>", "profile": "", "id": "<StartItem id>" }` | `{ "t": "startFix", "project": "<name>", "profile": "", "id": "<id>", "ok": true, "open": ".env" \| null, "items": [StartItem] \| null }` / `{ …, "ok": false, "error": "…" }` — does what that item's button says: copies the example env file (`open` is the new file, relative to the project), or runs the item's command in a new tab on the desktop. The phone names the item, never a command. `items` is what's missing now. Only when `features` has `"startCheck"`. Async |
 | `{ "t": "stop", "name": "<name>" }` | `{ "t": "stop", "ok": … }` |
-| `{ "t": "toggleService", "name": "<name>", "service": "<svc>" }` | `{ "t": "toggleService", "ok": … }` — a start applies the service's `portConflict` first, as a project start does. Async (worker) |
-| `{ "t": "restartService", "name": "<name>", "service": "<svc>" }` | `{ "t": "restartService", "ok": true }` / `{ "ok": false, "error": "…" }` — stops the service's process (if it still runs) and starts it again in its pane; also how a service that ended (`exited` in `services`) is brought back. Async (worker): a restart waits up to ~3s for the old process. Older desktops never answer it |
-| `{ "t": "stopService", "name": "<name>", "service": "<svc>" }` | `{ "t": "stopService", "ok": true }` / `{ "ok": false, "error": "…" }` — stops one service whatever its state; unlike `toggleService`, never starts one that ended. Async (worker). Older desktops never answer it |
+| `{ "t": "toggleService", "name": "<name>", "service": "<svc>" }` | `{ "t": "toggleService", "ok": …, "error"?: "…", "name": "<name>", "service": "<svc>" }` — a start applies the service's `portConflict` first, as a project start does. Why a start was refused shows under the service until it runs or is tried again; an older desktop leaves `name` and `service` out, and the phone takes the oldest toggle still out. Async (worker) |
+| `{ "t": "restartService", "name": "<name>", "service": "<svc>" }` | `{ "t": "restartService", "ok": true, "name": "<name>", "service": "<svc>" }` / `{ "ok": false, "error": "…", "name": "<name>", "service": "<svc>" }` — stops the service's process (if it still runs) and starts it again in its pane; also how a service that ended (`exited` in `services`) is brought back. The service reads Starting… until this answer, and why one that ended didn't come back shows under it, as for `toggleService`. Async (worker): a restart waits up to ~3s for the old process. A desktop that predates `name` and `service` leaves them out, and an older one never answers it |
+| `{ "t": "stopService", "name": "<name>", "service": "<svc>" }` | `{ "t": "stopService", "ok": true, "name": "<name>", "service": "<svc>" }` / `{ "ok": false, "error": "…", … }` — stops one service whatever its state; unlike `toggleService`, never starts one that ended. Async (worker). Older desktops never answer it |
 | `{ "t": "stopRestarting", "name": "<name>", "service": "<svc>" }` | `{ "t": "stopRestarting", "ok": true }` — leaves a crashed service down instead of starting it again (its `restarting` goes; see **ProjectInfo**). Only for a service that has `restarting`, so an older desktop never gets it. Inline; emits `projects-changed` |
 | `{ "t": "ping" }` | `{ "t": "pong" }` — an app-level round trip the server answers; the iOS app doesn't use it (its keepalive is a **protocol-level** WebSocket Ping every ~20s, `URLSessionWebSocketTask.sendPing`, answered by tungstenite automatically). Liveness on the server keys off **any successful read** — a data frame, the phone's Ping, or a Pong: after ~30s of read silence the Mac sends a protocol-level Ping of its own (URLSession answers it with no app code involved), and after ~90s of silence it drops the connection — so a phone that vanished without a TCP reset can't leave a zombie session holding terminal control |
 
@@ -899,9 +902,11 @@ refresh their project list.
 | Request | Reply |
 |---|---|
 | `{ "t": "listDirs", "path": "<abs path>" }` | `{ "t": "listDirs", "ok": true, "path": "<canonical>", "parent": "<abs>"\|null, "dirs": ["<name>"…] }` / `{ "ok": false, "error": "…" }` — one level of the Mac's filesystem for the folder picker. An empty `path`, `~`, or `~/…` resolves to `$HOME`; any other value is an absolute path. `dirs` are the immediate child directory names (sorted, case-insensitive; dot-dirs skipped); `parent` is null at the filesystem root. Inline (runs off the UI thread on the Mac) |
+| `{ "t": "makeDir", "path": "<abs path>", "name": "<name>" }` | `{ "t": "makeDir", "ok": true, "path": …, "parent": …, "dirs": [] }` / `{ "ok": false, "error": "…" }` — **New Folder…** in the folder picker: makes the folder `name` (trimmed) inside `path` and answers with the new folder's own listing, shaped as `listDirs`. A name that is empty, taken or not allowed on that machine is refused in the words the desktop's file tree uses. Only when `features` has `"makeDir"`. Inline |
 | `{ "t": "listSshHosts" }` | `{ "t": "listSshHosts", "ok": true, "hosts": [SshHost…] }` / `{ "ok": false, "error": "…" }` — the Mac's `~/.ssh/config` Host aliases (non-wildcard, `Include`s followed), for the Add-SSH-project picker. Inline |
 | `{ "t": "createProject", "name": "<name>", "root": "<abs or ~ path>" }` | `{ "t": "createProject", "ok": true, "name": "<landed name>", "existing": false, "services": ["web", "api"] }` / `{ "ok": false, "name": "<name>", "error": "…" }` — creates the project `name` rooted at `root`, creating the folder if missing (so it works for both a new project and importing an existing folder). The services are detected from the folder's own manifests (package.json scripts, Procfile, manage.py, Gemfile, go.mod, Cargo.toml, compose files, workspace members and conventional subfolders such as `backend/` or `apps/*`); `services` lists the names written, and is empty when nothing was found and the placeholder `dev` service was seeded instead. `name` is only a wish: when it is already taken (possibly by a project shown under another label) the project lands as `<name>-2`, `<name>-3`, …, and the reply's `name` is the one it landed under. When `root` is already a project's root, nothing is written and the reply carries that project's `name` with `existing: true`. Rejects an invalid name. Inline; emits `projects-changed` |
 | `{ "t": "createSshProject", "name": "<name>", "ssh": { "host": "<host>", "user": "<user>", "port": N, "key": "<key path>", "dir": "<remote dir>" } }` | `{ "t": "createSshProject", "ok": true, "name": "<name>" }` / `{ "ok": false, "name": "<name>", "error": "…" }` — creates a remote (SSH) project. `host` + `user` are required; `port` `0`/omitted means default 22; `key`/`dir` are optional. Seeds a `shell` service. Inline; emits `projects-changed` |
+| `{ "t": "checkSshProject", "reqId": "<id>", "ssh": {…as createSshProject}, "trustHost": bool? }` | `{ "t": "checkSshProject", "reqId": "<id>", "ok": true, "fault"?: { "field": "host"\|"user"\|"port"\|"key"\|"dir"\|"", "words": "…" }, "needs"?: { "kind": "trustHost", "keyType": "ED25519"\|null, "fingerprint": "SHA256:…"\|null }, "identity"?: { "kind": "changed", "command": "ssh-keygen -R …"\|null } }` / `{ …, "ok": false, "error": "…" }` — connects to the server as the Mac would and looks for the folder, before `createSshProject`, so a typing mistake is fixed in the form. None of the three means it can be added. `fault` is what's wrong, `field` the one to mark (`""` when none explains it); the phone offers **Add Anyway**, for a server that is just off. `needs` asks whether to trust a server this Mac has never connected to: ask again with `trustHost: true` once the person says so. `identity` is a server that isn't the one the Mac knows, which only the person can sort out. Only when `features` has `"checkSshProject"`; without it, add it straight away. Async (worker): a server that is off takes up to ~25s, so arm **~40s** |
 | `{ "t": "cloneProject", "name": "<name>", "url": "<git url>", "branch": "<branch>", "destParent": "<abs parent dir>" }` | `{ "t": "cloneProject", "ok": true, "name": "<name>", "services": ["web"] }` / `{ "ok": false, "name": "<name>", "error": "…" }` — `git clone`s `url` (optionally `--branch <branch>`, empty = default branch) into `destParent/<name>` and registers the project, with its services detected from the fresh checkout exactly as `createProject` does (`services` is empty when it got the placeholder). Validates synchronously (bad name / URL / branch / missing-or-unwritable parent fail fast), then the network clone runs on a **worker thread**; the reply arrives **asynchronously** and the friendly clone error (auth, not-found, offline, …) is surfaced in `error`. Emits `projects-changed` on success. Because a clone can be slow, arm a **~120s** timeout, not the usual ~20s |
 
 ### Config editing (services, profiles, actions, raw YAML)
@@ -1050,10 +1055,12 @@ lpm) the phone uses its own recognizer and sends nothing.
 { "t": "dictateCancel", "id": "<uuid>" }
 ```
 
-`id` names the take and is minted by the phone. `hint` is optional: `"talk"` on a take for
-the [Talk](#talk) sheet, which has the machine tell VoiceToText the names that sentence is
-likely to hold (its projects, open agent tabs, actions and services) so a model that takes a
-hint spells them right; leave it out anywhere else. A machine that predates it ignores it.
+`id` names the take and is minted by the phone. `hint` is optional and has the machine tell
+VoiceToText the names the take is likely to hold (its projects, open agent tabs, actions and
+services) so a model that takes a hint spells them right: `"talk"` on a take for the
+[Talk](#talk) sheet, `"project:<name>"` on one for a prompt or a note of that project, whose own
+names and branch then come first. Leave it out anywhere else. A machine that predates either
+ignores it.
 `pcm` is base64 of 16-bit little-endian
 mono samples at 16 kHz, a tenth of a second to a frame. The phone starts sending as soon
 as the mic opens: the machine holds the audio while it launches VoiceToText and loads
@@ -1155,7 +1162,7 @@ project's), what its open agents are doing (working, waiting for you, done), and
 to-do list (needs review, running, up next). Show `title` with `lines` under it and
 offer to ask something else; read `say` aloud when the question was spoken.
 
-**TalkStep**: `{ "do": "start" | "stop" | "restart" | "action", "project": "<name>", "services": ["<service>"…], "action": "<action name>", "label": "<the action's button label>" }`. Empty `services` means every service the project has.
+**TalkStep**: `{ "do": "start" | "stop" | "restart" | "action", "project": "<name>", "services": ["<service>"…], "action": "<action name>", "label": "<the action's button label>", "cmd"?: "<the command the action runs, as its config has it>", "page"?: true }`. Empty `services` means every service the project has. `cmd` and `page` (the action opens a page in place of a command) are for showing under the action, and a machine that predates them sends neither.
 
 **TalkTab**: `{ "key": "<tab key>", "project": "<name>", "label": "<the tab's name>", "agent": "<agent id>" }`. `key` is the tab's `tabKey` on `terminals`.
 
@@ -1219,6 +1226,7 @@ to put back.
 | `{ "t": "todoRun", "id": "<id>", "agent": "<agent id>", "where": "here"\|"copy"\|"worktree" }` | the same frame; `ok: true` means the main window has started it, and the to-do arrives as `running` with the next push. `agent` is an `id` from `agentOptions`. Refused when the main window is closed, the to-do isn't waiting or has no project, or the agent isn't offered |
 | `{ "t": "todoRun", "id": "<id>", "agent": "<agent>", "tab": "<termId>" }` | the same frame — only when `features` has `"todoRunInTab"`. The phone has already sent the to-do's text to that tab's agent, as its composer sends a prompt; the Mac marks it `running` on that tab (`tab` becomes `<project>\|<termId>`; one that waited in that tab's prompt box keeps its `tab`) and it shows Running until the agent finishes, as one started from a desktop chat does. `agent` is the tab's agent (`claude`, `codex`, …). Refused when the to-do isn't waiting or has no project; the main window needn't be open |
 | `{ "t": "todoRun", "id": "<id>", "where": "tab", "tab": "<termId>", "send"?: bool }` | the same frame — only when `features` has `"todoRunOpenTab"`: an older Mac reads `tab` as the form above and marks the to-do running unsent. The desktop's "Send to an open tab": the main window puts the to-do in that tab's prompt box as a prepared prompt, and the to-do stays `todo` with `tab` set to `<project>\|<termId>` until someone reads it there and sends it. With `"send": true` the Mac sends it to the tab's agent at once and it arrives `running`. `tab` is the id of an open tab of the to-do's project that runs an agent (a `cli` in `terminals`, not `agentEnded`); the Mac also takes the tab's name, for `lpm todo run --tab`, and refuses one several tabs share. Refused when the main window is closed, the to-do isn't waiting or has no project, or no such agent tab is open (`No agent tab called "<tab>" is open in <project>.`) |
+| `{ "t": "todoResult", "id": "<id>" }` | `{ "t": "todoResult", "id": "<id>", "ok": true, "project": "<name>"\|"", "tab": "<termId>"\|"", "answer"?: "<markdown>", "changes"?: { "files": N, "added": N, "removed": N, "run": bool, "uncommitted": bool }\|null }` / `{ …, "ok": false, "error": "…" }` when the to-do is gone — only when `features` has `"todoResult"`: what the run of a to-do to review left, as the desktop's card tells it. `project` is where it ran, a copy's name for a run in one, and `""` once that's gone, with nothing else then; when it isn't the to-do's own project, say "Ran in <its name>". `tab` is the open tab its agent is in now, `""` when it's closed: leave Open Tab out. `answer` is the agent's last answer in that run, whole, left out when there's none. `changes` counts the run's own files (`run: true`), or every uncommitted one when lpm can't tell them apart; it's missing or null for a folder without Git and for a project on another computer. `uncommitted` says whether there's anything to open in Review Changes. Ask again when the to-do changes and when its sheet comes back on screen. Async (worker) |
 | *(server push)* | `{ "t": "todos", "rev": N, "items": [Todo…] }` — the whole list, to every phone, after any change from the Mac or any phone. Drop a frame whose `rev` is lower than the list shown |
 
 **Todo**: `{ "id": "<id>", "project": "<name>"\|"", "text": "<prompt>", "status": "todo"\|"running"\|"review"\|"done", "agent": "<agent id it last ran with>", "tab": "<project>\|<tab id>", "createdAt": ms, "updatedAt": ms, "runAt": ms, "doneAt": ms, "ended": "finished"\|"stopped"\|"error", "endedAt": ms, "workedMs": N, "rank": N, "nextOn": "YYYY-MM-DD"\|"", "cameUp": "YYYY-MM-DD"\|"" }`. A Mac that predates days leaves out the last two. `ended` is how the last run went: `stopped` when its tab was closed or it was interrupted before the agent was done, `error` when the agent hit a problem. A `review` one reads "<Agent> finished", "<Agent> stopped" or "<Agent> hit a problem" by it, and opened, says so with when (`endedAt`) and how long its agent was at it (`workedMs`); read a missing `ended` as `finished`. One without a project is given one with `todoUpdate` before it can run. Show them as the desktop does: Needs your answer (`running`, and its tab's agent reports `Waiting`), Needs your review (`review`), Running (the other `running` ones), each latest change first, then the waiting ones (`todo`) by `rank` (lowest first; among equal ranks the newest first), the first three without a `nextOn` as Up next and the rest as Later. A done one stays listed for 30 days. `tab` is set while it runs and waits for review: the project it opened in (a copy's name for a run in a duplicate) and the tab's id, split at the last `|`. A `todo` one with a `tab` waits unsent in that tab's prompt box (`todoRun` with `"where": "tab"`): show "Waiting in a tab" where its age would be, and in its sheet "Waiting in <tab's name>, unsent. Send it there to run it." with Open Tab. Its text reaches that tab's composer as the tab's draft, which names it (`todo` on `composerDraft` and on `seed`'s `draft`). Keep that id with the prompt as it's reworded, and drop it once the prompt is blank. When the phone's composer sends that prompt, send `todoRun` with `agent` and `tab` right after, so it shows Running there, unless the to-do is no longer `todo`; not for one queued for later or given as an answer. The Mac drops `tab` when the prompt is cleared or its tab closes.
@@ -1286,7 +1294,7 @@ opened through this Mac with a `relay` connection.
 **trouble**: `{ "text": "Not responding", "tone": "error"\|"pending", "step"?: "wake"\|"reconnect"\|"pairAgain"\|"settings" }`.
 `text` is the desktop sidebar's few words for it, shown as is. `tone` is `pending`
 while the Mac is working on it or the machine is still connected (`Connecting…`,
-`Waking it…`, `Slow`). `step` is the one thing most likely to help, absent when
+`Waking it…`, `Slow`, `Updating lpm…`). `step` is the one thing most likely to help, absent when
 there is none: `wake` and `reconnect` are buttons that send `machineStep`;
 `pairAgain` and `settings` can only be done on the Mac, so the phone says where
 and shows no button. Ignore a `step` you don't know.
@@ -1328,14 +1336,17 @@ dropping after it is that restart.
 ### Keep awake
 
 Keeps the Mac from sleeping, the same as its Keep awake menu: while agents work
-(any agent on the Mac working or waiting for an answer, then `tailMinutes` more
-after the last one finishes), for a set time, or until turned off. Only sent to a
-Mac whose `features` has `"keepAwake"`.
+(any agent on the Mac working, or waiting for an answer unless `countWaiting` is
+false, then `tailMinutes` more after the last one finishes), for a set time, or
+until turned off. A set time picked while it follows agents goes back to them when it
+ends (`agentsAfter`). Whatever the mode, the Mac also stays awake while somebody is in
+a tab it shares (`sharing`), and while the switch under Mobile devices in its Settings
+holds it (`reach`). Only sent to a Mac whose `features` has `"keepAwake"`.
 
 | Request | Reply |
 |---|---|
 | `{ "t": "keepAwake" }` | `{ "t": "keepAwake", "state": KeepAwake }` |
-| `{ "t": "keepAwakeSet", "mode": "off"\|"agents"\|"timed"\|"always"\|"extend", "minutes": N? }` | `{ "t": "keepAwakeSet", "ok": true, "state": KeepAwake }` / `{ "t": "keepAwakeSet", "ok": false, "error": "…", "state": KeepAwake }`. `minutes` (1–5999) goes with `timed`, and with `"extend"`, which adds them to the set time or the after-agents countdown that is running (an error when neither is) and keeps the mode. The phone picks the mode; how it holds (`tailMinutes`, `screen`, `battery`, `floor`) stays with the Mac's Settings |
+| `{ "t": "keepAwakeSet", "mode": "off"\|"agents"\|"timed"\|"always"\|"extend", "minutes": N? }` | `{ "t": "keepAwakeSet", "ok": true, "state": KeepAwake }` / `{ "t": "keepAwakeSet", "ok": false, "error": "…", "state": KeepAwake }`. `minutes` (1–5999) goes with `timed`, and with `"extend"`, which adds them to the set time or the after-agents countdown that is running (an error when neither is) and keeps the mode. The phone picks the mode; how it holds (`tailMinutes`, `screen`, `battery`, `floor`, `countWaiting`) stays with the Mac's Settings |
 
 **`keepAwake`** (pushed to **every** phone whenever it changes — from the Mac, a
 phone, a paired Mac, `lpm awake`, or by itself as a set time or the countdown runs
@@ -1353,11 +1364,46 @@ action its `MacPower` says the machine can do (a headless host has no screen to 
 | `{ "t": "power" }` | `{ "t": "power", "state": MacPower }` |
 | `{ "t": "lockScreen" }` | `{ "t": "lockScreen", "ok": true }` once the screen is locked (macOS: as Control-Command-Q does; Linux: `loginctl lock-session`; Windows: `LockWorkStation`) / `{ "t": "lockScreen", "ok": false, "error": "…" }` |
 | `{ "t": "sleepNow" }` | `{ "t": "sleepNow", "ok": true }`, then the machine sleeps about 1.5 s later so the reply gets out (macOS: `pmset sleepnow`; Linux: `systemctl suspend`; Windows: `SetSuspendState`), and every phone gets the usual `bye` with `"sleep"` / `{ "t": "sleepNow", "ok": false, "error": "…" }` |
-| `{ "t": "sleepWhenIdle", "on": bool }` | `{ "t": "sleepWhenIdle", "ok": true, "state": MacPower }` / `{ "t": "sleepWhenIdle", "ok": false, "error": "…", "state": MacPower }`. `on` (default true) arms Sleep When Agents Finish: once no agent on the machine works or waits for an answer and no automation runs, and it stays that way for 30 s, the machine pushes `"<name> is asleep"` (below) and sleeps 5 s later. Arming with nothing working is refused ("Use Sleep Now instead"); `on: false` cancels it. It lasts until it fires, is cancelled, or lpm quits |
+| `{ "t": "sleepWhenIdle", "on": bool }` | `{ "t": "sleepWhenIdle", "ok": true, "state": MacPower }` / `{ "t": "sleepWhenIdle", "ok": false, "error": "…", "state": MacPower }`. `on` (default true) arms Sleep When Agents Finish: once no agent on the machine works or waits for an answer (waiting ones are left out while Keep awake's `countWaiting` is off) and no automation runs, it stays that way for 30 s, and Keep awake's `tailMinutes` after the last agent are over, the machine pushes `"<name> is asleep"` (below) and sleeps 5 s later. Arming with nothing working is refused ("Use Sleep Now instead"); `on: false` cancels it. It lasts until it fires, is cancelled, or lpm quits |
 
 **`power`** (pushed to **every** phone whenever it changes: armed or cancelled from
-any phone, fired, or how many agents and automations work changed, once a phone has
+any phone or the Mac's Keep awake menu, fired, or how many agents and automations work changed, once a phone has
 asked): `{ "t": "power", "state": MacPower }`. Always the whole state.
+
+### Disk space
+
+Freeing space on a Mac that is low on it, from the phone. Only sent to a Mac whose
+`features` has `"diskClean"`.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "disk" }` | `{ "t": "disk", "state": MacDisk }`. While the disk is low, this has the Mac add up what could go, unless it did in the last half hour, and push `disk` once it knows. The phone asks after `ready` and when it comes back to the app |
+| `{ "t": "diskClean" }` | `{ "t": "diskClean", "ok": true, "state": MacDisk }` once it started / `{ "t": "diskClean", "ok": false, "error": "…", "state": MacDisk }`. Frees what `comesBack` counts: only what the Mac ticks by itself under "Safe to clean" on its Disk space page (build files, old test runs, download caches, simulator pictures). Each is looked at again right before it goes, and stays if something uses it by then, or its owner unticked it. It goes on if the phone leaves |
+
+**`disk`** (pushed to **every** phone when the disk gets low, has room again, and with each
+step of a cleanup, once a phone has asked): `{ "t": "disk", "state": MacDisk }`. Always the
+whole state.
+
+`MacDisk`:
+
+```jsonc
+{
+  "low": true,                 // by the rule of the Mac's own warning; false hides the card
+  "free": 14200000000,         // bytes; null if it can't tell
+  "total": 494000000000,
+  "comesBack": {               // null until it is added up
+    "bytes": 37200000000,      // 0 when too little is left to be worth it: no button then
+    "groups": [{ "name": "Build files", "bytes": 24000000000 }]   // the biggest first
+  },
+  "cleaning": null,            // { "freed", "of", "name" } while it goes: bytes, and what goes now
+  "cleaned": null              // { "freed", "problem" } of the last one a phone started; `problem` or null
+}
+```
+
+The phone shows a card on top of the projects list while `low` is true: "Studio is low on
+disk space", "14.2 GB is free. What comes back by itself makes room for 37.2 GB more." and
+**Free 37.2 GB…**, which rests while the Mac is out of reach. That opens a sheet with the
+`groups`, which starts the cleanup, then shows how far it is and what it freed.
 
 ### Agent tabs and files
 
@@ -1672,14 +1718,17 @@ And one of:
   undone, and by a Mac that predates it. `"undoneFiles"?: ["<path>"…]` are the files of the
   turn undone one by one or with the whole turn, as its `"edit"` entries name them: each row
   on the turn's list of changed files then says "Undone".
-- `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video",
-  "version"?: N, "made"?: true, "width"?: N, "height"?: N, "duration"?: N, "poster"? }…]` —
-  what the agent said, as markdown, and the pictures and videos it names that are files on
+- `"kind": "text"`, `"text"`, `"media"?: [{ "path", "kind": "image"\|"video"\|"audio",
+  "version"?: N, "made"?: true, "gone"?: true, "width"?: N, "height"?: N, "duration"?: N, "poster"?,
+  "captions"? }…]` — what the agent said, as markdown, and the pictures, videos and sounds it names that are files on
   the Mac, in the order it names them (at most 8): a path on a line of its own or in a
-  sentence, absolute, `~/…` or relative to the project. `made` marks what lpm made — an image `lpm generate` saved, or a
-  video — which shows large under the words; anything else (a screenshot the agent took)
-  shows small after it. `width` and `height` are an image's pixels, `duration` a video's
-  seconds, `poster` the still explaincast keeps beside its video. `version` is when the
+  sentence, absolute, `~/…` or relative to the project. `made` marks what lpm made — an image `lpm generate` saved, a video or a
+  sound — which shows large under the words; anything else (a screenshot the agent took)
+  shows small after it. `width` and `height` are an image's pixels, `duration` a video's or,
+  where its file says, a sound's seconds, `poster` the still explaincast keeps beside its video, and
+  `captions` its words as a WebVTT file, which the phone doesn't show yet. `gone` marks a
+  sound lpm made that is no longer at its path: show its name and say so. A phone that predates
+  `"audio"` skips those. `version` is when the
   file was last written, in epoch ms: keep a picture, or a video's poster, by its path and
   `version` together, since the agent often writes a new one at the same path. Of a path
   named twice in one reply, show the newest `version`. A Mac that predates it leaves it
@@ -1993,16 +2042,17 @@ Only when `features` has `"actionPopup"`. An action whose `ActionInfo` carries `
 |---|---|
 | `{ "t": "actionPopup", "project": "<name>", "action": "<action id>", "fresh": bool? }` | `{ "t": "actionPopup", "project": "<name>", "action": "<action id>", "ok": true, "popup": PopupContent }` / `{ "ok": false, "error": "…" }` when the project or action doesn't exist. Without `fresh`, the last result comes back at once when there is one, with `stale: true` once it's older than the config's `cache` (30 s by default): show it, then ask again with `fresh: true`, which runs the commands (two asks at once share one run). Async (worker): a command may take up to 15 seconds |
 
-`PopupContent`: `{ refresh, html?, files?, data, text?, dataError?, error?, updatedAt, stale?, refreshError? }`.
+`PopupContent`: `{ refresh, html?, files?, data, text?, dataError?, error?, failed?, updatedAt, stale?, refreshError? }`.
 
 - The card's look comes from `ActionInfo.popup`: `title` is the config's `title`, empty when unset, so head the card with the action's label then, and `height` is the page's height in points.
 - `html` is the whole page. Absent when the page couldn't be made; `error` then says why (a missing file, a command that failed or took longer than 15 seconds, a page over 1.5 MB, a format this Mac can't show). Show `error` in its place.
+- `failed` is there with `error` when the page's own command or file is why: `{ source, command, ended, said }`, `source` being the command's line (`command: true`) or the file's path, `ended` how the command ended ("exited with 1", empty for a file) and `said` its stderr or what's wrong with the file. A mini app shows it in place of `error`, as the desktop's tab does: "<title> couldn't load", the source and what it said to select and copy, the project's Fix with … rows (a new tab whose agent is told both), Try again (asks with `fresh: true`) and Copy error. A popup keeps `error`. A Mac that predates it leaves it out.
 - `files` is there when the page was read from a file on the Mac (not one a command printed or the config holds, and never an SSH project's): the token the page's folder is lent under, so its own files (scripts, styles, pictures, sounds) load from beside it as they do on the desktop. Fetch one with [`fileChunk`](#requests-phone--desktop-and-their-replies) and `page` set to it. Use the latest reply's: a refresh that keeps the page may bring a new one. A Mac that predates it leaves it out.
 - `data` is the JSON the `data` command printed, or `null`. `text` is that output as printed when it isn't JSON. `dataError` says why the command failed; the page still loads and reads it as `lpm.error`.
 - `refresh` is seconds between refreshes while the card is open, `0` for only when it opens. Each refresh asks again without `fresh` (so it follows `cache`, asking with `fresh: true` when the answer is `stale`) and, when `updatedAt` moved, hands the new `data`/`text`/`dataError` to the page through `window.__lpmPush({ data, text, error })`, without reloading it. The sheet's Refresh button asks with `fresh: true`.
 - `updatedAt` is when the page and data were made, in Unix milliseconds; show it as "just now" / "3m ago" beside the title. `refreshError` says why the last run failed while the last good result is shown: show it in place of the `dataError` line as "Couldn't refresh: …".
 
-Rendering: load `html` with no base URL, or, when it has `files`, under a base URL the app answers itself — iOS `lpm-page://page/` (a `WKURLSchemeHandler`), Android `https://lpm-page.localhost/` (`shouldInterceptRequest`). A relative URL in the page (`stories/one.mp3`) then resolves under it, and the app fetches the file whole with `fileChunk` and `page`, the path being the URL's path without its leading `/`, percent-decoded. It answers `200` with the type its extension names (`text/*` and JavaScript as UTF-8) and `Cache-Control: no-store`, or `404` when the Mac can't send it, so the page's `fetch` reads `ok` and `status` as on the desktop. Media plays without a tap of its own, as on the desktop, so a sound the page loads after a tap starts when it arrives. A tapped link into the page's own files is dropped, as any link that isn't `http`/`https` is. Before the page's scripts run, inject `mobile/shared/web/popup/bootstrap.js` with `__LPM_POPUP_PAYLOAD__` replaced by `{ data, text, error: dataError, theme: { mode: "dark"|"light", colors: { bg, surface, text, muted, border, accent, green, red, amber } }, project, action, view }` as JSON, where `view` is `"popup"` for a card (the default when absent) and `"tab"` for an [action's mini app](#action-mini-apps). It defines `window.lpm` (`data`, `text`, `error`, `theme`, `project`, `action`, `view`, `onData(fn)`, `open(url)`, `run(action, inputs)`, `refresh()`), `window.__lpmPush`, `window.__lpmReply`, and `--lpm-<color>` CSS variables. `lpm.open(url)` calls `window.open(url, "_blank")` for an `http`/`https` address: open it in the browser, as a link. Keep the page on its first load (open `http`/`https` links in the browser instead), and let a script error stay inside it.
+Rendering: load `html` under a base URL the app answers itself — iOS `lpm-page://page/` (a `WKURLSchemeHandler`; always, as WebKit tells a page with no base nothing about its own errors), Android `https://lpm-page.localhost/` (`shouldInterceptRequest`; only when it has `files`, with no base URL otherwise). A relative URL in the page (`stories/one.mp3`) then resolves under it, and the app fetches the file whole with `fileChunk` and `page`, the path being the URL's path without its leading `/`, percent-decoded. It answers `200` with the type its extension names (`text/*` and JavaScript as UTF-8) and `Cache-Control: no-store`, or `404` when the Mac can't send it, so the page's `fetch` reads `ok` and `status` as on the desktop. Media plays without a tap of its own, as on the desktop, so a sound the page loads after a tap starts when it arrives. A tapped link into the page's own files is dropped, as any link that isn't `http`/`https` is. Before the page's scripts run, inject `mobile/shared/web/popup/bootstrap.js` with `__LPM_POPUP_PAYLOAD__` replaced by `{ data, text, error: dataError, theme: { mode: "dark"|"light", colors: { bg, surface, text, muted, border, accent, green, red, amber } }, project, action, view }` as JSON, where `view` is `"popup"` for a card (the default when absent) and `"tab"` for an [action's mini app](#action-mini-apps). It defines `window.lpm` (`data`, `text`, `error`, `theme`, `project`, `action`, `view`, `onData(fn)`, `open(url)`, `run(action, inputs)`, `refresh()`), `window.__lpmPush`, `window.__lpmReply`, and `--lpm-<color>` CSS variables. `lpm.open(url)` calls `window.open(url, "_blank")` for an `http`/`https` address: open it in the browser, as a link. Keep the page on its first load (open `http`/`https` links in the browser instead), and let a script error stay inside it.
 
 The page's one bridge to the app is what it asks for. `bootstrap.js` posts it to a script message handler named `lpm` (iOS: `webkit.messageHandlers.lpm.postMessage(message)`) or, on Android, to a web message listener named `lpmAndroid` (`lpmAndroid.postMessage(JSON.stringify(message))`). Take messages from the page's main frame only, never a frame inside it:
 
@@ -2022,6 +2072,8 @@ Only when `features` has `"actionApp"`. An action whose `ActionInfo` carries `ap
 - Never send `runAction` for an action with `app`: there is no command to run. A Mac without `"actionApp"` never sends `app`.
 - Its page runs the project's actions with `lpm.run` as a popup's does (see [Action popups](#action-popups)), presenting the inputs sheet, the confirmation and a background run's output over the mini app.
 - A config's `app: true` (or `type: app` with no `app`) shows the popup's page: the Mac resolves that, and `actionApp` answers with the popup's page and data.
+
+- What goes wrong on its page is counted in the bar beside Done, there only once something has: uncaught errors, promises nobody caught, `console.error` and failed requests. A tap lists them, crashes first, each opening to its whole text and stack, over Fix with … rows that start an agent on all of them, or on the one that's open. Clear empties the list, and a page loaded anew starts it over. The app gets them from `mobile/shared/web/popup/page-errors.js`, put in ahead of `bootstrap.js` with its three `__LPM_ERRORS_*__` tokens filled in, which posts `{ "lpmPageErrors": { page, errors, more } }` to a handler named `lpmPageErrors` on iOS and to `lpmAndroid` on Android. None of it reaches the Mac but what an agent is asked to fix.
 
 ### Run after
 
@@ -2345,14 +2397,24 @@ any phone. Only when `features` has `"generateApproval"`.
 | Request | Reply |
 |---|---|
 | `{ "t": "generateRequests" }` | `{ "t": "generateRequests", "requests": [GenerateRequest…] }`, oldest first. Inline |
-| `{ "t": "answerGenerate", "id": "<request id>", "decision": "deny"\|"once"\|"project", "prompt"?: "…", "key"?: "…" }` | `{ "t": "answerGenerate", "id": "<as sent>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — `project` allows this request and every later one from the same project (only when the request's `projectGrant` is true; otherwise it counts as `once`). `prompt` is the prompt as the person edited it; the same text or none keeps the agent's. `key` is the key typed for a request whose `needsKey` names a provider: the Mac saves it in its Keychain before the answer goes back (ignored on `deny`). `error` is `"that request is gone"` once someone else answered it or the agent stopped waiting. Runs off the read loop |
+| `{ "t": "answerGenerate", "id": "<request id>", "decision": "deny"\|"once"\|"project"\|"raise", "prompt"?: "…", "key"?: "…" }` | `{ "t": "answerGenerate", "id": "<as sent>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — `project` allows this request and every later one from the same project (only when the request's `projectGrant` is true; otherwise it counts as `once`), and has that project's other waiting requests go on too, with their own prompts. `raise` lets the project spend up to the request's `raise` dollars until midnight, this request included (`once` when `raise` is null). Send several answers one after another, each after the reply to the last, with `project` at the end, or it starts a request whose prompt was changed here with the old one. `prompt` is the prompt as the person edited it; the same text or none keeps the agent's. `key` is the key typed for a request whose `needsKey` names a provider: the Mac saves it in its Keychain before the answer goes back (ignored on `deny`). `error` is `"that request is gone"` once someone else answered it or the agent stopped waiting. Runs off the read loop |
 
-**GenerateRequest**: `{ "id": "<uuid>", "kind": "image"|"speech", "agent": "Claude"|"", "project": "<name>"|"", "prompt": "…", "model": "Nano Banana 2.1", "provider": "Google", "details": ["16:9", "2K"], "cost": "about 3¢", "out": "generated/fox.png", "needsKey": "gemini"|"openai"|null, "keyLabel": "Google Gemini", "projectGrant": bool, "overLimit": bool, "today": "Today: 2 images, 7¢ of your $2 limit" }`.
+**GenerateRequest**: `{ "id": "<uuid>", "kind": "image"|"speech", "agent": "Claude"|"", "project": "<name>"|"", "prompt": "…", "model": "Nano Banana 2.1", "provider": "Google", "details": ["16:9", "2K"], "cost": "about 3¢", "cents": 3.4, "out": "generated/fox.png", "source": { "path": "/Users/me/web/logo.png", "shown": "logo.png", "replaced": bool }|null, "needsKey": "gemini"|"openai"|null, "keyLabel": "Google Gemini", "projectGrant": bool, "overLimit": bool, "raise": 5|null, "today": "Today: 2 images, 7¢ of your $2 limit" }`.
 `agent` is empty when lpm couldn't tell which agent asked, and `project` when the
 request didn't come from an lpm terminal. `details` are short facts for chips (the
 aspect, the size, `"<Voice> voice"` and the format for speech); `cost`, `out` and
 `today` are shown as given. With `needsKey` set the card asks for that key first
 ("Add a Google Gemini key to make this image"), and its yes is "Save and continue".
+`source` is the image a request changes ("Claude wants to change an image"): its
+picture comes with `fileChunk` by `path`, and `replaced` says the new image is saved
+over it. Past the limit (`overLimit`) the yes is "Just this once", with "Allow up to
+$5 today" beside it when `raise` holds the next limit. Older Macs send none of
+`cents`, `source` and `raise`.
+
+Requests of the same `agent`, `project` and `projectGrant`, with no `needsKey` and not
+`overLimit`, share one sheet, as on the Mac's card: every prompt with its file and its
+own Edit, the cost of all (the sum of `cents`), and Deny all, Just these 3 and Allow in
+the project. The others wait their turn.
 
 The Mac pushes `{ "t": "generateRequests", "requests": [GenerateRequest…] }` to every
 connected phone whenever the list changes: a request arrives, is answered (here,
@@ -2383,7 +2445,9 @@ left to type but waits for the person to approve the sign-in (a prompt it sent t
 phone, a security key), it moves to `"approving"` until the site lets them in or
 someone cancels. Signing in themselves moves it to `"signingIn"` until they press
 Done or Cancel. When lpm couldn't sign in, the request goes back to asking with
-`note` saying why and `login.canFill` false. A code the site refuses keeps it at
+`note` saying why and `login.canFill` false; when the site refused the password,
+`login.wrongPassword` is true too, and the person can save a new one and have lpm try
+again. A code the site refuses keeps it at
 `"code"`, with `refusedCodes` counting it and `note` saying so, until the third, after
 which lpm couldn't sign in. The agent waits up to 5 minutes for an
 answer, a code or an approval and 9 more for Done. Only when `features` has `"signinApproval"`.
@@ -2391,16 +2455,20 @@ answer, a code or an approval and 9 more for Done. Only when `features` has `"si
 | Request | Reply |
 |---|---|
 | `{ "t": "signinRequests" }` | `{ "t": "signinRequests", "requests": [SignInRequest…] }`, oldest first. Inline |
-| `{ "t": "answerSignin", "id": "<request id>", "decision": "deny"\|"self"\|"allow"\|"code"\|"done"\|"cancel", "always": bool, "code": "<code>" }` | `{ "t": "answerSignin", "id": "<as sent>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — `deny`, `self` and `allow` answer a request that asks; `code` (with `code`), `self` and `cancel` one at `"code"`; `cancel` one at `"filling"` while `canCancel` is true; `self` and `cancel` one at `"approving"`; `done` and `cancel` one being signed in. Any other value counts as `deny`. `always` (**optional**, with `allow`) sets the login to Always for the project. `allow` needs `login.canFill`; for a login whose `rule` is `"touchId"` the phone confirms with Face ID or the passcode (Android: a strong biometric or the screen lock) before it sends it. `error` is `"that request is gone"` once someone else ended it or the agent stopped waiting, and `"that answer doesn't fit the request any more"` when someone else moved it on. Runs off the read loop |
+| `{ "t": "answerSignin", "id": "<request id>", "decision": "deny"\|"never"\|"self"\|"allow"\|"password"\|"code"\|"done"\|"cancel", "always": bool, "code": "<code>", "login": "<login id>", "password": "<password>" }` | `{ "t": "answerSignin", "id": "<as sent>", "ok": true }` / `{ …, "ok": false, "error": "…" }` — `deny`, `never`, `self`, `allow` and `password` answer a request that asks; `code` (with `code`), `self` and `cancel` one at `"code"`; `cancel` one at `"filling"` while `canCancel` is true; `self` and `cancel` one at `"approving"`; `done` and `cancel` one being signed in. Any other value counts as `deny`. `always` (**optional**, with `allow`) sets the login to Always for the project. `never` (only when the request's `canNever`) denies it, and from then on every `lpm signin` for that site in the project and its copies, with no card, until someone lifts it on the Mac's Browser & sign-ins page. `login` (**optional**, with `allow` and `password`) is the `id` of another of the request's `accounts`; without it lpm uses `login`. `allow` needs that login's `canFill`. `password` needs its `wrongPassword` and a `password` that isn't empty: the Mac saves it in place of the old one, leaving the login's rule, code and sharing, and tries again. For a login whose `rule` is `"touchId"` the phone confirms with Face ID or the passcode (Android: a strong biometric or the screen lock) before it sends it. `error` is `"that request is gone"` once someone else ended it or the agent stopped waiting, and `"that answer doesn't fit the request any more"` when someone else moved it on. Runs off the read loop |
 
-**SignInRequest**: `{ "id": "<uuid>", "agent": "Codex"|"", "project": "<name>", "site": "console.acme.dev", "url": "https://console.acme.dev/login", "address": "console.acme.dev/login"|"", "reason": "…"|"", "browser": "lpm"|"my-chrome", "stage": "asking"|"filling"|"code"|"approving"|"signingIn", "login": SignInLogin|null, "note": "…"|"", "refusedCodes": <n>, "canCancel": bool, "machine": "build-box"|"", "signInThere": bool }`.
+**SignInRequest**: `{ "id": "<uuid>", "agent": "Codex"|"", "project": "<name>", "site": "console.acme.dev", "url": "https://console.acme.dev/login", "address": "console.acme.dev/login"|"", "reason": "…"|"", "browser": "lpm"|"my-chrome", "stage": "asking"|"filling"|"code"|"approving"|"signingIn", "login": SignInLogin|null, "accounts": [SignInLogin…], "note": "…"|"", "refusedCodes": <n>, "canCancel": bool, "canNever": bool, "machine": "build-box"|"", "signInThere": bool }`.
 `agent` is empty when lpm couldn't tell which agent asked, and `reason` when it gave
 none. `site` is the address's host, as the card names it. `address` (**optional**, empty
 when absent) is the page the agent means to open, to show instead of `url`: without its
 scheme, and with "…" for a value in the query or after the `#` that looks like a secret.
 `browser` says where the
 site opens: `"lpm"` is the project's agent browser, `"my-chrome"` the person's own
-Chrome (the lpm extension). `login` is the saved login lpm would use, or null.
+Chrome (the lpm extension). `login` is the saved login lpm would use, or null: the one
+it last signed an agent in with there, else the project's own first. `accounts`
+(**optional**, empty when absent) lists every login the project may use for the site,
+that one included, when it has more than one: its own first, then the ones shared with
+it. `canNever` (**optional**, false when absent) says the Mac takes `never`.
 `note` is why lpm couldn't sign in by itself, like "lpm couldn't sign in by itself:
 the site didn't take the password; it may have changed.", or, at `"code"`, that the site
 refused the last one: "console.acme.dev didn’t take that code. Type the newest one to try
@@ -2418,14 +2486,18 @@ answers sent here go on to it. The person can sign in themselves only on that Ma
 so the phone offers no `self` for it either; `done` and `cancel` still end one
 being signed in there.
 
-**SignInLogin**: `{ "username": "dev@acme.dev", "rule": "ask"|"touchId"|"always"|"self", "code": "none"|"key"|"ask", "shared": bool, "canFill": bool, "sensitive": bool, "keptOn": "Studio"|"", "via": "accounts.google.com"|"" }`.
+**SignInLogin**: `{ "id": "<login id>", "username": "dev@acme.dev", "rule": "ask"|"touchId"|"always"|"self", "code": "none"|"key"|"ask", "shared": bool, "owner": "docs-site"|"", "lastUsed": <unix seconds>, "canFill": bool, "wrongPassword": bool, "sensitive": bool, "keptOn": "Studio"|"", "via": "accounts.google.com"|"" }`.
 `rule` is when lpm may use it: ask each time, ask with Touch ID (Face ID on a
 phone), always, or never (`"self"`: the person always signs in themselves). `code`
 is the second step: none, an authenticator key lpm keeps, or a code the person
 types each time. `shared` is a login another project shared with this one: the card
 offers no Always for it, and `always` leaves it as it is, since only the project that
 saved it decides when agents get it.
+`owner` (**optional**) names the project that shares it, and `lastUsed` (**optional**, 0 when
+never) is when lpm last signed an agent in to the site with it.
 `canFill` is false when lpm keeps no password for it or its try just failed.
+`wrongPassword` (**optional**, false when absent) is true when the site just refused its
+password and the project may change it: not for one another project shares.
 `sensitive` marks email, banking and accounts like it: the card warns before
 Always. `keptOn` (**optional**, empty when absent) names the paired Mac that keeps
 the login, when it isn't the Mac the phone talks to: the card's source line names it
@@ -2444,7 +2516,13 @@ site, "To open <address>" with no reason, and no box with neither), then `note`.
 warning when `sensitive` and on) and "lpm types the password itself. Codex only
 hears “signed in” or “denied”." Its buttons are Approve (`allow`; "Approve with
 Face ID" for `"touchId"`, "Approve with screen lock" on Android), "Sign in on <Mac>" (`self`) and Deny; without one,
-"Sign in on <Mac>" and Deny. While filling it shows "lpm is typing the saved login
+"Sign in on <Mac>" and Deny. With more than one of `accounts` the username is a menu of
+them, each over "<project>’s login" or "Shared by <owner>" and "· used 1d ago"; the one
+picked brings its own rule and code, and hides `note`, which is about the one lpm tried.
+With `wrongPassword` a "New password" field takes the switch's place, and "Save and try
+again" (`password`) Approve's; it asks for Face ID as Approve does. With `canNever` a menu
+beside Deny has "Deny this time" and "Never for <site>" over "Lift it any time in Browser
+& sign-ins". While filling it shows "lpm is typing the saved login
 in", with Cancel (`cancel`) only when `canCancel`; at `"code"` it reads "Enter the
 sign-in code", with `note` over it and an orange border once a code was refused, a code
 field that starts empty each time `refusedCodes` goes up, "Send to <Mac>" (`code`) and "Sign in on the Mac instead" (`self`); at
@@ -2662,7 +2740,8 @@ Five minutes before Keep awake lets go by itself (a set time ending, or the
 countdown after the last agent, when either was set for longer than that), the
 Mac pushes the same way to every device with any notification on:
 `{ "serverId", "target": "keepAwake", "title", "body", "ts", "key": "keepAwake" }`
-(`title` like "Studio can sleep in 5 min"). Show `title` and `body` as given, and
+(`title` like "Studio can sleep in 5 min"; `body` counts the agents still working when a
+set time ends). Show `title` and `body` as given, and
 open that Mac's connection page, where Keep awake is, when it's tapped.
 
 A command or background action this phone asked about (see
@@ -2693,10 +2772,14 @@ way to every device with `disk` on, whatever its own Settings → Notifications 
 (`title` like "Freed 12.4 GB on Studio", `body` like "lpm cleaned up build files and
 download caches you hadn't used lately. 136 GB is free now."; `title` like "Studio is low
 on disk space", `body` like "21 GB is free, and at this pace the disk is full in about 2
-weeks. web · target grew most, by 12 GB since Monday. Open Disk space there to clean up
-about 45 GB that comes back by itself.", without what the Mac can't tell). Both have the
-same `key`, so what was freed replaces the warning. The phone only tells: cleaning stays
-on the Mac, whose connection page a tap opens, as for mail. A connected computer's news
+weeks. web · target grew most, by 12 GB since Monday. lpm can clean up about 45 GB that
+comes back by itself.", without what the Mac can't tell). Both have the same `key`, so what
+was freed replaces the warning; what a phone freed (see [Disk space](#disk-space)) comes this
+way too, to phones that don't show the app. The warning also has `"low": true`: a tap on it
+opens the projects list and the sheet that frees space. One from an older Mac has no `low`,
+is known by its `title` ending in "is low on disk space", and shows its own words as a card
+on that list without a button, until it is closed. A tap on what was freed opens the Mac's
+connection page, as for mail. A connected computer's news
 isn't passed on; each Mac the phone is paired with sends its own. Android shows it on the
 "Disk space" notification channel.
 
@@ -3423,6 +3506,25 @@ it as a button, whose menu switches it.
 | Request | Reply |
 |---|---|
 | `{ "t": "setAgentMode", "project": "<name>", "terminalId": "<id>", "mode": "<one of choices>", "reqId"?: <any> }` | `{ "t": "setAgentMode", "ok": true, "mode": ConversationMode, "reqId": <any> }` / `{ "t": "setAgentMode", "ok": false, "error": "…", "reqId": <any> }` — the Mac presses ⇧⇥ in the tab, reading the mode back off the screen after each press, until it's the one asked for (`remote/agent_mode.rs`). Refused without a key pressed while Claude asks something or shows a panel, where ⇧⇥ is an answer, and for `"dontAsk"` and `"bypassPermissions"`. When Claude has no such mode it ends on the one it was in. The modes on the way are on for a moment each, as when a person presses ⇧⇥. Runs off the read loop and can take a second or two; `error` is a sentence to show |
+
+#### An agent's model
+
+Only when `features` has `"chatModel"`. The model and level a Claude Code or Codex tab runs
+on, with what the desktop's model menu lists for it. The window that owns the tab answers
+both, reading and switching the agent as that menu does (`src/chatModelRemote.ts`).
+
+**ChatModel**: `{ "cli": "claude"|"codex", "model": "fable", "label": "Fable 5.2", "effort": "high", "effortLabel": "High", "models": [{ "value": "…", "label": "…" }…], "more": […], "efforts": […] }`
+— `model` and `effort` are `""` while the agent hasn't said ("Not reported yet"). `models`
+are the ones the menu leads with, `more` the ones it folds under More models, and `efforts`
+the levels of the model that runs, Claude's Ultracode among them. Ask as the chat opens and
+as its agent starts or ends a turn; nothing is pushed. The chat's "…" menu has Model under
+Mode: off while a switch is on its way, while the agent asks something, and for Codex while
+it works, which opens its model picker only between turns.
+
+| Request | Reply |
+|---|---|
+| `{ "t": "chatModel", "project": "<name>", "terminalId": "<id>", "reqId"?: <any> }` | `{ "t": "chatModel", "ok": true, "model": ChatModel, "reqId": <any> }` / `{ "t": "chatModel", "ok": false, "error": "…", "reqId": <any> }` — refused where no Claude Code or Codex runs, which leaves the row out; an empty `error` means the Mac couldn't tell, and the phone keeps what it shows |
+| `{ "t": "setChatModel", "project": "<name>", "terminalId": "<id>", "model": "<value>", "effort": "<value>", "reqId"?: <any> }` | the same under `"setChatModel"`, with what runs after the switch. One of `model` and `effort`, the other `""`. Another model keeps the level when it takes it; `"ultracode"` while it's on turns it off. It counts from the next prompt. Codex keeps the pick as its default for new sessions. Can take a few seconds; `error` is a sentence to show |
 
 #### Undoing an agent's turn
 
@@ -4238,6 +4340,13 @@ modes?: [ { value: string, label: string } ]
                       // installed on the Mac lists in its --help. Left out for an agent
                       // that takes none, as Codex and OpenCode, and by a Mac without
                       // "agentMode"
+missing?: { install: string | null }
+                      // the agent isn't installed on the Mac, so a tab that starts it by
+                      // name could only fail: say so instead of offering Open. `install`
+                      // is the command that puts it there, to show; `newTerminal` with
+                      // `install` runs it. null when that takes Node.js, which the Mac
+                      // doesn't have either. Not for an SSH project, whose agents run on
+                      // its host. While it shows, ask `agentOptions` again every 3 s
 ```
 
 **AgentSession** — one past conversation (`agentSessions`):
@@ -4440,7 +4549,15 @@ finish by itself 15 minutes in.
   "screenSupported": true,    // whether `screen` can keep the display on too
   "mode": "agents",           // "off" | "agents" | "timed" | "always"
   "active": true,             // held now: agents working, the countdown, a set time, or always
-  "agents": 2,                // terminals on the Mac with an agent working or waiting
+  "agents": 2,                // terminals with an agent that holds it: working, or waiting while `countWaiting`
+  "waiting": 1,               // terminals with an agent waiting for an answer, whether it holds the Mac or not
+  "countWaiting": true,       // absent from an older Mac, which always counts them and sends no `waiting`
+  "agentsAfter": false,       // the set time goes back to "agents" when it ends
+  "sharing": false,           // somebody is in a tab the Mac shares, or left less than a minute ago
+  "reach": null,              // held by the Mobile devices switch now: "phones" (remote control) | "computers" (Allow control alone) | null
+  "sleepAfter": false,        // Sleep When Agents Finish waits (MacPower's `armed`)
+  "canSleep": true,           // as MacPower's `sleep` and `lock`
+  "canLock": true,
   "endsIn": null,             // ms until the set time or the after-agents countdown ends, as of sending; null when neither runs
   "tailMinutes": 5,           // after the last agent finishes, stay awake this long
   "screen": true,             // keep the display on too (on unless turned off)

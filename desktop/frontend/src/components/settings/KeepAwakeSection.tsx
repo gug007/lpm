@@ -49,6 +49,15 @@ export function KeepAwakeSection() {
           triggerClassName="w-36"
         />
       </SettingsRow>
+      {state.countWaiting !== null && (
+        <SettingsRow {...rowProps("general.keepAwakeWaiting", { names })}>
+          <Toggle
+            aria-label="Count agents that wait for me"
+            enabled={state.countWaiting}
+            onChange={(countWaiting) => setPrefs({ countWaiting })}
+          />
+        </SettingsRow>
+      )}
       {state.screenSupported && (
         <SettingsRow {...rowProps("general.keepAwakeScreen", { names })}>
           <Toggle

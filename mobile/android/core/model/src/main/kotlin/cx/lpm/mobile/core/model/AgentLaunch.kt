@@ -12,7 +12,9 @@ data class AgentOption(
     val label: String,
     val models: List<AgentModelOption>,
     /** The permission modes it can start in, its own default first. */
-    val modes: List<AgentModeOption> = emptyList()
+    val modes: List<AgentModeOption> = emptyList(),
+    /** Set when the Mac doesn't have the agent, so starting it could only fail. */
+    val missing: AgentMissing? = null
 ) {
     companion object {
         fun parse(o: JsonObject): AgentOption {
@@ -21,11 +23,18 @@ data class AgentOption(
                 id = id,
                 label = o.string("label") ?: id,
                 models = o.list("models", AgentModelOption::parse),
-                modes = o.list("modes", AgentModeOption::parse)
+                modes = o.list("modes", AgentModeOption::parse),
+                missing = o.obj("missing")?.let { AgentMissing(it.string("install")) }
             )
         }
     }
 }
+
+/**
+ * An agent the Mac doesn't have. [install] is the command that installs it there; null when
+ * that takes npm, which the Mac lacks too.
+ */
+data class AgentMissing(val install: String?)
 
 /**
  * A model an agent offers, with the effort levels that model takes. `value` is empty

@@ -23,7 +23,52 @@ enum ActionCommand {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    static func filled(_ command: String, _ values: [String: String]) -> String {
+    /// A piece of the command a form shows: an answer, the name of a question
+    /// that has none yet, or the command's own text.
+    struct Part: Equatable {
+        enum From { case command, answer, question }
+        let text: String
+        let from: From
+    }
+
+    // Characters no answer has, around each one as the command is put together.
+    private static let open: Character = "\u{E000}"
+    private static let named: Character = "\u{E001}"
+    private static let close: Character = "\u{E002}"
+
+    /// The command a run would use with these answers, its secret ones as dots.
+    static func parts(_ action: Action, _ values: [String: String]) -> [Part] {
+        var given: [String: String] = [:]
+        for input in action.inputs {
+            given[input.key] = (values[input.key] ?? "").filter { ![open, named, close].contains($0) }
+        }
+        let command = action.cmd.trimmingCharacters(in: .whitespacesAndNewlines)
+        let marked = filled(command, given) { text, key in
+            guard let at = action.inputs.firstIndex(where: { $0.key == key }) else { return text }
+            let input = action.inputs[at]
+            let shown = given[key]?.isEmpty != false ? (input.label.isEmpty ? key : input.label)
+                : input.isSecret ? dots : text
+            return "\(open)\(at)\(named)\(shown)\(close)"
+        }
+        var parts: [Part] = []
+        for (i, piece) in marked.split(separator: open, omittingEmptySubsequences: false).enumerated() {
+            var own = piece
+            if i > 0, let name = piece.firstIndex(of: named), let end = piece.firstIndex(of: close),
+               let at = Int(piece[..<name]) {
+                let answered = given[action.inputs[at].key]?.isEmpty == false
+                parts.append(Part(text: String(piece[piece.index(after: name)..<end]),
+                                  from: answered ? .answer : .question))
+                own = piece[piece.index(after: end)...]
+            }
+            if !own.isEmpty { parts.append(Part(text: String(own), from: .command)) }
+        }
+        return parts
+    }
+
+    /// `shown` may change how an answer reads in its spot, for a command that's
+    /// only shown.
+    static func filled(_ command: String, _ values: [String: String],
+                       shown: (_ text: String, _ key: String) -> String = { text, _ in text }) -> String {
         let cmd = Array(command)
         var out = ""
         var stack: [Spot] = []
@@ -32,8 +77,9 @@ enum ActionCommand {
             let spot = stack.last ?? .bare
             if let (name, length) = token(cmd, at: i) {
                 let raw = name.hasSuffix("|raw")
-                if let answer = values[raw ? String(name.dropLast(4)) : name] {
-                    out += raw ? answer : quoted(answer, spot)
+                let key = raw ? String(name.dropLast(4)) : name
+                if let answer = values[key] {
+                    out += shown(raw ? answer : quoted(answer, spot), key)
                     i += length
                     continue
                 }
@@ -41,7 +87,7 @@ enum ActionCommand {
             let c = cmd[i]
             if c == "`", spot != .single, let end = backtickEnd(cmd, i) {
                 let body = unescaped(cmd[(i + 1)..<end], inDouble: spot == .double)
-                out += "`" + escaped(filled(body, values), inDouble: spot == .double) + "`"
+                out += "`" + escaped(filled(body, values, shown: shown), inDouble: spot == .double) + "`"
                 i = end + 1
                 continue
             }

@@ -1,5 +1,5 @@
 import { count } from "./count";
-import { keepAwakePowerNote, keepAwakeStopped, type KeepAwakeMode, type KeepAwakeState } from "./keepAwake";
+import { holdingAgents, keepAwakePowerNote, keepAwakeStopped, type KeepAwakeMode, type KeepAwakeState } from "./keepAwake";
 import { shortWhenLabel } from "./sendLater/time";
 
 // Keep awake's modes as the menu and Settings name them, and what a paused one says.
@@ -36,7 +36,7 @@ export function keepAwakePausedNote(state: KeepAwakeState, machine: string): str
   if (!keepAwakeStopped(state)) return null;
   if (state.power === "failed") return keepAwakePowerNote(state, machine);
   const why = state.power === "low" ? `Battery at ${state.floor}% or less` : "On battery";
-  const agents =
-    state.agents > 0 ? ` while ${count(state.agents, "agent is", "agents are")} working` : "";
+  const { working } = holdingAgents(state);
+  const agents = working > 0 ? ` while ${count(working, "agent is", "agents are")} working` : "";
   return `${why}, so ${machine} can sleep${agents}.`;
 }

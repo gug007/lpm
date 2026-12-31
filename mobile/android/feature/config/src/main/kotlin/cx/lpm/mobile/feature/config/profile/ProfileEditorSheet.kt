@@ -21,11 +21,13 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.component.AlertButton
 import cx.lpm.mobile.core.designsystem.component.AlertRole
+import cx.lpm.mobile.core.designsystem.component.AsksToSave
 import cx.lpm.mobile.core.designsystem.component.LpmAlert
 import cx.lpm.mobile.core.designsystem.component.LpmConfirmationDialog
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
-import cx.lpm.mobile.core.designsystem.component.rememberDiscardGuard
+import cx.lpm.mobile.core.designsystem.component.UnsavedEdit
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
+import cx.lpm.mobile.core.designsystem.component.rememberSaveGuard
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.navigation.PresentationScope
 import cx.lpm.mobile.core.ui.EditorTopBar
@@ -62,6 +64,7 @@ private fun ProfileEditorContent(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var confirmDelete by remember { mutableStateOf(false) }
     val sheet = rememberModalSheetState()
+    val guard = rememberSaveGuard()
     val haptics = LocalHapticFeedback.current
     val dismiss by rememberUpdatedState(onDismiss)
     LaunchedEffect(state.done) {
@@ -74,15 +77,29 @@ private fun ProfileEditorContent(
         onDismissRequest = onDismiss,
         modifier = modifier,
         state = sheet,
-        dismissible = !state.saving && !state.unsaved
+        dismissible = guard.free,
+        onDismissAttempt = guard::leave
     ) {
-        val close = { sheet.dismiss(onDismiss) }
-        val guard = rememberDiscardGuard(state.unsaved, state.saving, onBack = close)
+        AsksToSave(
+            guard = guard,
+            edit = if (state.unsaved) {
+                UnsavedEdit(
+                    name = editingName,
+                    noun = stringResource(R.string.config_profile_noun),
+                    blocked = state.problem?.let { stringResource(it.words) }
+                )
+            } else {
+                null
+            },
+            saving = state.saving,
+            onSave = viewModel::save,
+            onClose = { sheet.dismiss(onDismiss) }
+        )
         EditorTopBar(
             title = stringResource(
                 if (state.editing) R.string.config_profile_edit else R.string.config_add_profile
             ),
-            onCancel = { guard(close) },
+            onCancel = guard::leave,
             confirmLabel = stringResource(R.string.save),
             onConfirm = {
                 haptics.performHapticFeedback(HapticFeedbackType.ContextClick)

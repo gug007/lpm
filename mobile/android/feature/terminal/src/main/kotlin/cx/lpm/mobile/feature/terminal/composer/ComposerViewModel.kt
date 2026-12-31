@@ -13,6 +13,7 @@ import cx.lpm.mobile.core.data.conversation.ConversationStore
 import cx.lpm.mobile.core.data.conversation.TakeBackStore
 import cx.lpm.mobile.core.data.conversation.UndoTurnStore
 import cx.lpm.mobile.core.data.dictation.DictationStore
+import cx.lpm.mobile.core.data.dictation.projectHint
 import cx.lpm.mobile.core.data.git.GitExtrasStore
 import cx.lpm.mobile.core.data.git.GitStore
 import cx.lpm.mobile.core.data.outbox.KeptPromptsStore
@@ -802,7 +803,11 @@ class ComposerViewModel @AssistedInject constructor(
     fun startDictation() {
         val composer = store ?: return
         val tabId = composer.current.activeTab.id
-        dictation.start(dictationOwner, target.session) { words ->
+        dictation.start(
+            dictationOwner,
+            target.session,
+            hint = projectHint(target.project)
+        ) { words ->
             composer.appendDictated(words, tabId)
         }
     }

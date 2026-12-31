@@ -23,6 +23,10 @@ export interface PeerStatus {
   // SSH refuses the server over its identity: someone may be in between, so what
   // to check comes before any retry.
   identity?: SshIdentity;
+  // lpm is being updated there, which takes it away for a moment.
+  updating?: boolean;
+  // Why its last automatic update failed, while it is otherwise fine.
+  updateFailed?: string;
 }
 
 const TONE_COLORS: Record<StatusTone, string> = {
@@ -76,6 +80,7 @@ type LongStatus = Omit<PeerStatus, "short"> & { short?: string };
 
 function longStatus(peer: PeerClient): LongStatus {
   if (!peer.enabled) return { tone: "off", text: "Paused · its projects don't show here", short: "Paused", detail: "" };
+  if (peer.updating) return { tone: "pending", text: "Updating lpm…", detail: "", updating: true };
   if (peer.connected) return connectedStatus(peer);
   if (peer.sshIdentity) return refusedIdentity(peer, peer.sshIdentity);
   if (peer.waking) return { tone: "pending", text: "Waking it…", detail: "", wake: "waking" };
@@ -140,7 +145,11 @@ function connectedStatus(peer: PeerClient): LongStatus {
   if (link?.health === "slow" && link.rttMs)
     return { tone: "pending", text: `Slow · ${rttText(link.rttMs)} round trip`, short: "Slow", detail: "" };
   const base = peer.overTailscale ? "Connected over Tailscale" : "Connected";
-  return { tone: "live", text: link?.rttMs ? `${base} · ${rttText(link.rttMs)}` : base, detail: "" };
+  const text = link?.rttMs ? `${base} · ${rttText(link.rttMs)}` : base;
+  const failed = peer.updateError ? { updateFailed: peer.updateError } : {};
+  if (!peer.foundAt) return { tone: "live", text, detail: "", ...failed };
+  const found = `${text} · found at its new address, ${peer.foundAt}`;
+  return { tone: "live", text: found, short: text, detail: "", ...failed };
 }
 
 // What brings a paired machine that isn't answering back: resuming it here,
@@ -167,8 +176,15 @@ export function canReconnect(status: PeerStatus): boolean {
 // What to say about a paired machine that isn't answering, wherever its things
 // are missing from, and the one thing that brings it back. Paused here, no
 // longer accepting this one, or no longer the machine this one knew: no retry
-// fixes those, so the copy says what will.
-export function peerDownCopy(alias: string, status: PeerStatus | null): { title: string; detail: string; fix: PeerFix } {
+// fixes those, so the copy says what will. While lpm updates there, nothing has
+// to: `fix` is null.
+export function peerDownCopy(
+  alias: string,
+  status: PeerStatus | null,
+): { title: string; detail: string; fix: PeerFix | null } {
+  if (status?.updating) {
+    return { title: `Updating lpm on ${alias}…`, detail: "Its projects come back once lpm restarts there.", fix: null };
+  }
   const fix = peerFix(status);
   if (fix === "turnOn") {
     return {

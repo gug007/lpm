@@ -41,6 +41,7 @@ fn a_request_says_its_kind_beside_its_own_fields() {
     assert_eq!(v["kind"], "run");
     assert_eq!(v["command"], "ls");
     assert_eq!(v["tabGrant"], true);
+    assert_eq!(v["pane"], "tab-9");
     assert!(v.get("files").is_none());
     let outside = Caller {
         tab: None,

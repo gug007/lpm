@@ -145,7 +145,7 @@ fn standing_on_paired(slug: &str, project: &str, news: &StatusSound) -> Option<S
 /// News a paired computer handed this Mac about one of its projects, heard and
 /// shown under this Mac's settings for that project (`peer-{slug}-{name}`). A
 /// host from before it named the project leaves it heard as every project is.
-pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
+pub fn announce_from_peer(app: &AppHandle, slug: &str, alias: &str, news: &StatusSound) {
     let Some(event) = NotificationEvent::of_news(&news.value) else {
         return;
     };
@@ -170,13 +170,43 @@ pub fn announce_from_peer(app: &AppHandle, slug: &str, news: &StatusSound) {
         standing.clone(),
         ran_ms,
     );
-    crate::statusnotify::notify_status_named(app, news, &settings, standing);
+    crate::statusnotify::notify_status_named(app, &placed(news, alias), &settings, standing);
+}
+
+/// The news as a banner here tells it: the project may be on both computers, so
+/// its name says which one this is about, as an alert in the app does.
+fn placed(news: &StatusSound, alias: &str) -> StatusSound {
+    let mut told = news.clone();
+    if !told.project.is_empty() && !alias.is_empty() {
+        told.project = format!("{} on {alias}", told.project);
+    }
+    told
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::time::Duration;
+
+    #[test]
+    fn a_banner_says_which_computer_the_agent_is_on() {
+        let news = StatusSound {
+            value: "Done".into(),
+            project: "web".into(),
+            terminal: "Codex".into(),
+            ..Default::default()
+        };
+        let title = |news: &StatusSound, alias: &str| {
+            crate::statusbanner::Banner::of(&placed(news, alias)).unwrap().title
+        };
+        assert_eq!(title(&news, "Studio"), "web on Studio · Codex");
+        assert_eq!(title(&news, ""), "web · Codex");
+        let unnamed = StatusSound {
+            project: String::new(),
+            ..news
+        };
+        assert_eq!(title(&unnamed, "Studio"), "Codex");
+    }
 
     #[test]
     fn a_paired_computers_tab_goes_by_its_id_here() {

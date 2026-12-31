@@ -40,6 +40,7 @@ data class GitPrUiState(
     /** The issue the branch was started from, which the pull request closes. */
     val issue: Int? = null,
     val closeIssue: Boolean = true,
+    val asDraft: Boolean = false,
     val generating: Boolean = false,
     /** The Claude limit the last draft stopped at, for the strip above Generate. */
     val aiLimit: AILimitReply? = null,
@@ -63,6 +64,7 @@ private data class PrDraft(
     val title: String = "",
     val body: String = "",
     val closeIssue: Boolean = true,
+    val asDraft: Boolean = false,
     val createdUrl: String? = null,
     val restoredAt: Long? = null
 ) {
@@ -77,7 +79,8 @@ private data class PrDraft(
 class GitPrViewModel @AssistedInject constructor(
     @Assisted key: GitPullRequestKey,
     sessions: MacSessions,
-    private val drafts: PrDrafts
+    private val drafts: PrDrafts,
+    private val draftChoice: PrAsDraft
 ) : ViewModel() {
     @AssistedFactory
     interface Factory {
@@ -88,7 +91,8 @@ class GitPrViewModel @AssistedInject constructor(
     private val session = sessions[key.session]
     private val git: GitStore? = session?.store()
     private val auto: GitAutoStore? = session?.store()
-    private val draft = MutableStateFlow(PrDraft())
+    private val mac: String? get() = session?.state?.value?.activeMacId
+    private val draft = MutableStateFlow(PrDraft(asDraft = draftChoice.on(mac, project)))
     private val aiLimits = AILimitSource(session, project)
 
     /** Where the text is kept, once the branch it's for is known. */
@@ -137,6 +141,7 @@ class GitPrViewModel @AssistedInject constructor(
         body = d.body,
         issue = g.snapshots[project]?.issue,
         closeIssue = d.closeIssue,
+        asDraft = d.asDraft,
         generating = project in g.generatingPr,
         aiLimit = g.prLimit[project],
         aiRetried = g.prRetried[project],
@@ -154,7 +159,7 @@ class GitPrViewModel @AssistedInject constructor(
      */
     private fun restore(branch: String?) {
         if (branch.isNullOrEmpty() || draft.value.createdUrl != null) return
-        val here = PrDrafts.place(session?.state?.value?.activeMacId, project, branch)
+        val here = PrDrafts.place(mac, project, branch)
         place = here
         if (draft.value.hasText) return
         val kept = drafts.draft(here) ?: return
@@ -193,6 +198,8 @@ class GitPrViewModel @AssistedInject constructor(
 
     fun setCloseIssue(on: Boolean) = draft.update { it.copy(closeIssue = on) }
 
+    fun setAsDraft(on: Boolean) = draft.update { it.copy(asDraft = on) }
+
     /** [retry] sends it again after a Claude limit, on another account, agent or model. */
     fun generate(retry: AIRetry? = null) {
         git?.genPr(project, retry)
@@ -207,7 +214,14 @@ class GitPrViewModel @AssistedInject constructor(
     fun create() {
         val d = draft.value
         val issue = git?.state?.value?.snapshots?.get(project)?.issue
-        git?.createPr(project, d.title.trim(), d.body, d.closeIssue.takeIf { issue != null })
+        draftChoice.remember(mac, project, d.asDraft)
+        git?.createPr(
+            project,
+            d.title.trim(),
+            d.body,
+            d.asDraft,
+            d.closeIssue.takeIf { issue != null }
+        )
     }
 
     fun dismissError() {

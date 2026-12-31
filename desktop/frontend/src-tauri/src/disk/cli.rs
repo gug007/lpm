@@ -75,7 +75,7 @@ pub(crate) fn cmd_disk(args: &[String], app: &AppHandle, w: &mut impl Write) -> 
     writeln!(w, "{reply}")
 }
 
-fn only_one() -> Result<MutexGuard<'static, ()>, &'static str> {
+pub(super) fn only_one() -> Result<MutexGuard<'static, ()>, &'static str> {
     match CLEANING.try_lock() {
         Ok(one) => Ok(one),
         Err(TryLockError::Poisoned(one)) => Ok(one.into_inner()),

@@ -108,11 +108,34 @@ fn only_a_list_of_errors_is_read() {
 #[test]
 fn the_script_is_given_its_names() {
     let id = "browser-script-test";
-    let script = script(id);
+    let script = script(id, None);
     assert!(!script.contains("__LPM_ERRORS_"));
     assert!(script.contains(r#"const CHANNEL = "lpmPageErrors";"#));
     let key = tabs().get(id).unwrap().key.clone();
     assert!(script.contains(&format!("const KEY = \"{key}\";")));
     forget(id);
     assert_eq!(page_errors(id.to_string()), PageErrors::default());
+}
+
+#[test]
+fn a_mini_apps_script_knows_where_its_page_begins() {
+    let id = "popup-tab-script-test";
+    let page = PageOrigin {
+        name: "\"revenue\".html".into(),
+        base: "http://127.0.0.1:5000/tok/".into(),
+        at: 2,
+        added: 120,
+        shift: 9,
+    };
+    let script = script(id, Some(&page));
+    assert!(!script.contains("__LPM_ERRORS_"));
+    let given = script
+        .lines()
+        .find_map(|line| line.trim().strip_prefix("const PAGE = "))
+        .unwrap();
+    let given: serde_json::Value = serde_json::from_str(given.trim_end_matches(';')).unwrap();
+    assert_eq!(given["name"], "\"revenue\".html");
+    assert_eq!(given["at"], 2);
+    assert!(given.get("framed").is_none());
+    forget(id);
 }

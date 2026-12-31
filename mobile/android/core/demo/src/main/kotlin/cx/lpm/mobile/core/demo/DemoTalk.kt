@@ -153,7 +153,9 @@ private fun demoTalkSteps(words: String, project: DemoWorld.Project): List<Dict>
                 "project" to project.name,
                 "services" to emptyList<String>(),
                 "action" to action.string("name").orEmpty(),
-                "label" to action.string("label").orEmpty()
+                "label" to action.string("label").orEmpty(),
+                "cmd" to action.string("cmd").orEmpty(),
+                "page" to (action.string("type") == "app")
             )
         )
     }

@@ -28,7 +28,7 @@ final class MacNoticeContentTests: XCTestCase {
         XCTAssertEqual(target.project, "")
     }
 
-    func testADiskGettingFullShowsAsGivenAndOpensItsMac() throws {
+    func testADiskGettingFullShowsAsGivenAndOpensTheCardThatFreesSpace() throws {
         let content = try XCTUnwrap(filled([
             "serverId": "srv-2", "target": "keepAwake",
             "title": "Studio is low on disk space",
@@ -39,8 +39,12 @@ final class MacNoticeContentTests: XCTestCase {
         XCTAssertEqual(content.body,
                        "21 GB is free. Open Disk space there to clean up about 45 GB that comes back by itself.")
         let target = try XCTUnwrap(NotificationOpenTarget(userInfo: content.userInfo))
-        XCTAssertEqual(target.kind, .keepAwake)
+        XCTAssertEqual(target.kind, .disk)
         XCTAssertEqual(target.serverId, "srv-2")
+        XCTAssertEqual(target.diskNotice?.title, "Studio is low on disk space")
+        let freed = try XCTUnwrap(filled(["serverId": "srv-2", "target": "keepAwake", "title": "Freed 45 GB on Studio",
+                                          "body": "66 GB is free now.", "ts": 8, "key": "disk"]))
+        XCTAssertEqual(NotificationOpenTarget(userInfo: freed.userInfo)?.kind, .keepAwake)
     }
 
     func testTheRegistrationSaysWhetherDiskNoticesAreWanted() throws {

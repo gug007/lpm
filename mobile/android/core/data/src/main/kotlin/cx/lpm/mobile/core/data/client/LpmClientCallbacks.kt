@@ -48,6 +48,7 @@ import cx.lpm.mobile.core.model.LimitReminder
 import cx.lpm.mobile.core.model.LimitsSnapshot
 import cx.lpm.mobile.core.model.LocatedPath
 import cx.lpm.mobile.core.model.MacBuild
+import cx.lpm.mobile.core.model.MacDisk
 import cx.lpm.mobile.core.model.MacKeepAwake
 import cx.lpm.mobile.core.model.MacPower
 import cx.lpm.mobile.core.model.MacUpdateCheck
@@ -70,9 +71,11 @@ import cx.lpm.mobile.core.model.ServiceInfo
 import cx.lpm.mobile.core.model.SharedStart
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.core.model.SlashCommand
+import cx.lpm.mobile.core.model.SshCheckAnswer
 import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
 import cx.lpm.mobile.core.model.TerminalInfo
+import cx.lpm.mobile.core.model.TodoResult
 import cx.lpm.mobile.core.model.UploadStep
 import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.WakeTarget
@@ -236,6 +239,9 @@ abstract class LpmClientCallbacks {
     var onSendQueueFull: (() -> Unit)? = null
 
     // A runAction/newTerminal/resumeSession the Mac couldn't execute.
+    var onStartReply: ((project: String?, error: String?) -> Unit)? = null
+    var onToggleReply: ((project: String?, service: String?, error: String?) -> Unit)? = null
+    var onRestartReply: ((project: String?, service: String?, error: String?) -> Unit)? = null
     var onActionFailed: ((project: String, message: String) -> Unit)? = null
 
     // The Mac's Open on <phone>: a tab to open here.
@@ -351,6 +357,7 @@ abstract class LpmClientCallbacks {
 
     // To-dos: the Mac's whole list, as the answer to every change and as a push.
     var onTodos: ((reply: TodoList) -> Unit)? = null
+    var onTodoResult: ((result: TodoResult) -> Unit)? = null
 
     // Every tab's queued prompts, as the answer to every request and as a push.
     var onQueued: ((reply: QueuedList) -> Unit)? = null
@@ -436,6 +443,8 @@ abstract class LpmClientCallbacks {
 
     var onKeepAwake: ((state: MacKeepAwake) -> Unit)? = null
     var onKeepAwakeSet: ((state: MacKeepAwake?, error: String?) -> Unit)? = null
+    var onDisk: ((state: MacDisk) -> Unit)? = null
+    var onDiskClean: ((state: MacDisk?, error: String?) -> Unit)? = null
     var onPower: ((state: MacPower) -> Unit)? = null
     var onPowerSet: ((action: MacPower.Action, state: MacPower?, error: String?) -> Unit)? = null
     var onApnsToken: ((ok: Boolean) -> Unit)? = null
@@ -447,6 +456,7 @@ abstract class LpmClientCallbacks {
     var onStopAgent: ((reqId: String, back: Boolean?) -> Unit)? = null
     var onTakeBack: ((reply: TakeBackReply) -> Unit)? = null
     var onAgentMode: ((reply: Inbound.AgentMode) -> Unit)? = null
+    var onChatModel: ((reply: Inbound.ChatModelReply) -> Unit)? = null
     var onUndoTurns: ((reply: UndoTurnsReply) -> Unit)? = null
     var onUndoTurnPlan: ((reply: UndoTurnPlanReply) -> Unit)? = null
     var onUndoTurn: ((reply: UndoTurnReply) -> Unit)? = null
@@ -539,7 +549,9 @@ abstract class LpmClientCallbacks {
     )? = null
     var onFileChunk: ((chunk: FileChunk) -> Unit)? = null
     var onListDirs: ((listing: DirListing?, error: String?) -> Unit)? = null
+    var onMakeDir: ((listing: DirListing?, error: String?) -> Unit)? = null
     var onListSshHosts: ((hosts: List<SshHostInfo>, error: String?) -> Unit)? = null
+    var onCheckSshProject: ((reqId: String, answer: SshCheckAnswer) -> Unit)? = null
     var onMachines: ((machines: List<RemoteMachine>) -> Unit)? = null
     var onMachinePair: ((slug: String, offer: MachinePairOffer?, error: String?) -> Unit)? = null
     var onCreateProject: ((name: String, error: String?) -> Unit)? = null

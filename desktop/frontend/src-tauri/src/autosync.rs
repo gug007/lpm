@@ -66,14 +66,17 @@ impl Default for Timings {
 }
 
 /// One completed run's outcome, surfaced to the frontend as `peer-autosync-result`.
-/// `conflicts` are plan items that resolved as a both-sides change (the newer won,
-/// a backup was kept) — successful resolutions, never failures.
+/// `conflicts` are plan items that resolved as a both-sides change (one version won,
+/// a backup of the other was kept) — successful resolutions, never failures.
+/// `backup_path` holds what this computer had before it took anything, empty when
+/// it took nothing.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct RunReport {
     pub applied: u64,
     pub pushed: u64,
     pub errors: Vec<String>,
-    pub conflicts: Vec<String>,
+    pub conflicts: Vec<crate::peersync::SyncItem>,
+    pub backup_path: String,
 }
 
 impl RunReport {

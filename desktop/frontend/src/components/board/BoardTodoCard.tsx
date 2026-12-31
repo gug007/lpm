@@ -4,6 +4,8 @@ import { openTodosView } from "../../store/todos";
 import type { Todo } from "../../todos";
 import { TodoTitle } from "../todos/TodoTitle";
 import { ON_CARD_HOVER_CLASS } from "./boardCardClass";
+import { useProjectComputer } from "../../hooks/useProjectComputer";
+import { BoardCardComputer } from "./BoardCardComputer";
 import { BoardTodoRun } from "./BoardTodoRun";
 
 const keep = (e: SyntheticEvent) => e.stopPropagation();
@@ -12,6 +14,7 @@ const keep = (e: SyntheticEvent) => e.stopPropagation();
  *  it. A click opens it in To-dos, to read and change. */
 export function BoardTodoCard({ todo, projectLabel }: { todo: Todo; projectLabel: string }) {
   const open = () => openTodosView(todo.id);
+  const computer = useProjectComputer(todo.project ?? "");
   return (
     <div
       onClick={open}
@@ -19,6 +22,11 @@ export function BoardTodoCard({ todo, projectLabel }: { todo: Todo; projectLabel
     >
       <div className="flex min-w-0 items-center gap-1.5">
         <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-[var(--text-primary)]">{projectLabel}</span>
+        {computer && (
+          <span className="flex min-w-0 text-[11px]">
+            <BoardCardComputer computer={computer} />
+          </span>
+        )}
         <GripVertical size={12} aria-hidden className={`shrink-0 text-[var(--text-muted)] ${ON_CARD_HOVER_CLASS}`} />
       </div>
       <button

@@ -15,12 +15,15 @@ use std::path::{Path, PathBuf};
 mod earlier_errors;
 mod jobs;
 mod labels;
+mod places;
 mod popup;
 mod project_fields;
 mod service_ready;
+mod validate;
 mod zones;
 
 use earlier_errors::Earlier;
+use places::Source;
 
 pub(crate) use jobs::validate_entry as validate_job_entry;
 
@@ -43,10 +46,11 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Validate an lpm project, repo, global, or template YAML file.
+    /// Validate every config file a project reads, or one YAML file.
     Validate {
-        /// YAML file to validate.
-        file: PathBuf,
+        /// A project's name, or a project, repo, global or template YAML file. Omit for the project you are in.
+        #[arg(value_name = "PROJECT|FILE")]
+        target: Option<PathBuf>,
         /// Emit a machine-readable JSON object.
         #[arg(long)]
         json: bool,
@@ -101,7 +105,7 @@ pub enum Command {
 pub fn run(ctx: &Ctx, command: Command) -> Result<(), RunError> {
     match command {
         Command::Resolve { cwd, json } => resolve(ctx, cwd.as_deref(), json),
-        Command::Validate { file, json } => validate(ctx, &file, json),
+        Command::Validate { target, json } => validate::run(ctx, target.as_deref(), json),
         Command::Get {
             layer,
             project,
@@ -248,7 +252,7 @@ fn resolve_project_target(
             validate_target_name(query, "project")?;
             Ok(query.to_string())
         }
-        Err(error) => Err(error::resolve_error(error)),
+        Err(error) => Err(error::resolve_error(ctx, error)),
     }
 }
 
@@ -305,10 +309,7 @@ fn resolve_config_target(
             let name = template
                 .ok_or_else(|| RunError::NotFound("--layer=template requires --template".into()))?;
             validate_target_name(name, "template")?;
-            let exists = ["yml", "yaml"]
-                .iter()
-                .any(|ext| ctx.templates_dir().join(format!("{name}.{ext}")).exists());
-            if !exists && !create {
+            if !create && ctx.template_file(name).is_none() {
                 return Err(RunError::NotFound(format!(
                     "template {name:?} does not exist; pass --create to create it"
                 )));
@@ -437,24 +438,18 @@ fn apply(
     let source = read_input(from_stdin, file)?;
     let report = validate_candidate(ctx, &target, &before.path, &source);
     if !report.errors.is_empty() {
+        let candidate = Source::new(file.map(absolute_path).transpose()?.as_deref(), &source);
+        let places = places::places(&report.errors, &[candidate]);
         if as_json {
-            print_json(&json!({
-                "applied": false,
-                "path": before.path,
-                "valid": false,
-                "errors": report.errors,
-                "warnings": report.warnings,
-            }));
+            let mut refused = validate::report_json(&before.path, &report, &places);
+            refused["applied"] = json!(false);
+            print_json(&refused);
         } else {
-            for error in &report.errors {
-                println!("error: {error}");
-            }
-            for warning in &report.warnings {
-                println!("warning: {warning}");
-            }
+            validate::print_errors(&report, &places);
         }
-        return Err(RunError::Internal(
-            "config validation failed; destination was not changed".into(),
+        return Err(validate::failed(
+            "config validation failed; destination was not changed",
+            as_json,
         ));
     }
 
@@ -519,12 +514,12 @@ fn validate_candidate(ctx: &Ctx, target: &ConfigTarget, path: &Path, source: &st
     let earlier = Earlier::of(ctx, path, kind, source);
     if !report.errors.is_empty() {
         let own = matches!(target.layer, ConfigLayer::Project | ConfigLayer::Repo);
-        match config::unreadable(source, own) {
-            None => report = earlier.set_aside(&earlier.in_file, report),
+        match config::read_layer(source, own) {
+            Ok(_) => report = earlier.set_aside(&earlier.in_file, report),
             // lpm would leave out all of it, so nothing past this can be checked
             // and no error is set aside: this is to be put right first.
-            Some(_) if report.errors.iter().any(|e| e.starts_with("config: ")) => {}
-            Some(error) => report.error("config", error),
+            Err(_) if report.errors.iter().any(|e| e.starts_with("config: ")) => {}
+            Err(error) => report.error("config", error),
         }
     }
     if !report.errors.is_empty() {
@@ -656,48 +651,6 @@ fn source_report(ctx: &Ctx, path: &Path, kind: ConfigKind, source: &str) -> Repo
             report.error("config", format!("invalid YAML: {error}"));
             report
         }
-    }
-}
-
-fn file_report(ctx: &Ctx, path: &Path, source: &str) -> Report {
-    let kind = config_kind(ctx, path);
-    let mut report = source_report(ctx, path, kind, source);
-    if kind == ConfigKind::Project && report.errors.is_empty() {
-        validate_effective_project(ctx, path, &mut report);
-    }
-    report
-}
-
-fn validate(ctx: &Ctx, path: &Path, as_json: bool) -> Result<(), RunError> {
-    let path = absolute_path(path)?;
-    let source = std::fs::read_to_string(&path)
-        .map_err(|e| RunError::NotFound(format!("{}: {e}", path.display())))?;
-    let report = file_report(ctx, &path, &source);
-    let valid = report.errors.is_empty();
-    if as_json {
-        print_json(&json!({
-            "path": path,
-            "valid": valid,
-            "errors": report.errors,
-            "warnings": report.warnings,
-        }));
-    } else if valid {
-        println!("valid {}", path.display());
-        for warning in &report.warnings {
-            println!("warning: {warning}");
-        }
-    } else {
-        for error in &report.errors {
-            println!("error: {error}");
-        }
-        for warning in &report.warnings {
-            println!("warning: {warning}");
-        }
-    }
-    if valid {
-        Ok(())
-    } else {
-        Err(RunError::Internal("config validation failed".into()))
     }
 }
 
@@ -1733,7 +1686,7 @@ mod tests {
     #[test]
     fn broken_yaml_is_reported_like_any_other_error() {
         let (_dir, ctx) = context();
-        let report = file_report(&ctx, &ctx.project_path("web"), "services:\n  web: [npm run dev\n");
+        let report = validate::file_report(&ctx, &ctx.project_path("web"), "services:\n  web: [npm run dev\n");
         assert_eq!(report.errors.len(), 1);
         assert!(report.errors[0].starts_with("config: invalid YAML: "), "{:?}", report.errors);
     }

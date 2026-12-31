@@ -8,6 +8,7 @@ import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DirListing
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.SshCheckAnswer
 import cx.lpm.mobile.core.model.SshHostInfo
 import cx.lpm.mobile.core.model.StatusEntry
 import cx.lpm.mobile.core.model.VideoQuality
@@ -172,11 +173,20 @@ internal val projectParsers = parsers {
             error = o.failure("Couldn't list folders.")
         )
     }
+    put("makeDir") { o ->
+        Inbound.MakeDir(
+            listing = if (o.ok) DirListing.parse(o) else null,
+            error = o.failure("Couldn't create the folder.")
+        )
+    }
     put("listSshHosts") { o ->
         Inbound.ListSshHosts(
             hosts = if (o.ok) o.list("hosts", SshHostInfo::parse) else emptyList(),
             error = o.failure("Couldn't list SSH hosts.")
         )
+    }
+    put("checkSshProject") { o ->
+        Inbound.CheckSshProject(reqId = o.str("reqId"), answer = SshCheckAnswer.parse(o))
     }
     put("createProject") { o ->
         Inbound.CreateProject(

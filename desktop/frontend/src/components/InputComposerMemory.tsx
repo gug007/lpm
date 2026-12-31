@@ -28,7 +28,7 @@ export function InputComposerMemory({ project, agent, state, editorRef, onInsert
       await DeleteMemorySession(project, item.insert);
       state.reload();
     } catch (err) {
-      toast.error(`Delete memory: ${String(err)}`);
+      toast.error(`Couldn't delete memory: ${String(err)}`);
     }
   };
 
@@ -37,7 +37,7 @@ export function InputComposerMemory({ project, agent, state, editorRef, onInsert
       await RenameMemorySession(project, item.insert, name);
       state.reload();
     } catch (err) {
-      toast.error(`Rename memory: ${String(err)}`);
+      toast.error(`Couldn't rename memory: ${String(err)}`);
     }
     editorRef.current?.focus();
   };

@@ -36,6 +36,7 @@ import cx.lpm.mobile.core.designsystem.component.LocalConfirmRisky
 import cx.lpm.mobile.core.designsystem.component.stopProject
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.AgentModeChoice
+import cx.lpm.mobile.core.model.ChatModelChoice
 import cx.lpm.mobile.core.model.Project
 import cx.lpm.mobile.core.model.SessionKey
 import cx.lpm.mobile.core.model.TerminalInfo
@@ -67,6 +68,7 @@ import cx.lpm.mobile.feature.projects.ci.FollowChecks
 import cx.lpm.mobile.feature.projects.ci.GitChecksSheetHost
 import cx.lpm.mobile.feature.projects.ci.GitChecksViewModel
 import cx.lpm.mobile.feature.projects.ci.gitChecksKey
+import cx.lpm.mobile.feature.projects.duplicate.DuplicateProjectSheet
 import cx.lpm.mobile.feature.projects.resume.ResumeSessionSheet
 import kotlinx.coroutines.launch
 
@@ -89,6 +91,7 @@ fun ProjectMenuToolbar(
     terminal: TerminalInfo? = null,
     view: TerminalViewChoice? = null,
     mode: AgentModeChoice? = null,
+    model: ChatModelChoice? = null,
     onFind: (() -> Unit)? = null,
     onUndoTurns: (() -> Unit)? = null,
     onSpawnedTerminal: (TerminalInfo) -> Unit = {},
@@ -114,6 +117,7 @@ fun ProjectMenuToolbar(
     var dialog by remember { mutableStateOf<MenuDialog?>(null) }
     var resumeOpen by remember { mutableStateOf(false) }
     var checksOpen by remember { mutableStateOf(false) }
+    var duplicating by remember { mutableStateOf(false) }
     val clipboard = LocalClipboard.current
     val scope = rememberCoroutineScope()
     val confirmRisky = LocalConfirmRisky.current
@@ -132,6 +136,7 @@ fun ProjectMenuToolbar(
     val actions = ProjectMenuActions(
         view = view,
         mode = mode,
+        model = model,
         find = onFind,
         undoTurns = onUndoTurns,
         finishPaused = paused?.let {
@@ -194,6 +199,7 @@ fun ProjectMenuToolbar(
         } else {
             null
         },
+        duplicate = { duplicating = true }.takeIf { !live.isRemote },
         configure = { onNavigate(ProjectConfigKey(project, session)) },
         terminalSettings = { dialog = MenuDialog.TerminalSettings },
         git = GitMenuActions(
@@ -282,6 +288,9 @@ fun ProjectMenuToolbar(
             onOpen = onSpawnedTerminal,
             onDismiss = { resumeOpen = false }
         )
+    }
+    if (duplicating) {
+        DuplicateProjectSheet(live, onDismiss = { duplicating = false }, session = session)
     }
     if (checksOpen) {
         GitChecksSheetHost(

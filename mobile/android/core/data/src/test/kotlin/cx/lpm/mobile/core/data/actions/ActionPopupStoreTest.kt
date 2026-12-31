@@ -4,6 +4,7 @@ import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
 import cx.lpm.mobile.core.data.testing.settleAlive
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.model.ActionPageFailure
 import cx.lpm.mobile.core.model.ActionPageView
 import cx.lpm.mobile.core.model.ActionPopupCopy
 import cx.lpm.mobile.core.model.bool
@@ -263,5 +264,68 @@ class ActionPopupStoreTest {
         )
         assertFalse(store.opensApp(app))
         assertFalse(store.opensApp(action()))
+    }
+
+    private fun TestScope.costs(): Pair<FakeSocket, ActionPopupStore> {
+        val h = SessionHarness(this)
+        val socket = h.connectReady(features = listOf("actionPopup", "actionApp"))
+        val store = h.session.store<ActionPopupStore>()
+        val action = """{ "name": "costs", "type": "app", "app": { "format": "html" } }"""
+        store.open(
+            "api",
+            Action.parse(Json.parseToJsonElement(action).jsonObject),
+            ActionPageView.Tab
+        )
+        return socket to store
+    }
+
+    private fun FakeSocket.app(content: String) = receive(
+        """{"t":"actionApp","project":"api","action":"costs","ok":true,"app":{$content}}"""
+    )
+
+    private val ActionPopupStore.costs
+        get() = state.value.popup("api", "costs", ActionPageView.Tab)
+
+    @Test
+    fun `a mini app that couldn't be made says what failed`() = runTest {
+        val (socket, store) = costs()
+        val failed =
+            """{"source":"node costs.js","command":true,"ended":"exited with 1","said":"boom"}"""
+        socket.app(""""data":null,"error":"`node costs.js` exited with 1: boom","failed":$failed""")
+        runCurrent()
+        assertEquals(
+            ActionPopupPhase.Broken(
+                ActionPageFailure("node costs.js", command = true, "exited with 1", "boom")
+            ),
+            store.costs.phase
+        )
+        assertTrue(store.costs.canReload)
+    }
+
+    @Test
+    fun `a page's errors go once they're cleared, and with the page`() = runTest {
+        val (socket, store) = costs()
+        fun report(page: String) = store.pageReported(
+            """{"lpmPageErrors":{"page":"$page","more":0,"errors":[""" +
+                """{"key":0,"count":1,"kind":"error","message":"boom"}]}}""",
+            "api",
+            "costs",
+            ActionPageView.Tab
+        )
+        socket.app(""""data":1,"html":"<p>1</p>","updatedAt":1""")
+        runCurrent()
+        report("a")
+        assertEquals(1, store.costs.errors.errors.size)
+        store.clearErrors("api", "costs", ActionPageView.Tab)
+        assertEquals(0, store.costs.errors.errors.size)
+        assertEquals("the page's script forgets them too", 1, store.costs.clears)
+
+        report("a")
+        store.reload("api", "costs", ActionPageView.Tab)
+        socket.app(""""data":1,"html":"<p>1</p>","updatedAt":2""")
+        runCurrent()
+        assertEquals(0, store.costs.errors.errors.size)
+        report("a")
+        assertEquals("the page before has no more to say", 0, store.costs.errors.errors.size)
     }
 }

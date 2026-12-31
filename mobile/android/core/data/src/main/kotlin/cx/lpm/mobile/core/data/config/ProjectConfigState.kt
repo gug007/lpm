@@ -15,6 +15,8 @@ data class ProjectConfigState(
     val dirListing: DirListing? = null,
     val dirListingLoading: Boolean = false,
     val dirListingError: String? = null,
+    /** Why the last New Folder… made none. */
+    val newDirError: String? = null,
     /** The Mac's `~/.ssh/config` hosts; [sshHostsLoaded] tells empty from not yet loaded. */
     val sshHosts: List<SshHostInfo> = emptyList(),
     val sshHostsLoaded: Boolean = false,

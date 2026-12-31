@@ -28,9 +28,12 @@ class DictationEngines @Inject constructor(
     }
 }
 
+/** A take's hint when its words are for [project], whose names go ahead of the Mac's other projects'. */
+fun projectHint(project: String): String = "project:$project"
+
 /**
  * Where a take goes: [session]'s Mac, told [hint] ("talk" for the Talk sheet's
- * sentence) when that Mac transcribes it.
+ * sentence, or a [projectHint]) when that Mac transcribes it.
  */
 data class DictationTake(val session: SessionKey, val hint: String? = null)
 
@@ -52,6 +55,9 @@ class DictationStore(
     val state: StateFlow<DictationState> = mutableState.asStateFlow()
 
     val meter = DictationMeter()
+
+    /** Told before the microphone opens, and once the take is over: read-aloud can't share it. */
+    var onMicrophone: ((open: Boolean) -> Unit)? = null
 
     private var engine: DictationEngine? = null
     private var insert: ((String) -> Unit)? = null
@@ -83,6 +89,7 @@ class DictationStore(
         val current = take
         this.insert = insert
         this.failed = failed
+        onMicrophone?.invoke(true)
         val engine = makeEngine(DictationTake(session, hint))
         this.engine = engine
         val failure = engine.start(
@@ -182,6 +189,7 @@ class DictationStore(
             lengthMs = length(state.value),
             resendable = resendable
         )
+        onMicrophone?.invoke(false)
         failed?.invoke(failure)
     }
 
@@ -191,5 +199,6 @@ class DictationStore(
         failed = null
         meter.level = 0f
         mutableState.value = DictationState()
+        onMicrophone?.invoke(false)
     }
 }

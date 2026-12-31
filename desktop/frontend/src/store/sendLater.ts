@@ -47,9 +47,9 @@ export interface ScheduledPrompt {
   // Sent again this long after each time it goes out; 0 (or absent, from an
   // older backend) sends it once.
   repeatMs?: number;
-  // A "done" prompt `lpm when-done` queued: another tab whose agent must finish
-  // its turn first, besides this tab's own.
-  after?: AfterTab;
+  // A "done" prompt `lpm when-done` queued: the other tabs whose agents must
+  // finish their turns first, besides this tab's own.
+  after?: AfterTabs;
   // The to-do the prompt is: it shows Running once it goes out.
   todoId?: string;
   // The saved draft it was opened from: it stays a draft until the prompt goes
@@ -61,6 +61,15 @@ export interface AfterTab {
   projectName: string;
   historyKey: string;
   label: string;
+}
+
+// The first tab a prompt waits on, with the rest when it waits on several.
+export interface AfterTabs extends AfterTab {
+  also?: AfterTab[];
+}
+
+export function waitsOn(item: Pick<ScheduledPrompt, "after">): AfterTab[] {
+  return item.after ? [item.after, ...(item.after.also ?? [])] : [];
 }
 
 export function isWhenDone(item: Pick<ScheduledPrompt, "kind">): boolean {
@@ -107,6 +116,9 @@ interface SendLaterStoreState {
   sender: boolean;
   rev: number;
   holds: Record<string, SendLaterHold>;
+  // Of the tabs a prompt waits on, the ones it still does, the one its hold is
+  // about first.
+  left: Record<string, AfterTab[]>;
 }
 
 export const useSendLater = create<SendLaterStoreState>(() => ({
@@ -115,6 +127,7 @@ export const useSendLater = create<SendLaterStoreState>(() => ({
   sender: false,
   rev: -1,
   holds: {},
+  left: {},
 }));
 
 const byDue = (a: ScheduledPrompt, b: ScheduledPrompt) => a.dueAt - b.dueAt;
@@ -127,8 +140,8 @@ function applySnapshot(snap: Snapshot | null | undefined) {
     if (snap.rev <= s.rev) return s;
     const items = [...snap.items].sort(byDue);
     const live = new Set(items.map((i) => i.id));
-    const holds = Object.fromEntries(Object.entries(s.holds).filter(([id]) => live.has(id)));
-    return { items, holds, rev: snap.rev, sender: snap.sender, loaded: true };
+    const kept = <T,>(byId: Record<string, T>) => Object.fromEntries(Object.entries(byId).filter(([id]) => live.has(id)));
+    return { items, holds: kept(s.holds), left: kept(s.left), rev: snap.rev, sender: snap.sender, loaded: true };
   });
 }
 
@@ -217,9 +230,17 @@ export function setHold(id: string, hold: SendLaterHold | null): void {
   });
 }
 
+export function setWaitsLeft(id: string, left: AfterTab[]): void {
+  useSendLater.setState((s) => {
+    const before = s.left[id];
+    if (before?.length === left.length && before.every((t, i) => t.historyKey === left[i].historyKey)) return s;
+    return { left: { ...s.left, [id]: left } };
+  });
+}
+
 // How a prompt put back in the input to edit was to go out: Send later opens on
 // its time and repeat, and Send when done gives it back its place in the queue
-// and the other tab it waited on.
+// and the other tabs it waited on.
 export type EditedTiming = Pick<ScheduledPrompt, "dueAt" | "repeatMs" | "createdAt" | "kind" | "after">;
 
 export function timingOf({ dueAt, repeatMs, createdAt, kind, after }: ScheduledPrompt): EditedTiming {

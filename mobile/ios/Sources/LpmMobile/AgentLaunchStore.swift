@@ -15,13 +15,18 @@ final class AgentLaunchStore {
     /// What each project's conversations say of the words searched for.
     var chatSearches: [String: ChatSearchList] = [:]
 
+    /// Each project's task for an agent that is being installed, for the next New Tab.
+    @ObservationIgnored var keptTasks: [String: String] = [:]
+
     @ObservationIgnored private let timeout = GenerationTimeout<String>()
     @ObservationIgnored private let chatTimeout = GenerationTimeout<String>()
     private static let pageSize = 40
 
     func loadOptions() { client?.requestAgentOptions() }
 
-    func applyOptions(_ agents: [AgentOption]) { options = agents }
+    func applyOptions(_ agents: [AgentOption]) {
+        if options != agents { options = agents }
+    }
 
     /// Ask for the newest sessions matching `search`, keeping the rows on screen
     /// until the answer replaces them.

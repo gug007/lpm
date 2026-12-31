@@ -2,6 +2,8 @@ import { useKeyboardShortcut } from "./useKeyboardShortcut";
 import { getTerminalSelection } from "./useTerminalSelection";
 import { useTTSStore } from "../store/tts";
 import { getSettings } from "../store/settings";
+import { chatReader } from "../tts/chatReading";
+import { READ_CHORD } from "../tts/readChord";
 
 export function useTTSHotkeys(terminalId: string | null) {
   const status = useTTSStore((s) => s.status);
@@ -10,9 +12,11 @@ export function useTTSHotkeys(terminalId: string | null) {
   const togglePause = useTTSStore((s) => s.togglePause);
 
   useKeyboardShortcut(
-    { key: "l", meta: true, shift: true },
+    READ_CHORD,
     () => {
       if (!terminalId || !getSettings().experimentalTTS || !getSettings().ttsEnabled) return;
+      const chat = chatReader(terminalId);
+      if (chat) return chat.read();
       const text = getTerminalSelection(terminalId);
       if (text) startReading(text);
     },

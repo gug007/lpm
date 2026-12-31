@@ -127,6 +127,16 @@ fn a_plain_shell_may_have_a_command_waiting_at_its_prompt() {
 }
 
 #[test]
+fn an_install_runs_this_computers_own_command() {
+    let gone = |agent, install| MissingAgent { agent, install };
+    let missing = [gone("codex", Some("get codex")), gone("gemini", None)];
+    assert_eq!(install_command("codex", &missing), Some("get codex"));
+    assert_eq!(install_command("gemini", &missing), None);
+    assert_eq!(install_command("claude", &missing), None);
+    assert_eq!(install_command("rm -rf ~", &missing), None);
+}
+
+#[test]
 fn a_resume_names_its_conversation() {
     assert_eq!(resume_request(&json!({ "provider": "claude" })), None);
     let req =

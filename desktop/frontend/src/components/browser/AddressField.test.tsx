@@ -2,10 +2,15 @@
 import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+vi.mock("../../peer/projectPorts", () => ({ ownPageUrl: (_p: string, url: string) => url }));
+
+import { nameVisit, recordVisit, visitedPages } from "../../visitedPages";
 import { AddressField } from "./AddressField";
 
 const PAGE = "http://localhost:3000/products";
-const h = { left: vi.fn(), gone: vi.fn() };
+const SERVICES = [{ name: "web", port: 3000 }];
+const h = { left: vi.fn(), gone: vi.fn(), opened: vi.fn() };
 let host: HTMLDivElement;
 let root: Root;
 
@@ -14,6 +19,8 @@ function Field() {
   const [value, setValue] = useState(PAGE);
   return (
     <AddressField
+      projectName="shop"
+      services={SERVICES}
       inputRef={inputRef}
       value={value}
       own={PAGE}
@@ -21,6 +28,7 @@ function Field() {
       onRestore={() => setValue(PAGE)}
       onLeave={h.left}
       onGo={h.gone}
+      onOpen={h.opened}
     />
   );
 }
@@ -54,7 +62,8 @@ beforeEach(() => {
   host = document.createElement("div");
   document.body.appendChild(host);
   root = createRoot(host);
-  h.left.mockClear();
+  localStorage.clear();
+  Object.values(h).forEach((fn) => fn.mockClear());
   act(() => root.render(<Field />));
 });
 
@@ -95,6 +104,8 @@ describe("the address field", () => {
     act(() => input().focus());
     type("localhost:3001/docs");
     const esc = () => new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+    fire(esc());
+    expect(input().value).toBe("localhost:3001/docs");
     const first = esc();
     fire(first);
     expect(input().value).toBe(PAGE);
@@ -103,5 +114,69 @@ describe("the address field", () => {
     const second = esc();
     fire(second);
     expect(second.defaultPrevented).toBe(false);
+  });
+});
+
+describe("the list under the address", () => {
+  const rows = () => [...document.querySelectorAll('[role="option"]')];
+  const chosen = () => rows().findIndex((row) => row.getAttribute("aria-selected") === "true");
+  const key = (name: string, more: KeyboardEventInit = {}) => {
+    const event = new KeyboardEvent("keydown", { key: name, bubbles: true, cancelable: true, ...more });
+    fire(event);
+    return event;
+  };
+
+  beforeEach(() => {
+    for (const path of ["cart", "cart", "cart/shipping"]) recordVisit("shop", `http://localhost:3000/${path}`);
+    nameVisit("shop", "http://localhost:3000/cart", "Your cart");
+    act(() => input().focus());
+  });
+
+  it("opens the first match on Return for words, and takes the arrows round", () => {
+    expect(rows()).toHaveLength(0);
+    type("cart");
+    expect(rows().map((row) => row.querySelector("span + span")!.textContent)).toEqual([
+      "localhost:3000/cart",
+      "localhost:3000/cart/shipping",
+      "Search Google for “cart”",
+    ]);
+    expect(chosen()).toBe(0);
+    key("ArrowUp");
+    expect(chosen()).toBe(2);
+    key("ArrowDown");
+    key("ArrowDown");
+    expect(input().getAttribute("aria-activedescendant")).toBe(rows()[1].id);
+    key("Enter");
+    expect(h.opened).toHaveBeenCalledWith("http://localhost:3000/cart/shipping");
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("leaves an address that's typed out to open as it is", () => {
+    type("localhost:3000/cart/s");
+    expect(chosen()).toBe(-1);
+    expect(key("Enter").defaultPrevented).toBe(false);
+    expect(h.opened).not.toHaveBeenCalled();
+    act(() => void host.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+    expect(h.gone).toHaveBeenCalled();
+    expect(rows()).toHaveLength(0);
+  });
+
+  it("lets a page go from the list, and stays open", () => {
+    type("cart");
+    act(() => document.querySelector<HTMLButtonElement>('[aria-label="Remove localhost:3000/cart from the list"]')!.click());
+    expect(visitedPages("shop").map((p) => p.url)).toEqual(["http://localhost:3000/cart/shipping"]);
+    expect(rows()).toHaveLength(2);
+    expect(h.opened).not.toHaveBeenCalled();
+  });
+
+  it("closes on Esc and once the field is left, and keeps what was typed", () => {
+    type("cart");
+    key("Escape");
+    expect(rows()).toHaveLength(0);
+    expect(input().value).toBe("cart");
+    type("cart ");
+    expect(rows()).not.toHaveLength(0);
+    act(() => input().blur());
+    expect(rows()).toHaveLength(0);
   });
 });

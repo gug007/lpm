@@ -84,7 +84,7 @@ export const speechCommands: CommandMap = {
   video_settings_info: () => ({ keys: { ...videoKeys }, videosDir: null }),
   video_set_key: ({ provider }) => {
     if (typeof provider === "string" && provider in videoKeys) videoKeys[provider] = true;
-    return null;
+    return { checked: true };
   },
   video_clear_key: ({ provider }) => {
     if (typeof provider === "string" && provider in videoKeys) videoKeys[provider] = false;

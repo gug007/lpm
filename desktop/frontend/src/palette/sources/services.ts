@@ -1,4 +1,5 @@
 import { findParentProject, projectDisplayName } from "../../components/ProjectNameDisplay";
+import { pagePort } from "../../browserServices";
 import type { ProjectInfo, ServiceInfo } from "../../types";
 import type { PaletteItem, PaletteTone } from "../types";
 import { whereDetail, type Machines } from "./where";
@@ -8,6 +9,7 @@ export interface ServiceActs {
   start: (project: string, service: string) => void;
   restart: (project: string, service: string) => void;
   stop: (project: string, service: string) => void;
+  openPage: (project: string, service: string, port: number) => void;
 }
 
 function serviceState(live: ServiceInfo | undefined): { status: string; tone: PaletteTone } {
@@ -24,7 +26,7 @@ function serviceState(live: ServiceInfo | undefined): { status: string; tone: Pa
 
 // Every service of every project, running or not. Return shows a running
 // one's output and starts a stopped one; ⌘Return restarts. A running one also
-// has a Stop row. The services of the project on screen show before anything
+// has a Stop row, and one for its page when it serves one. The services of the project on screen show before anything
 // is typed.
 export function serviceItems(
   projects: ProjectInfo[],
@@ -58,6 +60,20 @@ export function serviceItems(
         alt: live ? { label: "Restart", run: () => acts.restart(project.name, service.name) } : undefined,
       });
       if (!live) continue;
+      const page = pagePort(project.name, live);
+      if (page !== null) {
+        items.push({
+          id: `service-page:${project.name}:${service.name}`,
+          kind: "service",
+          title: `Open ${service.name}'s page`,
+          detail: home,
+          keywords: `browser ${page} localhost:${page}`,
+          status: `${state} · :${page}`,
+          tone,
+          boost: 1,
+          open: { label: "Open", run: () => acts.openPage(project.name, service.name, page) },
+        });
+      }
       items.push({
         id: `service-stop:${project.name}:${service.name}`,
         kind: "service",

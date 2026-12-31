@@ -6,6 +6,11 @@
 // in Rust on its own thread and tells the asking Mac each step as it goes. Its
 // `result` only comes when it stops short — a finished install restarts lpm here,
 // and the asking Mac reads the connection dropping as exactly that.
+//
+// Before that it can ask what the restart would stop (`selfUpdateImpact`), and
+// have the install wait for it (`selfUpdateSchedule`, `selfUpdateUnschedule`).
+// An install that waited has nobody's request to answer, so its steps go to
+// every paired Mac as events.
 use crate::peer::result_frame;
 use crate::rt::AppHandle;
 use serde_json::{json, Value};
@@ -14,6 +19,12 @@ use std::sync::mpsc::SyncSender;
 /// Advertised in `ready` by a host whose lpm can install its own updates. A
 /// client never sends the frames to a host without it.
 pub(crate) const SELF_UPDATE_FEATURE: &str = "selfUpdate";
+
+/// ...and one that says what its restart would stop, and can wait for it.
+pub(crate) const REVIEW_FEATURE: &str = "selfUpdateReview";
+
+/// The steps of any install here, for the Macs that show one that waited.
+pub(crate) const STEP_EVENTS: [&str; 3] = ["update-status", "update-progress", "update-error"];
 
 /// Only a build that replaces itself offers it; elsewhere lpm is updated the
 /// way it was installed, so the feature is not offered at all.
@@ -58,6 +69,28 @@ pub(crate) fn handle_cancel(app: &AppHandle, out: &SyncSender<String>, v: &Value
     let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
     let stopping = crate::updates::cancel_update(app.state());
     let _ = out.try_send(result_frame(&req_id, true, Value::Bool(stopping)));
+}
+
+/// The frames that go with a question: what updating would stop here, and an
+/// install that waits for it. Looking at what runs, and at what is out, takes a
+/// moment, so neither holds up the connection.
+pub(crate) fn handle_review(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Value) {
+    let req_id = v.get("reqId").cloned().unwrap_or(Value::Null);
+    let (app, out, t) = (app.clone(), out.clone(), t.to_string());
+    std::thread::spawn(move || {
+        let answer = match t.as_str() {
+            "selfUpdateImpact" => Ok(json!(crate::updateimpact::impact(&app))),
+            "selfUpdateSchedule" => {
+                crate::updateidle::schedule_update(app.clone()).map(|wait| json!(wait))
+            }
+            _ => Ok(json!(crate::updateidle::cancel(&app))),
+        };
+        let frame = match answer {
+            Ok(value) => result_frame(&req_id, true, value),
+            Err(e) => result_frame(&req_id, false, Value::String(e)),
+        };
+        let _ = out.try_send(frame);
+    });
 }
 
 /// One install step as the frame the asking Mac reads: `update-status` becomes

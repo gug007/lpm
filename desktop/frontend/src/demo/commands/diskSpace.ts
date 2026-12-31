@@ -1,5 +1,6 @@
 import type { CommandMap } from "../backend";
 import { cleanedBytes } from "./disk";
+import { packagesCleaned } from "./startInstalls";
 import { project } from "./state";
 
 const GB = 1e9;
@@ -54,6 +55,7 @@ export const diskSpaceCommands: CommandMap = {
     if (p.running.size > 0) throw new Error(`${p.name} is running. Stop it first.`);
     const bytes = freeableTotal(p.name);
     freed.add(p.name);
+    packagesCleaned(p.name, bytes);
     return bytes;
   },
 };

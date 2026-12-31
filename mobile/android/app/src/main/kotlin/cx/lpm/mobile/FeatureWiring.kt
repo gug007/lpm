@@ -3,6 +3,7 @@ package cx.lpm.mobile
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.navigation.FilePreviewKey
+import cx.lpm.mobile.core.navigation.GitReviewKey
 import cx.lpm.mobile.core.navigation.Navigator
 import cx.lpm.mobile.core.navigation.TerminalKey
 import cx.lpm.mobile.core.navigation.TodosKey
@@ -24,6 +25,7 @@ import cx.lpm.mobile.feature.connection.TerminalConnectionBannerRoute
 import cx.lpm.mobile.feature.files.preview.MacVideo
 import cx.lpm.mobile.feature.git.GitSlots
 import cx.lpm.mobile.feature.git.review.GitReviewSheet
+import cx.lpm.mobile.feature.mac.disk.DiskLowCardRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeIndicatorRoute
 import cx.lpm.mobile.feature.mac.keepawake.KeepAwakeMenuRoute
 import cx.lpm.mobile.feature.mac.machines.PairDirectlyRoute
@@ -79,6 +81,7 @@ internal val pairingIssueCard: IssueCardSlot = { issue, handle ->
 
 internal fun projectsSlots(navigator: Navigator, session: MacSession) = ProjectsSlots(
     leadingRows = { HomeSidebarRows(session, navigator) },
+    diskLow = { DiskLowCardRoute() },
     connectionStatusBar = { session -> ConnectionStatusBarRoute(session = session) },
     issueCard = { issue -> IssueCardRoute(issue) },
     usage = { UsageRowsRoute(onNavigate = navigator::navigate) },
@@ -95,6 +98,7 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
             onOpenFile = { path ->
                 navigator.navigate(FilePreviewKey("", listOf(path), session = session))
             },
+            onOpenChanges = { ran -> navigator.navigate(GitReviewKey(ran, session)) },
             onSeeAll = { navigator.navigate(TodosKey(session, project)) }
         )
     },
@@ -103,7 +107,25 @@ internal fun projectsSlots(navigator: Navigator, session: MacSession) = Projects
         BackgroundRunsSection(session, project, onOpenFile = navigator::navigate)
     },
     actionRunner = { session, project, onSpawned ->
-        ActionRunHost(project, session, onSpawned, onOpenFile = navigator::navigate)
+        ActionRunHost(
+            project = project,
+            session = session,
+            onSpawnedTerminal = onSpawned,
+            onOpenFile = navigator::navigate,
+            fixRows = { fixSession, fixProject, detail, prompt, onFixed ->
+                AgentFixRows(
+                    session = fixSession,
+                    project = fixProject,
+                    detail = detail,
+                    prompt = prompt,
+                    onStart = {},
+                    onSpawnedTerminal = onFixed,
+                    actionInputs = { action, onSubmit, onDismiss ->
+                        ActionInputsSheet(action, onSubmit, onDismiss)
+                    }
+                )
+            }
+        )
     },
     actionInputs = { action, onSubmit, onDismiss ->
         ActionInputsSheet(action, onSubmit, onDismiss)
@@ -148,14 +170,15 @@ private fun reviewChanges(navigator: Navigator): ReviewChangesSlot =
     }
 
 internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = TerminalSlots(
-    projectMenu = { project, terminal, session, view, mode, onFind, onUndoTurns, onSpawned ->
+    projectMenu = { project, terminal, session, view, agent, onFind, onUndoTurns, onSpawned ->
         ProjectMenuToolbar(
             project = project.name,
             session = session,
             onNavigate = navigator::navigate,
             terminal = terminal,
             view = view,
-            mode = mode,
+            mode = agent.mode,
+            model = agent.model,
             onFind = onFind,
             onUndoTurns = onUndoTurns,
             onSpawnedTerminal = onSpawned,
@@ -184,6 +207,7 @@ internal fun terminalSlots(navigator: Navigator, projects: ProjectsSlots) = Term
             onOpenFile = { path ->
                 navigator.navigate(FilePreviewKey("", listOf(path), session = session))
             },
+            onOpenChanges = { ran -> navigator.navigate(GitReviewKey(ran, session)) },
             onDismiss = onDismiss
         )
     },
@@ -224,6 +248,20 @@ internal fun automationsSlots(navigator: Navigator) = AutomationsSlots(
             copies = listOf(copy),
             onDismiss = onDismiss,
             reviewChanges = reviewChanges(navigator)
+        )
+    },
+    fixRows = { session, project, detail, prompt, onSpawned ->
+        AgentFixRows(
+            session = session,
+            project = project,
+            detail = detail,
+            prompt = prompt,
+            onStart = {},
+            onSpawnedTerminal = onSpawned,
+            actionInputs = { action, onSubmit, onDismiss ->
+                ActionInputsSheet(action, onSubmit, onDismiss)
+            },
+            showsAlerts = true
         )
     },
     followupComposer = { reply ->

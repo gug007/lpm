@@ -1,8 +1,12 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { joinFolder } from "../folderPath";
+import { useFolderPath } from "../hooks/useFolderPath";
 import { Modal } from "./ui/Modal";
 import { FolderListRow } from "./FolderListRow";
+import { FolderPathField } from "./FolderPathField";
 import { XIcon } from "./icons";
 import { modalErrorBannerClass } from "../forms/styles";
+import { isMac } from "../platform";
 import { BTN_ON_NOTE } from "./ui/buttons";
 
 export interface FolderListing {
@@ -15,7 +19,8 @@ export interface FolderListing {
   readable?: boolean;
 }
 
-// The folders of another machine, one level at a time, to pick one of them.
+// The folders of another machine, one level at a time, to pick one of them, or
+// to type or paste its path.
 export function FolderListModal({
   open,
   title,
@@ -49,12 +54,19 @@ export function FolderListModal({
   children?: ReactNode;
 }) {
   const current = listing?.path ?? "";
+  const path = useFolderPath(listing, onOpenFolder);
   const listRef = useRef<HTMLDivElement>(null);
+  // Kept while typing narrows the list, so the dialog doesn't shrink under it.
+  const [fullHeight, setFullHeight] = useState(0);
   const hidden = listing?.total ? listing.total - listing.dirs.length : 0;
 
   useEffect(() => {
     if (listRef.current) listRef.current.scrollTop = 0;
-  }, [current]);
+  }, [current, path.text]);
+
+  useLayoutEffect(() => {
+    if (!path.narrowed) setFullHeight(listRef.current?.offsetHeight ?? 0);
+  }, [listing, path.narrowed]);
 
   return (
     <Modal
@@ -64,14 +76,7 @@ export function FolderListModal({
       contentClassName="flex max-h-[max(70vh,min(440px,calc(100vh-2rem)))] w-[460px] flex-col rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] p-5 shadow-xl"
     >
       <div className="flex items-start justify-between">
-        <div className="min-w-0">
-          <h3 className="break-words text-base font-semibold text-[var(--text-primary)]">{title}</h3>
-          {!children && (
-            <p className="mt-1 truncate text-[11px] text-[var(--text-muted)]" title={current}>
-              {current || "…"}
-            </p>
-          )}
-        </div>
+        <h3 className="min-w-0 break-words text-base font-semibold text-[var(--text-primary)]">{title}</h3>
         <button
           type="button"
           onClick={onClose}
@@ -81,6 +86,16 @@ export function FolderListModal({
           <XIcon />
         </button>
       </div>
+
+      {!children && (
+        <FolderPathField
+          text={path.text}
+          ghost={path.ghost}
+          onType={path.type}
+          onPaste={path.onPaste}
+          onKeyDown={path.onKeyDown}
+        />
+      )}
 
       {error && (
         <div role="alert" className={`mt-4 flex items-start gap-3 ${modalErrorBannerClass}`}>
@@ -103,12 +118,13 @@ export function FolderListModal({
         <div
           ref={listRef}
           aria-busy={loading}
+          style={path.narrowed && !error ? { minHeight: fullHeight } : undefined}
           className="mt-4 min-h-[140px] flex-1 overflow-y-auto rounded-lg border border-[var(--border)]"
         >
           {listing?.parent != null && (
             <button
               type="button"
-              onClick={() => onOpenFolder(listing.parent as string)}
+              onClick={() => path.open(listing.parent as string)}
               disabled={loading}
               className="flex w-full items-center gap-2 border-b border-[var(--border)] px-3 py-2 text-left text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40"
             >
@@ -124,20 +140,24 @@ export function FolderListModal({
             <div className="px-3 py-6 text-center text-[12px] text-[var(--text-muted)]">
               {listing.readable === false ? "You aren't allowed to see what's in this folder." : "No subfolders here."}
             </div>
+          ) : path.unmatched ? (
+            <div role="status" className="px-3 py-6 text-center text-[12px] text-[var(--text-muted)] [overflow-wrap:anywhere]">
+              No folder here has “{path.unmatched}” in its name. Press {isMac ? "Return" : "Enter"} to open that path.
+            </div>
           ) : (
-            listing?.dirs.map((name) => (
+            path.shown.map((name) => (
               <FolderListRow
                 key={name}
                 name={name}
                 disabled={loading}
-                onOpen={() => onOpenFolder(`${current.replace(/\/$/, "")}/${name}`)}
+                onOpen={() => path.open(joinFolder(current, name))}
               />
             ))
           )}
           {hidden > 0 && listing && (
             <p className="px-3 py-2 text-[11px] leading-relaxed text-[var(--text-muted)]">
               Showing {listing.dirs.length.toLocaleString()} of {listing.total?.toLocaleString()} folders. For another
-              one, type its path in the form.
+              one, type its path above.
             </p>
           )}
         </div>
@@ -154,8 +174,8 @@ export function FolderListModal({
           </button>
           <button
             type="button"
-            onClick={() => current && onChoose(current)}
-            disabled={loading || !current}
+            onClick={() => path.chosen && onChoose(path.chosen)}
+            disabled={loading || !path.chosen}
             className="rounded-lg bg-[var(--text-primary)] px-4 py-2 text-sm font-medium text-[var(--bg-primary)] transition-all hover:opacity-90 disabled:opacity-40"
           >
             {confirmLabel}

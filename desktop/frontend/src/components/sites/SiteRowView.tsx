@@ -2,7 +2,7 @@ import { MoreHorizontal } from "lucide-react";
 import {
   belongsLabel,
   lastUsed,
-  RULE_LABELS,
+  siteRule,
   siteStatus,
   type SiteRow,
 } from "../../sites";
@@ -51,10 +51,10 @@ export function SiteRowView({
   onDone: (done: boolean) => void;
   onMenu: (anchor: HTMLElement) => void;
 }) {
-  const out = row.status === "out";
+  const out = row.status === "out" && !row.never;
   const busy = state === "busy";
   const belongs = belongsLabel(row, project, nameOf);
-  const rule = row.rule ? RULE_LABELS[row.rule] : "You sign in";
+  const rule = siteRule(row);
   const used = lastUsed(row);
   return (
     <div
@@ -100,8 +100,8 @@ export function SiteRowView({
       </div>
       <div role="cell" className="flex min-w-0 flex-col items-start gap-0.5">
         <StatusChip
-          tone={row.status === "in" ? "success" : out ? "attention" : "neutral"}
-          dot={row.status !== ""}
+          tone={row.never ? "neutral" : row.status === "in" ? "success" : out ? "attention" : "neutral"}
+          dot={!row.never && row.status !== ""}
           className="max-w-full overflow-hidden"
         >
           <span className="min-w-0 truncate">{siteStatus(row)}</span>

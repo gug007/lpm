@@ -4,8 +4,8 @@
 // logins kept on this Mac. Only the fill happens on the server: this Mac sends
 // it the one login, makes or asks for a code when the site wants one, and asks
 // the person to approve the sign-in when the site waits for that.
-use super::approval::{self, LoginCard, Request, ASKING};
-use super::flow::Flow;
+use super::approval::{self, Request, ASKING};
+use super::flow::{End, Flow};
 use super::relay_host::{CODE_CMD, COMMIT_CMD, END_CMD, FILL_CMD};
 use crate::logins::fill::{self, Stop};
 use crate::logins::{self, Code, Login, Secret};
@@ -80,9 +80,16 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         .unwrap_or(project.clone());
     let key = crate::projectnotify::peer_name(slug, &owner);
     let site = text("site");
-    let found = logins::find(&key, &site);
-    let card = found.as_ref().map(|f| LoginCard::of(f, &site));
-    let note = if found.is_none() {
+    let id = text("id");
+    let end = |end: End| {
+        let args = json!({ "id": id, "result": end.word(), "never": end == End::Never });
+        let _ = hub.invoke_blocking(slug, END_CMD, args);
+    };
+    if logins::never::holds(&key, &site) {
+        return end(End::Never);
+    }
+    let choices = logins::choices::choices(&key, &site);
+    let note = if choices.all.is_empty() {
         format!(
             "lpm keeps no login for {site} for {project} on {machine}. Add one under the project's \
              Browser & Sign-ins on this Mac, then ask the agent to try again."
@@ -91,7 +98,7 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         String::new()
     };
     let req = Request {
-        id: text("id"),
+        id: id.clone(),
         agent: text("agent"),
         project,
         site,
@@ -100,12 +107,12 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         reason: text("reason"),
         browser: crate::agentbrowser::mode_name(ask["browser"] == "my-chrome"),
         stage: ASKING,
-        login: card,
         note,
         machine,
+        can_never: true,
         ..Request::default()
-    };
-    let id = req.id.clone();
+    }
+    .offering(&choices);
     let remote = Remote {
         app: app.clone(),
         slug: slug.to_string(),
@@ -113,10 +120,9 @@ fn answer(app: &AppHandle, slug: &str, ask: &Value) {
         commits: ask["commits"] == true,
     };
     let mut quiet = std::io::sink();
-    let end = Flow::new(app, req, found, &mut quiet)
+    end(Flow::new(app, req, choices, &mut quiet)
         .relayed(remote, key)
-        .run();
-    let _ = hub.invoke_blocking(slug, END_CMD, json!({ "id": id, "result": end.word() }));
+        .run());
 }
 
 /// Have the server type `login` in, making or asking for a code when its site
@@ -157,6 +163,7 @@ pub(super) fn fill(
                 "username": login.username,
                 "password": secret.password,
                 "keyed": login.code == Code::Key && secret.totp.is_some(),
+                "another": person.another_account(),
                 "commits": true,
             }),
         )?;
@@ -197,6 +204,10 @@ pub(super) fn fill(
                     )?;
                 }
                 "filled" if event["ok"] == true => return Ok(()),
+                "filled" if event["wrongPassword"].is_string() => {
+                    let site = event["wrongPassword"].as_str().unwrap_or_default();
+                    return Err(fill::Failure::WrongPassword(site.to_string()));
+                }
                 "filled" if event["gone"] != true => {
                     let why = event["reason"]
                         .as_str()

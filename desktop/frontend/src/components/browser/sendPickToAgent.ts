@@ -1,32 +1,34 @@
-import { useAppStore } from "../../store/app";
-import { useComposerStore } from "../../store/composer";
-import { insertComposerText } from "../../store/composerDrafts";
 import { savePicture } from "../../savePicture";
-import type { TerminalTargetInfo } from "../../store/terminalTargets";
-import { pickTarget } from "./pickTarget";
+import { addToAgentInput } from "./addToAgentInput";
+import { openAgentTab } from "./pickStarts";
+import type { PickDestination } from "./pickTarget";
 import { pickPromptText, type BrowserPick } from "./pickPrompt";
 
-export interface SentPick {
-  target: TerminalTargetInfo;
-  // Whether its picture made it in; it's left out when it couldn't be saved.
-  pictured: boolean;
+export interface SentPicks {
+  /** How many went without their picture, as it couldn't be saved. */
+  unpictured: number;
 }
 
-/** The pick into the input of the agent it was for (see pickTarget), on lines of
- *  its own with its picture as a chip. An input that isn't on screen is opened
- *  and brought into view. Null when the project has no terminal to take it. */
-export async function sendPickToAgent(
+/** The picks into the input of the agent they were for, each on lines of its own
+ *  with its picture as a chip. An agent that isn't open yet is started first.
+ *  Null when no tab opened to take them. */
+export async function sendPicksToAgent(
   projectName: string,
-  pick: BrowserPick,
-  chosen: string | null,
-): Promise<SentPick | null> {
-  const target = pickTarget(projectName, chosen);
+  picks: BrowserPick[],
+  to: PickDestination,
+): Promise<SentPicks | null> {
+  const target = to.tab ?? (to.start && (await openAgentTab(projectName, to.start)));
   if (!target) return null;
-  const path = pick.image ? await savePicture(target.id, pick.image, "image/png") : null;
-  const images: Record<string, string> = path ? { "1": path } : {};
-  if (!insertComposerText(target.id, target.historyKey, pickPromptText(pick, !!path), true, images)) {
-    useComposerStore.getState().setOpen(true);
-    useAppStore.getState().focusProjectTerminal(projectName, target.id);
-  }
-  return { target, pictured: !!path };
+  const paths = await Promise.all(
+    picks.map(({ image }) => (image ? savePicture(target.id, image, "image/png") : null)),
+  );
+  const images: Record<string, string> = {};
+  const pictured = new Set<number>();
+  paths.forEach((path, i) => {
+    if (!path) return;
+    images[i + 1] = path;
+    pictured.add(i + 1);
+  });
+  addToAgentInput(projectName, target, pickPromptText(picks, pictured), images);
+  return { unpictured: picks.length - pictured.size };
 }

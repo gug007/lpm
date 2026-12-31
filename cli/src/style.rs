@@ -41,14 +41,15 @@ impl Style {
     }
 }
 
-/// Color an agent-status value with its canonical color; unknown values pass
-/// through unstyled.
-pub fn status_value(s: &Style, value: &str) -> String {
+/// Color `text` as an agent status `value` reads; unknown values pass through
+/// unstyled.
+pub fn status_text(s: &Style, value: &str, text: &str) -> String {
     match value {
-        "Running" => s.blue(value),
-        "Waiting" => s.yellow(value),
-        "Done" => s.green(value),
-        "Error" => s.red(value),
-        other => other.to_string(),
+        "Running" => s.blue(text),
+        "Waiting" => s.yellow(text),
+        "Done" => s.green(text),
+        "Error" => s.red(text),
+        "Paused" => s.magenta(text),
+        _ => text.to_string(),
     }
 }

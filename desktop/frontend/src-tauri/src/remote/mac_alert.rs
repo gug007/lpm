@@ -5,12 +5,12 @@ use super::{
     RemoteHub,
 };
 use crate::remotestore::load_config;
-use serde_json::json;
+use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 
 /// The payload of one the phone has no page for: it shows `title` and `body` as
 /// given, and a tap opens the Mac's own page.
-pub(super) fn words(server_id: &str, key: &str, title: &str, body: &str, ts: i64) -> String {
+pub(super) fn words(server_id: &str, key: &str, title: &str, body: &str, ts: i64) -> Value {
     json!({
         "serverId": server_id,
         "target": "keepAwake",
@@ -19,7 +19,6 @@ pub(super) fn words(server_id: &str, key: &str, title: &str, body: &str, ts: i64
         "ts": ts,
         "key": key,
     })
-    .to_string()
 }
 
 /// Sends the payload `build` makes from the server id and the time to every
@@ -79,8 +78,7 @@ mod tests {
     #[test]
     fn the_phone_shows_the_words_it_is_given() {
         let (title, body) = ("Freed 2 GB on Studio", "lpm cleaned up.");
-        let sent: serde_json::Value =
-            serde_json::from_str(&words("srv", "disk", title, body, 7)).unwrap();
+        let sent = words("srv", "disk", title, body, 7);
         assert_eq!(sent["serverId"], "srv");
         assert_eq!(sent["target"], "keepAwake");
         assert_eq!(sent["title"], title);

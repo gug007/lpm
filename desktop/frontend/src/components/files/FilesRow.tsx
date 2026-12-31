@@ -8,6 +8,7 @@ import { FileTypeIcon } from "./FileTypeIcon";
 import { IGNORED_TEXT, decorationOf } from "./gitDecorations";
 import { opensOnEnter, type TreeCursorStore } from "./treeCursor";
 import type { Item } from "./treeModel";
+import { ROW_PATH_ATTR } from "./useTreeUploads";
 
 // The tree virtualizes on this height, so every row is pinned to it: sized by
 // content, the status letter made file rows half a pixel taller than folders.
@@ -63,7 +64,10 @@ export const FilesRow = memo(function FilesRow({
   check,
   onCheck,
 }: FilesRowProps) {
-  const selected = useStore(cursorStore, (s) => s.selectedPath === item.path);
+  const selected = useStore(cursorStore, (s) =>
+    s.arrived.size > 0 ? s.arrived.has(item.path) : s.selectedPath === item.path,
+  );
+  const dropping = useStore(cursorStore, (s) => s.dropDir === item.path);
   // The keyboard cursor sits here and the list has focus.
   const cursor = useStore(cursorStore, (s) => s.listFocused && s.cursorPath === item.path);
   const enterRowId = useStore(cursorStore, (s) => (opensOnEnter(s, item.path) ? s.enterRowId : undefined));
@@ -86,6 +90,7 @@ export const FilesRow = memo(function FilesRow({
       aria-selected={selected}
       aria-expanded={item.isDir ? expanded : undefined}
       title={error ?? undefined}
+      {...{ [ROW_PATH_ATTR]: item.path }}
       onClick={() => onActivate(item)}
       onContextMenu={(e) => {
         e.preventDefault();
@@ -94,7 +99,13 @@ export const FilesRow = memo(function FilesRow({
       style={{ height: FILES_ROW_PX, paddingLeft: `${depth * INDENT_PX + BASE_LEFT_PX}px` }}
       className={`group flex cursor-pointer select-none items-center gap-1.5 pr-2.5 transition-colors ${
         selected ? "bg-[var(--bg-active)]" : enterRowId ? "bg-[var(--bg-hover)]" : "hover:bg-[var(--bg-hover)]"
-      } ${cursor ? "ring-1 ring-inset ring-[var(--accent-cyan)]/50" : ""} ${
+      } ${
+        dropping
+          ? "bg-[var(--accent-cyan)]/15 ring-1 ring-inset ring-[var(--accent-cyan)]"
+          : cursor
+            ? "ring-1 ring-inset ring-[var(--accent-cyan)]/50"
+            : ""
+      } ${
         check === "none" ? "opacity-50" : ""
       }`}
     >

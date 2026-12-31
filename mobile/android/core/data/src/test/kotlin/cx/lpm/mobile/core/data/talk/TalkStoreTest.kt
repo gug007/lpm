@@ -114,7 +114,7 @@ class TalkStoreTest {
             f.state.phase
         )
 
-        f.store.tryAgain()
+        f.store.editSentence()
         assertEquals(TalkPhase.Ask, f.state.phase)
         assertEquals("Delete the blog project", f.state.text)
     }

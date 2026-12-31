@@ -36,6 +36,15 @@ fn a_failed_hold_reports_failed_on_power() {
     assert_eq!(st.report(|| true), "failed");
 }
 
+#[test]
+fn the_switch_names_what_it_holds_for_only_while_it_holds() {
+    assert_eq!(state(true, true, true).reach(|| true), Some("phones"));
+    assert_eq!(state(true, false, true).reach(|| true), Some("computers"));
+    assert_eq!(state(true, true, false).reach(|| false), None);
+    assert_eq!(state(true, false, false).reach(|| true), None);
+    assert_eq!(state(false, true, true).reach(|| true), None);
+}
+
 // set_for_computers tells open panes only when the second value is true.
 #[test]
 fn allow_control_starts_and_stops_the_hold_and_says_so() {

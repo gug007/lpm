@@ -40,6 +40,14 @@ describe("handoffTargets", () => {
     expect(reasonFor(peer(), [local])).toBe("saas-app isn't there");
   });
 
+  it("only offers to add the project to a computer that could take the session", () => {
+    const addable = (p: PeerClient, byMemory = false) => handoffTargets(local, [local], [p], byMemory)[0].addable;
+    expect(addable(peer())).toBe(true);
+    expect(addable(peer({ connected: false }))).toBeUndefined();
+    expect(addable(peer({ supportsHandoff: false }))).toBeUndefined();
+    expect(addable(peer(), true)).toBeUndefined();
+  });
+
   it("needs a computer that takes a conversation as memory for a Codex or OpenCode tab", () => {
     expect(handoffTargets(local, [local, remote], [peer()], true)[0].reason).toBe("Needs a newer lpm");
     expect(handoffTargets(local, [local, remote], [peer({ supportsHandoffMemory: true })], true)[0]).toEqual({

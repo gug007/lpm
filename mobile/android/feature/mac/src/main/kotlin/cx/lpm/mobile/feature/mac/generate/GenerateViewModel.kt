@@ -5,9 +5,12 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.projects.ProjectsStore
+import cx.lpm.mobile.core.data.session.MacFileBytes
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.model.GenerateAnswer
 import cx.lpm.mobile.core.model.GenerateRequest
 import cx.lpm.mobile.core.model.SessionKey
+import cx.lpm.mobile.core.ui.media.ConversationMediaPictures
 import cx.lpm.mobile.feature.mac.data.GenerateState
 import cx.lpm.mobile.feature.mac.data.GenerateStore
 import dagger.assisted.Assisted
@@ -50,7 +53,7 @@ class GenerateViewModel @AssistedInject constructor(
                     GenerateUiState(
                         generate = generate,
                         macLabel = view.macLabel,
-                        projectLabel = generate.shown?.project?.let(
+                        projectLabel = generate.batch.requests.firstOrNull()?.project?.let(
                             projects::projectLabel
                         ).orEmpty()
                     )
@@ -59,12 +62,19 @@ class GenerateViewModel @AssistedInject constructor(
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), GenerateUiState())
 
-    fun answer(request: GenerateRequest, decision: String, prompt: String, key: String) {
-        store?.answer(request, decision, prompt, key)
+    /** The images requests change, by the paths the Mac gave, so read outside any project. */
+    val pictures = ConversationMediaPictures(
+        sessions[session]?.stores?.filterIsInstance<MacFileBytes>()?.firstOrNull(),
+        viewModelScope,
+        ""
+    )
+
+    fun answer(answers: List<GenerateAnswer>) {
+        store?.answer(answers)
     }
 
-    fun setAside(request: GenerateRequest) {
-        store?.setAside(request)
+    fun setAside(requests: List<GenerateRequest>) {
+        store?.setAside(requests)
     }
 
     @AssistedFactory

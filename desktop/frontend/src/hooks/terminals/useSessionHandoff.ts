@@ -7,7 +7,9 @@ import { toast } from "../../notifications/toast";
 import { findTerminalLocation, terminalDisplayLabel, type PaneNode } from "../../paneTree";
 import { isPeerName } from "../../peer/markers";
 import { handoffSourceOf } from "../../agentHandoff";
+import { displayNameForProjectName } from "../../components/ProjectNameDisplay";
 import {
+  blockedByWork,
   freshAgentCommand,
   handoffPhaseText,
   handoffSessionOf,
@@ -124,7 +126,19 @@ export function useSessionHandoff({
         });
         return true;
       } catch (err) {
-        toast.error(`Couldn't move ${name} to ${to}`, { id, description: errorText(err) });
+        const { projects, openProjectDetailView } = useAppStore.getState();
+        const where = displayNameForProjectName(project, projects);
+        const blocked = blockedByWork(errorText(err), where, to);
+        toast.error(`Couldn't move ${name} to ${to}`, {
+          id,
+          description: blocked ?? errorText(err),
+          action: blocked
+            ? {
+                label: `Open ${where} ${taking ? "here" : "there"}`,
+                onClick: () => openProjectDetailView(project, "changes"),
+              }
+            : undefined,
+        });
         return false;
       } finally {
         stopListening();

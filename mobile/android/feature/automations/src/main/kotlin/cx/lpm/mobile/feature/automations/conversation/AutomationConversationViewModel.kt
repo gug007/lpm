@@ -2,6 +2,7 @@ package cx.lpm.mobile.feature.automations.conversation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.automations.AutomationsStore
 import cx.lpm.mobile.core.data.automations.automationKey
 import cx.lpm.mobile.core.data.projects.ProjectsStore
@@ -108,8 +109,11 @@ class AutomationConversationViewModel @AssistedInject constructor(
     private fun conversationState(s: MacSession) = combine(
         s.store<AutomationsStore>().state,
         watch,
-        asked
-    ) { a, watch, asked ->
+        asked,
+        s.store<ProjectsStore>().state
+            .map { it.project(key.project) != null }
+            .distinctUntilChanged()
+    ) { a, watch, asked, listed ->
         a.conversationState(
             key.project,
             key.jobId,
@@ -118,7 +122,8 @@ class AutomationConversationViewModel @AssistedInject constructor(
             AutomationClock(clock.instant(), clock.zone),
             liveSince,
             asked,
-            ::label
+            ::label,
+            canFix = listed && s.store<AgentLaunchStore>().canLaunchAgents
         )
     }
 

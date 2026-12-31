@@ -14,7 +14,11 @@ const mocks = vi.hoisted(() => ({
   signIn: vi.fn((..._args: string[]) => Promise.resolve({ how: "done", note: "" })),
   signedIn: vi.fn((..._args: unknown[]) => Promise.resolve()),
   toasts: [] as Shown[],
+  reveal: vi.fn((..._args: unknown[]) => Promise.resolve("main")),
+  submit: vi.fn((..._args: unknown[]) => true),
 }));
+
+vi.mock("../revealTerminal", () => ({ revealTerminal: mocks.reveal }));
 
 vi.mock("../../bridge/commands", () => ({
   SignInMissed: vi.fn(() => Promise.resolve(mocks.missed)),
@@ -49,15 +53,18 @@ vi.mock("../notifications/toast", () => {
   };
 });
 
+import { registerProjectSubmit, useTerminalTargets } from "../store/terminalTargets";
 import { SignInMissedNotices } from "./SignInMissedNotices";
 
 const missed = (over: Partial<MissedSignIn> = {}): MissedSignIn => ({
   id: "m1",
   agent: "Codex",
+  pane: "pty-1",
   project: "saas-app",
   site: "linear.app",
   stage: "asking",
   minutes: 5,
+  at: Math.floor(Date.now() / 1000) - 12 * 60,
   machine: "",
   signIn: true,
   ...over,
@@ -71,6 +78,9 @@ beforeEach(() => {
   mocks.close.mockClear();
   mocks.signIn.mockClear();
   mocks.signedIn.mockClear();
+  mocks.reveal.mockClear();
+  mocks.submit.mockClear();
+  useTerminalTargets.setState({ byProject: {} });
   container = document.createElement("div");
   root = createRoot(container);
 });
@@ -158,6 +168,61 @@ describe("SignInMissedNotices", () => {
     expect(mocks.toasts[0]).toMatchObject({
       title: "Codex stopped waiting for your sign-in",
       description: "You didn’t press Done for linear.app. It gave up after 9 minutes.",
+    });
+  });
+
+  describe("telling the agent that asked", () => {
+    const open = (over = {}) => {
+      registerProjectSubmit("saas-app", mocks.submit);
+      const tab = { id: "pty-1", label: "Fix checkout", emoji: "", historyKey: "h1", agent: "codex", ...over };
+      useTerminalTargets.setState({ byProject: { "saas-app": [tab] } });
+    };
+    afterEach(() => registerProjectSubmit("saas-app", null));
+
+    it("stays with a way to tell it, which opens its tab and sends one message", async () => {
+      open();
+      await show(missed());
+      await press("action");
+      expect(mocks.toasts[0]).toMatchObject({
+        kind: "success",
+        title: "saas-app’s agents are signed in to linear.app",
+        description: "Codex stopped waiting for it 12 minutes ago.",
+        duration: Infinity,
+        action: { label: "Tell Codex to carry on" },
+      });
+      await press("action");
+      expect(mocks.reveal).toHaveBeenCalledWith("saas-app", "pty-1");
+      expect(mocks.submit).toHaveBeenCalledTimes(1);
+      expect(mocks.submit).toHaveBeenCalledWith(
+        "pty-1",
+        "linear.app is signed in now. Carry on with what you needed it for.",
+        undefined,
+      );
+    });
+
+    it("comes after Done too, and not after giving up", async () => {
+      open();
+      mocks.signIn.mockResolvedValue({ how: "finish", note: "" });
+      await show(missed({ stage: "code" }));
+      await press("action");
+      await press("cancel");
+      expect(mocks.toasts).toHaveLength(0);
+      await show(missed({ id: "m2", stage: "signingIn" }));
+      await press("action");
+      await press("action");
+      expect(mocks.toasts[0]).toMatchObject({ action: { label: "Tell Codex to carry on" } });
+      mocks.signIn.mockResolvedValue({ how: "done", note: "" });
+    });
+
+    it.each([
+      ["its tab is closed", () => useTerminalTargets.setState({ byProject: {} })],
+      ["its agent was quit", () => open({ ended: true })],
+    ])("isn't offered once %s", async (_why, close) => {
+      close();
+      await show(missed());
+      await press("action");
+      expect(mocks.toasts[0]).toMatchObject({ kind: "success" });
+      expect(mocks.toasts[0].action).toBeUndefined();
     });
   });
 });

@@ -43,6 +43,14 @@ private fun DemoServer.registerLifecycleHandlers() {
         val name = o.string("name") ?: return@register
         if (world.projectIndex(name) == null) return@register
         val profile = o.string("profile") ?: ""
+        val project = world.projects[world.projectIndex(name) ?: return@register]
+        val refused = startTargets(world.projects.indexOf(project), profile)
+            .firstNotNullOfOrNull { startRefusal(name, project.services[it].name) }
+        if (refused != null) {
+            val reply = mapOf("t" to "start", "name" to name, "ok" to false, "error" to refused)
+            pushAfter(0.8, reply)
+            return@register
+        }
         pushAfter(0.8) {
             val idx = world.projectIndex(name) ?: return@pushAfter null
             val p = world.projects[idx]
@@ -83,6 +91,16 @@ private fun DemoServer.registerLifecycleHandlers() {
             val idx = world.projectIndex(name) ?: return@pushAfter null
             val p = world.projects[idx]
             val s = p.services.firstOrNull { it.name == service } ?: return@pushAfter null
+            val refused = if (s.running && !s.exited) null else startRefusal(name, service)
+            if (refused != null) {
+                return@pushAfter mapOf(
+                    "t" to "toggleService",
+                    "name" to name,
+                    "service" to service,
+                    "ok" to false,
+                    "error" to refused
+                )
+            }
             // Restarts one that ended, as the phone's Restart asks.
             if (s.running && !s.exited) {
                 s.stop()

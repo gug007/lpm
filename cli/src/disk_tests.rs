@@ -129,12 +129,6 @@ fn says_why_a_named_item_stays() {
 }
 
 #[test]
-fn only_a_clear_yes_is_one() {
-    assert!(is_yes("y\n") && is_yes(" YES \n"));
-    assert!(!is_yes("\n") && !is_yes("n\n") && !is_yes("yeah no\n") && !is_yes(""));
-}
-
-#[test]
 fn an_item_still_there_is_a_failure() {
     let done = |problem: Value| {
         json!({ "ok": true, "freed": 5, "items": [

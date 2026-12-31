@@ -3,6 +3,7 @@ package cx.lpm.mobile.feature.projects.list
 import cx.lpm.mobile.core.data.machines.MachineFeedNote
 import cx.lpm.mobile.core.data.machines.MachineImportStatus
 import cx.lpm.mobile.core.data.machines.MachineSection
+import cx.lpm.mobile.core.model.MachineTrouble
 import cx.lpm.mobile.core.model.projectAgentRows
 import cx.lpm.mobile.core.model.withTabFacts
 import java.time.Instant
@@ -57,7 +58,12 @@ private fun MachineSection.troubleEntry(inputs: RowInputs): MachineTroubleEntry?
         stepEnabled = hasOwnConnection || inputs.linkReady,
         lastSeen = lastSeen?.let(Instant::ofEpochMilli),
         mac = inputs.macName,
-        macNoun = inputs.macNoun
+        macNoun = inputs.macNoun,
+        wakeHint = when {
+            it != MachineTrouble.DidntWake -> null
+            machine.platform == "macos" -> WakeHint.Mac
+            else -> WakeHint.Other
+        }
     )
 }
 

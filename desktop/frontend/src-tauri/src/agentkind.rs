@@ -102,6 +102,15 @@ impl AgentKind {
         self.spec().name
     }
 
+    /// What it calls itself, for a list with room for it.
+    #[allow(dead_code)] // The CLI's, which shares this file.
+    pub fn long_name(self) -> &'static str {
+        match self {
+            Self::Claude => "Claude Code",
+            other => other.name(),
+        }
+    }
+
     pub fn program(self) -> &'static str {
         self.spec().program
     }

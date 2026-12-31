@@ -142,6 +142,9 @@ private fun breakdownDicts(
     }
 }
 
+private fun sessionModelDict(s: StatSession): Dict =
+    mapOf("provider" to s.provider, "model" to s.model, "tokens" to sessionTokensDict(s))
+
 /** Each agent's tokens under [date], a day's or an hour's. */
 private fun activityDict(date: String, sessions: List<StatSession>): Dict {
     val claude = sessions.filter { it.provider == "claude" }.sumOf { it.input + it.output }
@@ -150,7 +153,8 @@ private fun activityDict(date: String, sessions: List<StatSession>): Dict {
         "date" to date,
         "claudeTokens" to claude,
         "codexTokens" to codex,
-        "totalTokens" to claude + codex
+        "totalTokens" to claude + codex,
+        "models" to sessions.map(::sessionModelDict)
     )
 }
 
@@ -188,13 +192,7 @@ internal fun DemoServer.statsPayload(days: Int): Dict {
             "startedAt" to s.startedAt,
             "lastAt" to s.lastAt,
             "tokens" to sessionTokensDict(s),
-            "models" to listOf(
-                mapOf(
-                    "provider" to s.provider,
-                    "model" to s.model,
-                    "tokens" to sessionTokensDict(s)
-                )
-            )
+            "models" to listOf(sessionModelDict(s))
         )
     }
 

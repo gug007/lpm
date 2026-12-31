@@ -26,12 +26,18 @@ const FAILURE_BACKOFF: Duration = Duration::from_secs(30 * 60);
 /// After this many failures for one release the row's error stands until
 /// someone runs the update by hand.
 const MAX_FAILURES: u32 = 3;
+/// How long after an install lpm has to answer again there before it being away
+/// is told as an outage: the install ends by restarting it.
+const RESTART: Duration = Duration::from_secs(90);
 const STATUS_TIMEOUT: Duration = Duration::from_secs(15);
 const SETTING: &str = "autoUpdateHosts";
 
 #[derive(Default)]
 struct Track {
-    updating: bool,
+    /// What is under way there now.
+    work: Option<HostWork>,
+    /// Until when lpm there is expected to still be restarting.
+    restarting: Option<Instant>,
     error: String,
     failures: u32,
     retry_at: Option<Instant>,
@@ -63,14 +69,37 @@ pub fn nudge() {
     }
 }
 
-/// What a host's row shows about updates this module is running or ran.
-pub(crate) fn row_state(slug: &str) -> (bool, String) {
+/// What a host's row shows about updates this module is running or ran. One
+/// still restarting after its install is updating until it answers.
+pub(crate) fn row_state(slug: &str, connected: bool) -> (bool, String) {
     TRACKS
         .lock()
         .unwrap()
         .get(slug)
-        .map(|t| (t.updating, t.error.clone()))
+        .map(|t| (t.is_updating(connected, Instant::now()), t.error.clone()))
         .unwrap_or_default()
+}
+
+impl Track {
+    fn is_updating(&self, connected: bool, now: Instant) -> bool {
+        self.work == Some(HostWork::Install)
+            || (!connected && self.restarting.is_some_and(|until| now < until))
+    }
+
+    /// What is left to remember once an install for `app_version` landed.
+    fn updated(app_version: &str, now: Instant) -> Self {
+        Track {
+            done_for: app_version.to_string(),
+            restarting: Some(now + RESTART),
+            ..Track::default()
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum HostWork {
+    Install,
+    Remove,
 }
 
 /// Run an install or removal on a host, refusing while another is in flight
@@ -80,37 +109,38 @@ pub(crate) fn row_state(slug: &str) -> (bool, String) {
 pub(crate) fn exclusive(
     hub: &PeerClientHub,
     slug: &str,
+    kind: HostWork,
     work: impl FnOnce() -> Result<(), String>,
 ) -> Result<(), String> {
-    claim(slug).ok_or("lpm is already updating on this host — try again when it finishes")?;
+    claim(slug, kind).ok_or("lpm is already updating on this host — try again when it finishes")?;
     crate::peerclient::emit_state_changed(hub);
     let result = work();
     finish(slug, |t| {
         if result.is_ok() {
-            *t = Track {
-                done_for: crate::updates::current_version(),
-                ..Track::default()
-            };
+            *t = Track::updated(&crate::updates::current_version(), Instant::now());
+            if kind == HostWork::Remove {
+                t.restarting = None;
+            }
         }
     });
     crate::peerclient::emit_state_changed(hub);
     result
 }
 
-fn claim(slug: &str) -> Option<()> {
+fn claim(slug: &str, kind: HostWork) -> Option<()> {
     let mut tracks = TRACKS.lock().unwrap();
     let track = tracks.entry(slug.to_string()).or_default();
-    if track.updating {
+    if track.work.is_some() {
         return None;
     }
-    track.updating = true;
+    track.work = Some(kind);
     Some(())
 }
 
 fn finish(slug: &str, apply: impl FnOnce(&mut Track)) {
     let mut tracks = TRACKS.lock().unwrap();
     let track = tracks.entry(slug.to_string()).or_default();
-    track.updating = false;
+    track.work = None;
     apply(track);
 }
 
@@ -167,13 +197,13 @@ fn sweep(hub: &PeerClientHub) -> Option<Duration> {
 /// running there right now, as a Reinstall on a current host is.
 fn forget(slug: &str) {
     let mut tracks = TRACKS.lock().unwrap();
-    if tracks.get(slug).is_some_and(|t| !t.updating) {
+    if tracks.get(slug).is_some_and(|t| t.work.is_none()) {
         tracks.remove(slug);
     }
 }
 
 fn spawn_update(hub: &PeerClientHub, entry: PeerEntry, app_version: String) {
-    if claim(&entry.slug).is_none() {
+    if claim(&entry.slug, HostWork::Install).is_none() {
         return;
     }
     crate::peerclient::emit_state_changed(hub);
@@ -190,12 +220,7 @@ fn spawn_update(hub: &PeerClientHub, entry: PeerEntry, app_version: String) {
 
 fn record(track: &mut Track, result: Result<(), String>, app_version: &str, now: Instant) {
     match result {
-        Ok(()) => {
-            *track = Track {
-                done_for: app_version.to_string(),
-                ..Track::default()
-            };
-        }
+        Ok(()) => *track = Track::updated(app_version, now),
         Err(err) => {
             track.failures += 1;
             track.error = err;
@@ -215,7 +240,7 @@ fn next_step(track: Option<&Track>, app_version: &str, now: Instant) -> Step {
     let Some(track) = track else {
         return Step::Try;
     };
-    if track.updating || track.done_for == app_version || track.failures >= MAX_FAILURES {
+    if track.work.is_some() || track.done_for == app_version || track.failures >= MAX_FAILURES {
         return Step::Skip;
     }
     match track.retry_at {
@@ -355,8 +380,35 @@ mod tests {
     }
 
     #[test]
+    fn an_update_lasts_until_lpm_answers_again() {
+        let now = Instant::now();
+        let mut track = Track::default();
+        assert!(!track.is_updating(false, now), "a plain outage");
+        track.work = Some(HostWork::Install);
+        assert!(track.is_updating(true, now) && track.is_updating(false, now));
+        record(&mut track, Ok(()), "1.0.0", now);
+        assert!(track.is_updating(false, now), "still restarting");
+        assert!(!track.is_updating(true, now), "back");
+        assert!(
+            !track.is_updating(false, now + RESTART),
+            "it never came back"
+        );
+    }
+
+    #[test]
+    fn a_removal_is_no_update() {
+        let slug = "test-removal";
+        claim(slug, HostWork::Remove).unwrap();
+        assert!(!row_state(slug, false).0);
+        assert!(claim(slug, HostWork::Install).is_none());
+        finish(slug, |_| {});
+        forget(slug);
+    }
+
+    #[test]
     fn one_run_at_a_time_per_host() {
         let slug = "test-exclusive";
+        let claim = |slug| claim(slug, HostWork::Install);
         assert!(claim(slug).is_some());
         assert!(claim(slug).is_none());
         assert_eq!(

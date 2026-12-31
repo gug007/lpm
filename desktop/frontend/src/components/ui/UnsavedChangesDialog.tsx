@@ -38,6 +38,7 @@ export function UnsavedChangesDialog({ open, name, noun, blocked, onCancel, onDi
       secondaryLabel="Discard"
       secondaryVariant="destructive"
       confirmLabel="Save"
+      widthClassName="w-[400px]"
       onCancel={onCancel}
       onSecondary={onDiscard}
       onConfirm={onSave}

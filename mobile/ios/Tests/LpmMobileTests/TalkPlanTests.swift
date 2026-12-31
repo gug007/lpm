@@ -46,13 +46,24 @@ final class TalkPlanTests: XCTestCase {
         XCTAssertEqual(bare["can"] as? [String], Wire.watchTalkCan)
     }
 
-    func testOnlyATalkTakeHintsDictation() throws {
+    @MainActor func testATakeHintsWhatItsWordsNameWhenItSays() throws {
         let talk = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(Wire.dictateStart(id: "a", hint: "talk").utf8))
             as? [String: Any])
         XCTAssertEqual(talk["hint"] as? String, "talk")
+        XCTAssertEqual(DictationStore.hint(for: "saas-app"), "project:saas-app")
         let other = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(Wire.dictateStart(id: "b").utf8))
             as? [String: Any])
         XCTAssertNil(other["hint"])
+    }
+
+    func testAnActionSaysWhatItRuns() throws {
+        let runs = try XCTUnwrap(TalkStep(["do": "action", "project": "blog", "action": "deploy", "label": "Deploy",
+                                           "cmd": "./deploy.sh"]))
+        XCTAssertEqual(runs.cmd, "./deploy.sh")
+        XCTAssertFalse(runs.opensPage)
+        let opens = try XCTUnwrap(TalkStep(["do": "action", "project": "blog", "action": "report", "page": true]))
+        XCTAssertTrue(opens.opensPage)
+        XCTAssertEqual(opens.cmd, "")
     }
 
     func testAPlanOfSeveralReadsAndGoesBackWhole() throws {

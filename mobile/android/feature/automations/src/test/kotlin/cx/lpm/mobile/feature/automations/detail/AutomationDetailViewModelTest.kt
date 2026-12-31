@@ -59,6 +59,10 @@ class AutomationDetailViewModelTest {
         assertEquals("Problem during the run", state.runs.last().label)
         assertEquals(AutomationTone.Red, state.runs.last().tone)
         assertNull(state.runs.first().preview)
+        assertEquals(
+            "✗ components/CheckoutForm.test.tsx (8 tests | 1 failed) 460ms",
+            state.runs.last().preview
+        )
         assertFalse(state.historyLoading)
         assertNull(state.live)
     }

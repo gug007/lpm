@@ -3,6 +3,7 @@ import {
   isInteractivePaneSessionDead,
 } from "../components/InteractivePane";
 import type { ModelPick } from "../agentModelSwitch";
+import { toast } from "../notifications/toast";
 import { readAgentDialog } from "../agentDialogScreen";
 
 // Both CLIs answer a keystroke with a redraw, so every wait in a switch is "poll
@@ -21,6 +22,13 @@ export interface ModelSwitchRun {
   /** Whether the CLI says it took this half. Without it a command that draws no
    *  complaint is taken at its word. */
   confirm?: (half: keyof ModelPick, value: string) => Promise<boolean>;
+  /** Hears why it stopped, in place of a toast here. */
+  fail?: (why: string) => void;
+}
+
+export function tellWhy(run: ModelSwitchRun, why: string): void {
+  if (run.fail) run.fail(why);
+  else toast.error(why);
 }
 
 function sleep(ms: number): Promise<void> {

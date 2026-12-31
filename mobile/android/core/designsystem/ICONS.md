@@ -135,6 +135,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `arrow.right.circle.fill` | `arrow_circle_right` (fill) | 28 dp | run a rewrite action | |
 | `photo.on.rectangle` | `photo_library` | 22 dp | "Photo Library" | |
 | `camera` | `photo_camera` | 22 dp | "Take Photo" | |
+| `video.slash` | `no_photography` | 56 dp | the pairing scanner's "Camera access is off" | |
 | `doc` / `doc.text` | `description` | 22 dp menu, 17 dp mention | "Choose Files", file mention | |
 | `doc.fill` | `description` (fill) | 24 dp | file attachment | |
 | `film` | `movie` | 24 dp | video attachment | |
@@ -163,6 +164,7 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `envelope.open` | `drafts` | 22–24 dp | Mark read / Read (automation rows) | |
 | `pause.fill` | `pause` (fill) | 22–24 dp, 15 dp on the pause banner | an automation row's Turn off swipe, "Automations are paused" | |
 | `pause` (automations) | `pause` | 24 dp | the automations list's Pause all menu | "Pause all" |
+| `internaldrive` | `hard_drive` | 24 dp | the card over the projects while the Mac is low on disk space | |
 | `power` | `power_settings_new` | 22–24 dp | Turn on (automation rows, run bar), Turn off in a row's long press | |
 | `clock.badge.questionmark` | `history_toggle_off` | 56 dp | "Automation not found" | |
 | `nosign` | `block` | 30 dp | action color picker "No color" | |
@@ -187,9 +189,11 @@ the iPhone screenshots). An icon-only control keeps the accessible name iOS give
 | `eye` (memory picker) | `visibility` | 17 dp | preview a saved session from the composer's memory picker | "Preview" |
 | `trash` (memory session bar) | `delete` | 24 dp | delete a session memory | "Delete session" |
 | `folder.fill` | `folder` (fill) | 20 dp, 26 dp in the bottom bar | folder browser path bar, the Projects tab when it's up | |
+| `arrow.right.circle` | `arrow_circle_right` | 22 dp | "Go to Folder…" | |
 | `folder.badge.questionmark` | `folder_limited` | 56 dp | "Can't open that folder" | |
 | `exclamationmark.triangle` (largeTitle) | `warning` | 39 dp | "Couldn't load configuration" | |
 | `lock` (largeTitle) | `lock` | 39 dp | "Not available for this project" | |
+| `square.and.arrow.up` | `ios_share` | 20 dp | "Need lpm on your computer? Send the link" | |
 | `square.and.arrow.up` | `ios_share` | 24 dp | file preview toolbar share (`ShareLink`) | "Share…" |
 | `doc` (40 pt light) | `description` | 48 dp loading, 56 dp empty state | file preview loading, "Empty file", "No preview" | |
 | `doc.questionmark` | `unknown_document` | 56 dp | "Couldn't open the file" | |

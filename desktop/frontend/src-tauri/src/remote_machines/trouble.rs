@@ -52,6 +52,9 @@ fn trouble(row: &Value) -> Option<Trouble> {
         problem: false,
         step: None,
     };
+    if is(row, "updating") {
+        return Some(pending("Updating lpm…"));
+    }
     if is(row, "connected") {
         return match text(&row["link"], "health") {
             "silent" => Some(Trouble {
@@ -63,6 +66,10 @@ fn trouble(row: &Value) -> Option<Trouble> {
                 ..pending("Not responding")
             }),
             "slow" => Some(pending("Slow")),
+            _ if !text(row, "updateError").trim().is_empty() => Some(Trouble {
+                problem: true,
+                ..pending("Update failed")
+            }),
             _ => None,
         };
     }

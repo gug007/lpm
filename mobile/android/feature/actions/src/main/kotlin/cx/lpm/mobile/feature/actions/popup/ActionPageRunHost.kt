@@ -21,7 +21,8 @@ internal fun ActionPageRunHost(
     onConfirm: () -> Unit,
     onDismiss: (PageRunStep) -> Unit,
     onOpenFile: (FilePreviewKey) -> Unit,
-    onSpawnedTerminal: ((TerminalInfo) -> Unit)?
+    onSpawnedTerminal: ((TerminalInfo) -> Unit)?,
+    fixRows: AppFixRowsSlot? = null
 ) {
     when (step) {
         is PageRunStep.Inputs -> ActionInputsSheet(
@@ -53,7 +54,8 @@ internal fun ActionPageRunHost(
             session = session,
             onDismiss = { onDismiss(step) },
             onOpenFile = onOpenFile,
-            onSpawnedTerminal = onSpawnedTerminal
+            onSpawnedTerminal = onSpawnedTerminal,
+            fixRows = fixRows
         )
 
         null -> Unit

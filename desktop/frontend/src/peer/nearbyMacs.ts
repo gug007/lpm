@@ -22,17 +22,24 @@ export interface NearbyMac extends DiscoveredPeer {
   error: string;
   // It can open this computer already, so connecting adds the other direction.
   opensThis: boolean;
+  // This computer opened it until it stopped accepting it, so its row is there
+  // already and connecting brings that one back.
+  again: boolean;
 }
 
 export function nearbyMacs({
   found,
   pairedIds,
+  refused = new Map(),
   devices,
   request,
   failures,
 }: {
   found: DiscoveredPeer[];
+  // The ones this computer opens now.
   pairedIds: Set<string>;
+  // The ones that no longer accept it, by the name they have here.
+  refused?: Map<string, string>;
   devices: PeerHostDevice[];
   request: PairRequestOut | null;
   failures: FailedPairRequest[];
@@ -47,7 +54,7 @@ export function nearbyMacs({
       const device = devices.find((d) => d.hostId === m.id);
       return {
         id: m.id,
-        name: device?.name || m.name,
+        name: refused.get(m.id) || device?.name || m.name,
         hosts: m.hosts,
         port: m.port,
         dev: m.dev,
@@ -56,6 +63,7 @@ export function nearbyMacs({
         sas: waiting ? request.sas : "",
         error: waiting ? "" : (failures.find((f) => f.mac.id === m.id)?.error ?? ""),
         opensThis: !!device,
+        again: refused.has(m.id),
       };
     })
     .sort((a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id));

@@ -117,9 +117,9 @@ export function verdictAction(verdict: UpdateVerdict): string {
   return "Update";
 }
 
-/** The Review dialog's title. */
-export function reviewTitle(impact: UpdateImpact): string {
-  if (impact.stops.length > 0) return `Updating now stops ${stoppedWork(impact.stops)}`;
+/** The Review dialog's title. `on` is " on Studio" for another computer. */
+export function reviewTitle(impact: UpdateImpact, on = ""): string {
+  if (impact.stops.length > 0) return `Updating now stops ${stoppedWork(impact.stops)}${on}`;
   return `${waitedActions(impact.waits)} ${impact.waits.length === 1 ? "is" : "are"} still running`;
 }
 

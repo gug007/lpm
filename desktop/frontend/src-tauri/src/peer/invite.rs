@@ -35,6 +35,11 @@ fn time_left(host: &HostConfig) -> Duration {
     }
 }
 
+/// When the waiting invite runs out, in ms.
+pub(crate) fn expires_at(host: &HostConfig) -> i64 {
+    crate::status::now_millis() + time_left(host).as_millis() as i64
+}
+
 pub(crate) fn expired(host: &HostConfig) -> bool {
     !host.pairing_code.is_empty() && time_left(host).is_zero()
 }
@@ -277,7 +282,9 @@ mod tests {
             assert!(pair_device(&hub, "AAAA-BBBB", "Laptop", "macos", None).is_none());
 
             armed_ago(&hub, TIME_LIMIT - Duration::from_secs(30));
-            assert!(!pairing_value(&hub.host_config()).is_null());
+            let waiting = pairing_value(&hub.host_config());
+            let left = waiting["expiresAt"].as_i64().unwrap() - crate::status::now_millis();
+            assert!((29_000..=30_000).contains(&left), "{left}");
             assert!(pair_device(&hub, "AAAA-BBBB", "Laptop", "macos", None).is_some());
             assert_eq!(hub.host_config().pairing_code_armed_at, 0);
         });

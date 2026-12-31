@@ -4,7 +4,7 @@ import { MACHINE } from "../machineWords";
 import { toast } from "../notifications/toast";
 import { notifyUnattended } from "../projectNotifyGate";
 import { useAppStore } from "../store/app";
-import { isWhenDone, useSendLater, type ScheduledPrompt } from "../store/sendLater";
+import { isWhenDone, useSendLater, waitsOn, type AfterTab, type ScheduledPrompt } from "../store/sendLater";
 import { newTimeFor, sendScheduledNow, showScheduled } from "./actions";
 import { promptPreview } from "./preview";
 import { promptNoun } from "./status";
@@ -29,6 +29,11 @@ interface Words {
   description: string;
 }
 
+function waitedOnTabs(tabs: AfterTab[]): string {
+  if (tabs.length > 1) return `${tabs.length} tabs`;
+  return `${tabs[0].label || "another tab"} · ${homeOf(tabs[0].projectName)}`;
+}
+
 function wordsFor(items: ScheduledPrompt[], away: string): Words {
   if (items.length > 1) {
     return {
@@ -38,7 +43,7 @@ function wordsFor(items: ScheduledPrompt[], away: string): Words {
   }
   const [item] = items;
   const where = `${item.terminalLabel || "its terminal"} · ${homeOf(item.projectName)}`;
-  const waitedOn = item.after ? `${item.after.label || "another tab"} · ${homeOf(item.after.projectName)}` : where;
+  const waitedOn = item.after ? waitedOnTabs(waitsOn(item)) : where;
   const why = isWhenDone(item)
     ? `was waiting for ${waitedOn} to finish when lpm closed`
     : `was due ${whenLabel(item.dueAt, Date.now())} in ${where}, while ${away}`;

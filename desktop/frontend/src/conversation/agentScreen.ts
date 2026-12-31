@@ -1,3 +1,4 @@
+import { sleep } from "../sleep";
 import type { Terminal } from "@xterm/xterm";
 import { interactiveSessions } from "../components/InteractivePane";
 import { screenLines } from "../components/terminal/consoleActions";
@@ -33,7 +34,7 @@ export function screenCols(terminalId: string): number {
   return interactiveSessions.get(terminalId)?.term.cols ?? 0;
 }
 
-export const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+export { sleep };
 
 /** `read`'s first truthy answer, or null once `within` ms have gone by. */
 export async function until<T>(read: () => T | null | undefined | false, within: number): Promise<T | null> {

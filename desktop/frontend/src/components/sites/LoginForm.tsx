@@ -17,8 +17,12 @@ import {
   type SiteRow,
 } from "../../sites";
 import type { SignInCode, SignInRule, SignInShare } from "../../signin";
+import { useCodeNow } from "../../hooks/useCodeNow";
+import { useVaultLogin } from "../../hooks/useVaultLogin";
 import { BTN_PRIMARY, BTN_QUIET } from "../ui/buttons";
-import { FIELD_CLASS } from "../ui/fields";
+import { FIELD_CLASS, FIELD_WRONG } from "../ui/fields";
+import { CodeNow } from "../CodeNow";
+import { SetupKeyInput } from "../SetupKeyInput";
 import { SignInSegmented } from "../SignInSegmented";
 import { SignInProjectPicker } from "../SignInProjectPicker";
 import { FieldProblem } from "./FieldProblem";
@@ -26,8 +30,6 @@ import { LoginWarning } from "./LoginWarning";
 import { PasswordField } from "./PasswordField";
 
 const FIELD = `${FIELD_CLASS} px-2.5 py-1.5`;
-const WRONG =
-  "border-[var(--accent-red-text)]! focus:border-[var(--accent-red-text)]!";
 const LABEL =
   "flex min-w-0 flex-col gap-1 text-[11px] font-medium text-[var(--text-secondary)]";
 
@@ -44,6 +46,7 @@ export function LoginForm({
   rows,
   projects,
   touchId,
+  onePassword,
   shareable = true,
   onSave,
   onChangePassword,
@@ -60,6 +63,8 @@ export function LoginForm({
   rows: SiteRow[];
   projects: string[];
   touchId: boolean;
+  /** A login can be picked from 1Password. */
+  onePassword: boolean;
   /** False for a paired server's project: its logins are its own, and filled
    * on a computer nobody can sign in on by hand. */
   shareable?: boolean;
@@ -87,19 +92,31 @@ export function LoginForm({
   const siteField = useRef<HTMLInputElement>(null);
   const keyField = useRef<HTMLInputElement>(null);
 
+  const vault = useVaultLogin(project, editing, (has) => {
+    setUsername((typed) => (typed.trim() ? typed : has.username));
+    if (has.code) setCode((chosen) => (chosen === "none" ? "key" : chosen));
+  });
+
   const fills = rule !== "self";
-  const hadKey = editing?.code === "key";
-  const keepsPassword = !!editing && editing.rule !== "self";
-  const dropsKey = hadKey && (!fills || code !== "key");
+  // Codes from a 1Password item go with it.
+  const hadKey = editing?.code === "key" && (!editing.item || !!vault.title);
+  const hasKey = hadKey || vault.makesCode;
+  const keepsPassword = !!editing && editing.rule !== "self" && !editing.item;
+  const dropsKey =
+    editing?.code === "key" && !editing.item && (!fills || code !== "key");
+  const { made, problem: keyProblem } = useCodeNow(
+    fills && code === "key" ? key : "",
+  );
   const match = replacedLogin(rows, site, username);
   const replaced = match?.loginId === editing?.loginId ? undefined : match;
   const ready =
     !busy &&
     site.trim().length > 0 &&
     username.trim().length > 0 &&
-    (!fills || password.length > 0 || keepsPassword) &&
+    !vault.empty &&
+    (!fills || !!vault.title || password.length > 0 || keepsPassword) &&
     (share !== "pick" || picked.length > 0) &&
-    (!fills || code !== "key" || hadKey || key.trim().length > 0);
+    (!fills || code !== "key" || hasKey || key.trim().length > 0);
 
   // After the render that enables the fields again, so the wrong one can take it.
   useEffect(() => {
@@ -113,7 +130,8 @@ export function LoginForm({
     const login = {
       site: site.trim(),
       username: username.trim(),
-      password: fills ? password : "",
+      password: fills && !vault.title ? password : "",
+      ...(fills && vault.item ? { item: vault.item } : {}),
       ...chosenFields({ share, picked, code, key, rule }),
     };
     const wrong = await LoginCheck(login.site, login.key).catch(
@@ -167,7 +185,7 @@ export function LoginForm({
             <input
               ref={siteField}
               autoFocus={!editing}
-              className={`${FIELD} ${problems.site ? WRONG : ""}`}
+              className={`${FIELD} ${problems.site ? FIELD_WRONG : ""}`}
               value={site}
               onChange={(e) => {
                 setSite(e.target.value);
@@ -206,9 +224,20 @@ export function LoginForm({
                 placeholder={keepsPassword ? "Kept · type to replace" : ""}
                 disabled={busy}
                 autoFocus={changingPassword}
+                vault={{
+                  project,
+                  site,
+                  available: onePassword,
+                  item: vault.title,
+                  onPick: vault.pick,
+                  onClear: vault.clear,
+                }}
               />
             )}
           </div>
+          {fills && vault.problem && (
+            <FieldProblem id="login-vault-problem">{vault.problem}</FieldProblem>
+          )}
           {replaced && (
             <LoginWarning>
               {`${nameOf(project)} already keeps this login. Saving here replaces it, along with its ${
@@ -216,7 +245,7 @@ export function LoginForm({
                   ? "authenticator key and settings"
                   : "settings"
               }.`}
-              {!editing && fills && replaced.rule !== "self" && (
+              {!editing && fills && !vault.title && replaced.rule !== "self" && (
                 <>
                   {" "}
                   <button
@@ -252,34 +281,25 @@ export function LoginForm({
               choices={CODE_CHOICES}
               onChange={setCode}
               disabled={busy}
+              hint={code === "key" && made ? <CodeNow made={made} /> : undefined}
               detail={
                 code === "key" && (
-                  <>
-                    <input
-                      ref={keyField}
-                      aria-label="Authenticator setup key"
-                      className={`${FIELD_CLASS} px-2.5 py-1.5 font-mono text-[12px] ${problems.key ? WRONG : ""}`}
-                      value={key}
-                      onChange={(e) => {
-                        setKey(e.target.value);
-                        setProblems((p) => ({ ...p, key: undefined }));
-                      }}
-                      placeholder={
-                        hadKey
+                  <SetupKeyInput
+                    inputRef={keyField}
+                    value={key}
+                    onChange={(value) => {
+                      setKey(value);
+                      setProblems((p) => ({ ...p, key: undefined }));
+                    }}
+                    placeholder={
+                      vault.title && hasKey
+                        ? "Read from 1Password · paste one to use instead"
+                        : hadKey
                           ? "Saved key kept · paste a new one to replace it"
                           : "Setup key or otpauth:// link"
-                      }
-                      spellCheck={false}
-                      autoComplete="off"
-                      aria-invalid={!!problems.key}
-                      aria-describedby={problems.key && "login-key-problem"}
-                    />
-                    {problems.key && (
-                      <FieldProblem id="login-key-problem">
-                        {problems.key}
-                      </FieldProblem>
-                    )}
-                  </>
+                    }
+                    problem={problems.key ?? keyProblem}
+                  />
                 )
               }
             />

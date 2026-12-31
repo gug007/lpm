@@ -30,6 +30,10 @@ internal fun DemoServer.registerKeepAwakeHandlers() {
 private fun DemoServer.setKeepAwake(mode: String, minutes: Int): String? {
     if (mode !in KEEP_AWAKE_MODES) return "Unknown Keep awake mode \"$mode\"."
     if (mode == "timed" && minutes !in KEEP_AWAKE_MINUTES) return KEEP_AWAKE_TIME_ERROR
+    world.keepAwakeAgentsAfter = mode == "timed" && (
+        world.keepAwakeMode == "agents" ||
+            (world.keepAwakeMode == "timed" && world.keepAwakeAgentsAfter)
+        )
     world.keepAwakeMode = mode
     world.keepAwakeEndsAt = if (mode == "timed") nowMillis() + minutes * 60_000L else null
     return null
@@ -51,14 +55,15 @@ private fun DemoServer.extendKeepAwake(minutes: Int): String? {
     return null
 }
 
-private fun DemoServer.pushKeepAwake() {
+internal fun DemoServer.pushKeepAwake() {
     pushAfter(0.2) { mapOf("t" to "keepAwake", "state" to keepAwakeState()) }
 }
 
 private fun DemoServer.keepAwakeState(): Dict {
     val end = world.keepAwakeEndsAt
     if (end != null && end <= nowMillis()) {
-        world.keepAwakeMode = "off"
+        world.keepAwakeMode = if (world.keepAwakeAgentsAfter) "agents" else "off"
+        world.keepAwakeAgentsAfter = false
         world.keepAwakeEndsAt = null
     }
     val mode = world.keepAwakeMode
@@ -68,6 +73,14 @@ private fun DemoServer.keepAwakeState(): Dict {
         "mode" to mode,
         "active" to (mode != "off"),
         "agents" to if (mode == "agents") KEEP_AWAKE_AGENTS else 0,
+        "waiting" to 0,
+        "countWaiting" to true,
+        "agentsAfter" to world.keepAwakeAgentsAfter,
+        "sharing" to false,
+        "reach" to null,
+        "sleepAfter" to world.powerArmed,
+        "canSleep" to true,
+        "canLock" to true,
         "endsIn" to world.keepAwakeEndsAt?.let { it - nowMillis() },
         "tailMinutes" to 5,
         "screen" to true,

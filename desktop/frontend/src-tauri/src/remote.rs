@@ -67,6 +67,7 @@ pub(crate) mod answer_video;
 mod ask_alert;
 mod asked;
 pub(crate) mod away;
+mod chat_model;
 mod chat_size;
 pub(crate) mod check_log;
 mod ci_push;
@@ -78,6 +79,7 @@ mod copy_scripts;
 mod copy_work;
 mod dialog;
 mod dictation;
+mod disk_free;
 mod disk_push;
 mod drafts;
 mod duplicate;
@@ -100,6 +102,7 @@ mod mcp_text;
 mod mentions;
 mod merged_copies;
 mod message_enter;
+mod new_folder;
 mod notify_levels;
 mod one_answer;
 mod open_tab;
@@ -107,7 +110,7 @@ mod own_answer;
 mod paused;
 pub(crate) mod peer_ask;
 mod phone_jobs;
-mod power;
+pub(crate) mod power;
 mod pr_review;
 mod pr_threads;
 mod push_detail;
@@ -124,6 +127,7 @@ mod screen;
 mod shells_turn;
 mod signin;
 mod spent_code;
+mod ssh_check;
 mod stop_agent;
 mod take_back;
 mod tab_account;
@@ -132,6 +136,7 @@ mod tab_share;
 pub(crate) mod tabs;
 mod talk;
 pub(crate) mod tell_when;
+mod todo_result;
 mod todos;
 mod typed_answer;
 mod uncover;
@@ -303,6 +308,7 @@ const PHONE_FEATURES: &[&str] = &[
     crate::wakeonlan::FEATURE,
     crate::keepawake_cmds::PHONE_FEATURE,
     power::FEATURE,
+    disk_free::FEATURE,
     crate::remote_lpm_commands::FEATURE,
     crate::remote_lpm_commands::OTHER_SKILLS_FEATURE,
     crate::remote_lpm_commands::NESTED_FOLDERS_FEATURE,
@@ -333,6 +339,9 @@ const PHONE_FEATURES: &[&str] = &[
     git_pictures::FEATURE,
     issue_start::FEATURE,
     file_write::FEATURE,
+    new_folder::FEATURE,
+    ssh_check::FEATURE,
+    chat_model::FEATURE,
     talk::FEATURE,
     talk::CHANGE_FEATURE,
     tell_when::FEATURE,
@@ -340,6 +349,7 @@ const PHONE_FEATURES: &[&str] = &[
     todos::NEXT_ON_FEATURE,
     todos::RUN_IN_TAB_FEATURE,
     todos::RUN_OPEN_TAB_FEATURE,
+    todo_result::FEATURE,
     crate::aigen_limit::PHONE_FEATURE,
     crate::copyports_app::PHONE_FEATURE,
     crate::copy_scripts::PHONE_FEATURE,
@@ -2333,6 +2343,17 @@ fn result_reply(kind: &str, r: Result<(), String>) -> Value {
     }
 }
 
+/// `result_reply` with what was asked to start, so the phone can say under it why
+/// it didn't.
+fn start_reply(kind: &str, name: &str, service: Option<&str>, r: Result<(), String>) -> Value {
+    let mut reply = result_reply(kind, r);
+    reply["name"] = json!(name);
+    if let Some(service) = service {
+        reply["service"] = json!(service);
+    }
+    reply
+}
+
 /// The `limits`/`limits-changed` payload: the agent usage-limit snapshot plus
 /// whether Claude reporting is switched on for this Mac. Without the flag the
 /// phone cannot tell "off here" from "no Claude session yet". `now` is this
@@ -3614,7 +3635,7 @@ fn handle_msg(
             let name = str_field("name").unwrap_or_default();
             let profile = str_field("profile").unwrap_or_default();
             let r = crate::portpolicy::start_project(app, &name, &profile);
-            send(ws, result_reply("start", r))?;
+            send(ws, start_reply("start", &name, None, r))?;
         }
         "stop" => {
             let name = str_field("name").unwrap_or_default();
@@ -3629,7 +3650,8 @@ fn handle_msg(
             let (app, out) = (app.clone(), out.clone());
             std::thread::spawn(move || {
                 let r = crate::portpolicy::toggle_service(&app, &name, &service);
-                let _ = out.try_send(result_reply("toggleService", r).to_string());
+                let reply = start_reply("toggleService", &name, Some(&service), r);
+                let _ = out.try_send(reply.to_string());
             });
         }
         // Restart one service (stopping its process first) or stop it outright —
@@ -3641,12 +3663,13 @@ fn handle_msg(
             let (app, out, verb) = (app.clone(), out.clone(), t.to_string());
             std::thread::spawn(move || {
                 let state = app.state::<services::ServiceState>();
+                let (n, s) = (name.clone(), service.clone());
                 let r = if verb == "restartService" {
-                    services::restart_project_service(app.clone(), state, name, service)
+                    services::restart_project_service(app.clone(), state, n, s)
                 } else {
-                    services::stop_project_service(app.clone(), state, name, service)
+                    services::stop_project_service(app.clone(), state, n, s)
                 };
-                let _ = out.try_send(result_reply(&verb, r).to_string());
+                let _ = out.try_send(start_reply(&verb, &name, Some(&service), r).to_string());
             });
         }
         // Leave a crashed service down instead of starting it again.
@@ -5319,6 +5342,7 @@ fn handle_msg(
         }
         "updateCheck" | "updateInstall" | "updateCancel" | "updateSchedule"
         | "updateUnschedule" => crate::remote_update::handle(app, out, t, &v),
+        "disk" | "diskClean" => disk_free::handle(app, out, t),
         "power" | "lockScreen" | "sleepNow" | "sleepWhenIdle" => power::handle(app, out, t, &v),
         "keepAwake" | "keepAwakeSet" => {
             let reply = crate::keepawake_cmds::answer_phone(t, &v);
@@ -5354,6 +5378,7 @@ fn handle_msg(
         "todos" | "todoAdd" | "todoUpdate" | "todoMove" | "todoRemove" | "todoRun" => {
             send(ws, todos::handle(hub, app, t, &v))?;
         }
+        "todoResult" => todo_result::handle(hub, app, out, &v),
         "queued" | "queuePrompt" | "queuedSendNow" | "queuedResume" | "queuedRemove" => {
             send(ws, queued::handle(hub, app, t, &v))?;
         }
@@ -5375,6 +5400,8 @@ fn handle_msg(
             copy_work::handle(out, t, &v)
         }
         "writeFile" => file_write::handle(out, &v),
+        "makeDir" => send(ws, new_folder::reply(&v))?,
+        "checkSshProject" => ssh_check::handle(out, &v),
         "answers" => {
             let id = str_field("id").unwrap_or_default();
             let session = hub.agent_session(&id);
@@ -5414,6 +5441,7 @@ fn handle_msg(
         "stopAgent" => stop_agent::handle(hub, app, out, &v),
         "takeBack" => take_back::handle(hub, app, out, &v),
         "setAgentMode" => agent_mode::handle(hub, app, out, &v),
+        "chatModel" | "setChatModel" => chat_model::handle(app, out, &v),
         "startCheck" | "startFix" => crate::startcheck::phone::handle(app, out, t, &v),
         "undoTurns" | "undoTurnPlan" | "undoTurn" | "undoTurnRedo" | "undoFilePlan" | "undoFile" => {
             undo_turn::handle(app, out, t, &v)

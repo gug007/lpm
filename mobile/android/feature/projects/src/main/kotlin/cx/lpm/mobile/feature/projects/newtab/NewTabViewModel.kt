@@ -64,7 +64,9 @@ data class NewTabUiState(
     val accounts: NewTabAccounts? = null,
     /** The account picked for this tab alone; null leaves it to the project. */
     val account: SessionAccount? = null,
-    val step: ActionRunStep? = null
+    val step: ActionRunStep? = null,
+    /** The computer the tab opens on. */
+    val computer: String = "your computer"
 ) {
     val option: LaunchpadOption? = tabs?.flatMap { it.options }?.firstOrNull { it.id == picked }
 
@@ -76,6 +78,13 @@ data class NewTabUiState(
 
     /** The modes the bare agent takes. */
     val modes: List<AgentModeOption> get() = bareAgent?.modes?.takeUnless { remote }.orEmpty()
+
+    /**
+     * The picked option's agent when the Mac doesn't have it. An SSH project's runs on its
+     * host, which the Mac can't ask.
+     */
+    val missingAgent: AgentOption? = option?.takeIf { it.startsByName && !remote }
+        ?.let { o -> options?.firstOrNull { it.id == o.agent && it.missing != null } }
 
     /** A remembered agent can't show as picked until the Mac says it still offers it. */
     val awaitingOptions: Boolean get() = options == null && picked != TERMINAL
@@ -89,6 +98,7 @@ private data class Offer(
     val tabs: List<LaunchpadTab>?,
     val canResume: Boolean,
     val remote: Boolean,
+    val computer: String?,
     /** By agent. */
     val accounts: Map<String, NewTabAccounts>
 )
@@ -173,6 +183,7 @@ class NewTabViewModel @AssistedInject constructor(
                 },
                 canResume = live != null && agents.canResumeSessions(live),
                 remote = live?.isRemote == true,
+                computer = s.state.value.activeRecord?.displayName,
                 accounts = accounts
             )
         }.distinctUntilChanged()
@@ -181,7 +192,8 @@ class NewTabViewModel @AssistedInject constructor(
                 options = o.options,
                 tabs = o.tabs,
                 canResume = o.canResume,
-                remote = o.remote
+                remote = o.remote,
+                computer = o.computer ?: idle(p).computer
             )
             state.copy(
                 pick = fitted(p.pick, state.bareAgent, o.options),
@@ -202,8 +214,26 @@ class NewTabViewModel @AssistedInject constructor(
 
     /** The sheet came up: ask what the Mac can start now. */
     fun onAppear() {
-        session?.store<AgentLaunchStore>()?.loadOptions()
+        val agents = session?.store<AgentLaunchStore>()
+        if (prompt.value.isEmpty()) prompt.value = agents?.keptTask(project).orEmpty()
+        agents?.loadOptions()
         session?.loadLaunchAccounts()
+    }
+
+    /** Asks again whether the missing agent is there. */
+    fun checkAgents() {
+        session?.store<AgentLaunchStore>()?.loadOptions()
+    }
+
+    /**
+     * Installs the picked agent in a tab, where it can be read. The pick and the task stay
+     * for when it's there.
+     */
+    fun install(onSpawn: (TerminalInfo) -> Unit) {
+        val option = uiState.value.option ?: return
+        memory.saveOption(option.id)
+        session?.store<AgentLaunchStore>()
+            ?.installAgent(project, option.agent, prompt.value, onSpawn)
     }
 
     fun pickTerminal() {
@@ -249,6 +279,7 @@ class NewTabViewModel @AssistedInject constructor(
      */
     fun open(onSpawn: (TerminalInfo) -> Unit): Boolean {
         val state = uiState.value
+        if (state.missingAgent != null) return false
         val option = state.option
         memory.saveOption(option?.id ?: TERMINAL)
         val action = option?.action
@@ -305,7 +336,9 @@ class NewTabViewModel @AssistedInject constructor(
     private fun task() = prompt.value.trimmingWhitespace()
 
     private fun launch(launch: AgentLaunch, onSpawn: (TerminalInfo) -> Unit) {
-        session?.store<AgentLaunchStore>()?.newTerminal(project, launch, onSpawn)
+        val agents = session?.store<AgentLaunchStore>() ?: return
+        if (launch.agent.isNotEmpty()) agents.dropKeptTask(project)
+        agents.newTerminal(project, launch, onSpawn)
     }
 
     /**
@@ -321,6 +354,7 @@ class NewTabViewModel @AssistedInject constructor(
         option.group?.let { group ->
             group.lastUsedKey(action)?.let { actionMemory.rememberChild(project, group.name, it) }
         }
+        session?.store<AgentLaunchStore>()?.dropKeptTask(project)
         session?.store<ActionsStore>()?.runAction(
             project,
             action.name,

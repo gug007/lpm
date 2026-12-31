@@ -1,4 +1,3 @@
-import { toast } from "../notifications/toast";
 import {
   ARROW_DOWN,
   codexChangeBanners,
@@ -17,7 +16,7 @@ import {
 } from "../agentModelSwitch";
 import { mergeAgentModelPick } from "../store/agentModelPicks";
 import { sendTerminalInput } from "../terminal-io";
-import { submitWhenFree, waitFor, type ModelSwitchRun } from "./modelSwitchRun";
+import { submitWhenFree, tellWhy, waitFor, type ModelSwitchRun } from "./modelSwitchRun";
 
 // The ceilings are generous — a busy pane can be mid-animation — but bounded,
 // because the fallback (close the picker, say so) is always better than hanging
@@ -38,26 +37,26 @@ const ENTER = "\r";
 // open it, read the rows off the pane, step the cursor onto the row it wants,
 // and confirm. Every step is verified against the pane rather than timed, and a
 // step that never lands closes the picker and says why instead of leaving a
-// half-driven menu on screen.
-export async function applyCodex(run: ModelSwitchRun): Promise<void> {
+// half-driven menu on screen. True once Codex says it switched.
+export async function applyCodex(run: ModelSwitchRun): Promise<boolean> {
   const { target, submit } = run;
   // A picker already on screen would swallow the "/model" text and confirm
   // whatever row its cursor sits on, so never type into one.
   if (codexPickerView(run.screen())) {
-    toast.error("Close the picker open in this terminal first.");
-    return;
+    tellWhy(run, "Close the picker open in this terminal first.");
+    return false;
   }
   const bannersBefore = codexChangeBanners(run.screen());
   const opened = await submitWhenFree(run, "/model");
   if (opened !== "sent") {
-    if (opened === "busy") toast.error("Couldn't reach Codex — the terminal is still busy.");
-    return;
+    if (opened === "busy") tellWhy(run, "Couldn't reach Codex — the terminal is still busy.");
+    return false;
   }
 
   const models = await waitForPicker(run, (v) => v.kind === "model", PICKER_OPEN_MS);
   if (!models) {
     await abort(run, "Couldn't open Codex's model picker — is it mid-turn?");
-    return;
+    return false;
   }
 
   // An effort-only pick still has to walk the model list, so it re-picks the row
@@ -72,26 +71,26 @@ export async function applyCodex(run: ModelSwitchRun): Promise<void> {
         ? `Codex's picker doesn't offer ${modelLabel("codex", target.model)} — start it with "codex -m ${target.model}".`
         : "Couldn't tell which model Codex is running.",
     );
-    return;
+    return false;
   }
   if (!(await choose(run, found))) {
     await abort(run, "Couldn't drive Codex's model picker.");
-    return;
+    return false;
   }
 
   const efforts = await waitForPicker(run, (v) => v.kind === "effort", PICKER_STEP_MS);
   if (!efforts) {
     await abort(run, "Codex didn't ask for a reasoning level.");
-    return;
+    return false;
   }
 
   if (target.effort) {
-    if (!(await chooseEffort(run, efforts, target.effort))) return;
+    if (!(await chooseEffort(run, efforts, target.effort))) return false;
   } else if (!(await send(run, ENTER))) {
     // A model-only pick takes the level Codex already highlights, which is that
     // model's own default.
     await abort(run, "Couldn't drive Codex's reasoning-level picker.");
-    return;
+    return false;
   }
 
   // Confirmed by a *new* banner, never by one that was already on screen: an
@@ -106,9 +105,10 @@ export async function applyCodex(run: ModelSwitchRun): Promise<void> {
   }, PICKER_CONFIRM_MS);
   if (!applied) {
     await abort(run, "Codex didn't confirm the switch — check the terminal.");
-    return;
+    return false;
   }
   mergeAgentModelPick(run.terminalId, applied);
+  return true;
 }
 
 function reached(target: ModelPick, pick: ModelPick): boolean {
@@ -211,7 +211,7 @@ async function abort(run: ModelSwitchRun, message: string): Promise<void> {
     // next pass backs out of the one behind it.
     if (closed) break;
   }
-  toast.error(message);
+  tellWhy(run, message);
 }
 
 async function send(run: ModelSwitchRun, keys: string): Promise<boolean> {

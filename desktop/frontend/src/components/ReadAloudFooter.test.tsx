@@ -9,6 +9,8 @@ type Reading = {
   source: string | null;
   origin: { projectName: string; terminalId: string; label: string } | null;
   text: string;
+  parts: number[];
+  held: boolean;
   at: number | null;
   progress: number;
   duration: number;
@@ -18,6 +20,7 @@ const calls = vi.hoisted(() => ({
   togglePause: vi.fn(),
   seekBack: vi.fn(),
   seekTo: vi.fn(),
+  skipPart: vi.fn(),
   stopReading: vi.fn(),
 }));
 const goToReading = vi.hoisted(() => vi.fn());
@@ -29,6 +32,7 @@ vi.mock("../store/tts", () => {
     source: null,
     origin: null,
     text: "",
+parts: [], held: false,
     at: null,
     progress: 0,
     duration: 0,
@@ -36,6 +40,10 @@ vi.mock("../store/tts", () => {
   return { useTTSStore: (select: (s: object) => unknown) => stores.tts((s) => select({ ...s, ...calls })) };
 });
 vi.mock("../tts/goToReading", () => ({ goToReading }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ label: "main", onFocusChanged: async () => () => {}, listen: async () => () => {} }),
+}));
+vi.mock("./ReadAloudOffer", () => ({ ReadAloudOffer: () => <p>offer</p> }));
 vi.mock("./TTSSpeedMenu", () => ({ TTSSpeedMenu: () => <button type="button">1.5×</button> }));
 
 import { useFooterReadAloud } from "../store/readAloudDock";
@@ -54,7 +62,7 @@ const player = () => host.querySelector('[role="group"][aria-label="Reading alou
 const show = (node: React.ReactNode) => act(() => root.render(node));
 
 function Footer() {
-  return useFooterReadAloud() ? <ReadAloudFooter projectName="storefront" /> : null;
+  return useFooterReadAloud() === "player" ? <ReadAloudFooter projectName="storefront" /> : null;
 }
 
 beforeEach(() => {
@@ -66,6 +74,7 @@ beforeEach(() => {
     source: TEXT,
     origin: ORIGIN,
     text: TEXT,
+parts: [0, TEXT.indexOf("I\'ll")], held: false,
     at: TEXT.indexOf("them"),
     progress: 40,
     duration: 31,

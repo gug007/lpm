@@ -57,6 +57,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
 
     internal val client: LpmClient? get() = session.client
     private val copies = ProjectCopies(session, mutable)
+    private val refusals = StartRefusals(mutable, session.alerts)
 
     /** The undo window of [PendingAgentArchive]. */
     internal val agentArchiveWindow = UndoWindow(session.scope)
@@ -119,6 +120,9 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
                 this.client?.requestProjects()
             }
         }
+        c.onStartReply = refusals::startAnswered
+        c.onToggleReply = refusals::toggleAnswered
+        c.onRestartReply = refusals::restartAnswered
         c.onProjectsChanged = {
             c.requestProjects()
             c.requestSidebar()
@@ -168,8 +172,11 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     override fun reset() {
         agentArchiveWindow.cancel()
         copies.reset()
+        refusals.linkLost()
         mutable.value = ProjectsState()
     }
+
+    override fun onConnectionReset() = refusals.linkLost()
 
     override fun flushPending() = finishPendingAgentArchive()
 
@@ -199,9 +206,15 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             val toggles = s.pendingServiceToggle.mapValues { (name, pending) ->
                 val project = projects.firstOrNull { it.name == name } ?: return@mapValues pending
                 val runningNow = project.liveServiceNames
-                pending.filter { (service, desired) -> (service in runningNow) != desired }
+                pending.filter { (service, desired) ->
+                    (service in runningNow) != desired || refusals.isRestarting(name, service)
+                }
             }
-            s.copy(pendingRun = pendingRun, pendingServiceToggle = toggles)
+            s.copy(
+                pendingRun = pendingRun,
+                pendingServiceToggle = toggles,
+                startRefusals = StartRefusals.left(s)
+            )
         }
     }
 
@@ -245,6 +258,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
     internal fun launch(project: String, profile: String) {
         session.whenConnected(startVerb(profile), project) { c ->
             markRunPending(project, desired = true)
+            refusals.starting(project)
             c.startProject(project, profile)
         }
     }
@@ -311,6 +325,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             if (!desired && canRestartServices) {
                 c.stopService(project, service)
             } else {
+                refusals.toggling(project, service, desired)
                 c.toggleService(project, service)
             }
         }
@@ -324,8 +339,11 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
         session.whenConnected("Restart $service", project) { c ->
             markServicePending(project, service, desired = true)
             if (canRestartServices) {
+                val running = state.value.serviceRunning(project, service)
+                refusals.restarting(project, service, running)
                 c.restartService(project, service)
             } else if (!state.value.serviceRunning(project, service)) {
+                refusals.toggling(project, service, desired = true)
                 c.toggleService(project, service)
             }
         }
@@ -361,6 +379,7 @@ class ProjectsStore(internal val session: MacSession) : SessionStore {
             delay(PENDING_TIMEOUT_MS)
             if (state.value.pendingServiceToggle[project]?.get(service) == desired) {
                 setServiceToggle(project, service, null)
+                refusals.restartSettled(project, service)
             }
         }
     }

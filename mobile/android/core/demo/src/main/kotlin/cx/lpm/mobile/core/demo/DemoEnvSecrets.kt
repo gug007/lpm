@@ -67,7 +67,7 @@ private fun vaultFields(title: String): List<Dict> {
     }
 }
 
-private fun DemoServer.secretState(value: String, secret: EnvSecret, ask: Boolean): Dict {
+internal fun DemoServer.secretState(value: String, secret: EnvSecret, ask: Boolean): Dict {
     fun state(state: String, message: String = "") = mapOf("state" to state, "message" to message)
     if (value in world.keptSecrets) return state("found")
     if (secret.store == EnvSecret.Store.Keychain) {

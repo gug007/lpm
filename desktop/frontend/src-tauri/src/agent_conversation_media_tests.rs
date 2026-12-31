@@ -116,6 +116,7 @@ fn a_video_brings_its_poster_and_chapters() {
     fs::write(folder.join("how-lpm-works.mp4"), b"not really a video").unwrap();
     fs::write(folder.join("thumbnail.jpg"), b"jpg").unwrap();
     fs::write(folder.join("chapters.txt"), "0:00 Intro\n0:42 Projects\n").unwrap();
+    fs::write(folder.join("how-lpm-works.vtt"), "WEBVTT\n").unwrap();
 
     let text = format!(
         "Your video:\n{}",
@@ -129,6 +130,10 @@ fn a_video_brings_its_poster_and_chapters() {
     assert_eq!(
         media[0].poster.as_deref(),
         Some(folder.join("thumbnail.jpg").to_string_lossy().as_ref())
+    );
+    assert_eq!(
+        media[0].captions.as_deref(),
+        Some(folder.join("how-lpm-works.vtt").to_string_lossy().as_ref())
     );
     assert_eq!(media[0].chapters.len(), 2);
     assert_eq!(media[0].chapters[1].title, "Projects");
@@ -188,4 +193,25 @@ fn each_answer_gets_what_it_names() {
     assert_eq!(media[0][0].path, video.to_string_lossy());
     assert_eq!(media[0][0].kind, Kind::Video);
     assert!(media[1].is_empty());
+}
+
+#[test]
+fn a_sound_is_named_with_its_length_and_says_when_its_gone() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut wav = b"RIFF\0\0\0\0WAVEfmt \x10\0\0\0\x01\0\x01\0\xc0\x5d\0\0\x80\xbb\0\0\x02\0\x10\0data".to_vec();
+    wav.extend(96_000u32.to_le_bytes());
+    wav.resize(wav.len() + 96_000, 0);
+    fs::write(dir.path().join("welcome.wav"), wav).unwrap();
+    let deleted = dir.path().join("old.mp3").to_string_lossy().into_owned();
+
+    let text = "It's at `./welcome.wav`, instead of ./old.mp3 and ./never.mp3.".replace("./old.mp3", &deleted);
+    let media = found_in(&text, dir.path(), &[deleted.as_str()]);
+
+    assert_eq!(media.len(), 2);
+    let (sound, gone) = (&media[0], &media[1]);
+    assert_eq!((sound.kind, sound.made, sound.gone), (Kind::Audio, true, false));
+    assert_eq!(sound.duration, Some(2.0));
+    assert_eq!((gone.path.as_str(), gone.gone), (deleted.as_str(), true));
+    assert_eq!(gone.duration, None);
+    assert_eq!(serde_json::to_value(sound).unwrap()["kind"], "audio");
 }

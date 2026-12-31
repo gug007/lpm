@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
+import { useKeepAwakeSession } from "../../hooks/useKeepAwakeSession";
 import { projectHotkeyLabel } from "../../hooks/useSidebarProjectKeys";
-import { actionActs, archivedActs, commandActs, gitActs, projectActs, serviceActs, settingActs, skillActs, tabActs, terminalActs, todoActs } from "../../palette/acts";
+import { actionActs, archivedActs, awakeActs, commandActs, gitActs, projectActs, serviceActs, settingActs, skillActs, tabActs, terminalActs, todoActs } from "../../palette/acts";
 import { actionItems } from "../../palette/sources/actions";
 import { archivedItems } from "../../palette/sources/archived";
+import { awakeItems } from "../../palette/sources/awake";
 import { commandItems } from "../../palette/sources/commands";
 import { gitItems } from "../../palette/sources/git";
-import { projectItems } from "../../palette/sources/projects";
+import { awayProjectItems, projectItems } from "../../palette/sources/projects";
 import { serviceItems } from "../../palette/sources/services";
 import { settingItems } from "../../palette/sources/settings";
 import { skillItems } from "../../palette/sources/skills";
@@ -14,8 +16,11 @@ import { newTerminalItems } from "../../palette/sources/terminals";
 import { todoItems } from "../../palette/sources/todos";
 import { whereDetail, type Machines } from "../../palette/sources/where";
 import type { PaletteItem } from "../../palette/types";
+import { awayProjectsOf, useAwayProjects } from "../../peer/awayProjects";
 import { peerSlugOf } from "../../peer/markers";
+import type { PeerClient } from "../../peer/usePeerState";
 import { buildSearchEntries } from "../../settings-registry";
+import { hasSitesPage } from "../../sitesPage";
 import { useAppStore } from "../../store/app";
 import { useAgentProblems } from "../../store/agentProblems";
 import { useComposerStore } from "../../store/composer";
@@ -36,7 +41,10 @@ import { usePalettePulls } from "./usePalettePulls";
 // Everything the palette can reach, read from the stores the rest of the app
 // already keeps. Mounted only while the palette is up, so none of it is
 // watched the rest of the time.
-export function usePaletteItems(machines: Machines): { items: PaletteItem[]; projects: ProjectInfo[] } {
+export function usePaletteItems(
+  machines: Machines,
+  peers: PeerClient[],
+): { items: PaletteItem[]; projects: ProjectInfo[] } {
   const view = useAppStore((s) => s.view);
   const lastProject = useAppStore((s) => s.selected);
   const selected = view === "projects" ? lastProject : null;
@@ -78,6 +86,13 @@ export function usePaletteItems(machines: Machines): { items: PaletteItem[]; pro
     () => projectItems(projects, selected, recent, projectActs, machines),
     [projects, selected, recent, machines],
   );
+  const lastKnown = useAwayProjects();
+  const awayRows = useMemo(() => {
+    const away = peers.filter((peer) => !peer.connected).flatMap((peer) => awayProjectsOf(peer, lastKnown));
+    // One that has just dropped is still listed for a moment.
+    const gone = away.filter((there) => !projects.some((p) => p.name === there.name));
+    return awayProjectItems(gone, projectActs.open, machines);
+  }, [peers, lastKnown, projects, machines]);
   const archivedRows = useMemo(() => archivedItems(archived, now, archivedActs, machines), [archived, now, machines]);
   const services = useMemo(
     () => serviceItems(projects, selected, serviceActs, machines),
@@ -87,7 +102,9 @@ export function usePaletteItems(machines: Machines): { items: PaletteItem[]; pro
   const selectedLabel = selected
     ? (whereDetail(displayNameForProjectName(selected, projects), selected, machines) ?? "")
     : "";
-  const root = projects.find((p) => p.name === selected)?.root ?? "";
+  const selectedProject = projects.find((p) => p.name === selected);
+  const root = selectedProject?.root ?? "";
+  const hasSites = !!selected && hasSitesPage(selected, !!selectedProject?.isRemote, peers);
   const git = usePaletteGit(root);
   const pulls = usePalettePulls(selected ?? "", root, git);
   const gitRows = useMemo(
@@ -100,9 +117,12 @@ export function usePaletteItems(machines: Machines): { items: PaletteItem[]; pro
   const skills = useMemo(() => skillItems(skillLists, selected, skillActs), [skillLists, selected]);
   const todoRows = useMemo(() => todoItems(todos, projects, todoActs, machines), [todos, projects, machines]);
   const settings = useMemo(
-    () => settingItems(buildSearchEntries({ experimentalTTS }), settingActs),
+    // Disk space itself is a command.
+    () => settingItems(buildSearchEntries({ experimentalTTS }).filter((e) => e.id !== "disk.page"), settingActs),
     [experimentalTTS],
   );
+  const { state: awake, endsAt } = useKeepAwakeSession(null);
+  const awakeRows = useMemo(() => awakeItems(awake && { state: awake, endsAt }, awakeActs, now), [awake, endsAt, now]);
   const duplicateShortcut = projectHotkeyLabel(hotkeys, "duplicateProject");
   // Shared as the tab menu shares it: a terminal tab, of a project on this computer.
   const shareTab = useMemo(() => {
@@ -119,11 +139,12 @@ export function usePaletteItems(machines: Machines): { items: PaletteItem[]; pro
               label: selectedLabel,
               duplicateShortcut,
               tab: shareTab,
+              hasSites,
             }
           : null,
         commandActs,
       ),
-    [selected, selectedLabel, duplicateShortcut, shareTab],
+    [selected, selectedLabel, duplicateShortcut, shareTab, hasSites],
   );
 
   const newTerminals = useMemo(
@@ -139,6 +160,7 @@ export function usePaletteItems(machines: Machines): { items: PaletteItem[]; pro
     () => [
       ...tabs,
       ...projectRows,
+      ...awayRows,
       ...archivedRows,
       ...services,
       ...actions,
@@ -147,9 +169,10 @@ export function usePaletteItems(machines: Machines): { items: PaletteItem[]; pro
       ...commands,
       ...skills,
       ...todoRows,
+      ...awakeRows,
       ...settings,
     ],
-    [tabs, projectRows, archivedRows, services, actions, gitRows, newTerminals, commands, skills, todoRows, settings],
+    [tabs, projectRows, awayRows, archivedRows, services, actions, gitRows, newTerminals, commands, skills, todoRows, awakeRows, settings],
   );
   return { items, projects };
 }

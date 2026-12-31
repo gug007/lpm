@@ -7,6 +7,8 @@ import cx.lpm.mobile.core.data.actions.ActionMemory
 import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.session.MacSession
 import cx.lpm.mobile.core.data.session.MacSessions
+import cx.lpm.mobile.core.data.session.SessionAlerts
+import cx.lpm.mobile.core.data.terminals.TerminalsStore
 import cx.lpm.mobile.core.model.LaunchpadOption
 import cx.lpm.mobile.core.model.LaunchpadTab
 import cx.lpm.mobile.core.model.SessionKey
@@ -26,7 +28,14 @@ import kotlinx.coroutines.flow.stateIn
 
 /** The Fix with … rows another feature shows, and the action inputs or confirmation up. */
 @Immutable
-data class AgentFixUiState(val tabs: List<LaunchpadTab>? = null, val step: ActionRunStep? = null)
+data class AgentFixUiState(
+    val tabs: List<LaunchpadTab>? = null,
+    val step: ActionRunStep? = null,
+    /** Its tab is on its way: a second press would open a second one. */
+    val starting: Boolean = false,
+    /** What the machine refused, for a screen where nothing else says it. */
+    val alerts: SessionAlerts.Alerts = SessionAlerts.Alerts()
+)
 
 /**
  * The CI sheet's Fix with … rows for another feature's screen (the commit sheet's hook
@@ -54,8 +63,15 @@ class AgentFixViewModel @AssistedInject constructor(
 
     val uiState: StateFlow<AgentFixUiState> = sessions.session(sessionKey)
         .flatMapLatest { s ->
-            s?.let { combine(fixTabs(it, project, actionMemory), fixer.step, ::AgentFixUiState) }
-                ?: flowOf(AgentFixUiState())
+            if (s == null) return@flatMapLatest flowOf(AgentFixUiState())
+            combine(
+                fixTabs(s, project, actionMemory),
+                fixer.step,
+                s.store<TerminalsStore>().state,
+                s.alerts.alerts
+            ) { tabs, step, terminals, alerts ->
+                AgentFixUiState(tabs, step, project in terminals.creatingTerminals, alerts)
+            }
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AgentFixUiState())
 
@@ -78,6 +94,14 @@ class AgentFixViewModel @AssistedInject constructor(
         fixer.submitInputs(values, onSpawn)
 
     fun confirm(onSpawn: (TerminalInfo) -> Unit) = fixer.confirm(onSpawn)
+
+    fun dismissError() {
+        session?.alerts?.dismissError()
+    }
+
+    fun dismissNotice() {
+        session?.alerts?.dismissNotice()
+    }
 
     /** Cancel the inputs or the confirmation, if still showing. */
     fun dismissStep(shown: ActionRunStep) = fixer.dismissStep(shown)

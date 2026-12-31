@@ -43,7 +43,7 @@ impl<W: Write> Flow<'_, W> {
     /// here and on the phone, with Cancel and "Sign in myself".
     fn ask_approval(&mut self) {
         match &self.session {
-            Some(session) => session.set(APPROVING, None, None),
+            Some(session) => session.set(APPROVING, None),
             None => {
                 self.session(APPROVING);
             }
@@ -95,5 +95,9 @@ impl<W: Write> fill::Person for Flow<'_, W> {
             return Err(fill::Failure::Gone);
         }
         Ok(())
+    }
+
+    fn another_account(&self) -> bool {
+        self.another
     }
 }

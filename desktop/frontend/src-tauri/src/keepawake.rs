@@ -115,6 +115,14 @@ impl State {
         }
     }
 
+    fn reach(&self, on_power: impl FnOnce() -> bool) -> Option<&'static str> {
+        (self.report(on_power) == "awake").then_some(if self.phones {
+            "phones"
+        } else {
+            "computers"
+        })
+    }
+
     /// How the session's hold is doing: "idle" without a session, "failed",
     /// "awake", "battery" (on battery, which the session doesn't hold on) or
     /// "low" (below its battery floor).
@@ -177,10 +185,13 @@ fn notify() {
 /// The Keep awake switch and whether phones may reach this machine (remote
 /// control on), both saved with the phone settings. Safe to call repeatedly.
 pub(crate) fn set_for_phones(switch_on: bool, remote_on: bool) {
-    update(|st| {
+    let changed = update(|st| {
         st.switch_on = switch_on;
         st.phones = remote_on;
     });
+    if changed {
+        crate::keepawake_session::refresh();
+    }
 }
 
 /// Whether other computers may reach this machine (Allow control on). Safe to
@@ -285,6 +296,15 @@ pub(crate) fn status() -> &'static str {
         return "unsupported";
     }
     STATE.lock().unwrap().report(platform::on_power)
+}
+
+/// What Keep awake while reachable holds this machine for now: "phones" while
+/// remote control is on, "computers" for Allow control alone.
+pub(crate) fn reach() -> Option<&'static str> {
+    if !platform::supported() {
+        return None;
+    }
+    STATE.lock().unwrap().reach(platform::on_power)
 }
 
 /// How a Keep awake session's hold is doing: "unsupported", "idle" (no session

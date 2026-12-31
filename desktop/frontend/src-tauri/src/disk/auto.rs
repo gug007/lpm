@@ -1,15 +1,15 @@
 //! Cleaning up by itself: what is ticked on the Disk space page, once it hasn't
 //! been used for as long as the owner said, while nobody is at the computer and
 //! it's plugged in, or right away on a disk that is nearly full. What can't be
-//! restored only with the owner's word for it. Off until someone turns it on;
-//! until then lpm only says when the disk is getting full (low.rs).
-use super::history::{self, By, Past};
-use super::sizes::Seen;
-use super::{picks, saved, strays, waiting, Cleaned, Group, Item, Look, Place};
+//! restored only with the owner's word for it. Off until someone turns it on. lpm
+//! says when the disk is getting full either way (low.rs).
+use super::history::{self, Past};
+use super::sizes::{Grew, Seen};
+use super::{picks, saved, strays, waiting, Cleaned, Item, Look, Place};
 use crate::keepawake_hold::{self, Flags};
 use crate::rt::AppHandle;
 use crate::{away, config, diskspace, foldersize};
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::cell::RefCell;
 use std::collections::VecDeque;
 use std::path::PathBuf;
@@ -18,15 +18,20 @@ use std::sync::OnceLock;
 use std::time::{Duration, SystemTime};
 use tauri::Emitter;
 
+pub(crate) mod asked;
+mod kept;
 mod low;
 mod notice;
 mod plan;
+pub(crate) mod room;
+mod waits;
 mod wanted;
-use low::LowSpace;
-pub(super) use notice::say_waited;
+use kept::{Cleanup, Gone, Kept};
+pub(super) use notice::{say_freed_from_phone, say_waited};
 pub(crate) use notice::{from_peer, DONE_EVENT, LOW_EVENT};
-use plan::Plan;
+use plan::{Plan, Why};
 pub(crate) use plan::{BELOW_GB, EVERY, GB, SETTINGS_KEY, UNUSED_DAYS};
+use waits::Waits;
 use wanted::is_wanted;
 
 /// The page's word that a cleanup started, went on or ended, or that what waits to
@@ -39,68 +44,6 @@ const LOOK_AGAIN: Duration = Duration::from_secs(10 * 60);
 const STAND_BY: Duration = Duration::from_secs(60 * 60);
 
 static WAKE: OnceLock<Sender<()>> = OnceLock::new();
-
-/// What is kept between starts, in `~/.lpm/disk-cleanup.json`.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Kept {
-    /// When it was turned on, in Unix seconds.
-    on_since: Option<u64>,
-    last: Option<Cleanup>,
-    /// The latest one before `last` that freed something: one that finds nothing
-    /// mustn't take the list of what went from the page.
-    earlier: Option<Cleanup>,
-    low: LowSpace,
-}
-
-/// One cleanup, however many times someone coming back cut it short.
-#[derive(Clone, Debug, Default, PartialEq, Deserialize, Serialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Cleanup {
-    started: u64,
-    finished: Option<u64>,
-    cleaned: Vec<Gone>,
-    /// The disk was nearly full, so it didn't wait until nobody was around.
-    urgent: bool,
-}
-
-#[derive(Clone, Debug, PartialEq, Deserialize, Serialize)]
-struct Gone {
-    group: Group,
-    name: String,
-    freed: u64,
-}
-
-impl Kept {
-    fn is_partway(&self) -> bool {
-        self.last
-            .as_ref()
-            .is_some_and(|last| last.finished.is_none())
-    }
-
-    fn begin(&mut self, urgent: bool) {
-        let new = Cleanup {
-            started: now(),
-            urgent,
-            ..Cleanup::default()
-        };
-        let before = self.last.replace(new);
-        self.earlier = before
-            .filter(|last| !last.cleaned.is_empty())
-            .or(self.earlier.take());
-    }
-}
-
-impl Cleanup {
-    fn past(&self) -> Past {
-        let gone = |gone: &Gone| history::Gone::new(gone.group, &gone.name, gone.freed);
-        Past {
-            at: self.started,
-            by: By::Lpm,
-            cleaned: self.cleaned.iter().map(gone).collect(),
-        }
-    }
-}
 
 /// The ones kept here, for a history that was started later.
 pub(super) fn past() -> Vec<Past> {
@@ -162,6 +105,7 @@ pub(crate) fn start(app: AppHandle) {
         return;
     }
     waiting::listen(&app);
+    room::look(&app, load().low.told);
     let work = move || {
         let mut lock = None;
         let mut worker = None;
@@ -171,11 +115,13 @@ pub(crate) fn start(app: AppHandle) {
                 return;
             }
             while rx.try_recv().is_ok() {}
+            room::look(&app, false);
             if lock.is_none() {
                 lock = crate::daemonize::acquire(&config::lpm_dir().join("disk-cleanup.lock"));
             }
             nap = match lock {
                 Some(_) => {
+                    asked::takes_over();
                     let soon = waiting::tick(&app);
                     super::run_trim::tick();
                     super::outlook::tick();
@@ -208,6 +154,8 @@ struct Worker {
     left: Option<VecDeque<Place>>,
     /// What the places it looked in take.
     seen: Seen,
+    /// What it left there to its owner.
+    waits: Waits,
 }
 
 impl Worker {
@@ -217,12 +165,14 @@ impl Worker {
             kept: load(),
             left: None,
             seen: Seen::default(),
+            waits: Waits::default(),
         }
     }
 
     /// One look; returns how soon to look again.
     fn tick(&mut self) -> Duration {
         let Some(plan) = chosen() else {
+            asked::is_done();
             if self.kept.on_since.take().is_some() {
                 self.finish();
             }
@@ -230,31 +180,35 @@ impl Worker {
         };
         if self.kept.on_since.is_none() {
             self.kept.on_since = Some(now());
-            self.kept.low = LowSpace::default();
+            self.kept.low = self.kept.low.turned_on();
             self.left = None;
             save(&self.app, &self.kept);
         }
+        self.forget_low_with_room();
         let free = free();
         let next = plan.next(&self.kept, free);
-        if !self.kept.is_partway() && now() < next {
+        let why = plan.why_now(asked::is_asked(), free);
+        if why != Why::Asked && !self.kept.is_partway() && now() < next {
             return Duration::from_secs(next - now()).min(plan::nap(free));
         }
-        let urgent = plan.is_urgent(free);
         if let Err(wait) = may_work(&self.app) {
-            if !urgent {
+            if why == Why::Due {
                 return wait;
             }
         }
         if !self.know_places() {
             return plan::nap(free);
         }
-        let over = match urgent {
-            true => foldersize::gently(|| self.clean_up(&plan, true)),
-            false => self.clean_up(&plan, false),
+        let over = match why {
+            Why::Due => self.clean_up(&plan, why),
+            _ => foldersize::gently(|| self.clean_up(&plan, why)),
         };
         // Enough is free again, so the rest can wait for the next one.
-        if over || (urgent && !plan::is_still_urgent(self::free())) {
-            self.finish();
+        if over || (why == Why::Full && !plan::is_still_urgent(self::free())) {
+            let grew = self.finish();
+            if over && why != Why::Asked {
+                self.say_still_low(&plan, grew);
+            }
         }
         Duration::ZERO
     }
@@ -269,23 +223,24 @@ impl Worker {
         self.left.is_some()
     }
 
-    fn clean_up(&mut self, plan: &Plan, urgent: bool) -> bool {
+    fn clean_up(&mut self, plan: &Plan, why: Why) -> bool {
         let app = &self.app;
-        let seen = RefCell::new(&mut self.seen);
+        let seen = RefCell::new((&mut self.seen, &mut self.waits));
         let awake = RefCell::new(keepawake_hold::acquire(Flags::default()));
         let goes_on = || {
             if let Some(hold) = awake.borrow_mut().as_mut() {
                 hold.refresh();
             }
-            let may = match urgent {
-                true => plan::is_still_urgent(free()),
-                false => may_work(app).is_ok(),
+            let may = match why {
+                Why::Due => may_work(app).is_ok(),
+                Why::Full => plan::is_still_urgent(free()),
+                Why::Asked => true,
             };
             may && chosen() == Some(*plan)
         };
         clean_up(
             plan,
-            urgent,
+            why,
             &mut self.kept,
             self.left.get_or_insert_default(),
             &Disk {
@@ -293,13 +248,17 @@ impl Worker {
                 is_low: &|| plan.is_low(free()),
                 look: &|place| {
                     let look = super::look(app, place).unwrap_or_default();
-                    seen.borrow_mut().add(&look.items);
+                    let (seen, waits) = &mut *seen.borrow_mut();
+                    seen.add(&look.items);
+                    waits.add(&look.items);
                     look
                 },
-                picked: &picks::has,
+                picked: &|item| picks::has(item) && (why != Why::Asked || item.group.is_safe()),
                 clean: &|item| {
                     let done = clean(app, item, plan).unwrap_or_default();
-                    seen.borrow_mut().cleaned(&item.id, done.freed);
+                    let (seen, waits) = &mut *seen.borrow_mut();
+                    seen.cleaned(&item.id, done.freed);
+                    waits.cleaned(&item.id, done.freed);
                     done
                 },
                 save: &|kept| save(app, kept),
@@ -307,9 +266,10 @@ impl Worker {
         )
     }
 
-    fn finish(&mut self) {
+    fn finish(&mut self) -> Option<Grew> {
         self.left = None;
-        std::mem::take(&mut self.seen).note();
+        asked::is_done();
+        let grew = std::mem::take(&mut self.seen).note();
         let last = self.kept.last.as_mut();
         if let Some(last) = last.filter(|last| last.finished.is_none()) {
             last.finished = Some(now());
@@ -317,6 +277,8 @@ impl Worker {
             notice::send(&self.app, last);
         }
         save(&self.app, &self.kept);
+        room::look(&self.app, false);
+        grew
     }
 }
 
@@ -355,16 +317,18 @@ struct Disk<'a> {
 /// cut short leaves the rest there for the next time nobody is around.
 fn clean_up(
     plan: &Plan,
-    urgent: bool,
+    why: Why,
     kept: &mut Kept,
     places: &mut VecDeque<Place>,
     disk: &Disk,
 ) -> bool {
     if !kept.is_partway() {
-        kept.begin(urgent);
+        kept.begin();
         (disk.save)(kept);
-    } else if let Some(last) = kept.last.as_mut() {
-        last.urgent |= urgent;
+    }
+    if let Some(last) = kept.last.as_mut() {
+        last.urgent |= why == Why::Full;
+        last.asked |= why == Why::Asked;
     }
     while let Some(place) = places.front() {
         if place.for_good && !plan.for_good {

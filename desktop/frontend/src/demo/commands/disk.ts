@@ -1,14 +1,21 @@
-import { AUTO_CLEANUP_CHANGED, type AutoCleanupStatus } from "../../autoCleanup";
+import { AUTO_CLEANUP_CHANGED, AUTO_CLEANUP_DONE, type AutoCleanupStatus } from "../../autoCleanup";
 import { bytesOf, KEPT, type DiskCleaned, type DiskItem, type DiskLook, type DiskPlace } from "../../diskItems";
+import { comesBack } from "../../diskGroups";
+import { formatDisk } from "../../formatDisk";
 import type { DiskOutlook } from "../../diskOutlook";
-import { applyPick, NO_PICKS, type PickChange } from "../../diskPicks";
+import { applyPick, NO_PICKS, type DiskPicks, type PickChange } from "../../diskPicks";
 import type { Gone } from "../../diskHistory";
 import type { CommandMap } from "../backend";
 import { emitEvent } from "../ipc";
 import { cleanups, daysAgo, GB, LARGEST, noteCleanup, sizesBefore, waitFor, waitingPlaces } from "./diskMemory";
+import { diskOthersCommands } from "./diskOthers";
+import { diskSimulatorAppCommands } from "./diskSimulatorApps";
 import { demoOwn } from "./diskSpace";
+import { diskWorktreeCommands, isOpened } from "./diskWorktrees";
 import { autoCleanup } from "./settings";
+import { packagesCleaned } from "./startInstalls";
 import { project, projects, type Project } from "./state";
+import { wait } from "../wait";
 
 const XCODE_APP = "cache/xcode/Shop-bqvzmdkfjhwnyclxgtreapsoiumb";
 
@@ -160,15 +167,6 @@ const SHARED: Record<string, { name: string; items: SharedItem[]; inUse?: string
   },
 };
 
-const OTHERS = {
-  projects: { name: "Your projects", bytes: 61 * GB },
-  simulators: { name: "Simulators", bytes: 31.4 * GB },
-  runtimes: { name: "iOS versions for simulators", bytes: 24.8 * GB },
-  emulators: { name: "Android emulators", bytes: 12.1 * GB },
-  machines: { name: "Virtual machines", bytes: 18.5 * GB },
-  chats: { name: "Agents' chat history", bytes: 3.2 * GB },
-};
-
 // The ones someone added here, by the place they're listed as.
 const added = new Map<string, string>();
 
@@ -190,17 +188,18 @@ function folderItem(place: string, name: string): DiskItem {
 
 const cleaned = new Map<string, number>();
 const kept = new Set<string>();
-let picks = NO_PICKS;
-export const cleanedBytes = () => [...cleaned.values()].reduce((n, bytes) => n + bytes, 0);
+const UNPICKED: DiskPicks = { ...NO_PICKS, ages: {} };
+let picks = UNPICKED;
+export const cleanedBytes = () => [...cleaned.values(), ...partly.values()].reduce((n, bytes) => n + bytes, 0);
 
 // Each build folder by its share of the project, and how many days longer than
-// the project it went unused.
+// the project it went unused. What was used in the last day isn't ticked.
 const BUILDS = { "core/target": [2.2, 9], "apps/web/.next": [0.6, 0], "apps/mobile/build": [0.3, 30] } as const;
 const PACKAGES = { node_modules: 0.5, "apps/web/node_modules": 0.14 };
 
 function projectItems(p: Project): DiskItem[] {
   const own = demoOwn(p.name);
-  const days = 1 + (own % 21);
+  const days = own % 21;
   const part = (path: string, share: number) => ({ path, bytes: Math.round(own * share) });
   const about = { name: p.label ?? p.name, project: p.name };
   const builds = Object.entries(BUILDS).map(([path, [share, more]]): DiskItem => {
@@ -213,7 +212,7 @@ function projectItems(p: Project): DiskItem[] {
       folder: path,
       bytes: parts[0]!.bytes,
       usedAt: daysAgo(unused),
-      tick: unused > 3,
+      tick: unused > 0,
       parts,
     };
   });
@@ -233,10 +232,10 @@ function look(place: string): DiskLook {
   const p = name === null ? undefined : project(name);
   const folder = added.get(place);
   if (folder) return { items: [folderItem(place, folder)].filter((item) => !cleaned.has(item.id)), leftAlone: null };
-  const items = p ? projectItems(p) : (SHARED[place]?.items ?? []).map((item) => ({ ...item, project: item.project ?? null }));
-  const left = items.filter((item) => !cleaned.has(item.id));
+  const items = p ? projectItems(p) : (SHARED[place]?.items ?? []).map((item) => whatsLeft({ ...item, project: item.project ?? null }));
+  const left = items.filter((item) => !cleaned.has(item.id) && !isOpened(item));
   if (!p?.running.size) return { items: left, leftAlone: null };
-  return { items: left.filter((item) => !isHeld(item)), leftAlone: { why: "Its services are running", inUse: true } };
+  return { items: left.filter((item) => !isHeld(item)), leftAlone: { why: "Its services are running", inUse: true, services: [p.name] } };
 }
 
 function places(): DiskPlace[] {
@@ -257,6 +256,11 @@ function auto(): AutoCleanupStatus {
 
 export const diskCommands: CommandMap = {
   disk_auto: auto,
+  disk_auto_now: () => {
+    void cleanNow();
+    return true;
+  },
+  disk_low: () => null,
   disk_places: places,
   disk_look: ({ place }) => look(String(place)),
   disk_in_use_size: ({ place }) => {
@@ -273,8 +277,12 @@ export const diskCommands: CommandMap = {
     picks = applyPick(picks, { group, items, on } as PickChange, Date.now());
     return null;
   },
+  disk_pick_age: ({ item, days }) => {
+    picks = { ...picks, ages: { ...picks.ages, [String(item)]: Number(days) } };
+    return null;
+  },
   disk_reset_picks: () => {
-    picks = NO_PICKS;
+    picks = UNPICKED;
     return null;
   },
   disk_add_folder: ({ path }): DiskPlace => {
@@ -299,25 +307,49 @@ export const diskCommands: CommandMap = {
   disk_history: cleanups,
   disk_checked: ({ sizes }) => sizesBefore(sizes as Record<string, number>),
   disk_largest: async () => {
-    await new Promise((resolve) => setTimeout(resolve, 900));
+    await wait(900);
     return LARGEST;
   },
-  disk_others: (): DiskPlace[] => Object.entries(OTHERS).map(([id, { name }]) => ({ id, name })),
-  disk_other_size: async ({ id }) => {
-    await new Promise((resolve) => setTimeout(resolve, 250));
-    return OTHERS[id as keyof typeof OTHERS]?.bytes ?? null;
-  },
+  ...diskOthersCommands,
+  ...diskWorktreeCommands,
+  ...diskSimulatorAppCommands,
   disk_clean: ({ item }) => clean(String(item)),
+  disk_clean_unused: ({ item, days }) => cleanPart(String(item), Number(days)),
   // An emptied one takes too little to be listed.
   disk_reset: ({ item }) => clean(String(item)),
   disk_outlook: (): DiskOutlook => ({ fullInDays: 27, less: { bytes: 38 * GB, since: daysAgo(6) } }),
 };
 
+async function cleanNow() {
+  const all = places().flatMap((place) => look(place.id).items);
+  const going = all.filter((item) => comesBack(item.group) && item.tick);
+  for (const item of going) await clean(item.id);
+  emitEvent(AUTO_CLEANUP_DONE, { title: `Freed ${formatDisk(bytesOf(going))}`, body: "lpm cleaned up what you hadn't used lately.", asked: true });
+}
+
+// How much of one went that is still there.
+const partly = new Map<string, number>();
+
+async function cleanPart(id: string, days: number): Promise<DiskCleaned> {
+  const freed = SHARED[id]?.items[0]?.aged?.find((part) => part.days === days)?.bytes ?? 0;
+  await wait(350);
+  const more = Math.max(0, freed - (partly.get(id) ?? 0));
+  partly.set(id, Math.max(freed, partly.get(id) ?? 0));
+  return { freed: more, problem: null };
+}
+
+/** `item` without the old part that went. */
+function whatsLeft(item: DiskItem): DiskItem {
+  const less = (bytes: number) => Math.max(0, bytes - (partly.get(item.id) ?? 0));
+  return { ...item, bytes: less(item.bytes), aged: item.aged?.map((part) => ({ ...part, bytes: less(part.bytes) })) };
+}
+
 async function clean(id: string): Promise<DiskCleaned> {
   const all = places().map((place) => look(place.id));
   const found = all.flatMap((l) => l.items).find((i) => i.id === id);
   if (!found) return { freed: 0, problem: "It was opened or changed since, so it stays." };
-  await new Promise((resolve) => setTimeout(resolve, 350));
+  await wait(350);
   cleaned.set(id, found.bytes);
+  if (found.group === "packages" && found.project) packagesCleaned(found.project, found.bytes);
   return { freed: found.bytes, problem: null };
 }

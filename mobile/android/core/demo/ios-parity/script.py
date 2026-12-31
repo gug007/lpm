@@ -28,6 +28,13 @@ at(300, 'fileChunk', project='storefront', path='components/CheckoutForm.tsx')
 at(300, 'readFile', project='storefront', path='components/CheckoutForm.tsx'); at(300, 'readFile', project='blog')
 at(400, 'listDirs', path='~/Projects/'); at(400, 'listDirs', path='/'); at(400, 'listDirs', path='  ')
 at(400, 'listDirs', path='/Users'); at(400, 'listSshHosts')
+at(400, 'listDirs', path='/srv/nope'); at(400, 'listDirs', path='~/Projects/blog')
+# a folder made in the picker: inside the one shown, one whose name is taken, one that can't be
+at(410, 'makeDir', path='~/Projects', name=' tides '); at(410, 'makeDir', path='~/Projects', name='Blog')
+at(410, 'makeDir', path='~/Projects', name='a/b'); at(415, 'listDirs', path='~/Projects')
+for i, (host, user, trust) in enumerate([
+    ('staging', 'deploy', False), ('staging', 'root', False), ('web-1', 'deploy', False), ('web-1', 'deploy', True)]):
+    at(420, 'checkSshProject', reqId=f'ssh-{i}', ssh={'host': host, 'user': user, 'port': 22}, trustHost=trust)
 at(500, 'git', project='storefront'); at(500, 'git', project='nope')
 for p in ['components/CheckoutForm.tsx', 'README.md', 'new.ts', 'app/checkout/page.tsx', 'lib/payments.ts']:
     at(500, 'gitDiff', project='storefront', path=p)
@@ -248,6 +255,13 @@ at(61600, 'fileChunk', project='storefront', path=SAMPLE + 'frames/04-again.jpg'
 at(47460, 'setAgentMode', project='storefront', terminalId='demo-storefront-claude', mode='plan', reqId='m1')
 at(47460, 'setAgentMode', project='storefront', terminalId='demo-storefront-claude', mode='auto', reqId='m2')
 at(47460, 'setAgentMode', project='mobile-app', terminalId='demo-mobile-app-codex', mode='plan', reqId='m3')
+# what its agent runs on, switched: another model, a level, Ultracode on and off, and in a tab with no agent
+at(47460, 'chatModel', project='storefront', terminalId='demo-storefront-claude', reqId='cm1')
+at(47460, 'setChatModel', project='storefront', terminalId='demo-storefront-claude', model='opus', effort='', reqId='cm2')
+at(47460, 'setChatModel', project='mobile-app', terminalId='demo-mobile-app-codex', model='', effort='xhigh', reqId='cm3')
+at(47470, 'setChatModel', project='storefront', terminalId='demo-storefront-claude', model='', effort='ultracode', reqId='cm4')
+at(47480, 'setChatModel', project='storefront', terminalId='demo-storefront-claude', model='', effort='ultracode', reqId='cm5')
+at(47480, 'chatModel', project='storefront', terminalId='nope', reqId='cm6')
 # going back to before a prompt: one it doesn't hold, then one it does
 at(47500, 'rewindAgent', project='storefront', terminalId='demo-storefront-claude', prompt='nope', skip=0,
    restore='conversation', reqId='r1')
@@ -714,6 +728,13 @@ at(4250, 'sleepWhenIdle', on=False)
 at(4300, 'sleepWhenIdle')
 at(4350, 'sleepNow')
 at(4400, 'power')
+# the disk
+at(4420, 'disk')
+at(4430, 'diskClean')
+at(4440, 'diskClean')
+at(6200, 'disk')
+at(9500, 'disk')
+at(9600, 'diskClean')
 # stop agent sign-ins
 at(4450, 'stopSignins')
 # seen and archived agents
@@ -1115,6 +1136,8 @@ at(104500, 'todoRemove', id='todo-7')
 at(104600, 'todoRun', id='todo-2', agent='codex', where='copy')
 at(104600, 'todoRun', id='todo-2', agent='codex', where='copy')
 at(104600, 'todoRun', id='todo-4', agent='claude', where='here')
+# what a finished one's agent said and changed, in the project, in a copy and with neither
+at(104000, 'todoResult', id='todo-1'); at(104000, 'todoResult', id='todo-6'); at(104000, 'todoResult', id='nope')
 # A to-do's day: one added with a day and one given a day wait at the end, soonest first,
 # wherever they're moved; a new one is placed without counting them; today brings one to
 # the top; ticking keeps the day, any day and running let go of it, and what isn't a day
@@ -1354,6 +1377,9 @@ at(126000, 'restartTerminal', project='storefront', id='demo-storefront-1', runn
 at(126000, 'todoUpdate', id='todo-6', project=' blog '); at(126300, 'todoUpdate', id='todo-6', project='')
 at(126600, 'todoRun', id='todo-6', agent='claude', where='here')
 at(127000, 'memory', project='storefront'); at(127000, 'memory', project='blog')
+# a service whose secret isn't there doesn't start, on its own or with the project
+at(128500, 'saveService', project='storefront', key='mailer', previousKey='', payload={'cmd': 'npm run mail', 'env': {'MAIL_TOKEN': 'op://Dev/Mailer/token'}})
+at(129000, 'toggleService', name='storefront', service='mailer'); at(129000, 'start', name='storefront')
 steps.append({'at': 131000})
 steps.sort(key=lambda s: s['at'])
 for s in steps:

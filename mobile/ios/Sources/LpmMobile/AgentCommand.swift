@@ -26,6 +26,17 @@ func agentCLI(in cmd: String, among agents: [String]) -> String? {
     return nil
 }
 
+/// Whether `cmd` starts `agent` by its name alone, so a computer without it can't: a path to
+/// it, or something like npx, finds it another way. Mirrors the desktop's runsBareAgent.
+func startsByName(_ cmd: String, agent: String) -> Bool {
+    let ns = cmd as NSString
+    guard let start = commandWord.matches(in: cmd, range: NSRange(location: 0, length: ns.length))
+        .first(where: { programName(ns.substring(with: $0.range)) == agent }) else { return false }
+    return ns.substring(with: start.range) == agent
+        && ns.substring(to: start.range.location)
+            .range(of: #"(^|[;&|])\s*(\w+=\S*\s+)*$"#, options: .regularExpression) != nil
+}
+
 private func matches(_ regex: NSRegularExpression, in text: String) -> [String] {
     let ns = text as NSString
     return regex.matches(in: text, range: NSRange(location: 0, length: ns.length)).map { ns.substring(with: $0.range) }

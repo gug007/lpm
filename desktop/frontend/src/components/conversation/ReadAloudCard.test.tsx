@@ -5,6 +5,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { StoreApi, UseBoundStore } from "zustand";
 import type { SpeechModel } from "../../speech";
 
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ label: "main", onFocusChanged: async () => () => {}, listen: async () => () => {} }),
+}));
+
 const calls = vi.hoisted(() => ({
   save: vi.fn(),
   setSpeed: vi.fn(),

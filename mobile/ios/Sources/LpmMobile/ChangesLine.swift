@@ -28,10 +28,12 @@ struct ChangesLine: View {
 
     /// "+52 −5 · 4 files": the dot and the file count take the surrounding style.
     static func summary(_ snapshot: GitSnapshot, spacing: CGFloat = 3) -> some View {
-        let added = snapshot.linesAdded ?? 0
-        let removed = snapshot.linesRemoved ?? 0
-        let files = snapshot.files.count
-        return HStack(spacing: spacing) {
+        summary(added: snapshot.linesAdded ?? 0, removed: snapshot.linesRemoved ?? 0,
+                files: snapshot.files.count, spacing: spacing)
+    }
+
+    static func summary(added: Int, removed: Int, files: Int, spacing: CGFloat = 3) -> some View {
+        HStack(spacing: spacing) {
             if added > 0 { Text("+\(compactCount(added))").foregroundStyle(.green) }
             if removed > 0 { Text("−\(compactCount(removed))").foregroundStyle(.red) }
             if added + removed > 0 { Text("·").accessibilityHidden(true) }

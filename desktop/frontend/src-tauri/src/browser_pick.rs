@@ -1,22 +1,26 @@
 // Picking an element (or an area) on a browser tab's page, for the agent. The
 // tabs' webviews are in no capability, so a page can't call back: the picker
 // script (browser_pick.js) keeps its answer on the page and this side reads it
-// with eval_with_callback until one turns up. The page writes that answer, so
+// with eval_answer until one turns up. The page writes that answer, so
 // everything in it is treated as untrusted text, and the picture comes from
 // the engine's own snapshot rather than from the page.
-use crate::browser::EMBEDDED;
+use crate::browser::{eval_answer, EMBEDDED};
 use crate::browser_snapshot::{capture, Clip};
 use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{mpsc, Arc, Mutex, OnceLock};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::{Duration, Instant};
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 const SCRIPT: &str = include_str!("browser_pick.js");
 const KEY_SLOT: &str = "__LPM_PICK_KEY__";
 const AGENT_SLOT: &str = "__LPM_PICK_AGENT__";
+const MAC_SLOT: &str = "__LPM_PICK_MAC__";
+const COUNTED: &str = "browser-pick-count";
+/// The most that go to the agent together.
+const MAX_PICKS: usize = 20;
 /// What the page's hint has room for of an agent's name.
 const MAX_AGENT: usize = 40;
 const POLL: Duration = Duration::from_millis(120);
@@ -85,6 +89,34 @@ enum Answer {
     Gone,
     Cancelled,
     Picked(Box<BrowserPick>),
+    /// One more to go together with others, under a key of the page's.
+    Added(u32, Box<BrowserPick>),
+    Dropped(u32),
+    /// The ones added so far are all of them.
+    Send,
+}
+
+/// What the page says of a pick of several before it's over.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum News {
+    Add {
+        add: u32,
+        pick: Box<BrowserPick>,
+    },
+    Drop {
+        drop: u32,
+    },
+    Send {
+        #[serde(rename = "send")]
+        _send: bool,
+    },
+}
+
+#[derive(Clone, Serialize)]
+struct Counted {
+    id: String,
+    count: usize,
 }
 
 /// A pick waiting on a tab's page.
@@ -135,18 +167,27 @@ fn agent_literal(agent: Option<&str>) -> String {
 }
 
 fn script_for(key: &str, agent: &str) -> String {
-    SCRIPT.replace(KEY_SLOT, key).replace(AGENT_SLOT, agent)
+    let mac = if cfg!(target_os = "macos") {
+        "true"
+    } else {
+        "false"
+    };
+    SCRIPT
+        .replace(KEY_SLOT, key)
+        .replace(AGENT_SLOT, agent)
+        .replace(MAC_SLOT, mac)
 }
 
-/// Lets the user pick an element or area on the tab's page and returns it with
-/// a picture of it, or None when they cancel, leave the page or close the tab.
+/// Lets the user pick an element or area on the tab's page, or several, and
+/// returns them in the order picked with a picture of each, or None when they
+/// cancel, leave the page or close the tab.
 /// `agent` is who the page says it goes to.
 #[tauri::command(async)]
 pub fn pick_in_browser(
     app: AppHandle,
     id: String,
     agent: Option<String>,
-) -> Result<Option<BrowserPick>, String> {
+) -> Result<Option<Vec<BrowserPick>>, String> {
     if !EMBEDDED {
         return Err(
             "Pages open in your browser on this computer, so there's nothing to pick here.".into(),
@@ -163,13 +204,22 @@ pub fn pick_in_browser(
     if !matches!(picked, Ok(Some(_))) {
         tell(&app, &id, &key, "stop()");
     }
-    let Some(mut pick) = picked? else {
-        return Ok(None);
-    };
-    if let (Some(wv), Some(clip)) = (app.get_webview(&id), clip_for(&pick)) {
-        pick.image = capture(&wv, clip);
+    picked
+}
+
+/// Its picture, while the page shows it with nothing of the picker's over it.
+fn pictured(wv: &crate::rt::Webview, mut pick: BrowserPick) -> BrowserPick {
+    pick.image = clip_for(&pick).and_then(|clip| capture(wv, clip));
+    pick
+}
+
+/// Sends what's picked so far on tab `id`, for the app's own button and key.
+#[tauri::command(async)]
+pub fn send_browser_pick(app: AppHandle, id: String) {
+    let key = running().lock().unwrap().get(&id).map(|p| p.key.clone());
+    if let Some(key) = key {
+        tell(&app, &id, &key, "send()");
     }
-    Ok(Some(pick))
 }
 
 #[tauri::command(async)]
@@ -206,7 +256,7 @@ fn wait_for_pick(
     wv: &crate::rt::Webview,
     key: &str,
     stop: &AtomicBool,
-) -> Result<Option<BrowserPick>, String> {
+) -> Result<Option<Vec<BrowserPick>>, String> {
     {
         let map = running().lock().unwrap();
         let Some(pick) = map.get(id).filter(|p| p.key == key) else {
@@ -218,6 +268,17 @@ fn wait_for_pick(
     let probe = format!("(function(){{var p=window[{key}];return p?p.take():\"gone\"}})()");
     let started = Instant::now();
     let mut seen = false;
+    let mut kept: Vec<(u32, BrowserPick)> = Vec::new();
+    let counted = |count: usize| {
+        let _ = app.emit_to(
+            "main",
+            COUNTED,
+            Counted {
+                id: id.to_string(),
+                count,
+            },
+        );
+    };
     loop {
         if stop.load(Ordering::Relaxed) || started.elapsed() > GIVE_UP {
             return Ok(None);
@@ -230,22 +291,28 @@ fn wait_for_pick(
             Answer::Waiting => seen = true,
             Answer::Gone if !seen => return Err("This page didn't let lpm pick on it.".into()),
             Answer::Gone | Answer::Cancelled => return Ok(None),
-            Answer::Picked(pick) => return Ok(Some(*pick)),
+            Answer::Picked(pick) => return Ok(Some(vec![pictured(&wv, *pick)])),
+            Answer::Added(at, pick) => {
+                seen = true;
+                let pick = pictured(&wv, *pick);
+                tell(app, id, key, "shot()");
+                if kept.len() < MAX_PICKS {
+                    kept.push((at, pick));
+                }
+                counted(kept.len());
+            }
+            Answer::Dropped(at) => {
+                kept.retain(|(k, _)| *k != at);
+                counted(kept.len());
+            }
+            Answer::Send if kept.is_empty() => return Ok(None),
+            Answer::Send => return Ok(Some(kept.into_iter().map(|(_, pick)| pick).collect())),
         }
     }
 }
 
 fn ask(wv: &crate::rt::Webview, probe: &str) -> Answer {
-    let (tx, rx) = mpsc::channel();
-    let sent = wv.eval_with_callback(probe.to_string(), move |raw| {
-        let _ = tx.send(raw);
-    });
-    if sent.is_err() {
-        return Answer::Waiting;
-    }
-    rx.recv_timeout(READ_WAIT)
-        .map(|raw| read_answer(&raw))
-        .unwrap_or(Answer::Waiting)
+    eval_answer(wv, probe.to_string(), READ_WAIT).map_or(Answer::Waiting, |raw| read_answer(&raw))
 }
 
 fn tell(app: &AppHandle, id: &str, key: &str, what: &str) {
@@ -271,6 +338,15 @@ fn read_answer(raw: &str) -> Answer {
     };
     if text == "gone" {
         return Answer::Gone;
+    }
+    if let Ok(news) = serde_json::from_str::<News>(&text) {
+        return match news {
+            News::Send { .. } => Answer::Send,
+            News::Drop { drop } => Answer::Dropped(drop),
+            News::Add { add, pick } => {
+                tidy(*pick).map_or(Answer::Cancelled, |p| Answer::Added(add, Box::new(p)))
+            }
+        };
     }
     match serde_json::from_str::<BrowserPick>(&text) {
         Ok(pick) => tidy(pick).map_or(Answer::Cancelled, |p| Answer::Picked(Box::new(p))),

@@ -3,11 +3,11 @@
 // was after and a way to sign in for the next time. One a paired Mac's agent
 // missed is shown here as well, as its card was.
 use super::approval::Request;
+use crate::missedlist::MissedList;
 use crate::peerclient::PeerClientHub;
 use crate::rt::AppHandle;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
-use std::sync::{Mutex, MutexGuard};
 use std::time::Duration;
 use tauri::{Emitter, Manager};
 
@@ -18,11 +18,17 @@ pub(crate) const MISSED_EVENT: &str = "signin-missed";
 pub(crate) struct Missed {
     id: String,
     agent: String,
+    /// The tab that asked, when lpm could tell and it's one here.
+    #[serde(default)]
+    pane: String,
     project: String,
     site: String,
     /// What it waited for: "asking", "code" or "signingIn".
     stage: String,
     minutes: u64,
+    /// Unix seconds: when it stopped waiting.
+    #[serde(default)]
+    at: i64,
     /// The paired computer whose agent asked, empty for this one's.
     #[serde(default)]
     machine: String,
@@ -36,17 +42,10 @@ impl Missed {
     }
 }
 
-static MISSED: Mutex<Vec<Missed>> = Mutex::new(Vec::new());
+static MISSED: MissedList<Missed> = MissedList::new();
 
-fn list() -> MutexGuard<'static, Vec<Missed>> {
-    MISSED.lock().unwrap_or_else(|e| e.into_inner())
-}
-
-/// An agent that keeps asking leaves one notice, not one for each time.
 fn keep(missed: Missed) {
-    let mut list = list();
-    list.retain(|m| !m.about(&missed.machine, &missed.project, &missed.site));
-    list.push(missed);
+    MISSED.keep(missed, |a, b| a.about(&b.machine, &b.project, &b.site));
 }
 
 /// Nobody answered `req` at `stage` in `waited`.
@@ -54,10 +53,12 @@ pub(super) fn note(app: &AppHandle, req: &Request, stage: &'static str, waited: 
     let missed = Missed {
         id: req.id.clone(),
         agent: req.agent.clone(),
+        pane: req.pane.clone(),
         project: req.project.clone(),
         site: req.site.clone(),
         stage: stage.into(),
         minutes: waited.as_secs() / 60,
+        at: chrono::Utc::now().timestamp(),
         machine: req.machine.clone(),
         sign_in: req.machine.is_empty(),
     };
@@ -84,18 +85,15 @@ pub(crate) fn from_peer(app: &AppHandle, slug: &str, payload: &Value) {
     };
     missed.machine = hub.peer_alias(slug);
     missed.project = crate::projectnotify::peer_name(slug, &missed.project);
+    if !missed.pane.is_empty() {
+        missed.pane = crate::projectnotify::peer_name(slug, &missed.pane);
+    }
     keep(missed);
     changed(app);
 }
 
 fn drop_where(app: &AppHandle, gone: impl Fn(&Missed) -> bool) {
-    let dropped = {
-        let mut list = list();
-        let before = list.len();
-        list.retain(|m| !gone(m));
-        list.len() != before
-    };
-    if dropped {
+    if MISSED.drop_where(gone) {
         changed(app);
     }
 }
@@ -107,7 +105,7 @@ fn changed(app: &AppHandle) {
 
 #[tauri::command]
 pub fn signin_missed() -> Vec<Missed> {
-    list().clone()
+    MISSED.all()
 }
 
 /// The person closed the notice of request `id`.
@@ -124,10 +122,12 @@ mod tests {
         Missed {
             id: id.into(),
             agent: "Codex".into(),
+            pane: "pty-1".into(),
             project: project.into(),
             site: site.into(),
             stage: "asking".into(),
             minutes: 5,
+            at: 0,
             machine: String::new(),
             sign_in: true,
         }
@@ -143,7 +143,7 @@ mod tests {
             .filter(|m| m.project == "missed-shop")
             .map(|m| m.id)
             .collect();
-        list().retain(|m| m.project != "missed-shop");
+        MISSED.drop_where(|m| m.project == "missed-shop");
         assert_eq!(ids, ["m2", "m3"]);
     }
 

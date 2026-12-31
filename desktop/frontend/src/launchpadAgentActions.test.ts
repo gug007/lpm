@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it } from "vitest";
 import { rememberChild } from "./components/splitPrimary";
-import { launchpadTabs, startsOwnTask } from "./launchpadAgentActions";
+import { launchpadTabs, startsOwnTask, runsBareAgent } from "./launchpadAgentActions";
 import type { ActionInfo } from "./types";
 
 const action = (name: string, cmd: string, extra: Partial<ActionInfo> = {}): ActionInfo =>
@@ -82,5 +82,20 @@ describe("startsOwnTask", () => {
       "gemini",
       "opencode",
     ]);
+  });
+});
+
+describe("runsBareAgent", () => {
+  const runs = (cmd: string) =>
+    runsBareAgent({ id: "a", label: "A", agent: "claude", action: { name: "a", cmd } as ActionInfo });
+
+  it("is any command that names the agent and nothing that finds it another way", () => {
+    expect(runsBareAgent({ id: "claude", label: "Claude", agent: "claude" })).toBe(true);
+    for (const cmd of ["claude", "claude --model opus", "cd web && claude", "DEBUG=1 claude -c"]) {
+      expect(runs(cmd), cmd).toBe(true);
+    }
+    for (const cmd of ["npx claude", "~/bin/claude", "/opt/claude --x", "mise exec -- claude"]) {
+      expect(runs(cmd), cmd).toBe(false);
+    }
   });
 });

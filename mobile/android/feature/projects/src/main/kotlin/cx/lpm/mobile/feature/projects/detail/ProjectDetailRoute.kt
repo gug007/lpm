@@ -225,7 +225,8 @@ fun ProjectDetailRoute(
         tabClaudeAccountMenu = { term, agent ->
             slots.tabClaudeAccountMenu(this, key.session, term, agent)
         },
-        tabShares = shareState.shares
+        tabShares = shareState.shares,
+        asking = viewModel.questions.asking()
     )
 
     CopyWorkSheets(

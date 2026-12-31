@@ -4,7 +4,7 @@ import {
   SENT_SETTLE_MS,
   SETTLED_QUIET_MS,
   STALE_WORKING_MS,
-  afterReadiness,
+  afterAllReadiness, afterReadiness,
   foregroundKind,
   readiness,
   type ReadinessInput,
@@ -129,5 +129,34 @@ describe("afterReadiness", () => {
     expect(afterReadiness({ ...queued, stoppedOnProblem: true, agent: { state: "error", since: NOW } })).toMatchObject({ hold: "problem" });
     expect(afterReadiness({ ...queued, stoppedOnProblem: true, sawBusy: true })).toMatchObject({ hold: "problem" });
     expect(afterReadiness({ ...queued, open: false })).toMatchObject({ hold: "gone" });
+  });
+});
+
+describe("afterAllReadiness", () => {
+  const tab = (label: string) => ({ projectName: "lpm", historyKey: label, label });
+  const working = { ready: false, hold: "after", retryAt: null } as const;
+  const starting = { ready: false, hold: "after", retryAt: NOW + 5_000 } as const;
+  const closed = { ready: false, hold: "gone", retryAt: null } as const;
+  const done = { ready: true } as const;
+
+  it("is ready once every tab is", () => {
+    const waits = [{ tab: tab("a"), readiness: done }, { tab: tab("b"), readiness: done }];
+    expect(afterAllReadiness(waits)).toEqual({ ready: true });
+  });
+
+  it("says which it still waits for, those at work before one that was closed", () => {
+    const waits = [
+      { tab: tab("a"), readiness: closed },
+      { tab: tab("b"), readiness: done },
+      { tab: tab("c"), readiness: starting },
+      { tab: tab("d"), readiness: working },
+    ];
+    expect(afterAllReadiness(waits)).toEqual({
+      ready: false,
+      hold: "after",
+      left: [tab("c"), tab("a"), tab("d")],
+      retryAt: NOW + 5_000,
+    });
+    expect(afterAllReadiness(waits.slice(0, 2))).toEqual({ ready: false, hold: "gone", left: [tab("a")], retryAt: null });
   });
 });

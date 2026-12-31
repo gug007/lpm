@@ -190,7 +190,7 @@ extension DemoServer {
                 self.world.git[project] = repo
                 let title = (o["title"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? self.demoPrDraft(repo).title
                 return ["t": "gitCreatePr", "project": project, "ok": true,
-                        "url": self.demoOpenPr(project, title: title)]
+                        "url": self.demoOpenPr(project, title: title, draft: o["draft"] as? Bool == true)]
             }
         }
         register("gitWatch") { [weak self] o in
@@ -230,7 +230,7 @@ extension DemoServer {
     }
 
     /// The snapshot with the line totals a Mac counts, taken from the diffs served.
-    private func gitSnapshot(_ project: String) -> [String: Any] {
+    func gitSnapshot(_ project: String) -> [String: Any] {
         var payload = world.gitSnapshotPayload(project)
         guard let repo = world.git[project], repo.isRepo else { return payload }
         var added = 0, removed = 0

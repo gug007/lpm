@@ -9,6 +9,9 @@ export interface DiskPicks {
   groups: Readonly<Partial<Record<DiskGroupId, boolean>>>;
   // `at` is when, in Unix seconds.
   items: Readonly<Record<string, { group: DiskGroupId; on: boolean; at: number }>>;
+  // How much of an item goes that says how old its parts are, by item: what nothing
+  // used for so many days, or 0 for all of it. An older lpm there doesn't keep any.
+  ages?: Readonly<Record<string, number>>;
 }
 
 export interface PickChange {
@@ -24,12 +27,20 @@ export const NO_PICKS: DiskPicks = { groups: {}, items: {} };
 export const hasPicks = ({ groups, items }: DiskPicks) => Object.keys(groups).length + Object.keys(items).length > 0;
 
 export function readPicks(raw: unknown): DiskPicks {
-  const { groups, items } = (raw ?? {}) as Partial<DiskPicks>;
-  return { groups: groups ?? {}, items: items ?? {} };
+  const { groups, items, ages } = (raw ?? {}) as Partial<DiskPicks>;
+  return { groups: groups ?? {}, items: items ?? {}, ...(ages && { ages }) };
 }
 
+/** lpm's own choice, where `picks` are kept. */
+export const withoutPicks = ({ ages }: DiskPicks): DiskPicks => ({ ...NO_PICKS, ...(ages && { ages: {} }) });
+
+const COPY_KEYS: Readonly<Partial<Record<DiskGroupId, string>>> = { copies: "copy", idle: "idle" };
+
 /** A copy goes by its name on its own computer, whichever one asks. */
-export const keyOf = (item: DiskItem) => (item.group === "copies" ? `copy/${item.project}` : item.id);
+export function keyOf(item: DiskItem): string {
+  const kind = COPY_KEYS[item.group];
+  return kind ? `${kind}/${item.project}` : item.id;
+}
 
 /** The pick for `key`, or else for what it's part of: a tick for "build/web" from
  *  when that was all of a project's builds holds for each. */
@@ -71,6 +82,7 @@ const without = <T>(all: Readonly<Record<string, T>>, drop: (key: string, value:
 export function applyPick(picks: DiskPicks, { group, items, on }: PickChange, nowMs: number): DiskPicks {
   if (!items) {
     return {
+      ...picks,
       groups: { ...without(picks.groups, (id) => id === group), ...(on !== null && { [group]: on }) },
       items: without(picks.items, (_, pick) => pick.group === group),
     };

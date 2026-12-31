@@ -7,6 +7,9 @@ const bridge = vi.hoisted(() => ({
   prepare: vi.fn(),
   startTerminal: vi.fn(() => Promise.resolve("t9")),
   clearStatus: vi.fn(() => Promise.resolve()),
+  stop: vi.fn(() => Promise.resolve()),
+  fix: vi.fn(),
+  frame: vi.fn(),
   recording: null as { since: number | null } | null,
 }));
 
@@ -20,6 +23,9 @@ vi.mock("../../../bridge/commands", () => {
     PickSupportFile: () => Promise.resolve("/tmp/steps.txt"),
     CheckAICLIs: () => Promise.resolve({ claude: true }),
     ClearStatus: bridge.clearStatus,
+    StopTerminal: bridge.stop,
+    SupportFix: bridge.fix,
+    AgentConversationPoll: bridge.frame,
   };
   return new Proxy({}, {
     has: () => true,
@@ -79,6 +85,7 @@ beforeEach(async () => {
   (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
   bridge.prepare.mockReset();
   bridge.startTerminal.mockClear();
+  bridge.stop.mockClear();
   clearSupportDraft();
   useSupportChat.setState({ chat: null });
   host = document.body.appendChild(document.createElement("div"));
@@ -164,5 +171,77 @@ describe("SupportModal", () => {
     await act(async () => ready({ path: "/tmp/lpm", sourceRef: "main", branch: "support/1" }));
     expect(bridge.startTerminal).toHaveBeenCalledTimes(1);
     expect(page()).toContain("The chat");
+  });
+
+  describe("New chat", () => {
+    const status = (value: string) => ({ key: "claude_code_s", value, paneID: "t9", priority: 0, timestamp: 1 });
+    const live = (more = {}) =>
+      act(async () =>
+        useSupportChat.setState({
+          chat: {
+            id: "1", phase: "chatting", cli: "claude", cwd: "/tmp/lpm", terminalId: "t9", report: REPORT,
+            images: [], attachments: [], session: { provider: "claude", sessionId: "s" }, ...more,
+          } as never,
+        }),
+      );
+    const says = (...entries: string[]) =>
+      act(async () => useGlobalAgentStatus.setState({ entries: entries.map(status) }));
+    const asks = () => page().includes("End this support chat?");
+
+    afterEach(() => useGlobalAgentStatus.setState({ entries: [] }));
+
+    it("asks while the agent works, saying what it's doing, and goes on when kept", async () => {
+      bridge.frame.mockResolvedValue({
+        ok: true,
+        items: [{ id: "a", kind: "tool", what: "run", verb: "Running", subject: "npm test", state: "running" }],
+      });
+      await live();
+      await says("Running");
+      await press("New chat");
+      expect(page()).toContain("Claude Code is still working on it: it is running npm test. It stops, and the chat closes.");
+      expect(document.activeElement?.textContent).toBe("Keep this chat");
+      await press("Keep this chat");
+      expect(asks()).toBe(false);
+      expect(useSupportChat.getState().chat).not.toBeNull();
+      expect(bridge.stop).not.toHaveBeenCalled();
+
+      await press("New chat");
+      await press("End chat");
+      expect(bridge.stop).toHaveBeenCalledWith("t9");
+      expect(useSupportChat.getState().chat).toBeNull();
+      expect(box().textContent).toBe("");
+      expect(asks()).toBe(false);
+    });
+
+    it("asks over a fix that wasn't sent, and not once it was", async () => {
+      bridge.fix.mockResolvedValue({ title: "", patch: "diff" });
+      await live();
+      await says("Done");
+      await press("New chat");
+      expect(page()).toContain("Claude Code has a fix that hasn't been sent yet.");
+      await press("Keep this chat");
+
+      await live({ sentPatch: "diff" });
+      await press("New chat");
+      expect(asks()).toBe(false);
+      expect(useSupportChat.getState().chat).toBeNull();
+
+      await live({ pull: { number: 1, url: "", title: "" } });
+      await press("New chat");
+      expect(useSupportChat.getState().chat).toBeNull();
+    });
+
+    it("starts over at once when there's nothing to lose, or its agent never started", async () => {
+      bridge.fix.mockResolvedValue({ title: "", patch: "" });
+      await live();
+      await says("Done");
+      await press("New chat");
+      expect(asks()).toBe(false);
+      expect(useSupportChat.getState().chat).toBeNull();
+
+      await live({ phase: "preparing", terminalId: undefined });
+      await press("New chat");
+      expect(useSupportChat.getState().chat).toBeNull();
+    });
   });
 });

@@ -1,7 +1,8 @@
-import { AtSign, Copy, FolderOpen, Trash2 } from "lucide-react";
+import { AtSign, Copy, FolderOpen, Image, Trash2 } from "lucide-react";
 import { agentName } from "../../agentHandoff";
 import { trashHint, type GalleryItem } from "../../gallery/galleryModel";
 import { costLabel } from "../../generate";
+import { PLAIN_COPY } from "../../keys";
 import { revealLabel } from "../../machineWords";
 import { stripMarker } from "../../peer/markers";
 import { trashName } from "../../platform";
@@ -10,8 +11,8 @@ import { formatBytes } from "../../syncApi";
 import { copyText, revealInFinder } from "../files/fileActions";
 import { formatDuration } from "../mediaPreview";
 import { BTN_PRIMARY_TONE } from "../ui/buttons";
-import { GalleryChapters } from "./GalleryChapters";
 import { DETAILS_HEADING } from "./galleryStyles";
+import { GalleryVideoParts } from "./GalleryVideoParts";
 
 const ACTION =
   "inline-flex items-center gap-1.5 rounded-md px-1.5 py-[3px] text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]";
@@ -23,6 +24,10 @@ interface GalleryDetailsProps {
   // Where the open item belongs, as a name; null for a video no request explains.
   projectLabel: string | null;
   video: HTMLVideoElement | null;
+  // Where a video's captions load from.
+  captions: string | null;
+  // Absent on a video, and until the picture can be read.
+  onCopyImage: (() => void) | null;
   canMention: boolean;
   // What Use in prompt does, or why it can't yet.
   mentionHint: string;
@@ -37,6 +42,8 @@ export function GalleryDetails({
   size,
   projectLabel,
   video,
+  captions,
+  onCopyImage,
   canMention,
   mentionHint,
   onMention,
@@ -82,7 +89,7 @@ export function GalleryDetails({
             </button>
           </section>
         )}
-        {item.kind === "video" && item.chapters.length > 0 && <GalleryChapters chapters={item.chapters} video={video} />}
+        {item.kind === "video" && <GalleryVideoParts chapters={item.chapters} captions={captions} video={video} />}
         {facts.length > 0 && (
           <section className="flex flex-col gap-2">
             <h2 className={DETAILS_HEADING}>Made with lpm</h2>
@@ -102,6 +109,13 @@ export function GalleryDetails({
             {path}
           </code>
           <div className="-mx-1.5 flex flex-wrap gap-1">
+            {onCopyImage && (
+              <button type="button" onClick={onCopyImage} className={ACTION}>
+                <Image size={12} />
+                Copy image
+                <kbd className="font-sans text-[11px] font-normal text-[var(--text-muted)]">{PLAIN_COPY}</kbd>
+              </button>
+            )}
             <button type="button" onClick={() => void revealInFinder(item.path)} className={ACTION}>
               <FolderOpen size={12} />
               {revealLabel()}

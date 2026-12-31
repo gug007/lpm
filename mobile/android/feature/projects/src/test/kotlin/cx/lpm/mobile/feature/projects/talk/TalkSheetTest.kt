@@ -74,7 +74,8 @@ class TalkSheetTest {
                     actions = TalkSheetActions(
                         setText = { events += "text $it" },
                         makePlan = { events += "make plan" },
-                        tryAgain = { events += "try again" },
+                        edit = { events += "edit" },
+                        sayAgain = { events += "say again" },
                         close = { events += "close" },
                         plan = TalkPlanActions(
                             setProject = { name, _ -> events += "project $name" },
@@ -233,13 +234,19 @@ class TalkSheetTest {
         show(
             TalkState(
                 open = true,
-                phase = TalkPhase.Failed(unsupported = true, "A plan can only duplicate a project.")
+                phase = TalkPhase.Failed(
+                    unsupported = true,
+                    "A plan can only duplicate a project."
+                ),
+                text = "rename glimpse"
             )
         )
         compose.onNodeWithText("I can't do that from here").assertExists()
         compose.onNodeWithText("A plan can only duplicate a project.").assertExists()
-        compose.onNodeWithText("Try again").performClick()
-        assertEquals(listOf("try again"), events)
+        compose.onNodeWithText("“rename glimpse”").assertExists()
+        compose.onNodeWithText("Say again").performClick()
+        compose.onNodeWithText("Edit").performClick()
+        assertEquals(listOf("say again", "edit"), events)
     }
 
     @Test

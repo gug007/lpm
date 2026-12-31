@@ -58,10 +58,13 @@ export function SettingsSearchResults({
   const starts = groups.map((_, g) => groups.slice(0, g).reduce((n, prev) => n + prev.hits.length, 0));
   return (
     <div className="flex flex-col">
+      {groups[0].elsewhere && (
+        <p className="px-2.5 pb-0.5 pt-3 text-xs text-[var(--text-secondary)]">No setting matches “{query.trim()}”.</p>
+      )}
       {groups.map((group, g) => (
         <div key={group.page} role="group" aria-label={group.page} className="mb-1">
           <div className="mb-0.5 mt-2 px-2.5 text-[10px] font-medium uppercase tracking-[0.09em] text-[var(--text-muted)]">
-            <SearchHighlight text={group.page} query={query} />
+            {group.elsewhere ? group.page : <SearchHighlight text={group.page} query={query} />}
           </div>
           {group.hits.map((hit, i) => {
             const at = starts[g] + i;

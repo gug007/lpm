@@ -172,6 +172,7 @@ pub(super) fn save(project: &str, entry: Entry, rule: Rule) -> Result<(), String
                 asks: Vec::new(),
                 username: entry.username,
                 password: entry.password,
+                item: None,
                 totp: None,
                 code: Code::None,
                 rule,

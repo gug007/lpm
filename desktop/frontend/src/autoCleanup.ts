@@ -1,4 +1,6 @@
 import type { Gone } from "./diskHistory";
+import type { DiskSpace } from "./diskSpace";
+import { formatDisk, GB } from "./formatDisk";
 
 // Disk space › Clean up automatically. disk/auto/plan.rs reads it the same way
 // and offers the same choices.
@@ -57,9 +59,11 @@ export interface AutoCleanupStatus {
 export const AUTO_CLEANUP_CHANGED = "disk-auto-changed";
 export const AUTO_CLEANUP_DONE = "disk-auto-done";
 export const PEER_AUTO_CLEANUP_DONE = "peer-disk-auto-done";
-// The disk is getting full while cleaning up by itself is off.
+// The disk is getting full while cleaning up by itself is off, or can't keep up.
 export const DISK_LOW = "disk-low";
 export const PEER_DISK_LOW = "peer-disk-low";
+// How much is free while this computer's disk is low; null once it has room again.
+export const DISK_ROOM_CHANGED = "disk-room-changed";
 
 const DAY_MS = 86_400_000;
 const midnight = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
@@ -72,6 +76,12 @@ export function dayName(at: number, nowMs: number): string {
   const near = Math.abs(days) < 7;
   return new Date(at * 1000).toLocaleDateString("en-US", near ? { weekday: "long" } : { month: "long", day: "numeric" });
 }
+
+/** What a limit above the space that is free now means: it cleans up daily. */
+export const lowSpaceText = ({ every, belowGb }: AutoCleanup, disk: DiskSpace | null): string | undefined =>
+  disk && every !== "day" && disk.free < belowGb * GB
+    ? `${formatDisk(disk.free)} is free now, so it cleans up every day until there is more room.`
+    : undefined;
 
 /** When the next one comes; `where` is "your Mac" or "that computer". */
 export function nextCleanupText(status: AutoCleanupStatus, nowMs: number, where: string): string {

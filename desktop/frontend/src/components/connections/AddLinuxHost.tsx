@@ -1,10 +1,13 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { parseSshTarget, sshAccount, SSH_TARGET_HINT } from "../../peer/sshTarget";
 import { folderInstead } from "../../peer/serverSetup";
 import { useServerSetup } from "../../peer/useServerSetup";
 import { useAppStore } from "../../store/app";
+import { useSshConfigHosts } from "../../hooks/useSshConfigHosts";
+import { matchingSshHosts } from "../../sshConfigHosts";
 import { Row } from "./GroupedList";
 import { AddRow } from "./AddRow";
+import { SshConfigHostList } from "../ssh-project/SshConfigHostList";
 import { CheckboxInput } from "../settings/CheckboxInput";
 import { BTN_PRIMARY, BTN_SECONDARY } from "../ui/buttons";
 import { FIELD_CLASS } from "./fieldClass";
@@ -23,6 +26,9 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
   const [install, setInstall] = useState(true);
   const openSSHProjectFor = useAppStore((s) => s.openSSHProjectFor);
   const setup = useServerSetup();
+  const field = useRef<HTMLInputElement>(null);
+  const configHosts = useSshConfigHosts(open);
+  const suggesting = !setup.steps && !setup.failure && matchingSshHosts(configHosts, value).length > 0;
 
   const target = parseSshTarget(value);
   const host = target?.host ?? "the server";
@@ -55,12 +61,14 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
             : "Type what you'd type after ssh — lpm installs and pairs itself there."
         }
         expanded={open}
+        settingsRow="connections.addLinuxHost"
         onClick={() => setOpen((v) => !v)}
       />
       {open && (
         <>
           <Row className="flex-wrap">
             <input
+              ref={field}
               autoFocus
               value={value}
               disabled={setup.locked}
@@ -83,6 +91,18 @@ export function AddLinuxHost({ refresh }: { refresh: () => Promise<void> }) {
               {setup.busy ? "Setting up…" : "Connect"}
             </button>
           </Row>
+          {suggesting && (
+            <Row>
+              <SshConfigHostList
+                hosts={configHosts}
+                typed={value}
+                onPick={(name) => {
+                  setValue(name);
+                  field.current?.focus();
+                }}
+              />
+            </Row>
+          )}
           <Row>
             <label className="flex items-center gap-2 text-[12px] text-[var(--text-muted)]">
               <CheckboxInput checked={install} onChange={setInstall} />

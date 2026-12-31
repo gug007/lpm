@@ -13,10 +13,11 @@ export function ValidationSection() {
           The app refuses to save invalid YAML and underlines schema problems as
           you type. For a full check, run{" "}
           <code className="font-mono text-gray-600 dark:text-gray-300">
-            lpm config validate &lt;file&gt;
-          </code>
-          , which looks at the project with its layers applied and verifies
-          that:
+            lpm config validate
+          </code>{" "}
+          in the project, or with its name. It checks every file the project
+          reads with its layers applied, shows the line of each error, and
+          verifies that:
         </>
       }
     >

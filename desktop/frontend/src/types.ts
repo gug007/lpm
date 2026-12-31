@@ -388,6 +388,9 @@ export interface ProjectInfo {
   // On a new copy whose install or setup script still runs: which command, and
   // since when (copy_setup.rs).
   setup?: { command: string; startedAt: number };
+  // While a Start installs the packages lpm cleaned: which command, since when, and
+  // when they were cleaned, in Unix seconds, and what that freed (start_installs.rs).
+  installing?: { command: string; startedAt: number; cleaned?: { at: number; freed: number } };
 }
 
 /** An agent's tab, as the sidebar lists it. */

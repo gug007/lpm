@@ -12,13 +12,14 @@ import cx.lpm.mobile.core.model.TerminalInfo
 import cx.lpm.mobile.core.navigation.FilePreviewKey
 import cx.lpm.mobile.core.ui.RunConfirmAlert
 import cx.lpm.mobile.feature.actions.popup.ActionAppSheet
+import cx.lpm.mobile.feature.actions.popup.AppFixRowsSlot
 
 /**
  * Runs the actions picked from a project's ⚡ sheet, on the screen under it: the
  * inputs sheet, the "Run …?" confirmation, a background run's live output, and the
  * app an action opens in place of a run.
  * [onSpawnedTerminal] opens a terminal a terminal action starts on the Mac, and
- * [onOpenFile] a failed test's file.
+ * [onOpenFile] a failed test's file; [fixRows] hand a broken mini app to an agent.
  */
 @Composable
 fun ActionRunHost(
@@ -26,6 +27,7 @@ fun ActionRunHost(
     session: SessionKey,
     onSpawnedTerminal: (TerminalInfo) -> Unit,
     onOpenFile: (FilePreviewKey) -> Unit,
+    fixRows: AppFixRowsSlot? = null,
     viewModel: ActionRunViewModel =
         hiltViewModel<ActionRunViewModel, ActionRunViewModel.Factory>(
             key = "action-run:$session:$project",
@@ -58,7 +60,8 @@ fun ActionRunHost(
             session = session,
             onDismiss = { viewModel.dismiss(step) },
             onOpenFile = onOpenFile,
-            onSpawnedTerminal = onSpawn
+            onSpawnedTerminal = onSpawn,
+            fixRows = fixRows
         )
 
         is RunStep.Background -> BackgroundRunSheet(

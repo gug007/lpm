@@ -17,12 +17,31 @@ data class UsageActivity(
     val bars: List<Bar>
 ) {
     /** One day's or hour's bar: Claude's tokens stacked under Codex's. */
-    data class Bar(val index: Int, val claude: Long, val codex: Long)
+    data class Bar(val index: Int, val usage: UsageDaily) {
+        val id: String get() = usage.date
+        val claude: Long get() = usage.claudeTokens
+        val codex: Long get() = usage.codexTokens
+
+        /** "17M · ≈ $25"; the tokens alone when no price is known. */
+        val total: String
+            get() {
+                val cost = estimateDailyCost(usage.models)
+                val tokens = formatTokenCount(usage.totalTokens)
+                return if (cost > 0) "$tokens · ≈ ${formatUsd(cost)}" else tokens
+            }
+    }
 
     val peak: Long get() = bars.maxOfOrNull { it.claude + it.codex } ?: 0
 
     /** Every how many days or hours the axis is marked. */
     val stride: Int get() = if (hourly) HOUR_STRIDE else dayStride(count)
+
+    /** What [bar] goes by: "Wed, Dec 23", or the hour for today's. */
+    fun label(bar: Bar, clock24: Boolean): String = if (hourly) {
+        hourLabel(bar.index, clock24)
+    } else {
+        first.plusDays(bar.index.toLong()).weekdayLabel()
+    }
 
     companion object {
         /** Null without a day to show. The longest period keeps its latest four weeks. */
@@ -39,20 +58,17 @@ data class UsageActivity(
                 }
             }
             if (timed.isNotEmpty()) {
-                return UsageActivity(true, first, HOURS, timed.map { (at, hour) -> bar(at, hour) })
+                return UsageActivity(true, first, HOURS, timed.map { (at, hour) -> Bar(at, hour) })
             }
             return UsageActivity(
                 hourly = false,
                 first = first,
                 count = ChronoUnit.DAYS.between(first, dated.maxOf { it.first }).toInt() + 1,
                 bars = dated.map { (date, day) ->
-                    bar(ChronoUnit.DAYS.between(first, date).toInt(), day)
+                    Bar(ChronoUnit.DAYS.between(first, date).toInt(), day)
                 }
             )
         }
-
-        private fun bar(index: Int, usage: UsageDaily) =
-            Bar(index, usage.claudeTokens, usage.codexTokens)
 
         private const val ALL_TIME_DAYS = 28
         private const val HOURS = 24

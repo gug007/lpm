@@ -7,7 +7,9 @@
 pub(crate) mod activity;
 pub(crate) mod afar;
 mod agreed;
+mod another;
 pub(crate) mod capture;
+pub(crate) mod choices;
 pub(crate) mod chrome_import;
 pub(crate) mod commands;
 pub(crate) mod fill;
@@ -15,14 +17,18 @@ pub(crate) mod health;
 pub(crate) mod linked;
 mod manage;
 mod myself;
+pub(crate) mod never;
 pub(crate) mod sites;
 mod store;
 pub(crate) mod totp;
 pub(crate) mod touchid;
+pub(crate) mod vaulted;
 
 pub(crate) use agreed::resume;
 
 use crate::vault::KeyItem;
+pub(crate) use manage::new_password;
+
 use agreed::{agree_to_less, as_agreed};
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -115,6 +121,10 @@ pub struct Login {
     pub with: Vec<String>,
     /// Unix seconds.
     pub saved: i64,
+    /// The 1Password item it's read from, by name; empty when lpm keeps its
+    /// password.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub item: String,
 }
 
 impl Login {
@@ -130,9 +140,13 @@ impl Login {
 /// A login's password and authenticator key, held only while lpm fills it.
 #[derive(Serialize, Deserialize)]
 pub struct Secret {
+    /// Empty as saved for one kept in 1Password.
     pub password: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub totp: Option<Totp>,
+    /// Where 1Password keeps it, in place of a password here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub item: Option<vaulted::Item>,
 }
 
 impl Drop for Secret {
@@ -188,6 +202,8 @@ pub struct NewLogin {
     pub asks: Vec<String>,
     pub username: String,
     pub password: Zeroizing<String>,
+    /// Read from here instead of `password`, and its code when `totp` is None.
+    pub item: Option<vaulted::Item>,
     pub totp: Option<Totp>,
     pub code: Code,
     pub rule: Rule,
@@ -218,10 +234,9 @@ fn shared() -> Place {
 /// The login a project's agents may use for `host`: the project family's own,
 /// else one shared with it, the host's own login before one it's linked to.
 pub fn find(project: &str, host: &str) -> Option<Found> {
-    let owner = crate::session_memory_scope::memory_owner(project);
-    if !crate::session_memory_scope::is_valid_project(&owner) {
+    let Some(owner) = crate::session_memory_scope::valid_owner(project) else {
         return None;
-    }
+    };
     let _held = lock();
     if let Some(login) = best(as_agreed(&own(&owner)), host, |_| true) {
         return Some(Found {
@@ -238,11 +253,20 @@ pub fn find(project: &str, host: &str) -> Option<Found> {
 }
 
 fn best(logins: Vec<Login>, host: &str, ok: impl Fn(&Login) -> bool) -> Option<Login> {
+    serving(logins, host, ok).next()
+}
+
+/// The logins that sign in to `host`, its own before the ones it's linked to.
+fn serving(
+    logins: Vec<Login>,
+    host: &str,
+    ok: impl Fn(&Login) -> bool,
+) -> impl Iterator<Item = Login> {
     let (own, linked): (Vec<Login>, Vec<Login>) = logins
         .into_iter()
         .filter(|l| l.serves(host) && ok(l))
         .partition(|l| l.site == host);
-    own.into_iter().chain(linked).next()
+    own.into_iter().chain(linked)
 }
 
 fn shares_with(login: &Login, owner: &str) -> bool {
@@ -254,8 +278,17 @@ fn shares_with(login: &Login, owner: &str) -> bool {
 }
 
 /// Opens the login's password and key, which the caller drops once it's filled,
-/// only for what the person agreed to.
-pub fn secret(found: &Found) -> Result<Secret, String> {
+/// only for what the person agreed to. One kept in 1Password is read there now.
+pub fn secret(found: &Found) -> Result<Secret, vaulted::Unopened> {
+    let mut kept = kept(found)?;
+    match kept.item.take() {
+        Some(item) => vaulted::open(&found.login, &item, kept.totp.take()),
+        None => Ok(kept),
+    }
+}
+
+/// The password and key as lpm keeps them.
+fn kept(found: &Found) -> Result<Secret, String> {
     const CHANGED: &str = "its settings were changed outside lpm, so lpm didn't use it. Save it \
                            again in Browser & Sign-ins";
     let sites_key = sites_key()?;
@@ -284,16 +317,15 @@ fn sites_key() -> Result<Zeroizing<[u8; 32]>, String> {
 /// Save a login for a project's agents, replacing the one for the same site and
 /// username wherever this project family kept it.
 pub fn save(project: &str, new: NewLogin) -> Result<Login, String> {
-    let owner = crate::session_memory_scope::memory_owner(project);
-    if !crate::session_memory_scope::is_valid_project(&owner) {
+    let Some(owner) = crate::session_memory_scope::valid_owner(project) else {
         return Err(format!("no project named {project:?}"));
-    }
+    };
     let site = new.site.trim().to_ascii_lowercase();
     if site.is_empty() || site.contains(['/', ' ']) {
         return Err(NO_ADDRESS.into());
     }
     let keeps_secret = new.rule != Rule::Myself;
-    if keeps_secret && new.password.is_empty() {
+    if keeps_secret && new.password.is_empty() && new.item.is_none() {
         return Err("type the password lpm should sign in with".into());
     }
     let sites_key = if keeps_secret {
@@ -346,10 +378,18 @@ pub fn save(project: &str, new: NewLogin) -> Result<Login, String> {
         owner: if is_shared { owner } else { String::new() },
         with,
         saved: chrono::Utc::now().timestamp(),
+        item: match &new.item {
+            Some(item) if keeps_secret => item.title.clone(),
+            _ => String::new(),
+        },
     };
     if let Some(sites_key) = sites_key {
         let secret = Secret {
-            password: new.password.to_string(),
+            password: match new.item {
+                Some(_) => String::new(),
+                None => new.password.to_string(),
+            },
+            item: new.item,
             totp: if new.code == Code::Key {
                 new.totp
             } else {

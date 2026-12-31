@@ -71,7 +71,11 @@ function addDialog(root: Element, dialog: Element, found: OpenPopups) {
 // What floats inside `el`, when `el` itself sits in the app's layout.
 function addFloating(el: Element, found: OpenPopups) {
   const style = getComputedStyle(el);
-  if (isHidden(style)) return;
+  if (isHidden(style)) {
+    // It may be on its way in.
+    found.drawn.push(el);
+    return;
+  }
   if (style.position === "absolute" || style.position === "fixed") addDrawn(el, found);
   else for (const child of el.children) addFloating(child, found);
 }

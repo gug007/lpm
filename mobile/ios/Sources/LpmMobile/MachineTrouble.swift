@@ -21,6 +21,13 @@ struct MachineTrouble: Equatable {
     static let waking = MachineTrouble(text: "Waking it…", isProblem: false)
     static let didntWake = MachineTrouble(text: "Didn't wake", step: .wake)
 
+    /// Why a computer may not have woken, in the desktop's words (peerStatus.ts).
+    static func wakeHint(platform: String?) -> String {
+        platform == "macos"
+            ? "It may be shut down or running on battery, or Wake for network access may be off in its Battery or Energy settings."
+            : "It may be shut down or running on battery, or its network card may not be set to wake it."
+    }
+
     init(text: String, isProblem: Bool = true, step: Step? = nil) {
         self.text = text
         self.isProblem = isProblem

@@ -9,7 +9,7 @@ import { FilesNote } from "./FilesNote";
 import { FILES_ROW_PX, type RowTarget } from "./FilesRow";
 import { FilesRows } from "./FilesRows";
 import type { IndexEntry } from "./filesFilter";
-import { createTreeCursorStore, opensOnEnter } from "./treeCursor";
+import { NO_ARRIVALS, createTreeCursorStore, opensOnEnter } from "./treeCursor";
 import { firstRow, type FolderList } from "./typedFolder";
 import type { EnterOptions } from "./useTypedPathRow";
 import { isUnder, withDraftRow, withoutPending } from "./treeEdits";
@@ -17,7 +17,9 @@ import { useFilterCursor } from "./useFilterCursor";
 import { useVirtualList } from "./useVirtualList";
 import { buildMatchTree, parentPath, type Item, type Listing, type TreeRow } from "./treeModel";
 import type { Changes } from "./useChangedFiles";
+import type { FileUploads } from "./useFileUploads";
 import type { TreeEdits } from "./useTreeEdits";
+import { useTreeUploads } from "./useTreeUploads";
 
 export interface CursorRequest {
   path: string;
@@ -84,6 +86,8 @@ interface FilesTreeProps {
   onCursorChange?: (item: Item | null) => void;
   // New entries, renames and Move to Trash; without it the tree is read-only.
   edits?: TreeEdits;
+  // Takes files dropped on the list, for a project on another computer.
+  uploads?: FileUploads;
 }
 
 // The rail: a filter box over the folder tree, or, while a filter is typed,
@@ -119,6 +123,7 @@ export function FilesTree({
   onCheck,
   onCursorChange,
   edits,
+  uploads,
 }: FilesTreeProps) {
   const filtering = query.trim() !== "";
   const matchRows = useMemo(() => (results ? buildMatchTree(results) : NO_ROWS), [results]);
@@ -140,9 +145,11 @@ export function FilesTree({
   const virtual = useVirtualList(listRef, items.length, FILES_ROW_PX);
   const { ensureVisible } = virtual;
 
+  useTreeUploads({ listRef, cursorStore, items, ensureVisible, uploads: outside ? undefined : uploads });
+
   // Keyboard travel starts from the open file.
   useEffect(() => {
-    cursorStore.setState(selectedPath ? { selectedPath, cursorPath: selectedPath } : { selectedPath });
+    cursorStore.setState({ selectedPath, arrived: NO_ARRIVALS, ...(selectedPath && { cursorPath: selectedPath }) });
   }, [selectedPath, cursorStore]);
 
   // The selected row, and the cursor while the list has focus, stay in view.
@@ -231,15 +238,16 @@ export function FilesTree({
 
   const activate = useCallback(
     (item: Item, opts?: ActivateOptions) => {
-      setCursorPath(item.path);
+      cursorStore.setState({ cursorPath: item.path, arrived: NO_ARRIVALS });
       if (outside) outside.onOpen(item);
       else onActivate(item, opts);
     },
-    [outside, onActivate, setCursorPath],
+    [outside, onActivate, cursorStore],
   );
 
   const moveCursor = (index: number) => {
     if (items.length === 0) return;
+    cursorStore.setState({ arrived: NO_ARRIVALS });
     setCursorPath(items[Math.max(0, Math.min(items.length - 1, index))].path);
   };
 
@@ -431,7 +439,7 @@ export function FilesTree({
           if (e.relatedTarget?.hasAttribute(NEW_FILE_ATTR)) return;
           cursorStore.setState({ listFocused: false });
         }}
-        className="min-h-0 flex-1 overflow-y-auto py-1 outline-none"
+        className="min-h-0 flex-1 overflow-y-auto py-1 outline-none data-[files-dropping]:bg-[var(--accent-cyan)]/10 data-[files-dropping]:ring-1 data-[files-dropping]:ring-inset data-[files-dropping]:ring-[var(--accent-cyan)]"
       >
         {renderList()}
       </div>

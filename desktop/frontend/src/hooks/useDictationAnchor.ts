@@ -2,13 +2,16 @@ import { useLayoutEffect, type RefObject } from "react";
 
 const GAP = 10;
 const MARGIN = 8;
+const RESTING_MS = 300;
 
 // Keeps the dictation recorder floating centered just above the composer it
 // types into — below it when there's no room above — following it as panes
 // resize or scroll. With no field to follow it sits at the window's foot.
-export function useDictationAnchor(ref: RefObject<HTMLElement | null>, target: HTMLElement | null) {
+// A notice, which can stay up for long, is followed at a slower pace than a take.
+export function useDictationAnchor(ref: RefObject<HTMLElement | null>, target: HTMLElement | null, taking: boolean) {
   useLayoutEffect(() => {
     let frame = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let last = "";
     const place = () => {
       const el = ref.current;
@@ -33,9 +36,20 @@ export function useDictationAnchor(ref: RefObject<HTMLElement | null>, target: H
           last = next;
         }
       }
-      frame = requestAnimationFrame(place);
+      if (taking) frame = requestAnimationFrame(place);
+      else if (!document.hidden) timer = setTimeout(place, RESTING_MS);
+    };
+    const backInView = () => {
+      if (taking || document.hidden) return;
+      clearTimeout(timer);
+      place();
     };
     place();
-    return () => cancelAnimationFrame(frame);
-  }, [ref, target]);
+    document.addEventListener("visibilitychange", backInView);
+    return () => {
+      document.removeEventListener("visibilitychange", backInView);
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+    };
+  }, [ref, target, taking]);
 }

@@ -110,7 +110,9 @@ export default function SecurityPage() {
         chose that), and otherwise you sign in yourself. Either way the agent hears only whether it worked.
         Saved logins are encrypted in{" "}
         <code className={CODE}>~/.lpm/sites</code> under a key kept only on
-        this computer: never synced, and never sent to your phone. To
+        this computer: never synced, and never sent to your phone. One you
+        picked from 1Password stays there: lpm keeps only which item it is,
+        and reads it each time it signs in. To
         show what each agent is doing, it adds status hooks for{" "}
         {STATUS_AGENT_NAMES}. Installing Agent
         tools adds the{" "}

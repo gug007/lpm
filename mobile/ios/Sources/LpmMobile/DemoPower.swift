@@ -14,6 +14,7 @@ extension DemoServer {
             self.world.powerArmed = o["on"] as? Bool ?? true
             self.answerPower("sleepWhenIdle", state: true)
             self.pushPower()
+            self.pushKeepAwake()
         }
     }
 

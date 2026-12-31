@@ -13,7 +13,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../../bridge/commands", () => ({ ClaudeSessionState: mocks.state }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
-vi.mock("../agentModelCatalogLoad", () => ({ loadAgentModels: () => {}, machineOf: () => "" }));
+vi.mock("../agentModelCatalogLoad", () => ({ loadAgentModels: () => {} }));
 vi.mock("../store/claudeLevelSet", () => ({ claudeSwitched: (id: string, half: string) => mocks.switched[id]?.[half] }));
 vi.mock("../store/app", () => ({
   useAppStore: (select: (state: unknown) => unknown) => select({ projects: mocks.projects }),

@@ -19,6 +19,9 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use tauri::{Emitter, Manager, State};
 
+mod sample;
+pub(crate) use sample::kokoro_sample;
+
 const NOT_INSTALLED: &str = "Kokoro isn't installed. Install it in Settings → Text to Speech.";
 
 const PLAYING: &str = "playing";
@@ -125,6 +128,33 @@ fn is_current(inner: &Inner, id: u64) -> bool {
         .unwrap_or(false)
 }
 
+/// Kokoro speaking `text`, a JSON line on stdout for each chunk of it.
+fn speaker(text: String, voice: &str, speed: f64) -> Result<Child, String> {
+    let python = crate::kokoro_python::find().ok_or(NOT_INSTALLED)?;
+    let mut cmd = crate::osproc::command(python);
+    cmd.arg("-c");
+    if TEXT_ON_STDIN {
+        cmd.arg(stdin_script()).arg("-").stdin(Stdio::piped());
+    } else {
+        cmd.arg(TTS_SCRIPT)
+            .arg(&text) // sys.argv[1]
+            .stdin(Stdio::null());
+    }
+    let mut child = cmd
+        .arg(voice) // sys.argv[2]
+        .arg(format!("{speed:.2}")) // sys.argv[3]
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null()) // errors arrive as JSON on stdout
+        .spawn()
+        .map_err(|e| format!("start tts process: {e}"))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        std::thread::spawn(move || {
+            let _ = stdin.write_all(text.as_bytes());
+        });
+    }
+    Ok(child)
+}
+
 #[tauri::command(async)]
 pub fn start_tts(
     app: AppHandle,
@@ -151,28 +181,7 @@ pub fn start_tts(
 
     stop_internal(&app, &state.inner); // tear down any prior session first
 
-    let python = crate::kokoro_python::find().ok_or(NOT_INSTALLED)?;
-    let mut cmd = crate::osproc::command(python);
-    cmd.arg("-c");
-    if TEXT_ON_STDIN {
-        cmd.arg(stdin_script()).arg("-").stdin(Stdio::piped());
-    } else {
-        cmd.arg(TTS_SCRIPT)
-            .arg(&text) // sys.argv[1]
-            .stdin(Stdio::null());
-    }
-    let mut child = cmd
-        .arg(&voice) // sys.argv[2]
-        .arg(format!("{speed:.2}")) // sys.argv[3]
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null()) // errors arrive as JSON on stdout
-        .spawn()
-        .map_err(|e| format!("start tts process: {e}"))?;
-    if let Some(mut stdin) = child.stdin.take() {
-        std::thread::spawn(move || {
-            let _ = stdin.write_all(text.as_bytes());
-        });
-    }
+    let mut child = speaker(text, &voice, speed)?;
     let stdout = child.stdout.take().ok_or("create stdout pipe")?;
     let pid = child.id() as i32;
     let id = state.counter.fetch_add(1, Ordering::SeqCst) + 1;
@@ -316,26 +325,15 @@ pub fn check_kokoro_installed() -> bool {
 }
 
 #[tauri::command(async)]
-pub fn install_kokoro() -> Result<(), String> {
+pub fn install_kokoro(app: AppHandle) -> Result<(), String> {
     let _changing = crate::kokoro_python::changing();
     #[cfg(unix)]
     {
-        crate::kokoro_venv::install()
+        crate::kokoro_venv::install(&app)
     }
     #[cfg(windows)]
     {
-        let out = crate::osproc::command(crate::kokoro_python::DEFAULT)
-            .args(["-m", "pip", "install", "kokoro", "soundfile"])
-            .output()
-            .map_err(|e| e.to_string())?;
-        if !out.status.success() {
-            return Err(format!(
-                "pip install failed: {}\n{}",
-                out.status,
-                combined(&out)
-            ));
-        }
-        Ok(())
+        crate::kokoro_install::install(&app, crate::kokoro_python::DEFAULT.as_ref())
     }
 }
 

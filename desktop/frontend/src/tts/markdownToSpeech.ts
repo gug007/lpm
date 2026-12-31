@@ -43,14 +43,8 @@ export interface SpeechBlock {
   text: string;
 }
 
-export function markdownToSpeech(markdown: string): string {
-  return speechBlocks(markdown)
-    .map((b) => b.text)
-    .join(" ");
-}
-
 /**
- * The same normalization, but keeping each run's source line so playback
+ * What a voice says of the markdown, keeping each run's source line so playback
  * position can be mapped back to the block being spoken.
  */
 export function speechBlocks(markdown: string): SpeechBlock[] {

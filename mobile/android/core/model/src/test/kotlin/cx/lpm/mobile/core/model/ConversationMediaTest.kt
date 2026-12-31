@@ -53,6 +53,23 @@ class ConversationMediaTest {
     }
 
     @Test
+    fun aSoundComesWithItsLengthAndSaysWhenItsGone() {
+        fun read(extra: String) = ConversationMedia.parse(
+            Json.parseToJsonElement(
+                """{"path":"/m/welcome.mp3","kind":"audio","made":true$extra}"""
+            ).jsonObject
+        )!!
+        val there = read(""","duration":4.5""")
+        assertEquals(ConversationMedia.Kind.Audio, there.kind)
+        assertEquals(4.5, there.duration!!, 0.0)
+        assertEquals(false, there.gone)
+        val gone = read(""","gone":true""")
+        assertEquals(true, gone.gone)
+        assertEquals("welcome.mp3", gone.name)
+        assertEquals(listOf(gone), ConversationMedia.placed(listOf(text("a", gone))).made)
+    }
+
+    @Test
     fun isNamedByItsPathsLastPartOnWindowsToo() {
         fun name(path: String) = ConversationMedia(path, ConversationMedia.Kind.Image).name
         assertEquals("shot.png", name("/Users/me/shot.png"))

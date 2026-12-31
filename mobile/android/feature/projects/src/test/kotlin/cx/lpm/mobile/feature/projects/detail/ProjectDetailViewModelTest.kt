@@ -2,10 +2,12 @@ package cx.lpm.mobile.feature.projects.detail
 
 import cx.lpm.mobile.core.data.git.GitChecksStore
 import cx.lpm.mobile.core.data.projects.ProjectOpens
+import cx.lpm.mobile.core.model.AgentState
 import cx.lpm.mobile.core.model.crashed
 import cx.lpm.mobile.core.navigation.ProjectKey
 import cx.lpm.mobile.core.testing.MainDispatcherRule
 import cx.lpm.mobile.core.testing.TestSession
+import cx.lpm.mobile.core.ui.AgentAsk
 import cx.lpm.mobile.feature.projects.demoSession
 import cx.lpm.mobile.feature.projects.settle
 import kotlinx.coroutines.flow.collect
@@ -57,6 +59,32 @@ class ProjectDetailViewModelTest {
         assertEquals(2, state.runningServices)
         assertTrue(state.canStopAll)
         assertFalse(state.isEmpty)
+    }
+
+    @Test
+    fun `a waiting agent asks from its tab, and answering lets it go on`() = runTest {
+        val t = demoSession()
+        val vm = subscribed(t)
+        backgroundScope.launch { vm.questions.asks.collect() }
+        vm.load()
+        t.settle()
+        assertEquals(emptyMap<String, AgentAsk>(), vm.questions.asks.value?.byRow)
+        t.session.client!!.subscribe(CLAUDE)
+        t.settle(40_000)
+        val tab = vm.uiState.value.tabs.orEmpty().single { it.terminal.id == CLAUDE }
+        val agent = checkNotNull(tab.agent)
+        assertEquals(AgentState.NeedsYou, agent.state)
+
+        val asking = vm.questions.answering(checkNotNull(vm.questions.asks.value))
+        backgroundScope.launch { asking.follow(agent, CLAUDE) }
+        t.settle()
+        val ask = checkNotNull(vm.questions.asks.value).byRow.getValue(agent.id)
+        val dialog = checkNotNull(ask.read.dialog)
+        assertEquals("Update the cart badge to match the new checkout flow?", dialog.question)
+
+        asking.pick(ask.read, dialog.options.single { it.label == "Not now" }, null)
+        t.settle(5_000)
+        assertEquals(emptyMap<String, AgentAsk>(), vm.questions.asks.value?.byRow)
     }
 
     @Test
@@ -166,5 +194,9 @@ class ProjectDetailViewModelTest {
         assertFalse(vm.takePendingNewTab())
         assertNull(vm.pendingNewTab.value)
         vm.disappear()
+    }
+
+    private companion object {
+        const val CLAUDE = "demo-storefront-claude"
     }
 }

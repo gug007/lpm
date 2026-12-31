@@ -7,6 +7,7 @@ pub(crate) mod ledger;
 pub(crate) mod models;
 mod plan;
 pub(crate) mod providers;
+mod today;
 
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
@@ -18,6 +19,7 @@ use std::time::Instant;
 use approval::{Decision, Request};
 use models::{Kind, Provider};
 use plan::{details, plan, settle_extension, shown, Ask, Plan};
+use today::Today;
 
 pub(crate) const DEFAULT_LIMIT_DOLLARS: f64 = 2.0;
 
@@ -80,16 +82,28 @@ fn run(
     let who = crate::agentapprove::caller(app, peer, &ask.pane);
     let project = ask.project.trim().to_string();
 
-    let missing_key = !crate::secrets::has(provider.secret());
-    let today = ledger::usage(ledger::today_start(), ledger::today_start());
-    let over = prefs
-        .limit_cents
-        .is_some_and(|limit| today.today_cents + plan.cents > limit);
-    let allowed = ledger::is_allowed(&project);
-    if must_ask(&prefs.approval, allowed, missing_key, over) {
+    let _held = loop {
+        let missing_key = !crate::secrets::has(provider.secret());
+        let raised = today::raised(&project);
+        let limit = prefs
+            .limit_cents
+            .map(|limit| raised.map_or(limit, |raised| raised.max(limit)));
+        let past = |so_far: &Today| limit.is_some_and(|l| so_far.cents() + plan.cents > l);
+        let allowed =
+            ledger::is_allowed(&project) || (raised.is_some() && prefs.approval != "each");
+        let goes = |so_far: &Today| !must_ask(&prefs.approval, allowed, missing_key, past(so_far));
+        let so_far = match today::hold(plan.cents, goes) {
+            Ok(held) => break held,
+            Err(so_far) => so_far,
+        };
         if crate::sys::headless() {
             return Err(unattended_error(missing_key, provider).into());
         }
+        let over = past(&so_far);
+        let raise = limit
+            .filter(|_| over && prefs.approval != "each" && !project.is_empty())
+            .and_then(|l| today::next_step(l, so_far.cents(), plan.cents));
+        let made = so_far.made;
         let req = Request {
             id: uuid::Uuid::new_v4().to_string(),
             kind: plan.kind.word(),
@@ -100,17 +114,15 @@ fn run(
             provider: provider.name(),
             details: details(&plan),
             cost: models::cost_words(plan.kind, plan.cents),
+            cents: plan.cents,
             out: shown(&plan.out, &plan.root),
+            source: plan.source.clone(),
             needs_key: missing_key.then_some(provider.key_id()),
             key_label: provider.key_label(),
-            project_grant: prefs.approval == "project" && !project.is_empty(),
+            project_grant: prefs.approval == "project" && !project.is_empty() && !over,
             over_limit: over,
-            today: today_words(
-                today.images,
-                today.clips,
-                today.today_cents,
-                prefs.limit_cents,
-            ),
+            raise,
+            today: today_words(made.images, made.clips, made.today_cents, limit),
         };
         let _ = writeln!(
             w,
@@ -128,13 +140,16 @@ fn run(
                 .into())
             }
             Decision::Deny => return Err("it was denied in lpm, so nothing was made".into()),
-            Decision::Project => ledger::allow(&project),
-            Decision::Once => {}
+            Decision::Again => continue,
+            Decision::Once | Decision::Project | Decision::Raise(_) => {}
         }
         if let Some(prompt) = answer.prompt {
             plan.prompt = prompt;
         }
-    }
+        if let Ok(held) = today::hold(plan.cents, |_| true) {
+            break held;
+        }
+    };
     let key = crate::secrets::get(provider.secret())?
         .ok_or_else(|| format!("no {} key is saved in lpm", provider.key_label()))?;
 

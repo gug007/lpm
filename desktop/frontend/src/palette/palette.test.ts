@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
+import { portsLookedAt } from "../portLooks";
 import type { ProjectInfo } from "../types";
-import { queryTokens, scoreItem, titleParts } from "./match";
-import { flatRows, searchPalette } from "./search";
-import { projectItems } from "./sources/projects";
+import { queryTokens, rankItems, scoreItem, titleParts } from "./match";
+import { flatRows, searchPalette, withMoreRows } from "./search";
+import { awayProjectItems, projectItems } from "./sources/projects";
 import { actionItems } from "./sources/actions";
 import { serviceItems } from "./sources/services";
 import { tabItems } from "./sources/tabs";
@@ -57,6 +58,36 @@ describe("scoreItem", () => {
   });
 });
 
+describe("what All leaves out of a kind", () => {
+  const settings = (n: number) =>
+    Array.from({ length: n }, (_, i) => item(`sound ${i}`, { kind: "setting" }));
+
+  it("counts them and ends the kind with a row that lists them all", () => {
+    const toScope = vi.fn();
+    const items = [...settings(6), ...Array.from({ length: 7 }, (_, i) => item(`sound go ${i}`, { kind: "command" }))];
+    const groups = withMoreRows(searchPalette(items, "sound", "all"), toScope);
+    const setting = groups.find((g) => g.kind === "setting")!;
+    expect(setting.total).toBe(6);
+    expect(setting.rows).toHaveLength(6);
+    const last = setting.rows[5].item;
+    expect(last).toMatchObject({ title: "Show all 6", detail: "in Settings", stay: true });
+    last.open.run();
+    expect(toScope).toHaveBeenLastCalledWith("settings");
+    expect(flatRows(searchPalette(items, "sound", "settings"))).toHaveLength(6);
+
+    const go = groups.find((g) => g.kind === "command")!.rows.at(-1)!.item;
+    expect(go).toMatchObject({ title: "Show all 7", detail: "in Actions" });
+    go.open.run();
+    expect(toScope).toHaveBeenLastCalledWith("actions");
+  });
+
+  it("adds nothing to a kind that shows everything", () => {
+    const groups = searchPalette(settings(5), "sound", "all");
+    expect(groups[0].total).toBeUndefined();
+    expect(withMoreRows(groups, vi.fn())).toEqual(groups);
+  });
+});
+
 describe("searchPalette", () => {
   const items: PaletteItem[] = [
     item("web", { featured: true, boost: 2 }),
@@ -107,6 +138,30 @@ describe("projectItems", () => {
   });
 });
 
+describe("a project of a computer that is away", () => {
+  const there = { name: "peer-aaaaaaaa-mobile-app", root: "/@peer-aaaaaaaa/code/mobile-app", label: "mobile-app" };
+  const open = vi.fn();
+  const items = [
+    ...awayProjectItems([there], open, { aaaaaaaa: "Mac Studio" }),
+    ...projectItems([project("my-mobile")], null, [], { open: vi.fn(), toggle: vi.fn() }),
+  ];
+  const found = (query: string) => flatRows(searchPalette(items, query, "all")).map((r) => r.item.title);
+
+  it("is found by its name and its computer's, after the ones that can be used", () => {
+    expect(found("mobile")).toEqual(["my-mobile", "mobile-app"]);
+    expect(found("studio")).toEqual(["mobile-app"]);
+    expect(found("")).toEqual([]);
+  });
+
+  it("says it isn't connected and only opens", () => {
+    const [row] = items;
+    expect(row).toMatchObject({ detail: "on Mac Studio", status: "Not connected", dim: true });
+    expect(row.alt).toBeUndefined();
+    row.open.run();
+    expect(open).toHaveBeenCalledWith("peer-aaaaaaaa-mobile-app");
+  });
+});
+
 describe("a project on another computer", () => {
   const machines = { aaaaaaaa: "Mac Studio" };
   const over = {
@@ -118,7 +173,7 @@ describe("a project on another computer", () => {
   } as unknown as Partial<ProjectInfo>;
   const projects = [project("saas-app", over), project("peer-aaaaaaaa-saas-app", { ...over, label: "saas-app" })];
   const acts = { open: vi.fn(), toggle: vi.fn() };
-  const service = { show: vi.fn(), start: vi.fn(), restart: vi.fn(), stop: vi.fn() };
+  const service = { show: vi.fn(), start: vi.fn(), restart: vi.fn(), stop: vi.fn(), openPage: vi.fn() };
 
   it("says which one, in every kind of row", () => {
     expect(projectItems(projects, null, [], acts, machines).map((r) => r.detail)).toEqual([undefined, "on Mac Studio"]);
@@ -152,7 +207,7 @@ describe("a project on another computer", () => {
 });
 
 describe("serviceItems", () => {
-  const acts = { show: vi.fn(), start: vi.fn(), restart: vi.fn(), stop: vi.fn() };
+  const acts = { show: vi.fn(), start: vi.fn(), restart: vi.fn(), stop: vi.fn(), openPage: vi.fn() };
 
   it("starts a stopped service and shows a running one", () => {
     const stopped = project("app", { allServices: [{ name: "web", cmd: "npm run dev", port: 3000 }] as ProjectInfo["allServices"] });
@@ -195,10 +250,29 @@ describe("serviceItems", () => {
       services: [{ name: "web", cmd: "npm run dev", port: 3000 }] as ProjectInfo["services"],
     });
     const rows = serviceItems([p], null, acts);
-    expect(rows.map((r) => r.title)).toEqual(["web", "Stop web", "worker"]);
-    const stop = rows[1];
+    expect(rows.map((r) => r.title)).toEqual(["web", "Open web's page", "Stop web", "worker"]);
+    const stop = rows[2];
     expect(stop.open.label).toBe("Stop");
     stop.open.run();
     expect(acts.stop).toHaveBeenCalledWith("app", "web");
+  });
+
+  it("opens the page of a running service that has one, found by name, port or browser", () => {
+    const all = [
+      { name: "web", cmd: "npm run dev", port: 3000 },
+      { name: "api", cmd: "node api.js" },
+      { name: "db", cmd: "postgres", port: 5432 },
+      { name: "docs", cmd: "npm run docs", port: 4000, exited: true },
+      { name: "worker", cmd: "node w.js" },
+    ] as unknown as ProjectInfo["services"];
+    portsLookedAt("app", { api: [3001] });
+    const rows = serviceItems([project("app", { running: true, allServices: all, services: all })], null, acts);
+    const titles = (query: string) => rankItems(rows, [query]).map(({ item }) => item.title);
+    expect(titles("browser")).toEqual(["Open web's page", "Open api's page"]);
+    expect(titles("web")).toEqual(["web", "Open web's page", "Stop web"]);
+    expect(titles("3001")).toEqual(["Open api's page"]);
+    rows.find((r) => r.title === "Open api's page")!.open.run();
+    expect(acts.openPage).toHaveBeenCalledWith("app", "api", 3001);
+    expect(rows[0].open.label).toBe("Show");
   });
 });

@@ -44,6 +44,8 @@ tags: [demo, projects, services]
     visible: "Copy log"
     timeout: 8000
 - assertVisible: "Restart"
+# The error is in view with the ways to fix it under it.
+- assertVisible: "Fix with Claude Code"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 3-crash-sheet

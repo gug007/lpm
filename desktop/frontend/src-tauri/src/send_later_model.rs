@@ -68,13 +68,16 @@ pub struct ScheduledPrompt {
 }
 
 /// The tab a prompt waits on, by its persisted key: its pty id changes on every launch.
-#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct AfterTab {
     pub project_name: String,
     pub history_key: String,
     #[serde(default)]
     pub label: String,
+    /// The other tabs it waits on besides this one, when it is several.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub also: Vec<AfterTab>,
 }
 
 impl ScheduledPrompt {
@@ -291,11 +294,17 @@ mod tests {
                 project_name: "lpm".into(),
                 history_key: "k2".into(),
                 label: "builder".into(),
+                also: Vec::new(),
             }),
             ..item
         };
-        let json = serde_json::to_value(&waiting).unwrap();
+        let mut json = serde_json::to_value(&waiting).unwrap();
         assert_eq!(json["after"]["historyKey"], "k2");
+        assert!(json["after"].get("also").is_none());
+        json["after"]["also"] = serde_json::json!([{ "projectName": "lpm", "historyKey": "k3", "label": "tests" }]);
+        let several: ScheduledPrompt = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(several.after.as_ref().unwrap().also[0].history_key, "k3");
+        assert_eq!(serde_json::to_value(&several).unwrap(), json);
     }
 
     #[test]

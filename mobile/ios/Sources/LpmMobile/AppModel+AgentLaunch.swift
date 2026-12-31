@@ -41,6 +41,11 @@ extension AppModel {
         spawnTerminal(project, verb: "New tab", onSpawn: onSpawn) { $0.newTerminal(project: project, launch: launch) }
     }
 
+    /// Has the Mac install an agent it doesn't have, with its own command, in a new tab.
+    func installAgent(_ project: String, agent: String, onSpawn: @escaping (TerminalInfo) -> Void) {
+        spawnTerminal(project, verb: "Install", onSpawn: onSpawn) { $0.newTerminal(project: project, install: agent) }
+    }
+
     /// The live tab already holding `session`, which opens instead of a second copy.
     func openTab(for session: AgentSession, project: String) -> TerminalInfo? {
         guard let id = session.openIn else { return nil }

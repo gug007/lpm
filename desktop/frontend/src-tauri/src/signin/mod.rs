@@ -8,6 +8,7 @@ pub(crate) mod approval;
 mod by_hand;
 mod flow;
 pub(crate) mod missed;
+pub(crate) mod my_chrome;
 mod notice;
 pub(crate) mod offer;
 pub(crate) mod peers;
@@ -17,7 +18,7 @@ mod request;
 
 use crate::refusal::Refusal;
 use crate::rt::AppHandle;
-use approval::{LoginCard, Request, ASKING};
+use approval::{Request, ASKING};
 use relay_host::{CODE_CMD, COMMIT_CMD, END_CMD, FILL_CMD};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -38,7 +39,8 @@ const REASON_LIMIT: usize = 300;
 
 /// `agent_signin --request-hex=<JSON>`: `PROGRESS` lines as it goes (waiting,
 /// filling, code, signing_in), then one JSON line whose `result` is
-/// "signed_in", "denied" or "timeout".
+/// "signed_in", "denied" or "timeout", with `never` when the person never lets
+/// the project's agents sign in there.
 pub fn cmd_agent_signin(
     args: &[String],
     app: &AppHandle,
@@ -83,11 +85,16 @@ fn run(
     }
     let url = crate::agentbrowser::web_address(&ask.url).map_err(Refusal::usage)?;
     let site = site_of(&url);
+    let reply = |result: &str, never: bool| json!({ "ok": true, "result": result, "never": never, "site": site, "project": project });
+    if crate::logins::never::holds(&project, &site) {
+        return Ok(reply("denied", true));
+    }
     let who = crate::agentapprove::caller(app, peer, &ask.pane);
-    let found = crate::logins::find(&project, &site);
+    let choices = crate::logins::choices::choices(&project, &site);
     let req = Request {
         id: uuid::Uuid::new_v4().to_string(),
         agent: who.agent,
+        pane: who.tab.map(|(pane, _)| pane).unwrap_or_default(),
         project: project.clone(),
         site: site.clone(),
         address: address::shown(&url),
@@ -95,16 +102,20 @@ fn run(
         reason: ask.reason.trim().chars().take(REASON_LIMIT).collect(),
         browser: crate::agentbrowser::kind(&project),
         stage: ASKING,
-        login: found.as_ref().map(|f| LoginCard::of(f, &site)),
+        can_never: true,
         ..Request::default()
-    };
+    }
+    .offering(&choices);
     if server {
         let owner = crate::session_memory_scope::memory_owner(&project);
         let word = relay_host::ask_macs(app, &req, &owner, w);
-        return Ok(json!({ "ok": true, "result": word, "site": site, "project": project }));
+        return Ok(match word {
+            relay_host::NEVER => reply("denied", true),
+            word => reply(word, false),
+        });
     }
-    let end = flow::Flow::new(app, req, found, w).run();
-    Ok(json!({ "ok": true, "result": end.word(), "site": site, "project": project }))
+    let end = flow::Flow::new(app, req, choices, w).run();
+    Ok(reply(end.word(), end == flow::End::Never))
 }
 
 /// What a paired computer asks of this one's sign-ins: a Mac listing or

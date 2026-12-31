@@ -251,7 +251,8 @@ fn start_session(
     services: &[String],
 ) -> Result<(), String> {
     secrets_ready(info, services)?;
-    crate::copy_reinstall::reinstall_before_start(name)?;
+    let installs = crate::start_installs::Installs::of(app, name);
+    crate::copy_reinstall::reinstall_before_start(name, &installs)?;
     clear_runs(name);
     let gate = crate::readiness::gate(&info.services, services, &[]);
     let deferred = gate.as_ref().map(|g| g.deferred()).unwrap_or_default();
@@ -273,6 +274,7 @@ fn start_session(
         crate::readiness::begin(app, info.clone(), gate, true);
     }
     crate::dailyping::step(crate::dailyping::Step::Service);
+    crate::laststart::note(name);
     Ok(())
 }
 

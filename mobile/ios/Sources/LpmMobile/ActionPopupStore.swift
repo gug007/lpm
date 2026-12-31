@@ -9,6 +9,8 @@ struct ActionPopupState {
         /// `retry` is false when asking again can't help (a config problem, a
         /// format this app doesn't know).
         case failed(String, retry: Bool)
+        /// A mini app's page couldn't be made from its command or file.
+        case broken(ActionPageFailure)
         case shown(ActionPopupContent)
     }
 
@@ -22,6 +24,10 @@ struct ActionPopupState {
     var reloadOnAnswer = false
     /// Why the last ask failed while a page stayed on show.
     var refreshFailure: String?
+    /// What went wrong on the page on show.
+    var errors = ActionPageErrors()
+    /// Counts the times the page's script must forget what it told so far.
+    var clears = 0
 
     var content: ActionPopupContent? {
         if case .shown(let content) = phase { return content }
@@ -57,6 +63,10 @@ struct ActionPopupState {
             return false
         }
         refreshFailure = nil
+        if reply.view == .tab, let failure = content.failed {
+            phase = .broken(failure)
+            return false
+        }
         guard let html = content.html, content.error.isEmpty else {
             phase = .failed(content.error.isEmpty ? ActionPopupCopy.couldNotOpen(reply.view) : content.error,
                             retry: true)
@@ -66,6 +76,7 @@ struct ActionPopupState {
             if self.content?.updatedAt != content.updatedAt { pushes += 1 }
         } else {
             page += 1
+            errors.startOver()
         }
         phase = .shown(content)
         return content.stale && !askedFresh
@@ -150,6 +161,17 @@ final class ActionPopupStore {
         let key = Self.key(view, project, action)
         guard states[key] != nil else { return }
         states[key]?.phase = .failed(ActionPopupCopy.stopped(view), retry: true)
+    }
+
+    /// What the page's script says went wrong on it.
+    func pageReported(_ report: String, project: String, action: String, view: ActionPageView) {
+        states[Self.key(view, project, action)]?.errors.take(report)
+    }
+
+    func clearErrors(project: String, action: String, view: ActionPageView) {
+        let key = Self.key(view, project, action)
+        states[key]?.errors.clear()
+        states[key]?.clears += 1
     }
 
     func close(project: String, action: String, view: ActionPageView = .popup) {

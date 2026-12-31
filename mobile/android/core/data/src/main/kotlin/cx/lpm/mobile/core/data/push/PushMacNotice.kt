@@ -1,12 +1,14 @@
 package cx.lpm.mobile.core.data.push
 
+import cx.lpm.mobile.core.model.bool
 import cx.lpm.mobile.core.model.string
 import kotlinx.serialization.json.JsonObject
 
 /**
  * A notification in the Mac's own words: a limit reminder that fired, which opens that
  * Mac's Usage screen, Keep awake about to let go, a mail account that stopped listening or
- * the disk getting full or cleaned up, which open that Mac's connection page, CI on a commit
+ * the disk cleaned up, which open that Mac's connection page, its disk getting full, which
+ * opens the card that frees space there, CI on a commit
  * pushed from it, which opens [project], an agent's `lpm generate` waiting for a yes,
  * `lpm signin` waiting on the person or someone at a shared tab's door, which opens the app
  * on that Mac, where the request shows itself, a tab sent with the Mac's Open on <phone>,
@@ -20,8 +22,13 @@ data class PushMacNotice(
     val body: String,
     val key: String,
     val project: String? = null,
-    val terminalId: String? = null
+    val terminalId: String? = null,
+    /** With [DISK_KEY]: the disk is low, rather than cleaned up. */
+    val low: Boolean = false
 ) {
+    /** The card a tap opens in place of the Mac's own page. */
+    val disk: DiskNotice? get() = DiskNotice.of(key, low, title, body)
+
     companion object {
         const val USAGE = "usage"
         const val KEEP_AWAKE = "keepAwake"
@@ -55,7 +62,8 @@ data class PushMacNotice(
                 body = o.string("body").orEmpty(),
                 key = o.string("key").orEmpty(),
                 project = project,
-                terminalId = terminalId.takeIf { target in OF_TERMINAL }
+                terminalId = terminalId.takeIf { target in OF_TERMINAL },
+                low = o.bool("low") ?: false
             )
         }
     }

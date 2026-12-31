@@ -1,20 +1,32 @@
 import { AudioLines } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTalkStore } from "../../store/talk";
-import { BTN_QUIET, BTN_SECONDARY } from "../ui/buttons";
+import { BTN_QUIET } from "../ui/buttons";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "../ui/floatingCard";
+import { TalkHeard } from "./TalkHeard";
 
-// Why there is no plan, or why it didn't run, with the sentence kept for
-// another go.
+// Why there is no plan, or why it didn't run, with the sentence as it was heard
+// to edit or say again.
 export function TalkFailure() {
+  const cardRef = useRef<HTMLElement>(null);
   const failure = useTalkStore((s) => s.failure);
   const changing = useTalkStore((s) => s.base !== null);
-  const { askAgain, close } = useTalkStore.getState();
+  const { close } = useTalkStore.getState();
+
+  // It takes focus as it appears, when the sentence's field that held it has
+  // just gone, so Escape is the card's.
+  useEffect(() => {
+    const held = document.activeElement;
+    if (!held || held === document.body) cardRef.current?.focus();
+  }, []);
 
   if (!failure) return null;
   return (
     <section
+      ref={cardRef}
+      tabIndex={-1}
       aria-labelledby="talk-failure-title"
-      className={FLOATING_CARD}
+      className={`${FLOATING_CARD} outline-none`}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.preventDefault();
@@ -34,12 +46,10 @@ export function TalkFailure() {
           </p>
         </div>
       </div>
-      <div className="flex items-center justify-end gap-2">
+      <TalkHeard fixed={false} />
+      <div className="flex items-center justify-end">
         <button type="button" onClick={close} className={BTN_QUIET}>
           {changing ? "Back to the plan" : "Cancel"}
-        </button>
-        <button type="button" autoFocus onClick={askAgain} className={BTN_SECONDARY}>
-          Try again
         </button>
       </div>
     </section>

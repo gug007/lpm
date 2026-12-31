@@ -33,6 +33,7 @@ const ACTION_CLASS =
 // The prompts behind one dot on the strip, each with what can be done to it.
 export function SendLaterCard({ items, anchor, fromHistoryKey, now, onClose }: SendLaterCardProps) {
   const holds = useSendLater((s) => s.holds);
+  const waitsLeft = useSendLater((s) => s.left);
   const ref = useRef<HTMLDivElement>(null);
   useOverlay();
 
@@ -74,7 +75,7 @@ export function SendLaterCard({ items, anchor, fromHistoryKey, now, onClose }: S
       className="menu-pop z-[80] flex max-h-[360px] flex-col overflow-y-auto rounded-xl border border-[var(--border)] bg-[var(--bg-primary)] py-1 shadow-lg"
     >
       {items.map((item, i) => {
-        const status = promptStatus(item, holds[item.id], now);
+        const status = promptStatus(item, holds[item.id], now, waitsLeft[item.id]);
         const images = Object.keys(item.images).length;
         return (
           <div key={item.id} className={`flex flex-col gap-1 px-3 py-2 ${i > 0 ? "border-t border-[var(--border)]" : ""}`}>

@@ -23,7 +23,7 @@ impl Provider {
         }
     }
 
-    fn key(self) -> speech::Key {
+    pub(crate) fn key(self) -> speech::Key {
         match self {
             Provider::Google => speech::Key::Gemini,
             Provider::OpenAI => speech::Key::OpenAI,

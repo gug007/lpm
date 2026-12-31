@@ -1,7 +1,13 @@
 import { useLayoutEffect, useRef, type RefObject } from "react";
+import type { BrowserService } from "../../browserServices";
 import { isImeComposing } from "../../imeComposing";
+import { AddressSuggestionList } from "./AddressSuggestionList";
+import { suggestionRowId, useAddressSuggestions } from "./useAddressSuggestions";
 
 interface AddressFieldProps {
+  projectName: string;
+  /** The project's services that are serving pages. */
+  services: readonly BrowserService[];
   inputRef: RefObject<HTMLInputElement | null>;
   value: string;
   /** The address of what's on show, which Esc puts back. */
@@ -11,12 +17,27 @@ interface AddressFieldProps {
   /** The field was left, with whatever it says. */
   onLeave: () => void;
   onGo: () => void;
+  /** One of the suggestions was chosen. */
+  onOpen: (target: string) => void;
 }
 
 /** A Browser tab's address. As in any browser, the click or key that gets to it
  *  selects all of it, a second click places the cursor, and Esc puts the page's
  *  own address back. */
-export function AddressField({ inputRef, value, own, onType, onRestore, onLeave, onGo }: AddressFieldProps) {
+export function AddressField({
+  projectName,
+  services,
+  inputRef,
+  value,
+  own,
+  onType,
+  onRestore,
+  onLeave,
+  onGo,
+  onOpen,
+}: AddressFieldProps) {
+  const suggestions = useAddressSuggestions(projectName, services, onOpen);
+  const { list } = suggestions;
   const entering = useRef(false);
   // The window lost the keyboard, not the field: it comes back as it was.
   const away = useRef(false);
@@ -32,13 +53,17 @@ export function AddressField({ inputRef, value, own, onType, onRestore, onLeave,
     <form
       onSubmit={(e) => {
         e.preventDefault();
+        suggestions.close();
         onGo();
       }}
     >
       <input
         ref={inputRef}
         value={value}
-        onChange={(e) => onType(e.target.value)}
+        onChange={(e) => {
+          onType(e.target.value);
+          suggestions.type(e.target.value);
+        }}
         onMouseDown={(e) => {
           entering.current = e.button === 0 && document.activeElement !== e.currentTarget;
         }}
@@ -59,9 +84,12 @@ export function AddressField({ inputRef, value, own, onType, onRestore, onLeave,
         onBlur={(e) => {
           entering.current = false;
           away.current = document.activeElement === e.currentTarget;
-          if (!away.current) onLeave();
+          if (away.current) return;
+          suggestions.close();
+          onLeave();
         }}
         onKeyDown={(e) => {
+          if (suggestions.onKey(e)) return;
           if (e.key !== "Escape" || isImeComposing(e) || value === own) return;
           e.preventDefault();
           e.stopPropagation();
@@ -72,9 +100,15 @@ export function AddressField({ inputRef, value, own, onType, onRestore, onLeave,
         autoCapitalize="off"
         autoCorrect="off"
         aria-label="Address"
+        role="combobox"
+        aria-autocomplete="list"
+        aria-expanded={list !== null}
+        aria-controls={list?.id}
+        aria-activedescendant={list && list.chosen >= 0 ? suggestionRowId(list.id, list.chosen) : undefined}
         placeholder="Search Google or enter a URL…"
         className="h-7 w-full rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2.5 text-xs text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)] focus:border-[var(--text-muted)]/60"
       />
+      {list && <AddressSuggestionList list={list} fieldRef={inputRef} />}
     </form>
   );
 }

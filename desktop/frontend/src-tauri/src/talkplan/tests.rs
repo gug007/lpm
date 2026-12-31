@@ -13,6 +13,8 @@ fn projects() -> Vec<TalkProject> {
     list[2].actions = vec![TalkAction {
         name: "deploy-preview".into(),
         label: "Deploy preview".into(),
+        cmd: "./deploy.sh --token $TOKEN".into(),
+        page: false,
     }];
     list
 }
@@ -164,6 +166,10 @@ fn steps_name_real_services_and_actions() {
     );
     assert_eq!(r["plan"]["steps"][1]["action"], "deploy-preview");
     assert_eq!(r["plan"]["steps"][1]["label"], "Deploy preview");
+    assert_eq!(
+        r["plan"]["steps"][1]["cmd"],
+        "./deploy.sh --token $TOKEN"
+    );
     let missing = read(
         r#"{"kind": "steps", "steps": [{"do": "stop", "project": "saas-app", "services": ["db"]}]}"#,
     );
@@ -221,6 +227,7 @@ fn the_instruction_lists_tabs_services_and_the_time() {
     assert!(text.contains(
         "- saas-app. Services: web, worker. Actions: deploy-preview (\"Deploy preview\")"
     ));
+    assert!(!text.contains("deploy.sh"));
     assert!(text.contains("- key \"k1\": \"Fix checkout bug\", claude in saas-app"));
 }
 

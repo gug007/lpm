@@ -86,3 +86,14 @@ fun LpmClient.requestConversationImage(
     reqId: String,
     agent: String? = null
 ) = sendLive(Wire.conversationImage(id, project, item, index, reqId, agent))
+
+fun LpmClient.chatModel(project: String, terminalId: String, reqId: String) =
+    send(Wire.chatModel(project, terminalId, reqId))
+
+fun LpmClient.setChatModel(
+    project: String,
+    terminalId: String,
+    model: String,
+    effort: String,
+    reqId: String
+) = send(Wire.setChatModel(project, terminalId, model, effort, reqId))

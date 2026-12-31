@@ -43,7 +43,8 @@ results of every part in a folder.
 `flows/NN-name.yaml`, one screen or behavior each, every flow starting from a fresh
 launch (`clearState`). Most enter Demo Mode first (`subflows/enter-demo.yaml`): the
 in-app sample Mac, so no desktop app or network is needed and both apps show the
-same seed.
+same seed. Its low disk card sits on top of the projects: a flow that works on rows
+further down runs `subflows/make-room.yaml` next, or scrolls to them.
 
 Writing one:
 1. Select by **visible text only** — the same string on both platforms is the point.

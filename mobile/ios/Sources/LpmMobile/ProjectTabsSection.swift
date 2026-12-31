@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The project screen's open tabs, each with its swipe actions and long-press
-/// menu, then New tab. Close takes effect at once and the screen offers Undo;
+/// The project screen's open tabs, each with its swipe actions, long-press menu and,
+/// while its agent waits, the question it asks, then New tab. Close takes effect at once and the screen offers Undo;
 /// Fork into Copy, Close Other Tabs and closing a tab whose agent is mid-task only
 /// ask for it, and the screen confirms.
 struct ProjectTabsSection: View {
@@ -25,20 +25,7 @@ struct ProjectTabsSection: View {
             // Keyed by the tab, not its terminal, so a tab that moves to a new one
             // keeps its row.
             ForEach(terminals, id: \.tabKey) { t in
-                TabRow(term: t, agent: agents[t.id], share: model.tabShares.share(for: t.id), onOpen: { onOpen(t) })
-                    .tabMenu(term: t, agent: agents[t.id]) {
-                        ShowOnMacButton(term: t)
-                        pinButton(t)
-                        renameButton(t)
-                        TabMenuExtras(term: t, onSpawned: onSpawned, forkingIntoCopy: $forkingIntoCopy)
-                        TabClaudeAccountMenu(term: t, working: agents[t.id]?.state == .working,
-                                             waiting: agents[t.id]?.state == .needsYou)
-                        TabMoveToMenu(term: t)
-                        ShareTabButton(term: t, sharing: $sharing)
-                        KeepTabOpenButton(term: t)
-                        if t.closable { closeButton(t) }
-                        CloseOtherTabsButton(term: t, closingOthers: $closingOthers)
-                    }
+                row(t)
                     .compactRow()
                     .swipeActions(edge: .leading, allowsFullSwipe: true) {
                         pinButton(t).tint(.orange)
@@ -74,6 +61,26 @@ struct ProjectTabsSection: View {
             .compactRow()
         } header: {
             SectionTitle(text: "Tabs")
+        }
+    }
+
+    /// The tab, and while its agent waits, the question it asks.
+    private func row(_ t: TerminalInfo) -> some View {
+        WaitingAgentRow(project: project, agent: agents[t.id], sides: 0) { onOpen(t) } row: {
+            TabRow(term: t, agent: agents[t.id], share: model.tabShares.share(for: t.id), onOpen: { onOpen(t) })
+                .tabMenu(term: t, agent: agents[t.id]) {
+                    ShowOnMacButton(term: t)
+                    pinButton(t)
+                    renameButton(t)
+                    TabMenuExtras(term: t, onSpawned: onSpawned, forkingIntoCopy: $forkingIntoCopy)
+                    TabClaudeAccountMenu(term: t, working: agents[t.id]?.state == .working,
+                                         waiting: agents[t.id]?.state == .needsYou)
+                    TabMoveToMenu(term: t)
+                    ShareTabButton(term: t, sharing: $sharing)
+                    KeepTabOpenButton(term: t)
+                    if t.closable { closeButton(t) }
+                    CloseOtherTabsButton(term: t, closingOthers: $closingOthers)
+                }
         }
     }
 

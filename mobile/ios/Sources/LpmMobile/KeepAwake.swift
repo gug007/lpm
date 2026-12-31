@@ -15,7 +15,21 @@ struct MacKeepAwake: Equatable {
     var supported: Bool
     var mode: Mode
     var active: Bool
+    /// The agents that hold it: those at work, and those waiting for an answer while
+    /// they count.
     var agents: Int
+    /// Agents waiting for an answer, whether they hold it or not.
+    var waiting: Int
+    /// Nil from an older Mac, which always counts them.
+    var countWaiting: Bool?
+    /// The set time goes back to following agents when it ends.
+    var agentsAfter: Bool
+    /// Somebody is in a tab it shares, which holds it whatever the mode.
+    var sharing: Bool
+    /// What the switch under Mobile devices holds it for: "phones" or "computers".
+    var reach: String?
+    /// It goes to sleep once its agents finish, this one time.
+    var sleepAfter: Bool
     /// Milliseconds until the set time or the after-agents countdown ends, as of
     /// when the frame arrived.
     var endsIn: Int?
@@ -29,6 +43,12 @@ struct MacKeepAwake: Equatable {
         supported = o["supported"] as? Bool ?? true
         active = o["active"] as? Bool ?? false
         agents = o["agents"] as? Int ?? 0
+        waiting = o["waiting"] as? Int ?? 0
+        countWaiting = o["countWaiting"] as? Bool
+        agentsAfter = o["agentsAfter"] as? Bool ?? false
+        sharing = o["sharing"] as? Bool ?? false
+        reach = o["reach"] as? String
+        sleepAfter = o["sleepAfter"] as? Bool ?? false
         endsIn = o["endsIn"] as? Int
         tailMinutes = o["tailMinutes"] as? Int ?? 5
         floor = o["floor"] as? Int ?? 20
@@ -65,24 +85,71 @@ struct MacKeepAwake: Equatable {
     func line(left: TimeInterval?, now: Date) -> String {
         switch mode {
         case .off:
-            return "Sleeps on its usual schedule."
+            return heldFor.map { "Only \($0) keeps it awake." } ?? "Sleeps on its usual schedule."
         case .agents:
-            if agents > 0 {
-                let working = agents == 1 ? "1 agent working." : "\(agents) agents working."
-                return tailMinutes > 0
-                    ? "\(working) Stays awake \(Self.span(tailMinutes)) after the last one finishes."
-                    : "\(working) Can sleep as soon as the last one finishes."
+            if agents > 0 { return "\(holdingText). \(afterLast)" }
+            let waits = waiting > 0 ? "\(Self.waits(waiting))." : nil
+            if let left {
+                let ends = "\(sleepAfter ? "Goes to sleep" : "Can sleep") in \(Self.clock(left))"
+                return waits.map { "\($0) \(ends) unless you answer." }
+                    ?? "Agents finished. \(ends) unless another one starts."
             }
-            if let left { return "Agents finished. Can sleep in \(Self.clock(left)) unless another one starts." }
-            return "No agent is working. Stays awake when the next one starts."
+            return waits.map { "\($0) Stays awake once \(waiting == 1 ? "it" : "one") works again." }
+                ?? "No agent is working. Stays awake when the next one starts."
         case .timed:
             let left = left ?? 0
             let until = now.addingTimeInterval(left).formatted(date: .omitted, time: .shortened)
-            return "Awake until \(until) · \(Self.span(Int((left / 60).rounded(.up)))) left."
+            let after = agentsAfter ? ", then while agents work" : ""
+            return "Awake until \(until) · \(Self.span(Int((left / 60).rounded(.up)))) left\(after)."
         case .always:
             return "Awake until you turn it off."
         }
     }
+
+    /// The agents that hold it, told apart: at work, and waiting for an answer.
+    private var holding: (working: Int, waiting: Int) {
+        let waiting = countWaiting == true ? min(waiting, agents) : 0
+        return (agents - waiting, waiting)
+    }
+
+    /// "2 agents working", "1 agent waits for you", "2 agents working, 1 waiting for you".
+    private var holdingText: String {
+        let (working, waiting) = holding
+        if working == 0 { return Self.waits(waiting) }
+        return "\(Self.agents(working)) working" + (waiting > 0 ? ", \(waiting) waiting for you" : "")
+    }
+
+    private var afterLast: String {
+        if tailMinutes > 0 {
+            return "Stays awake \(Self.span(tailMinutes)) after the last one finishes\(sleepAfter ? ", then goes to sleep" : "")."
+        }
+        return "\(sleepAfter ? "Goes to" : "Can") sleep as soon as the last one finishes."
+    }
+
+    /// What holds it though no mode does: a shared tab, or the switch under Mobile
+    /// devices in its Settings.
+    var heldFor: String? {
+        if active { return nil }
+        if sharing && power == .awake { return "a shared tab" }
+        switch reach {
+        case "phones": return "remote control"
+        case "computers": return "Allow control"
+        default: return nil
+        }
+    }
+
+    /// What a set time picked now goes back to: following agents, or nothing.
+    var goesBackToAgents: Bool {
+        countWaiting != nil && (mode == .agents || (mode == .timed && agentsAfter))
+    }
+
+    /// The end of the sentence about a set time.
+    var afterSetTime: String {
+        goesBackToAgents ? "then while agents work" : "then sleeps on its usual schedule"
+    }
+
+    private static func agents(_ n: Int) -> String { n == 1 ? "1 agent" : "\(n) agents" }
+    private static func waits(_ n: Int) -> String { "\(agents(n)) \(n == 1 ? "waits" : "wait") for you" }
 
     /// Why a mode that is on isn't holding, and what that leaves at risk; nil
     /// while it holds.
@@ -90,7 +157,8 @@ struct MacKeepAwake: Equatable {
         guard paused else { return nil }
         if power == .failed { return "Couldn't keep \(macName) awake. Turn it off and on to try again." }
         let why = power == .low ? "Battery at \(floor)% or less" : "On battery"
-        let working = agents == 0 ? "" : " while \(agents == 1 ? "1 agent is" : "\(agents) agents are") working"
+        let atWork = holding.working
+        let working = atWork == 0 ? "" : " while \(atWork == 1 ? "1 agent is" : "\(atWork) agents are") working"
         return "\(why), so \(macName) can sleep\(working)."
     }
 

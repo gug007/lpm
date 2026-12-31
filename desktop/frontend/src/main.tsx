@@ -12,6 +12,9 @@ import { applySettingsOutsideStore } from "./settingsEffects";
 import { shareSettingsWithOtherWindows } from "./settingsWindows";
 import { hydrateAppStore } from "./store/app";
 import { initTTSEvents } from "./store/tts";
+import { followAutoReadTabs } from "./tts/autoReadTabs";
+import { initPauseForDictation } from "./tts/pauseForDictation";
+import { initVoiceOffer } from "./tts/voiceOffer";
 import { useGeneratorsStore } from "./store/generators";
 import { useWorkStatusesStore } from "./store/workStatuses";
 import { useAccountsStore } from "./store/accounts";
@@ -135,6 +138,9 @@ async function startApplication() {
     void initSendLater();
     void initTodos();
     initTTSEvents();
+    initPauseForDictation();
+    followAutoReadTabs();
+    initVoiceOffer();
     logDiagnostic(
       "info",
       "app.bootstrap_completed",

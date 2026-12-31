@@ -1,5 +1,5 @@
 import { trashName } from "../../platform";
-import { DownloadIcon, TrashIcon, UndoIcon } from "../icons";
+import { DownloadIcon, TrashIcon, UndoIcon, UploadIcon } from "../icons";
 import { ContextMenuItem } from "../ui/ContextMenuItem";
 import { ContextMenuSeparator } from "../ui/ContextMenuSeparator";
 import { ContextMenuShell } from "../ui/ContextMenuShell";
@@ -27,6 +27,8 @@ interface FilesRowMenuProps {
   onDiscard?: () => void;
   // Given only for a file on another computer.
   onDownload?: () => void;
+  // Given only for a folder on another computer.
+  onUpload?: () => void;
   // The row is ignored by git, or inside a folder that is.
   ignored?: boolean;
   onClose: () => void;
@@ -41,6 +43,7 @@ export function FilesRowMenu({
   edits,
   onDiscard,
   onDownload,
+  onUpload,
   ignored = false,
   onClose,
 }: FilesRowMenuProps) {
@@ -69,6 +72,7 @@ export function FilesRowMenu({
         onClick={run(() => terminal && mentionInAgent(projectName, terminal, target.path))}
       />
       {onDownload && <ContextMenuItem label="Download…" icon={<DownloadIcon />} onClick={run(onDownload)} />}
+      {onUpload && <ContextMenuItem label="Upload here…" icon={<UploadIcon />} onClick={run(onUpload)} />}
       {edits && (
         <>
           <ContextMenuSeparator />

@@ -53,6 +53,11 @@ class WireSessionTest {
             """{ "t": "answerSignin", "id": "s1", "decision": "code", "code": "482913" }""",
             Wire.answerSignin("s1", "code", code = "482913")
         )
+        assertFrame(
+            """{ "t": "answerSignin", "id": "s1", "decision": "password", "login": "qa",
+                "password": "n3w" }""",
+            Wire.answerSignin("s1", "password", login = "qa", password = "n3w")
+        )
     }
 
     @Test
@@ -245,6 +250,19 @@ class WireSessionTest {
             """{ "t": "setAgentMode", "project": "api", "terminalId": "t-1", "mode": "plan",
                  "reqId": "r-3" }""",
             Wire.setAgentMode("api", "t-1", "plan", "r-3")
+        )
+    }
+
+    @Test
+    fun chatModel() {
+        assertFrame(
+            """{ "t": "chatModel", "project": "api", "terminalId": "t-1", "reqId": "r-4" }""",
+            Wire.chatModel("api", "t-1", "r-4")
+        )
+        assertFrame(
+            """{ "t": "setChatModel", "project": "api", "terminalId": "t-1", "model": "opus",
+                 "effort": "", "reqId": "r-5" }""",
+            Wire.setChatModel("api", "t-1", "opus", "", "r-5")
         )
     }
 

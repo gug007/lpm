@@ -10,6 +10,16 @@ const ATTACHMENT_WORDS: Record<SupportAttachment["kind"], string> = {
   recording: "A screen recording of lpm: what I clicked when, a picture of the window after each click, and the video",
 };
 
+const OPENING = `I'm using lpm (${GITHUB_REPO_URL}), version `;
+
+/** Where the user's words start in a prompt `supportPrompt` wrote, or in the
+ *  start of one; null for any other. */
+export function reportStart(text: string): number | null {
+  if (!text.trimStart().startsWith(OPENING)) return null;
+  const at = text.indexOf("\n\n");
+  return at === -1 ? null : at + 2;
+}
+
 export interface SupportBrief {
   /** What the user wrote. */
   report: string;
@@ -42,7 +52,7 @@ export function supportPrompt({
     ...attachments.map(({ kind, path }) => `${ATTACHMENT_WORDS[kind]}: ${path}`),
   ];
   return [
-    `I'm using lpm (${GITHUB_REPO_URL}), version ${version || "dev"} on ${platform || "this computer"}, and need help with it:`,
+    `${OPENING}${version || "dev"} on ${platform || "this computer"}, and need help with it:`,
     "",
     report.trim(),
     ...(attached.length ? ["", "What I attached, yours to read:", ...attached] : []),

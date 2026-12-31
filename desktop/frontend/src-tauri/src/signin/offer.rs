@@ -71,6 +71,11 @@ pub(crate) fn make(app: &AppHandle, req: &Request, seen: Seen) {
     let owner = crate::session_memory_scope::memory_owner(&req.project);
     let existing = logins::find(&req.project, &seen.host)
         .filter(|f| f.login.username == seen.username && (!f.shared || f.login.owner == owner));
+    // One read from 1Password is changed there, not here.
+    if let Some(existing) = existing.as_ref().filter(|f| !f.login.item.is_empty()) {
+        logins::linked::link(&req.project, &req.site, existing);
+        return;
+    }
     let kept = existing.as_ref().and_then(|f| logins::secret(f).ok());
     if kept.as_ref().is_some_and(|s| s.password == *seen.password) {
         if let Some(existing) = &existing {
@@ -176,6 +181,7 @@ pub fn signin_save(
         asks,
         username,
         password: held.password.clone(),
+        item: None,
         totp,
         code,
         rule,

@@ -54,6 +54,9 @@ internal class TodoSheetActions(
     val setNextOn: (day: String) -> Unit,
     val setProject: (project: String) -> Unit,
     val openTab: (project: String, terminalId: String) -> Unit,
+    /** Asks the Mac what the run of one to review left. */
+    val loadResult: () -> Unit = {},
+    val openChanges: (project: String) -> Unit = {},
     val media: ConversationMediaActions = ConversationMediaActions()
 )
 
@@ -99,6 +102,10 @@ internal fun TodoSheet(
     val waitsIn = todo.waitingTab?.first
     LaunchedEffect(waitsIn) {
         waitsIn?.let(actions.loadTabs)
+    }
+    val result = state.results[todo.id].takeIf { todo.status == Todo.Status.Review }
+    LaunchedEffect(todo.status, todo.endedAt, state.ready) {
+        if (todo.status == Todo.Status.Review) actions.loadResult()
     }
     val macName = state.macLabel
     val runnable = todo.status == Todo.Status.Todo && todo.project.isNotEmpty()
@@ -178,9 +185,22 @@ internal fun TodoSheet(
                         )
                     }
                 }
-                val ended = todo.status == Todo.Status.Review || todo.status == Todo.Status.Done
-                if (ended && todo.agent.isNotEmpty()) {
-                    TodoRunLine(todo, now)
+                if (todo.agent.isNotEmpty()) {
+                    when (todo.status) {
+                        Todo.Status.Review -> TodoResultSection(
+                            todo,
+                            result,
+                            state,
+                            now,
+                            actions.openChanges
+                        )
+
+                        Todo.Status.Done -> ListSection {
+                            TodoRunLine(todo, now, Modifier.padding(16.dp))
+                        }
+
+                        else -> Unit
+                    }
                 }
                 val asks = todo.needsYou(state.asking)
                 if (asks) {
@@ -220,7 +240,8 @@ internal fun TodoSheet(
                     }
 
                     todo.status != Todo.Status.Todo -> ListSection {
-                        val ref = todo.tabRef
+                        // Where the Mac last said its agent is, else the tab it ran in.
+                        val ref = if (result != null) result.tabRef else todo.tabRef
                         val ran = todo.status == Todo.Status.Running ||
                             todo.status == Todo.Status.Review
                         if (ref != null && ran && !asks) {

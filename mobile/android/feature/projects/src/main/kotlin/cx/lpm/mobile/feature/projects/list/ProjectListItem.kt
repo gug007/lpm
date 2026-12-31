@@ -79,11 +79,7 @@ fun ProjectListItem(
                 queued = entry.queued,
                 onCancelAction = actions.cancelQueued,
                 onRetryAction = actions.retryQueued,
-                onLongPress = if (project.hasRowMenu(entry.pinned, actions.editAbout != null)) {
-                    { menuOpen = true }
-                } else {
-                    null
-                },
+                onLongPress = { menuOpen = true },
                 onOpenLinks = { actions.openLinks(project) }
             )
             ProjectRowMenu(
@@ -94,7 +90,9 @@ fun ProjectListItem(
                 folders = folders,
                 statusChoices = statusChoices,
                 actions = actions,
-                pinned = entry.pinned
+                pinned = entry.pinned,
+                notify = entry.notify,
+                notifyEnabled = entry.notifyEnabled
             )
         }
         if ((entry.agents.isNotEmpty() || entry.automations.isNotEmpty()) && !entry.pinLink) {

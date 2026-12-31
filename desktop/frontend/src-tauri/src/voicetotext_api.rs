@@ -29,6 +29,7 @@ const API_MARKER: &[u8] = b"VoiceToTextAPIVersion";
 const AUDIO_MARKER: &[u8] = b"VoiceToTextAudioInput";
 const LAUNCH_TIMEOUT: Duration = Duration::from_secs(15);
 const STARTING_GRACE: Duration = Duration::from_secs(2);
+const ANSWER_TIMEOUT: Duration = Duration::from_secs(2);
 
 pub enum Unavailable {
     NotInstalled,
@@ -105,6 +106,41 @@ pub fn send_if_connected(method: &'static str) -> bool {
 /// A socket of the caller's own, launching VoiceToText if it has to.
 pub fn open() -> Result<UnixStream, Unavailable> {
     dial().map_or_else(launch_and_dial, Ok)
+}
+
+/// Whether VoiceToText may use the microphone, on a connection of its own.
+pub fn microphone_allowed() -> bool {
+    let Ok(mut stream) = open() else { return false };
+    let _ = stream.set_read_timeout(Some(ANSWER_TIMEOUT));
+    if writeln!(stream, "{}", json!({ "id": 1, "method": "status" })).is_err() {
+        return false;
+    }
+    let mut line = String::new();
+    BufReader::new(stream).read_line(&mut line).is_ok()
+        && serde_json::from_str::<Value>(&line).is_ok_and(|msg| allowed(&msg))
+}
+
+fn allowed(status: &Value) -> bool {
+    status["result"]["microphone"] == "granted"
+}
+
+/// Brings VoiceToText's window to the front: the copy that's running, else the
+/// one the user downloaded.
+pub fn show_app() -> Result<(), String> {
+    let bundles: Vec<String> = APPS.iter().filter_map(|app| installed(app)).collect();
+    let bundle = bundles
+        .iter()
+        .find(|b| is_running(b))
+        .or(bundles.first())
+        .ok_or("VoiceToText is not installed")?;
+    let status = Command::new("open")
+        .args(["-a", bundle])
+        .status()
+        .map_err(|e| e.to_string())?;
+    status
+        .success()
+        .then_some(())
+        .ok_or_else(|| "VoiceToText didn't open".into())
 }
 
 /// Whether an installed copy can transcribe audio from somewhere other than this
@@ -292,6 +328,15 @@ mod tests {
         );
         let cancelled = json!({ "id": 4, "ok": false, "error": { "code": "cancelled", "message": "Cancelled." } });
         assert_eq!(translate(&cancelled, Some("start")), None);
+    }
+
+    #[test]
+    fn only_a_granted_microphone_is_allowed() {
+        let status = |mic: &str| json!({ "id": 1, "ok": true, "result": { "microphone": mic } });
+        assert!(allowed(&status("granted")));
+        assert!(!allowed(&status("denied")));
+        assert!(!allowed(&status("undetermined")));
+        assert!(!allowed(&json!({ "id": 1, "ok": false })));
     }
 
     #[test]

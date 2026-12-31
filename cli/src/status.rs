@@ -2,18 +2,14 @@
 //! to the app's status socket distinguishes "app not running" from "app running,
 //! no active agents", which `list_status` alone cannot.
 
+use crate::agent_rows::{self, by_urgency, urgency, Columns};
 use crate::config::{self, Ctx};
 use crate::control;
 use crate::error::{resolve_status_target, RunError};
 use crate::statussock::{self, Reach, StatusEntry};
-use crate::style::{status_value, Style};
+use crate::style::{status_text, Style};
 use crate::util::{now_millis, print_json, relative};
 use serde_json::{json, Value};
-use std::io::IsTerminal;
-
-/// How a Running turn that waits on background shells reads: it is idle until
-/// one ends, the user prompts, or the user marks it finished in the app.
-const PAUSED: &str = "Paused";
 
 const MAX_UNANSWERED: usize = 3;
 
@@ -67,9 +63,7 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
         eprintln!("note: lpm's window isn't running, so no tab can open until lpm brings it back");
     }
 
-    let style = Style {
-        on: std::io::stdout().is_terminal(),
-    };
+    let style = crate::term::stdout_style();
 
     if single && groups[0].1.is_empty() {
         println!("no live status for {}", config::status_group_label(&groups[0].0));
@@ -79,7 +73,7 @@ pub fn run(ctx: &Ctx, project: Option<&str>, as_json: bool) -> Result<(), RunErr
         println!("no live status.");
         return Ok(());
     }
-    print!("{}", render_human(&style, &groups));
+    print!("{}", render_human(&style, &groups, !single));
     Ok(())
 }
 
@@ -128,7 +122,7 @@ fn render_json(
                         "timestampRelative": relative(e.timestamp, now),
                         "paneID": e.pane_id,
                     });
-                    e.add_pause(&mut status);
+                    e.add_details(&mut status);
                     status
                 }).collect::<Vec<_>>(),
             })
@@ -144,121 +138,25 @@ fn render_json(
     status
 }
 
-fn render_human(s: &Style, groups: &[(String, Vec<StatusEntry>)]) -> String {
+fn render_human(s: &Style, groups: &[(String, Vec<StatusEntry>)], counted: bool) -> String {
     let now = now_millis();
-    let mut o = String::new();
+    let all = groups.iter().flat_map(|(_, entries)| entries);
+    let mut o = match agent_rows::counts(s, all.clone()).filter(|_| counted) {
+        Some(counts) => format!("{counts}\n\n"),
+        None => String::new(),
+    };
+    let columns = Columns::of(all);
+    let mut groups: Vec<_> = groups.iter().collect();
+    groups.sort_by_key(|(_, entries)| entries.iter().map(urgency).min());
     for (name, entries) in groups {
         o.push_str(&format!("{}\n", s.bold(config::status_group_label(name))));
-        if entries.is_empty() {
-            o.push_str(&format!("  {}\n", s.dim("(no active agents)")));
-            continue;
-        }
-        for e in entries {
-            let pane = if e.pane_id.is_empty() {
-                String::new()
-            } else {
-                s.dim(&format!("[{}]", e.pane_id))
-            };
-            let (value, since) = if e.paused() {
-                (s.magenta(PAUSED), e.paused_at)
-            } else {
-                (status_value(s, &e.value), e.timestamp)
-            };
-            o.push_str(&format!(
-                "  {} {}  {}  {}\n",
-                value,
-                s.bold(&e.key),
-                pane,
-                s.dim(&relative(since, now)),
-            ));
-            if let Some(waiting_on) = e.waiting_on() {
-                o.push_str(&format!("    {}\n", s.dim(&waiting_on)));
-            }
+        for e in by_urgency(entries) {
+            o.push_str(&columns.row(s, e, now, |value, text| status_text(s, value, text)));
         }
     }
     o
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn entry(value: &str, paused_at: i64, shells: &[&str]) -> StatusEntry {
-        StatusEntry {
-            key: "claude_code_s1".into(),
-            value: value.into(),
-            icon: String::new(),
-            color: String::new(),
-            priority: 0,
-            timestamp: now_millis(),
-            agent_pid: 0,
-            pane_id: "lpm-1".into(),
-            paused_at,
-            shells: shells.iter().map(|s| s.to_string()).collect(),
-        }
-    }
-
-    #[test]
-    fn a_turn_waiting_on_shells_reads_as_paused_with_what_it_waits_on() {
-        let groups = vec![(
-            "web".to_string(),
-            vec![entry("Running", now_millis(), &["Run the test suite"])],
-        )];
-        let out = render_human(&Style { on: false }, &groups);
-        assert!(out.contains("  Paused claude_code_s1"), "{out}");
-        assert!(out.contains("waiting on: Run the test suite"), "{out}");
-        let json = render_json(&groups, &[], None);
-        let status = &json["projects"][0]["statuses"][0];
-        assert_eq!(status["value"], "Running");
-        assert_eq!(status["shells"][0], "Run the test suite");
-        assert!(status["pausedAt"].as_i64().unwrap() > 0);
-    }
-
-    #[test]
-    fn a_working_turn_is_left_as_it_was() {
-        let groups = vec![("web".to_string(), vec![entry("Running", 0, &[])])];
-        let out = render_human(&Style { on: false }, &groups);
-        assert!(out.contains("  Running claude_code_s1"), "{out}");
-        assert!(!out.contains("waiting on"));
-        let json = render_json(&groups, &[], None);
-        assert!(json["projects"][0]["statuses"][0].get("pausedAt").is_none());
-    }
-
-    #[test]
-    fn says_whether_the_window_is_up_only_when_the_app_does() {
-        assert_eq!(render_json(&[], &[], Some(false))["windowReady"], false);
-        assert_eq!(render_json(&[], &[], Some(true))["windowReady"], true);
-        assert!(render_json(&[], &[], None).get("windowReady").is_none());
-    }
-
-    fn names(names: &[&str]) -> Vec<String> {
-        names.iter().map(|n| n.to_string()).collect()
-    }
-
-    #[test]
-    fn a_project_the_app_is_silent_about_hides_no_other() {
-        let (groups, unanswered) = gather(names(&["api", "docs", "web"]), |name| {
-            (name != "docs").then(|| vec![entry("Running", 0, &[])])
-        });
-        let shown: Vec<&str> = groups.iter().map(|(name, _)| name.as_str()).collect();
-        assert_eq!(shown, ["api", "web"]);
-        assert_eq!(unanswered, ["docs"]);
-        assert_eq!(
-            render_json(&groups, &unanswered, None)["unanswered"],
-            json!(["docs"])
-        );
-        assert!(render_json(&groups, &[], None).get("unanswered").is_none());
-    }
-
-    #[test]
-    fn an_app_that_answers_nothing_is_soon_left_alone() {
-        let mut asked = 0;
-        let (groups, unanswered) = gather(names(&["a", "b", "c", "d", "e"]), |_| {
-            asked += 1;
-            None
-        });
-        assert_eq!(asked, MAX_UNANSWERED);
-        assert!(groups.is_empty());
-        assert_eq!(unanswered.len(), 5);
-    }
-}
+#[path = "status_tests.rs"]
+mod tests;

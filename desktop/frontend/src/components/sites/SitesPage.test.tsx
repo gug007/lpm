@@ -15,6 +15,7 @@ const mocks = vi.hoisted(() => ({
   add: vi.fn((..._args: unknown[]) => Promise.resolve()),
   remove: vi.fn((..._args: unknown[]) => Promise.resolve()),
   forget: vi.fn((..._args: unknown[]) => Promise.resolve()),
+  askAgain: vi.fn((..._args: unknown[]) => Promise.resolve()),
   act: vi.fn((..._args: unknown[]) => Promise.resolve({ ok: true })),
   pickFile: vi.fn((..._args: unknown[]) =>
     Promise.resolve({
@@ -55,6 +56,7 @@ vi.mock("../../../bridge/commands", () => ({
   SiteSignedIn: mocks.signedIn,
   SiteSignOut: vi.fn(() => Promise.resolve()),
   SiteRemove: mocks.forget,
+  SiteAskAgain: mocks.askAgain,
   LoginCheck: vi.fn(() => Promise.resolve({})),
   LoginAdd: mocks.add,
   LoginEdit: vi.fn(() => Promise.resolve()),
@@ -88,6 +90,8 @@ const row = (over: Partial<SiteRow>): SiteRow => ({
   outSince: 0,
   lastAgent: "Codex",
   lastUsed: Math.floor(Date.now() / 1000),
+  never: false,
+  item: "",
   ...over,
 });
 
@@ -104,6 +108,7 @@ beforeEach(() => {
     mocks.add,
     mocks.remove,
     mocks.forget,
+    mocks.askAgain,
     mocks.act,
     mocks.pickFile,
     mocks.importSave,
@@ -145,6 +150,7 @@ beforeEach(() => {
     family: ["storefront-2"],
     projects: ["docs", "api"],
     touchId: true,
+    onePassword: true,
     machine: "",
   };
 });
@@ -219,6 +225,32 @@ describe("SitesPage", () => {
       "localhost:3000",
       true,
     );
+  });
+
+  it("lets agents ask again for a site they were told never to", async () => {
+    mocks.page.sites.push(
+      row({
+        site: "ads.google.com",
+        username: "",
+        loginId: "",
+        belongs: "none",
+        owner: "",
+        rule: null,
+        code: null,
+        status: "",
+        never: true,
+      }),
+    );
+    await show();
+    const never = rowOf("ads.google.com");
+    expect(never.textContent).toContain("Never");
+    expect(never.textContent).toContain("Agents can’t ask");
+    await act(async () =>
+      [...never.querySelectorAll<HTMLButtonElement>("button")].at(-1)!.click(),
+    );
+    expect(button("Remove from this list")).toBeUndefined();
+    await act(async () => button("Let agents ask again")?.click());
+    expect(mocks.askAgain).toHaveBeenCalledWith("storefront", "ads.google.com");
   });
 
   it("adds a login by hand, kept from agents", async () => {

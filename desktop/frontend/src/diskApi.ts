@@ -1,8 +1,8 @@
 import {
-  CopySpace,
   DiskAddFolder,
   DiskChecked,
   DiskClean,
+  DiskCleanUnused,
   DiskForgetFolder,
   DiskHistory,
   DiskInUseSize,
@@ -10,47 +10,41 @@ import {
   DiskLargest,
   DiskLook as Look,
   DiskNote,
+  DiskOpenWorktree,
   DiskOthers,
+  DiskOtherParts,
   DiskOtherSize,
   DiskOutlook as Outlook,
   DiskPick,
+  DiskPickAge,
   DiskPicks as Picks,
-  DiskPlaces,
   DiskReset,
   DiskResetPicks,
+  DiskSimulatorApps,
   DiskWait,
   DiskWaiting,
   MachineDiskSpace,
   PeerInvoke,
 } from "../bridge/commands";
+import { finishedCopies, isCopy, lookAtCopy, removeCopy } from "./diskCopies";
 import type { Before } from "./diskGrowth";
 import type { Gone, PastCleaning } from "./diskHistory";
+import { idleCopies, isIdleCopy, lookAtIdleCopy, removeIdleCopy } from "./diskIdleCopies";
 import type { DiskCleaned, DiskItem, DiskLook, DiskPlace } from "./diskItems";
 import { parseOutlook, type DiskOutlook } from "./diskOutlook";
 import { readPicks, type DiskPicks, type PickChange } from "./diskPicks";
-import { parseDiskSpace, type CopySpaceInfo, type DiskSpace } from "./diskSpace";
+import { isKept, ownPlaces } from "./diskPlaces";
+import { parseDiskSpace, type DiskSpace } from "./diskSpace";
 import { errorText } from "./errorText";
-import { offeredCopies, readMergedCopy } from "./mergedCopies";
 import { peerLacks } from "./peer/lacks";
-import { peerSlugOf, stripMarker } from "./peer/markers";
-import { agentBusy } from "./sidebarAgents";
-import { useAppStore } from "./store/app";
-import { useMergedCopies } from "./store/mergedCopies";
-import type { ProjectInfo } from "./types";
+import { prefixName } from "./peer/markers";
 
 // The page's questions to one computer: "" for this one, else a paired one's slug.
 
-async function ownPlaces(machine: string): Promise<DiskPlace[]> {
-  const places = await (machine ? PeerInvoke(machine, "disk_places", {}) : DiskPlaces());
-  return Array.isArray(places) ? (places as DiskPlace[]) : [];
-}
-
-const isKept = (places: DiskPlace[], project: string) =>
-  places.some((p) => p.kept && p.id === `project/${stripMarker(project)}`);
-
 export async function readPlaces(machine: string): Promise<DiskPlace[]> {
   const places = await ownPlaces(machine);
-  return [...places, ...finishedCopies(machine).filter((copy) => !isKept(places, copy.id.slice(COPY.length)))];
+  const copies = [...finishedCopies(machine), ...idleCopies(machine)];
+  return [...places, ...copies.filter((copy) => !isKept(places, copy.id.slice(copy.id.indexOf("/") + 1)))];
 }
 
 /** Never clean the place `id` again, or allow it again. */
@@ -65,6 +59,10 @@ export async function readPicksOn(machine: string): Promise<DiskPicks> {
 export async function savePickOn(machine: string, change: PickChange): Promise<void> {
   const { group, items, on } = change;
   await (machine ? PeerInvoke(machine, "disk_pick", { ...change }) : DiskPick(group, items, on));
+}
+
+export async function saveAgeOn(machine: string, item: string, days: number): Promise<void> {
+  await (machine ? PeerInvoke(machine, "disk_pick_age", { item, days }) : DiskPickAge(item, days));
 }
 
 export async function resetPicksOn(machine: string): Promise<void> {
@@ -126,10 +124,34 @@ export async function readLargest(machine: string): Promise<BigFolder[]> {
   return Array.isArray(largest) ? (largest as BigFolder[]) : [];
 }
 
+// A line of what else takes space, and whether it says what it's made of; an older
+// lpm doesn't.
+export interface OtherLine {
+  id: string;
+  name: string;
+  parts?: boolean;
+}
+
+// One of the things a line counts.
+export interface OtherPart {
+  id: string;
+  name: string;
+  // Null while it has to be measured.
+  bytes: number | null;
+  // The project it is, by its name on its own computer.
+  project: string | null;
+  archived: boolean;
+}
+
 /** What else takes space there, for reading only. */
-export async function readOthers(machine: string): Promise<DiskPlace[]> {
+export async function readOthers(machine: string): Promise<OtherLine[]> {
   const others = await (machine ? PeerInvoke(machine, "disk_others", {}) : DiskOthers());
-  return Array.isArray(others) ? (others as DiskPlace[]) : [];
+  return Array.isArray(others) ? (others as OtherLine[]) : [];
+}
+
+export async function readOtherParts(machine: string, id: string): Promise<OtherPart[]> {
+  const parts = await (machine ? PeerInvoke(machine, "disk_other_parts", { id }) : DiskOtherParts(id));
+  return Array.isArray(parts) ? (parts as OtherPart[]) : [];
 }
 
 export async function sizeOfOther(machine: string, id: string): Promise<number | null> {
@@ -138,9 +160,9 @@ export async function sizeOfOther(machine: string, id: string): Promise<number |
 }
 
 export async function lookIn(machine: string, place: DiskPlace): Promise<DiskLook> {
-  if (isCopy(place.id)) {
+  if (isCopy(place.id) || isIdleCopy(place.id)) {
     // A copy that can't be read just isn't offered.
-    const item = await lookAtCopy(place).catch(() => null);
+    const item = await (isCopy(place.id) ? lookAtCopy(place) : lookAtIdleCopy(place)).catch(() => null);
     return { items: item ? [item] : [], leftAlone: null };
   }
   const look = await (machine ? PeerInvoke(machine, "disk_look", { place: place.id }) : Look(place.id));
@@ -164,73 +186,45 @@ export async function readOutlook(machine: string): Promise<DiskOutlook | null> 
   }
 }
 
-const COPY = "copy/";
-const isCopy = (id: string) => id.startsWith(COPY);
-
-// By the rule of the sidebar's own offer to remove merged copies.
-function finished(projects: ProjectInfo[]): ProjectInfo[] {
-  const { removingNames } = useAppStore.getState();
-  const { entries } = useMergedCopies.getState();
-  return offeredCopies(projects, {
-    entries,
-    dismissed: {},
-    skip: (p) => removingNames.has(p.name) || agentBusy(p),
-  });
-}
-
-/** The copies there whose pull request has merged with nothing left in them. */
-function finishedCopies(machine: string): DiskPlace[] {
-  const there = useAppStore.getState().projects.filter((p) => (peerSlugOf(p.name) ?? "") === machine);
-  return finished(there).map((p) => ({ id: `${COPY}${p.name}`, name: p.label || stripMarker(p.name) }));
-}
-
-function finishedCopy(id: string): ProjectInfo | undefined {
-  return finished(useAppStore.getState().projects.filter((p) => `${COPY}${p.name}` === id))[0];
-}
-
-const spaceOf = async (project: ProjectInfo) => (await CopySpace(project.name)) as CopySpaceInfo | null;
-
-/** A finished copy's row; none while something uses it, which the look at its
- *  folder already says. */
-async function lookAtCopy({ id, name }: DiskPlace): Promise<DiskItem | null> {
-  const project = finishedCopy(id);
-  const space = project && (await spaceOf(project));
-  if (!space || space.running || space.inUse) return null;
-  return {
-    id,
-    group: "copies",
-    name,
-    project: stripMarker(project.name),
-    bytes: space.bytes,
-    usedAt: null,
-    tick: false,
-    mergedIn: useMergedCopies.getState().entries[project.root]?.number,
-  };
-}
-
-// Asked again right before it goes, whether something uses it last of all: the
-// copy may have new work by now.
-async function removeCopy(machine: string, item: DiskItem): Promise<DiskCleaned> {
-  const stays = (problem: string): DiskCleaned => ({ freed: 0, problem });
-  const project = finishedCopy(item.id);
-  if (!project) return stays("An agent is at work in it, or it has new work.");
-  if (!(await readMergedCopy(project.root))?.clean) return stays("It has work that isn't merged.");
-  const space = await spaceOf(project);
-  if (!space) return stays("Its folder couldn't be read.");
-  if (space.running || space.inUse) return stays(space.inUse ?? "It's running. Stop it first.");
-  if (isKept(await ownPlaces(machine), project.name)) return stays("You asked lpm never to clean this.");
-  const removed = await useAppStore.getState().removeProjectsBatch([project.name]);
-  return removed.includes(project.name) ? { freed: item.bytes, problem: null } : stays("It couldn't be deleted.");
-}
-
 export async function cleanItem(machine: string, item: DiskItem): Promise<DiskCleaned> {
   try {
     if (isCopy(item.id)) return await removeCopy(machine, item);
-    const done = await (machine ? PeerInvoke(machine, "disk_clean", { item: item.id }) : DiskClean(item.id));
+    if (isIdleCopy(item.id)) return await removeIdleCopy(machine, item);
+    const { id, days } = item;
+    if (days) {
+      const done = await (machine ? PeerInvoke(machine, "disk_clean_unused", { item: id, days }) : DiskCleanUnused(id, days));
+      return { ...(done as DiskCleaned), isPart: true };
+    }
+    const done = await (machine ? PeerInvoke(machine, "disk_clean", { item: id }) : DiskClean(id));
     return done as DiskCleaned;
   } catch (err) {
     return { freed: 0, problem: errorText(err) };
   }
+}
+
+// An app someone installed in a simulator.
+export interface SimulatorApp {
+  id: string;
+  // As on the Home Screen.
+  name: string;
+  // With its data.
+  bytes: number;
+  // A data address.
+  icon: string | null;
+  // The project there that builds it.
+  project: string | null;
+}
+
+/** The apps in a simulator, biggest first. */
+export async function readSimulatorApps(machine: string, item: string): Promise<SimulatorApp[]> {
+  const apps = await (machine ? PeerInvoke(machine, "disk_simulator_apps", { item }) : DiskSimulatorApps(item));
+  return Array.isArray(apps) ? (apps as SimulatorApp[]) : [];
+}
+
+/** Lists a leftover worktree under its project, and says what it's called there. */
+export async function openWorktreeOn(machine: string, item: string): Promise<string> {
+  const name = await (machine ? PeerInvoke(machine, "disk_open_worktree", { item }) : DiskOpenWorktree(item));
+  return machine ? prefixName(machine, String(name)) : String(name);
 }
 
 /** Empties a simulator, which stays with its name and ID. */

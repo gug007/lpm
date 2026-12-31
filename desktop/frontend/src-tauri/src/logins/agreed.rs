@@ -150,6 +150,7 @@ mod tests {
             owner: "shop".into(),
             with: with.iter().map(|p| p.to_string()).collect(),
             saved: 0,
+            item: String::new(),
         }
     }
 

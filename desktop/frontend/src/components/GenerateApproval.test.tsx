@@ -29,6 +29,9 @@ const request = (over: Partial<GenerateRequest> = {}): GenerateRequest => ({
   provider: "Google",
   details: ["16:9"],
   cost: "about 3¢",
+  cents: 3.4,
+  source: null,
+  raise: null,
   out: "generated/a-giraffe-flying-a-one-seat.png",
   needsKey: null,
   keyLabel: "Google Gemini",
@@ -64,8 +67,8 @@ function type(el: HTMLInputElement | HTMLTextAreaElement, text: string) {
   el.dispatchEvent(new Event("input", { bubbles: true }));
 }
 
-async function show(req: GenerateRequest) {
-  mocks.requests = [req];
+async function show(...requests: GenerateRequest[]) {
+  mocks.requests = requests;
   await act(async () => {
     root.render(<GenerateApproval />);
   });
@@ -124,8 +127,91 @@ describe("GenerateApproval", () => {
     const text = document.body.textContent ?? "";
     expect(text).toContain("Claude wants to make audio");
     expect(text).toContain("This goes past today's limit.");
-    expect(button("Just this once")).toBeUndefined();
+    expect(button("Allow")).toBeUndefined();
     await act(async () => button("Deny")?.click());
     expect(mocks.answer).toHaveBeenCalledWith("g1", "deny", "A giraffe flying a one-seat plane", undefined);
+  });
+
+  it("offers the next limit past today's, and never the project's yes", async () => {
+    await show(request({ overLimit: true, raise: 5 }));
+    expect(button("Allow in")).toBeUndefined();
+    expect(button("Just this once")?.title).toMatch(/↩|Enter/);
+    await act(async () => button("Allow up to $5 today")?.click());
+    expect(mocks.answer).toHaveBeenCalledWith("g1", "raise", "A giraffe flying a one-seat plane", undefined);
+  });
+
+  it("shows the image a request changes, by its name alone once it can't be read", async () => {
+    const source = { path: "/w/generated/empty.png", shown: "generated/empty.png", replaced: false };
+    await show(request({ source }));
+    const text = () => document.body.textContent ?? "";
+    expect(text()).toContain("Claude wants to change an image");
+    expect(text()).toContain("From generated/empty.png, which stays as it is");
+    const picture = document.querySelector<HTMLImageElement>('button[aria-label="Open generated/empty.png"] img')!;
+    expect(picture.src).toContain("empty.png");
+    await act(async () => void picture.dispatchEvent(new Event("error")));
+    expect(document.querySelector("img")).toBeNull();
+    expect(text()).toContain("From generated/empty.png");
+  });
+
+  it("says when the new image replaces the old one", async () => {
+    await show(request({ source: { path: "/w/a.png", shown: "a.png", replaced: true } }));
+    expect(document.body.textContent).toContain("From a.png, which the new image replaces");
+  });
+});
+
+describe("GenerateApproval, with several requests of one agent", () => {
+  const three = () => [
+    request({ prompt: "Invoices", out: "generated/invoices.png" }),
+    request({ id: "g2", prompt: "Customers", out: "generated/customers.png" }),
+    request({ id: "g3", prompt: "Reports", out: "generated/reports.png", details: ["1:1"] }),
+  ];
+  const calls = () => mocks.answer.mock.calls as unknown as unknown[][];
+
+  it("puts them on one card with the cost of all, and the rest wait", async () => {
+    await show(
+      ...three(),
+      request({ id: "g4", project: "docs", prompt: "Not here" }),
+      request({ id: "g5", agent: "Codex" }),
+      request({ id: "g6", overLimit: true }),
+    );
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Claude wants to make 3 images");
+    expect(text).toContain("3 more waiting");
+    expect(text).toContain("generated/customers.png");
+    expect(text).toContain("generated/reports.png · 1:1");
+    expect(text).toContain("3 images, about 10¢");
+    expect(text).not.toContain("Not here");
+  });
+
+  it("allows just these, or none", async () => {
+    await show(...three());
+    await act(async () => button("Just these 3")?.click());
+    expect(calls().map((c) => c.slice(0, 2))).toEqual([["g1", "once"], ["g2", "once"], ["g3", "once"]]);
+    mocks.answer.mockClear();
+    await show();
+    await act(async () => root.unmount());
+    root = createRoot(container);
+    await show(...three());
+    await act(async () => button("Deny all")?.click());
+    expect(calls().map((c) => c.slice(0, 2))).toEqual([["g1", "deny"], ["g2", "deny"], ["g3", "deny"]]);
+  });
+
+  it("answers a changed prompt before the project's yes starts the rest", async () => {
+    await show(...three());
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label^="Edit the prompt of generated/customers"]')?.click());
+    await act(async () => type(document.querySelector("textarea")!, "Two customers"));
+    await act(async () => button("Allow in lpm-web")?.click());
+    expect(calls().map((c) => c.slice(0, 3))).toEqual([
+      ["g2", "once", "Two customers"],
+      ["g1", "project", "Invoices"],
+    ]);
+  });
+
+  it("leaves one out, denying only that one", async () => {
+    await show(...three().slice(0, 2));
+    await act(async () => document.querySelector<HTMLButtonElement>('[aria-label="Don\'t make generated/customers.png"]')?.click());
+    expect(calls().map((c) => c.slice(0, 2))).toEqual([["g2", "deny"]]);
+    expect(document.body.textContent).toContain("Claude wants to make an image");
+    expect(button("Just this once")).toBeDefined();
   });
 });

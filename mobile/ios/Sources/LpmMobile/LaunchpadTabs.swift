@@ -13,6 +13,8 @@ struct LaunchpadOption: Identifiable {
     var emoji: String { action?.emoji ?? "" }
     /// Whether a prompt can be handed to its agent.
     var takesTask: Bool { action.map { takesPrompt($0.cmd, agent: agent) } ?? true }
+    /// Whether it starts its agent by name, so a computer that doesn't have the agent can't.
+    var startsByName: Bool { action.map { LpmMobile.startsByName($0.cmd, agent: agent) } ?? true }
     /// How a plain-text menu row names it, so variants sharing a label stay apart.
     var menuTitle: String { emoji.isEmpty ? label : "\(emoji) \(label)" }
 }

@@ -47,6 +47,22 @@ final class AwayComputersTests: XCTestCase {
         XCTAssertEqual(MachineTrouble(text: "Not responding", step: .wake).line(mac: "Studio"), "Not responding")
     }
 
+    func testAFailedWakeSaysWhatToCheckOnThatSystem() {
+        let failed: [String: Any] = ["text": "Didn't wake", "tone": "error", "step": "wake"]
+        func note(_ platform: String, _ trouble: [String: Any]) -> String? {
+            let m = RemoteMachine(["slug": "mini", "name": "Mac mini", "platform": platform, "state": "offline",
+                                   "trouble": trouble])
+            return MachineSection(machine: m, rows: [], record: nil, pending: nil, throughMac: false,
+                                  trouble: m.trouble).wakeNote
+        }
+        XCTAssertEqual(note("macos", failed),
+                       "It may be shut down or running on battery, or Wake for network access may be off in its Battery or Energy settings.")
+        XCTAssertEqual(note("linux", failed),
+                       "It may be shut down or running on battery, or its network card may not be set to wake it.")
+        XCTAssertNil(note("macos", asleep))
+        XCTAssertNil(note("macos", ["text": "Waking it…", "tone": "pending"]))
+    }
+
     func testThisPhonesOwnConnectionFailsInTheSameWords() {
         XCTAssertEqual(MachineTrouble(failure: LpmClient.offlineHint, wakes: true).step, .wake)
         XCTAssertEqual(MachineTrouble(failure: LpmClient.offlineHint, wakes: false),

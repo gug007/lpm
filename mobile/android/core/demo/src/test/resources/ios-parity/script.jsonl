@@ -31,6 +31,16 @@
 {"at": 400, "frame": {"t": "listDirs", "path": "  "}}
 {"at": 400, "frame": {"t": "listDirs", "path": "/Users"}}
 {"at": 400, "frame": {"t": "listSshHosts"}}
+{"at": 400, "frame": {"t": "listDirs", "path": "/srv/nope"}}
+{"at": 400, "frame": {"t": "listDirs", "path": "~/Projects/blog"}}
+{"at": 410, "frame": {"t": "makeDir", "path": "~/Projects", "name": " tides "}}
+{"at": 410, "frame": {"t": "makeDir", "path": "~/Projects", "name": "Blog"}}
+{"at": 410, "frame": {"t": "makeDir", "path": "~/Projects", "name": "a/b"}}
+{"at": 415, "frame": {"t": "listDirs", "path": "~/Projects"}}
+{"at": 420, "frame": {"t": "checkSshProject", "reqId": "ssh-0", "ssh": {"host": "staging", "user": "deploy", "port": 22}, "trustHost": false}}
+{"at": 420, "frame": {"t": "checkSshProject", "reqId": "ssh-1", "ssh": {"host": "staging", "user": "root", "port": 22}, "trustHost": false}}
+{"at": 420, "frame": {"t": "checkSshProject", "reqId": "ssh-2", "ssh": {"host": "web-1", "user": "deploy", "port": 22}, "trustHost": false}}
+{"at": 420, "frame": {"t": "checkSshProject", "reqId": "ssh-3", "ssh": {"host": "web-1", "user": "deploy", "port": 22}, "trustHost": true}}
 {"at": 500, "frame": {"t": "git", "project": "storefront"}}
 {"at": 500, "frame": {"t": "git", "project": "nope"}}
 {"at": 500, "frame": {"t": "gitDiff", "project": "storefront", "path": "components/CheckoutForm.tsx"}}
@@ -342,6 +352,9 @@
 {"at": 4300, "frame": {"t": "sleepWhenIdle"}}
 {"at": 4350, "frame": {"t": "sleepNow"}}
 {"at": 4400, "frame": {"t": "power"}}
+{"at": 4420, "frame": {"t": "disk"}}
+{"at": 4430, "frame": {"t": "diskClean"}}
+{"at": 4440, "frame": {"t": "diskClean"}}
 {"at": 4450, "frame": {"t": "stopSignins"}}
 {"at": 4500, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "hi there\u007f\u007f\u007fe\r"}}
 {"at": 5000, "frame": {"t": "serviceLogsUnwatch", "project": "storefront", "paneIndex": 1}}
@@ -350,6 +363,7 @@
 {"at": 5000, "frame": {"t": "start", "name": "nope"}}
 {"at": 6000, "frame": {"t": "duplicate", "name": "storefront", "count": 1, "labels": ["work copy"], "runMode": "action", "action": "test"}}
 {"at": 6000, "frame": {"t": "jobs"}}
+{"at": 6200, "frame": {"t": "disk"}}
 {"at": 7000, "frame": {"t": "runActionBackground", "project": "api-gateway", "action": "test", "inputValues": {}, "runId": "run-1"}}
 {"at": 7000, "frame": {"t": "actionBgOutput", "project": "api-gateway", "runId": "run-1"}}
 {"at": 8000, "frame": {"t": "gitChecks", "project": "storefront"}}
@@ -368,7 +382,9 @@
 {"at": 9300, "frame": {"t": "readConfig", "project": "work-copy", "layer": "repo"}}
 {"at": 9500, "frame": {"t": "gitChecks", "project": "storefront"}}
 {"at": 9500, "frame": {"t": "actionBgOutput", "project": "api-gateway", "runId": "run-1"}}
+{"at": 9500, "frame": {"t": "disk"}}
 {"at": 9600, "frame": {"t": "gitBranchPulls", "project": "storefront"}}
+{"at": 9600, "frame": {"t": "diskClean"}}
 {"at": 9600, "frame": {"t": "gitPrDiscussion", "project": "storefront"}}
 {"at": 10000, "frame": {"t": "gitDiscardAll", "project": "work-copy"}}
 {"at": 10000, "frame": {"t": "in", "id": "demo-storefront-1", "d": "npm test\r"}}
@@ -547,6 +563,12 @@
 {"at": 47460, "frame": {"t": "setAgentMode", "project": "storefront", "terminalId": "demo-storefront-claude", "mode": "plan", "reqId": "m1"}}
 {"at": 47460, "frame": {"t": "setAgentMode", "project": "storefront", "terminalId": "demo-storefront-claude", "mode": "auto", "reqId": "m2"}}
 {"at": 47460, "frame": {"t": "setAgentMode", "project": "mobile-app", "terminalId": "demo-mobile-app-codex", "mode": "plan", "reqId": "m3"}}
+{"at": 47460, "frame": {"t": "chatModel", "project": "storefront", "terminalId": "demo-storefront-claude", "reqId": "cm1"}}
+{"at": 47460, "frame": {"t": "setChatModel", "project": "storefront", "terminalId": "demo-storefront-claude", "model": "opus", "effort": "", "reqId": "cm2"}}
+{"at": 47460, "frame": {"t": "setChatModel", "project": "mobile-app", "terminalId": "demo-mobile-app-codex", "model": "", "effort": "xhigh", "reqId": "cm3"}}
+{"at": 47470, "frame": {"t": "setChatModel", "project": "storefront", "terminalId": "demo-storefront-claude", "model": "", "effort": "ultracode", "reqId": "cm4"}}
+{"at": 47480, "frame": {"t": "setChatModel", "project": "storefront", "terminalId": "demo-storefront-claude", "model": "", "effort": "ultracode", "reqId": "cm5"}}
+{"at": 47480, "frame": {"t": "chatModel", "project": "storefront", "terminalId": "nope", "reqId": "cm6"}}
 {"at": 47500, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "nope", "skip": 0, "restore": "conversation", "reqId": "r1"}}
 {"at": 47600, "frame": {"t": "rewindAgent", "project": "storefront", "terminalId": "demo-storefront-claude", "prompt": "more", "skip": 0, "restore": "both", "reqId": "r2"}}
 {"at": 47700, "frame": {"t": "in", "id": "demo-storefront-claude", "d": "again\r"}}
@@ -1164,6 +1186,9 @@
 {"at": 102700, "frame": {"t": "shareTab", "project": "blog", "id": "demo-blog-1", "label": "Terminal 1"}}
 {"at": 102800, "frame": {"t": "shareTab", "project": "blog", "id": "demo-blog-1", "label": "Server"}}
 {"at": 104000, "frame": {"t": "todos"}}
+{"at": 104000, "frame": {"t": "todoResult", "id": "todo-1"}}
+{"at": 104000, "frame": {"t": "todoResult", "id": "todo-6"}}
+{"at": 104000, "frame": {"t": "todoResult", "id": "nope"}}
 {"at": 104100, "frame": {"t": "todoAdd", "project": "storefront", "text": "Write the release notes"}}
 {"at": 104100, "frame": {"t": "todoAdd", "project": "", "text": "   "}}
 {"at": 104200, "frame": {"t": "todoUpdate", "id": "todo-3", "status": "done"}}
@@ -1337,4 +1362,7 @@
 {"at": 127000, "frame": {"t": "memory", "project": "blog"}}
 {"at": 127600, "frame": {"t": "notesAddMessage", "project": "storefront", "chatId": "chat-83", "text": "A second note"}}
 {"at": 128200, "frame": {"t": "notesChats", "project": "storefront"}}
+{"at": 128500, "frame": {"t": "saveService", "project": "storefront", "key": "mailer", "previousKey": "", "payload": {"cmd": "npm run mail", "env": {"MAIL_TOKEN": "op://Dev/Mailer/token"}}}}
+{"at": 129000, "frame": {"t": "toggleService", "name": "storefront", "service": "mailer"}}
+{"at": 129000, "frame": {"t": "start", "name": "storefront"}}
 {"at": 131000}

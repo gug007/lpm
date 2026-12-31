@@ -5,6 +5,7 @@ import { ShareLinkRow } from "./ShareLinkRow";
 import { ShareQrCode } from "./ShareQrCode";
 import { ShareAccessPicker } from "./ShareAccessPicker";
 import { SharePeople } from "./SharePeople";
+import { ShareAwakeNote } from "./ShareAwakeNote";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
 import { useEventListener } from "../../hooks/useEventListener";
 import { useTabShares, watchTabShares, type ShareTarget } from "../../store/tabShares";
@@ -199,6 +200,7 @@ export function ShareTabPopover() {
               <ArrowDown size={13} className="shrink-0" />
               They see what happens from now on, not what's above.
             </div>
+            <ShareAwakeNote share={share} slug={machine} name={machine ? from : `Your ${M.noun}`} />
           </>
         )}
 

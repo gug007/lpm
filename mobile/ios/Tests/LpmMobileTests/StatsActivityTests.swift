@@ -22,6 +22,30 @@ final class StatsActivityTests: XCTestCase {
         XCTAssertEqual(calendar.dateComponents([.day], from: chart.domain.lowerBound, to: chart.domain.upperBound).day, 1)
     }
 
+    func testAPickedDaySaysItsTotalAndCost() throws {
+        let day: [String: Any] = [
+            "date": "2026-10-01", "claudeTokens": 15_000_000, "codexTokens": 2_400_000, "totalTokens": 17_400_000,
+            "models": [["provider": "claude", "model": "claude-opus-5-5",
+                        "tokens": ["inputTokens": 5_000_000, "outputTokens": 200_000]]],
+        ]
+        let stats = AgentStats(["days": 7, "daily": [["date": "2026-09-29", "totalTokens": 900], day]])
+        let chart = try XCTUnwrap(UsageActivityChart(stats, days: 7, now: now))
+        let bar = try XCTUnwrap(chart.bar(at: now))
+        XCTAssertEqual(bar.id, "2026-10-01")
+        XCTAssertEqual(bar.total, "17M · ≈ $24")
+        XCTAssertTrue(bar.label.contains("1"))
+        XCTAssertEqual(chart.bars[0].total, "900")
+        XCTAssertNil(chart.bar(at: calendar.date(byAdding: .day, value: -1, to: now)!))
+    }
+
+    func testAPickedHourIsTodays() throws {
+        let hours: [[String: Any]] = [["date": "2026-10-01T09", "claudeTokens": 7, "totalTokens": 7]]
+        let chart = try XCTUnwrap(UsageActivityChart(stats(1, daily: ["2026-10-01"], hours: hours), days: 1, now: now))
+        let nine = calendar.date(bySettingHour: 9, minute: 40, second: 0, of: now)!
+        XCTAssertEqual(chart.bar(at: nine)?.id, "2026-10-01T09")
+        XCTAssertNil(chart.bar(at: now))
+    }
+
     func testAMacThatSaysNoHoursKeepsTheDay() throws {
         let chart = try XCTUnwrap(UsageActivityChart(stats(1, daily: ["2026-10-01"]), days: 1, now: now))
         XCTAssertFalse(chart.hourly)

@@ -6,6 +6,7 @@ import type { AgentSessionSummary, SessionRow } from "../../agentSessions";
 import type { ComposerValue } from "../../composerValue";
 import type { AgentVideo } from "../../conversation/agentVideos";
 import type { AnswerVideo, AnswerVideoDepth } from "../../conversation/answerVideo";
+import type { OwnWords } from "../../conversation/ownWords";
 import type { PromptItem } from "../../conversation/types";
 import type { TerminalUsage } from "../../store/conversationUsage";
 import type { ReadingOrigin } from "../../store/tts";
@@ -36,6 +37,8 @@ export interface ConversationActions {
   showTerminal: () => void;
   /** Into the composer, as a quote or as the text to send again. */
   quote: (text: string) => void;
+  /** A file into the composer at the caret, beside what's typed; absent for a chat with no composer. */
+  mention?: (path: string) => void;
   /** `images`: the paths of the pictures its [Image #N] marks stand for. */
   edit: (text: string, images?: Record<string, string>) => void;
   /** The tab's composer, drawn where a sent prompt was to change it and send it again. */
@@ -51,6 +54,8 @@ export interface ConversationActions {
   origin?: () => ReadingOrigin;
   /** Puts another of the project's tabs on screen. */
   openTab?: (terminalId: string) => void;
+  /** The person's words in a prompt lpm sent with more around them; absent where every prompt is shown as sent. */
+  own?: OwnWords;
   /** The project's recent conversations, for a chat with nothing in it yet to pick one up; absent where they can't be read. */
   recent?: RecentChats;
 }

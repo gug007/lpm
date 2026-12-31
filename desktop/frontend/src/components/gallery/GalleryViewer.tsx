@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { useCopyKey } from "../../hooks/useCopyKey";
 import { useIsFullscreen } from "../../hooks/useIsFullscreen";
 import { useViewerArrows } from "../../hooks/useViewerArrows";
 import { itemLabel, type GalleryItem } from "../../gallery/galleryModel";
@@ -7,11 +8,14 @@ import { trashGalleryItem } from "../../gallery/galleryTrash";
 import { windowButtonsInset } from "../collapsedInset";
 import { mentionTarget } from "../files/mentionInAgent";
 import { useMediaPreview } from "../mediaPreview";
+import { useVideoHabits } from "../useVideoHabits";
 import { Modal } from "../ui/Modal";
-import { mentionHint, mentionInPrompt } from "./galleryActions";
+import { copyPicture, mentionHint, mentionInPrompt } from "./galleryActions";
 import { GalleryDetails } from "./GalleryDetails";
 import { GalleryFilmstrip } from "./GalleryFilmstrip";
 import { GalleryStage } from "./GalleryStage";
+import { GalleryZoom } from "./GalleryZoom";
+import { usePictureZoom } from "./usePictureZoom";
 
 // The viewer is dark whatever the theme, like a photo app's.
 const BUTTON =
@@ -36,6 +40,7 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
   const video = useMediaPreview(path, item?.kind === "video" ? "video" : null);
   const isFullscreen = useIsFullscreen();
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+  useVideoHabits(videoEl);
   const [loaded, setLoaded] = useState<{ path: string; w: number; h: number } | null>(null);
 
   const step = (by: -1 | 1) => {
@@ -43,6 +48,9 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
     if (next) onPick(next.path);
   };
   useViewerArrows(step, item !== null);
+  const zoom = usePictureZoom(path);
+  const image = item?.kind === "image" ? src(item.path) : null;
+  useCopyKey(() => image && void copyPicture(image), image !== null);
 
   if (!item) return null;
 
@@ -80,6 +88,7 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
           <span className="min-w-0 truncate text-[13px] font-medium">{itemLabel(item)}</span>
           <span className="shrink-0 whitespace-nowrap text-[12px] text-white/60">{where}</span>
           <span className="flex-1" />
+          {item.kind === "image" && <GalleryZoom zoom={zoom} />}
           <span className="shrink-0 rounded-md bg-white/10 px-2 py-1 text-[12px] tabular-nums">
             {index + 1} / {items.length}
           </span>
@@ -98,7 +107,8 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
           <GalleryStage
             key={item.path}
             item={item}
-            image={item.kind === "image" ? src(item.path) : null}
+            image={image}
+            zoom={zoom}
             video={video}
             poster={src(item.poster)}
             captions={src(item.captions)}
@@ -123,6 +133,8 @@ export function GalleryViewer({ items, path, where, src, projectName, fallbackPr
         size={size ? `${size.w} × ${size.h}` : null}
         projectLabel={item.project ? projectName(item.project) : null}
         video={videoEl}
+        captions={src(item.captions)}
+        onCopyImage={image ? () => void copyPicture(image) : null}
         canMention={canMention}
         mentionHint={hint}
         onMention={() => {

@@ -105,7 +105,7 @@ class TalkSheetPartsTest {
                 ),
                 actions = TalkSheetActions(
                     makePlan = { events += "make plan" },
-                    tryAgain = { events += "try again" },
+                    edit = { events += "edit" },
                     close = { events += "close" },
                     cancel = { events += "cancel" },
                     askAgain = { events += "ask again" },
@@ -190,12 +190,16 @@ class TalkSheetPartsTest {
             TalkState(
                 open = true,
                 phase = TalkPhase.Failed(unsupported = false, "I didn't catch what to change."),
+                text = "use kodeks",
+                changes = listOf("in a worktree"),
                 base = base
             )
         )
+        compose.onNodeWithText("Change: “use kodeks”").assertExists()
+        compose.onNodeWithText("Changed: “in a worktree”").assertDoesNotExist()
         compose.onNodeWithText("Back to the plan").performClick()
-        compose.onNodeWithText("Try again").performClick()
-        assertEquals(listOf("cancel", "try again"), events)
+        compose.onNodeWithText("Edit").performClick()
+        assertEquals(listOf("cancel", "edit"), events)
     }
 
     @Test

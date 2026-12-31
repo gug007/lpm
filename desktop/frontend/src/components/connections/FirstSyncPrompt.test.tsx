@@ -69,7 +69,7 @@ describe("FirstSyncPrompt", () => {
     expect(mocks.PeerSetAutoSync).not.toHaveBeenCalled();
 
     await press("Sync 1 item");
-    expect(mocks.PeerSyncRun).toHaveBeenCalledWith("aaaa1111", [ITEM]);
+    expect(mocks.PeerSyncRun).toHaveBeenCalledWith("aaaa1111", []);
     expect(mocks.PeerSetAutoSync).toHaveBeenCalledWith("aaaa1111", true);
 
     await show([{ ...STUDIO, autoSyncOffer: false, autoSync: true, lastSyncAt: 5 }]);

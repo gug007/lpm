@@ -76,6 +76,15 @@ afterEach(() => {
 });
 
 describe("FilesRowMenu", () => {
+  it("offers an upload into the folder only where it is given one", () => {
+    show({ target: { path: "assets", isDir: true, x: 10, y: 10 } });
+    expect(item("Upload here…")).toBeUndefined();
+    const onUpload = vi.fn();
+    show({ target: { path: "assets", isDir: true, x: 10, y: 10 }, onUpload });
+    act(() => item("Upload here…").click());
+    expect(onUpload).toHaveBeenCalledOnce();
+  });
+
   it("groups opening, editing, paths, then discarding last", () => {
     show({ edits: edits(), onDiscard: vi.fn() });
     const labels = [...container.querySelectorAll("button")].map((b) => b.textContent?.replace(/[⌘⌥⇧⌫].*|Ctrl.*/, ""));

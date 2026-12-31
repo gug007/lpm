@@ -104,7 +104,7 @@ private fun ChildDraft.title(): String =
     label.trimmingWhitespace().ifEmpty { stringResource(ActionsR.string.actions_editor_item) }
 
 @Composable
-private fun ChildDraft.missingCommand(): String = stringResource(
+internal fun ChildDraft.missingCommand(): String = stringResource(
     if (fileOnly) {
         ActionsR.string.actions_editor_item_file_only
     } else {

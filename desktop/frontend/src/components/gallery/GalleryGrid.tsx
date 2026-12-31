@@ -7,12 +7,15 @@ interface GalleryGridProps {
   src: (path: string | null) => string | null;
   // Names each tile's project, when tiles from every project share the page.
   projectName: ((project: string) => string) | null;
+  // The files ticked; with any, a click ticks instead of opening.
+  ticked: ReadonlySet<string>;
+  onTick: (path: string, range: boolean) => void;
   onOpen: (path: string) => void;
   onMenu: (item: GalleryItem, at: { x: number; y: number }) => void;
 }
 
 // Memoized: the page around it is drawn again as the videos being made move on.
-export const GalleryGrid = memo(function GalleryGrid({ sections, src, projectName, onOpen, onMenu }: GalleryGridProps) {
+export const GalleryGrid = memo(function GalleryGrid({ sections, src, projectName, ticked, onTick, onOpen, onMenu }: GalleryGridProps) {
   // Shapes the log doesn't record, once each picture has loaded.
   const [measured, setMeasured] = useState<Record<string, number>>({});
   const onMeasured = useCallback(
@@ -37,6 +40,9 @@ export const GalleryGrid = memo(function GalleryGrid({ sections, src, projectNam
                 thumb={src(thumbPath(item))}
                 ratio={itemAspect(item, measured[item.path])}
                 project={projectName && item.project ? projectName(item.project) : null}
+                ticked={ticked.has(item.path)}
+                picking={ticked.size > 0}
+                onTick={onTick}
                 onOpen={onOpen}
                 onMenu={onMenu}
                 onMeasured={onMeasured}

@@ -1,7 +1,7 @@
 import type { AgentState } from "../agentStatus";
 import type { PaneAgentStatus } from "../hooks/usePaneStatus";
 import { isShellAtPrompt } from "../shellCommand";
-import type { SendLaterHold } from "../store/sendLater";
+import type { AfterTab, SendLaterHold } from "../store/sendLater";
 
 // How long a terminal that just took a prompt is left alone: its agent reports
 // that it started only once its own hook runs, and until then it looks ready.
@@ -109,6 +109,30 @@ export function afterReadiness(input: AfterInput): AfterReadiness {
   if (input.sawBusy || ended > input.createdAt) return { ready: true };
   const startBy = input.createdAt + AFTER_START_MS;
   return input.now >= startBy ? { ready: true } : { ready: false, hold: "after", retryAt: startBy };
+}
+
+export interface AfterWait {
+  tab: AfterTab;
+  readiness: AfterReadiness;
+}
+
+export type AfterAllReadiness =
+  | { ready: true }
+  | { ready: false; hold: SendLaterHold; left: AfterTab[]; retryAt: number | null };
+
+// The same for every tab a prompt waits on. One that was closed or hit a problem
+// holds it only once no other is still at its turn.
+export function afterAllReadiness(waits: AfterWait[]): AfterAllReadiness {
+  const left = waits.flatMap(({ tab, readiness: r }) => (r.ready ? [] : [{ tab, ...r }]));
+  const first = left.find((w) => w.hold === "after") ?? left[0];
+  if (!first) return { ready: true };
+  const times = left.flatMap((w) => (w.retryAt === null ? [] : [w.retryAt]));
+  return {
+    ready: false,
+    hold: first.hold,
+    left: [first.tab, ...left.filter((w) => w !== first).map((w) => w.tab)],
+    retryAt: times.length ? Math.min(...times) : null,
+  };
 }
 
 export function foregroundKind(command: string | null | undefined): Foreground {

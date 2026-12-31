@@ -165,10 +165,6 @@
     <string name="ui_media_play">Play %1$s</string>
     <string name="ui_media_left">%1$s left</string>
     <string name="ui_media_gone">Moved or deleted</string>
-    <plurals name="ui_media_images">
-        <item quantity="one">An image</item>
-        <item quantity="other">%1$d images</item>
-    </plurals>
     <string name="ui_resume_in_tab">In a tab</string>
     <!-- Unchanged lines a diff leaves out -->
     <plurals name="ui_gap_above">

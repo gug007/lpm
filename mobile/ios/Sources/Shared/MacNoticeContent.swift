@@ -4,8 +4,8 @@ import UserNotifications
 /// awake letting go, a mail account that stopped listening, its disk getting full or
 /// cleaned up, CI on a commit pushed from it, a command this phone asked about
 /// ending, or a tab sent from it. A tap opens `target` on that Mac (the recap of the
-/// week it names, Usage, or the Mac's own page), the project CI is about, with whose
-/// other notifications it's grouped, or the tab.
+/// week it names, Usage, the card that frees disk space, or the Mac's own page), the
+/// project CI is about, with whose other notifications it's grouped, or the tab.
 enum MacNoticeContent {
     private static let targets: Set = ["recap", "usage", "keepAwake", "ci", "generate", "signin", "share", "openTab", "tellWhen"]
 
@@ -32,6 +32,7 @@ enum MacNoticeContent {
         for key in ["week", "serverId", "project"] {
             if let value = payload[key] as? String, !value.isEmpty { info[key] = value }
         }
+        for (key, value) in DiskNotice(payload: payload)?.userInfo ?? [:] { info[key] = value }
         content.userInfo = info
         return true
     }

@@ -38,7 +38,10 @@ struct ProfileEditorSheet: View {
     @State private var pendingToken: Int?
 
     private var editingName: String? { context.editingName }
-    private var unsaved: Bool { name != base.name || Set(selected) != base.selected }
+    private var unsaved: UnsavedEdit? {
+        guard name != base.name || Set(selected) != base.selected else { return nil }
+        return UnsavedEdit(name: editingName, noun: "profile", blocked: validationError)
+    }
 
     private var allServiceNames: [String] { project.allServices.map(\.name) }
 
@@ -97,7 +100,7 @@ struct ProfileEditorSheet: View {
             .navigationTitle(context.isEditing ? "Edit Profile" : "Add Profile")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                UnsavedCancel(unsaved: unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
+                UnsavedCancel(unsaved: unsaved != nil, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.configMutationInFlight {
                         ProgressView()
@@ -109,7 +112,8 @@ struct ProfileEditorSheet: View {
                 }
             }
         }
-        .keepsUnsaved(unsaved, busy: model.configMutationInFlight, asking: $discarding) { dismiss() }
+        .asksToSave(unsaved, busy: model.configMutationInFlight, asking: $discarding, onSwipe: { discarding = true },
+                    onDiscard: { dismiss() }, onSave: submit)
         .onAppear(perform: seedIfNeeded)
         .onChange(of: model.configMutationDoneToken) { _, token in
             if let pending = pendingToken, token > pending {

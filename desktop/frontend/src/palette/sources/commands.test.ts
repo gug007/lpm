@@ -17,6 +17,7 @@ const acts = (): CommandActs => ({
   skillsTab: vi.fn(),
   resumeSession: vi.fn(),
   duplicate: vi.fn(),
+  joinSharedTab: vi.fn(),
   shareTab: vi.fn(),
   checkUpdates: vi.fn(),
 });
@@ -64,6 +65,30 @@ describe("commandItems", () => {
     expect(found("usage")[0]).toBe("command:usage");
     expect(items.find((i) => i.id === "command:usage")).toMatchObject({ detail: "Plan limits" });
     expect(items.find((i) => i.id === "command:stats")).toMatchObject({ detail: "Tokens and cost" });
+  });
+
+  it("joins a shared tab, found by what the person was sent", () => {
+    const a = acts();
+    const items = commandItems(null, a);
+    for (const words of ["join", "invite", "shared", "link"]) {
+      const found = rankItems(items, queryTokens(words)).map((r) => r.item.id);
+      expect(found).toContain("command:join-tab");
+    }
+    items.find((i) => i.id === "command:join-tab")!.open.run();
+    expect(a.joinSharedTab).toHaveBeenCalledOnce();
+  });
+
+  it("finds the project's sites and logins, unless its agents browse on another computer", () => {
+    const a = acts();
+    const items = commandItems({ name: "web", label: "Web", hasSites: true }, a);
+    for (const word of ["sign", "sign in", "login", "password", "site", "browser", "chrome"]) {
+      expect(rankItems(items, queryTokens(word))[0].item.id, word).toBe("command:sites");
+    }
+    const row = items.find((i) => i.id === "command:sites")!;
+    expect(row).toMatchObject({ title: "Browser & sign-ins", detail: "Web" });
+    row.open.run();
+    expect(a.projectView).toHaveBeenCalledWith("web", "sites");
+    expect(commandItems({ name: "ssh", label: "ssh" }, a).some((i) => i.id === "command:sites")).toBe(false);
   });
 
   it("leaves project places out with no project on screen", () => {

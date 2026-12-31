@@ -16,6 +16,7 @@ vi.mock("../../bridge/commands", () => ({
   SignInOffers: vi.fn(() => Promise.resolve(mocks.offers)),
   SignInSave: mocks.save,
   SignInDismiss: mocks.dismiss,
+  LoginCode: vi.fn(() => Promise.resolve({ code: "492018", left: 21 })),
 }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: () => () => {} }));
 vi.mock("../notifications/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));

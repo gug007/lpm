@@ -8,6 +8,7 @@ const h = vi.hoisted(() => ({
   listeners: new Map<string, Set<(p: object) => void>>(),
   down: false,
   errors: [] as string[],
+  log: "",
 }));
 
 vi.mock("../../bridge/commands", () => {
@@ -16,7 +17,7 @@ vi.mock("../../bridge/commands", () => {
     return Promise.resolve();
   };
   const names = [
-    "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "NavigateBrowser", "BrowserBack", "BrowserForward",
+    "OpenBrowser", "SetBrowserBounds", "SetBrowserTheme", "SetBrowserZoom", "FindInBrowser", "NavigateBrowser", "BrowserBack", "BrowserForward",
     "BrowserReload", "StopBrowser", "HideBrowser", "CloseBrowser", "KeepBrowsers", "PageErrors", "ClearPageErrors", "CutPages",
   ];
   return {
@@ -24,6 +25,10 @@ vi.mock("../../bridge/commands", () => {
     LocalServerDown: async (...args: unknown[]) => {
       h.calls.push(["LocalServerDown", ...args]);
       return h.down;
+    },
+    GetServiceLogs: async (...args: unknown[]) => {
+      h.calls.push(["GetServiceLogs", ...args]);
+      return h.log;
     },
     PeerPortForward: async (_slug: string, port: number) => port + 50000,
   };
@@ -41,7 +46,12 @@ vi.mock("../platform", async (original) => ({
   isWindows: false,
 }));
 vi.mock("./browser/usePickInBrowser", () => ({ usePickInBrowser: () => ({ picking: false, choices: [], target: null }) }));
-vi.mock("../store/settings", () => ({ getSettings: () => ({ browserTheme: "light" }), saveSettings: vi.fn() }));
+vi.mock("../store/settings", () => ({
+  getSettings: () => ({ browserTheme: "light" }),
+  saveSettings: vi.fn(),
+  useSettingsStore: (pick: (s: object) => unknown) => pick({}),
+}));
+vi.mock("../showService", () => ({ showService: (...args: unknown[]) => h.calls.push(["showService", ...args]) }));
 vi.mock("../theme", () => ({ isDarkTheme: () => false }));
 vi.mock("../notifications/toast", () => ({ toast: { error: (message: string) => h.errors.push(message) } }));
 
@@ -98,7 +108,7 @@ beforeEach(async () => {
   container = document.createElement("div");
   document.body.appendChild(container);
   root = createRoot(container);
-  Object.assign(h, { calls: [], down: false, errors: [] });
+  Object.assign(h, { calls: [], down: false, errors: [], log: "" });
   toggleService.mockClear();
   useAppStore.setState({ toggleService });
   await draw();
@@ -179,12 +189,29 @@ describe("opening a service that is still starting", () => {
     expect(called("NavigateBrowser")).toEqual([]);
   });
 
-  it.each([
-    ["no service owns", "localhost:3999", "localhost:3999"],
-    ["a stopped service owns", "localhost:3001", "localhost:3001"],
-  ])("still says so for an address %s", async (_what, address, server) => {
-    await go(address);
-    expect(h.errors).toEqual([`Nothing is running at ${server}`]);
+  it("still says so for an address no service owns", async () => {
+    await go("localhost:3999");
+    expect(h.errors).toEqual(["Nothing is running at localhost:3999"]);
+    expect(text()).toContain("Open a running service");
+  });
+
+  it("offers to start the service of an address that's stopped, then opens all of it", async () => {
+    await go("localhost:3001/orders?page=2");
+    expect(h.errors).toEqual([]);
+    expect(text()).toContain("api isn't running");
+    expect(text()).toContain("localhost:3001 is its address. The page opens here once it answers.");
+    await press("Start api");
+    expect(toggleService.mock.calls).toEqual([["shop", "api"]]);
+    expect(text()).toContain("Waiting for api");
+    h.down = false;
+    await look();
+    expect(called("OpenBrowser").map(([, url]) => url)).toEqual(["http://localhost:3001/orders?page=2"]);
+  });
+
+  it("starts nothing on Cancel, and goes back to what was there", async () => {
+    await go("localhost:3001");
+    await press("Cancel");
+    expect(toggleService).not.toHaveBeenCalled();
     expect(text()).toContain("Open a running service");
   });
 
@@ -200,8 +227,47 @@ describe("opening a service that is still starting", () => {
   });
 });
 
+describe("the log of a service a page waits for", () => {
+  const lines = () => [...container.querySelectorAll('[aria-label="The end of web\'s log"] > div')].map((d) => d.textContent);
+  const print = (content: string, pane = 0, name = "shop") =>
+    act(() => h.listeners.get("log-update")?.forEach((fn) => fn({ project: name, pane, content })));
+
+  beforeEach(() => {
+    h.down = true;
+  });
+
+  it("shows its last three lines without their colors, and follows it", async () => {
+    h.log = "one\n\ntwo\n\u001b[31mError: no database\u001b[0m\nretrying\n\n";
+    await go("localhost:3000");
+    expect(called("GetServiceLogs")[0].slice(0, 2)).toEqual(["shop", 0]);
+    expect(lines()).toEqual(["two", "Error: no database", "retrying"]);
+    print("retrying\nup");
+    expect(lines()).toEqual(["retrying", "up"]);
+    print("another service", 1);
+    print("another project", 0, "blog");
+    expect(lines()).toEqual(["retrying", "up"]);
+  });
+
+  it("goes to the service's tab, and goes on waiting", async () => {
+    h.log = "starting";
+    await go("localhost:3000");
+    await press("Show log");
+    expect(called("showService")).toEqual([["shop", "web"]]);
+    h.down = false;
+    await look();
+    expect(called("OpenBrowser")).toHaveLength(1);
+  });
+
+  it("has no box while the service has printed nothing", async () => {
+    h.log = "\n\n";
+    await go("localhost:3000");
+    expect(lines()).toEqual([]);
+    expect(button("Show log")).toBeUndefined();
+  });
+});
+
 describe("Reload", () => {
-  const line = "Nothing is running at localhost:3000. You're still seeing the page from before.";
+  const line = "web has stopped. You're still seeing the page from before.";
 
   async function openPage(url = "http://localhost:3000/billing") {
     await go(url);
@@ -275,6 +341,109 @@ describe("Reload", () => {
     expect(text()).toContain(line);
     await press("Start web");
     expect(toggleService).toHaveBeenCalledWith(PEER, "web");
+  });
+});
+
+describe("the service behind an open page", () => {
+  const line = "web has stopped. You're still seeing the page from before.";
+  const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+  beforeEach(async () => {
+    await go("localhost:3000/billing");
+    at("http://localhost:3000/billing");
+    h.calls = [];
+    vi.useFakeTimers();
+  });
+  afterEach(() => void vi.useRealTimers());
+
+  it("is said to have stopped without a reload, and Start brings the page back", async () => {
+    h.down = true;
+    run("api");
+    expect(text()).not.toContain(line);
+    await pass(3000);
+    expect(text()).toContain(line);
+    expect(called("HideBrowser")).toEqual([]);
+    await press("Start web");
+    expect(toggleService).toHaveBeenCalledWith("shop", "web");
+    h.down = false;
+    await look();
+    expect(called("BrowserReload")).toEqual([["browser-1"]]);
+    expect(text()).not.toContain("You're still seeing");
+  });
+
+  it("may restart without a word", async () => {
+    h.down = true;
+    run();
+    await pass(1000);
+    run("web");
+    await pass(5000);
+    expect(text()).not.toContain("You're still seeing");
+  });
+
+  it("isn't missed while its address still answers", async () => {
+    run();
+    await pass(5000);
+    expect(text()).not.toContain("You're still seeing");
+  });
+
+  it("is no business of a page it doesn't serve", async () => {
+    at("https://example.com/");
+    h.down = true;
+    run();
+    await pass(5000);
+    at("http://localhost:3999/");
+    await pass(5000);
+    expect(text()).not.toContain("You're still seeing");
+  });
+});
+
+describe("a page that can't be reached", () => {
+  const fail = (url: string, reason: string, message = "") => emit("browser-failed", { url, reason, message });
+
+  it("names the site and the reason in place of an empty tab, and tries again", async () => {
+    await go("staging.acme.example/cart");
+    fail("https://staging.acme.example/cart", "name");
+    expect(text()).toContain("Couldn't open staging.acme.example");
+    expect(text()).toContain("No server has this name. Check the address, or your connection.");
+    expect(called("HideBrowser")).toEqual([["browser-1"]]);
+    h.calls = [];
+    await press("Try again");
+    expect(called("NavigateBrowser")).toEqual([["browser-1", "https://staging.acme.example/cart"]]);
+    expect(text()).not.toContain("Couldn't open");
+  });
+
+  it("tells an untrusted certificate from a site that's down", async () => {
+    await go("https://10.0.0.5");
+    fail("https://10.0.0.5/", "certificate");
+    expect(text()).toContain("doesn't trust its certificate");
+    expect(text()).not.toContain("down");
+  });
+
+  it("gives way to the next page, however it's gone to", async () => {
+    await go("nowhere.example");
+    fail("https://nowhere.example/", "noAnswer");
+    emit("browser-loading", { phase: "started" });
+    expect(text()).not.toContain("Couldn't open");
+  });
+
+  it("goes back to the page before it", async () => {
+    await go("https://example.com");
+    at("https://example.com/");
+    fail("https://nowhere.example/", "other", "The engine's own words");
+    expect(input().value).toBe("https://nowhere.example/");
+    expect(text()).toContain("The engine's own words");
+    h.calls = [];
+    await press("Back");
+    expect(text()).not.toContain("Couldn't open");
+    expect(input().value).toBe("https://example.com/");
+    expect(called("BrowserBack")).toEqual([]);
+  });
+
+  it("leaves a project's page up when only its reload failed", async () => {
+    await go("localhost:3000");
+    at("http://localhost:3000/");
+    fail("http://localhost:3000/", "noAnswer");
+    expect(text()).not.toContain("Couldn't open");
   });
 });
 

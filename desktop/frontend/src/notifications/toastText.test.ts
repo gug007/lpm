@@ -23,6 +23,25 @@ describe("splitErrorMessage", () => {
     });
   });
 
+  it("leaves git's error: and fatal: out of the reason, but not out of what is copied", () => {
+    const said = splitErrorMessage("Couldn't delete fix/login: error: cannot delete branch 'fix/login'");
+    expect(said.title).toBe("Couldn't delete fix/login");
+    expect(said.description).toBe("Cannot delete branch 'fix/login'");
+    expect(errorCopyText(said.title, said.reason, said.details)).toBe(
+      "Couldn't delete fix/login\nerror: cannot delete branch 'fix/login'",
+    );
+
+    const raw = "error: your local changes would be overwritten:\n\tapp.ts\nAborting";
+    const long = splitErrorMessage(`Couldn't switch to main: ${raw}`);
+    expect(long.description).toBe("Your local changes would be overwritten:");
+    expect(errorCopyText(long.title, long.reason, long.details)).toBe(`Couldn't switch to main\n${raw}`);
+  });
+
+  it("splits a Couldn't off its reason however long the name in it is", () => {
+    const title = `Couldn't delete feature/${"long-".repeat(12)}name`;
+    expect(splitErrorMessage(`${title}: fatal: no such branch`)).toMatchObject({ title, description: "No such branch" });
+  });
+
   it("doesn't split on a colon that isn't a label", () => {
     expect(splitErrorMessage("Couldn't open :5432")).toEqual({ title: "Couldn't open :5432" });
     expect(splitErrorMessage("See https://lpm.cx/help")).toEqual({ title: "See https://lpm.cx/help" });

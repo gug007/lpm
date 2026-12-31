@@ -8,7 +8,7 @@ use crate::config::Ctx;
 use crate::control;
 use crate::error::{resolve_status_target, RunError};
 use crate::util::print_json;
-use serde_json::json;
+use serde_json::{json, Value};
 
 pub fn run(
     ctx: &Ctx,
@@ -42,18 +42,44 @@ pub fn run(
         print_json(&reply);
     }
     let site = reply["site"].as_str().unwrap_or("the site");
-    match reply["result"].as_str() {
-        Some("signed_in") => {
-            if !as_json {
-                println!("Signed in to {site}. Reload the page and carry on.");
-            }
-            Ok(())
+    let Some(why) = refusal(&reply, site) else {
+        if !as_json {
+            println!("Signed in to {site}. Reload the page and carry on.");
         }
-        Some("denied") => Err(RunError::Internal(format!(
+        return Ok(());
+    };
+    Err(RunError::Internal(why))
+}
+
+/// Why the agent isn't signed in, None when it is.
+fn refusal(reply: &Value, site: &str) -> Option<String> {
+    match reply["result"].as_str() {
+        Some("signed_in") => None,
+        Some("denied") if reply["never"] == true => Some(format!(
+            "the user set {site} to Never for this project's agents. Don't try again: tell them what you needed it for"
+        )),
+        Some("denied") => Some(format!(
             "the user didn't sign in to {site}. Don't ask again: tell them what you needed it for"
-        ))),
-        _ => Err(RunError::Internal(format!(
-            "nobody answered the sign-in for {site} in time"
-        ))),
+        )),
+        _ => Some(format!("nobody answered the sign-in for {site} in time")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tells_a_site_set_to_never_from_one_denied_this_time() {
+        let why = |reply: Value| refusal(&reply, "billing.stripe.com");
+        assert_eq!(why(json!({ "result": "signed_in" })), None);
+        let denied = why(json!({ "result": "denied", "never": false })).unwrap();
+        assert!(denied.starts_with("the user didn't sign in to billing.stripe.com"));
+        assert_eq!(why(json!({ "result": "denied" })).unwrap(), denied);
+        let never = why(json!({ "result": "denied", "never": true })).unwrap();
+        assert!(never.contains("set billing.stripe.com to Never"));
+        assert!(why(json!({ "result": "timeout" }))
+            .unwrap()
+            .starts_with("nobody answered"));
     }
 }

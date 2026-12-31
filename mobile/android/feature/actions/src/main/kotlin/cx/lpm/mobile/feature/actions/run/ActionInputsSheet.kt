@@ -47,6 +47,7 @@ import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.component.rememberTypedText
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Action
+import cx.lpm.mobile.core.model.ActionCommand
 import cx.lpm.mobile.core.model.ActionInput
 import cx.lpm.mobile.core.model.RunAfterOption
 import cx.lpm.mobile.core.model.trimmingWhitespace
@@ -76,6 +77,7 @@ fun ActionInputsSheet(
     val canSubmit = action.inputs.all {
         !it.required || values[it.key].orEmpty().trimmingWhitespace().isNotEmpty()
     }
+    val answers = action.inputs.associate { it.key to (values[it.key] ?: it.defaultValue) }
     // The medium detent, lifted over the keyboard.
     ModalSheet(
         onDismissRequest = onDismiss,
@@ -108,13 +110,7 @@ fun ActionInputsSheet(
 
                             else -> stringResource(ActionsR.string.actions_run)
                         },
-                        onClick = {
-                            val out = action.inputs.associate {
-                                it.key to
-                                    (values[it.key] ?: it.defaultValue)
-                            }
-                            sheet.dismiss { onSubmit(out) }
-                        },
+                        onClick = { sheet.dismiss { onSubmit(answers) } },
                         enabled = canSubmit,
                         textStyle = LpmTheme.typography.headline
                     )
@@ -133,6 +129,8 @@ fun ActionInputsSheet(
                         values = values + (input.key to it)
                     }
                 }
+                val command = ActionCommand.parts(action, answers)
+                if (command.isNotEmpty()) ActionCommandPreview(command)
             }
         }
     }

@@ -21,22 +21,28 @@ class NewBranchFormTest {
 
     private val events = mutableListOf<String>()
 
-    private fun show(name: String, issue: RepoIssue? = null, canPickIssue: Boolean = true) =
-        compose.setContent {
-            LpmTheme {
-                NewBranchForm(
-                    name = name,
-                    issue = issue,
-                    creating = false,
-                    canPickIssue = canPickIssue,
-                    actions = NewBranchActions(
-                        openIssues = { events += "issues" },
-                        clearIssue = { events += "clear" },
-                        create = { events += "create" }
-                    )
+    private fun show(
+        name: String,
+        issue: RepoIssue? = null,
+        canPickIssue: Boolean = true,
+        uncommitted: Int = 0
+    ) = compose.setContent {
+        LpmTheme {
+            NewBranchForm(
+                name = name,
+                issue = issue,
+                creating = false,
+                canPickIssue = canPickIssue,
+                from = "feat/checkout-redesign",
+                uncommitted = uncommitted,
+                actions = NewBranchActions(
+                    openIssues = { events += "issues" },
+                    clearIssue = { events += "clear" },
+                    create = { events += "create" }
                 )
-            }
+            )
         }
+    }
 
     @Test
     fun aBranchNeedsAName() {
@@ -44,6 +50,22 @@ class NewBranchFormTest {
         compose.onNodeWithText("Create").assertIsNotEnabled()
         compose.onNodeWithText("From Issue…").performClick()
         assertEquals(listOf("issues"), events)
+    }
+
+    @Test
+    fun itSaysWhatItStartsFrom() {
+        show("")
+        compose.onNodeWithText("Starts from feat/checkout-redesign and switches to it.")
+            .assertExists()
+    }
+
+    @Test
+    fun uncommittedFilesComeAlong() {
+        show("", uncommitted = 4)
+        compose.onNodeWithText(
+            "Starts from feat/checkout-redesign and switches to it. " +
+                "Your 4 uncommitted files come along."
+        ).assertExists()
     }
 
     @Test

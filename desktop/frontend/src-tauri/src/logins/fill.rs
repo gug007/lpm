@@ -5,7 +5,7 @@
 // pages and a code asked for after the password, waits while the site waits for
 // the person to approve the sign-in, and then gives the sign-in to the project's
 // browser: the agent's tabs share it once they reload.
-use super::{Login, Secret};
+use super::{another, Login, Secret};
 use crate::agentbrowser::{self, Signin, Tab};
 use serde_json::{json, Value};
 use std::time::{Duration, Instant};
@@ -56,9 +56,10 @@ fn sign_in_on(
         stop,
     };
     let result = run(&mut tab, login, secret, person).and_then(|()| person.commit());
+    let another = person.another_account();
     drop(closes);
     match result {
-        Ok(()) => hand_to_agents(signin).map_err(Failure::Reason),
+        Ok(()) => hand_to_agents(signin, another).map_err(Failure::Reason),
         Err(why) => {
             signin.discard();
             Err(if stop.stopped() { Failure::Gone } else { why })
@@ -67,10 +68,10 @@ fn sign_in_on(
 }
 
 /// Give the sign-in to the project's browser, and see that the site takes it
-/// there.
-fn hand_to_agents(mut signin: Signin) -> Result<(), String> {
+/// there. Nothing the site kept there for `another` account stays.
+fn hand_to_agents(mut signin: Signin, another: bool) -> Result<(), String> {
     let ended = probe(signin.tab()).unwrap_or_default();
-    let Some(mut there) = signin.finish()? else {
+    let Some(mut there) = signin.finish(another)? else {
         return Ok(());
     };
     let page = settled(there.as_mut(), FORM_WAIT);
@@ -114,14 +115,13 @@ pub fn sign_in_or_show(
 ) -> Result<bool, String> {
     let mut signin = agentbrowser::open_signin(project, url)?;
     match run(signin.tab(), login, secret, &mut AtTheTab) {
-        Ok(()) => hand_to_agents(signin).map(|()| true),
+        Ok(()) => hand_to_agents(signin, false).map(|()| true),
         Err(Failure::SignInMyself) => signin.hand_over().map(|()| false),
         Err(failure) => {
             signin.discard();
-            Err(match failure {
-                Failure::Reason(why) => why,
-                _ => "the sign-in stopped".into(),
-            })
+            Err(failure
+                .why()
+                .unwrap_or_else(|| "the sign-in stopped".into()))
         }
     }
 }
@@ -157,11 +157,18 @@ pub(super) fn run(
     person: &mut dyn Person,
 ) -> Result<(), Failure> {
     let provider = provider::of(&login.site);
-    let mut page = match first_page(tab, provider, &login.site) {
+    let mut first = first_page(tab, provider, &login.site);
+    if let Some(First::SignedIn(page)) = &first {
+        if !person.another_account() {
+            // Another agent, or the person, signed the browser in since it asked.
+            return Ok(());
+        }
+        another::start_over(tab, [&page.host, &login.site])?;
+        first = first_page(tab, provider, &login.site);
+    }
+    let mut page = match first {
         Some(First::Form(page)) => page,
-        // Another agent, or the person, signed the browser in since it asked.
-        Some(First::SignedIn) => return Ok(()),
-        None => {
+        Some(First::SignedIn(_)) | None => {
             return Err(reason(match provider {
                 Some(p) => format!(
                     "lpm found no sign-in form or {} button on the page",
@@ -248,7 +255,7 @@ pub(super) fn run(
         } else if codes.typed() && (page.pass || page.sign_in_path()) {
             return Err(reason(code::started_over(&page)));
         } else {
-            return Err(reason(stuck(&page)));
+            return Err(stuck(&page));
         }
         page = wait_for(tab, STEP_WAIT, |now| now.moved_on_from(&before)).unwrap_or(before);
     }
@@ -296,7 +303,7 @@ enum First {
     Form(Page),
     /// Already signed in: the page settled with nothing to sign in with and
     /// no "Log in" to follow.
-    SignedIn,
+    SignedIn(Page),
 }
 
 /// The first page lpm can act on: a sign-in form, or for a provider's login an
@@ -334,7 +341,7 @@ fn first_page(tab: &mut dyn Tab, provider: Option<&Provider>, site: &str) -> Opt
                     && page.looks_signed_in()
                     && !door::offered(tab)
                 {
-                    return Some(First::SignedIn);
+                    return Some(First::SignedIn(page));
                 }
             }
         }
@@ -348,25 +355,22 @@ fn first_page(tab: &mut dyn Tab, provider: Option<&Provider>, site: &str) -> Opt
 /// Google turns automated browsers away: no use going on.
 fn refused(page: &Page) -> Result<(), Failure> {
     if page.blocked {
-        return Err(reason(format!(
-            "{} turns away automated browsers like the agent browser. Switch the project to My \
-             Chrome to sign in with your own Chrome",
-            page.host
-        )));
+        return Err(Failure::TurnedAway(page.host.clone()));
     }
     Ok(())
 }
 
-fn stuck(page: &Page) -> String {
-    let mut why = if page.pass {
-        "the site didn't take the password; it may have changed".to_string()
-    } else {
-        "the site didn't move on after lpm typed the username".to_string()
-    };
-    if page.captcha {
-        why.push_str(", and it shows a captcha");
+fn stuck(page: &Page) -> Failure {
+    match (page.pass, page.captcha) {
+        (true, false) => Failure::WrongPassword(page.host.clone()),
+        (true, true) => {
+            reason("the site didn't take the password; it may have changed, and it shows a captcha")
+        }
+        (false, false) => reason("the site didn't move on after lpm typed the username"),
+        (false, true) => {
+            reason("the site didn't move on after lpm typed the username, and it shows a captcha")
+        }
     }
-    why
 }
 
 fn probe(tab: &mut dyn Tab) -> Option<Page> {

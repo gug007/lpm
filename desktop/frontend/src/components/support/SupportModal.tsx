@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { TakeSupportScreenshot } from "../../../bridge/commands";
 import { agentLabel } from "../../aiLimit";
 import { useAppStore } from "../../store/app";
 import { isLive, useSupportChat } from "../../support/supportChatStore";
+import { supportEnding, type SupportEnding } from "../../support/supportEnding";
 import { joinReport } from "../../support/supportIssues";
 import { steppedAside } from "../../support/supportAside";
 import { useSupportDraft } from "../../support/supportDraft";
@@ -16,6 +17,7 @@ import { SupportAgentPickers } from "./SupportAgentPickers";
 import { SupportChat } from "./SupportChat";
 import { SupportComposer } from "./SupportComposer";
 import { SupportEmpty } from "./SupportEmpty";
+import { SupportEndDialog } from "./SupportEndDialog";
 import { SupportHeader } from "./SupportHeader";
 import { SupportPreparing } from "./SupportPreparing";
 import { SupportRecordingPill } from "./SupportRecordingPill";
@@ -46,6 +48,18 @@ export function SupportModal() {
     }
   };
 
+  const [ending, setEnding] = useState<SupportEnding | null>(null);
+  const asking = useRef(false);
+  const newChat = async () => {
+    if (!chat || asking.current) return;
+    asking.current = true;
+    const loses = await supportEnding(chat);
+    asking.current = false;
+    if (useSupportChat.getState().chat?.id !== chat.id) return;
+    if (loses) setEnding(loses);
+    else void end();
+  };
+
   const close = () => setOpen(false);
   const name = agentLabel(chat?.cli ?? agent.cli);
   const noAgent = !!agent.installed && !Object.values(agent.installed).some(Boolean);
@@ -66,7 +80,7 @@ export function SupportModal() {
         <div className="relative flex h-[min(760px,calc(100vh-48px))] flex-col">
           <SupportHeader
             topic={chat ? feedbackTitle(chat.report) : ""}
-            onNewChat={chat ? end : undefined}
+            onNewChat={chat ? () => void newChat() : undefined}
             onClose={close}
           />
           {live ? (
@@ -122,6 +136,15 @@ export function SupportModal() {
             </>
           )}
         </div>
+        <SupportEndDialog
+          ending={ending}
+          agent={name}
+          onKeep={() => setEnding(null)}
+          onEnd={() => {
+            setEnding(null);
+            void end();
+          }}
+        />
       </Modal>
       {recorder.recording && <SupportRecordingPill since={recorder.recording.since} onStop={recorder.stop} />}
     </>

@@ -59,7 +59,7 @@ struct KeepAwakeSection: View {
             Text(state.line(left: store.left(at: now), now: now)).monospacedDigit()
         } icon: {
             Image(systemName: state.isOn ? "cup.and.saucer.fill" : "cup.and.saucer")
-                .foregroundStyle(state.mode == .off ? Color.secondary : Color.orange)
+                .foregroundStyle(state.mode == .off && state.heldFor == nil ? Color.secondary : Color.orange)
         }
     }
 
@@ -89,7 +89,8 @@ struct KeepAwakeSection: View {
             return [state.batteryHint(noun: model.link.noun), lid].compactMap { $0 }.joined(separator: " ")
         }
         if state.mode == .agents {
-            return "Counts every agent on \(macName) that is working or waiting for an answer. \(lid)"
+            let counted = state.countWaiting == false ? "working" : "working or waiting for an answer"
+            return "Counts every agent on \(macName) that is \(counted). \(lid)"
         }
         return lid
     }

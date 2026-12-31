@@ -17,6 +17,7 @@ export type DiskGroupId =
   | "android"
   | "recent"
   | "copies"
+  | "idle"
   | "worktrees"
   | "folders";
 
@@ -42,7 +43,7 @@ export interface DiskGroup {
   // that can't say, as with an older Docker or an older lpm there, waits for its owner.
   byAge?: boolean;
   // Never cleaned by itself: Android's tools don't say when they were last used, only
-  // the page knows which copies are finished, and lpm can't tell whose a build outside
+  // the page knows which copies are finished or unused, and lpm can't tell whose a build outside
   // your projects is.
   byHand?: boolean;
 }
@@ -133,6 +134,15 @@ const LISTED: readonly (Omit<DiskGroup, "word"> & { word?: string })[] = [
     byHand: true,
   },
   {
+    id: "idle",
+    safe: false,
+    name: "Copies you don't use",
+    text: "Nothing happened in them for over 3 weeks. Can't be restored",
+    gone: "the project copies, with everything that is only in them.",
+    single: true,
+    byHand: true,
+  },
+  {
     id: "recent",
     safe: false,
     name: "Simulators you use",
@@ -170,6 +180,9 @@ export const comesBack = (id: DiskGroupId) => GROUPS.some((g) => g.id === id && 
 
 /** Whether it's a simulator, which can be emptied instead of deleted. */
 export const isSimulator = (id: DiskGroupId) => id === "simulators" || id === "recent";
+
+/** Whether it's a copy of a project, which leaves lpm with its folder. */
+export const isProjectCopy = (id: DiskGroupId) => id === "copies" || id === "idle";
 
 /** Whether a tick still stands once its item was cleaned or used: what turns up
  *  under that name later is more of the same. */

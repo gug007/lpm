@@ -33,6 +33,7 @@ import { notesCommands } from "./commands/notes";
 import { projectCommands } from "./commands/projects";
 import { instructionCommands } from "./commands/instructions";
 import { envSecretCommands } from "./commands/envSecrets";
+import { loginSecretCommands } from "./commands/loginSecrets";
 import { issueCommands } from "./commands/issues";
 import { pullRequestCommands } from "./commands/pullRequest";
 import { pullsCommands } from "./commands/pulls";
@@ -74,6 +75,7 @@ export const HANDLERS: CommandMap = {
   ...gitCommands,
   ...instructionCommands,
   ...envSecretCommands,
+  ...loginSecretCommands,
   ...issueCommands,
   ...pullRequestCommands,
   ...shipCommands,

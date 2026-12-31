@@ -19,6 +19,7 @@ use tauri::{
 };
 
 use crate::browser::{EMBEDDED, OFFSCREEN};
+use crate::browser_errors::PageOrigin;
 
 pub(crate) const PREFIX: &str = "popup-";
 // An app tab's page, which another card opening leaves alone.
@@ -70,6 +71,7 @@ pub fn popup_view_open(
     html: String,
     rect: Rect,
     background: String,
+    origin: Option<PageOrigin>,
 ) -> Result<(), String> {
     if !EMBEDDED {
         return Err("popups draw in the app's own frame on this system".into());
@@ -88,10 +90,13 @@ pub fn popup_view_open(
     let blank: Url = "about:blank".parse().map_err(|e| format!("{e}"))?;
     let loads = app.clone();
     let links = app.clone();
-    let builder = WebviewBuilder::new(&label, WebviewUrl::External(blank))
+    // An app's page counts its errors in its bar (browser_errors.rs).
+    let origin = origin.filter(|_| is_tab_label(&label));
+    let mut builder = WebviewBuilder::new(&label, WebviewUrl::External(blank))
         .focused(false)
         .background_color(parse_color(&background))
         .on_page_load(move |webview, payload| {
+            crate::browser_errors::page_load(&loads, webview.label(), payload.event());
             if payload.event() == PageLoadEvent::Finished && payload.url().scheme() == "data" {
                 show_loaded(&loads, webview);
             }
@@ -101,6 +106,10 @@ pub fn popup_view_open(
             open_link(&links, &url);
             NewWindowResponse::Deny
         });
+    if let Some(origin) = &origin {
+        builder =
+            builder.initialization_script(crate::browser_errors::script(&label, Some(origin)));
+    }
     win.add_child(
         builder,
         LogicalPosition::new(OFFSCREEN, OFFSCREEN),
@@ -111,6 +120,9 @@ pub fn popup_view_open(
     crate::interface_size::zoom_new(&webview);
     if is_tab_label(&label) {
         crate::page_holes::opened(&webview);
+    }
+    if origin.is_some() {
+        crate::browser_errors::listen(&webview);
     }
     #[cfg(windows)]
     watch_load(&webview, app.clone());
@@ -186,6 +198,7 @@ fn give_up_unless_loaded(app: &AppHandle, label: &str) {
     if let Some(webview) = app.get_webview(label) {
         let _ = webview.close();
     }
+    crate::browser_errors::forget(label);
     let _ = app.emit(
         "popup-view-failed",
         serde_json::json!({
@@ -251,6 +264,7 @@ pub fn popup_view_close(
     let label = label_of(&id)?;
     let _turn = TURN.lock().unwrap_or_else(|e| e.into_inner());
     pages.0.lock().unwrap().remove(&label);
+    crate::browser_errors::forget(&label);
     match app.get_webview(&label) {
         Some(webview) => webview.close().map_err(|e| e.to_string())?,
         None => closed_first(label),

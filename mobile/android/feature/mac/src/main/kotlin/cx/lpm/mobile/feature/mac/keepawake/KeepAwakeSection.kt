@@ -100,7 +100,7 @@ fun KeepAwakeSection(
 @Composable
 private fun HeldRow(keepAwake: MacKeepAwake, leftSeconds: Double?, now: Instant) {
     val colors = LpmTheme.colors
-    val off = keepAwake.mode == MacKeepAwake.Mode.Off
+    val off = keepAwake.mode == MacKeepAwake.Mode.Off && keepAwake.heldFor == null
     ListRow(leading = {
         Icon(
             painter = painterResource(
@@ -127,7 +127,12 @@ private fun footer(keepAwake: MacKeepAwake, macName: String): String {
             .joinToString(" ")
     }
     if (keepAwake.mode == MacKeepAwake.Mode.Agents) {
-        return "${stringResource(R.string.keep_awake_counts, macName)} $lid"
+        val counts = if (keepAwake.countWaiting == false) {
+            R.string.keep_awake_counts_working
+        } else {
+            R.string.keep_awake_counts
+        }
+        return "${stringResource(counts, macName)} $lid"
     }
     return lid
 }

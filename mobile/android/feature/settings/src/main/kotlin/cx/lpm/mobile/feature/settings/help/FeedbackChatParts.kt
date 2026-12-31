@@ -45,6 +45,7 @@ import cx.lpm.mobile.core.designsystem.component.SegmentedControl
 import cx.lpm.mobile.core.designsystem.component.clickableNoIndication
 import cx.lpm.mobile.core.designsystem.theme.ActionTint
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
+import cx.lpm.mobile.core.ui.shareText
 import cx.lpm.mobile.feature.settings.R
 
 private const val MAKER_X_URL = "https://x.com/gurgenabagyan"
@@ -261,7 +262,7 @@ internal fun FeedbackShareReply() {
         FeedbackBubbleText(stringResource(R.string.feedback_tell_friend))
         CapsuleButton(
             text = stringResource(R.string.settings_tell_friend),
-            onClick = { context.share("$message\n\n$TELL_FRIEND_URL") },
+            onClick = { context.shareText("$message\n\n$TELL_FRIEND_URL") },
             leading = {
                 Icon(
                     painterResource(DesignR.drawable.ic_ios_share),

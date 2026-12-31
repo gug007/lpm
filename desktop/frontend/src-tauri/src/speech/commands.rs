@@ -119,6 +119,8 @@ pub(crate) fn voices_of(model: &str, key: Option<String>) -> Result<Vec<VoiceInf
         .collect())
 }
 
+/// The voice engine on this computer, sampled as the cloud's models are.
+const KOKORO: &str = "kokoro";
 const SAMPLE: &str = "Hi! This is how I sound reading your text aloud.";
 // Bumped when SAMPLE changes, so a kept clip of the old line isn't played.
 const SAMPLE_VERSION: u32 = 1;
@@ -141,12 +143,17 @@ fn sample_name(model: &Model, voice: &str) -> String {
 /// hearing it again is instant and free.
 #[tauri::command(async)]
 pub fn speech_sample(model: String, voice: String) -> Result<String, String> {
-    let model = self::model(&model)?;
-    let voice = model.voice_or_default(&voice);
     let dir = dirs::cache_dir()
         .ok_or("No cache folder")?
         .join("lpm")
         .join("speech-samples");
+    if model == KOKORO {
+        let kept = SAMPLE_VERSION.to_string();
+        return crate::tts::kokoro_sample(&dir, &voice, SAMPLE, &kept)
+            .map(|wav| data_url(&wav, "wav"));
+    }
+    let model = self::model(&model)?;
+    let voice = model.voice_or_default(&voice);
     let name = sample_name(model, &voice);
     for format in ["aac", "mp3", "wav"] {
         if let Ok(bytes) = std::fs::read(dir.join(format!("{name}.{format}"))) {

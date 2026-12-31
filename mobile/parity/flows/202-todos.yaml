@@ -36,7 +36,23 @@ tags: [demo, todos]
     timeout: 5000
 - waitForAnimationToEnd:
     timeout: 3000
+# What the agent said last and how much it changed, where it ran.
+- extendedWaitUntil:
+    visible: "Show more"
+    timeout: 5000
+- assertVisible: ".*Changes.*"
 - takeScreenshot: 4b-finished
+- tapOn: "Show more"
+- extendedWaitUntil:
+    visible: "Show less"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 4b2-whole-answer
+- tapOn: "Show less"
+- extendedWaitUntil:
+    visible: "Show more"
+    timeout: 5000
 - tapOn: "Done"
 - extendedWaitUntil:
     notVisible: "An Export button on Orders.*"

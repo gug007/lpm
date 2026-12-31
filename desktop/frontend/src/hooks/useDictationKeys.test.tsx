@@ -30,8 +30,8 @@ let composerKeys: string[];
 const composer = document.createElement("div");
 composer.addEventListener("keydown", (e) => composerKeys.push(e.key));
 
-function press(key: string) {
-  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+function press(key: string, init: KeyboardEventInit = {}) {
+  const event = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init });
   act(() => {
     composer.dispatchEvent(event);
   });
@@ -48,7 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   act(() => root.unmount());
-  useDictationStore.setState({ phase: "idle", error: null });
+  useDictationStore.setState({ phase: "idle", error: null, target: null, sendAfter: false });
 });
 
 describe("useDictationKeys", () => {
@@ -87,6 +87,34 @@ describe("useDictationKeys", () => {
     press("Escape");
     press("Enter");
     expect(commands.VoiceToTextStop).toHaveBeenCalledOnce();
+  });
+
+  it("⌘↵ also sends, in a field whose recorder can", () => {
+    const recordHere = () => useDictationStore.setState({ phase: "recording", target: { element: composer, caret: null } });
+    act(recordHere);
+    press("Enter", { metaKey: true });
+    expect(useDictationStore.getState()).toMatchObject({ phase: "transcribing", sendAfter: false });
+
+    composer.setAttribute("data-dictation-scope", "");
+    composer.innerHTML = '<div data-dictation-host="sends"></div>';
+    vi.spyOn(composer, "getClientRects").mockReturnValue([{}] as unknown as DOMRectList);
+    press("Enter", { metaKey: true });
+    expect(useDictationStore.getState()).toMatchObject({ phase: "transcribing", sendAfter: true });
+    act(recordHere);
+    press("Enter", { metaKey: true });
+    expect(commands.VoiceToTextStop).toHaveBeenCalledTimes(2);
+    composer.innerHTML = "";
+    composer.removeAttribute("data-dictation-scope");
+  });
+
+  it("leaves Esc elsewhere alone under a notice that stays up", () => {
+    const target = { element: document.createElement("div"), caret: null };
+    act(() => useDictationStore.setState({ phase: "error", error: { code: "microphone_denied", message: "No." }, target }));
+    press("Escape");
+    expect(composerKeys).toEqual(["Escape"]);
+    act(() => useDictationStore.setState({ target: { element: composer, caret: null } }));
+    press("Escape");
+    expect(useDictationStore.getState().phase).toBe("idle");
   });
 
   it("swallows Return while transcribing so a half-done prompt isn't sent", () => {

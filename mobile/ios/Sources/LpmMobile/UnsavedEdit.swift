@@ -15,7 +15,10 @@ struct UnsavedEdit: Equatable {
     var title: String { "\(blocked == nil ? "Save" : "Discard") \(what)?" }
 
     var message: String {
-        if let blocked { return "\(name == nil ? "It" : "They") can't be saved yet. \(blocked)" }
+        if let blocked {
+            let stop = blocked.last.map { ".!?".contains($0) } == true ? "" : "."
+            return "\(name == nil ? "It" : "They") can't be saved yet. \(blocked)\(stop)"
+        }
         return name == nil ? "If you don't, it's lost." : "If you don't, they're lost."
     }
 }

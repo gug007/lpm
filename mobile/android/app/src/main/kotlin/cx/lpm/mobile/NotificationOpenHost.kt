@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import cx.lpm.mobile.core.data.mac.DiskStore
 import cx.lpm.mobile.core.data.projects.ProjectOpens
 import cx.lpm.mobile.core.data.projects.ProjectsStore
 import cx.lpm.mobile.core.data.push.NotificationOpenTarget
@@ -77,6 +78,12 @@ internal fun NotificationOpenHost(
             session.link.update { it.copy(sheetOpen = true) }
             return@LaunchedEffect opens.clear(open)
         }
+        // A full disk: the projects list, with the sheet that frees space over it.
+        if (open.kind == NotificationOpenTarget.Kind.Disk) {
+            navigator.reset()
+            open.diskNotice?.let { session.store<DiskStore>().openTapped(it) }
+            return@LaunchedEffect opens.clear(open)
+        }
         // Talk, from a Quick Settings tile: its sheet, once the Mac can make plans.
         if (open.kind == NotificationOpenTarget.Kind.Talk) {
             if (!talkOffered) return@LaunchedEffect run { awaited = open }
@@ -107,7 +114,8 @@ internal fun NotificationOpenHost(
 
             NotificationOpenTarget.Kind.Usage -> navigator.reset(UsageKey())
 
-            NotificationOpenTarget.Kind.KeepAwake, NotificationOpenTarget.Kind.Generate,
+            NotificationOpenTarget.Kind.KeepAwake, NotificationOpenTarget.Kind.Disk,
+            NotificationOpenTarget.Kind.Generate,
             NotificationOpenTarget.Kind.SignIn, NotificationOpenTarget.Kind.Share,
             NotificationOpenTarget.Kind.Talk -> Unit
 

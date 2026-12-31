@@ -60,6 +60,7 @@ tags: [demo, projects, terminal]
 - extendedWaitUntil:
     visible: "Sam sees the same four. Ask which ones if you're unsure."
     timeout: 8000
+- assertVisible: "From a browser · .* in storefront"
 - takeScreenshot: 4-card
 - tapOn: "Let In to Watch"
 - extendedWaitUntil:

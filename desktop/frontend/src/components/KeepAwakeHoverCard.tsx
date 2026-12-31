@@ -1,6 +1,7 @@
 import { type KeepAwakeSession, keepAwakeSource, useKeepAwakeLeft } from "../hooks/useKeepAwakeSession";
-import { EXTRA_MINUTES, keepAwakeLine, keepAwakeStopped } from "../keepAwake";
+import { EXTRA_MINUTES, keepAwakeStopped } from "../keepAwake";
 import type { KeepAwakeMachine } from "../keepAwakeMachines";
+import { keepAwakeLine } from "../keepAwakeWords";
 import { MACHINE } from "../machineWords";
 import { toast } from "../notifications/toast";
 import { KeepAwakeCardTitle } from "./KeepAwakeCardTitle";

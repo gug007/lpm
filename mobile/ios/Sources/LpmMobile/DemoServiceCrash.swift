@@ -48,6 +48,19 @@ extension DemoServer {
         }
     }
 
+    /// Why the Mac wouldn't start `service`: a secret its variables point at isn't there.
+    func startRefusal(project: String, service: String) -> String? {
+        let env = serviceExtras(project, service)["env"] as? [String: Any] ?? [:]
+        for (name, value) in env.sorted(by: { $0.key < $1.key }) {
+            guard let value = value as? String, let secret = EnvSecret(value) else { continue }
+            let found = demoSecretState(value, secret, ask: true)
+            if found["state"] as? String != "found" {
+                return "\(service) needs \(name). \(found["message"] as? String ?? "")"
+            }
+        }
+        return nil
+    }
+
     private func comeBack(project: String, service: String) {
         guard let (idx, si) = demoService(project, service) else { return }
         let tries = world.projects[idx].services[si].tries
@@ -84,7 +97,7 @@ extension DemoServer {
     private func settleService(_ o: [String: Any], running: Bool) {
         guard let verb = o["t"] as? String, let name = o["name"] as? String,
               let service = o["service"] as? String, demoService(name, service) != nil else { return }
-        pushAfter(0.8, ["t": verb, "ok": true])
+        pushAfter(0.8, ["t": verb, "ok": true, "name": name, "service": service])
         pushAfter(0.9) { [weak self] in
             guard let self, let (idx, si) = self.demoService(name, service) else { return nil }
             if running {

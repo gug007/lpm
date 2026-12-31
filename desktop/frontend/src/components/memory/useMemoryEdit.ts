@@ -41,7 +41,7 @@ export function useMemoryEdit(projectName: string, session: MemorySession | unde
       await refresh();
     } catch (err) {
       if (String(err).includes("modified")) await refresh();
-      else toast.error(`Save memory: ${String(err)}`);
+      else toast.error(`Couldn't save memory: ${String(err)}`);
     } finally {
       setSaving(false);
     }

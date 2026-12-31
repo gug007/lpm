@@ -72,6 +72,20 @@ describe("useKeepAwakeHeadsUp", () => {
     expect(mocks.keepAwakeSet).toHaveBeenCalledWith("extend", 60);
   });
 
+  it("offers first to wait for the agents at work, here and on a connected computer", () => {
+    emit("keep-awake-heads-up", { reason: "timed", endsIn: 5 * MIN, agents: 2 });
+    const [, options] = lastToast();
+    expect(options.description).toContain("2 agents are still working");
+    expect(options.action.label).toBe("Wait for them");
+    expect(options.actions.map((a: { label: string }) => a.label)).toEqual(["+1 h"]);
+    options.action.onClick();
+    expect(mocks.keepAwakeSet).toHaveBeenCalledWith("agents", undefined);
+
+    emit("peer-keep-awake-heads-up", { slug: "studio", machine: "Studio", reason: "timed", endsIn: 5 * MIN, agents: 1 });
+    lastToast()[1].action.onClick();
+    expect(mocks.peerInvoke).toHaveBeenCalledWith("studio", "keep_awake_set", { mode: "agents", minutes: undefined });
+  });
+
   it("goes once the end moves or passes, not while it stands", () => {
     emit("keep-awake-heads-up", { reason: "timed", endsIn: 5 * MIN });
     const { id } = lastToast()[1];

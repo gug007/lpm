@@ -1,4 +1,4 @@
-import { useEffect, type RefObject } from "react";
+import { useCallback, useEffect, useRef, type RefObject } from "react";
 import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import { useSettingsStore } from "../../store/settings";
 import { useTTSStore, type ReadingOrigin } from "../../store/tts";
@@ -16,12 +16,14 @@ export function useReadAloud(
   source: string,
   scroller: RefObject<HTMLElement | null>,
   origin?: () => ReadingOrigin,
-): (EntryAction & { onClick: () => void }) | null {
+): (EntryAction & { onClick: () => void; start: () => void }) | null {
   const enabled = useSettingsStore((s) => Boolean(s.ttsEnabled));
   const status = useTTSStore((s) => (s.source === source ? s.status : "idle"));
   const read = useTTSStore((s) => s.read);
   const stop = useTTSStore((s) => s.stopReading);
   const reading = status !== "idle";
+  const latestOrigin = useRef(origin);
+  latestOrigin.current = origin;
 
   // Marked straight from the store, so the answer isn't drawn again for every
   // word. The page's words are found again after the answer is redrawn — a path
@@ -69,19 +71,17 @@ export function useReadAloud(
     };
   }, [reading, shown, source, scroller]);
 
+  const start = useCallback(() => {
+    if (shown.current) void read(pageSpeech(shown.current), source, latestOrigin.current?.() ?? null);
+  }, [read, shown, source]);
+
   if (!enabled) return null;
   return {
     label: reading ? "Stop reading" : "Read aloud",
     icon: status === "loading" ? LoaderCircle : reading ? Square : Volume2,
     spin: status === "loading",
     active: reading,
-    onClick: () => {
-      if (reading) {
-        stop();
-        return;
-      }
-      const root = shown.current;
-      if (root) void read(pageSpeech(root).text, source, origin?.() ?? null);
-    },
+    onClick: reading ? stop : start,
+    start,
   };
 }

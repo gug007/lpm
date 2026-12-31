@@ -21,11 +21,24 @@ export interface MacUpdate {
    *  restarting there rather than the network. */
   installed: boolean;
   cancelling: boolean;
+  /** It waited there and then started by itself, so only the Mac's own steps
+   *  say how it goes. */
+  waited?: boolean;
+}
+
+/** An update waiting on a Mac for the work its restart would stop. */
+export interface MacUpdateWait {
+  version: string;
+  /** "1 action in mobile-app" */
+  waiting: string;
 }
 
 export interface MacUpdatePeer {
   connected?: boolean;
   supportsSelfUpdate?: boolean;
+  /** It says what a restart would stop, and can wait for that. */
+  supportsUpdateReview?: boolean;
+  updateWait?: MacUpdateWait | null;
   version?: string;
   /** Unset on a Mac too old to say, which follows stable releases. */
   updateChannel?: UpdateChannel;
@@ -35,7 +48,9 @@ export interface MacUpdateLine {
   /** `available` offers the update, `busy` reports one, `done` says it landed. */
   kind: "available" | "busy" | "done";
   text: string;
-  action?: { kind: "update" | "cancel"; label: string };
+  /** The rest of it, for the line's tooltip. */
+  detail?: string;
+  action?: { kind: "update" | "cancel" | "unschedule"; label: string };
 }
 
 /** The release a paired Mac should be on: the newest this Mac knows of — its
@@ -53,6 +68,7 @@ export function macUpdateLine(
   channel: UpdateChannel = "stable",
 ): MacUpdateLine | null {
   if (update) return progressLine(update, peer.version);
+  if (peer.connected && peer.updateWait) return waitLine(peer.updateWait);
   if (!peer.connected || !peer.supportsSelfUpdate || !peer.version) return null;
   if ((peer.updateChannel ?? "stable") !== channel) return null;
   if (!isHostBehind(peer.version, target)) return null;
@@ -60,6 +76,15 @@ export function macUpdateLine(
     kind: "available",
     text: `lpm ${peer.version} ·`,
     action: { kind: "update", label: `Update to ${target}` },
+  };
+}
+
+function waitLine({ version, waiting }: MacUpdateWait): MacUpdateLine {
+  return {
+    kind: "busy",
+    text: "Updates when done ·",
+    detail: waiting ? `lpm ${version} installs once these finish there: ${waiting}` : `lpm ${version} is about to install`,
+    action: { kind: "unschedule", label: "Cancel" },
   };
 }
 
@@ -86,6 +111,24 @@ function progressLine(update: MacUpdate, version = ""): MacUpdateLine {
 function cancellable(text: string, update: MacUpdate): MacUpdateLine {
   if (update.cancelling) return { kind: "busy", text: "Cancelling…" };
   return { kind: "busy", text: `${text} ·`, action: { kind: "cancel", label: "Cancel" } };
+}
+
+/** What brings an update that waited on a Mac onto its line once it starts. */
+export function startedAfterWaiting(
+  { name, from, target }: Pick<MacUpdate, "name" | "from" | "target">,
+  step: { phase?: unknown; progress?: unknown },
+): MacUpdate | null {
+  const started: MacUpdate = {
+    name,
+    from,
+    target,
+    phase: "checking",
+    progress: -1,
+    installed: false,
+    cancelling: false,
+    waited: true,
+  };
+  return step.phase === "checking" ? started : null;
 }
 
 /** A step the Mac reported, applied. Nothing it says moves an update that has

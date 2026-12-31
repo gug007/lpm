@@ -2,6 +2,8 @@
 // rather than lpm. The narrator goes into explaincast's own settings file, which it
 // reads on every run, so a change reaches agents already running; the cloud voices'
 // keys where explaincast reads them (video_keys.rs).
+use crate::speech::catalog::Key;
+use crate::speech::key_check::{self, KeySaved};
 use crate::video_keys;
 use serde::Serialize;
 use serde_json::Value;
@@ -28,11 +30,12 @@ pub struct VideoKeys {
 }
 
 /// The account explaincast reads a provider's key from.
+fn provider(id: &str) -> Result<Key, String> {
+    Key::from_id(id).ok_or_else(|| format!("no key called {id}"))
+}
+
 fn account(provider: &str) -> Result<&'static str, String> {
-    use crate::speech::catalog::Key;
-    Key::from_id(provider)
-        .map(Key::id)
-        .ok_or_else(|| format!("no key called {provider}"))
+    self::provider(provider).map(Key::id)
 }
 
 /// The cloud voice a video narrator setting means.
@@ -172,15 +175,15 @@ pub fn video_settings_info() -> Result<VideoSettingsInfo, String> {
 }
 
 /// Save `provider`'s key (openai, gemini or google-cloud) where explaincast
-/// reads it.
+/// reads it, once the provider takes it, or can't be asked.
 #[tauri::command(async)]
-pub fn video_set_key(provider: String, key: String) -> Result<(), String> {
-    let account = account(&provider)?;
+pub fn video_set_key(provider: String, key: String) -> Result<KeySaved, String> {
+    let kind = self::provider(&provider)?;
     let key = key.trim();
     if !is_key_shaped(key) {
         return Err("That doesn't look like an API key".into());
     }
-    video_keys::set(account, key)
+    key_check::save(kind, key, |key| video_keys::set(kind.id(), key))
 }
 
 #[tauri::command(async)]

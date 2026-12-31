@@ -1,47 +1,66 @@
 import { useState } from "react";
+import type { KeySaved } from "../generate";
 import { useConfirmFlashFor } from "../hooks/useConfirmFlash";
 import { toast } from "../notifications/toast";
+import type { KeyOutcome } from "./KeyNote";
 import { BTN_SECONDARY } from "./ui/buttons";
 import { ConfirmNote } from "./ui/ConfirmNote";
 
-type Outcome = "Saved" | "Removed";
-
 // A key that is stored but never read back: a field to type one in, then
-// Replace or Remove once one is saved. `saved` is null while still unknown.
+// Replace or Remove once one is saved. `saved` is null while still unknown. Its
+// provider is asked about a key before it's saved: a refused one stays in the
+// field, and `onNote` has why, which its row shows as a KeyNote.
 export function OpenAIKeyField({
   saved,
   onSave,
   onClear,
+  note,
+  onNote,
   autoFocus = false,
   placeholder = "sk-…",
-  label = "OpenAI API key",
+  who = "OpenAI",
 }: {
   saved: boolean | null;
-  onSave: (key: string) => Promise<unknown>;
+  /** Null from a connected computer whose lpm saves without asking. */
+  onSave: (key: string) => Promise<KeySaved | null>;
   onClear: () => Promise<unknown>;
+  note: KeyOutcome | null;
+  onNote: (note: KeyOutcome | null) => void;
   autoFocus?: boolean;
   placeholder?: string;
-  label?: string;
+  /** Whose key it is. */
+  who?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [value, setValue] = useState("");
-  const [flashed, flash] = useConfirmFlashFor<Outcome>();
+  const [checking, setChecking] = useState(false);
+  const [flashed, flash] = useConfirmFlashFor<"Saved" | "Removed">();
 
-  const run = async (action: () => Promise<unknown>, outcome: Outcome) => {
+  const save = async () => {
+    const key = value.trim();
+    if (!key || checking) return;
+    setChecking(true);
+    onNote(null);
     try {
-      await action();
+      const kept = await onSave(key);
+      if (kept?.checked === false) onNote({ refused: false, text: `Saved, but not checked: ${who} didn't answer.` });
       setValue("");
       setEditing(false);
-      flash(outcome);
+      flash("Saved");
     } catch (err) {
-      toast.error(outcome === "Saved" ? "Couldn't save the key" : "Couldn't remove the key", {
-        description: String(err),
-      });
+      onNote({ refused: true, text: String(err) });
+    } finally {
+      setChecking(false);
     }
   };
-  const save = () => {
-    const key = value.trim();
-    if (key) void run(() => onSave(key), "Saved");
+  const remove = async () => {
+    onNote(null);
+    try {
+      await onClear();
+      flash("Removed");
+    } catch (err) {
+      toast.error("Couldn't remove the key", { description: String(err) });
+    }
   };
 
   if (flashed) return <ConfirmNote>{flashed}</ConfirmNote>;
@@ -51,19 +70,24 @@ export function OpenAIKeyField({
         <input
           type="password"
           value={value}
-          onChange={(e) => setValue(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") save();
+          onChange={(e) => {
+            setValue(e.target.value);
+            onNote(null);
           }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save();
+          }}
+          readOnly={checking}
           placeholder={placeholder}
-          aria-label={label}
+          aria-label={`${who} API key`}
+          aria-invalid={note?.refused || undefined}
           autoFocus={autoFocus}
           autoComplete="off"
           spellCheck={false}
-          className="w-56 rounded-md border border-[var(--border)] bg-[var(--bg-primary)] px-2 py-1 text-sm"
+          className={`w-56 rounded-md border bg-[var(--bg-primary)] px-2 py-1 text-sm ${note?.refused ? "border-[var(--accent-red)]" : "border-[var(--border)]"}`}
         />
-        <button type="button" onClick={save} disabled={!value.trim()} className={BTN_SECONDARY}>
-          Save
+        <button type="button" onClick={() => void save()} disabled={!value.trim() || checking} className={BTN_SECONDARY}>
+          {checking ? "Checking…" : "Save"}
         </button>
       </div>
     );
@@ -73,7 +97,7 @@ export function OpenAIKeyField({
       <button type="button" onClick={() => setEditing(true)} className={BTN_SECONDARY}>
         Replace
       </button>
-      <button type="button" onClick={() => void run(onClear, "Removed")} className={BTN_SECONDARY}>
+      <button type="button" onClick={() => void remove()} className={BTN_SECONDARY}>
         Remove
       </button>
     </div>

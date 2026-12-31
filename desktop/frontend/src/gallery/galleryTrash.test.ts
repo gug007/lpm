@@ -21,7 +21,7 @@ vi.mock("../notifications/toast", () => ({
 }));
 
 import { useGalleryStore } from "../store/gallery";
-import { trashGalleryItem } from "./galleryTrash";
+import { trashGalleryItem, trashGalleryItems } from "./galleryTrash";
 
 const raw = (path: string, at: number) => ({ kind: "image", path, at, project: "web" });
 const listed = () => useGalleryStore.getState().items.map((i) => i.path);
@@ -55,6 +55,15 @@ describe("trashing a Gallery file", () => {
     calls.shown!.onUndo();
     expect(listed()).toEqual(["/c.png", "/b.png", "/a.png"]);
     expect(calls.trash).not.toHaveBeenCalled();
+  });
+
+  it("takes several behind one Undo", () => {
+    const { items } = useGalleryStore.getState();
+    trashGalleryItems([items[0], items[2]]);
+    expect(listed()).toEqual(["/b.png"]);
+    expect(calls.shown!.title).toBe("Moved 2 files to the Trash");
+    calls.shown!.onUndo();
+    expect(listed()).toEqual(["/c.png", "/b.png", "/a.png"]);
   });
 
   it("shows a file again when it couldn't be moved, and says so", async () => {

@@ -7,7 +7,10 @@ use crate::config::{self, Ctx, ResolvedAction, ResolvedProject};
 use crate::control;
 use crate::error::{resolve_or_infer, RunError};
 use crate::launch_pick::LaunchPick;
+use crate::run_asks::Asks;
+use crate::run_list;
 use crate::statussock::{checked_arg, text_opt};
+use crate::term;
 use serde_json::json;
 
 /// A runnable target: composite id (`parent:child`, colon-joined path) plus its
@@ -16,6 +19,8 @@ use serde_json::json;
 pub struct RunTarget {
     pub id: String,
     pub label: String,
+    /// Asks before it runs.
+    pub confirm: bool,
 }
 
 /// Collect every runnable target from a resolved project, recursing into
@@ -33,6 +38,7 @@ fn walk_run_targets(a: &ResolvedAction, prefix: &str, out: &mut Vec<RunTarget>) 
     out.push(RunTarget {
         id: id.clone(),
         label: a.label.clone(),
+        confirm: a.confirm,
     });
     for c in &a.children {
         walk_run_targets(c, &id, out);
@@ -58,8 +64,8 @@ fn leaf_key(id: &str) -> &str {
 /// the prefix tier to mirror the desktop's `resolveRunnableAction`, so a bare
 /// nested name (`claude` for `claude-max:claude`) resolves instead of tripping
 /// the prefix tier's ambiguity. Ambiguity at any tier errors with the
-/// candidates; no match errors with every runnable id (and its label when it
-/// differs) so an agent can self-correct. Returns the resolved exact id.
+/// candidates; no match errors with every runnable id and its label so an agent
+/// can self-correct. Returns the resolved exact id.
 pub fn resolve_run_target(targets: &[RunTarget], query: &str) -> Result<String, String> {
     if let Some(t) = targets.iter().find(|t| t.id == query) {
         return Ok(t.id.clone());
@@ -113,22 +119,31 @@ fn ambiguous(query: &str, cands: &[&RunTarget]) -> String {
 }
 
 fn no_match(query: &str, targets: &[RunTarget]) -> String {
-    let list = if targets.is_empty() {
-        "(none)".to_string()
-    } else {
-        targets
-            .iter()
-            .map(|t| {
-                if t.label.is_empty() || t.label == t.id {
-                    t.id.clone()
-                } else {
-                    format!("{} ({})", t.id, t.label)
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(", ")
-    };
-    format!("no runnable matches {query:?}\nrunnable ids: {list}")
+    let list = run_list::lines(&term::stderr_style(), targets);
+    let list = if list.is_empty() { "  (none)\n".into() } else { list };
+    format!("no runnable matches {query:?}\nthese can run:\n{}", list.trim_end())
+}
+
+/// Refuses a run that names nothing, or something there isn't, with everything
+/// that can run.
+fn not_named(message: String, targets: &[RunTarget], as_json: bool) -> RunError {
+    if as_json {
+        crate::util::print_json(&json!({
+            "ok": false,
+            "error": message.lines().next(),
+            "actions": run_list::to_json(targets),
+        }));
+        return RunError::NotFound(message.lines().next().unwrap_or_default().to_string());
+    }
+    RunError::NotFound(format!("{message}\n{}", run_list::ANY_COMMAND))
+}
+
+fn nothing_named(project: &str, targets: &[RunTarget]) -> String {
+    let list = run_list::lines(&term::stderr_style(), targets);
+    if list.is_empty() {
+        return format!("{project} has no actions to run");
+    }
+    format!("say what to run in {project}\n{}", list.trim_end())
 }
 
 pub fn run(
@@ -140,9 +155,9 @@ pub fn run(
     project: Option<&str>,
     as_json: bool,
 ) -> Result<(), RunError> {
-    control::require_app(ctx)?;
     let file_name = resolve_or_infer(ctx, project)?;
     let p = config::resolve_project(ctx, &file_name).map_err(RunError::Internal)?;
+    let targets = collect_run_targets(&p);
 
     let mut line = format!(
         "run_task {}",
@@ -157,13 +172,11 @@ pub fn run(
             ))
         }
         (None, None) => {
-            return Err(RunError::NotFound(
-                "run needs an action name or --command <cmd>".into(),
-            ))
+            return Err(not_named(nothing_named(&file_name, &targets), &targets, as_json))
         }
         (Some(a), None) => {
-            let targets = collect_run_targets(&p);
-            let resolved = resolve_run_target(&targets, a).map_err(RunError::NotFound)?;
+            let resolved = resolve_run_target(&targets, a)
+                .map_err(|message| not_named(message, &targets, as_json))?;
             line.push_str(&format!(
                 " --action={}",
                 checked_arg("action name", &resolved).map_err(RunError::NotFound)?
@@ -184,8 +197,10 @@ pub fn run(
     line.push_str(&pick.options());
 
     line.push_str(" --report-tab=1");
+    control::require_app(ctx)?;
     let reply = control::send_within(ctx, &line, control::SSH_REPLY)?;
     let (tab, warning) = (tab_of(&reply), warning_of(&reply, pick));
+    let asks = Asks::of(&reply);
 
     if as_json {
         crate::util::print_json(&json!({
@@ -198,8 +213,13 @@ pub fn run(
             "effort": pick.effort,
             "tab": tab.as_ref().map(|t| &t.id),
             "reused": tab.as_ref().is_some_and(|t| t.reused),
+            "asks": asks.as_ref().map(Asks::kind),
+            "asksFor": asks.as_ref().and_then(Asks::first_input),
             "warning": warning,
         }));
+    } else if let Some(asks) = asks {
+        let style = term::stdout_style();
+        print!("{}", asks.text(&style));
     } else if let Some(Tab { id, reused }) = tab {
         println!("{} {id} in {file_name}", if reused { "reused" } else { "opened" });
         eprintln!(
@@ -286,6 +306,7 @@ mod tests {
         RunTarget {
             id: id.to_string(),
             label: label.to_string(),
+            confirm: false,
         }
     }
 
@@ -388,8 +409,8 @@ mod tests {
         let t = sample_targets();
         let err = resolve_run_target(&t, "zzz").unwrap_err();
         assert!(err.contains("no runnable matches"));
-        assert!(err.contains("claude-max:claude (Claude)"));
-        assert!(err.contains("release (Release)"));
+        assert!(err.contains("\n    claude-max:claude  "), "{err}");
+        assert!(err.contains("\n  release "), "{err}");
     }
 
     #[test]
@@ -435,6 +456,7 @@ mod tests {
             is_remote: false,
             parent_name: String::new(),
             worktree: false,
+            work_status: None,
             services: Vec::new(),
             profiles: Default::default(),
             terminals: vec![parent],

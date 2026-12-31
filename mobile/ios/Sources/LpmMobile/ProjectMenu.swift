@@ -51,11 +51,15 @@ struct ProjectRunControl: View {
     let viewMode: Binding<TerminalViewMode>?
     /// The mode that terminal's chat agent is in, to switch; nil leaves the row out.
     var modeMenu: ConversationModeMenu? = nil
+    /// The model and level it runs on, to switch; nil leaves the row out.
+    var modelMenu: ConversationModelMenu? = nil
     // On a terminal's screen Rename names that tab, not the project.
     let renamesTab: Bool
     let onRename: () -> Void
     // nil hides About…: the Mac can't keep one.
     let onAbout: (() -> Void)?
+    // nil hides Duplicate…: an SSH project makes no copies.
+    let onDuplicate: (() -> Void)?
     let onTerminalSettings: () -> Void
     let onConfigure: () -> Void
     // The status waiting on its line; the host presents the prompt.
@@ -83,9 +87,10 @@ struct ProjectRunControl: View {
                 TerminalViewMenu(mode: viewMode)
                 Divider()
             }
-            if modeMenu != nil || onFind != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil
+            if modeMenu != nil || modelMenu != nil || onFind != nil || onFinishPaused != nil || onUndoTurns != nil || onMarkRead != nil
                 || onMarkUnread != nil {
                 if let modeMenu { modeMenu }
+                if let modelMenu { modelMenu }
                 if let onMarkRead {
                     Button(action: onMarkRead) { Label("Mark as Read", systemImage: "envelope.open") }
                 }
@@ -193,6 +198,11 @@ struct ProjectRunControl: View {
             if let onAbout {
                 Button(action: onAbout) {
                     Label("About…", systemImage: "info.circle")
+                }
+            }
+            if let onDuplicate {
+                Button(action: onDuplicate) {
+                    Label("Duplicate…", systemImage: "plus.square.on.square")
                 }
             }
             Button(action: onConfigure) {

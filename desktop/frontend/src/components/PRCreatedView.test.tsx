@@ -178,7 +178,7 @@ describe("PRCreatedView", () => {
     await flush();
 
     expect(mocks.pull).not.toHaveBeenCalled();
-    expect(mocks.error).toHaveBeenCalledWith("Switch to main: Error: dirty tree");
+    expect(mocks.error).toHaveBeenCalledWith("Couldn't switch to main: Error: dirty tree");
     expect(onSwitched).not.toHaveBeenCalled();
     expect(switchButton().textContent).toBe("Switch to main and pull");
   });

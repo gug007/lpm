@@ -4,6 +4,7 @@ import {
   LoginAdd,
   LoginEdit,
   LoginRemove,
+  SiteAskAgain,
   SiteRemove,
   SiteSignedIn,
   SiteSignIn,
@@ -38,6 +39,7 @@ export function SitesList({
   rows,
   projects,
   touchId,
+  onePassword,
   myChrome,
   onServer = false,
 }: {
@@ -47,6 +49,7 @@ export function SitesList({
   rows: SiteRow[];
   projects: string[];
   touchId: boolean;
+  onePassword: boolean;
   myChrome: boolean;
   /** A paired server's project: nobody can sign in on it by hand, and its logins aren't shared. */
   onServer?: boolean;
@@ -120,6 +123,14 @@ export function SitesList({
       });
     } finally {
       setState(row.site, "idle");
+    }
+  };
+
+  const askAgain = async (row: SiteRow) => {
+    try {
+      await SiteAskAgain(project, row.site);
+    } catch (err) {
+      toast.error(`Couldn't let agents ask for ${row.site}`, { description: String(err) });
     }
   };
 
@@ -232,7 +243,13 @@ export function SitesList({
           minWidth={200}
           onClose={() => setMenu(null)}
         >
-          {menu.row.belongs === "none" && (
+          {menu.row.never && (
+            <ContextMenuItem
+              label="Let agents ask again"
+              onClick={() => (void askAgain(menu.row), setMenu(null))}
+            />
+          )}
+          {menu.row.belongs === "none" && !menu.row.never && (
             <ContextMenuItem
               label="Save a login…"
               onClick={() => (
@@ -241,7 +258,7 @@ export function SitesList({
               )}
             />
           )}
-          {menu.row.belongs === "none" && (
+          {menu.row.belongs === "none" && !menu.row.never && (
             <ContextMenuItem
               destructive
               label="Remove from this list"
@@ -282,6 +299,7 @@ export function SitesList({
           rows={rows}
           projects={projects}
           touchId={touchId}
+          onePassword={onePassword}
           shareable={!onServer}
           onSave={save}
           onClose={() => setForm(null)}

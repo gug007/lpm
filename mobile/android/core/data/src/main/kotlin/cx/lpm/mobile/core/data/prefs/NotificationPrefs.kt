@@ -36,18 +36,30 @@ data class NotificationPrefs(
     val projects: Map<String, String> = emptyMap(),
     val quiet: QuietHours = QuietHours()
 ) {
+    fun level(project: String): ProjectNotifyLevel =
+        ProjectNotifyLevel.entries.firstOrNull { it.wire == projects[project] }
+            ?: ProjectNotifyLevel.All
+
+    fun withLevel(project: String, level: ProjectNotifyLevel): NotificationPrefs = copy(
+        projects = if (level == ProjectNotifyLevel.All) {
+            projects - project
+        } else {
+            projects + (project to level.wire)
+        }
+    )
+
     /**
      * Whether a Waiting notification about [project] is heard: notifications and the
      * Waiting switch on, and the project, or the original a copy ([parent]) follows,
      * not turned off.
      */
     fun hearsWaiting(project: String, parent: String?): Boolean =
-        enabled && waiting && (projects[project] ?: parent?.let { projects[it] }) != LEVEL_OFF
-
-    private companion object {
-        const val LEVEL_OFF = "off"
-    }
+        enabled && waiting && (projects[project] ?: parent?.let { projects[it] }) !=
+            ProjectNotifyLevel.Off.wire
 }
+
+/** How much each of the Mac's projects is heard about (iOS `ProjectNotifyLevel`). */
+enum class ProjectNotifyLevel(val wire: String) { All("all"), Waiting("waiting"), Off("off") }
 
 val AppPreferences.notificationPrefs: NotificationPrefs
     get() {

@@ -1,5 +1,5 @@
 //! `lpm when-done`: an agent asks for a prompt to come back to its own tab once
-//! another tab's agent finishes its turn, so it can end its turn instead of
+//! other tabs' agents finish their turns, so it can end its turn instead of
 //! waiting in it. The window that owns the tabs queues it in Send later
 //! (sendLater/whenDoneRequest.ts) and says what it did.
 use crate::pty::PtyState;
@@ -16,6 +16,8 @@ const EVENT: &str = "when-done-request";
 struct Ask {
     /// The tab to wait on: its id or its name.
     tab: String,
+    /// `tab` split at its commas, when it has any: several tabs to wait on.
+    tabs: Vec<String>,
     /// The project to find a name in; the asking tab's own when not named.
     project: String,
     named: bool,
@@ -48,6 +50,7 @@ pub fn cmd_when_done(args: &[String], store: &StatusStore, app: &AppHandle) -> S
     let request = json!({
         "own": own,
         "tab": store.current_pane(ask.tab.trim()),
+        "tabs": ask.tabs.iter().map(|tab| store.current_pane(tab.trim())).collect::<Vec<_>>(),
         "project": project,
         "text": ask.text,
         "starting": crate::tab_close::starting_tabs(),

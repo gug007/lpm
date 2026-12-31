@@ -3,18 +3,19 @@ package cx.lpm.mobile.feature.settings
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import cx.lpm.mobile.core.data.prefs.NotificationPrefs
+import cx.lpm.mobile.core.data.prefs.ProjectNotifyLevel
 import cx.lpm.mobile.core.data.push.QuietHours
 import cx.lpm.mobile.core.designsystem.component.PickerRow
 import cx.lpm.mobile.core.designsystem.component.TimeOfDayRow
 import cx.lpm.mobile.core.designsystem.component.ToggleRow
 import cx.lpm.mobile.core.model.Project
 
-/** How much each of the Mac's projects is heard about (iOS `ProjectNotifyLevel`). */
-private enum class ProjectLevel(val wire: String, val label: Int) {
-    All("all", R.string.notify_level_all),
-    Waiting("waiting", R.string.notify_level_waiting),
-    Off("off", R.string.notify_level_off)
-}
+private val ProjectNotifyLevel.label: Int
+    get() = when (this) {
+        ProjectNotifyLevel.All -> R.string.notify_level_all
+        ProjectNotifyLevel.Waiting -> R.string.notify_level_waiting
+        ProjectNotifyLevel.Off -> R.string.notify_level_off
+    }
 
 /** The active Mac's projects, each with how much of it this phone hears. */
 @Composable
@@ -31,23 +32,12 @@ internal fun ProjectLevelsSection(
         footer = { FooterText(stringResource(R.string.notify_projects_footer)) }
     ) {
         listed.forEach { project ->
-            val level = ProjectLevel.entries.firstOrNull { it.wire == prefs.projects[project.name] }
-                ?: ProjectLevel.All
-            val labels = ProjectLevel.entries.associateWith { stringResource(it.label) }
+            val labels = ProjectNotifyLevel.entries.associateWith { stringResource(it.label) }
             PickerRow(
                 title = project.label.ifEmpty { project.name },
-                options = ProjectLevel.entries,
-                selected = level,
-                onSelect = { picked ->
-                    onChange {
-                        val levels = if (picked == ProjectLevel.All) {
-                            it.projects - project.name
-                        } else {
-                            it.projects + (project.name to picked.wire)
-                        }
-                        it.copy(projects = levels)
-                    }
-                },
+                options = ProjectNotifyLevel.entries,
+                selected = prefs.level(project.name),
+                onSelect = { picked -> onChange { it.withLevel(project.name, picked) } },
                 optionLabel = { labels.getValue(it) }
             )
         }

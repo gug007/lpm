@@ -16,6 +16,7 @@ export function FixWithAgentItems({
   onFix,
   description,
   verb = "Fix with",
+  note,
   tabs: given,
 }: {
   projectName: string;
@@ -23,6 +24,8 @@ export function FixWithAgentItems({
   /** What a picked agent is handed, under the row or as its tooltip. */
   description: string;
   verb?: string;
+  /** A few muted words at the end of each row, such as where it opens. */
+  note?: string;
   tabs?: LaunchpadTab[];
 }) {
   const actions = useAppStore((s) => s.projects.find((p) => p.name === projectName)?.actions);
@@ -31,6 +34,7 @@ export function FixWithAgentItems({
     [given, actions, projectName],
   );
   const only = tabs.length === 1 && tabs[0].options.length === 1;
+  const trailing = note && <span className="text-[10px]">{note}</span>;
   const mark = (agent: AICLI, emoji: string | undefined) => <LaunchpadMark agent={agent} emoji={emoji} size={12} />;
 
   return (
@@ -45,6 +49,7 @@ export function FixWithAgentItems({
               label={`${verb} ${option.label}`}
               description={only ? description : undefined}
               title={only ? undefined : description}
+              trailing={trailing}
               onClick={() => onFix(option)}
             />
           );
@@ -55,6 +60,7 @@ export function FixWithAgentItems({
             key={tab.key}
             icon={mark((lead ?? tab.options[0]).agent, (lead ?? tab).emoji)}
             label={`${verb} ${lead?.label ?? tab.label}`}
+            note={trailing}
             onActivate={lead ? () => onFix(lead) : undefined}
           >
             {tab.options.map((option) => (

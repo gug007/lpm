@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -18,7 +17,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import cx.lpm.mobile.core.designsystem.R as DesignR
-import cx.lpm.mobile.core.designsystem.component.ListSection
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.Todo
 import cx.lpm.mobile.core.model.TodoListing
@@ -47,7 +45,7 @@ internal val Todo.End.tint: Color
  * `TodoRunLine`, the top of the desktop's TodoResultCard and TodoDoneCard).
  */
 @Composable
-internal fun TodoRunLine(todo: Todo, now: Long) {
+internal fun TodoRunLine(todo: Todo, now: Long, modifier: Modifier = Modifier) {
     val colors = LpmTheme.colors
     val done = todo.status == Todo.Status.Done
     val well = done || todo.ended == Todo.End.Finished
@@ -66,33 +64,30 @@ internal fun TodoRunLine(todo: Todo, now: Long) {
     val whenItWas = listOf(TodoListing.age(at, now), todoRanFor(todo.workedMs))
         .filter { it.isNotEmpty() }
         .joinToString(" · ")
-    ListSection {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .semantics(mergeDescendants = true) {}
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painter = painterResource(icon),
-                contentDescription = null,
-                tint = if (well) colors.green else todo.ended.tint,
-                modifier = Modifier.size(18.dp)
-            )
-            Text(
-                text = stringResource(words, providerMeta(todo.agent).short),
-                style = LpmTheme.typography.subheadline,
-                color = if (well) colors.label else todo.ended.tint,
-                modifier = Modifier.weight(1f)
-            )
-            Text(
-                text = whenItWas,
-                style = LpmTheme.typography.subheadline,
-                color = colors.secondaryLabel,
-                maxLines = 1
-            )
-        }
+    Row(
+        modifier
+            .fillMaxWidth()
+            .semantics(mergeDescendants = true) {},
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(icon),
+            contentDescription = null,
+            tint = if (well) colors.green else todo.ended.tint,
+            modifier = Modifier.size(18.dp)
+        )
+        Text(
+            text = stringResource(words, providerMeta(todo.agent).short),
+            style = LpmTheme.typography.subheadline,
+            color = if (well) colors.label else todo.ended.tint,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            text = whenItWas,
+            style = LpmTheme.typography.subheadline,
+            color = colors.secondaryLabel,
+            maxLines = 1
+        )
     }
 }

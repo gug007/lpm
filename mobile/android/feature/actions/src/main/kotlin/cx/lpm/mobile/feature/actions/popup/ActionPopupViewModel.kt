@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cx.lpm.mobile.core.data.actions.ActionPopupState
 import cx.lpm.mobile.core.data.actions.ActionPopupStore
 import cx.lpm.mobile.core.data.actions.ActionPopupsState
+import cx.lpm.mobile.core.data.agents.AgentLaunchStore
 import cx.lpm.mobile.core.data.session.MacPageFiles
 import cx.lpm.mobile.core.data.session.MacSessions
 import cx.lpm.mobile.core.model.Action
@@ -27,7 +28,9 @@ data class ActionPopupUiState(
     val title: String = "",
     /** The page's height in dp. */
     val height: Int = ActionPopupInfo.DEFAULT_HEIGHT,
-    val popup: ActionPopupState = ActionPopupState()
+    val popup: ActionPopupState = ActionPopupState(),
+    /** The Mac starts an agent with a prompt, so what went wrong can go to one. */
+    val canFix: Boolean = false
 )
 
 /**
@@ -75,6 +78,15 @@ class ActionPopupViewModel @AssistedInject constructor(
         store?.tick(project, action.name, view)
     }
 
+    /** What the page's script says went wrong on it. */
+    fun pageReported(report: String) {
+        store?.pageReported(report, project, action.name, view)
+    }
+
+    fun clearErrors() {
+        store?.clearErrors(project, action.name, view)
+    }
+
     fun pageFailed() {
         store?.pageFailed(project, action.name, view)
     }
@@ -91,7 +103,8 @@ class ActionPopupViewModel @AssistedInject constructor(
         return ActionPopupUiState(
             title = title?.ifEmpty { null } ?: action.label,
             height = action.popup?.height ?: ActionPopupInfo.DEFAULT_HEIGHT,
-            popup = popup
+            popup = popup,
+            canFix = session?.store<AgentLaunchStore>()?.canLaunchAgents == true
         )
     }
 

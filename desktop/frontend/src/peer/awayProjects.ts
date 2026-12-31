@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { readLocalJson, writeLocalJson } from "../localJson";
 import type { ProjectInfo } from "../types";
 import type { HostFolders } from "./hostFolders";
+import type { PeerClient } from "./usePeerState";
 
 // What each paired computer listed last, for its sidebar section to show dimmed
 // while it is away. Kept apart from the app's own list on purpose: nothing that
@@ -100,6 +101,17 @@ export function noteListed(slugs: Iterable<string>): void {
   const fresh = [...slugs].filter((slug) => connected.has(slug) && !current[slug]);
   if (fresh.length === 0) return;
   useAwayProjects.setState({ current: { ...current, ...Object.fromEntries(fresh.map((slug) => [slug, true])) } });
+}
+
+// The projects a computer that is away shows, dimmed. One paused here shows none
+// at all: that is what pausing it is for. One that just connected keeps them
+// until the live ones are in.
+export function awayProjectsOf(
+  peer: Pick<PeerClient, "slug" | "enabled" | "connected">,
+  { bySlug, current }: AwayProjects,
+): AwayProject[] {
+  if (!peer.enabled || (peer.connected && current[peer.slug])) return [];
+  return bySlug[peer.slug]?.projects ?? [];
 }
 
 // Whether a computer that is connected no longer has the project `name`: gone

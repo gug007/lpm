@@ -5,6 +5,7 @@ tags: [demo, config, services, projects]
 # An empty folder names nothing to run, so the Mac gives it a placeholder service:
 # the project says so, and offers a service or just terminals.
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 - runFlow: subflows/open-more-menu.yaml
 - tapOn: "Add Project…"
 - extendedWaitUntil:

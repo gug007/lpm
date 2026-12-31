@@ -6,10 +6,12 @@ import { Check } from "lucide-react";
 export function KeepAwakeCheckbox({
   id,
   checked,
+  disabled = false,
   onChange,
 }: {
   id: string;
   checked: boolean;
+  disabled?: boolean;
   onChange: (checked: boolean) => void;
 }) {
   return (
@@ -18,8 +20,9 @@ export function KeepAwakeCheckbox({
         id={id}
         type="checkbox"
         checked={checked}
+        disabled={disabled}
         onChange={(e) => onChange(e.target.checked)}
-        className="peer absolute inset-0 m-0 cursor-pointer appearance-none rounded-[4px] border-[1.5px] bg-transparent outline-none transition-colors duration-150 not-checked:border-[var(--text-muted)]/70 not-checked:group-hover:border-[var(--text-secondary)] checked:border-transparent checked:bg-[var(--text-muted)]/45 checked:group-hover:bg-[var(--text-muted)]/60 focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60"
+        className="peer absolute inset-0 m-0 cursor-pointer appearance-none disabled:pointer-events-none rounded-[4px] border-[1.5px] bg-transparent outline-none transition-colors duration-150 not-checked:border-[var(--text-muted)]/70 not-checked:group-hover:border-[var(--text-secondary)] checked:border-transparent checked:bg-[var(--text-muted)]/45 checked:group-hover:bg-[var(--text-muted)]/60 focus-visible:ring-1 focus-visible:ring-[var(--accent-cyan)]/60"
       />
       <Check
         aria-hidden

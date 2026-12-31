@@ -17,10 +17,10 @@ private val Moved = Duration.ofMinutes(2)
 /** Keeps the Mac awake until [id] goes out at [at]. */
 fun KeepAwakeStore.hold(id: String, at: Instant, now: Instant) {
     val current = state.value
-    val mode = current.keepAwake?.mode ?: return
+    val before = current.keepAwake ?: return
     val minutes = LimitAwake.minutes(at, now)
     val until = now.plus(Duration.ofMinutes(minutes.toLong()))
-    setHeld(id, LimitAwake.Before(mode, current.endsAt, until))
+    setHeld(id, LimitAwake.Before(before.mode, current.endsAt, until, before.agentsAfter))
     set(MacKeepAwake.Mode.Timed, minutes)
 }
 
@@ -41,6 +41,6 @@ fun KeepAwakeStore.release(id: String, waiting: List<Long>, now: Instant) {
     if (left > 0) {
         set(MacKeepAwake.Mode.Timed, ceil(left / 60_000.0).toInt())
     } else {
-        set(MacKeepAwake.Mode.Off)
+        set(if (before.agentsAfter) MacKeepAwake.Mode.Agents else MacKeepAwake.Mode.Off)
     }
 }

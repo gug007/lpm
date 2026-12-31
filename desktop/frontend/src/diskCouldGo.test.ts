@@ -20,6 +20,9 @@ const look = (...items: DiskItem[]): DiskLook => ({ items, leftAlone: null });
 const PICKS = { groups: {}, items: {} };
 
 let addUpCouldGo: typeof import("./diskCouldGo").addUpCouldGo;
+let couldGoBytes: typeof import("./diskCouldGo").couldGoBytes;
+let forgetCouldGo: typeof import("./diskCouldGo").forgetCouldGo;
+const saidBytes = (done: ReturnType<typeof vi.fn>) => (done.mock.calls.length > 0 ? couldGoBytes(done.mock.calls[0]![0]) : null);
 const settled = () => vi.waitFor(() => expect(api.readPlaces).toHaveBeenCalled()).then(() => new Promise((r) => setTimeout(r)));
 
 beforeEach(async () => {
@@ -33,7 +36,7 @@ beforeEach(async () => {
       ? look(item("build/web", { bytes: 4e9 }), item("simulator/x", { group: "simulators", bytes: 50e9 }))
       : look(item("build/api", { bytes: 2e9 }), item("packages/api", { group: "packages", tick: false, bytes: 9e9 })),
   );
-  ({ addUpCouldGo } = await import("./diskCouldGo"));
+  ({ addUpCouldGo, couldGoBytes, forgetCouldGo } = await import("./diskCouldGo"));
 });
 
 describe("addUpCouldGo", () => {
@@ -41,7 +44,7 @@ describe("addUpCouldGo", () => {
     page.state = { ...page.state, checkedAt: Date.now(), items: [item("build/web", { bytes: 3e9 })] };
     const done = vi.fn();
     addUpCouldGo("", done);
-    expect(done).toHaveBeenCalledWith(3e9);
+    expect(saidBytes(done)).toBe(3e9);
     expect(api.readPlaces).not.toHaveBeenCalled();
   });
 
@@ -54,19 +57,19 @@ describe("addUpCouldGo", () => {
     };
     const done = vi.fn();
     addUpCouldGo("", done);
-    expect(done).toHaveBeenCalledWith(1e9);
+    expect(saidBytes(done)).toBe(1e9);
   });
 
   it("adds up what is picked and comes back by itself, once for that computer", async () => {
     page.state = { ...page.state, checkedAt: Date.now(), items: [item("build/here")] };
     const done = vi.fn();
     addUpCouldGo("abcd1234", done);
-    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(6e9));
+    await vi.waitFor(() => expect(saidBytes(done)).toBe(6e9));
     expect(api.lookIn.mock.calls.map(([machine]) => machine)).toEqual(["abcd1234", "abcd1234"]);
 
     const again = vi.fn();
     addUpCouldGo("abcd1234", again);
-    expect(again).toHaveBeenCalledWith(6e9);
+    expect(saidBytes(again)).toBe(6e9);
     expect(api.readPlaces).toHaveBeenCalledTimes(1);
   });
 
@@ -90,7 +93,7 @@ describe("addUpCouldGo", () => {
     addUpCouldGo("", again);
     await vi.waitFor(() => expect(answers).toHaveLength(3));
     answers[2]!(look(item("build/api", { bytes: 2e9 })));
-    await vi.waitFor(() => expect(again).toHaveBeenCalledWith(6e9));
+    await vi.waitFor(() => expect(saidBytes(again)).toBe(6e9));
     expect(api.readPlaces).toHaveBeenCalledTimes(1);
     expect(first).not.toHaveBeenCalled();
     expect(second).not.toHaveBeenCalled();
@@ -104,7 +107,7 @@ describe("addUpCouldGo", () => {
     ]);
     const done = vi.fn();
     addUpCouldGo("", done);
-    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(2e9 + 2e9));
+    await vi.waitFor(() => expect(saidBytes(done)).toBe(2e9 + 2e9));
     expect(api.lookIn.mock.calls.map(([, place]) => place.id)).toEqual(["simulators", "project/api"]);
   });
 
@@ -112,7 +115,29 @@ describe("addUpCouldGo", () => {
     api.readPicksOn.mockResolvedValue({ groups: {}, items: { "build/web": { group: "build", on: false, at: 1 } } });
     const done = vi.fn();
     addUpCouldGo("", done);
-    await vi.waitFor(() => expect(done).toHaveBeenCalledWith(2e9));
+    await vi.waitFor(() => expect(saidBytes(done)).toBe(2e9));
+  });
+
+  it("leaves out what someone ticked besides, and what is in use", async () => {
+    api.readPlaces.mockResolvedValue([{ id: "project/api", name: "api" }]);
+    api.readPicksOn.mockResolvedValue({ groups: { packages: true }, items: {} });
+    api.lookIn.mockResolvedValue(
+      look(item("build/api", { bytes: 2e9 }), item("packages/api", { group: "packages", tick: false, bytes: 9e9 }), item("build/busy", { busy: "In use" })),
+    );
+    const done = vi.fn();
+    addUpCouldGo("", done);
+    await vi.waitFor(() => expect(saidBytes(done)).toBe(2e9));
+    expect(done.mock.calls[0]![0]).toMatchObject([{ id: "build", state: "all", items: [{ id: "build/api", checked: true }] }]);
+  });
+
+  it("looks again once some of it was cleaned", async () => {
+    const [first, second] = [vi.fn(), vi.fn()];
+    addUpCouldGo("", first);
+    await vi.waitFor(() => expect(first).toHaveBeenCalled());
+    forgetCouldGo("");
+    addUpCouldGo("", second);
+    await vi.waitFor(() => expect(second).toHaveBeenCalled());
+    expect(api.readPlaces).toHaveBeenCalledTimes(2);
   });
 
   it("says nothing when the computer can't be read or it is stopped", async () => {

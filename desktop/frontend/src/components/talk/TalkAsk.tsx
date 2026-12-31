@@ -10,6 +10,7 @@ import { ACTIVE_PHASES, useDictationStore, type DictationHint } from "../../stor
 import { useAppStore } from "../../store/app";
 import { useTalkStore } from "../../store/talk";
 import { talkProjects } from "../../talk/plan";
+import { DictationQuiet } from "../dictation/DictationQuiet";
 import { DictationStrip } from "../dictation/DictationStrip";
 import { DictationTimer } from "../dictation/DictationTimer";
 import { MicIcon } from "../icons";
@@ -42,6 +43,7 @@ export function TalkAsk() {
   const modelName = useDictationStore((s) => s.modelName);
   const progress = useDictationStore((s) => s.progress);
   const startedAt = useDictationStore((s) => s.startedAt);
+  const silent = useDictationStore((s) => s.silent);
   const boxRef = useRef<HTMLDivElement>(null);
   const fieldRef = useRef<HTMLTextAreaElement>(null);
   // Typing, or asking to, before the first take has started keeps it from starting.
@@ -152,7 +154,11 @@ export function TalkAsk() {
               : "min-w-0 resize-none bg-transparent text-[13px] leading-relaxed text-[var(--text-primary)] outline-none placeholder:text-[var(--text-muted)]"
           }
         />
-        {spoken ? (
+        {recording && silent ? (
+          <div className="flex h-14 items-center">
+            <DictationQuiet head={false} />
+          </div>
+        ) : spoken ? (
           <TalkVoiceTrace frozen={transcribing} busy={transcribing || loading} progress={transcribing ? null : progress} />
         ) : voice === "error" ? (
           <div className="flex min-h-7 items-center">

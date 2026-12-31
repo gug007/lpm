@@ -3,11 +3,15 @@ import type { SignInLogin, SignInRequest } from "./signin";
 import { signInSteps } from "./signInSteps";
 
 const login = (over: Partial<SignInLogin> = {}): SignInLogin => ({
+  id: "l1",
   username: "dev@acme.dev",
   rule: "ask",
   code: "none",
   shared: false,
+  owner: "",
+  lastUsed: 0,
   canFill: true,
+  wrongPassword: false,
   sensitive: false,
   keptOn: "",
   via: "",
@@ -17,6 +21,7 @@ const login = (over: Partial<SignInLogin> = {}): SignInLogin => ({
 const request = (over: Partial<SignInRequest> = {}): SignInRequest => ({
   id: "s1",
   agent: "Codex",
+  pane: "",
   project: "storefront",
   site: "console.acme.dev",
   url: "",
@@ -25,9 +30,12 @@ const request = (over: Partial<SignInRequest> = {}): SignInRequest => ({
   browser: "lpm",
   stage: "asking",
   login: null,
+  accounts: [],
   note: "",
   refusedCodes: 0,
   canCancel: false,
+  turnedAway: false,
+  canNever: true,
   machine: "",
   signInThere: false,
   ...over,

@@ -66,6 +66,11 @@ fun shortUsageDate(date: String): String = parseUsageDate(date)?.format(monthDay
 /** A day as the chart's axis labels it ("Oct 2"). */
 internal fun LocalDate.monthDayLabel(): String = format(monthDay)
 
+private val weekdayMonthDay = DateTimeFormatter.ofPattern("EEE, MMM d")
+
+/** A day picked on the chart ("Wed, Dec 23"). */
+internal fun LocalDate.weekdayLabel(): String = format(weekdayMonthDay)
+
 private val hour12 = DateTimeFormatter.ofPattern("h a")
 private val hour24 = DateTimeFormatter.ofPattern("HH")
 

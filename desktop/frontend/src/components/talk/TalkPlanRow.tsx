@@ -13,12 +13,14 @@ interface TalkPlanRowProps {
   // until the plan runs.
   title: ReactNode;
   children: ReactNode;
+  // What it comes down to, in a line of its own: an action's command.
+  detail?: ReactNode;
   // A line under the row: why it failed.
   note?: ReactNode;
 }
 
 // One line of the plan: what happens, and to what.
-export function TalkPlanRow({ icon, status, last, title, children, note }: TalkPlanRowProps) {
+export function TalkPlanRow({ icon, status, last, title, children, detail, note }: TalkPlanRowProps) {
   const tile =
     status === "done" ? (
       <Check size={14} className="text-[var(--accent-green)]" />
@@ -41,6 +43,7 @@ export function TalkPlanRow({ icon, status, last, title, children, note }: TalkP
         <span className="flex h-7 w-[72px] shrink-0 items-center text-xs text-[var(--text-muted)]">{title}</span>
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="flex min-h-7 min-w-0 items-center">{children}</div>
+          {detail}
           {note && <p className="break-words text-[11px] leading-4 text-[var(--accent-red-text)]">{note}</p>}
         </div>
       </div>

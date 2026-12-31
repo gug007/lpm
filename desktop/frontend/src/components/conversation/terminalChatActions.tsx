@@ -1,7 +1,9 @@
+import { fileMention } from "../../mentionPath";
 import { toast } from "../../notifications/toast";
 import { joinAbs, relTo } from "../../path";
 import { stripMarker } from "../../peer/markers";
 import { useComposerStore } from "../../store/composer";
+import { rememberChip } from "../../store/composerChipMemory";
 import { insertComposerText } from "../../store/composerDrafts";
 import { openFileViewer } from "../../store/fileViewer";
 import { sendToTerminal } from "../../store/terminalTargets";
@@ -19,7 +21,7 @@ export interface TerminalChat extends PromptComposerTab {
 
 type TerminalChatActions = Pick<
   ConversationActions,
-  "openFile" | "openDiff" | "relative" | "resolve" | "openPath" | "isFile" | "send" | "quote" | "edit" | "composer" | "origin"
+  "openFile" | "openDiff" | "relative" | "resolve" | "openPath" | "isFile" | "send" | "quote" | "mention" | "edit" | "composer" | "origin"
 >;
 
 // What every chat over a terminal's agent does with its folder, its composer
@@ -29,13 +31,14 @@ export function terminalChatActions(chat: TerminalChat): TerminalChatActions {
   const toComposer = (text: string, images?: Record<string, string>) => {
     if (!insertComposerText(terminalId, historyKey, text, true, images)) useComposerStore.getState().setOpen(true);
   };
+  // An agent on a connected computer names its files without that computer's marker.
+  const relative = (path: string) => stripMarker(relTo(joinAbs(cwd, path), cwd));
   const open = (path: string, diff: boolean) =>
     openFileViewer({ absPath: joinAbs(cwd, path), line: 0, col: 0, projectRoot: cwd, overDialog, diff });
   return {
     openFile: (path) => open(path, false),
     openDiff: (path) => open(path, true),
-    // An agent on a connected computer names its files without that computer's marker.
-    relative: (path) => stripMarker(relTo(joinAbs(cwd, path), cwd)),
+    relative,
     resolve: (path) => joinAbs(cwd, path),
     openPath: (path) => void openPrinted(path, cwd, sshRoot),
     isFile: async ({ raw, bare }) =>
@@ -47,6 +50,11 @@ export function terminalChatActions(chat: TerminalChat): TerminalChatActions {
       return false;
     },
     quote: (text) => toComposer(formatQuote(text)),
+    mention: (path) => {
+      const { text, spec } = fileMention(relative(path), chat.session().provider);
+      rememberChip(terminalId, text, spec);
+      if (!insertComposerText(terminalId, historyKey, `${text} `)) useComposerStore.getState().setOpen(true);
+    },
     edit: toComposer,
     composer: (edit) => <TabPromptComposer edit={edit} tab={chat} />,
     origin: () => ({ projectName, terminalId, label: chat.label() }),

@@ -2,7 +2,9 @@ import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { DICTATION_AVAILABLE } from "../../hooks/useVoiceDictation";
 import { useDictationKeys } from "../../hooks/useDictationKeys";
+import { useMicrophoneAllowed } from "../../hooks/useMicrophoneAllowed";
 import { useDictationStore } from "../../store/dictation";
+import { hostedInPlace } from "../../dictation/hosted";
 import { DictationRecorder } from "./DictationRecorder";
 
 // How often to re-check that the field's own recorder is still on screen.
@@ -19,6 +21,7 @@ export function DictationOverlay() {
   const phase = useDictationStore((s) => s.phase);
   const target = useDictationStore((s) => s.target?.element ?? null);
   useDictationKeys(phase);
+  useMicrophoneAllowed();
   const [hosted, setHosted] = useState(() => hostedInPlace(target));
   useLayoutEffect(() => {
     if (phase === "idle") return;
@@ -30,10 +33,4 @@ export function DictationOverlay() {
 
   if (!DICTATION_AVAILABLE || phase === "idle" || hosted) return null;
   return createPortal(<DictationRecorder />, document.body);
-}
-
-function hostedInPlace(target: HTMLElement | null): boolean {
-  const scope = target?.closest("[data-dictation-scope]");
-  if (!scope?.isConnected || scope.getClientRects().length === 0) return false;
-  return scope.hasAttribute("data-dictation-host") || scope.querySelector("[data-dictation-host]") !== null;
 }

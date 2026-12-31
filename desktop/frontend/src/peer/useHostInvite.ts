@@ -1,5 +1,6 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PeerHostCancelPairing, PeerHostStartPairing } from "../../bridge/commands";
+import { EventsOn } from "../../bridge/runtime";
 import { MACHINE as M } from "../machineWords";
 import type { PeerHostState } from "./usePeerState";
 
@@ -20,19 +21,33 @@ export function cancelledText(withdrawn: boolean, enabled: boolean): string {
     : "Invite cancelled. Allow control is off again.";
 }
 
-// The invite this computer hands out so another can open it, and what the last
-// thing done to it came to.
+// The invite this computer hands out so another can open it, who used one, and what
+// the last thing done to it came to.
 export function useHostInvite({ host, refresh }: { host: PeerHostState; refresh: () => Promise<void> }) {
   const [creating, setCreating] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [cancelled, setCancelled] = useState<{ withdrawn: boolean; enabled: boolean } | null>(null);
+  const [joinedIds, setJoinedIds] = useState<string[]>([]);
   const running = useRef(false);
+
+  useEffect(
+    () =>
+      EventsOn("peer-invite-used", (used: { id?: string }) => {
+        const id = used?.id;
+        if (id) setJoinedIds((cur) => [...cur.filter((x) => x !== id), id]);
+      }),
+    [],
+  );
 
   const clearNote = useCallback(() => {
     setFailure(null);
     setCancelled(null);
   }, []);
+  const startOver = useCallback(() => {
+    clearNote();
+    setJoinedIds([]);
+  }, [clearNote]);
 
   const once = useCallback(
     async (setBusy: (busy: boolean) => void, failed: string, act: () => Promise<void>) => {
@@ -77,5 +92,11 @@ export function useHostInvite({ host, refresh }: { host: PeerHostState; refresh:
     ? { text: failure, failed: true }
     : settled && { text: cancelledText(settled.withdrawn, settled.enabled), failed: false };
 
-  return { creating, cancelling, note, create, cancel, clearNote };
+  // One whose access was removed since is no longer in.
+  const joined = useMemo(
+    () => joinedIds.flatMap((id) => host.devices.find((d) => d.id === id) ?? []),
+    [joinedIds, host.devices],
+  );
+
+  return { creating, cancelling, note, joined, create, cancel, startOver };
 }

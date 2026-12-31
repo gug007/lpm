@@ -76,6 +76,8 @@ final class AppModel {
 
     // Mac folder browser (loadDirs). `dirListing` is the current level.
     var dirListing: DirListing?
+    /// Why the last New Folder… made none.
+    var newDirError: String?
     var dirListingError: String?
     var dirListingLoading = false
     // SSH hosts from the Mac's ~/.ssh/config (loadSshHosts). `sshHostsLoaded` is
@@ -152,6 +154,8 @@ final class AppModel {
     // A pairing code opened from outside the app (the Camera reading lpm's QR),
     // waiting for the pairing screen to ask before it pairs (AppModel+PairLink).
     var pairLink: PairPayload?
+    // The scanner to open again after allowing the camera restarted the app.
+    var scannerReturn: ScannerReturn?
 
     // True while the offline Demo Mode is active: an in-memory "Demo Mac" backed by
     // a fake in-process server (no network, no pairing, no persistence). Kill and
@@ -389,13 +393,16 @@ final class AppModel {
     // project -> service -> desired running state while a toggle is in flight,
     // cleared the same way as pendingRun.
     var pendingServiceToggle: [String: [String: Bool]] = [:]
+    let startRefusals = StartRefusals()
     // Projects with a new-terminal/run-action in flight: the desktop creates the
     // terminal asynchronously, so show a placeholder row until it appears.
     var creatingTerminals: Set<String> = []
     // Terminal ids present when the create was requested; a response containing
     // an id outside this set means the new terminal has landed.
     @ObservationIgnored private var creatingBaseline: [String: Set<String>] = [:]
-    @ObservationIgnored private let creatingTimeout = GenerationTimeout<String>()
+    @ObservationIgnored let creatingTimeout = GenerationTimeout<String>()
+    /// New tabs waiting for a project's open ones to be known (`withKnownTabs`).
+    @ObservationIgnored var tabWaits: [String: () -> Void] = [:]
     // A pending "switch to the terminal this run spawns" watcher, keyed by project.
     // Any newer create intent invalidates it (see markTerminalCreating) so a manual
     // "+" terminal or a later run can't trigger a stale switch.
@@ -464,12 +471,16 @@ final class AppModel {
     var keepAwake = KeepAwakeStore()
     // Lock or sleep the live Mac (`model.power`), same split.
     var power = PowerStore()
+    // Freeing space on the live Mac while its disk is low (`model.disk`), same split.
+    var disk = DiskStore()
     // The `lpm generate` requests waiting on the live Mac (`model.generate`), same split.
     var generate = GenerateStore()
     // The `lpm signin` requests waiting on the live Mac (`model.signin`), same split.
     var signin = SignInStore()
     // The tabs the live Mac shares with other people (`model.tabShares`).
     var tabShares = TabShareStore()
+    // An SSH project's server, tried before it is added (`model.sshCheck`), same split.
+    var sshCheck = SshCheckStore()
     // The Talk button's request and its plan (`model.talk`), same split.
     var talk = TalkStore()
     // The weekly recap card (`model.weeklyRecap`), same split.
@@ -522,6 +533,7 @@ final class AppModel {
     let machineFeeds = PairedMachineFeeds()
     // What this phone last saw on the computers that are away.
     let awayComputers = AwayComputers()
+    let listFolds = ListFolds()
 
     // Adds the live Mac's own servers and Macs to this phone.
     let machineImporter = MachineImporter()
@@ -554,6 +566,7 @@ final class AppModel {
     @ObservationIgnored let stops = MacRequests<Bool>(timeout: .seconds(5))
     var stopping: Set<String> = []
     let chatCommands = ChatCommands()
+    let chatModels = ChatModels()
     let undoTurns = UndoTurnStore()
     let takeBacks = TakeBackStore()
     let askedSteps = AskedStepStore()
@@ -605,7 +618,7 @@ final class AppModel {
             return engine
         }
         catchUp.model = self
-        dictation.willRecord = { [weak self] in self?.speech.stop() }
+        dictation.onMicrophone = { [weak self] open in self?.speech.quiet(open) }
         link.network.onChange = { [weak self] from, to in self?.networkChanged(from: from, to: to) }
         git.model = self
         gitAuto.model = self
@@ -618,9 +631,11 @@ final class AppModel {
         macUpdate.model = self
         keepAwake.model = self
         power.model = self
+        disk.model = self
         generate.model = self
         signin.model = self
         tabShares.model = self
+        sshCheck.model = self
         talk.model = self
         weeklyRecap.model = self
         startCheck.model = self
@@ -1549,6 +1564,7 @@ final class AppModel {
         dirListing = nil
         dirListingError = nil
         dirListingLoading = false
+        newDirError = nil
         sshHosts = []
         sshHostsLoaded = false
         sshHostsError = nil
@@ -1616,8 +1632,10 @@ final class AppModel {
         actionError = nil
         pendingRun = [:]
         pendingServiceToggle = [:]
+        startRefusals.reset()
         creatingTerminals = []
         creatingBaseline = [:]
+        tabWaits = [:]
         creatingTimeout.cancelAll()
         spawnCallbacks = [:]
         closingTerminals = [:]
@@ -1651,12 +1669,15 @@ final class AppModel {
         keepAwake.model = self
         power = PowerStore()
         power.model = self
+        disk = DiskStore()
+        disk.model = self
         generate = GenerateStore()
         generate.model = self
         signin = SignInStore()
         signin.model = self
         tabShares = TabShareStore()
         tabShares.model = self
+        sshCheck.clear()
         talk.handleConnectionReset()
         talk = TalkStore()
         talk.model = self
@@ -1713,6 +1734,7 @@ final class AppModel {
         copyScripts = [:]
         fileFetches.cancelAll()
         answerRequests.failAll()
+        chatModels.reset()
         chatCommands.statusReads.failAll()
         undoTurns.reset()
         takeBacks.reset()
@@ -2005,6 +2027,7 @@ final class AppModel {
     func launch(_ name: String, profile: String) {
         whenConnected(profile.isEmpty ? "Start" : "Start \(profile)", project: name) { [weak self] c in
             self?.markRunPending(name, desired: true)
+            self?.startRefusals.starting(name)
             c.startProject(name, profile: profile)
         }
     }
@@ -2121,7 +2144,7 @@ final class AppModel {
             self.markServicePending(project, service, desired: desired)
             // A Mac that has `stopService` stops without the toggle's guessing.
             if !desired && self.canRestartServices { c.stopService(project, service: service) }
-            else { c.toggleService(project, service: service) }
+            else { self.sendToggle(project, service, desired: desired, to: c) }
         }
     }
 
@@ -2131,9 +2154,17 @@ final class AppModel {
         whenConnected("Restart \(service)", project: project) { [weak self] c in
             guard let self else { return }
             self.markServicePending(project, service, desired: true)
-            if self.canRestartServices { c.restartService(project, service: service) }
-            else if !self.serviceRunning(project, service) { c.toggleService(project, service: service) }
+            if self.canRestartServices {
+                self.startRefusals.restarting(project, service, running: self.serviceRunning(project, service))
+                c.restartService(project, service: service)
+            }
+            else if !self.serviceRunning(project, service) { self.sendToggle(project, service, desired: true, to: c) }
         }
+    }
+
+    private func sendToggle(_ project: String, _ service: String, desired: Bool, to c: LpmClient) {
+        startRefusals.toggling(project, service, desired: desired)
+        c.toggleService(project, service: service)
     }
 
     /// Stop a service whatever its state, clearing one that ended.
@@ -2167,6 +2198,7 @@ final class AppModel {
         DispatchQueue.main.asyncAfter(deadline: .now() + 12) { [weak self] in
             if self?.pendingServiceToggle[project]?[service] == desired {
                 self?.pendingServiceToggle[project]?[service] = nil
+                self?.startRefusals.restartSettled(project, service)
             }
         }
     }
@@ -2409,6 +2441,18 @@ final class AppModel {
             guard let self, self.dirListingLoading else { return }
             self.dirListingLoading = false
             self.dirListingError = "The Mac didn't respond. Try again."
+        }
+    }
+
+    var canMakeDirs: Bool { client?.hostFeatures.contains(LpmClient.makeDirFeature) == true }
+
+    /// Make a folder inside the one the picker shows; the picker then opens it.
+    func makeDir(_ name: String) {
+        guard let path = dirListing?.path else { return }
+        newDirError = nil
+        client?.makeDir(path: path, name: name)
+        configTimeout.arm("makeDir", seconds: 20) { [weak self] in
+            self?.newDirError = "The Mac didn't respond. Try again."
         }
     }
 
@@ -2871,6 +2915,7 @@ final class AppModel {
     /// requests it issues queue on the client and flush on reconnect.
     private func handleConnectionReset() {
         copyWork.handleConnectionReset()
+        startRefusals.linkLost()
         for store in composerStores.values { store.failInFlightUploads() }
         automationPending = []
         automationsPausing = false
@@ -2895,6 +2940,7 @@ final class AppModel {
         usage.handleConnectionReset()
         macUpdate.handleConnectionReset()
         keepAwake.handleConnectionReset()
+        disk.handleConnectionReset()
         generate.handleConnectionReset()
         signin.handleConnectionReset()
         tabShares.handleConnectionReset()
@@ -2918,6 +2964,7 @@ final class AppModel {
         queued.handleConnectionReset()
         linkIcons.handleConnectionReset()
         answerRequests.failAll()
+        chatModels.requests.failAll()
         chatCommands.statusReads.failAll()
         undoTurns.failAll()
         takeBacks.requests.failAll()
@@ -3145,6 +3192,7 @@ final class AppModel {
         wireMacUpdate(c)
         wireKeepAwake(c)
         wirePower(c)
+        wireDisk(c)
         wireGenerate(c)
         wireSignIn(c)
         wireTabShares(c)
@@ -3231,6 +3279,7 @@ final class AppModel {
                 c.requestJobs()
                 self.keepAwake.noteReady(features: c.hostFeatures)
                 self.power.noteReady(features: c.hostFeatures)
+                self.disk.noteReady(features: c.hostFeatures)
                 self.generate.noteReady(features: c.hostFeatures)
                 self.signin.noteReady(features: c.hostFeatures)
                 self.tabShares.noteReady(features: c.hostFeatures)
@@ -3309,6 +3358,9 @@ final class AppModel {
         c.onAgentMode = { [weak self] reqId, mode, error in
             self?.conversations.deliverMode(reqId: reqId, mode, error: error)
         }
+        c.onChatModel = { [weak self] reqId, now, error in
+            self?.chatModels.requests.deliver(reqId: reqId, now, error: error)
+        }
         c.onAgentStatus = { [weak self] reqId, reply in
             self?.chatCommands.answer(reqId, reply)
         }
@@ -3345,10 +3397,12 @@ final class AppModel {
             for proj in p {
                 guard let pending = self.pendingServiceToggle[proj.name], !pending.isEmpty else { continue }
                 let runningNow = proj.liveServiceNames
-                for (svc, desired) in pending where runningNow.contains(svc) == desired {
+                for (svc, desired) in pending
+                where runningNow.contains(svc) == desired && !self.startRefusals.isRestarting(proj.name, svc) {
                     self.pendingServiceToggle[proj.name]?[svc] = nil
                 }
             }
+            self.startRefusals.projectsChanged(p)
             self.reconcileNotifications(p)
             self.keepAgentTabs(of: p)
             self.macUpdate.noteProjects()
@@ -3463,6 +3517,7 @@ final class AppModel {
                     self.spawnCallbacks[proj] = nil
                 }
             }
+            self.tabsArrived(proj)
         }
         c.onSlash = { [weak self] id, cmds in self?.slashCommands[id] = cmds }
         c.onUpload = { [weak self] id, reqId, path in
@@ -3589,6 +3644,13 @@ final class AppModel {
         }
         c.onStatusChanged = { proj in c.requestStatus(project: proj) }
         c.onActionError = { [weak self] message in self?.actionError = message }
+        c.onStartReply = { [weak self] project, error in self?.projectStarted(project: project, error: error) }
+        c.onToggleReply = { [weak self] project, service, error in
+            self?.serviceToggled(project: project, service: service, error: error)
+        }
+        c.onRestartReply = { [weak self] project, service, error in
+            self?.serviceRestarted(project: project, service: service, error: error)
+        }
         c.onSendQueueFull = { [weak self] in self?.actionError = "Not connected — action not sent." }
         c.onActionFailed = { [weak self] proj, message in
             guard let self else { return }
@@ -3892,6 +3954,12 @@ final class AppModel {
             if let listing { self.dirListing = listing; self.dirListingError = nil }
             else { self.dirListingError = error ?? "Couldn't list folders." }
         }
+        c.onMakeDir = { [weak self] listing, error in
+            guard let self else { return }
+            self.configTimeout.cancel("makeDir")
+            if let listing { self.dirListing = listing; self.dirListingError = nil }
+            else { self.newDirError = error ?? "Couldn't create the folder." }
+        }
         c.onListSshHosts = { [weak self] hosts, error in
             guard let self else { return }
             self.configTimeout.cancel("sshHosts")
@@ -3899,6 +3967,7 @@ final class AppModel {
             if let error { self.sshHostsError = error }
             else { self.sshHosts = hosts; self.sshHostsError = nil }
         }
+        c.onCheckSshProject = { [weak self] reqId, answer in self?.sshCheck.settle(reqId, answer) }
         c.onReadConfig = { [weak self] _, _, content, available, shared, error in
             guard let self else { return }
             self.configTimeout.cancel("readConfig")

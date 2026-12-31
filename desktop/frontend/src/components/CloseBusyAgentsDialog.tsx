@@ -35,6 +35,7 @@ export function CloseBusyAgentsDialog({
         open
         title="This agent may still be working"
         confirmLabel="Close now"
+        variant="destructive"
         body={
           <>
             It hasn't told lpm what it's doing. {CLOSING[question.what]} ends it, even mid-task:

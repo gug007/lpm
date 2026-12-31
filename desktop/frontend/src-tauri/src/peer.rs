@@ -49,6 +49,7 @@ mod guest;
 mod guestlink;
 mod hostport;
 mod invite;
+mod lastseen;
 mod listen;
 mod ownership;
 mod presence;
@@ -87,6 +88,7 @@ const DISPATCH_TIMEOUT: Duration = Duration::from_secs(30); // webview-dispatch 
 const AGENT_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for one running a coding agent
 const REMOVE_DISPATCH_TIMEOUT: Duration = Duration::from_secs(15 * 60); // ...for deleting copies, whose cleanup scripts run first, and for the Disk space page
 const TAILNET_DISPATCH_TIMEOUT: Duration = Duration::from_secs(90); // ...for a Tailscale sign-in
+const SAMPLE_DISPATCH_TIMEOUT: Duration = Duration::from_secs(5 * 60); // ...for a voice's sample, whose first one downloads Kokoro's model
 const INSTALL_DISPATCH_TIMEOUT: Duration = Duration::from_secs(20 * 60); // ...for installing the voice engine
 const REPAINT_NUDGE: Duration = Duration::from_millis(80); // grace for a TUI to act on the nudge
 const REPAINT_NUDGE_GAP: Duration = Duration::from_secs(2); // a redraw this recent is still in the next replay
@@ -113,6 +115,7 @@ const HOST_FEATURES: &[&str] = &[
     crate::hostclaude::HOST_CLAUDE_FEATURE,
     crate::peeruploadhost::FILE_UPLOAD_FEATURE,
     crate::hostfilesave::FILE_SAVE_FEATURE,
+    crate::fileput::FILE_PUT_FEATURE,
     crate::mediapeer::MEDIA_RANGE_FEATURE,
     crate::mediapeer::MEDIA_AUDIO_FEATURE,
     crate::peerread::FILE_RANGE_FEATURE,
@@ -138,6 +141,7 @@ fn host_features() -> Vec<&'static str> {
     let mut features = HOST_FEATURES.to_vec();
     if crate::peerupdate::advertised() {
         features.push(crate::peerupdate::SELF_UPDATE_FEATURE);
+        features.push(crate::peerupdate::REVIEW_FEATURE);
     }
     if crate::termkeep::hosting() {
         features.push(crate::termkeep::KEEPS_TERMINALS_FEATURE);
@@ -209,6 +213,12 @@ const FORWARDED_EVENTS: &[&str] = &[
     // ...and the model and level it said it runs, for that tab's model button.
     crate::claude_live_model::CHANGED_EVENT,
     crate::remote::TERMINALS_CHANGED_EVENT,
+    // An update here waits for work to end, and how the install that follows goes,
+    // for a Mac that asked for one.
+    crate::updateidle::SCHEDULED_EVENT,
+    crate::peerupdate::STEP_EVENTS[0],
+    crate::peerupdate::STEP_EVENTS[1],
+    crate::peerupdate::STEP_EVENTS[2],
     // Keep awake changed here, so a Mac showing this machine's says so.
     crate::keepawake_session::CHANGED_EVENT,
     // Which computers share a project's heavy work, or what one of them runs, changed.
@@ -285,6 +295,8 @@ pub(crate) struct PeerDevice {
     pub host_id: String, // the device's own hostId, so a machine paired both ways lists once; empty until a build that sends it pairs or connects
     #[serde(default, skip_serializing_if = "crate::agentfiles::Policy::is_off")]
     pub agent_files: crate::agentfiles::Policy, // what its agents may do here (agentfiles.rs); absent = nothing
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub last_seen: Option<i64>, // last connect or disconnect (ms), 0 = not since pairing; None = paired before this was kept (peer/lastseen.rs)
 }
 
 #[derive(Serialize, Deserialize, Clone)]
@@ -1102,6 +1114,7 @@ fn sync_keep_awake(hub: &PeerHub) {
 
 /// Signal a clean shutdown (app exit). Retires threads and drops clients.
 pub fn stop(hub: &PeerHub) {
+    lastseen::save_connected(hub);
     hub.inner.generation.fetch_add(1, Ordering::SeqCst);
     hub.inner.enabled.store(false, Ordering::Relaxed);
     hub.inner.listening.store(false, Ordering::Relaxed);
@@ -1446,6 +1459,7 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                 .and_then(Value::as_str)
                 .unwrap_or_default();
             let replaces = v.get("replaces").and_then(Value::as_str);
+            let pairs_back = v.get("pairsBack").and_then(Value::as_bool) == Some(true);
             match pair_device(hub, code, name, platform, replaces) {
                 Some((id, token, slug)) => {
                     note_device_host_id(hub, &id, client_host_id(&v));
@@ -1453,10 +1467,15 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                         json!({ "t": "paired", "deviceId": id, "token": token,
                             "slug": slug, "hostName": machine_name(), "hostId": hub.host_id(),
                             "hostPlatform": platform_id(), "hostHeadless": crate::sys::headless(),
-                            "hostVersion": crate::commands_real::get_version() })
+                            "hostVersion": crate::commands_real::get_version(),
+                            "reciprocal": pairs_back })
                         .to_string(),
                     ));
                     let _ = app.emit("peer-state-changed", ());
+                    let _ = app.emit("peer-invite-used", json!({ "id": id }));
+                    if pairs_back {
+                        wait_reciprocal(ws, app);
+                    }
                     Some(Session::Device(id))
                 }
                 None => {
@@ -1494,6 +1513,8 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                 None
             } else if paired {
                 note_device_host_id(hub, id, client_host_id(&v));
+                app.state::<crate::peerclient::PeerClientHub>()
+                    .look_again(client_host_id(&v));
                 // hostPlatform rides every auth, not just pairing, so a peer
                 // paired before this existed learns it on its next connect.
                 let _ = ws.send(Message::text(
@@ -1503,6 +1524,7 @@ fn authenticate(ws: &mut ConnWs, hub: &PeerHub, app: &AppHandle) -> Option<Sessi
                         "hostTimeZone": crate::hosttimezone::here(),
                         "hostVersion": crate::commands_real::get_version(),
                         "hostUpdateChannel": crate::updatechannel::Channel::current().as_str(),
+                        "updateWait": crate::updateidle::scheduled_update(),
                         "phoneServerId": crate::remote::phone_server_id(app),
                         "hostAddrs": invite_hosts(&hub.host_config()),
                         "agentFiles": agentfiles::policy_of(hub, id),
@@ -1591,6 +1613,7 @@ fn mint_device(
         created_at: crate::status::now_millis(),
         platform: platform.chars().take(16).collect(),
         agent_files,
+        last_seen: Some(0),
         ..Default::default()
     };
     let id = device.id.clone();
@@ -1776,8 +1799,9 @@ fn handle_pair_request(
     }
 }
 
-/// After approving with the reciprocal option, wait briefly for the requester's
-/// `reciprocalInvite` and dial it back so this Mac can also control the requester.
+/// After approving with the reciprocal option, or pairing on an invite with one that
+/// asked for both ways, wait briefly for the requester's `reciprocalInvite` and dial
+/// it back so this Mac can also control the requester.
 /// The reverse dial is handed to a background thread so the WS handshake never
 /// blocks on it (and retries a few times while the requester's host finishes
 /// binding).
@@ -1812,6 +1836,11 @@ fn wait_reciprocal(ws: &mut ConnWs, app: &AppHandle) {
                             .collect()
                     })
                     .unwrap_or_default();
+                let fp = v
+                    .get("fp")
+                    .and_then(Value::as_str)
+                    .filter(|fp| !fp.is_empty())
+                    .map(str::to_string); // absent from a build before it was sent; then the first authed session pins it
                 if !code.is_empty() && !hosts.is_empty() {
                     let app = app.clone();
                     std::thread::spawn(move || {
@@ -1823,7 +1852,7 @@ fn wait_reciprocal(ws: &mut ConnWs, app: &AppHandle) {
                                 port,
                                 code.clone(),
                                 String::new(),
-                                None, // reciprocal reverse-dial carries no invite fingerprint; pins on first authed session
+                                fp.clone(),
                             ) {
                                 Ok(_) => return,
                                 Err(_) if attempt < 5 => {
@@ -1989,8 +2018,10 @@ fn handle_msg(
         // size is bounded by this Mac's disk rather than by one frame. Same shape
         // again: gated on the fileUpload feature, so a client that hasn't seen it
         // sends the one-frame upload command instead. A save from a client's copy
-        // of a file here travels the same way and ends in `uploadSave` (fileSave).
-        "uploadBegin" | "uploadChunk" | "uploadDone" | "uploadSave" | "uploadAbort" => {
+        // of a file here travels the same way and ends in `uploadSave` (fileSave),
+        // and a file for a project's folder in `uploadPut` (filePut).
+        "uploadBegin" | "uploadChunk" | "uploadDone" | "uploadSave" | "uploadPut"
+        | "uploadAbort" => {
             answer_soon(QUICK_FOR);
             crate::peeruploadhost::handle(app, out, t, &v)
         }
@@ -2016,6 +2047,9 @@ fn handle_msg(
         // back to the Mac that asked.
         "selfUpdate" => crate::peerupdate::handle_start(app, out, &v),
         "selfUpdateCancel" => crate::peerupdate::handle_cancel(app, out, &v),
+        "selfUpdateImpact" | "selfUpdateSchedule" | "selfUpdateUnschedule" => {
+            crate::peerupdate::handle_review(app, out, t, &v)
+        }
         // A paired Mac reading or changing this machine's settings. Settings are
         // on the invoke denylist; these frames reach only the fields its Settings
         // view shows for this machine (peersettings.rs).
@@ -2418,13 +2452,17 @@ const AGENT_COMMANDS: &[&str] = &[
 /// Commands that go through every file of a project or a cache.
 const DISK_COMMANDS: &[&str] = &[
     "copy_space",
+    "copy_used",
     "disk_add_folder",
     "disk_clean",
+    "disk_clean_unused",
     "disk_in_use_size",
     "disk_largest",
     "disk_look",
+    "disk_other_parts",
     "disk_other_size",
     "disk_reset",
+    "disk_simulator_apps",
     "free_copy_space",
 ];
 
@@ -2445,6 +2483,8 @@ pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
         )
     {
         REMOVE_DISPATCH_TIMEOUT
+    } else if cmd == "speech_sample" {
+        SAMPLE_DISPATCH_TIMEOUT
     } else if cmd == "tailnet_sign_in" {
         TAILNET_DISPATCH_TIMEOUT
     } else {
@@ -2478,7 +2518,9 @@ fn spawn_dispatch_reaper(hub: PeerHub, app: AppHandle) {
     std::thread::spawn(move || loop {
         std::thread::sleep(Duration::from_secs(1));
         let now = Instant::now();
-        if hub.inner.presence.sweep(now) {
+        let moved = hub.inner.presence.sweep(now);
+        if !moved.is_empty() {
+            lastseen::save(&hub, &moved);
             let _ = app.emit(presence::CHANGED_EVENT, ());
         }
         let expired: Vec<PendingDispatch> = {
@@ -2661,7 +2703,9 @@ fn is_denied(cmd: &str) -> bool {
             // app settings and config import/export. The global and repo configs
             // are a paired Mac's to edit, as they are this one's.
             | "save_settings"
+            | "preview_import"
             | "import_config"
+            | "locate_imported_project"
             | "export_config"
             // updater / installers
             | "check_for_update"
@@ -2695,6 +2739,7 @@ fn is_denied(cmd: &str) -> bool {
             | "voice_to_text_start"
             | "voice_to_text_stop"
             | "voice_to_text_cancel"
+            | "voice_to_text_open"
             // launch an app on this machine's screen; the Mac asking opens its own
             | "open_in"
             | "open_file_in_editor"
@@ -2725,6 +2770,9 @@ fn is_denied(cmd: &str) -> bool {
             | "pick_in_browser"
             | "name_browser_pick"
             | "step_browser_pick"
+            | "send_browser_pick"
+            | "find_in_browser"
+            | "set_browser_zoom"
             | "cancel_browser_pick"
             // vault key material
             | "vault_export_key"
@@ -2767,6 +2815,7 @@ fn pairing_value(cfg: &HostConfig) -> Value {
         "port": effective_port(cfg.port),
         "hosts": invite_hosts(cfg),
         "fp": crate::remotetls::fingerprint(),
+        "expiresAt": invite::expires_at(cfg),
     })
 }
 
@@ -2779,6 +2828,7 @@ fn host_state_value(hub: &PeerHub) -> Value {
         .map(|d| {
             json!({ "id": d.id, "name": d.name, "platform": d.platform, "hostId": d.host_id,
                 "connected": connected.contains(&d.id),
+                "createdAt": d.created_at, "lastSeen": d.last_seen,
                 "agentFiles": d.agent_files.access, "agentScope": d.agent_files.scope,
                 "agentRun": d.agent_files.run })
         })
@@ -2911,6 +2961,18 @@ pub(crate) fn start_pairing(
     // up front (like the phone's pairing QR). Reading it here also forces the shared
     // identity to exist before the listener starts presenting it.
     Ok(json!({ "code": code, "port": port, "hosts": hosts, "fp": crate::remotetls::fingerprint() }))
+}
+
+/// The invite waiting here, or a new one, for a machine that pairs back with this
+/// one. It arrives over the network; an address someone chose to listen on stays.
+pub(crate) fn waiting_or_new_invite(app: &AppHandle, hub: &PeerHub) -> Result<Value, String> {
+    let host = hub.host_config();
+    let waiting = pairing_value(&host);
+    if host.enabled && !waiting.is_null() {
+        return Ok(waiting);
+    }
+    let chosen = !host.bind_address.trim().is_empty();
+    start_pairing(app, hub, (!chosen).then_some(ALL_INTERFACES))
 }
 
 #[tauri::command]

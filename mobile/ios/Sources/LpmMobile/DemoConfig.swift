@@ -312,7 +312,7 @@ extension DemoServer {
         world.configText.removeValue(forKey: configKey(project, "project"))
     }
 
-    private func serviceExtras(_ project: String, _ key: String) -> [String: Any] {
+    func serviceExtras(_ project: String, _ key: String) -> [String: Any] {
         if let e = world.serviceExtras["\(project)\n\(key)"] { return e }
         if let parent = world.project(named: project)?.parentName, !parent.isEmpty {
             return world.serviceExtras["\(parent)\n\(key)"] ?? [:]

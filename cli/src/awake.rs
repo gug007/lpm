@@ -10,7 +10,6 @@ use crate::error::RunError;
 use crate::style::Style;
 use crate::util::print_json;
 use serde_json::Value;
-use std::io::IsTerminal;
 
 pub fn run(
     ctx: &Ctx,
@@ -24,9 +23,7 @@ pub fn run(
     if as_json {
         print_json(&state);
     } else {
-        let style = Style {
-            on: std::io::stdout().is_terminal(),
-        };
+        let style = crate::term::stdout_style();
         println!("{}", describe(&style, &state));
     }
     Ok(())
@@ -113,6 +110,44 @@ fn span(ms: i64) -> String {
     }
 }
 
+fn agent_count(n: i64) -> String {
+    format!("{n} agent{}", if n == 1 { "" } else { "s" })
+}
+
+fn waits(n: i64) -> String {
+    format!(
+        "{} {} for you",
+        agent_count(n),
+        if n == 1 { "waits" } else { "wait" }
+    )
+}
+
+/// The agents that hold it: those at work, and `waiting` ones among them.
+fn holding(agents: i64, waiting: i64) -> String {
+    match (agents - waiting, waiting) {
+        (working, 0) => format!("{} working", agent_count(working)),
+        (0, _) => waits(waiting),
+        (working, _) => format!(
+            "{} working, {waiting} waiting for you",
+            agent_count(working)
+        ),
+    }
+}
+
+/// What keeps it awake though Keep awake is off: a tab it shares, or the switch
+/// under Mobile devices in Settings.
+fn held_for(state: &Value) -> Option<&'static str> {
+    let text = |k: &str| state.get(k).and_then(Value::as_str);
+    if state["sharing"] == true && text("power") == Some("awake") {
+        return Some("a shared tab");
+    }
+    match text("reach")? {
+        "phones" => Some("remote control"),
+        "computers" => Some("Allow control"),
+        _ => None,
+    }
+}
+
 fn describe(style: &Style, state: &Value) -> String {
     let text = |k: &str| state.get(k).and_then(Value::as_str).unwrap_or_default();
     let num = |k: &str| state.get(k).and_then(Value::as_i64).unwrap_or(0);
@@ -120,19 +155,32 @@ fn describe(style: &Style, state: &Value) -> String {
         return "Keep awake isn't available on this computer.".into();
     }
     let ends_in = state.get("endsIn").and_then(Value::as_i64);
+    let on = |k: &str| state.get(k).and_then(Value::as_bool) == Some(true);
     let agents = num("agents");
+    let waiting = num("waiting");
+    let after = if on("sleepAfter") { ", then sleep" } else { "" };
     let while_agents = style.green("Awake while agents work:");
     let line = match text("mode") {
         "agents" if agents > 0 => format!(
-            "{} {agents} agent{} working, then {} more.",
+            "{} {}, then {} more{after}.",
             while_agents,
-            if agents == 1 { "" } else { "s" },
+            holding(agents, if on("countWaiting") { waiting } else { 0 }),
             span(num("tailMinutes") * 60_000)
         ),
         "agents" => match ends_in {
             Some(ms) => format!(
-                "{} agents finished; it can sleep in {}.",
+                "{} {}; it {} in {}.",
                 while_agents,
+                if waiting > 0 {
+                    waits(waiting)
+                } else {
+                    "agents finished".into()
+                },
+                if on("sleepAfter") {
+                    "goes to sleep"
+                } else {
+                    "can sleep"
+                },
                 span(ms)
             ),
             None => format!(
@@ -141,14 +189,23 @@ fn describe(style: &Style, state: &Value) -> String {
             ),
         },
         "timed" => format!(
-            "{} {} left.",
+            "{} {} left{}.",
             style.green("Awake for a set time:"),
-            span(ends_in.unwrap_or(0))
+            span(ends_in.unwrap_or(0)),
+            if on("agentsAfter") {
+                ", then while agents work"
+            } else {
+                ""
+            }
         ),
         "always" => style.green("Awake until turned off.").to_string(),
         _ => format!(
-            "{} it sleeps on its usual schedule.",
-            style.bold("Keep awake is off:")
+            "{} {}.",
+            style.bold("Keep awake is off:"),
+            match held_for(state) {
+                Some(what) => format!("only {what} keeps it awake"),
+                None => "it sleeps on its usual schedule".into(),
+            }
         ),
     };
     let note = match text("power") {
@@ -241,6 +298,11 @@ mod tests {
             describe(&style, &timed),
             "Awake for a set time: 1 h 22 min left."
         );
+        let back = json!({"supported": true, "mode": "timed", "endsIn": 3_600_000, "agentsAfter": true, "power": "awake"});
+        assert_eq!(
+            describe(&style, &back),
+            "Awake for a set time: 1 h left, then while agents work."
+        );
         let low = json!({"supported": true, "mode": "always", "power": "low", "floor": 20});
         assert_eq!(
             describe(&style, &low),
@@ -250,6 +312,58 @@ mod tests {
         assert_eq!(
             describe(&style, &off),
             "Keep awake is off: it sleeps on its usual schedule."
+        );
+    }
+
+    #[test]
+    fn tells_waiting_agents_from_those_at_work() {
+        let style = Style { on: false };
+        let say = |more: Value| {
+            let mut state = json!({"supported": true, "mode": "agents", "tailMinutes": 5, "power": "awake", "countWaiting": true});
+            for (key, value) in more.as_object().unwrap() {
+                state[key] = value.clone();
+            }
+            describe(&style, &state)
+        };
+        assert_eq!(
+            say(json!({"agents": 3, "waiting": 1, "sleepAfter": true})),
+            "Awake while agents work: 2 agents working, 1 waiting for you, then 5 min more, then sleep."
+        );
+        assert_eq!(
+            say(json!({"agents": 1, "waiting": 1})),
+            "Awake while agents work: 1 agent waits for you, then 5 min more."
+        );
+        assert_eq!(
+            say(
+                json!({"agents": 0, "waiting": 2, "countWaiting": false, "endsIn": 60_000, "sleepAfter": true})
+            ),
+            "Awake while agents work: 2 agents wait for you; it goes to sleep in 1 min."
+        );
+    }
+
+    #[test]
+    fn off_names_what_still_holds_it() {
+        let style = Style { on: false };
+        let off = |more: Value| {
+            let mut state = json!({"supported": true, "mode": "off", "power": "idle"});
+            for (key, value) in more.as_object().unwrap() {
+                state[key] = value.clone();
+            }
+            describe(&style, &state)
+        };
+        assert_eq!(
+            off(json!({"reach": "phones"})),
+            "Keep awake is off: only remote control keeps it awake."
+        );
+        assert_eq!(
+            off(json!({"sharing": true, "power": "awake"})),
+            "Keep awake is off: only a shared tab keeps it awake."
+        );
+        assert_eq!(
+            off(json!({"sharing": true, "power": "battery", "reach": null}))
+                .lines()
+                .next(),
+            Some("Keep awake is off: it sleeps on its usual schedule.")
         );
     }
 }

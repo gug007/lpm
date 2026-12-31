@@ -27,10 +27,13 @@ import {
   shareSummary,
   type SignInChoice,
 } from "../signInChoices";
+import { useCodeNow } from "../hooks/useCodeNow";
 import { BTN_PRIMARY, BTN_QUIET } from "./ui/buttons";
 import { FIELD_CLASS } from "./ui/fields";
 import { FLOATING_CARD, FLOATING_CARD_TILE } from "./ui/floatingCard";
 import { displayNameForProjectName } from "./ProjectNameDisplay";
+import { CodeNow } from "./CodeNow";
+import { SetupKeyInput } from "./SetupKeyInput";
 import { SignInProjectPicker } from "./SignInProjectPicker";
 import { SignInSegmented } from "./SignInSegmented";
 import { SignInSettingRow } from "./SignInSettingRow";
@@ -68,6 +71,9 @@ export function SignInSaveCard({
   const name = nameOf(offer.project);
 
   const fills = rule !== "self";
+  const { made, problem: keyProblem } = useCodeNow(
+    fills && code === "key" && open === "code" ? key : "",
+  );
   const needsKey = fills && code === "key" && !offer.hasKey && !key.trim();
   // Under another username the saved login, and its key, stay as they are.
   const dropsKey =
@@ -238,20 +244,19 @@ export function SignInSaveCard({
                 choices={CODE_CHOICES}
                 onChange={setCode}
                 disabled={busy}
+                hint={code === "key" && made ? <CodeNow made={made} /> : undefined}
                 detail={
                   code === "key" && (
-                    <input
-                      aria-label="Authenticator setup key"
+                    <SetupKeyInput
                       value={key}
-                      spellCheck={false}
-                      autoComplete="off"
-                      onChange={(e) => setKey(e.target.value)}
+                      onChange={setKey}
                       placeholder={
                         offer.hasKey
                           ? "Saved key kept · paste a new one to replace it"
                           : "Setup key or otpauth:// link"
                       }
-                      className={`${FIELD_CLASS} px-2 py-1 font-mono text-[12px]`}
+                      problem={keyProblem}
+                      className="px-2 py-1"
                     />
                   )
                 }

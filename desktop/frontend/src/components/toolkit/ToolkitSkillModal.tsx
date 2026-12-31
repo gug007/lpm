@@ -132,6 +132,7 @@ export function ToolkitSkillModal({
         body={discardBody}
         cancelLabel="Keep editing"
         confirmLabel="Discard"
+        variant="destructive"
         zIndexClassName="z-[70]"
         onCancel={() => setDiscarding(false)}
         onConfirm={onClose}

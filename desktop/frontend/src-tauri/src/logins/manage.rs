@@ -5,6 +5,7 @@
 use super::agreed::{agree_to_less, as_agreed};
 use super::store::Place;
 use super::totp::Totp;
+use super::vaulted::Item;
 use super::{lock, own, shared, sites_key, Code, Login, NewLogin, Rule, Share, EVERYONE};
 use zeroize::Zeroizing;
 
@@ -13,6 +14,8 @@ pub struct Change {
     pub site: String,
     pub username: String,
     pub password: Option<Zeroizing<String>>,
+    /// The 1Password item to read it from, in place of a password.
+    pub item: Option<Item>,
     pub totp: Option<Totp>,
     pub code: Code,
     pub rule: Rule,
@@ -58,9 +61,15 @@ pub fn new_password(
         let totp = place
             .secret(&sites_key, &login.id)?
             .and_then(|mut old| old.totp.take());
+        // It made the codes from its 1Password item, which it leaves here.
+        if login.code == Code::Key && totp.is_none() {
+            login.code = Code::Ask;
+        }
+        login.item.clear();
         let secret = super::Secret {
             password: password.to_string(),
             totp,
+            item: None,
         };
         place.put_secret(&sites_key, login, secret)?;
         login.saved = chrono::Utc::now().timestamp();
@@ -84,23 +93,28 @@ pub fn edit(project: &str, id: &str, change: Change) -> Result<Login, String> {
     } else {
         None
     };
+    let item = match (change.item, &change.password, &old) {
+        (Some(item), ..) => Some(item),
+        (None, None, Some(old)) => old.item.clone(),
+        _ => None,
+    };
     let password = match (change.password, &old) {
         (Some(password), _) => password,
         (None, Some(old)) => Zeroizing::new(old.password.clone()),
         (None, None) => Zeroizing::new(String::new()),
     };
-    if fills && password.is_empty() {
+    if fills && password.is_empty() && item.is_none() {
         return Err("type the site's password".into());
     }
     let totp = match change.code {
-        Code::Key => Some(
-            change
-                .totp
-                .or_else(|| old.as_ref().and_then(|o| o.totp.clone()))
-                .ok_or("paste the site's authenticator setup key")?,
-        ),
+        Code::Key => change
+            .totp
+            .or_else(|| old.as_ref().and_then(|o| o.totp.clone())),
         _ => None,
     };
+    if change.code == Code::Key && totp.is_none() && item.is_none() {
+        return Err("paste the site's authenticator setup key".into());
+    }
     let saved = super::save(
         project,
         NewLogin {
@@ -108,6 +122,7 @@ pub fn edit(project: &str, id: &str, change: Change) -> Result<Login, String> {
             asks: login.asks.clone(),
             username: change.username,
             password,
+            item,
             totp,
             code: change.code,
             rule: change.rule,

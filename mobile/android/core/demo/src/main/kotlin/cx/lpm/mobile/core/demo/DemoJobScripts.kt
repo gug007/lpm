@@ -15,10 +15,11 @@ internal class RunScript(
 
 internal fun DemoServer.runScript(j: DemoWorld.Job, question: String?, answers: Dict?): RunScript {
     if (question != null) return followupScript(j, answers)
-    return when (j.id) {
-        "nightly-tests" -> nightlyTestsScript()
-        "weekly-deps" -> weeklyDepsScript()
-        else -> if (j.runKind == "prompt") genericPromptScript(j) else genericCmdScript(j)
+    return when {
+        j.id == "nightly-tests" && command(j) == "npm test" -> nightlyTestsScript()
+        j.id == "weekly-deps" -> weeklyDepsScript()
+        j.runKind == "prompt" -> genericPromptScript(j)
+        else -> genericCmdScript(command(j))
     }
 }
 
@@ -88,15 +89,28 @@ private fun genericPromptScript(j: DemoWorld.Job): RunScript {
     )
 }
 
-private fun DemoServer.genericCmdScript(j: DemoWorld.Job): RunScript {
+/** What [j] runs: its own command, or its action's. */
+private fun DemoServer.command(j: DemoWorld.Job): String {
     val run = j.body.dict("run")
-    val actionName = run?.string("action")
-    val cmd = run?.string("cmd")
-        ?: actionName?.let { name ->
+    return run?.string("cmd")
+        ?: run?.string("action")?.let { name ->
             val actions = world.project(j.project)?.actions ?: emptyList()
             findAction(name, actions)?.string("cmd") ?: name
         }
         ?: "npm test"
+}
+
+private fun genericCmdScript(cmd: String): RunScript {
+    if ("exit 1" in cmd) {
+        return RunScript(
+            steps = listOf(0.4 to "$ $cmd\n", 2.0 to "Error: 2 checks failed\n"),
+            duration = 3.0,
+            result = "error",
+            output = "$ $cmd\nError: 2 checks failed\nexit status 1",
+            session = "",
+            costUsd = null
+        )
+    }
     return RunScript(
         steps = listOf(
             0.4 to "$ $cmd\n",

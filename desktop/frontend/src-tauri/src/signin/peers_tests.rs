@@ -59,3 +59,28 @@ fn a_request_shown_here_already_is_listed_once() {
     peers().remove("dupslug0");
     assert_eq!(ids, ["dup-1", "dup-2"]);
 }
+
+#[test]
+fn a_paired_macs_accounts_can_be_picked_here_and_its_older_lpm_offers_none() {
+    let req = wire(json!({
+        "id": "p3", "site": "linear.app", "stage": "asking", "canNever": true,
+        "login": { "id": "dev", "username": "dev", "rule": "ask", "code": "none", "canFill": true },
+        "accounts": [
+            { "id": "dev", "username": "dev", "rule": "ask", "code": "none", "canFill": true },
+            { "id": "qa", "username": "qa", "rule": "touchId", "code": "key", "canFill": true,
+              "shared": true, "owner": "docs", "lastUsed": 7 }
+        ]
+    }))
+    .into_request("Studio");
+    assert!(req.can_never);
+    let qa = req.account("qa").unwrap();
+    assert_eq!(
+        (qa.owner.as_str(), qa.last_used, qa.rule),
+        ("docs", 7, Rule::TouchId)
+    );
+    assert_eq!(qa.kept_on, "Studio");
+
+    let older = wire(json!({ "id": "p4", "site": "linear.app", "stage": "asking" }));
+    let older = older.into_request("Studio");
+    assert!(older.accounts.is_empty() && !older.can_never && !older.turned_away);
+}

@@ -26,6 +26,8 @@ export interface PageSpeech {
   words: PageWord[];
   /** Each sentence's first and last word. */
   sentences: { first: number; last: number }[];
+  /** Where in the text each paragraph, heading and whole list or table starts. */
+  parts: number[];
 }
 
 const SKIP = "pre:not([data-speech]), button, svg, img, video, audio, [data-speech-skip], [data-find-skip], [aria-hidden='true']";
@@ -34,17 +36,23 @@ const BLOCKS = new Set([
   "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "DIV", "SECTION", "ARTICLE", "FIGURE", "FIGCAPTION",
   "DETAILS", "SUMMARY", "HR", "BR", "PRE",
 ]);
+// Read as one part, whatever is in them.
+const WHOLE = "ul, ol, dl, table";
 const URL = /^\(?(?:https?:\/\/|www\.)/i;
 const DASH = /^[—–-]+$/;
 const FILE = /\.[A-Za-z]\w{0,5}(?::\d+)*$/;
 
 export function pageSpeech(root: HTMLElement): PageSpeech {
-  const speech: PageSpeech = { text: "", words: [], sentences: [] };
+  const speech: PageSpeech = { text: "", words: [], sentences: [], parts: [] };
   let run = "";
   let nodes: Text[] = [];
   let offsets: number[] = [];
   let newBlock = true;
   let inPre = false;
+  // The list or table being read, and the one the last part was.
+  let whole: Element | null = null;
+  let lastWhole: Element | null = null;
+  let partDue = true;
 
   const addText = (node: Text) => {
     const value = node.data;
@@ -79,6 +87,11 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
       }
       if (speech.text) speech.text += newBlock ? "\n" : " ";
       newBlock = false;
+      if (partDue) {
+        if (!whole || whole !== lastWhole) speech.parts.push(speech.text.length);
+        lastWhole = whole;
+        partDue = false;
+      }
       speech.words.push({
         start: speech.text.length,
         end: speech.text.length + spoken.length,
@@ -101,13 +114,21 @@ export function pageSpeech(root: HTMLElement): PageSpeech {
     const el = node as Element;
     const block = BLOCKS.has(el.tagName);
     if (block) endBlock();
+    // A line broken inside a paragraph goes on with it.
+    if (block && el.tagName !== "BR") partDue = true;
+    const outermost = !whole && el.matches(WHOLE);
+    if (outermost) whole = el;
     if (!el.matches(SKIP)) {
       const pre = el.tagName === "PRE";
       if (pre) inPre = true;
       el.childNodes.forEach(walk);
       if (pre) inPre = false;
     }
-    if (block) endBlock();
+    if (block) {
+      endBlock();
+      if (el.tagName !== "BR") partDue = true;
+    }
+    if (outermost) whole = null;
   };
 
   walk(root);

@@ -1,0 +1,16 @@
+# Clears the demo Mac's low disk card from the top of the projects, for flows that
+# work on rows it would push out of reach.
+appId: cx.lpm.mobile
+---
+- tapOn: "Free 37.2 GB…"
+- extendedWaitUntil:
+    visible: "Free 37.2 GB"
+    timeout: 5000
+- tapOn: "Free 37.2 GB"
+- extendedWaitUntil:
+    visible: "Freed 37.2 GB.*"
+    timeout: 15000
+- tapOn: "Done"
+- waitForAnimationToEnd:
+    timeout: 3000
+- assertNotVisible: "Demo Mac is low on disk space.*"

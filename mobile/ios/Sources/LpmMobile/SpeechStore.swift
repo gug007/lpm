@@ -77,6 +77,8 @@ final class SpeechStore {
     /// it.
     @ObservationIgnored private var generation = 0
     @ObservationIgnored private var utterances: [ObjectIdentifier: (generation: Int, index: Int)] = [:]
+    /// Quiet until a dictation is over.
+    @ObservationIgnored private var held = false
     /// The in-flight Settings voice sample, which belongs to no reading session.
     @ObservationIgnored private var previewUtterance: ObjectIdentifier?
 
@@ -174,13 +176,13 @@ final class SpeechStore {
         } catch {
             return fail("Couldn't play the audio the Mac sent back.")
         }
-        activateSession()
+        if !held { activateSession() }
         self.clip = clip
         duration = clip.duration
         if let start = pendingStart { clip.seek(to: startTime(start, of: clip.duration)) }
         pendingStart = nil
-        clip.play()
-        mode = .speaking
+        if !held { clip.play() }
+        mode = held ? .paused : .speaking
         startTicker()
         refreshClipProgress()
         updateNowPlaying()
@@ -188,6 +190,7 @@ final class SpeechStore {
 
     func stop() {
         generation += 1
+        held = false
         utterances = [:]
         previewUtterance = nil
         ticker?.cancel()
@@ -359,8 +362,36 @@ final class SpeechStore {
         updateNowPlaying()
     }
 
+    /// Quiet while the microphone is open, which can't share the audio, and on again
+    /// after, unless it was stopped or already paused.
+    func quiet(_ on: Bool) {
+        if on {
+            guard isActive else { return stop() }
+            guard mode == .speaking else { return }
+            if pendingReqId == nil {
+                pause()
+                // The microphone takes the audio from the voice, which can't pick up in the
+                // middle of a word afterwards: it starts the sentence again.
+                if clip == nil { drop() }
+            }
+            held = true
+        } else if held {
+            held = false
+            resume()
+        }
+    }
+
+    /// Forget what's queued in the voice.
+    private func drop() {
+        generation += 1
+        utterances = [:]
+        if synthesizer.isSpeaking || synthesizer.isPaused {
+            synthesizer.stopSpeaking(at: .immediate)
+        }
+    }
+
     func resume() {
-        guard mode == .paused else { return }
+        guard mode == .paused, !held else { return }
         activateSession()
         if let clip {
             clip.play()
@@ -369,7 +400,7 @@ final class SpeechStore {
             updateNowPlaying()
             return
         }
-        synthesizer.continueSpeaking()
+        if utterances.isEmpty { speak(from: index) } else { synthesizer.continueSpeaking() }
         mode = .speaking
         startTicker()
         updateNowPlaying()
@@ -378,16 +409,13 @@ final class SpeechStore {
     /// Queue every remaining segment at once and let the synthesizer run them back
     /// to back; a jump re-queues from the new position.
     private func speak(from start: Int) {
-        generation += 1
-        utterances = [:]
-        if synthesizer.isSpeaking || synthesizer.isPaused {
-            synthesizer.stopSpeaking(at: .immediate)
-        }
+        drop()
         index = start
         charsInCurrent = 0
         elapsedAtSegmentStart = elapsed
         heard(start)
         updateProgress()
+        guard !held else { return }
 
         let voice = SpeechPrefs.voice()
         let rate = SpeechPrefs.utteranceRate(SpeechPrefs.rate)

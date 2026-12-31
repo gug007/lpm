@@ -1,5 +1,5 @@
 // Reading an `lpm generate` request into what will be made and where it goes.
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 use super::models::{self, Kind, Model, Provider};
@@ -38,6 +38,18 @@ pub(crate) struct Plan {
     pub root: PathBuf,
     pub cents: f64,
     pub edit: Option<(&'static str, Vec<u8>)>,
+    /// The image it changes, for the person asked.
+    pub source: Option<Source>,
+}
+
+/// The image a request changes.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub(crate) struct Source {
+    pub path: String,
+    /// The path as the project sees it.
+    pub shown: String,
+    /// The new image is saved over it.
+    pub replaced: bool,
 }
 
 pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
@@ -98,6 +110,12 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
                 "" => None,
                 file => Some(read_edit(&cwd, file)?),
             };
+            let out = models::out_path(&cwd, &ask.out, &default_dir, &name, "png", exists);
+            let source = edit.as_ref().map(|(path, _, _)| Source {
+                path: path.to_string_lossy().into_owned(),
+                shown: shown(path, &root),
+                replaced: same_file(path, &out),
+            });
             Ok(Plan {
                 kind,
                 model,
@@ -106,11 +124,12 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
                 size,
                 voice: String::new(),
                 format: "png",
-                out: models::out_path(&cwd, &ask.out, &default_dir, &name, "png", exists),
+                out,
                 named,
                 root,
                 cents: models::image_cents(model, size),
-                edit,
+                edit: edit.map(|(_, mime, bytes)| (mime, bytes)),
+                source,
             })
         }
         Some(voices) => {
@@ -141,6 +160,7 @@ pub(crate) fn plan(ask: &Ask, prefs: &Prefs) -> Result<Plan, String> {
                 named,
                 root,
                 edit: None,
+                source: None,
             })
         }
     }
@@ -193,7 +213,13 @@ fn optional(
     pick(value).map(Some).ok_or_else(|| value.to_string())
 }
 
-fn read_edit(cwd: &Path, file: &str) -> Result<(&'static str, Vec<u8>), String> {
+/// The two paths name one file, which may be there or not.
+fn same_file(a: &Path, b: &Path) -> bool {
+    let real = |p: &Path| std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf());
+    real(a) == real(b)
+}
+
+fn read_edit(cwd: &Path, file: &str) -> Result<(PathBuf, &'static str, Vec<u8>), String> {
     let expanded = crate::config::expand_home(file);
     let path = cwd.join(expanded);
     let mime = models::image_mime(&path).ok_or("lpm can change PNG, JPEG, WebP or HEIC images")?;
@@ -204,7 +230,7 @@ fn read_edit(cwd: &Path, file: &str) -> Result<(&'static str, Vec<u8>), String> 
         return Err("that image is over 15 MB; use a smaller one".into());
     }
     let bytes = std::fs::read(&path).map_err(|e| format!("couldn't read {file}: {e}"))?;
-    Ok((mime, bytes))
+    Ok((path, mime, bytes))
 }
 
 pub(crate) fn details(plan: &Plan) -> Vec<String> {
@@ -212,7 +238,6 @@ pub(crate) fn details(plan: &Plan) -> Vec<String> {
         Kind::Image => [
             plan.aspect.map(str::to_string),
             plan.size.map(str::to_string),
-            plan.edit.as_ref().map(|_| "changes an image".to_string()),
         ]
         .into_iter()
         .flatten()

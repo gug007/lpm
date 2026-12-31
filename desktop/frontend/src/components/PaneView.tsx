@@ -21,9 +21,9 @@ import { ToolkitView } from "./toolkit/ToolkitView";
 import { FilesPane } from "./files/FilesPane";
 import { ScheduledView } from "./ScheduledView";
 import { SUBPAGE_COLUMN } from "./project-detail/ProjectSubpage";
-import { ErrorBoundary } from "./ui/ErrorBoundary";
 import { ScrollFadeEdges } from "./ui/ScrollFadeEdges";
 import { Pane, type PaneHandle } from "./Pane";
+import { TabErrorBoundary } from "./terminal/TabErrorBoundary";
 import { HeaderTab } from "./terminal/HeaderTab";
 import { PinnedTabs } from "./terminal/PinnedTabs";
 import { StripDivider } from "./terminal/StripDivider";
@@ -1014,16 +1014,16 @@ function PaneViewImpl(props: PaneViewProps) {
                   target={memoryTarget}
                 />
               ) : t.kind === "toolkit" ? (
-                <ErrorBoundary resetKey={t.id} scope="toolkit">
+                <TabErrorBoundary id={t.id} scope="toolkit" focused={visible && focused && isActive}>
                   <ToolkitView
                     project={projectName}
                     cwd={interactiveCwd}
                     visible={visible && isActive}
                     focused={focused}
                   />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "files" ? (
-                <ErrorBoundary resetKey={t.id} scope="files">
+                <TabErrorBoundary id={t.id} scope="files" focused={visible && focused && isActive}>
                   <FilesPane
                     key={interactiveCwd}
                     tabId={t.id}
@@ -1033,9 +1033,9 @@ function PaneViewImpl(props: PaneViewProps) {
                     active={visible && isActive}
                     focused={focused}
                   />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "commands" ? (
-                <ErrorBoundary resetKey={t.id} scope="commands">
+                <TabErrorBoundary id={t.id} scope="commands" focused={visible && focused && isActive}>
                   <CommandsTab
                     tabId={t.id}
                     projectName={projectName}
@@ -1043,17 +1043,17 @@ function PaneViewImpl(props: PaneViewProps) {
                     visible={visible && isActive}
                     focused={visible && focused && isActive}
                   />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "todos" ? (
-                <ErrorBoundary resetKey={t.id} scope="todos">
+                <TabErrorBoundary id={t.id} scope="todos" focused={visible && focused && isActive}>
                   <ProjectTodosTab projectName={projectName} projectLabel={projectLabel} visible={visible && isActive} />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "notes" ? (
-                <ErrorBoundary resetKey={t.id} scope="notes">
+                <TabErrorBoundary id={t.id} scope="notes" focused={visible && focused && isActive}>
                   <NotesView projectName={projectName} visible={visible && isActive} focused={visible && focused && isActive} />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "pulls" ? (
-                <ErrorBoundary resetKey={t.id} scope="pulls">
+                <TabErrorBoundary id={t.id} scope="pulls" focused={visible && focused && isActive}>
                   <ProjectPullsTab
                     projectName={projectName}
                     projectRoot={interactiveCwd}
@@ -1061,9 +1061,9 @@ function PaneViewImpl(props: PaneViewProps) {
                     onRunCommand={(command) => onRunCommand(pane.id, command)}
                     onRead={(pull) => onReadPull(pull, pane.id)}
                   />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "pull" && t.pull ? (
-                <ErrorBoundary resetKey={t.id} scope="pull">
+                <TabErrorBoundary id={t.id} scope="pull" focused={visible && focused && isActive}>
                   <PullChangesTab
                     projectName={projectName}
                     projectRoot={interactiveCwd}
@@ -1071,9 +1071,9 @@ function PaneViewImpl(props: PaneViewProps) {
                     visible={visible && isActive}
                     focused={visible && focused && isActive}
                   />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "app" ? (
-                <ErrorBoundary resetKey={t.id} scope="app">
+                <TabErrorBoundary id={t.id} scope="app" name={t.label} focused={visible && focused && isActive}>
                   <AppTabView
                     tabId={t.id}
                     project={projectName}
@@ -1082,9 +1082,9 @@ function PaneViewImpl(props: PaneViewProps) {
                     label={t.label}
                     active={visible && isActive}
                   />
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : t.kind === "automations" ? (
-                <ErrorBoundary resetKey={t.id} scope="automations">
+                <TabErrorBoundary id={t.id} scope="automations" focused={visible && focused && isActive}>
                   <div className="flex min-h-0 flex-1 flex-col bg-[var(--bg-primary)]">
                     <div className={`${SUBPAGE_COLUMN} flex min-h-0 flex-1 flex-col`}>
                       <ScheduledView
@@ -1094,7 +1094,7 @@ function PaneViewImpl(props: PaneViewProps) {
                       />
                     </div>
                   </div>
-                </ErrorBoundary>
+                </TabErrorBoundary>
               ) : (
                 <>
                   <InteractiveTab

@@ -45,6 +45,7 @@ fn with_history<T>(
                     why: "Its services are running".into(),
                     in_use: true,
                     kept: false,
+                    services: Vec::new(),
                 }),
             }),
             "cache/npm" => found(vec![item("cache/npm", Group::Caches, 300, true)]),

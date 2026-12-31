@@ -17,7 +17,11 @@ import kotlinx.coroutines.flow.stateIn
 data class DirBrowserUiState(
     val listing: DirListing? = null,
     val loading: Boolean = false,
-    val error: String? = null
+    val error: String? = null,
+    /** The Mac makes folders for the phone. */
+    val canMakeDirs: Boolean = false,
+    /** Why the last New Folder… made none. */
+    val newDirError: String? = null
 )
 
 /**
@@ -30,11 +34,18 @@ class DirBrowserViewModel @Inject constructor(sessions: MacSessions) : ViewModel
 
     val uiState: StateFlow<DirBrowserUiState> = (config?.state ?: flowOf(null))
         .map { c ->
-            DirBrowserUiState(c?.dirListing, c?.dirListingLoading == true, c?.dirListingError)
+            DirBrowserUiState(
+                listing = c?.dirListing,
+                loading = c?.dirListingLoading == true,
+                error = c?.dirListingError,
+                canMakeDirs = config?.canMakeDirs == true,
+                newDirError = c?.newDirError
+            )
         }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DirBrowserUiState())
 
     init {
+        config?.forgetNewDirError()
         config?.loadDirs(HOME)
     }
 
@@ -45,6 +56,18 @@ class DirBrowserViewModel @Inject constructor(sessions: MacSessions) : ViewModel
     fun openChild(name: String) {
         val base = config?.state?.value?.dirListing?.path ?: return
         open(if (base.endsWith("/")) base + name else "$base/$name")
+    }
+
+    fun makeDir(name: String) {
+        config?.makeDir(name)
+    }
+
+    fun forgetNewDirError() {
+        config?.forgetNewDirError()
+    }
+
+    fun forgetError() {
+        config?.forgetDirsError()
     }
 
     private companion object {

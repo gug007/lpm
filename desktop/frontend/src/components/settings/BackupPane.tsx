@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
-import { ExportConfig, ImportConfig, VaultBackedUpAt, VaultExportKey } from "../../../bridge/commands";
+import { ExportConfig, ImportConfig, PreviewImport, VaultBackedUpAt, VaultExportKey } from "../../../bridge/commands";
 import type { main } from "../../../bridge/models";
 import { EXPORT_LEAVES_OUT, EXPORT_LEFT_OUT } from "../../configExport";
+import type { ImportPreview } from "../../configImport";
 import { MACHINE } from "../../machineWords";
 import { toast } from "../../notifications/toast";
 import { rowProps } from "../../settings-registry";
@@ -21,7 +22,7 @@ const EXPORTED_MS = 20_000;
 export function BackupPane() {
   const [exporting, setExporting] = useState(false);
   const [importing, setImporting] = useState(false);
-  const [showImportOptions, setShowImportOptions] = useState(false);
+  const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [showVaultExport, setShowVaultExport] = useState(false);
   const [showVaultImport, setShowVaultImport] = useState(false);
   const [importReport, setImportReport] = useState<main.ImportReport | null>(null);
@@ -50,18 +51,23 @@ export function BackupPane() {
     }
   };
 
-  const handleImport = async (overwrite: boolean) => {
-    setShowImportOptions(false);
+  const whileImporting = async (step: () => Promise<void>) => {
     if (importing) return;
     setImporting(true);
     try {
-      const report = await ImportConfig(overwrite);
-      if (report) setImportReport(report);
+      await step();
     } catch (err) {
       toast.error(`Import failed: ${err}`);
     } finally {
       setImporting(false);
     }
+  };
+
+  const pickImport = () => whileImporting(async () => setImportPreview(await PreviewImport()));
+
+  const runImport = (path: string, replace: string[]) => {
+    setImportPreview(null);
+    return whileImporting(async () => setImportReport(await ImportConfig(path, replace)));
   };
 
   const handleVaultExport = async (passphrase: string) => {
@@ -87,7 +93,7 @@ export function BackupPane() {
           </button>
         </SettingsRow>
         <SettingsRow {...rowProps("backup.import")}>
-          <button onClick={() => setShowImportOptions(true)} disabled={importing} className={BTN_SECONDARY}>
+          <button onClick={() => void pickImport()} disabled={importing} className={BTN_SECONDARY}>
             {importing ? <Spinner /> : "Import…"}
           </button>
         </SettingsRow>
@@ -106,8 +112,12 @@ export function BackupPane() {
         </SettingsRow>
       </SettingsSection>
 
-      {showImportOptions && (
-        <ImportConfigDialog onCancel={() => setShowImportOptions(false)} onConfirm={(overwrite) => void handleImport(overwrite)} />
+      {importPreview && (
+        <ImportConfigDialog
+          preview={importPreview}
+          onCancel={() => setImportPreview(null)}
+          onConfirm={(replace) => void runImport(importPreview.path, replace)}
+        />
       )}
 
       <ImportReportModal report={importReport} onClose={() => setImportReport(null)} />

@@ -32,6 +32,8 @@ data class AddProjectDraft(
     val port: String = "22",
     val identityFile: String = "",
     val remoteDir: String = "",
+    /** The line the connection's fields came from, and the host it named. */
+    val hostLine: Pair<String, String>? = null,
     val name: String = "",
     val nameEdited: Boolean = false,
     /** The Mac's project names, which the name offered for an SSH project steps past. */
@@ -47,14 +49,21 @@ data class AddProjectDraft(
             slugify(name)
         )
 
+    /** That line, until the host is another one. */
+    val hostCameFrom: String? get() = hostLine?.takeIf { it.second == host }?.first
+
     fun isComplete(mode: AddProjectMode): Boolean {
+        if (mode == AddProjectMode.Ssh && settlingHost() != this) {
+            return settlingHost().isComplete(mode)
+        }
         val fields = when (mode) {
             AddProjectMode.Local -> listOf(localRoot)
             AddProjectMode.Clone -> listOf(cloneUrl, cloneParent)
             AddProjectMode.Ssh -> listOf(host, user)
         }
         return fields.all { it.trimmingWhitespace().isNotEmpty() } &&
-            slugify(name).isNotEmpty() && !(mode == AddProjectMode.Clone && notARepository)
+            slugify(name).isNotEmpty() && !(mode == AddProjectMode.Clone && notARepository) &&
+            !(mode == AddProjectMode.Ssh && sshHostProblem(host) != null)
     }
 
     /** Something is typed that the Mac can't clone. */
@@ -111,17 +120,38 @@ data class AddProjectDraft(
         ).rederived(AddProjectMode.Ssh)
     }
 
-    /** Typing a different host than the picked one drops back to manual entry. */
-    fun editingHost(value: String, hosts: List<SshHostInfo>): AddProjectDraft {
+    /** What's pasted is taken apart right away, what's typed once the field is left. */
+    fun editingHost(value: String): AddProjectDraft {
         val edited = copy(host = value)
-        val detached = if (hostPick.isNotEmpty() && hostPick != MANUAL_HOST_PICK) {
-            val expected = hosts.firstOrNull { it.name == hostPick }?.name.orEmpty()
-            if (value != expected) edited.copy(hostPick = MANUAL_HOST_PICK) else edited
-        } else {
-            edited
-        }
-        return detached.rederived(AddProjectMode.Ssh)
+        val settled = if (pastedText(host, value) != null) edited.settlingHost() else edited
+        return settled.detachingHostPick().rederived(AddProjectMode.Ssh)
     }
+
+    fun leavingHost(): AddProjectDraft =
+        settlingHost().detachingHostPick().rederived(AddProjectMode.Ssh)
+
+    /**
+     * Takes a whole ssh command left in Host apart into the fields. Only what it names
+     * replaces what is typed in the others.
+     */
+    fun settlingHost(): AddProjectDraft {
+        val line = readSshHostLine(host) ?: return this
+        return copy(
+            host = line.host,
+            user = line.user.ifEmpty { user },
+            port = if (line.port > 0) line.port.toString() else port,
+            identityFile = line.key.ifEmpty { identityFile },
+            hostLine = host.trimmingWhitespace().replace(Regex("""\s+"""), " ") to line.host
+        )
+    }
+
+    /** Typing a different host than the picked one drops back to manual entry. */
+    private fun detachingHostPick(): AddProjectDraft =
+        if (hostPick.isEmpty() || hostPick == MANUAL_HOST_PICK || host == hostPick) {
+            this
+        } else {
+            copy(hostPick = MANUAL_HOST_PICK)
+        }
 
     /** The connection map `createSshProject` sends. */
     fun sshPayload(): JsonObject = buildJsonObject {

@@ -12,6 +12,7 @@ import { starOnGithub } from "../githubStarred";
 import { agentOptionsForRemote, type RemoteTabRequest } from "../remoteAgentTabs";
 import { subscribeAgentModelCatalog } from "../agentModelCatalog";
 import { loadAgentModels } from "../agentModelCatalogLoad";
+import { openSupportView } from "../support/getHelp";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { showAutomation } from "../showAutomation";
 import type { AutomationEditSpot } from "../store/automationOpen";
@@ -26,6 +27,7 @@ import { revealTerminal } from "../revealTerminal";
 import { openKeptQuickTerminal, QUICK_TERMINAL_KEPT } from "../keptQuickTerminal";
 import { type RemoteRunTask, runRemoteTask } from "./remoteRunTask";
 import { useReplacedEditsEvents } from "./useReplacedEditsEvents";
+import { answerChatModels } from "../chatModelRemote";
 import { answerTaskChecks } from "../taskCheck";
 import { useAccountsStore } from "../store/accounts";
 import { useClaudePoolStore } from "../store/claudePool";
@@ -224,6 +226,7 @@ export function useAppEvents(): void {
             prompt: req.prompt,
             account: req.account,
             typed: req.typed,
+            install: req.install,
           });
       }
     };
@@ -295,6 +298,7 @@ export function useAppEvents(): void {
         .catch(() => {});
     });
     const cancelTaskChecks = answerTaskChecks();
+    const cancelChatModels = answerChatModels();
     const cancelUnsent = EventsOn(
       "terminal-unsent-text",
       ({ id, from, unsent }: { id: string; from: string; unsent: boolean }) => noteUnsentElsewhere(id, from, unsent),
@@ -333,10 +337,7 @@ export function useAppEvents(): void {
         return;
       }
       // Support runs its agent in a terminal this window owns.
-      if (view === "support") {
-        setSupportOpen(true);
-        return;
-      }
+      if (openSupportView(view)) return;
       // "mobile" is the Add a project picker's Phone screen, not a view.
       if (view === "mobile") {
         connectPhone();
@@ -394,6 +395,7 @@ export function useAppEvents(): void {
       if (typeof cancelCloseTab === "function") cancelCloseTab();
       if (typeof cancelWhenDone === "function") cancelWhenDone();
       cancelTaskChecks();
+      cancelChatModels();
       if (typeof cancelUnsent === "function") cancelUnsent();
       if (typeof cancelRestoreProject === "function") cancelRestoreProject();
       if (typeof cancelComposerDraft === "function") cancelComposerDraft();

@@ -10,7 +10,7 @@ import { EventsOn } from "../../bridge/runtime";
 import { toWindowPoints, useInterfaceZoom } from "../interfaceZoom";
 import { useLivePage } from "../pageHoles/useLivePage";
 import { isWindows } from "../platform";
-import { popupDocument } from "./popupDocument";
+import { appDocument, popupDocument } from "./popupDocument";
 import { hexColor } from "./popupTheme";
 import type { PopupPageProps } from "./popupTypes";
 import { keepTabPage, letTabPageGo, takeTabPage, type TabPage } from "./tabPages";
@@ -38,6 +38,8 @@ export function NativePopupFrame({
   height,
   shown: active = true,
   tabId,
+  name,
+  onErrorsId,
   onFailure,
   onRefresh,
 }: PopupPageProps) {
@@ -60,6 +62,14 @@ export function NativePopupFrame({
   const shown = inTab ? page.shown : active;
   const shownRef = useRef(shown);
   shownRef.current = shown;
+  const nameRef = useRef(name);
+  nameRef.current = name;
+
+  useEffect(() => {
+    if (!opened || !inTab) return;
+    onErrorsId?.(`popup-${opened}`);
+    return () => onErrorsId?.(null);
+  }, [opened, inTab, onErrorsId]);
 
   useEffect(() => {
     const hole = holeRef.current;
@@ -81,14 +91,16 @@ export function NativePopupFrame({
       if (asked?.id !== id) return;
       onAsk(asked.message, (reply) => void PopupViewReply(id, JSON.stringify(reply)).catch(() => {}));
     });
-    const ready =
-      before?.ready ??
-      PopupViewOpen(
-        id,
-        popupDocument(html, { ...first, post: PAGE_POST + id }, base),
-        toWindowPoints(shownRef.current ? rect : parked(rect)),
-        hexColor(first.theme.colors.bg),
-      );
+    const open = () => {
+      const payload = { ...first, post: PAGE_POST + id };
+      const { doc, origin } =
+        first.view === "tab"
+          ? appDocument(html, payload, { base, name: nameRef.current ?? "", framed: false })
+          : { doc: popupDocument(html, payload, base), origin: null };
+      const at = toWindowPoints(shownRef.current ? rect : parked(rect));
+      return PopupViewOpen(id, doc, at, hexColor(first.theme.colors.bg), origin);
+    };
+    const ready = before?.ready ?? open();
     const held: TabPage = { id, ...look, size: rect, ready };
     if (tabId) keepTabPage(tabId, held);
     ready.then(

@@ -1,5 +1,7 @@
 import { agentStateOf } from "../../agentStatus";
 import { findParentProject, projectDisplayName } from "../../components/ProjectNameDisplay";
+import type { AwayProject } from "../../peer/awayProjects";
+import { peerRawName } from "../../peer/markers";
 import type { ProjectInfo } from "../../types";
 import type { PaletteItem } from "../types";
 import { whereDetail, type Machines } from "./where";
@@ -49,4 +51,25 @@ export function projectItems(
       alt: { label: project.running ? "Stop" : "Start", run: () => acts.toggle(project.name) },
     };
   });
+}
+
+// The projects of computers that aren't connected, as they were listed last.
+// Return opens the page that brings the computer back, and nothing of theirs
+// runs from here meanwhile.
+export function awayProjectItems(
+  away: readonly AwayProject[],
+  open: (name: string) => void,
+  machines: Machines,
+): PaletteItem[] {
+  return away.map((project) => ({
+    id: `project:${project.name}`,
+    kind: "project",
+    title: projectDisplayName(project, findParentProject(project, [...away])),
+    detail: whereDetail(undefined, project.name, machines),
+    keywords: peerRawName(project.name),
+    status: "Not connected",
+    dim: true,
+    aside: true,
+    open: { label: "Open", run: () => open(project.name) },
+  }));
 }

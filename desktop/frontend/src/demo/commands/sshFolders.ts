@@ -39,6 +39,10 @@ export const sshFolderCommands: CommandMap = {
     if (!orHome) throw new Error(note);
     return listing(HOME, note);
   },
+  check_ssh_project: async () => {
+    await wait(600);
+    return {};
+  },
   cancel_ssh_list_folders: () => null,
   free_project_name: ({ name }) => freeName(String(name)),
 };

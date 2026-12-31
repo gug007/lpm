@@ -1,4 +1,5 @@
 use super::*;
+use crate::disk::Group;
 use std::cell::RefCell;
 
 const DAYS: u64 = 24 * 60 * 60;
@@ -23,7 +24,7 @@ fn run(kept: &mut Kept, left: &mut VecDeque<Place>, most: usize) -> (bool, Vec<S
     let cleaned = RefCell::new(Vec::new());
     let over = clean_up(
         &weekly(),
-        false,
+        Why::Due,
         kept,
         left,
         &Disk {

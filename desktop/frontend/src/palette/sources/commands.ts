@@ -19,6 +19,7 @@ export interface CommandActs {
   skillsTab: (project: string, view: SkillsTabView) => void;
   resumeSession: (project: string) => void;
   duplicate: (project: string, mode: DuplicateMode) => void;
+  joinSharedTab: () => void;
   shareTab: (project: string, terminalId: string, label: string) => void;
   checkUpdates: () => void;
 }
@@ -31,6 +32,8 @@ export interface CommandProject {
   duplicateShortcut?: string;
   /** The terminal tab in front, when it can be shared. */
   tab?: { id: string; label: string } | null;
+  /** Its agents browse here, not on an SSH host. */
+  hasSites?: boolean;
 }
 
 const cmd = (key: string, mods: Omit<Chord, "key"> = {}) => chordLabel({ key, meta: true, ...mods });
@@ -92,6 +95,12 @@ const APP_COMMANDS: CommandDef[] = [
   },
   { id: "add-project", title: "Add a project…", keywords: "new folder clone ssh", run: (a) => a.addProject() },
   { id: "phone", title: "Connect your phone…", keywords: "mobile lpm link ios android", run: (a) => a.connectPhone() },
+  {
+    id: "join-tab",
+    title: "Join a shared tab…",
+    keywords: "invite link guest live collaborate",
+    run: (a) => a.joinSharedTab(),
+  },
   { id: "lessons", title: "Lessons", keywords: "videos tutorials learn how to help guide", run: (a) => a.lessons() },
   { id: "feedback", title: "Get support…", keywords: "feedback bug idea help issue fix", run: (a) => a.feedback() },
   { id: "updates", title: "Check for updates", keywords: "update upgrade new version release", run: (a) => a.checkUpdates() },
@@ -116,6 +125,12 @@ const PROJECT_COMMANDS: (CommandText & { run: (acts: CommandActs, project: strin
     run: (a, p) => a.skillsTab(p, "mcp"),
   },
   {
+    id: "sites",
+    title: "Browser & sign-ins",
+    keywords: "sign in signin login password site website chrome",
+    run: (a, p) => a.projectView(p, "sites"),
+  },
+  {
     id: "resume-session",
     title: "Resume session…",
     keywords: "past history reopen continue conversations chats",
@@ -131,8 +146,8 @@ const PROJECT_COMMANDS: (CommandText & { run: (acts: CommandActs, project: strin
 ];
 
 // Places and app commands; the project on screen adds its config, notes,
-// memory, skills and MCP servers, its past sessions, its Duplicate and New
-// worktree, and sharing the tab in front.
+// memory, skills and MCP servers, its sites and logins, its past sessions, its
+// Duplicate and New worktree, and sharing the tab in front.
 export function commandItems(project: CommandProject | null, acts: CommandActs): PaletteItem[] {
   const items: PaletteItem[] = APP_COMMANDS.map((def) => ({
     id: `command:${def.id}`,
@@ -145,6 +160,7 @@ export function commandItems(project: CommandProject | null, acts: CommandActs):
   }));
   if (!project) return items;
   for (const def of PROJECT_COMMANDS) {
+    if (def.id === "sites" && !project.hasSites) continue;
     items.push({
       id: `command:${def.id}`,
       kind: "command",

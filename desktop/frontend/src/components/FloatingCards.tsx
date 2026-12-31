@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { useInlineBox } from "../store/overlay";
+import { AgentMissedNotices } from "./AgentMissedNotices";
 import { GenerateApproval } from "./GenerateApproval";
 import { MailStoppedNotices } from "./MailStoppedNotices";
 import { SignInApproval } from "./SignInApproval";
@@ -20,6 +21,7 @@ export function FloatingCards() {
     >
       <SignInApproval />
       <SignInMissedNotices />
+      <AgentMissedNotices />
       <MailStoppedNotices />
       <SignInOffers />
       <GenerateApproval />

@@ -115,6 +115,9 @@ export function chordLabel(chord: Chord, mac: boolean = isMac): string {
 
 export const modKeyLabel = (mac: boolean = isMac) => (mac ? "⌘" : "Ctrl");
 
+/** The system's own Copy, which takes no Shift off the Mac either. */
+export const PLAIN_COPY = isMac ? "⌘C" : "Ctrl+C";
+
 // -1 for a plain ←, 1 for a plain →, 0 for anything else.
 export function arrowStep(e: KeyboardEvent): -1 | 1 | 0 {
   if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return 0;

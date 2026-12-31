@@ -13,7 +13,7 @@ export interface Gone {
 export interface PastCleaning {
   // When it started, in Unix seconds.
   at: number;
-  by: "you" | "lpm" | "command";
+  by: "you" | "lpm" | "command" | "phone";
   cleaned: Gone[];
 }
 
@@ -29,6 +29,7 @@ const BY: Record<PastCleaning["by"], string> = {
   you: "You",
   lpm: "lpm, by itself",
   command: "lpm disk clean",
+  phone: "You, from your phone",
 };
 
 export const cleanedBy = (past: PastCleaning) => BY[past.by] ?? BY.you;

@@ -1,10 +1,12 @@
 package cx.lpm.mobile.feature.automations.detail
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -77,7 +79,7 @@ class AutomationDetailScreenTest {
         show()
         compose.onNodeWithText("Next run in 9 hours").assertExists()
         compose.onNodeWithText("Every day at 03:00").assertExists()
-        compose.onNodeWithText("Automation on").assertDoesNotExist()
+        compose.onNodeWithText("Automation on").assertExists()
         compose.onNode(hasText("Schedule") and hasClickAction()).performClick()
         compose.onNode(hasText("Does") and hasClickAction()).performClick()
         compose.onNodeWithContentDescription("Edit automation").performClick()
@@ -118,10 +120,23 @@ class AutomationDetailScreenTest {
     }
 
     @Test
+    fun theSwitchIsThereOnceWithTheScheduleOpenOrShut() {
+        show(state.copy(scheduleOpen = true))
+        compose.onAllNodesWithText("Automation on").assertCountEquals(1)
+    }
+
+    @Test
+    fun oneThatCantRunKeepsItsSwitchInTheSchedule() {
+        val broken = job(""""runKind":"cmd","valid":false,"error":"No such project"""")
+        show(state.copy(job = broken))
+        compose.onNodeWithText("Automation on").assertDoesNotExist()
+    }
+
+    @Test
     fun theHistoryPreviewsEightRunsUntilAskedForAll() {
         show()
         compose.onNodeWithText("9").assertExists()
-        compose.onNodeWithText("Mark read").performClick()
+        compose.onNodeWithText("Mark read").performScrollTo().performClick()
         compose.onNodeWithText("Show all 9 runs").performScrollTo().performClick()
         compose.onNodeWithText("Show all 9 runs").assertDoesNotExist()
         compose.onNodeWithText("New").performScrollTo().performClick()

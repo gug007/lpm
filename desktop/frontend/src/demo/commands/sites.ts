@@ -4,6 +4,7 @@ import { wait } from "../wait";
 import { originalName, projects, record } from "./state";
 import type { SignInLogin, SignInRequest } from "../../signin";
 import type { SignInOutcome } from "./signin";
+import { setupKey } from "./loginSecrets";
 import {
   SITES_EVENT,
   importKey,
@@ -53,12 +54,14 @@ function row(project: string, site: string, more: Partial<SiteRow>): SiteRow {
     mine: true,
     rule: "ask",
     code: "none",
+    item: "",
     url: `https://${site}/`,
     status: "in",
     checked: now() - 600,
     outSince: 0,
     lastAgent: "",
     lastUsed: 0,
+    never: false,
     ...more,
   };
 }
@@ -111,20 +114,39 @@ export function host(site: string): string {
 
 const SENSITIVE = /google|stripe|mail|bank/;
 
-/** The saved login an agent's `lpm signin` would use, as its card shows it. */
-export function siteLogin(project: string, site: string): SignInLogin | null {
-  const found = family(project).sites.find((s) => s.site === site && s.loginId);
-  if (!found?.rule) return null;
-  return {
-    username: found.username,
-    rule: found.rule,
-    code: found.code ?? "none",
-    shared: found.belongs === "shared",
-    canFill: found.rule !== "self",
-    sensitive: SENSITIVE.test(site),
-    keptOn: "",
-    via: "",
-  };
+/** The saved logins an agent's `lpm signin` could use, as its card shows them. */
+export function siteLogins(project: string, site: string): SignInLogin[] {
+  return family(project)
+    .sites.filter((s) => s.site === site && s.loginId && s.rule)
+    .sort((a, b) => Number(b.mine) - Number(a.mine))
+    .map((found) => ({
+      id: found.loginId,
+      username: found.username,
+      rule: found.rule ?? "ask",
+      code: found.code ?? "none",
+      shared: !found.mine,
+      owner: found.mine ? "" : found.owner,
+      lastUsed: found.lastUsed,
+      canFill: found.rule !== "self",
+      wrongPassword: false,
+      sensitive: SENSITIVE.test(site),
+      keptOn: "",
+      via: "",
+    }));
+}
+
+export const siteNever = (project: string, site: string): boolean =>
+  family(project).sites.some((s) => s.site === site && s.never);
+
+/** "Never for" the site on an agent's request, or its lifting. */
+export function setSiteNever(project: string, site: string, never: boolean) {
+  const f = family(project);
+  const found = f.sites.find((s) => s.site === site);
+  if (found) found.never = never;
+  else if (never) {
+    f.sites.push(row(originalName(project), site, { belongs: "none", rule: null, code: null, status: "", checked: 0, never }));
+  }
+  changed(project);
 }
 
 function markIn(found: SiteRow, agent: string) {
@@ -137,19 +159,21 @@ export function siteSignedIn(project: string, site: string): boolean {
 
 /** How an agent's sign-in ended, on the Sites list and in Activity. */
 export function recordSignIn(
-  { project, site, agent }: SignInRequest,
+  { project, site, agent, login }: SignInRequest,
   result: SignInOutcome,
   how: string,
   always: boolean,
 ) {
   const f = family(project);
-  const found = f.sites.find((s) => s.site === site);
+  const found =
+    f.sites.find((s) => s.site === site && s.loginId === login?.id) ??
+    f.sites.find((s) => s.site === site);
   if (found && result === "signed_in") {
     markIn(found, agent);
     if (always && found.mine) found.rule = "always";
   }
-  const login = result === "signed_in" && how !== "self" && found?.loginId ? found.belongs : "";
-  f.activity.unshift({ ts: now(), project: originalName(project), site, agent, result, how, login });
+  const used = result === "signed_in" && how !== "self" && found?.loginId ? found.belongs : "";
+  f.activity.unshift({ ts: now(), project: originalName(project), site, agent, result, how, login: used });
   if (result === "signed_in") record("signin", project, site);
   changed(project);
 }
@@ -167,6 +191,7 @@ export const sitesCommands: CommandMap = {
       family: all.filter((p) => p.parentName === originalName(name)).map((p) => p.name),
       projects: all.filter((p) => !p.parentName && p.name !== originalName(name)).map((p) => p.name),
       touchId: true,
+      onePassword: true,
       machine: "",
     };
   },
@@ -207,15 +232,12 @@ export const sitesCommands: CommandMap = {
     f.sites = f.sites.filter((s) => s !== found);
     changed(String(project));
   },
+  site_ask_again: ({ project, site }) => setSiteNever(String(project), String(site), false),
   login_check: ({ site, key }): LoginProblems => {
-    const secret = String(key).replace(/[\s=-]/g, "");
+    const problem = String(key).trim() && setupKey(String(key)).problem;
     return {
       ...(/^[^\s-]\S*$/.test(String(site).trim()) ? {} : { site: "Name the site by its address, such as console.acme.dev." }),
-      ...(!secret || (/^[a-z2-7]+$/i.test(secret) && !/^\d+$/.test(secret)) || secret.startsWith("otpauth://totp/")
-        ? {}
-        : {
-            key: "That's not a setup key. It's the long code of letters and numbers the site shows beside its QR code, not the 6 digits that change.",
-          }),
+      ...(problem ? { key: problem } : {}),
     };
   },
   login_add: (args) => {
@@ -232,6 +254,7 @@ export const sitesCommands: CommandMap = {
         sharedWith: login.share === "all" ? ["*"] : login.projects,
         rule: login.rule,
         code: login.code,
+        item: login.item?.title ?? "",
         status: "",
         checked: 0,
       }),
@@ -247,6 +270,7 @@ export const sitesCommands: CommandMap = {
         username: login.username,
         rule: login.rule,
         code: login.code,
+        item: login.item?.title ?? (login.password ? "" : found.item),
         belongs: login.share === "only" ? "own" : "shared",
         sharedWith: login.share === "all" ? ["*"] : login.projects,
       });

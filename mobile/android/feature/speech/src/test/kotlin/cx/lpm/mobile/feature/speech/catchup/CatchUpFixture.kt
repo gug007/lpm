@@ -5,7 +5,6 @@ import cx.lpm.mobile.core.data.dictation.DictationEngine
 import cx.lpm.mobile.core.data.dictation.DictationFailure
 import cx.lpm.mobile.core.data.dictation.DictationMeter
 import cx.lpm.mobile.core.data.dictation.DictationResult
-import cx.lpm.mobile.core.data.dictation.DictationStore
 import cx.lpm.mobile.core.data.push.AgentAnswers
 import cx.lpm.mobile.core.model.AgentReply
 import cx.lpm.mobile.core.model.AgentState
@@ -98,8 +97,8 @@ internal class FakeTake : DictationEngine {
 /** Catch up over fakes: [voice] is what the phone's voice was told to say. */
 internal class CatchUpFixture(test: TestScope, vararg terminals: String) {
     val speech = SpeechFixture(test)
-    val take = FakeTake()
-    val dictation = DictationStore(makeEngine = { take })
+    val take = speech.take
+    val dictation = speech.dictation
     val around = FakeSurroundings()
     val mac = TestSession(test)
     val items = terminals.map { item(it) }

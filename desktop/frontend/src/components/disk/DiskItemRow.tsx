@@ -1,24 +1,31 @@
 import { useRef, useState } from "react";
 import { ChevronRight, MoreHorizontal } from "lucide-react";
+import { canChooseAge } from "../../diskAge";
+import { isSimulator } from "../../diskGroups";
 import { growthText } from "../../diskGrowth";
 import { isAddedFolder, itemNote, itemTitle, keepPlace, type DiskItemRow as Item } from "../../diskItems";
 import { formatDisk } from "../../formatDisk";
-import { useDisk } from "../../store/disk";
+import { canGoAlone, useDisk } from "../../store/disk";
 import { ICON_ACTION } from "../ui/buttons";
+import { DiskAgeChoice } from "./DiskAgeChoice";
 import { DiskCheckbox } from "./DiskCheckbox";
 import { DiskItemMenu } from "./DiskItemMenu";
 import { DiskItemParts } from "./DiskItemParts";
+import { DiskSimulatorApps } from "./DiskSimulatorApps";
 
 /** One thing to clean: its tick, what exactly goes and what else to do with it. */
 export function DiskItemRow({ item, now }: { item: Item; now: number }) {
   const pick = useDisk((s) => s.pick);
   const earlier = useDisk((s) => s.earlier);
+  const picks = useDisk((s) => s.picks);
   const [open, setOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuButton = useRef<HTMLButtonElement>(null);
-  const hasMenu = keepPlace(item) !== null || isAddedFolder(item.id);
+  const canClean = useDisk((s) => canGoAlone(s, item));
+  const hasMenu = canClean || keepPlace(item) !== null || isAddedFolder(item.id);
   const title = itemTitle(item);
   const parts = item.parts ?? [];
+  const hasApps = isSimulator(item.group);
   const note = [itemNote(item, now), growthText([item], earlier, now)].filter(Boolean).join(" · ");
   const said = (
     <span className="@container min-w-0 flex-1">
@@ -63,12 +70,12 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
         ) : (
           <span aria-hidden className="w-5 shrink-0" />
         )}
-        <span className="w-16 shrink-0 text-right tabular-nums text-[var(--text-secondary)]">{formatDisk(item.bytes)}</span>
-        {parts.length > 0 ? (
+        <span className="w-16 shrink-0 text-right tabular-nums text-[var(--text-secondary)]">{formatDisk(item.checked ? item.going.bytes : item.bytes)}</span>
+        {parts.length > 0 || hasApps ? (
           <button
             type="button"
             aria-expanded={open}
-            aria-label={`${open ? "Hide" : "Show"} the folders of ${title}`}
+            aria-label={`${open ? "Hide" : "Show"} the ${hasApps ? "apps in" : "folders of"} ${title}`}
             onClick={() => setOpen(!open)}
             className={ICON_ACTION}
           >
@@ -78,7 +85,8 @@ export function DiskItemRow({ item, now }: { item: Item; now: number }) {
           <span aria-hidden className="w-7 shrink-0" />
         )}
       </div>
-      {open && <DiskItemParts item={item} parts={parts} />}
+      {item.checked && canChooseAge(item, picks) && <DiskAgeChoice item={item} />}
+      {open && (hasApps ? <DiskSimulatorApps item={item} /> : <DiskItemParts item={item} parts={parts} />)}
       {menuOpen && menuButton.current && (
         <DiskItemMenu item={item} anchor={menuButton.current} onClose={() => setMenuOpen(false)} />
       )}

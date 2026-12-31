@@ -7,6 +7,7 @@
 // stores on disk, minus the rows hidden there, titled the way the desktop titles
 // them. Opening the tab itself, new or resumed, is the main window's job and
 // goes through the same relay as `runAction`.
+use crate::agent_install::{self, MissingAgent};
 use crate::agent_sessions::{list_agent_sessions, AgentSessionSummary};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
@@ -141,11 +142,14 @@ pub fn action_account(v: &Value) -> Option<Value> {
 }
 
 /// What a `newTerminal` asks the main window for: a tab starting an agent, or a
-/// plain terminal with the command it names typed at its prompt, not run.
+/// plain terminal with the command it names typed at its prompt, not run. One that
+/// asks to `install` an agent names it only: the command is this computer's own.
 pub fn new_terminal_request(project: &str, v: &Value) -> Value {
     let mut req = json!({ "project": project });
     if let Some(agent) = launch_request(v) {
         req["agent"] = agent;
+    } else if let Some(command) = install_command(&text(v, "install"), &agent_install::missing()) {
+        req["install"] = json!(command);
     } else if let Some(typed) = v
         .get("typed")
         .and_then(Value::as_str)
@@ -154,6 +158,10 @@ pub fn new_terminal_request(project: &str, v: &Value) -> Value {
         req["typed"] = json!(typed);
     }
     req
+}
+
+fn install_command(agent: &str, missing: &[MissingAgent]) -> Option<&'static str> {
+    missing.iter().find(|m| m.agent == agent)?.install
 }
 
 /// The conversation a `resumeSession` names; None when it names none.

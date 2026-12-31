@@ -2,9 +2,14 @@ import { useEffect, useRef } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { toast } from "../notifications/toast";
 import { IS_MIRROR_WINDOW } from "../mirror";
+import { OpenPathInDefaultApp } from "../../bridge/commands";
+import { sharedWords } from "./platform";
 import type { PeerClient } from "./usePeerState";
 import { autoSyncToast, type AutoSyncResult } from "./autoSyncToast";
 import { MACHINE } from "../machineWords";
+
+const showBackup = (path: string) =>
+  OpenPathInDefaultApp(path).catch((err: unknown) => toast.error("Couldn't open the backup", { description: String(err) }));
 
 // Surfaces auto-sync outcomes to the user. The engine emits `peer-autosync-result`
 // after every unattended run; only the ones that need a human — a both-sides change
@@ -31,17 +36,28 @@ export function usePeerAutoSyncToasts(peers: PeerClient[]): void {
         pushed: p.pushed ?? 0,
         errors: p.errors ?? [],
         conflicts: p.conflicts ?? [],
+        backupPath: p.backupPath ?? "",
       };
       const peer = peersRef.current.find((x) => x.slug === res.slug);
       const name = peer?.alias || peer?.host || MACHINE.otherMachine;
       const now = Date.now();
-      const decision = autoSyncToast(res, name, lastErrorAt.current.get(res.slug), now);
+      const decision = autoSyncToast(res, { name, words: peer ? sharedWords(peer) : MACHINE }, lastErrorAt.current.get(res.slug), now);
       if (!decision) return;
       if (decision.kind === "error") {
         lastErrorAt.current.set(res.slug, now);
         toast.error(decision.message);
       } else {
-        toast(decision.message, { event: "peers" });
+        const { message, description, backupPath } = decision;
+        toast(message, {
+          event: "peers",
+          description,
+          // This computer's version lost: the message is the way back to it.
+          ...(backupPath && {
+            duration: Infinity,
+            actionBelow: true,
+            action: { label: "Show backup", onClick: () => void showBackup(backupPath) },
+          }),
+        });
       }
     })
       .then((un) => {

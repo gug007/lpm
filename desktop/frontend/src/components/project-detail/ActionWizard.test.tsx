@@ -440,3 +440,55 @@ describe("ActionWizard menu options", () => {
     expect(button("Create action").disabled).toBe(false);
   });
 });
+
+describe("closing the ActionWizard", () => {
+  beforeEach(() => {
+    localStorage.setItem("lpm.actionWizard.mode", "form");
+  });
+
+  const button = (text: string) =>
+    [...document.querySelectorAll("button")].find((b) => b.textContent === text)!;
+  const press = (text: string) => act(async () => button(text).click());
+  const escape = () =>
+    act(async () => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    });
+  const retype = (value: string) => act(async () => setValue(commandField(), value));
+
+  it("offers to save what changed, and closes once saved", async () => {
+    await render({ editing: makeEditing(), existingActionKeys: ["deploy"] });
+    await retype("echo bye");
+    await escape();
+    expect(document.body.textContent).toContain("Save your changes to Deploy?");
+    await press("Save");
+    expect(replaceAction).toHaveBeenCalledTimes(1);
+    expect(baseProps.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("stays open when saving fails", async () => {
+    replaceAction.mockRejectedValueOnce(new Error("Can't write the config"));
+    await render({ editing: makeEditing(), existingActionKeys: ["deploy"] });
+    await retype("echo bye");
+    await escape();
+    await press("Save");
+    expect(baseProps.onClose).not.toHaveBeenCalled();
+    expect(document.body.textContent).not.toContain("Save your changes to Deploy?");
+    expect(commandField().value).toBe("echo bye");
+  });
+
+  it("leaves Save out while a field is wrong, and names it", async () => {
+    await render({ editing: makeEditing(), existingActionKeys: ["deploy"] });
+    await retype("");
+    await escape();
+    expect(document.body.textContent).toContain("They can't be saved yet. Command is required.");
+    expect(button("Save")).toBeUndefined();
+    await press("Discard");
+    expect(baseProps.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("asks nothing when nothing changed", async () => {
+    await render({ editing: makeEditing(), existingActionKeys: ["deploy"] });
+    await escape();
+    expect(baseProps.onClose).toHaveBeenCalledTimes(1);
+  });
+});

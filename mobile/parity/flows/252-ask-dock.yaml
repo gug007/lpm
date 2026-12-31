@@ -6,6 +6,7 @@ name: 252-ask-dock
 tags: [demo, projects, agents]
 ---
 - runFlow: subflows/enter-demo.yaml
+- runFlow: subflows/make-room.yaml
 # The sample agent starts once its tab is open, and asks a few steps in.
 - tapOn: "storefront"
 - extendedWaitUntil:

@@ -1,4 +1,4 @@
-import { isWhenDone, type AfterTab, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
+import { isWhenDone, waitsOn, type AfterTab, type AfterTabs, type ScheduledPrompt, type SendLaterHold } from "../store/sendLater";
 import { repeatLabel } from "./repeat";
 import { countdownLabel, shortWhenLabel } from "./time";
 
@@ -10,10 +10,10 @@ export function whenDoneSubject(agent: string, terminalLabel: string): string {
 }
 
 // What Send when done says for a terminal: the toast once a prompt is queued,
-// and the hint on its menu item. `after`: another tab the prompt waits on.
-export function whenDoneCopy(agent: string, terminalLabel: string, after?: AfterTab): { queued: string; hint: string } {
+// and the hint on its menu item. `after`: the other tabs the prompt waits on.
+export function whenDoneCopy(agent: string, terminalLabel: string, after?: AfterTabs): { queued: string; hint: string } {
   const subject = waitSubject({ agent, terminalLabel, after });
-  return { queued: `Sends when ${subject} finishes`, hint: `Waits for ${subject} to finish, then sends` };
+  return { queued: `Sends when ${finishes(subject, waitsOn({ after }))}`, hint: `Waits for ${subject} to finish, then sends` };
 }
 
 // "Queued" for a prompt waiting on its agent, "Scheduled" for one set for a time.
@@ -22,12 +22,21 @@ export function promptNoun(item: Pick<ScheduledPrompt, "kind">): string {
 }
 
 // What a prompt waits on: its own tab's agent, or for one `lpm when-done`
-// queued, the other tab's.
-export function waitSubject(item: Pick<ScheduledPrompt, "agent" | "terminalLabel" | "after">): string {
-  return item.after ? item.after.label || "the other agent" : whenDoneSubject(item.agent, item.terminalLabel);
+// queued, the other tabs still `left`: by name when it is one, else how many.
+export function waitSubject(
+  item: Pick<ScheduledPrompt, "agent" | "terminalLabel" | "after">,
+  left: readonly AfterTab[] = waitsOn(item),
+): string {
+  if (left.length === 0) return whenDoneSubject(item.agent, item.terminalLabel);
+  return left.length > 1 ? `${left.length} tabs` : tabName(left[0]);
 }
 
-const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string) => string>> = {
+const tabName = (tab: AfterTab) => tab.label || "the other agent";
+const finishes = (subject: string, left: readonly AfterTab[]) => `${subject} ${left.length > 1 ? "finish" : "finishes"}`;
+
+type HoldTitle = (label: string, subject: string) => string;
+
+const HOLD_TITLES: Partial<Record<SendLaterHold, HoldTitle>> = {
   asking: (label) => `Waiting for your answer in ${label}`,
   panel: (label) => `${label} has something open in the terminal`,
   away: (label) => `Waiting for ${label} to open`,
@@ -35,7 +44,6 @@ const HOLD_TITLES: Partial<Record<SendLaterHold, (label: string, subject: string
   settling: (label) => `Waiting for ${label} to start`,
   problem: (_, subject) => `Paused · ${subject} hit a problem`,
   stopped: (_, subject) => `Paused · You stopped ${subject}`,
-  after: (_, subject) => `Next, when ${subject} finishes`,
   gone: (_, subject) => `Paused · ${subject} was closed`,
   upload: () => "An image didn't upload · trying again",
 };
@@ -56,13 +64,19 @@ export interface PromptStatus {
   detail: string | null;
 }
 
-export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefined, now: number): PromptStatus {
+// `left`: of the other tabs the prompt waits on, the ones it still does.
+export function promptStatus(
+  item: ScheduledPrompt,
+  hold: SendLaterHold | undefined,
+  now: number,
+  left: readonly AfterTab[] = waitsOn(item),
+): PromptStatus {
   const label = item.terminalLabel || "the agent";
   const whenDone = isWhenDone(item);
-  const subject = item.after ? waitSubject(item) : label;
+  const subject = left.length ? tabName(left[0]) : label;
   if (item.state === "missed") {
     const title = whenDone
-      ? `Missed · lpm closed before ${subject} finished`
+      ? `Missed · lpm closed before ${item.after ? waitSubject(item) : label} finished`
       : `Missed · was due ${shortWhenLabel(item.dueAt, now)}`;
     return { tone: "missed", title, detail: null };
   }
@@ -75,7 +89,7 @@ export function promptStatus(item: ScheduledPrompt, hold: SendLaterHold | undefi
     const title = held
       ? held(label, subject)
       : whenDone
-        ? `Next, when ${waitSubject(item)} finishes`
+        ? `Next, when ${finishes(waitSubject(item, left), left)}`
         : `Waiting for ${label} to finish`;
     const detail =
       hold === "problem" || hold === "gone" || hold === "stopped"

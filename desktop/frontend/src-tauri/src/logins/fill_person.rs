@@ -14,8 +14,31 @@ pub enum CodeAnswer {
 pub enum Failure {
     /// Why lpm couldn't, in words for the card.
     Reason(String),
+    /// Its 1Password item isn't to be had right now, in a whole sentence.
+    Vault(String),
+    /// This site didn't take the saved password.
+    WrongPassword(String),
+    /// This site turns the agent browser away, whatever lpm types there.
+    TurnedAway(String),
     SignInMyself,
     Gone,
+}
+
+impl Failure {
+    /// Why lpm couldn't, None when the person ended it.
+    pub fn why(self) -> Option<String> {
+        Some(match self {
+            Failure::Reason(why) | Failure::Vault(why) => why,
+            Failure::WrongPassword(_) => {
+                "the site didn't take the password; it may have changed".into()
+            }
+            Failure::TurnedAway(site) => format!(
+                "{site} turns away automated browsers like the agent browser. Switch the project \
+                 to My Chrome to sign in with your own Chrome"
+            ),
+            Failure::SignInMyself | Failure::Gone => return None,
+        })
+    }
 }
 
 pub trait Person {
@@ -31,5 +54,10 @@ pub trait Person {
     /// here on: Err when they cancelled first.
     fn commit(&mut self) -> Result<(), Failure> {
         Ok(())
+    }
+    /// They picked another account than the one the browser may still be signed
+    /// in with.
+    fn another_account(&self) -> bool {
+        false
     }
 }

@@ -6,6 +6,7 @@ import {
   PeerPairRequest,
 } from "../../bridge/commands";
 import { EventsOn } from "../../bridge/runtime";
+import { peerFix, peerStatus } from "./peerStatus";
 import { nearbyMacs, type FailedPairRequest, type PairRequestOut } from "./nearbyMacs";
 import type { DiscoveredPeer, PeerClient, PeerHostDevice } from "./usePeerState";
 
@@ -72,10 +73,16 @@ export function useNearbyMacs({
     [],
   );
 
-  const pairedIds = useMemo(
-    () => new Set(peers.map((p) => p.hostId).filter((id): id is string => !!id)),
-    [peers],
-  );
+  const [pairedIds, refused] = useMemo(() => {
+    const paired = new Set<string>();
+    const out = new Map<string, string>();
+    for (const p of peers) {
+      if (!p.hostId) continue;
+      if (peerFix(peerStatus(p)) === "pairAgain") out.set(p.hostId, p.alias || p.host);
+      else paired.add(p.hostId);
+    }
+    return [paired, out];
+  }, [peers]);
 
   // One that paired some other way has nothing left to say about an old request,
   // now or if it is disconnected later.
@@ -130,8 +137,8 @@ export function useNearbyMacs({
   }, [cancelOnUnmount]);
 
   const macs = useMemo(
-    () => nearbyMacs({ found, pairedIds, devices, request, failures }),
-    [found, pairedIds, devices, request, failures],
+    () => nearbyMacs({ found, pairedIds, refused, devices, request, failures }),
+    [found, pairedIds, refused, devices, request, failures],
   );
 
   return { macs, request, searchFailed, searchAgain, connect, cancel, clearFailures };

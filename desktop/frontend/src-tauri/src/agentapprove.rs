@@ -16,6 +16,7 @@ use tauri::{Emitter, Manager};
 
 pub(crate) const REQUEST_EVENT: &str = "agent-files-request";
 const WAIT: Duration = Duration::from_secs(5 * 60);
+const NOT_NEEDED: &str = "the question is no longer needed";
 
 /// Which yes a tab holds: a copy's never covers commands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -98,6 +99,8 @@ pub(crate) struct Request {
     /// Who asks: the agent and project of the tab, when lpm could tell.
     pub agent: String,
     pub project: String,
+    /// The tab that asks, when lpm could tell.
+    pub pane: String,
     /// Whether "for this tab" may be offered: the tab is known and nothing in
     /// the request always asks.
     pub tab_grant: bool,
@@ -116,6 +119,7 @@ impl Request {
         grantable: bool,
     ) -> Self {
         let known = who.tab.is_some();
+        let pane = who.tab.as_ref().map(|(pane, _)| pane.clone());
         Request {
             id: uuid::Uuid::new_v4().to_string(),
             machine: machine.to_string(),
@@ -126,6 +130,7 @@ impl Request {
             } else {
                 String::new()
             },
+            pane: pane.unwrap_or_default(),
             tab_grant: known && grantable,
             project_grant: false,
         }
@@ -251,7 +256,10 @@ pub(crate) fn ask_unless(
     over: &AtomicBool,
 ) -> Result<Decision, String> {
     let answer = show(app, &req, over)?;
-    answer.recv_timeout(WAIT).map_err(|_| unanswered(app, &req))
+    answer.recv_timeout(WAIT).map_err(|e| match e {
+        RecvTimeoutError::Timeout => unanswered(app, &req),
+        RecvTimeoutError::Disconnected => NOT_NEEDED.into(),
+    })
 }
 
 /// Wait for the answer to `req` on behalf of a program that may end before it
@@ -315,7 +323,7 @@ fn show(app: &AppHandle, req: &Request, over: &AtomicBool) -> Result<Receiver<De
     {
         let mut list = pending().lock().unwrap();
         if over.load(Ordering::SeqCst) {
-            return Err("the question is no longer needed".into());
+            return Err(NOT_NEEDED.into());
         }
         list.push(Pending {
             req: req.clone(),
@@ -331,7 +339,10 @@ fn show(app: &AppHandle, req: &Request, over: &AtomicBool) -> Result<Receiver<De
 }
 
 fn unanswered(app: &AppHandle, req: &Request) -> String {
-    pending().lock().unwrap().retain(|p| p.req.id != req.id);
+    // One answered as its time ran out isn't on the list any more.
+    if take(&req.id).is_some() {
+        crate::agentmissed::note(app, req, WAIT);
+    }
     let _ = app.emit(REQUEST_EVENT, ());
     format!(
         "nobody answered in lpm within 5 minutes, so {}",
@@ -367,7 +378,8 @@ pub fn peer_agent_answer(app: AppHandle, id: String, decision: String) -> Result
         "project" => Decision::Project,
         _ => Decision::Deny,
     };
-    take_answer(&id, decision)?;
+    let req = take_answer(&id, decision)?;
+    crate::agentmissed::answered(&app, &req);
     let _ = app.emit(REQUEST_EVENT, ());
     Ok(())
 }
@@ -375,19 +387,21 @@ pub fn peer_agent_answer(app: AppHandle, id: String, decision: String) -> Result
 /// Hands `decision` to the request's waiting side and takes the request off the
 /// list in the same step, so the list the dialog reads on this answer's event no
 /// longer holds it, however long the waiting side takes to wake.
-fn take_answer(id: &str, decision: Decision) -> Result<(), String> {
-    let mut list = pending().lock().unwrap();
-    let Some(i) = list.iter().position(|p| p.req.id == id) else {
-        return Err("that request is gone".into());
-    };
-    let p = list.remove(i);
+fn take_answer(id: &str, decision: Decision) -> Result<Request, String> {
+    let p = take(id).ok_or("that request is gone")?;
     let decision = match decision {
         Decision::Tab if !p.req.tab_grant => Decision::Once,
         Decision::Project if !p.req.project_grant => Decision::Once,
         decision => decision,
     };
     let _ = p.answer.try_send(decision);
-    Ok(())
+    Ok(p.req)
+}
+
+fn take(id: &str) -> Option<Pending> {
+    let mut list = pending().lock().unwrap();
+    let at = list.iter().position(|p| p.req.id == id)?;
+    Some(list.remove(at))
 }
 
 #[cfg(test)]

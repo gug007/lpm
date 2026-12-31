@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import type { SshProjectForm } from "../../forms/sshProject";
+import type { SshFault } from "../../hooks/useSshCheck";
 import { modalErrorInputClass, modalInputClass, modalInputDefaults } from "../../forms/styles";
 import { BrowseServerButton } from "./BrowseServerButton";
 import { FormField } from "./FormField";
+import type { useSshHostLine } from "./useSshHostLine";
 
-const inputClass = (invalid: boolean) => `${modalInputClass} ${invalid ? modalErrorInputClass : ""}`;
+// The red stays while the caret is put into the field to fix.
+const inputClass = (invalid: boolean) =>
+  `${modalInputClass} ${invalid ? `${modalErrorInputClass} focus:border-[var(--accent-red-text)]!` : ""}`;
 
 // Everything typed about an SSH project: the server, the folder on it and the
 // project's name.
@@ -13,6 +17,8 @@ export function SshProjectFields({
   form,
   busy,
   focus,
+  hostLine,
+  marked,
   nameHint,
   onNameTyped,
   onNameLeft,
@@ -21,6 +27,9 @@ export function SshProjectFields({
   form: UseFormReturn<SshProjectForm>;
   busy: boolean;
   focus: "host" | "user" | "dir";
+  hostLine: ReturnType<typeof useSshHostLine>;
+  // The field a refused connection points at; the reason stands above the form.
+  marked: SshFault["field"] | null;
   nameHint: string | null;
   onNameTyped: () => void;
   onNameLeft: (value: string) => void;
@@ -34,6 +43,9 @@ export function SshProjectFields({
   } = form;
   const input = { ...modalInputDefaults, disabled: busy } as const;
   const host = watch("host").trim();
+  const hostField = register("host");
+  const from = hostLine.lineFor(host);
+  const wrong = (field: "host" | "user" | "port" | "key" | "dir") => !!errors[field] || marked === field;
   const nameField = register("name", { onChange: onNameTyped });
   // Where the form opens; a field mounted later must not take the caret back.
   const [first] = useState(focus);
@@ -46,15 +58,20 @@ export function SshProjectFields({
 
   return (
     <>
-      <FormField id="ssh-host" label="Host" wide error={errors.host?.message}>
+      <FormField id="ssh-host" label="Host" wide error={errors.host?.message} note={from && `From “${from}”`}>
         <input
           id="ssh-host"
           autoFocus={first === "host"}
           placeholder="example.com or 10.0.0.5"
-          aria-invalid={!!errors.host}
-          className={inputClass(!!errors.host)}
-          {...register("host")}
+          aria-invalid={wrong("host")}
+          aria-describedby="ssh-host-note"
+          className={inputClass(wrong("host"))}
+          {...hostField}
           {...input}
+          onPaste={hostLine.onPaste}
+          onBlur={(e) => {
+            if (!hostLine.settle()) void hostField.onBlur(e);
+          }}
         />
       </FormField>
 
@@ -63,8 +80,8 @@ export function SshProjectFields({
           id="ssh-user"
           autoFocus={first === "user"}
           placeholder="root"
-          aria-invalid={!!errors.user}
-          className={inputClass(!!errors.user)}
+          aria-invalid={wrong("user")}
+          className={inputClass(wrong("user"))}
           {...register("user")}
           {...input}
         />
@@ -84,8 +101,8 @@ export function SshProjectFields({
               onChange={(e) => field.onChange(e.target.value.replace(/[^0-9]/g, ""))}
               placeholder="22"
               inputMode="numeric"
-              aria-invalid={!!errors.port}
-              className={inputClass(!!errors.port)}
+              aria-invalid={wrong("port")}
+              className={inputClass(wrong("port"))}
               disabled={busy}
             />
           )}
@@ -102,8 +119,9 @@ export function SshProjectFields({
         <input
           id="ssh-key"
           placeholder="~/.ssh/id_ed25519"
+          aria-invalid={wrong("key")}
           aria-describedby="ssh-key-note"
-          className={modalInputClass}
+          className={inputClass(wrong("key"))}
           {...register("key")}
           {...input}
         />
@@ -121,8 +139,9 @@ export function SshProjectFields({
             id="ssh-dir"
             autoFocus={first === "dir"}
             placeholder="/var/www/app"
+            aria-invalid={wrong("dir")}
             aria-describedby="ssh-dir-note"
-            className={modalInputClass}
+            className={inputClass(wrong("dir"))}
             {...register("dir")}
             {...input}
           />

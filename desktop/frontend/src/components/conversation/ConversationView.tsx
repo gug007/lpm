@@ -5,6 +5,7 @@ import { providerMeta } from "../../agentStatus";
 import { turnTokens, workingActivity } from "../../conversation/activity";
 import { withoutQuestion } from "../../conversation/ask";
 import { useChatView } from "../../conversation/chatView";
+import { useChatReader } from "../../tts/chatReading";
 import { closingQuestion } from "../../conversation/closingQuestion";
 import { forkMarksKey, type ForkMark } from "../../conversation/forkMarks";
 import { noticeKind, stoppedAfter } from "../../conversation/notices";
@@ -24,6 +25,7 @@ import { usePromptAhead } from "../../conversation/usePromptAhead";
 import { useContentZoom } from "../../hooks/useContentZoom";
 import type { PaneAgentStatus } from "../../hooks/usePaneStatus";
 import { useToday } from "../../hooks/useToday";
+import { closeChatAudio } from "../../store/chatAudio";
 import { setConversationAsked } from "../../store/conversationAsked";
 import { focusComposer } from "../../store/composerDrafts";
 import { setConversationUsage, type TerminalUsage } from "../../store/conversationUsage";
@@ -287,6 +289,8 @@ export function ConversationView({
     }),
     [actions, quotes, projectName, terminalId, provider, sessionId, drafts, pin, videos.actions, openAgent, find.again],
   );
+  useChatReader(active && !agentOpen, scroller, session, actions.origin);
+  useEffect(() => () => closeChatAudio(scroller), []);
   const stopped = useMemo(() => stoppedAfter(list.items), [list.items]);
   const newestShown = focus ? list.items.findLast(isSaid) : last;
   const latest = useMemo(

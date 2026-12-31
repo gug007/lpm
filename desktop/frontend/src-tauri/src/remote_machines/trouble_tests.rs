@@ -44,6 +44,21 @@ fn a_link_that_slows_or_stops_answering_says_so() {
 }
 
 #[test]
+fn a_server_lpm_updates_is_updating_not_down() {
+    let refused = "Connection refused (os error 61)";
+    for connected in [true, false] {
+        assert_eq!(
+            told(json!({ "connected": connected, "updating": true, "lastError": refused })),
+            ("Updating lpm…".into(), false, None)
+        );
+    }
+    let failed = json!({ "connected": true, "updateError": "curl: (22) error: 404" });
+    assert_eq!(told(failed), ("Update failed".into(), true, None));
+    let down = json!({ "updateError": "curl: (22) error: 404", "lastError": refused });
+    assert_eq!(told(down).0, "lpm isn't answering");
+}
+
+#[test]
 fn each_failure_has_the_sidebars_short_words() {
     for (error, want) in [
         ("Operation timed out (os error 60)", "Not responding"),

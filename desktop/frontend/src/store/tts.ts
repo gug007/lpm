@@ -2,8 +2,10 @@ import { create } from "zustand";
 import { toast } from "../notifications/toast";
 import { EventsOn } from "../../bridge/runtime";
 import { AudioOutputLatency, StartTTS, StopTTS, PauseTTS, ResumeTTS } from "../../bridge/commands";
+import { closeVoiceOffer, useVoiceOffer } from "./voiceOffer";
 import { getSettings, saveSettings, useSettingsStore, type Settings } from "./settings";
-import { preprocessForTTS, resumeOffset } from "../tts/textProcessor";
+import { resumeOffset } from "../tts/textProcessor";
+import { nextPart, plainParts, type SpokenText } from "../tts/speechParts";
 import { createTTSPlayer, type TTSPlayer } from "../tts/audioPlayer";
 import type { SpokenToken } from "../tts/timedWords";
 import { clipSound } from "../tts/clipSound";
@@ -29,14 +31,24 @@ interface TTSState {
   origin: ReadingOrigin | null;
   /** Where in `text` the word being heard starts, once one is. */
   at: number | null;
+  /** Where in `text` each part starts: a paragraph, a heading or a whole list. */
+  parts: readonly number[];
+  /** Paused only while the reader dictates; it goes on once they're done. */
+  held: boolean;
   progress: number;
   duration: number;
 
   startReading: (text: string) => Promise<void>;
   /** Reads `spoken` exactly as given, so `at` lines up with the caller's own copy of it. */
-  read: (spoken: string, source: string | null, origin?: ReadingOrigin | null) => Promise<void>;
+  read: (spoken: SpokenText, source: string | null, origin?: ReadingOrigin | null) => Promise<void>;
   stopReading: () => void;
   togglePause: () => void;
+  /** Quiet while the reader dictates; a reading already paused stays as it is. */
+  hold: () => void;
+  /** Goes on after `hold`, unless the reader has pressed play or stopped it since. */
+  release: () => void;
+  /** Goes on from the next part's first word. */
+  skipPart: () => void;
   seekBack: (seconds: number) => void;
   seekTo: (seconds: number) => void;
   /** Goes on from the word at `char` in `text`, at once when its audio is already here. */
@@ -52,7 +64,7 @@ interface KokoroClip {
   words: SpokenToken[];
 }
 
-const IDLE = { status: "idle", text: "", source: null, origin: null, at: null, progress: 0, duration: 0 } as const;
+const IDLE = { status: "idle", text: "", source: null, origin: null, at: null, parts: [] as readonly number[], held: false, progress: 0, duration: 0 } as const;
 
 let player: TTSPlayer | null = null;
 
@@ -123,17 +135,42 @@ function tick() {
 }
 
 function heard() {
-  if (useTTSStore.getState().status === "loading") useTTSStore.setState({ status: "playing" });
+  const { status, held } = useTTSStore.getState();
+  if (status !== "loading") return;
+  if (held) quiet();
+  else useTTSStore.setState({ status: "playing" });
+}
+
+function quiet() {
+  // SIGSTOP only means something to the Kokoro child, and only while it's still synthesizing.
+  if (kokoro) void PauseTTS().catch(() => {});
+  getPlayer().pause();
+  cancelAnimationFrame(frame);
+  frame = 0;
+  useTTSStore.setState({ status: "paused" });
 }
 
 // The voice goes on after a pause, and so do the engine and the word being heard.
 function unpause() {
   if (kokoro) void ResumeTTS().catch(() => {});
   if (!frame) frame = requestAnimationFrame(tick);
-  useTTSStore.setState({ status: "playing" });
+  useTTSStore.setState({ status: "playing", held: false });
+}
+
+// Kokoro isn't there to speak: the reading waits for it rather than fail.
+const NO_KOKORO = /^(Kokoro isn't installed|Missing dependency)/;
+
+function wentWithoutVoice(err: unknown): boolean {
+  if (!NO_KOKORO.test(String(err))) return false;
+  const { parts, source, origin } = useTTSStore.getState();
+  const pending = { spoken: { text: fullText, parts: [...parts] }, source, origin };
+  goIdle();
+  if (pending.spoken.text) useVoiceOffer.setState({ pending });
+  return true;
 }
 
 function fail(err: unknown) {
+  if (wentWithoutVoice(err)) return;
   goIdle();
   toast.error(`TTS failed: ${String(err)}`);
 }
@@ -201,18 +238,19 @@ export const useTTSStore = create<TTSState>((set, get) => ({
   ...IDLE,
 
   startReading: async (text) => {
-    const cleaned = preprocessForTTS(text);
-    if (cleaned) await get().read(cleaned, null);
+    const spoken = plainParts(text);
+    if (spoken.text) await get().read(spoken, null);
     else toast.error("No readable text in selection");
   },
 
   read: async (spoken, source, origin = null) => {
-    if (!spoken.trim()) {
+    if (!spoken.text.trim()) {
       toast.error("Nothing here to read aloud");
       return;
     }
-    fullText = spoken;
-    set({ source, origin, at: null });
+    closeVoiceOffer();
+    fullText = spoken.text;
+    set({ source, origin, at: null, parts: spoken.parts, held: false });
     await speakFrom(0);
   },
 
@@ -233,6 +271,7 @@ export const useTTSStore = create<TTSState>((set, get) => ({
   seekTo: (seconds: number) => {
     const { duration, status } = get();
     if (duration <= 0 || !fullText) return;
+    set({ held: false });
     const fraction = Math.max(0, Math.min(1, seconds / duration));
     const time = decodedTime(Math.floor(fraction * fullText.length));
     if (time === null) {
@@ -253,7 +292,7 @@ export const useTTSStore = create<TTSState>((set, get) => ({
       getPlayer().seekTo(time);
       if (get().status === "paused") unpause();
     }
-    set({ at, progress: (at / fullText.length) * 100 });
+    set({ at, held: false, progress: (at / fullText.length) * 100 });
   },
 
   // Saving is the whole action: the engine is asked again at the new speed by
@@ -265,13 +304,9 @@ export const useTTSStore = create<TTSState>((set, get) => ({
   togglePause: () => {
     const { status, progress } = get();
     if (status === "playing") {
-      // SIGSTOP only means something to the Kokoro child, and only while it's still synthesizing.
-      if (kokoro) void PauseTTS().catch(() => {});
-      getPlayer().pause();
-      cancelAnimationFrame(frame);
-      frame = 0;
-      set({ status: "paused" });
+      quiet();
     } else if (status === "paused") {
+      set({ held: false });
       if (restartOnResume) {
         void speakFrom(resumeAt(progress / 100));
         return;
@@ -279,6 +314,24 @@ export const useTTSStore = create<TTSState>((set, get) => ({
       getPlayer().resume();
       unpause();
     }
+  },
+
+  hold: () => {
+    const { status } = get();
+    if (status !== "playing" && status !== "loading") return;
+    set({ held: true });
+    if (status === "playing") quiet();
+  },
+
+  release: () => {
+    if (!get().held) return;
+    set({ held: false });
+    if (get().status === "paused") get().togglePause();
+  },
+
+  skipPart: () => {
+    const next = nextPart(get().parts, get().at);
+    if (next !== null) get().readFrom(next);
   },
 }));
 
@@ -300,6 +353,7 @@ export function initTTSEvents() {
   // Kokoro's own "tts-state" isn't followed: it says "playing" seconds before
   // there's any audio. The clips move the reading along, and a failure ends it.
   EventsOn("tts-error", (msg: string) => {
+    if (wentWithoutVoice(msg)) return;
     goIdle();
     toast.error(`TTS: ${msg}`);
   });

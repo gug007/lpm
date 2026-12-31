@@ -54,6 +54,27 @@ it("offers lpm's own choice again only once something differs from it", async ()
   expect(reset()).toBeUndefined();
 });
 
+it("shows what else could go beside what is ticked, each thing once", async () => {
+  const simulator: DiskItem = { ...web, id: "simulator/1", group: "simulators", name: "iPhone", project: null, bytes: 8e9, tick: false };
+  const pictures: DiskItem = { ...web, id: "previews/1", group: "previews", name: "iPhone", project: null, bytes: 2e9, within: "simulator/1" };
+  const open: DiskItem = { ...simulator, id: "simulator/2", group: "recent", busy: "Open now" };
+  const disk = { free: 100e9, total: 500e9, clones: true };
+  await act(async () => useDisk.setState({ disk, items: [web, simulator, pictures, open] }));
+  const parts = () => [...container.querySelectorAll("li")].map((li) => li.textContent);
+  expect(parts()).toEqual(["Stays 389 GB", "You decide 6 GB", "Selected 5 GB", "Free now 100 GB"]);
+  await act(async () => useDisk.getState().pick("simulators", true, [simulator]));
+  expect(parts()).toEqual(["Stays 389 GB", "Selected 11 GB", "Free now 100 GB"]);
+});
+
+it("keeps the last total while it checks again, and waits with cleaning", async () => {
+  await act(async () => useDisk.setState({ checkedAt: null, sizesFrom: Date.now(), toCheck: 4 }));
+  expect(container.textContent).toContain("Free up 3 GB");
+  const clean = [...container.querySelectorAll("button")].find((b) => b.textContent === "Clean up…")!;
+  expect(clean.disabled).toBe(true);
+  await act(async () => useDisk.setState({ sizesFrom: null }));
+  expect(container.textContent).toContain("3 GB found so far");
+});
+
 it("says when the disk is full and what grew, but not while it cleans", async () => {
   const at = Date.now() / 1000 - 86_400;
   const outlook = { fullInDays: 9, less: { bytes: 20e9, since: at } };

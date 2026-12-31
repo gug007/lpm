@@ -59,6 +59,22 @@ pub(crate) fn get(url: &str, headers: &[(&str, &str)], who: &str) -> Result<Vec<
     send(client()?.get(url), headers, who)
 }
 
+/// GET `url` and hand back the status and body, whatever they are. An error is
+/// no answer within `wait`.
+pub(crate) fn ask(
+    url: &str,
+    headers: &[(&str, &str)],
+    wait: Duration,
+) -> Result<(u16, String), String> {
+    let mut req = client()?.get(url).timeout(wait);
+    for (name, value) in headers {
+        req = req.header(*name, *value);
+    }
+    let resp = req.send().map_err(|e| e.to_string())?;
+    let status = resp.status().as_u16();
+    Ok((status, resp.text().map_err(|e| e.to_string())?))
+}
+
 // Serialized by hand: reqwest is built without its `json` feature.
 fn json_post(
     url: &str,

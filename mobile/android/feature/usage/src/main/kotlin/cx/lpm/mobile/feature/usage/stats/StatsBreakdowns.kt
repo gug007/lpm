@@ -113,6 +113,7 @@ internal fun StatsFooter(
 internal fun SectionCard(
     title: String,
     modifier: Modifier = Modifier,
+    detail: String? = null,
     content: @Composable () -> Unit
 ) {
     Column(
@@ -122,10 +123,21 @@ internal fun SectionCard(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(
-            title,
-            style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold)
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                title,
+                style = LpmTheme.typography.subheadline.copy(fontWeight = FontWeight.SemiBold),
+                modifier = Modifier.weight(1f)
+            )
+            if (detail != null) {
+                Text(
+                    detail,
+                    style = LpmTheme.typography.subheadline,
+                    color = LpmTheme.colors.secondaryLabel,
+                    maxLines = 1
+                )
+            }
+        }
         content()
     }
 }

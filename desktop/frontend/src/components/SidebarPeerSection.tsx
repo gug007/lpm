@@ -5,6 +5,7 @@ import { toast } from "../notifications/toast";
 import { ServerIcon } from "./icons";
 import { LaptopIcon } from "./connections/LaptopIcon";
 import { ConfirmDialog } from "./ui/ConfirmDialog";
+import { disconnectPeer } from "../peer/disconnectPeer";
 import { DisconnectPeerDialog } from "./connections/DisconnectPeerDialog";
 import { MoveAgentsDialog } from "./MoveAgentsDialog";
 import { RenameModal } from "./RenameModal";
@@ -27,13 +28,15 @@ import type { AwayProject } from "../peer/awayProjects";
 import { usePeerRecovery } from "../peer/usePeerRecovery";
 import type { PeerNoun } from "../peer/platform";
 import { isPeerSectionCollapsed, setPeerSectionCollapsed } from "../peer/peerSectionCollapse";
-import { PeerReconnect, PeerRemove, PeerSetAlias } from "../../bridge/commands";
+import { PeerReconnect, PeerSetAlias } from "../../bridge/commands";
 import { useAppStore } from "../store/app";
 import { hasPeerListing } from "../peer/route";
 import { SidebarHostEmptyRow } from "./SidebarHostEmptyRow";
 import type { UpdateChannel } from "../store/settings";
 import type { ProjectInfo } from "../types";
+import type { MacUpdateWait } from "../peer/macUpdate";
 import { useMacUpdateLine } from "../peer/useMacUpdateLine";
+import { MacUpdateQuestionDialog } from "./MacUpdateQuestionDialog";
 import { MACHINE } from "../machineWords";
 import { foldsOf, type EdgeAgents } from "../sidebarAgentEdges";
 
@@ -82,12 +85,14 @@ export function SidebarPeerSection({
   version,
   selfUpdate,
   updateChannel,
+  updateReview,
+  updateWait,
   projects,
   away = NO_AWAY,
   strays,
   selected,
   edgeAgents,
-  keepsAccess,
+  openerId,
   children,
 }: {
   /// The section's slot in the sidebar order, making its header draggable.
@@ -108,6 +113,9 @@ export function SidebarPeerSection({
   version: string;
   selfUpdate: boolean;
   updateChannel?: UpdateChannel;
+  /// Whether it says what that would stop, and the update waiting there.
+  updateReview?: boolean;
+  updateWait?: MacUpdateWait | null;
   projects: ProjectInfo[];
   /// What it listed last, while it is away: never counted, only looked at.
   away?: AwayProject[];
@@ -117,8 +125,8 @@ export function SidebarPeerSection({
   /// The agents its projects hold, for the line at the end of the list once
   /// folding the section leaves the header to speak for them.
   edgeAgents?: EdgeAgents;
-  /// It can open this machine's projects too, which disconnecting leaves alone.
-  keepsAccess?: boolean;
+  /// Its device here, when it opens this machine's projects too.
+  openerId?: string;
   /// The section's rows, shown while it is open.
   children: ReactNode;
 }) {
@@ -165,9 +173,9 @@ export function SidebarPeerSection({
     });
   };
 
-  const confirmRemove = () => {
+  const confirmRemove = (bothWays: boolean) => {
     const affectsSelection = peerSlugOf(selected) === slug;
-    void PeerRemove(slug);
+    void disconnectPeer(slug, bothWays ? openerId : undefined);
     if (affectsSelection) clearSelection();
     setConfirmOpen(false);
   };
@@ -193,9 +201,16 @@ export function SidebarPeerSection({
 
   // Updating it is news at either height, and outranks what its projects are
   // doing: the restart it ends in is what every one of them is about to do.
-  const { line: updateLine, act: onUpdateAction } = useMacUpdateLine(slug, alias, {
+  const {
+    line: updateLine,
+    act: onUpdateAction,
+    question: updateQuestion,
+    answer: answerUpdate,
+  } = useMacUpdateLine(slug, alias, {
     connected,
     supportsSelfUpdate: selfUpdate,
+    supportsUpdateReview: updateReview,
+    updateWait,
     version,
     updateChannel,
   });
@@ -245,12 +260,15 @@ export function SidebarPeerSection({
   // What its projects are doing is only news while they are hidden.
   const showsState =
     !updateLine && (status.tone === "off" || status.tone === "pending" || (status.tone === "error" && !collapsed));
+  const updateFailed: PeerStatus | null = status.updateFailed
+    ? { tone: "error", text: "Update failed", short: "Update failed", detail: status.updateFailed }
+    : null;
   const line2 = (() => {
     if (updateLine)
       return updateLine.kind === "done" ? (
         <span className="text-[var(--accent-green-text)]">{updateLine.text}</span>
       ) : (
-        <span>{updateLine.text}</span>
+        <span title={updateLine.detail}>{updateLine.text}</span>
       );
     if (status.tone === "off") {
       // Not amber: amber is what a blocked agent wears, and a machine paused
@@ -260,6 +278,8 @@ export function SidebarPeerSection({
     }
     if (showsState)
       return <SidebarPeerState status={status} beforeAction={nextStep !== null} />;
+    if (updateFailed && !(collapsed && segments.length > 0))
+      return <SidebarPeerState status={updateFailed} beforeAction={false} />;
     if (!collapsed || segments.length === 0) return undefined;
     return <SidebarRollupLine segments={segments} />;
   })();
@@ -281,7 +301,7 @@ export function SidebarPeerSection({
   const header = (
     <SidebarHeaderShell
       glyph={linuxHost ? <ServerIcon /> : <LaptopIcon size={11} />}
-      plateClass={peerPlateClass(status.tone)}
+      plateClass={peerPlateClass(status)}
       expanded={!collapsed}
       line1={line1}
       line2={line2}
@@ -341,10 +361,12 @@ export function SidebarPeerSection({
         open={confirmOpen}
         name={alias}
         noun={noun}
-        keepsAccess={keepsAccess}
+        opensThis={!!openerId}
         onCancel={() => setConfirmOpen(false)}
         onConfirm={confirmRemove}
       />
+
+      <MacUpdateQuestionDialog name={alias} question={updateQuestion} onAnswer={answerUpdate} />
 
       {moving && (
         <MoveAgentsDialog
@@ -352,9 +374,9 @@ export function SidebarPeerSection({
           alias={alias}
           listed={moving}
           onCancel={() => setMoving(null)}
-          onMove={() => {
+          onMove={(chosen) => {
             setMoving(null);
-            void moveListedAgents(slug, alias, moving);
+            void moveListedAgents(slug, alias, chosen);
           }}
         />
       )}

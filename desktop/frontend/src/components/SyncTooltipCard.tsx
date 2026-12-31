@@ -1,6 +1,7 @@
 import { Play } from "lucide-react";
 import { SyncGlyph } from "./SyncGlyph";
 import { isFirstSync, isUnfinished, type FollowState } from "../followApi";
+import { isAway, stuckText, updatedAgo } from "../followStatus";
 import { MACHINE } from "../machineWords";
 import { noAnswerReason } from "../peer/noAnswer";
 
@@ -95,10 +96,18 @@ function summarize(
     };
   }
   if (follow.lastError) {
+    const { age, reason } = stuckText(follow);
+    if (isAway(follow)) {
+      return {
+        headline: `Waiting for ${macName}`,
+        body: `${following} It goes on by itself once ${macName} is connected again.`,
+        meta: `${age} · ${reason}`,
+      };
+    }
     return {
       headline: "Trying again",
       body: `${following} The last update didn't finish, and lpm keeps retrying on its own.`,
-      meta: follow.lastError,
+      meta: `${age} · ${reason}`,
     };
   }
   return {
@@ -109,18 +118,8 @@ function summarize(
 }
 
 function detailLine(follow: FollowState): string {
-  const parts = [`Updated ${sinceLabel(follow.lastSyncedAt)}`];
+  const parts = [`Updated ${updatedAgo(follow)}`];
   if (follow.lastBranch) parts.push(follow.lastBranch);
   if (follow.files) parts.push(`${follow.files} files`);
   return parts.join(" · ");
-}
-
-function sinceLabel(at: number): string {
-  const seconds = Math.max(0, Math.round((Date.now() - at) / 1000));
-  if (seconds < 60) return "just now";
-  const minutes = Math.round(seconds / 60);
-  if (minutes < 60) return `${minutes}m ago`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `${hours}h ago`;
-  return `${Math.round(hours / 24)}d ago`;
 }

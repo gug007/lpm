@@ -91,7 +91,12 @@ private fun NewTabContent(
                         chooseMode = viewModel::chooseMode,
                         chooseAccount = viewModel::chooseAccount,
                         setPrompt = viewModel::setPrompt,
-                        resume = { pages.push(NewTabPage.Resume) }
+                        resume = { pages.push(NewTabPage.Resume) },
+                        install = {
+                            viewModel.install(onOpen)
+                            opening()
+                        },
+                        checkAgents = viewModel::checkAgents
                     )
                 )
 

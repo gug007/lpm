@@ -43,13 +43,14 @@ internal fun CiFixRows(
     tabs: List<LaunchpadTab>?,
     onFix: (LaunchpadOption) -> Unit,
     @StringRes detail: Int = R.string.ci_fix_description,
-    @StringRes verb: Int = R.string.ci_fix
+    @StringRes verb: Int = R.string.ci_fix,
+    enabled: Boolean = true
 ) {
     if (tabs == null) return TerminalRowSkeleton()
     val only = tabs.size == 1 && tabs[0].options.size == 1
     tabs.forEach { tab ->
         if (tab.options.size > 1) {
-            CiFixGroupRow(tab, verb, onFix)
+            CiFixGroupRow(tab, verb, enabled, onFix)
         } else {
             val option = tab.options.first()
             CiFixRow(
@@ -60,6 +61,7 @@ internal fun CiFixRows(
                 detail.takeIf {
                     only
                 },
+                enabled = enabled,
                 onClick = {
                     onFix(option)
                 }
@@ -72,6 +74,7 @@ internal fun CiFixRows(
 private fun CiFixGroupRow(
     tab: LaunchpadTab,
     @StringRes verb: Int,
+    enabled: Boolean,
     onFix: (LaunchpadOption) -> Unit
 ) {
     var open by remember { mutableStateOf(false) }
@@ -83,12 +86,17 @@ private fun CiFixGroupRow(
         emoji = lead?.emoji ?: tab.emoji,
         verb = verb,
         detail = null,
+        enabled = enabled,
         onClick = { if (lead != null) onFix(lead) else open = true },
         accessory = {
             val chevron = Modifier.size(width = 32.dp, height = 44.dp)
             Box(
                 modifier = lead?.let {
-                    chevron.clickable(onClickLabel = pickFrom, role = Role.Button) { open = true }
+                    chevron.clickable(
+                        enabled = enabled,
+                        onClickLabel = pickFrom,
+                        role = Role.Button
+                    ) { open = true }
                 } ?: chevron,
                 contentAlignment = Alignment.Center
             ) {
@@ -119,12 +127,14 @@ private fun CiFixRow(
     emoji: String,
     @StringRes verb: Int,
     @StringRes detail: Int?,
+    enabled: Boolean,
     onClick: () -> Unit,
     accessory: (@Composable () -> Unit)? = null
 ) {
     val colors = LpmTheme.colors
     ListRow(
         onClick = onClick,
+        enabled = enabled,
         leading = { LaunchpadMark(agent = agent, emoji = emoji) },
         trailing = accessory?.let { { it() } }
     ) {
@@ -132,7 +142,7 @@ private fun CiFixRow(
             Text(
                 stringResource(verb, label),
                 style = LpmTheme.typography.body,
-                color = colors.tint
+                color = if (enabled) colors.tint else colors.tertiaryLabel
             )
             if (detail != null) {
                 Text(

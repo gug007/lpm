@@ -15,10 +15,17 @@ pub(crate) struct Starting {
     before: Vec<PaneInfo>,
 }
 
-/// For `start_project`, `start_service` or `restart_service` from a caller in
-/// a run, the panes as they are before lpm starts anything.
+const STARTS: [&str; 4] = [
+    "start_project",
+    "start_services",
+    "start_service",
+    "restart_service",
+];
+
+/// For one of `STARTS` from a caller in a run, the panes as they are before lpm
+/// starts anything.
 pub(crate) fn before(verb: &str, args: &[String], peer: Option<u32>) -> Option<Starting> {
-    if !matches!(verb, "start_project" | "start_service" | "restart_service") {
+    if !STARTS.contains(&verb) {
         return None;
     }
     let (positional, _) = parse_options(args);

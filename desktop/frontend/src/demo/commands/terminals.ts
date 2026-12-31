@@ -195,6 +195,7 @@ function spawn({ projectName, cwd: start }: Record<string, unknown>): string {
           {
             kind: cmd.kind,
             project: name,
+            tab: id,
             cwd: t.folder,
             reply: p?.reply,
             task: agentAction(p, cmd.kind)?.task,

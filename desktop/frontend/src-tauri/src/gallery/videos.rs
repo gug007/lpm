@@ -62,7 +62,7 @@ fn video(dir: &Path) -> Option<(i64, GalleryItem)> {
         bytes: meta.len(),
         duration: extras.duration,
         poster: extras.poster.or_else(|| crate::answervideo::still(dir)),
-        captions: file_in(dir, &format!("{slug}.vtt")),
+        captions: extras.captions,
         chapters: extras.chapters,
         ..GalleryItem::default()
     };
@@ -73,6 +73,7 @@ fn video(dir: &Path) -> Option<(i64, GalleryItem)> {
 pub(crate) struct Extras {
     pub(crate) duration: Option<f64>,
     pub(crate) poster: Option<String>,
+    pub(crate) captions: Option<String>,
     pub(crate) chapters: Vec<Chapter>,
 }
 
@@ -81,6 +82,9 @@ pub(crate) fn extras(mp4: &Path) -> Extras {
     Extras {
         duration: super::mp4::duration_secs(mp4),
         poster: file_in(dir, "thumbnail.jpg"),
+        captions: mp4
+            .file_stem()
+            .and_then(|name| file_in(dir, &format!("{}.vtt", name.to_str()?))),
         chapters: std::fs::read_to_string(dir.join("chapters.txt"))
             .map(|text| chapters(&text))
             .unwrap_or_default(),

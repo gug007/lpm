@@ -22,7 +22,6 @@ import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -41,22 +40,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.dp
-import cx.lpm.mobile.core.data.agents.AskWords
 import cx.lpm.mobile.core.designsystem.R
 import cx.lpm.mobile.core.designsystem.component.DisclosureChevron
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
-import cx.lpm.mobile.core.model.AgentDialogOption
-import cx.lpm.mobile.core.model.AgentDialogRead
 import cx.lpm.mobile.core.model.AgentFormAction
 import cx.lpm.mobile.core.model.AutomationAtWork
 import cx.lpm.mobile.core.model.ProjectAgentRow
 import cx.lpm.mobile.core.model.name
 import cx.lpm.mobile.core.model.reading
-import cx.lpm.mobile.core.ui.AgentAsk
-import cx.lpm.mobile.core.ui.AgentAskCard
 import cx.lpm.mobile.core.ui.AgentToneText
-import cx.lpm.mobile.core.ui.AskListRoom
-import cx.lpm.mobile.core.ui.providerMeta
 import cx.lpm.mobile.feature.projects.R as ProjectsR
 import cx.lpm.mobile.feature.projects.agents.AgentStatusTrail
 
@@ -158,26 +150,7 @@ private fun DeckRule() {
     )
 }
 
-/**
- * Answering a waiting agent's question from its row, on the live Mac's projects: the
- * question each row asks once the Mac has read one ([asks], by status key), asking for
- * it while the row is on screen ([follow]), a pick from its options, with the own choice
- * written and not added yet, an answer written in one of its text boxes ([write]), or a
- * move to another of a form's questions ([form]).
- */
-class DeckAsking(
-    val asks: Map<String, AgentAsk>,
-    val follow: suspend (row: ProjectAgentRow, terminal: String) -> Unit,
-    val pick: (AgentDialogRead, AgentDialogOption, adding: AskWords?) -> Unit,
-    val write: (AgentDialogRead, AgentDialogOption, text: String, approve: Boolean) -> Unit =
-        { _, _, _, _ -> },
-    val form: (AgentDialogRead, AgentFormAction) -> Unit = { _, _ -> }
-)
-
-/**
- * A waiting agent's row carrying the question it waits on, once the Mac has read one
- * off its terminal, to answer from here. It asks again as the wait starts over.
- */
+/** A waiting agent's row carrying the question it waits on. */
 @Composable
 private fun AskingAgentRow(
     row: ProjectAgentRow,
@@ -187,24 +160,9 @@ private fun AskingAgentRow(
     enabled: Boolean,
     actions: AgentRowActions?
 ) {
-    LaunchedEffect(row.id, row.since) { asking.follow(row, terminal) }
     Column {
         DeckAgentRow(row = row, onOpen = onOpen, enabled = enabled, actions = actions)
-        asking.asks[row.id]?.takeIf { it.read.dialog?.mcpForm == null }?.let { ask ->
-            AskListRoom {
-                AgentAskCard(
-                    ask = ask,
-                    onPick = { option, adding -> asking.pick(ask.read, option, adding) },
-                    onOpen = onOpen,
-                    agent = providerMeta(row.provider).short,
-                    modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 10.dp),
-                    onWrite = { option, text, approve ->
-                        asking.write(ask.read, option, text, approve)
-                    },
-                    onForm = { asking.form(ask.read, it) }
-                )
-            }
-        }
+        WaitingAgentCard(row, terminal, asking, onOpen, sides = 10.dp)
     }
 }
 

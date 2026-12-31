@@ -103,6 +103,14 @@ class SaveGuardTest {
     }
 
     @Test
+    fun aReasonWithoutAFullStopGetsOne() {
+        edit = UnsavedEdit("Run Tests", "action", "Say what Lint runs, or remove it")
+        form()
+        tap("Leave")
+        shows("They can't be saved yet. Say what Lint runs, or remove it.")
+    }
+
+    @Test
     fun systemBackAsksAndBackAgainStays() {
         form()
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }

@@ -25,6 +25,7 @@ import { providerMeta } from "../agentStatus";
 import { cleanPrompt } from "../sessionText";
 import { findIntents } from "../store/conversationFindIntent";
 import { copyLastAnswer } from "../hooks/useCopyLastAnswer";
+import { readLastAnswer } from "../tts/readLastAnswer";
 import { forkNumbers } from "../forkNumbers";
 import { remoteTabOf, sameRemoteTabs, type RemoteTab } from "../remoteTabs";
 import { useShallow } from "zustand/react/shallow";
@@ -44,6 +45,7 @@ import { restartStateKey, restartStateOf, type ServiceRestartState } from "../se
 import type { PaneStatus } from "../hooks/usePaneStatus";
 import { clearSeenStatus } from "../clearSeenStatus";
 import { notePinnedTab } from "../pinnedTabNote";
+import { pressInBrowser, type BrowserKey } from "../browserKeys";
 import { stepTerminalFontSize } from "../terminalFontSizeStep";
 import { type TerminalThemeName, getTerminalThemeColors, terminalThemeCssVars, terminalXtermTheme } from "../terminal-themes";
 import { TerminalIcon } from "./icons";
@@ -112,6 +114,13 @@ import { takeMoving } from "../movingTabs";
 import type { SavedLayoutNode } from "../savedLayouts";
 import { useClaudeSwitches } from "../store/claudeSwitches";
 import { DEFAULT_SHELL } from "../shells";
+
+const ZOOM_KEYS: Record<string, { key: BrowserKey; step: number }> = {
+  "=": { key: "zoomIn", step: 1 },
+  "+": { key: "zoomIn", step: 1 },
+  "-": { key: "zoomOut", step: -1 },
+  "0": { key: "zoomReset", step: 0 },
+};
 
 // Everything a terminal leaves behind in this window once it's really gone.
 function dropTerminalSession(id: string) {
@@ -200,6 +209,8 @@ export interface TerminalViewHandle {
   focusTerminalById(id: string): void;
   // Copy the last answer of the agent in this tab, from the sidebar's agent row.
   copyLastAnswer(id: string): void;
+  // Read it aloud, leaving what's on screen as it is.
+  readLastAnswer(id: string): void;
   // Agent conversations live in this project's tabs, as session id → terminal id.
   liveAgentSessions(): Map<string, string>;
   // Open (or focus) the session-memory tab, from the sidebar context menu.
@@ -242,7 +253,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
   // can be re-opened after the tab was navigated back to its list.
   const [memoryTarget, setMemoryTarget] = useState<{ name: string; seq: number } | null>(null);
   const [focusRequest, setFocusRequest] = useState<string | null>(null);
-  const [copyRequest, setCopyRequest] = useState<string | null>(null);
+  const [answerRequest, setAnswerRequest] = useState<{ id: string; read: boolean } | null>(null);
   const [serviceFocusRequest, setServiceFocusRequest] = useState<{ paneId: string; name: string } | null>(null);
   // Per pane and per utility tab (⌘⇧M memory, ⌘⇧K toolkit, ⌘⇧J automations):
   // the header entry the toggle was opened from, so the closing press lands
@@ -902,13 +913,18 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
 
   // Waits for the restored tree, like a focus request, before reading the tab.
   useEffect(() => {
-    if (!copyRequest || !tree) return;
-    setCopyRequest(null);
-    const tab = collectTerminals(tree).find((t) => t.id === copyRequest);
-    void copyLastAnswer(projectName, tab ? agentSessionOf(tab) : null).then(
+    if (!answerRequest || !tree) return;
+    setAnswerRequest(null);
+    const tab = collectTerminals(tree).find((t) => t.id === answerRequest.id);
+    const session = tab ? agentSessionOf(tab) : null;
+    if (answerRequest.read) {
+      void readLastAnswer(session, { projectName, terminalId: answerRequest.id, label: tab?.label ?? "" });
+      return;
+    }
+    void copyLastAnswer(projectName, session).then(
       (ok) => ok && toast.success("Copied the last answer"),
     );
-  }, [copyRequest, tree, projectName]);
+  }, [answerRequest, tree, projectName]);
 
   // A request without a pane goes to the one whose header lists the services.
   useEffect(() => {
@@ -1013,9 +1029,11 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
     (event, matched) => {
       // ⌘W behind the file viewer must not close the agent's tab.
       if (blockingDialogOpen()) return;
-      if (matched.key === "=" || matched.key === "+") return void stepTerminalFontSize(1);
-      if (matched.key === "-") return void stepTerminalFontSize(-1);
-      if (matched.key === "0") return void stepTerminalFontSize(0);
+      const zoom = ZOOM_KEYS[matched.key];
+      if (zoom) {
+        if (!pressInBrowser(getFocusedPane(), zoom.key)) void stepTerminalFontSize(zoom.step);
+        return;
+      }
       if (matched.key === "r") return toggleFilesView("changes");
       if (matched.key === "m") return toggleUtilityTab("memory", openMemoryInPane);
       if (matched.key === "n") {
@@ -1064,6 +1082,7 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       }
       if (matched.key === "f") {
         const pane = getFocusedPane();
+        if (pressInBrowser(pane, "find")) return;
         // The notes have a search of their own.
         if (!pane || (!pane.activeServiceName && pane.tabs[pane.activeTabIdx]?.kind === "notes")) return;
         paneFind.open(pane.id);
@@ -1324,7 +1343,8 @@ export function TerminalView({ projectName, projectLabel, projectRoot, services,
       remoteRestartTerminal: restartTerminal,
       remoteSwitchClaudeAccount: switchClaudeAccount,
       focusTerminalById,
-      copyLastAnswer: setCopyRequest,
+      copyLastAnswer: (id) => setAnswerRequest({ id, read: false }),
+      readLastAnswer: (id) => setAnswerRequest({ id, read: true }),
       liveAgentSessions,
       openMemory,
       openNotesTab,

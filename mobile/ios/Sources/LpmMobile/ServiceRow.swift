@@ -3,13 +3,16 @@ import SwiftUI
 /// One configured service: its name and port, with a switch that starts or
 /// stops it (a spinner while a toggle is in flight). One whose command ended
 /// says how, in red when it failed and orange while the Mac is starting it
-/// again, and offers Restart in place of the switch.
+/// again, and offers Restart in place of the switch. One the Mac refused to start
+/// says why in its place.
 /// Tapping the row opens its logs.
 struct ServiceRow: View {
     let service: Service
     let running: Bool
     /// How it ended, while its pane is still open; nil when it runs or never started.
     let ended: Service?
+    /// Why the Mac refused to start it, until the next try.
+    let refused: String?
     let pending: Bool
     /// The Mac restarts and stops services outright (`serviceRestart`).
     let canStop: Bool
@@ -22,6 +25,18 @@ struct ServiceRow: View {
     private var endedColor: Color {
         if ended?.restarting != nil { return .orange }
         return ended?.crashed == true ? .red : .secondary
+    }
+
+    private func note(_ text: String, _ color: Color) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+                .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
+            Text(text)
+                .font(.caption)
+                .foregroundStyle(color)
+        }
     }
 
     private var restartLabel: String { ended?.restarting == nil ? "Restart" : "Start Now" }
@@ -39,15 +54,10 @@ struct ServiceRow: View {
                             .foregroundStyle(.secondary)
                     }
                 }
-                if let ended {
-                    HStack(spacing: 5) {
-                        Circle()
-                            .fill(endedColor)
-                            .frame(width: 6, height: 6)
-                        Text(ended.endedText)
-                            .font(.caption)
-                            .foregroundStyle(endedColor)
-                    }
+                if let refused {
+                    note(refused, .red)
+                } else if let ended {
+                    note(ended.endedText, endedColor)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)

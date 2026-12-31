@@ -31,6 +31,7 @@ fun FolderListItem(
             name = entry.folder.name,
             count = entry.count,
             expanded = entry.expanded,
+            rollup = entry.rollup,
             onToggle = onToggle,
             onLongPress = { menuOpen = true }
         )

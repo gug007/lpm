@@ -92,6 +92,8 @@ export interface ToastModel {
   title: ReactNode;
   description?: ReactNode;
   /** Raw output (git's stderr, a stack) folded under Details. */
+  /** The description as it came, for Copy error. */
+  reason?: string;
   details?: string;
   detailsOpen?: boolean;
   copy?: string | null;

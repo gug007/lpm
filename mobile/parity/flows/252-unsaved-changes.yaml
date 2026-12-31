@@ -16,41 +16,29 @@ tags: [demo, automations, config]
     timeout: 5000
 - tapOn: "What should the agent do?"
 - inputText: "Update the docs"
-# A swipe down leaves a changed form where it is, and Cancel asks first.
+# A swipe down leaves a changed form where it is and asks, as Cancel does. Without a name
+# it can't be saved yet, so the question says why.
 - swipe:
     start: "50%,12%"
     end: "50%,90%"
     duration: 300
-- waitForAnimationToEnd:
-    timeout: 3000
-- assertVisible: "Cancel"
-- tapOn: "Cancel"
 - extendedWaitUntil:
-    visible: "Discard changes?"
+    visible: "Discard the new automation?"
     timeout: 5000
+- assertVisible: "It can't be saved yet. Give this automation a name."
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 1-discard
-# The bubble has no Keep Editing on a phone: a tap beside it does that.
-- runFlow:
-    when:
-      platform: iOS
-    commands:
-      - tapOn:
-          point: "50%,20%"
-- runFlow:
-    when:
-      platform: Android
-    commands:
-      - tapOn:
-          point: "50%,80%"
+- tapOn:
+    text: "Cancel"
+    below: "It can't be saved yet. Give this automation a name."
 - extendedWaitUntil:
-    notVisible: "Discard changes?"
+    notVisible: "Discard the new automation?"
     timeout: 5000
 - assertVisible: "Update the docs"
 - tapOn: "Cancel"
 - extendedWaitUntil:
-    visible: "Discard changes?"
+    visible: "Discard the new automation?"
     timeout: 5000
 - tapOn: "Discard"
 - extendedWaitUntil:

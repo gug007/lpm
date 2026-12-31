@@ -4,6 +4,8 @@ import { agentToastOf, isNotable, turnRan, type Notable } from "./agentToastNews
 import { tabHomeName } from "./components/ProjectNameDisplay";
 import { toast } from "./notifications/toast";
 import { openAgentNews } from "./openAgentNews";
+import { peerSlugOf } from "./peer/markers";
+import { peerNameNow } from "./peer/route";
 import { projectAgentRows, type SidebarAgentRow } from "./sidebarAgents";
 import { useAgentProblems, type AgentProblem } from "./store/agentProblems";
 import { useAppStore } from "./store/app";
@@ -12,7 +14,7 @@ import { knownTabTitles, useTerminalTitles } from "./store/terminalTitles";
 import { inUseElsewhere, listenTerminalsInUse, useTerminalsInUse } from "./terminalInUse";
 import { GLOBAL_TERMINALS_KEY } from "./terminals";
 import { toastProject } from "./toastProject";
-import type { StatusEntry } from "./types";
+import type { ProjectInfo, StatusEntry } from "./types";
 
 type AgentProblems = Readonly<Record<string, AgentProblem>>;
 
@@ -60,6 +62,18 @@ export function agentChanges(
   return { arrivals, settled };
 }
 
+/** Every project's agents, and those of the Terminals view. */
+export function everyAgent(projects: ProjectInfo[], terminalEntries: StatusEntry[]): ProjectAgents[] {
+  const now = Date.now();
+  return [
+    ...projects.map((p) => ({ project: p.name, rows: projectAgentRows(p, now, knownTabTitles(p.name)) })),
+    {
+      project: GLOBAL_TERMINALS_KEY,
+      rows: projectAgentRows({ statusEntries: terminalEntries }, now, knownTabTitles(GLOBAL_TERMINALS_KEY)),
+    },
+  ];
+}
+
 /** Whether the tab is on screen, in this window or another. */
 export const tabInUse = (project: string, terminalId: string | null) =>
   terminalId !== null &&
@@ -81,7 +95,11 @@ interface Shown extends AgentArrival {
 function draw({ project, row, ran, question }: Omit<Shown, "draw">, onClose: () => void) {
   const { terminalId } = row;
   const problem = terminalId ? useAgentProblems.getState().byTerminal[terminalId] : undefined;
-  const { kind, title, options } = agentToastOf({ row, where: projectLabel(project), ran, question, problem }, Date.now());
+  const slug = peerSlugOf(project);
+  const { kind, title, options } = agentToastOf(
+    { row, where: projectLabel(project), computer: slug && peerNameNow(slug), ran, question, problem },
+    Date.now(),
+  );
   toast[kind](title, {
     ...options,
     id: agentToastId(project, row.key),
@@ -148,14 +166,7 @@ export function watchAgents(): () => void {
     if (next.every((input, i) => input === inputs[i])) return;
     inputs = next;
 
-    const now = Date.now();
-    const { arrivals, settled } = agentChanges(seen, [
-      ...projects.map((p) => ({ project: p.name, rows: projectAgentRows(p, now, knownTabTitles(p.name)) })),
-      {
-        project: GLOBAL_TERMINALS_KEY,
-        rows: projectAgentRows({ statusEntries: entries }, now, knownTabTitles(GLOBAL_TERMINALS_KEY)),
-      },
-    ]);
+    const { arrivals, settled } = agentChanges(seen, everyAgent(projects, entries));
     settled.forEach(retire);
     for (const arrival of arrivals) {
       const { project } = arrival;

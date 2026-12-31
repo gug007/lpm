@@ -383,6 +383,7 @@ class TerminalViewModel @AssistedInject constructor(
                 terminal?.let { agentTabs?.keepsScreen(it) } == true,
             statusLine = link.statusLine.takeUnless { s.demoMode || s.isReady },
             look = look,
+            projectLabel = p.projectLabel(key.project),
             agent = agentTiming(project, id),
             tells = terminal?.takeIf { tells.isArmed(id) }?.let(tells::run),
             switchesAgents = key.session == SessionKey.Live && p.hasOtherAgent(key.project, id),

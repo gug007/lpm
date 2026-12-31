@@ -1,6 +1,7 @@
 package cx.lpm.mobile.core.protocol
 
 import cx.lpm.mobile.core.model.Todo
+import cx.lpm.mobile.core.model.TodoResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -41,6 +42,27 @@ class TodoFrameTest {
         ) as TodoList
         assertEquals(listOf("2026-12-29", ""), list.items.map { it.nextOn })
         assertEquals(listOf("", "2026-12-11"), list.items.map { it.cameUp })
+    }
+
+    @Test
+    fun readsWhatARunLeft() {
+        fun result(rest: String) = (
+            decodeInbound(
+                """{"t":"todoResult","id":"a","ok":true,$rest}"""
+            ) as TodoResultReply
+            ).result
+        val left = result(
+            """"project":"shop-copy","tab":"shop-copy-2","answer":"Done.","changes":""" +
+                """{"files":2,"added":38,"removed":4,"run":true,"uncommitted":true}"""
+        )
+        assertEquals("shop-copy" to "shop-copy-2", left.tabRef)
+        assertEquals("Done.", left.answer)
+        assertEquals(TodoResult.Changes(2, 38, 4, ofRun = true, uncommitted = true), left.changes)
+        val gone = result(""""project":"","tab":"","changes":null""")
+        assertNull(gone.tabRef)
+        assertNull(gone.answer)
+        assertNull(gone.changes)
+        assertEquals("""{"t":"todoResult","id":"a"}""", Wire.todoResult("a"))
     }
 
     @Test

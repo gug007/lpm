@@ -7,6 +7,7 @@ import { replyMedia } from "../../conversation/replyMedia";
 import type { ReplyMeta } from "../../conversation/replyMeta";
 import type { ReplyMedia } from "../../conversation/types";
 import { copyToClipboard } from "../../copyToClipboard";
+import { useNewestReply } from "../../tts/newestReply";
 import { copyableText } from "../copyableText";
 import type { ConversationMenuItem } from "./ConversationMenu";
 import { ConversationMarkdown } from "./ConversationMarkdown";
@@ -74,8 +75,9 @@ export function ConversationAnswer({
   const { onContextMenu, onMore, fromMore, menu } = useConversationMenu();
   const shownText = () => (shown.current ? copyableText(shown.current).trim() : "") || whole;
   const readAloud = useReadAloud(shown, whole, scroller, origin);
+  useNewestReply(scroller, whole, (latest && readAloud?.start) || null);
   const pin = useMessagePin({ id, at, text: whole }, leadIds);
-  const { made, named } = replyMedia(media, resolve);
+  const { made, sounds, named } = replyMedia(media, resolve);
   const { src, open, viewer } = useMediaViewer([...made, ...named]);
   const copy: ConversationMenuItem = { label: "Copy", onClick: () => void copyToClipboard(shownText()) };
   const quoteIt: ConversationMenuItem = { label: "Quote in reply", onClick: () => quote(whole) };
@@ -140,7 +142,7 @@ export function ConversationAnswer({
           <ConversationMarkdown text={text} answer followUps={reply} />
         </NextStepsContext.Provider>
       </div>
-      {made.length > 0 && <MediaMade media={made} src={src} onOpen={open} />}
+      {made.length + sounds.length > 0 && <MediaMade media={made} sounds={sounds} src={src} onOpen={open} />}
       {named.length > 0 && <MediaShots media={named} src={src} onOpen={(i) => open(made.length + i)} />}
       {viewer}
       <div ref={row} className={reply ? `-ml-1.5 mt-1.5 flex min-w-0 items-center gap-2${waits}` : undefined}>
@@ -150,7 +152,7 @@ export function ConversationAnswer({
           actions={[
             ...(inRow.copy ? [copyAction(shownText)] : []),
             ...(readAloud && inRow.read
-              ? [{ ...readAloud, card: <ReadAloudCard reading={!!readAloud.active} onRead={readAloud.onClick} /> }]
+              ? [{ ...readAloud, card: <ReadAloudCard reading={!!readAloud.active} onRead={readAloud.onClick} origin={origin} /> }]
               : []),
             ...(video.action && inRow.video ? [video.action] : []),
             ...(inRow.quote ? [{ ...quoteIt, icon: Quote }] : []),

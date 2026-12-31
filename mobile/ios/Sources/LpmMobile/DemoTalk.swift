@@ -109,7 +109,8 @@ extension DemoServer {
             return !label.isEmpty && words.contains(label)
         }) {
             return [["do": "action", "project": project.name, "services": [String](),
-                     "action": action["name"] as? String ?? "", "label": action["label"] as? String ?? ""]]
+                     "action": action["name"] as? String ?? "", "label": action["label"] as? String ?? "",
+                     "cmd": action["cmd"] as? String ?? "", "page": action["type"] as? String == "app"]]
         }
         guard let verb = ["restart", "start", "stop"].first(where: { words.hasPrefix("\($0) ") }) else { return nil }
         let services = project.services.map(\.name).filter { words.contains($0.lowercased()) }

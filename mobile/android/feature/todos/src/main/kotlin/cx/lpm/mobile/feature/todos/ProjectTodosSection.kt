@@ -35,6 +35,7 @@ fun ProjectTodosSection(
     project: String,
     onOpenTab: (project: String, terminalId: String) -> Unit,
     onOpenFile: (path: String) -> Unit,
+    onOpenChanges: (project: String) -> Unit,
     onSeeAll: () -> Unit,
     viewModel: TodosViewModel = projectTodosViewModel(session, project)
 ) {
@@ -89,7 +90,8 @@ fun ProjectTodosSection(
             onDismiss = { adding = false }
         )
     }
-    OpenTodoSheet(opened, state, now, todosActions(viewModel, onOpenTab, media)) { opened = null }
+    val actions = todosActions(viewModel, onOpenTab, onOpenChanges, media)
+    OpenTodoSheet(opened, state, now, actions) { opened = null }
     state.error?.let { error ->
         LpmAlert(
             title = stringResource(R.string.todos_error_title),

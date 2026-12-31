@@ -64,6 +64,7 @@ tags: [demo, projects, git]
     timeout: 5000
 - scrollUntilVisible:
     element: "Remove 1 copy"
+    timeout: 40000
 - assertVisible: "1 copy of storefront is merged."
 - assertVisible: "Not now"
 - waitForAnimationToEnd:

@@ -20,6 +20,10 @@ export interface TalkStep {
   action: string;
   // The action's button label.
   label: string;
+  // The command the action runs, as its config has it, or that a click opens a
+  // page instead. A host that predates them sends neither.
+  cmd?: string;
+  page?: boolean;
 }
 
 // What the Talk button made of one sentence (talkplan.rs, PROTOCOL.md "Talk").
@@ -81,7 +85,7 @@ export interface TalkProjectOption {
   label: string;
   parent: string;
   services: string[];
-  actions: { name: string; label: string }[];
+  actions: { name: string; label: string; cmd: string; page: boolean }[];
 }
 
 export interface TalkAgentOption {
@@ -147,7 +151,7 @@ export function talkProjects(projects: ProjectInfo[], machines: Record<string, s
       label: machine ? `${label} on ${machine}` : label,
       parent: parent?.name ?? "",
       services: (p.allServices ?? []).map((s) => s.name),
-      actions: (p.actions ?? []).map((a) => ({ name: a.name, label: a.label })),
+      actions: (p.actions ?? []).map((a) => ({ name: a.name, label: a.label, cmd: a.cmd ?? "", page: a.type === "app" })),
     };
   });
 }

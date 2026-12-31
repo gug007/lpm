@@ -9,6 +9,7 @@ import { viaName, type ShareWaiting } from "../../store/tabShares";
 export function ShareKnockCard({
   waiting,
   label,
+  home,
   canType,
   more,
   onDeny,
@@ -17,6 +18,8 @@ export function ShareKnockCard({
 }: {
   waiting: ShareWaiting;
   label: string;
+  // The name of the project the tab is in.
+  home: string;
   // The tab lets new people type, so Let in hands over the keyboard too.
   canType: boolean;
   more: number;
@@ -29,7 +32,7 @@ export function ShareKnockCard({
     <ShareCard
       avatar={<PersonAvatar name={waiting.name} size={32} />}
       title={`${waiting.name} wants to join`}
-      subtitle={`From ${viaName(waiting.via)} · ${label}`}
+      subtitle={`From ${viaName(waiting.via)} · ${label} in ${home}`}
       laterHint="Answer later. They keep waiting in the Share list."
       onLater={onLater}
     >

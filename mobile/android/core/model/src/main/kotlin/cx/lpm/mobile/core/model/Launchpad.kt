@@ -17,6 +17,9 @@ data class LaunchpadOption(
     /** Whether a prompt can be handed to its agent. */
     val takesTask: Boolean get() = action?.let { takesPrompt(it.cmd, agent) } ?: true
 
+    /** Whether it starts its agent by name, so a computer that doesn't have the agent can't. */
+    val startsByName: Boolean get() = action?.let { startsByName(it.cmd, agent) } ?: true
+
     /** How a plain-text menu row names it, so variants sharing a label stay apart. */
     val menuTitle: String get() = if (emoji.isEmpty()) label else "$emoji $label"
 }
@@ -91,6 +94,17 @@ private val PROGRAM_EXTENSION = Regex("""\.(exe|cmd|bat)$""", RegexOption.IGNORE
 fun agentCli(cmd: String, agents: List<String>): String? = COMMAND_WORD.findAll(cmd)
     .map { programName(it.value) }
     .firstOrNull { it in agents }
+
+private val STARTS_COMMAND = Regex("""(^|[;&|])\s*(\w+=\S*\s+)*$""")
+
+/**
+ * Whether [cmd] starts [agent] by its name alone, so a computer without it can't: a path to
+ * it, or something like npx, finds it another way. Mirrors the desktop's runsBareAgent.
+ */
+fun startsByName(cmd: String, agent: String): Boolean {
+    val start = COMMAND_WORD.findAll(cmd).firstOrNull { programName(it.value) == agent }
+    return start?.value == agent && STARTS_COMMAND.containsMatchIn(cmd.take(start.range.first))
+}
 
 private fun programName(word: String): String {
     val name = word.split('/', '\\').lastOrNull { it.isNotEmpty() } ?: word

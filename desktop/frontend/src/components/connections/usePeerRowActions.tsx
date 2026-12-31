@@ -8,6 +8,7 @@ import { HostActionError } from "./HostActionError";
 import { HostIdentityWarning } from "./HostIdentityWarning";
 import { HostInstallDialogs, type HostInstallQuestion } from "./HostInstallDialogs";
 import { PeerConnectionDialog, type PeerConnectionStep } from "./PeerConnectionDialog";
+import { MacUpdateQuestionDialog } from "../MacUpdateQuestionDialog";
 import { PeerQuickAction } from "./PeerQuickAction";
 import type { RowMenuItem } from "./RowMenu";
 import { RenameModal } from "../RenameModal";
@@ -201,9 +202,16 @@ export function usePeerRowActions({
 
   const status = peerStatus(peer);
   // A Mac updates itself when asked, so it needs none of the SSH install above.
-  const { line: macLine, act: onMacAction } = useMacUpdateLine(peer.slug, name, {
+  const {
+    line: macLine,
+    act: onMacAction,
+    question: macQuestion,
+    answer: answerMac,
+  } = useMacUpdateLine(peer.slug, name, {
     connected: live,
     supportsSelfUpdate: !reachable && peer.supportsSelfUpdate,
+    supportsUpdateReview: peer.supportsUpdateReview,
+    updateWait: peer.updateWait,
     version: peer.version,
     updateChannel: peer.updateChannel,
   });
@@ -223,6 +231,7 @@ export function usePeerRowActions({
     <StatusLine
       tone={macLineTone(macLine.kind, status.tone)}
       text={macLine.kind === "available" ? `${status.text} · ${macLine.text}` : macLine.text}
+      detail={macLine.detail}
       action={
         macLine.action && {
           label: macLine.action.label,
@@ -312,6 +321,7 @@ export function usePeerRowActions({
         onUpdate={() => void update()}
         onRemove={(purge) => void uninstall(purge)}
       />
+      <MacUpdateQuestionDialog name={name} question={macQuestion} onAnswer={answerMac} />
       {step && peer.sshTarget && (
         <PeerConnectionDialog
           step={step}

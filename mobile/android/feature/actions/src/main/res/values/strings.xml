@@ -4,6 +4,7 @@
     <string name="ok">OK</string>
     <string name="actions_run">Run</string>
     <string name="actions_next">Next</string>
+    <string name="actions_runs_command">Runs</string>
     <string name="save">Save</string>
     <string name="delete">Delete</string>
 
@@ -22,6 +23,26 @@
     <!-- An action's popup -->
     <string name="popup_refresh">Refresh</string>
     <string name="popup_retry">Retry</string>
+
+    <!-- A mini app's page that couldn't be made -->
+    <string name="page_failed_title">%1$s couldn\'t load</string>
+    <string name="page_failed_ended">Its command %1$s</string>
+    <string name="page_failed_silent">No error printed</string>
+    <string name="page_failed_fix">Opens a new tab with this error</string>
+    <string name="page_failed_again">Try again</string>
+    <string name="page_failed_copy">Copy error</string>
+
+    <!-- What went wrong on a mini app's page -->
+    <string name="page_errors_title">Errors on this page</string>
+    <string name="page_errors_clear">Clear</string>
+    <string name="page_errors_more">and %1$s more not listed</string>
+    <string name="page_errors_fix">Opens a new tab with these errors</string>
+    <string name="page_errors_back">Back to all errors</string>
+    <string name="page_errors_show">Shows this error, to fix only it</string>
+    <plurals name="page_errors_count">
+        <item quantity="one">%1$d error on this page</item>
+        <item quantity="other">%1$d errors on this page</item>
+    </plurals>
 
     <!-- Run after: an action waiting to run once something else happens -->
     <string name="run_after_menu">Run After…</string>
@@ -56,6 +77,12 @@
     <!-- The action editor -->
     <string name="actions_editor_add">Add Action</string>
     <string name="actions_editor_edit">Edit Action</string>
+    <string name="actions_editor_noun">action</string>
+    <string name="actions_editor_no_name">Give this action a name.</string>
+    <string name="actions_editor_colon">Names can\'t contain a colon.</string>
+    <string name="actions_editor_name_taken">Another action already uses that name.</string>
+    <string name="actions_editor_no_command">Enter a command to run.</string>
+    <string name="actions_editor_no_item">Add at least one item with a command.</string>
     <string name="actions_editor_loading">Loading action…</string>
     <string name="actions_editor_save_failed">Couldn\'t save action</string>
     <string name="actions_editor_load_failed">Couldn\'t load action</string>

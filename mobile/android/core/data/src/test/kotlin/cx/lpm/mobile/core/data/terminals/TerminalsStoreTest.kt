@@ -1,5 +1,6 @@
 package cx.lpm.mobile.core.data.terminals
 
+import cx.lpm.mobile.core.data.client.newTerminal
 import cx.lpm.mobile.core.data.session.UNDO_CLOSE_MS
 import cx.lpm.mobile.core.data.testing.FakeSocket
 import cx.lpm.mobile.core.data.testing.SessionHarness
@@ -47,6 +48,29 @@ class TerminalsStoreTest {
         socket.terminals("t1", "t2")
         settle()
         assertFalse("storefront" in store.state.value.creatingTerminals)
+        assertEquals(listOf("t2"), spawned.map { it.id })
+    }
+
+    @Test
+    fun `a new tab waits for the ones already open to be known`() = runTest {
+        val h = SessionHarness(this)
+        val socket = h.connectReady()
+        val store = h.terminals
+        val spawned = mutableListOf<TerminalInfo>()
+        store.withKnownTabs("storefront") {
+            store.spawnTerminal("storefront", "New tab", { spawned += it }) {
+                it.newTerminal("storefront")
+            }
+        }
+        assertTrue("storefront" in store.state.value.creatingTerminals)
+        assertTrue(socket.sentOf("newTerminal").isEmpty())
+
+        socket.terminals("t1")
+        settle()
+        assertEquals(1, socket.sentOf("newTerminal").size)
+        assertTrue("storefront" in store.state.value.creatingTerminals)
+        socket.terminals("t1", "t2")
+        settle()
         assertEquals(listOf("t2"), spawned.map { it.id })
     }
 

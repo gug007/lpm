@@ -24,5 +24,5 @@ export function CommandPaletteHost({ peers }: { peers: PeerClient[] }) {
     if (open) hide();
     else show();
   });
-  return open ? <CommandPalette machines={machines} onClose={hide} /> : null;
+  return open ? <CommandPalette machines={machines} peers={peers} onClose={hide} /> : null;
 }

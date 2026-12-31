@@ -1,8 +1,6 @@
 package cx.lpm.mobile.feature.terminal.conversation
 
 import android.content.ClipData
-import android.content.Context
-import android.content.Intent
 import androidx.annotation.DrawableRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -66,12 +64,4 @@ internal fun rememberCopyFlash(): CopyFlash {
     val flash = remember(copy, haptics) { CopyFlash(copy, haptics) }
     LaunchedEffect(flash, flash.copied) { flash.settle() }
     return flash
-}
-
-/** The share sheet for [text]. */
-internal fun Context.shareText(text: String) {
-    val send = Intent(Intent.ACTION_SEND)
-        .setType("text/plain")
-        .putExtra(Intent.EXTRA_TEXT, text)
-    startActivity(Intent.createChooser(send, null))
 }

@@ -1,25 +1,19 @@
 package cx.lpm.mobile.feature.mac.signin
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -27,21 +21,20 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cx.lpm.mobile.core.designsystem.R as DesignR
 import cx.lpm.mobile.core.designsystem.component.ActivityIndicator
-import cx.lpm.mobile.core.designsystem.component.LpmSwitch
 import cx.lpm.mobile.core.designsystem.component.ModalSheet
 import cx.lpm.mobile.core.designsystem.component.ProminentButton
 import cx.lpm.mobile.core.designsystem.component.SecondaryButton
 import cx.lpm.mobile.core.designsystem.component.rememberModalSheetState
 import cx.lpm.mobile.core.designsystem.theme.LpmTheme
 import cx.lpm.mobile.core.model.SessionKey
-import cx.lpm.mobile.core.model.SignInLogin
 import cx.lpm.mobile.core.model.SignInRequest
 import cx.lpm.mobile.feature.mac.R
+import cx.lpm.mobile.feature.mac.RequestSheetHeader
+import cx.lpm.mobile.feature.mac.data.SignInAnswer
 
 /**
  * The session's oldest waiting `lpm signin` request over whatever is open (iOS
@@ -55,15 +48,13 @@ fun SignInSheetRoute(session: SessionKey = SessionKey.Live) {
     val request = state.signin.shown ?: return
     key(request.id) {
         SignInRequestSheet(
-            request = request,
+            asked = request,
             projectLabel = state.projectLabel.ifEmpty { request.project },
             macName = state.macLabel,
             waiting = state.signin.waiting,
             busy = state.signin.answering == request.id,
             error = state.signin.error,
-            onAnswer = { decision, always, code ->
-                viewModel.answer(request, decision, always, code)
-            },
+            onAnswer = { on, answer -> viewModel.answer(on, answer) },
             onDismiss = { viewModel.setAside(request) }
         )
     }
@@ -77,20 +68,30 @@ fun SignInSheetRoute(session: SessionKey = SessionKey.Live) {
  */
 @Composable
 internal fun SignInRequestSheet(
-    request: SignInRequest,
+    asked: SignInRequest,
     projectLabel: String,
     macName: String,
     waiting: Int,
     busy: Boolean,
     error: String?,
-    onAnswer: (decision: String, always: Boolean, code: String?) -> Unit,
+    /** The request, on the account picked here, and the answer to it. */
+    onAnswer: (SignInRequest, SignInAnswer) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LpmTheme.colors
     val type = LpmTheme.typography
     val sheet = rememberModalSheetState(medium = true)
     var always by rememberSaveable { mutableStateOf(false) }
-    val send = { decision: String -> onAnswer(decision, always, null) }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    var password by remember { mutableStateOf("") }
+    val request = asked.withAccount(picked)
+    val send = { decision: String -> onAnswer(request, SignInAnswer(decision)) }
+    val savePassword = {
+        if (password.isNotEmpty() && !busy) {
+            onAnswer(request, SignInAnswer("password", login = picked, password = password))
+            password = ""
+        }
+    }
 
     val host = if (request.elsewhere) request.machine else macName
     val place = if (request.project.isEmpty()) {
@@ -119,19 +120,19 @@ internal fun SignInRequestSheet(
             request.waiter
         )
 
-        request.fillable && request.signInThere -> stringResource(
+        request.types && request.signInThere -> stringResource(
             R.string.signin_note_fillable_there,
             request.machine,
             request.waiter
         )
 
-        request.fillable && request.elsewhere -> stringResource(
+        request.types && request.elsewhere -> stringResource(
             R.string.signin_note_fillable_server,
             request.machine,
             request.waiter
         )
 
-        request.fillable -> stringResource(R.string.signin_note_fillable, request.waiter)
+        request.types -> stringResource(R.string.signin_note_fillable, request.waiter)
 
         request.signInThere -> stringResource(
             R.string.signin_note_self_there,
@@ -153,25 +154,7 @@ internal fun SignInRequestSheet(
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             request.track?.let { SignInStageTrack(it) }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .background(colors.secondarySystemBackground, RoundedCornerShape(10.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        painterResource(DesignR.drawable.ic_passkey),
-                        contentDescription = null,
-                        tint = colors.label,
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(request.title, style = type.headline, color = colors.label)
-                    Text(subtitle, style = type.subheadline, color = colors.secondaryLabel)
-                }
-            }
+            RequestSheetHeader(DesignR.drawable.ic_passkey, request.title, subtitle)
 
             if (request.asking) SignInReasonBox(request)
 
@@ -180,14 +163,24 @@ internal fun SignInRequestSheet(
             }
 
             val login = request.login
-            if (request.fillable && login != null) {
-                LoginBox(
+            val choosing = request.asking && request.accounts.size > 1
+            if (login != null && (request.types || choosing)) {
+                SignInLoginBox(
                     login = login,
+                    accounts = request.accounts,
                     project = projectLabel,
                     macName = macName,
+                    busy = busy,
+                    onPick = {
+                        picked = it
+                        always = false
+                        password = ""
+                    },
                     always = always,
                     onAlways = { always = it },
-                    busy = busy
+                    password = password,
+                    onPassword = { password = it },
+                    onSubmit = savePassword
                 )
             }
 
@@ -209,7 +202,7 @@ internal fun SignInRequestSheet(
                         request = request,
                         macName = macName,
                         busy = busy,
-                        send = { code -> onAnswer("code", false, code) },
+                        send = { code -> onAnswer(request, SignInAnswer("code", code = code)) },
                         signInOnMac = if (request.elsewhere) null else ({ send("self") })
                     )
                 }
@@ -231,6 +224,14 @@ internal fun SignInRequestSheet(
             val answers = request.asking || request.signingIn || request.approving
             if (answers || request.canCancel) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (request.needsPassword) {
+                        ProminentButton(
+                            text = stringResource(R.string.signin_save_and_try_again),
+                            onClick = savePassword,
+                            busy = busy,
+                            enabled = !busy && password.isNotEmpty()
+                        )
+                    }
                     if (request.fillable) {
                         val screenLock = request.login?.faceId == true
                         ProminentButton(
@@ -241,7 +242,9 @@ internal fun SignInRequestSheet(
                                     R.string.signin_approve
                                 }
                             ),
-                            onClick = { send("allow") },
+                            onClick = {
+                                onAnswer(request, SignInAnswer("allow", always, login = picked))
+                            },
                             icon = painterResource(
                                 if (screenLock) {
                                     DesignR.drawable.ic_lock
@@ -260,7 +263,7 @@ internal fun SignInRequestSheet(
                     }
                     val onMain = { send(if (request.signingIn) "done" else "self") }
                     if (request.signingIn || (!request.elsewhere && !request.filling)) {
-                        if (request.fillable || request.approving) {
+                        if (request.types || request.approving) {
                             SecondaryButton(
                                 text = main,
                                 onClick = onMain,
@@ -276,85 +279,24 @@ internal fun SignInRequestSheet(
                             )
                         }
                     }
-                    val cancels = !request.asking
-                    SecondaryButton(
-                        text = stringResource(
-                            if (cancels) R.string.signin_cancel else R.string.signin_deny
-                        ),
-                        onClick = { send(if (cancels) "cancel" else "deny") },
-                        enabled = !busy,
-                        contentColor = colors.red,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    if (request.asking) {
+                        SignInDenyRow(
+                            site = request.site,
+                            canNever = request.canNever,
+                            busy = busy,
+                            onDeny = { send("deny") },
+                            onNever = { send("never") }
+                        )
+                    } else {
+                        SecondaryButton(
+                            text = stringResource(R.string.signin_cancel),
+                            onClick = { send("cancel") },
+                            enabled = !busy,
+                            contentColor = colors.red,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
                 }
-            }
-        }
-    }
-}
-
-/** The saved login the Mac would type in, and Always for the project (iOS `loginBox`). */
-@Composable
-private fun LoginBox(
-    login: SignInLogin,
-    project: String,
-    macName: String,
-    always: Boolean,
-    onAlways: (Boolean) -> Unit,
-    busy: Boolean
-) {
-    val colors = LpmTheme.colors
-    val type = LpmTheme.typography
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .background(colors.secondarySystemBackground, RoundedCornerShape(12.dp))
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                painterResource(DesignR.drawable.ic_key),
-                contentDescription = null,
-                tint = colors.secondaryLabel,
-                modifier = Modifier.size(22.dp)
-            )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(login.username, style = type.body, color = colors.label, maxLines = 1)
-                Text(login.source(macName), style = type.footnote, color = colors.secondaryLabel)
-            }
-            if (login.sensitive) {
-                Text(
-                    stringResource(R.string.signin_sensitive_chip),
-                    style = type.caption1.copy(fontWeight = FontWeight.Medium),
-                    color = colors.orange,
-                    modifier = Modifier
-                        .background(colors.orange.copy(alpha = 0.14f), CircleShape)
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
-                )
-            }
-        }
-        if (!login.faceId && !login.shared) {
-            val label = stringResource(R.string.signin_always_allow, project)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    label,
-                    style = type.subheadline,
-                    color = colors.label,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                LpmSwitch(
-                    checked = always,
-                    onCheckedChange = onAlways,
-                    enabled = !busy,
-                    contentDescription = label
-                )
-            }
-            if (always && login.sensitive) {
-                SignInWarning(stringResource(R.string.signin_always_sensitive, project))
             }
         }
     }

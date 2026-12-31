@@ -6,7 +6,10 @@ import cx.lpm.mobile.core.model.CopyScripts
 import cx.lpm.mobile.core.model.CustomWorkStatus
 import cx.lpm.mobile.core.model.DirListing
 import cx.lpm.mobile.core.model.ProjectFolder
+import cx.lpm.mobile.core.model.SshCheckAnswer
+import cx.lpm.mobile.core.model.SshFault
 import cx.lpm.mobile.core.model.SshHostInfo
+import cx.lpm.mobile.core.model.SshQuestion
 import cx.lpm.mobile.core.model.VideoQuality
 import cx.lpm.mobile.core.model.defaultWorkStatusPalette
 import org.junit.Assert.assertEquals
@@ -339,6 +342,16 @@ class InboundProjectsTest {
             Inbound.ListDirs(null, "No such folder"),
             Inbound.parse("""{ "t": "listDirs", "ok": false, "error": "No such folder" }""")
         )
+        assertEquals(
+            Inbound.MakeDir(DirListing("/Users/me/shop", "/Users/me", emptyList()), null),
+            Inbound.parse(
+                """{ "t": "makeDir", "ok": true, "path": "/Users/me/shop", "parent": "/Users/me", "dirs": [] }"""
+            )
+        )
+        assertEquals(
+            Inbound.MakeDir(null, "Couldn't create the folder."),
+            Inbound.parse("""{ "t": "makeDir", "ok": false }""")
+        )
     }
 
     @Test
@@ -353,6 +366,39 @@ class InboundProjectsTest {
             )
         assertTrue(failed.hosts.isEmpty())
         assertEquals("Couldn't list SSH hosts.", failed.error)
+    }
+
+    @Test
+    fun checkSshProject() {
+        fun answer(rest: String) = decode<Inbound.CheckSshProject>(
+            """{ "t": "checkSshProject", "reqId": "r1", $rest }"""
+        ).also { assertEquals("r1", it.reqId) }.answer
+        fun fault(field: SshFault.Field?, words: String) =
+            SshCheckAnswer.Fault(SshFault(field, words))
+
+        assertEquals(SshCheckAnswer.Good, answer(""""ok": true"""))
+        assertEquals(
+            fault(SshFault.Field.Dir, "No folder"),
+            answer(""""ok": true, "fault": { "field": "dir", "words": "No folder" }""")
+        )
+        assertEquals(
+            fault(null, "Odd"),
+            answer(""""ok": true, "fault": { "field": "", "words": "Odd" }""")
+        )
+        assertEquals(
+            fault(null, "Enter a host"),
+            answer(""""ok": false, "error": "Enter a host"""")
+        )
+        assertEquals(
+            SshCheckAnswer.Question(SshQuestion.Trust("ED25519", "SHA256:x")),
+            answer(
+                """"ok": true, "needs": { "kind": "trustHost", "keyType": "ED25519", "fingerprint": "SHA256:x" }"""
+            )
+        )
+        assertEquals(
+            SshCheckAnswer.Question(SshQuestion.Changed(null)),
+            answer(""""ok": true, "identity": { "kind": "changed", "command": null }""")
+        )
     }
 
     @Test

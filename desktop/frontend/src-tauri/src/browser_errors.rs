@@ -1,10 +1,12 @@
-//! The errors and failed requests of a browser tab's page, for the count in its
-//! toolbar. A script of lpm's own (browser_errors.js) is in the page before the
-//! page's scripts and posts a short list as they happen, so nothing polls. The
+//! The errors and failed requests of a browser tab's page, or a mini app's, for
+//! the count in its bar. A script of lpm's own (mobile/shared/web/popup/page-errors.js,
+//! which the phones' mini apps use too) is in the page before the page's scripts
+//! and posts a short list as they happen, so nothing polls. The
 //! message goes to a listener that knows nothing but this list: the tabs'
 //! webviews stay out of every capability and ipc_gate.rs still turns away their
 //! calls. The page could post one itself, so what arrives is untrusted text,
-//! capped in size, number and rate here whatever the script did.
+//! capped in size, number and rate here whatever the script did. A mini app's
+//! page drawn in a frame posts to the window around it, which hands it on.
 use crate::rt::{AppHandle, Webview};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -13,23 +15,18 @@ use std::time::{Duration, Instant};
 use tauri::webview::PageLoadEvent;
 use tauri::{Emitter, Manager};
 
+use crate::page_messages::{self, From};
 use crate::untrusted::{one_line, plain};
 
-#[cfg(target_os = "macos")]
-mod macos;
-#[cfg(windows)]
-mod windows;
-
-const SCRIPT: &str = include_str!("browser_errors.js");
+const SCRIPT: &str = include_str!("../../../../mobile/shared/web/popup/page-errors.js");
 const KEY_SLOT: &str = "__LPM_ERRORS_KEY__";
 const CHANNEL_SLOT: &str = "__LPM_ERRORS_CHANNEL__";
+const PAGE_SLOT: &str = "__LPM_ERRORS_PAGE__";
 /// What the page posts to, and the one field of what it posts.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 const CHANNEL: &str = "lpmPageErrors";
 const CHANGED: &str = "browser-errors-changed";
 
 /// In UTF-16 units, as both engines count a message.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 const MAX_REPORT: usize = 64 * 1024;
 const MAX_ERRORS: usize = 50;
 const MAX_MESSAGE: usize = 1000;
@@ -116,10 +113,24 @@ struct Reported {
     stack: String,
 }
 
+/// A mini app's page within the document lpm wrote it into, for its script
+/// (src/popup/pageOrigin.ts).
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct PageOrigin {
+    name: String,
+    /// Where the files beside it are served, when it has any.
+    base: String,
+    at: u32,
+    added: u32,
+    shift: u32,
+}
+
 #[derive(Default)]
 struct Tab {
     /// The script's name on this tab's pages.
     key: String,
+    /// The window that shows it, when that isn't the main one.
+    window: Option<String>,
     page: String,
     list: PageErrors,
     since: Option<Instant>,
@@ -204,8 +215,9 @@ fn tabs() -> MutexGuard<'static, HashMap<String, Tab>> {
 }
 
 fn changed(app: &AppHandle, id: &str, count: usize) {
+    let window = tabs().get(id).and_then(|tab| tab.window.clone());
     let _ = app.emit_to(
-        "main",
+        window.as_deref().unwrap_or("main"),
         CHANGED,
         Changed {
             id: id.to_string(),
@@ -214,12 +226,13 @@ fn changed(app: &AppHandle, id: &str, count: usize) {
     );
 }
 
-/// The script for a new tab's pages.
-pub(crate) fn script(id: &str) -> String {
+/// The script for a new tab's pages, or for the mini app's `page`.
+pub(crate) fn script(id: &str, page: Option<&PageOrigin>) -> String {
     let key = format!("__lpmErrors_{}", uuid::Uuid::new_v4().simple());
     let script = SCRIPT
         .replace(KEY_SLOT, &format!("{key:?}"))
-        .replace(CHANNEL_SLOT, &format!("{CHANNEL:?}"));
+        .replace(CHANNEL_SLOT, &format!("{CHANNEL:?}"))
+        .replace(PAGE_SLOT, &serde_json::json!(page).to_string());
     tabs().insert(
         id.to_string(),
         Tab {
@@ -232,16 +245,15 @@ pub(crate) fn script(id: &str) -> String {
 
 /// Starts taking the reports of a tab that just opened.
 pub(crate) fn listen(page: &Webview) {
-    #[cfg(target_os = "macos")]
-    macos::listen(page);
-    #[cfg(windows)]
-    windows::listen(page);
+    let (app, id) = (page.app_handle().clone(), page.label().to_string());
+    page_messages::listen(page, CHANNEL, From::Page, move |size, body| {
+        received(&app, &id, size, body)
+    });
     // Its first page may have had something to say before anyone listened.
     ask(page, "again");
 }
 
 /// A message from the tab `id`'s page, `size` long and read only if it's wanted.
-#[cfg_attr(target_os = "linux", allow(dead_code))]
 fn received(app: &AppHandle, id: &str, size: usize, body: impl FnOnce() -> String) {
     let count = {
         let mut tabs = tabs();
@@ -278,6 +290,41 @@ fn ask(page: &Webview, what: &str) {
     let key = tabs().get(page.label()).map(|tab| tab.key.clone());
     if let Some(key) = key {
         let _ = page.eval(format!("window[{key:?}]?.{what}()"));
+    }
+}
+
+/// A report from a mini app's page that `webview` draws in a frame, as the page
+/// posted it; its `id` is one no browser tab has.
+#[tauri::command(async)]
+pub fn framed_page_errors(webview: Webview, id: String, report: String) -> Result<(), String> {
+    if !crate::popup_view::is_tab_label(&id) {
+        return Err(format!("invalid page id {id:?}"));
+    }
+    let app = webview.app_handle();
+    let count = {
+        let mut tabs = tabs();
+        let tab = tabs.entry(id.clone()).or_insert_with(|| Tab {
+            window: Some(webview.label().to_string()),
+            ..Tab::default()
+        });
+        if !tab.admits(Instant::now()) || report.len() > MAX_REPORT {
+            return Ok(());
+        }
+        let report = serde_json::from_str(&report).map_err(|e| e.to_string())?;
+        if !tab.take(report) {
+            return Ok(());
+        }
+        tab.list.errors.len()
+    };
+    changed(app, &id, count);
+    Ok(())
+}
+
+/// A mini app's page drawn in a frame is gone.
+#[tauri::command(async)]
+pub fn forget_page_errors(id: String) {
+    if crate::popup_view::is_tab_label(&id) {
+        forget(&id);
     }
 }
 

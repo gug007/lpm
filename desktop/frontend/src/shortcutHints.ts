@@ -11,6 +11,9 @@ export function enterHint(mods: Mods = {}, glyph = "↵", mac: boolean = isMac):
   return mac ? macMods(mods) + glyph : chordLabel({ ...mods, key: "Enter" }, false);
 }
 
+/** The key that takes a card's main button or sends a reply: "⌘↩" / "Ctrl+Enter". */
+export const PRIMARY_ENTER = enterHint({ meta: true }, "↩");
+
 // A ⌘ chord whose handler also takes plain Ctrl off macOS (a text field's
 // own save, Monaco's CtrlCmd bindings): "⌘S" / "Ctrl+S".
 export function primaryHint(key: string, mac: boolean = isMac): string {

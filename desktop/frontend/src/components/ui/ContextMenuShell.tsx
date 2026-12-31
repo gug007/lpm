@@ -1,7 +1,7 @@
 import { useLayoutEffect, useState, type ReactNode } from "react";
 import { useEventListener } from "../../hooks/useEventListener";
 import { useOutsideClick } from "../../hooks/useOutsideClick";
-import { stepMenuFocus } from "./menuArrowKeys";
+import { inMenuField, stepMenuFocus } from "./menuArrowKeys";
 import { SubmenuCoordinator } from "./submenuCoordinator";
 
 type ContextMenuShellProps = {
@@ -70,8 +70,7 @@ export function ContextMenuShell({
     }
     // Spent by something in the menu that has arrow keys of its own.
     if (e.defaultPrevented || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
-    // A field in the menu keeps its own arrow keys.
-    if ((e.target as Element | null)?.closest?.("input, select, textarea, [contenteditable]")) return;
+    if (inMenuField(e.target)) return;
     if (stepMenuFocus(ref.current, e.key === "ArrowDown" ? 1 : -1)) e.preventDefault();
   }, document);
 

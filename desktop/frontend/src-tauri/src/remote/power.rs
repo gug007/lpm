@@ -1,6 +1,7 @@
 //! Locking or sleeping this computer from a phone, and Sleep When Agents Finish:
-//! once no agent here works or waits for an answer and no automation runs, the
-//! computer tells the phones and goes to sleep.
+//! once no agent here works or waits for an answer, no automation runs and Keep
+//! awake's time after the last agent is over, the computer tells the phones and
+//! goes to sleep. The Keep awake menu offers it too, as Then put it to sleep.
 use crate::rt::AppHandle;
 use crate::syspower::{can_lock, can_sleep, lock_screen, sleep_now};
 use serde_json::{json, Value};
@@ -82,14 +83,42 @@ fn state() -> &'static Mutex<State> {
 }
 
 fn busy(app: &AppHandle) -> Busy {
+    counted(app, true)
+}
+
+/// What has to finish first: as Keep awake counts them, so an agent waiting for
+/// an answer may be left out.
+fn unfinished(app: &AppHandle) -> Busy {
+    counted(app, crate::keepawake_session::counts_waiting())
+}
+
+fn counted(app: &AppHandle, waiting: bool) -> Busy {
     let agents = app
         .try_state::<Arc<crate::status::StatusStore>>()
-        .map(|store| store.live_agent_panes())
+        .map(|store| {
+            if waiting {
+                store.live_agent_panes()
+            } else {
+                store.working_agent_panes()
+            }
+        })
         .unwrap_or_default();
     Busy {
         agents,
         automations: crate::jobs::running_keys(),
     }
+}
+
+/// Sleep When Agents Finish waits, from a phone or the Keep awake menu.
+pub(crate) fn armed() -> bool {
+    state().lock().unwrap().armed.is_some()
+}
+
+/// The Keep awake menu's Then put it to sleep.
+pub(crate) fn sleep_after(app: &AppHandle, on: bool) -> Result<(), String> {
+    let result = set_armed(app, on);
+    armed_changed(app);
+    result
 }
 
 pub(super) fn wire(lock: bool, sleep: bool, armed: bool, busy: &Busy) -> Value {
@@ -103,8 +132,7 @@ pub(super) fn wire(lock: bool, sleep: bool, armed: bool, busy: &Busy) -> Value {
 }
 
 fn current(app: &AppHandle) -> Value {
-    let armed = state().lock().unwrap().armed.is_some();
-    wire(can_lock(), can_sleep(), armed, &busy(app))
+    wire(can_lock(), can_sleep(), armed(), &busy(app))
 }
 
 /// Tells every phone, once per change.
@@ -116,6 +144,13 @@ fn announce(app: &AppHandle) -> Value {
         drop(st);
         super::broadcast_frame(app, json!({ "t": "power", "state": wire }));
     }
+    wire
+}
+
+/// Tells the phones and this computer's Keep awake menu whether it still waits.
+fn armed_changed(app: &AppHandle) -> Value {
+    let wire = announce(app);
+    crate::keepawake_session::refresh();
     wire
 }
 
@@ -156,7 +191,7 @@ pub(super) fn handle(app: &AppHandle, out: &SyncSender<String>, t: &str, v: &Val
         "sleepWhenIdle" => {
             let on = v["on"].as_bool().unwrap_or(true);
             let mut reply = outcome(t, set_armed(app, on));
-            reply["state"] = announce(app);
+            reply["state"] = armed_changed(app);
             reply
         }
         _ => return,
@@ -186,6 +221,9 @@ fn sleep_soon() -> Result<(), String> {
 }
 
 fn set_armed(app: &AppHandle, on: bool) -> Result<(), String> {
+    // Read before locking: Keep awake reads whether this waits under its own lock.
+    let winding_down = on && crate::keepawake_session::winding_down();
+    let now = unfinished(app);
     let mut st = state().lock().unwrap();
     if !on {
         st.armed = None;
@@ -201,8 +239,7 @@ fn set_armed(app: &AppHandle, on: bool) -> Result<(), String> {
             crate::sys::MACHINE
         ));
     }
-    let now = busy(app);
-    if now.idle() {
+    if now.idle() && !winding_down {
         return Err("No agent or automation is working right now. Use Sleep Now instead.".into());
     }
     st.armed = Some(Armed::new(&now));
@@ -216,7 +253,8 @@ fn set_armed(app: &AppHandle, on: bool) -> Result<(), String> {
 fn watch(app: AppHandle, generation: u64) {
     loop {
         std::thread::sleep(POLL);
-        let now = busy(&app);
+        let now = unfinished(&app);
+        let winding_down = crate::keepawake_session::winding_down();
         let mut st = state().lock().unwrap();
         if st.generation != generation {
             return;
@@ -224,14 +262,14 @@ fn watch(app: AppHandle, generation: u64) {
         let Some(armed) = st.armed.as_mut() else {
             return;
         };
-        if !armed.observe(&now, crate::status::now_millis()) {
+        if !armed.observe(&now, crate::status::now_millis()) || winding_down {
             continue;
         }
         let seen = std::mem::take(&mut armed.seen);
         st.armed = None;
         st.generation += 1;
         drop(st);
-        announce(&app);
+        armed_changed(&app);
         let machine = crate::sys::machine_name();
         push(&app, &format!("{machine} is asleep"), &finished_text(&seen));
         std::thread::sleep(PUSH_GRACE);

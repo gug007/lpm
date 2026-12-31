@@ -70,6 +70,8 @@ export interface SupportChat extends AgentPick {
   /** The agent's session, known up front for Claude and once it starts for the others. */
   session?: AgentSessionRef;
   pull?: SupportPull;
+  /** The fix last taken to a GitHub issue. */
+  sentPatch?: string;
   /** The user's answer to whether support helped, once they gave one. */
   helped?: boolean;
 }
@@ -85,6 +87,9 @@ export function isSupportTerminal(id: string | null): boolean {
   const { chat } = useSupportChat.getState();
   return !!id && !!chat && isLive(chat) && chat.terminalId === id;
 }
+
+/** Where the chat keeps what is typed to it. */
+export const supportHistoryKey = (chatId: string) => `support:${chatId}`;
 
 /** Names the download of the chat's source in its progress events. */
 export const supportCloneId = (chatId: string) => `support-${chatId}`;

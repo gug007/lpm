@@ -94,6 +94,8 @@ fun AsksToSave(
     )
 }
 
+private val SENTENCE_ENDS = listOf('.', '!', '?')
+
 @Composable
 private fun title(edit: UnsavedEdit): String {
     val name = edit.name
@@ -110,6 +112,7 @@ private fun title(edit: UnsavedEdit): String {
 private fun message(edit: UnsavedEdit): String {
     val new = edit.name == null
     return edit.blocked?.let {
-        stringResource(if (new) R.string.unsaved_blocked_new else R.string.unsaved_blocked, it)
+        val reason = if (it.lastOrNull() in SENTENCE_ENDS) it else "$it."
+        stringResource(if (new) R.string.unsaved_blocked_new else R.string.unsaved_blocked, reason)
     } ?: stringResource(if (new) R.string.unsaved_lost_new else R.string.unsaved_lost)
 }

@@ -146,4 +146,14 @@ class LaunchpadTest {
             launchpadTabs(listOf(piped, codex), agents).map { it.options.single().takesTask }
         )
     }
+
+    @Test
+    fun `only a command that names the agent needs it on the computer`() {
+        listOf("codex", "codex --yolo", "CODEX_HOME=/tmp codex", "cd api && codex").forEach {
+            assertTrue(it, startsByName(it, "codex"))
+        }
+        listOf("/opt/bin/codex", "npx codex", "codex.exe", "npm test").forEach {
+            assertFalse(it, startsByName(it, "codex"))
+        }
+    }
 }

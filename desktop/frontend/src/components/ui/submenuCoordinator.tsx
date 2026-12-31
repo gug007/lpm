@@ -53,13 +53,16 @@ export function useSubmenuDisclosure(disabled?: boolean) {
     else setLocalOpen(true);
   };
 
-  const scheduleClose = () => {
-    closeTimer.current = window.setTimeout(() => {
-      // Guarded so a sibling that already claimed the slot isn't clobbered.
-      if (coord) coord.setOpenId((cur) => (cur === id ? null : cur));
-      else setLocalOpen(false);
-    }, CLOSE_DELAY);
+  const closeNow = () => {
+    window.clearTimeout(closeTimer.current);
+    // Guarded so a sibling that already claimed the slot isn't clobbered.
+    if (coord) coord.setOpenId((cur) => (cur === id ? null : cur));
+    else setLocalOpen(false);
   };
 
-  return { open, openNow, scheduleClose };
+  const scheduleClose = () => {
+    closeTimer.current = window.setTimeout(closeNow, CLOSE_DELAY);
+  };
+
+  return { open, openNow, closeNow, scheduleClose };
 }

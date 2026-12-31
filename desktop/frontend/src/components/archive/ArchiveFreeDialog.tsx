@@ -1,4 +1,3 @@
-import { trashName } from "../../platform";
 import {
   plural,
   rebuildableBytes,
@@ -18,7 +17,10 @@ function listed(names: string[]): string {
   return shown.length > 1 ? `${shown.slice(0, -1).join(", ")} and ${shown.at(-1)}` : (shown[0] ?? "");
 }
 
-/** Asks before the folders a reinstall recreates go to the Trash. */
+// What the next Start installs, as src-tauri/src/rebuildable.rs tells them.
+const PACKAGES = new Set(["node_modules", "Pods", ".venv"]);
+
+/** Asks before the folders that come back by themselves are deleted. */
 export function ArchiveFreeDialog({
   projects,
   sizes,
@@ -42,18 +44,20 @@ export function ArchiveFreeDialog({
     <ConfirmDialog
       open
       title={`Free ${formatDisk(total)}?`}
-      confirmLabel={`Move to ${trashName()}`}
+      confirmLabel={`Free ${formatDisk(total)}`}
       onCancel={onCancel}
       onConfirm={onConfirm}
       body={
         <div className="flex flex-col gap-2">
           <p>
-            Moves {listed(kinds)} to the {trashName()} in{" "}
+            Deletes {listed(kinds)} in{" "}
             <span className="font-medium text-[var(--text-primary)]">{where}</span>.
           </p>
           <p>
-            Code, git history and setup stay. After Unarchive, install or build again to bring
-            them back.
+            Code, git history and setup stay.{" "}
+            {kinds.some((kind) => PACKAGES.has(kind))
+              ? "The next Start after Unarchive installs the packages again."
+              : "The next build after Unarchive makes them again."}
           </p>
         </div>
       }

@@ -12,6 +12,13 @@ struct DirBrowserView: View {
     let title: String
     let onPick: (String) -> Void
 
+    @State private var naming = false
+    @State private var newName = ""
+    @State private var goingTo = false
+    @State private var typedPath = ""
+    // The typed path the Mac was asked for, until the list shows it.
+    @State private var asked = false
+
     var body: some View {
         List {
             if let listing = model.dirListing {
@@ -20,6 +27,21 @@ struct DirBrowserView: View {
                         model.loadDirs(parent)
                     } label: {
                         Label("Up", systemImage: "arrow.up")
+                    }
+                }
+                Button {
+                    typedPath = ""
+                    goingTo = true
+                } label: {
+                    Label("Go to Folder…", systemImage: "arrow.right.circle")
+                }
+                if model.canMakeDirs {
+                    Button {
+                        newName = ""
+                        model.newDirError = nil
+                        naming = true
+                    } label: {
+                        Label("New Folder…", systemImage: "folder.badge.plus")
                     }
                 }
                 if listing.dirs.isEmpty {
@@ -42,7 +64,7 @@ struct DirBrowserView: View {
             }
         }
         .overlay {
-            if let error = model.dirListingError {
+            if let error = model.dirListingError, !asked {
                 ContentUnavailableView {
                     Label("Can't open that folder", systemImage: "folder.badge.questionmark")
                 } description: {
@@ -54,7 +76,52 @@ struct DirBrowserView: View {
         .navigationBarTitleDisplayMode(.inline)
         .safeAreaInset(edge: .top) { pathHeader }
         .safeAreaInset(edge: .bottom) { useThisFolderBar }
-        .onAppear { model.loadDirs("~") }
+        .onAppear {
+            model.newDirError = nil
+            model.loadDirs("~")
+        }
+        .alert("Go to folder", isPresented: $goingTo) {
+            TextField("Folder path", text: $typedPath)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button("Cancel", role: .cancel) { forgetTypedPath() }
+            Button("Open") {
+                asked = true
+                model.loadDirs(typedPath.trimmingCharacters(in: .whitespacesAndNewlines))
+            }
+            .disabled(typedPath.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } message: {
+            if asked, let error = model.dirListingError { Text(FolderProblem.words(error, path: typedPath)) }
+        }
+        .onChange(of: model.dirListingLoading) { _, loading in
+            if !loading, model.dirListingError == nil { asked = false }
+        }
+        .alert("New folder", isPresented: $naming) {
+            TextField("Folder name", text: $newName)
+            Button("Cancel", role: .cancel) { model.newDirError = nil }
+            Button("Create") { model.makeDir(newName) }
+                .disabled(newName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } message: {
+            if let error = model.newDirError { Text(error) }
+        }
+        // Refused: asks again with what was typed. An alert still closing takes no new one.
+        .task(id: model.newDirError) {
+            guard model.newDirError != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            naming = true
+        }
+        .task(id: model.dirListingError) {
+            guard asked, model.dirListingError != nil else { return }
+            try? await Task.sleep(for: .milliseconds(400))
+            goingTo = true
+        }
+    }
+
+    // The list stays on the folder it showed.
+    private func forgetTypedPath() {
+        guard asked else { return }
+        asked = false
+        model.dirListingError = nil
     }
 
     private func folderRow(_ name: String) -> some View {

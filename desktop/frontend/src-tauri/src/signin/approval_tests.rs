@@ -50,17 +50,39 @@ fn stage_of(id: &str) -> Option<&'static str> {
 
 fn with_login(id: &str, can_fill: bool) -> Request {
     let mut req = request(id);
-    req.login = Some(LoginCard {
-        username: "dev@acme.dev".into(),
+    req.login = Some(card("dev", can_fill));
+    req
+}
+
+fn card(id: &str, can_fill: bool) -> LoginCard {
+    LoginCard {
+        id: id.into(),
+        username: format!("{id}@acme.dev"),
         rule: Rule::Ask,
         code: Code::Ask,
         shared: false,
+        owner: String::new(),
+        last_used: 0,
         can_fill,
+        wrong_password: false,
         sensitive: false,
         kept_on: String::new(),
         via: String::new(),
-    });
-    req
+    }
+}
+
+fn allow(always: bool, login: &str) -> Answer {
+    mac(Decision::Allow {
+        always,
+        login: login.into(),
+    })
+}
+
+fn new_password(password: &str) -> Answer {
+    mac(Decision::NewPassword {
+        password: Zeroizing::new(password.into()),
+        login: String::new(),
+    })
 }
 
 #[test]
@@ -93,7 +115,7 @@ fn deny_takes_it_off_the_list_and_done_needs_signing_in_first() {
 
 #[test]
 fn allow_needs_a_login_lpm_can_type_and_moves_on_to_filling() {
-    let allow = |always| mac(Decision::Allow { always });
+    let allow = |always| allow(always, "");
     let _none = listed(request("t-none"));
     assert!(take_answer("t-none", allow(false)).is_err(), "no login");
     let _failed = listed(with_login("t-failed", false));
@@ -102,7 +124,7 @@ fn allow_needs_a_login_lpm_can_type_and_moves_on_to_filling() {
     take_answer("t-allow", allow(true)).unwrap();
     assert!(matches!(
         rx.try_recv().unwrap().decision,
-        Decision::Allow { always: true }
+        Decision::Allow { always: true, .. }
     ));
     assert_eq!(stage_of("t-allow"), Some(FILLING));
     assert!(take_answer("t-allow", allow(false)).is_err(), "once");
@@ -153,7 +175,7 @@ fn a_sign_in_to_approve_can_be_cancelled_or_taken_over_but_not_answered_with_a_c
 fn cancel_stops_lpm_typing_until_its_too_late() {
     let stop = Stop::default();
     let rx = listed_with(with_login("t-stop", true), Some(stop.clone()));
-    take_answer("t-stop", mac(Decision::Allow { always: false })).unwrap();
+    take_answer("t-stop", allow(false, "")).unwrap();
     assert!(shown("t-stop").can_cancel);
     take_answer("t-stop", mac(Decision::Cancel)).unwrap();
     assert!(stop.stopped());
@@ -170,7 +192,7 @@ fn cancel_stops_lpm_typing_until_its_too_late() {
 fn a_cancel_after_the_sign_in_went_through_is_refused() {
     let stop = Stop::default();
     let _rx = listed_with(with_login("t-late", true), Some(stop.clone()));
-    take_answer("t-late", mac(Decision::Allow { always: false })).unwrap();
+    take_answer("t-late", allow(false, "")).unwrap();
     assert_eq!(past_cancel("t-late"), Some(true));
     assert!(!shown("t-late").can_cancel);
     assert!(take_answer("t-late", mac(Decision::Cancel)).is_err());
@@ -184,7 +206,7 @@ fn a_cancel_and_the_end_of_a_sign_in_never_both_win() {
         let id = format!("t-race-{i}");
         let stop = Stop::default();
         let _rx = listed_with(with_login(&id, true), Some(stop.clone()));
-        take_answer(&id, mac(Decision::Allow { always: false })).unwrap();
+        take_answer(&id, allow(false, "")).unwrap();
         let other = id.clone();
         let cancel = std::thread::spawn(move || take_answer(&other, mac(Decision::Cancel)).is_ok());
         let committed = past_cancel(&id).is_some();
@@ -198,7 +220,7 @@ fn a_cancel_and_the_end_of_a_sign_in_never_both_win() {
 #[test]
 fn a_fill_nothing_can_stop_offers_no_cancel() {
     let _rx = listed(with_login("t-old", true));
-    take_answer("t-old", mac(Decision::Allow { always: false })).unwrap();
+    take_answer("t-old", allow(false, "")).unwrap();
     assert!(!shown("t-old").can_cancel);
     assert!(take_answer("t-old", mac(Decision::Cancel)).is_err());
     assert_eq!(stage_of("t-old"), Some(FILLING));
@@ -311,6 +333,7 @@ fn found(owner: &str, shared: bool, saved_by: &str) -> crate::logins::Found {
             owner: saved_by.into(),
             with: vec![owner.into()],
             saved: 0,
+            item: String::new(),
         },
         shared,
         owner: owner.into(),
@@ -321,10 +344,10 @@ fn found(owner: &str, shared: bool, saved_by: &str) -> crate::logins::Found {
 fn a_login_another_project_shared_is_named_shared_and_isnt_its_to_change() {
     let theirs = found("docs", true, "shop");
     assert!(!theirs.mine());
-    assert!(LoginCard::of(&theirs, "console.acme.dev").shared);
+    assert!(LoginCard::of(&theirs, "console.acme.dev", 0).shared);
     for own in [found("shop", true, "shop"), found("shop", false, "")] {
         assert!(own.mine());
-        assert!(!LoginCard::of(&own, "console.acme.dev").shared);
+        assert!(!LoginCard::of(&own, "console.acme.dev", 0).shared);
     }
 }
 
@@ -346,4 +369,98 @@ fn waiting_stops_once_whoever_asked_has_gone() {
 
     let timed_out = answer_while(&rx, Duration::from_millis(50), tick, || true);
     assert!(timed_out.is_none(), "nobody answered in time");
+}
+
+#[test]
+fn allow_signs_in_with_the_account_picked_on_the_card() {
+    let mut req = with_login("t-pick", true);
+    let mut qa = card("qa", true);
+    qa.rule = Rule::TouchId;
+    let mut mine = card("mine", false);
+    mine.rule = Rule::Myself;
+    req.accounts = vec![card("dev", true), qa, mine];
+    let rx = listed(req);
+    for unknown in ["gone", "mine"] {
+        assert!(take_answer("t-pick", allow(false, unknown)).is_err());
+    }
+    take_answer("t-pick", allow(false, "qa")).unwrap();
+    assert!(matches!(
+        rx.try_recv().unwrap().decision,
+        Decision::Allow { login, .. } if login == "qa"
+    ));
+    let now = shown("t-pick");
+    assert_eq!(now.stage, FILLING);
+    assert_eq!(now.login.unwrap().id, "qa");
+}
+
+#[test]
+fn a_new_password_is_taken_only_after_the_site_refused_the_old_one() {
+    let mut req = with_login("t-password", true);
+    let rx = listed(req.clone());
+    assert!(take_answer("t-password", new_password("n3w")).is_err());
+    assert!(ended("t-password"));
+    drop(rx);
+
+    req.accounts = vec![card("dev", true), card("qa", true)];
+    req.tried(true);
+    assert!(req.accounts[0].wrong_password && !req.accounts[1].wrong_password);
+    let rx = listed(req);
+    assert!(take_answer("t-password", allow(false, "")).is_err());
+    assert!(take_answer("t-password", new_password("")).is_err());
+    take_answer("t-password", new_password("n3w")).unwrap();
+    assert!(matches!(
+        rx.try_recv().unwrap().decision,
+        Decision::NewPassword { password, .. } if password.as_str() == "n3w"
+    ));
+    assert_eq!(stage_of("t-password"), Some(FILLING));
+}
+
+#[test]
+fn my_chrome_is_for_a_site_that_turned_the_agent_browser_away() {
+    let mut req = with_login("t-chrome", false);
+    let rx = listed(req.clone());
+    assert!(take_answer("t-chrome", mac(Decision::MyChrome)).is_err());
+    assert!(ended("t-chrome"));
+    drop(rx);
+
+    req.turned_away = true;
+    let rx = listed(req);
+    take_answer("t-chrome", mac(Decision::SettingUpChrome)).unwrap();
+    assert_eq!(stage_of("t-chrome"), Some(ASKING), "it keeps waiting");
+    take_answer("t-chrome", mac(Decision::MyChrome)).unwrap();
+    assert_eq!(stage_of("t-chrome"), Some(SIGNING_IN));
+    assert_eq!(rx.try_iter().count(), 2);
+}
+
+#[test]
+fn never_ends_a_request_as_deny_does() {
+    let rx = listed(request("t-never"));
+    take_answer("t-never", mac(Decision::Never)).unwrap();
+    assert!(matches!(rx.try_recv().unwrap().decision, Decision::Never));
+    assert_eq!(stage_of("t-never"), None);
+}
+
+#[test]
+fn a_choice_reads_as_the_card_and_older_phones_send_it() {
+    let choice = |json| {
+        serde_json::from_value::<Choice>(json)
+            .unwrap()
+            .into_decision()
+    };
+    assert!(matches!(
+        choice(serde_json::json!({ "decision": "allow", "always": true })),
+        Decision::Allow { always: true, login } if login.is_empty()
+    ));
+    assert!(matches!(
+        choice(serde_json::json!({ "decision": "password", "password": " n3w ", "login": "dev" })),
+        Decision::NewPassword { password, login } if password.as_str() == " n3w " && login == "dev"
+    ));
+    assert!(matches!(
+        choice(serde_json::json!({ "decision": "never" })),
+        Decision::Never
+    ));
+    assert!(matches!(
+        choice(serde_json::json!({ "decision": "something newer" })),
+        Decision::Deny
+    ));
 }

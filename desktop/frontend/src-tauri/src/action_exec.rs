@@ -62,12 +62,44 @@ fn local_command(dir: &str, script: &str) -> Command {
     cmd
 }
 
-/// What `cmd` printed to stdout, held to `TIMEOUT` and `max` bytes. A failure
-/// quotes stderr when the caller piped it, without its full stop: the caller
-/// ends the sentence.
-pub(crate) fn capture(mut cmd: Command, max: usize) -> Result<Vec<u8>, String> {
+/// Why a command's output isn't to be had.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Failure {
+    /// "exited with 1", "took longer than 15s".
+    pub ended: String,
+    /// What it printed to stderr, when the caller piped it.
+    pub said: String,
+}
+
+impl Failure {
+    pub fn new(ended: impl Into<String>, said: impl Into<String>) -> Self {
+        Self {
+            ended: ended.into(),
+            said: said.into(),
+        }
+    }
+
+    /// On one line: how it ended and the last thing it said, without its full
+    /// stop, as the caller ends the sentence.
+    pub fn words(&self) -> String {
+        let last = self
+            .said
+            .lines()
+            .rev()
+            .find_map(|line| first_line_within(line, REASON_MAX));
+        match last {
+            Some(reason) => format!("{}: {}", self.ended, reason.trim_end_matches('.')),
+            None => self.ended.clone(),
+        }
+    }
+}
+
+/// What `cmd` printed to stdout, held to `TIMEOUT` and `max` bytes.
+pub(crate) fn capture(mut cmd: Command, max: usize) -> Result<Vec<u8>, Failure> {
     cmd.stdin(Stdio::null()).stdout(Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| format!("couldn't start: {e}"))?;
+    let mut child = cmd
+        .spawn()
+        .map_err(|e| Failure::new("couldn't start", e.to_string()))?;
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
     let (out_tx, out_rx) = mpsc::channel();
@@ -88,23 +120,26 @@ pub(crate) fn capture(mut cmd: Command, max: usize) -> Result<Vec<u8>, String> {
     };
     let Ok((out, cut)) = out_rx.recv_timeout(TIMEOUT) else {
         stop(&mut child);
-        return Err(format!("took longer than {}s", TIMEOUT.as_secs()));
+        return Err(Failure::new(
+            format!("took longer than {}s", TIMEOUT.as_secs()),
+            "",
+        ));
     };
     if cut {
         stop(&mut child);
-        return Err(format!("printed more than {}", size_words(max)));
+        return Err(Failure::new(
+            format!("printed more than {}", size_words(max)),
+            "",
+        ));
     }
-    let status = child.wait().map_err(|e| e.to_string())?;
+    let status = child.wait().map_err(|e| Failure::new(e.to_string(), ""))?;
     if !status.success() {
         let err = err_rx.recv_timeout(STDERR_WAIT).unwrap_or_default();
         let code = status
             .code()
             .map(|c| format!("exited with {c}"))
             .unwrap_or_else(|| "was stopped".into());
-        return Err(match last_line(&err) {
-            Some(reason) => format!("{code}: {}", reason.trim_end_matches('.')),
-            None => code,
-        });
+        return Err(Failure::new(code, said(&err)));
     }
     Ok(after_start(out))
 }
@@ -130,16 +165,18 @@ fn read_capped(source: impl Read, max: usize) -> (Vec<u8>, bool) {
     (buf, cut)
 }
 
-/// The command's last error line. The interactive login shell's own lines are
-/// passed over: its job-control notices, and the "logout" bash prints after an
-/// `exit`. Wrapping the command in a subshell would avoid that one, but `( )` is
-/// a syntax error in fish.
-fn last_line(text: &[u8]) -> Option<String> {
-    String::from_utf8_lossy(text)
+/// The command's error lines. The interactive login shell's own are left out:
+/// its job-control notices, and the "logout" bash prints after an `exit`.
+/// Wrapping the command in a subshell would avoid that one, but `( )` is a
+/// syntax error in fish.
+fn said(text: &[u8]) -> String {
+    let text = String::from_utf8_lossy(text);
+    let lines: Vec<&str> = text
         .lines()
-        .rev()
         .filter(|line| *line != "logout" && !crate::shellpath::is_job_control_notice(line))
-        .find_map(|line| first_line_within(line, REASON_MAX))
+        .collect();
+    let lines: Vec<String> = lines.into_iter().map(plain_line).collect();
+    lines.join("\n").trim_matches('\n').to_string()
 }
 
 pub(crate) fn size_words(bytes: usize) -> String {
@@ -253,9 +290,27 @@ mod tests {
                      first\n\
                      no token\n\
                      logout\n";
-        assert_eq!(last_line(noisy.as_bytes()).as_deref(), Some("no token"));
+        assert_eq!(said(noisy.as_bytes()), "first\nno token");
         let silent = "bash: no job control in this shell\nlogout\n";
-        assert_eq!(last_line(silent.as_bytes()), None);
+        assert_eq!(said(silent.as_bytes()), "");
+    }
+
+    #[test]
+    fn a_failure_on_one_line_ends_with_the_last_thing_said() {
+        let failed = |said: &str| Failure::new("exited with 1", said);
+        assert_eq!(
+            failed("first\nno token.\n").words(),
+            "exited with 1: no token"
+        );
+        assert_eq!(failed("").words(), "exited with 1");
+    }
+
+    #[test]
+    fn what_a_command_said_reads_without_its_colors() {
+        assert_eq!(
+            said(b"\x1b[31mError:\x1b[0m no\n\n  at x\n"),
+            "Error: no\n\n  at x"
+        );
     }
 
     #[test]

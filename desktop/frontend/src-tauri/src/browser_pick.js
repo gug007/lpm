@@ -4,6 +4,7 @@
 // the page's CSS, CSP and Trusted Types leave it alone.
 (() => {
   const KEY = __LPM_PICK_KEY__;
+  const MAC = __LPM_PICK_MAC__;
   let agent = __LPM_PICK_AGENT__;
   if (window[KEY]) return;
   const W = window;
@@ -14,7 +15,14 @@
   const HINT_GAP = 10;
   const HINT_NEAR = 28;
   const LABEL_ROOM = 24;
+  const MAX_KEPT = 20;
   let result = null;
+  // What the app hears of before the pick is over, in order.
+  const news = [];
+  // The elements and areas picked so far to go together, in order.
+  let kept = [];
+  let nextKept = 1;
+  let shooting = false;
   let finished = false;
   // What the pointer is on, and what's framed: that, or a box around it, with
   // the way back in between.
@@ -45,8 +53,13 @@
   css(area, { ...fixed, border: `2px dashed ${ACCENT}`, background: "rgba(34,211,238,0.10)" });
   css(label, { ...fixed, font: "11px/16px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace", color: "#fff", background: "#0e7490", padding: "2px 6px", "border-radius": "4px", "white-space": "nowrap", "max-width": "70vw", overflow: "hidden", "text-overflow": "ellipsis" });
   css(hint, { ...fixed, display: "block", bottom: `${HINT_GAP}px`, left: "50%", transform: "translateX(-50%)", font: "12px/18px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", color: "#e5e5e5", background: "rgba(26,26,26,0.94)", border: "1px solid #3a3a3a", padding: "5px 10px", "border-radius": "8px", "text-align": "center", "text-wrap": "balance", width: "max-content", "max-width": "calc(100vw - 20px)" });
+  const MORE = MAC ? "⌘-click" : "Ctrl-click";
   const sayHint = () => {
-    hint.textContent = `Click to send an element to ${agent || "the agent"} · ↑ picks the box around it · Shift-drag for an area · Esc to cancel`;
+    const to = agent || "the agent";
+    hint.textContent =
+      kept.length > 0
+        ? `${kept.length} picked · ${MORE} adds or removes one · ↵ sends ${kept.length > 1 ? "them" : "it"} to ${to} · Esc to cancel`
+        : `Click to send an element to ${to} · ${MORE} picks several · ↑ picks the box around it · Shift-drag for an area · Esc to cancel`;
   };
   sayHint();
   shadow.append(box, area, label, hint);
@@ -315,16 +328,99 @@
     for (const [type, fn] of handlers) W.removeEventListener(type, fn, true);
     host.remove();
   };
+  // Once what's drawn here is off the screen, for a picture without it.
+  const onceGone = (run) => {
+    let ran = false;
+    const once = () => {
+      if (ran) return;
+      ran = true;
+      run();
+    };
+    W.requestAnimationFrame(() => W.requestAnimationFrame(once));
+    W.setTimeout(once, 150);
+  };
   const finish = (answer) => {
     if (finished) return;
     finished = true;
     teardown();
     const text = stringify(answer);
-    const settle = () => {
-      if (result === null) result = text;
-    };
-    W.requestAnimationFrame(() => W.requestAnimationFrame(settle));
-    W.setTimeout(settle, 150);
+    onceGone(() => {
+      result = text;
+    });
+  };
+  const sendKept = () => {
+    if (kept.length > 0 && !shooting) finish({ send: true });
+  };
+  // Where one of them is now: an element wherever the page has it, an area where
+  // it was on the page.
+  const spotOf = (one) => {
+    if (!one.el) return { ...one.area, left: one.area.left - W.scrollX, top: one.area.top - W.scrollY };
+    return one.el.isConnected ? one.el.getBoundingClientRect() : null;
+  };
+  const drawKept = () => {
+    kept.forEach((one, i) => {
+      const r = spotOf(one);
+      if (!r) {
+        css(one.frame, { display: "none" });
+        return;
+      }
+      place(one.frame, r);
+      one.badge.textContent = String(i + 1);
+      // Over the frame's corner, or inside it where that's at the page's edge.
+      css(one.badge, { left: `${Math.max(-10, 2 - r.left)}px`, top: `${Math.max(-10, 2 - r.top)}px` });
+    });
+  };
+  const frameFor = () => {
+    const frame = D.createElement("div");
+    const badge = D.createElement("div");
+    css(frame, { ...fixed, border: `2px solid ${ACCENT}`, background: "rgba(34,211,238,0.12)", "border-radius": "3px" });
+    css(badge, { position: "absolute", left: "-10px", top: "-10px", "min-width": "20px", height: "20px", "box-sizing": "border-box", padding: "0 5px", "border-radius": "10px", background: "#0e7490", color: "#fff", font: "600 11px/20px -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif", "text-align": "center" });
+    frame.append(badge);
+    shadow.prepend(frame);
+    return { frame, badge };
+  };
+  const drop = (one) => {
+    one.frame.remove();
+    kept = kept.filter((k) => k !== one);
+    news.push(stringify({ drop: one.key }));
+    drawKept();
+    sayHint();
+  };
+  // The app takes its picture before anything is drawn again (see shot).
+  const keep = (pick, where) => {
+    const key = nextKept++;
+    kept.push({ key, ...where, ...frameFor() });
+    shooting = true;
+    css(host, { visibility: "hidden" });
+    onceGone(() => news.push(stringify({ add: key, pick })));
+    W.setTimeout(shot, 4000);
+  };
+  const shot = () => {
+    if (!shooting) return;
+    shooting = false;
+    css(host, { visibility: "visible" });
+    drawKept();
+    sayHint();
+  };
+  const answer = (pick, where, more) => {
+    if (shooting) return;
+    if (more) {
+      if (kept.length < MAX_KEPT) keep(pick, where);
+      return;
+    }
+    if (kept.length === 0) {
+      finish(pick);
+      return;
+    }
+    if (finished) return;
+    // Those already picked go with it.
+    finished = true;
+    teardown();
+    const last = stringify({ add: nextKept++, pick });
+    onceGone(() => {
+      news.push(last);
+      result = stringify({ send: true });
+    });
   };
   const swallowNextClick = () => {
     const eat = (e) => {
@@ -335,9 +431,16 @@
     W.setTimeout(() => W.removeEventListener("click", eat, true), 500);
   };
   const base = () => ({ url: clip(W.location.href, 2000), title: clip(D.title, 200), viewport: viewportOf() });
-  const pickElement = (el) => {
+  const pickElement = (el, more) => {
+    if (shooting) return;
+    const known = kept.find((one) => one.el === el);
+    if (known) {
+      if (more) drop(known);
+      else sendKept();
+      return;
+    }
     const r = el.getBoundingClientRect();
-    finish({
+    const pick = {
       ...base(),
       kind: "element",
       tag: el.tagName.toLowerCase(),
@@ -346,17 +449,21 @@
       html: openingTag(el),
       component: componentOf(el),
       rect: rectOf(r),
-    });
+    };
+    answer(pick, { el }, more);
   };
-  const pickArea = (r) => {
+  const pickArea = (r, more) => {
     const center = elementAt(r.left + r.width / 2, r.top + r.height / 2);
-    finish({ ...base(), kind: "area", selector: center ? clip(selectorOf(center), 500) : null, component: center ? componentOf(center) : null, rect: rectOf(r) });
+    const pick = { ...base(), kind: "area", selector: center ? clip(selectorOf(center), 500) : null, component: center ? componentOf(center) : null, rect: rectOf(r) };
+    answer(pick, { area: { ...r, left: r.left + W.scrollX, top: r.top + W.scrollY } }, more);
   };
 
   // Pointer events, not mouse events: cancelling pointerdown (which keeps the
   // page from reacting) also stops the engine sending mousedown and mouseup.
+  const several = (e) => (MAC ? e.metaKey : e.ctrlKey);
   on("pointermove", (e) => {
     pointer = { x: e.clientX, y: e.clientY };
+    drawKept();
     if (drag) {
       const r = areaRect(e);
       place(area, r);
@@ -368,7 +475,9 @@
   });
   on("scroll", () => {
     if (hovered && !drag) show(hovered);
+    drawKept();
   });
+  on("resize", drawKept);
   for (const type of ["mousedown", "mouseup", "dblclick", "auxclick", "touchstart", "touchend"]) on(type, block);
   on("pointerdown", (e) => {
     block(e);
@@ -387,7 +496,7 @@
     css(area, { display: "none" });
     if (r.width >= MIN_AREA && r.height >= MIN_AREA) {
       swallowNextClick();
-      pickArea(r);
+      pickArea(r, several(e));
     }
   });
   on("click", (e) => {
@@ -395,7 +504,7 @@
     if (e.button !== 0) return;
     const el = elementAt(e.clientX, e.clientY);
     const picked = !el || el === pointed ? hovered : el;
-    if (picked) pickElement(picked);
+    if (picked) pickElement(picked, several(e));
   });
   on("contextmenu", (e) => {
     block(e);
@@ -405,6 +514,11 @@
     if (e.key === "Escape") {
       block(e);
       finish({ cancel: true });
+      return;
+    }
+    if (e.key === "Enter" && kept.length > 0) {
+      block(e);
+      sendKept();
       return;
     }
     if ((e.key !== "ArrowUp" && e.key !== "ArrowDown") || e.metaKey || e.ctrlKey || e.altKey) return;
@@ -423,7 +537,10 @@
         agent = to;
         sayHint();
       },
+      shot,
+      send: sendKept,
       take() {
+        if (news.length > 0) return news.shift();
         if (result === null) return null;
         delete W[KEY];
         return result;

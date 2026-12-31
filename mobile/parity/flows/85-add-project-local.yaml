@@ -25,9 +25,66 @@ tags: [demo, config, projects]
     timeout: 5000
 - assertVisible: "/Users/demo"
 - assertVisible: "Use This Folder"
+- assertVisible: "New Folder…"
 - waitForAnimationToEnd:
     timeout: 3000
 - takeScreenshot: 2-dir-browser
+# A name that's taken comes back with what was typed.
+- tapOn: "New Folder…"
+- extendedWaitUntil:
+    visible: "New folder"
+    timeout: 5000
+- tapOn: "Folder name"
+- inputText: "Projects"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "Projects already exists"
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2a-name-taken
+- tapOn:
+    text: "Projects"
+    index: 0
+- eraseText
+- inputText: "recipes"
+- tapOn: "Create"
+- extendedWaitUntil:
+    visible: "/Users/demo/recipes"
+    timeout: 5000
+- assertVisible: "No folders here."
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2b-new-folder
+# A typed path opens at once; one that isn't there says so and keeps the list.
+- tapOn: "Go to Folder…"
+- extendedWaitUntil:
+    visible: "Go to folder"
+    timeout: 5000
+- tapOn: "Folder path"
+- inputText: "/srv/shop"
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "There is no folder /srv/shop on your Mac."
+    timeout: 5000
+- waitForAnimationToEnd:
+    timeout: 3000
+- takeScreenshot: 2c-no-such-folder
+- tapOn:
+    text: "/srv/shop"
+    index: 0
+- eraseText
+- inputText: "~/Projects"
+- tapOn: "Open"
+- extendedWaitUntil:
+    visible: "design-system"
+    timeout: 5000
+- assertVisible: "/Users/demo/Projects"
+- tapOn: "Up"
+- extendedWaitUntil:
+    visible: "Developer"
+    timeout: 5000
+- assertVisible: "recipes"
 - tapOn: "Developer"
 - extendedWaitUntil:
     visible: "playground"

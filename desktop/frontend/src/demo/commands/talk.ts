@@ -41,7 +41,17 @@ function demoSteps(lower: string, project: TalkProjectOption): TalkPlan | null {
   if (action && /\brun\b/.test(lower)) {
     return fullTalkPlan({
       kind: "steps",
-      steps: [{ do: "action", project: project.name, services: [], action: action.name, label: action.label }],
+      steps: [
+        {
+          do: "action",
+          project: project.name,
+          services: [],
+          action: action.name,
+          label: action.label,
+          cmd: action.cmd,
+          page: action.page,
+        },
+      ],
     });
   }
   const verb = VERBS.find((v) => new RegExp(`^${v}\\b`).test(lower));

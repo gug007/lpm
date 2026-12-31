@@ -1,7 +1,7 @@
 //! The commands and files behind an action's popup. A command runs the way a
 //! label's does (see `action_exec`), and every failure comes back as words a
 //! card can show.
-use crate::action_exec::{self, size_words};
+use crate::action_exec::{self, size_words, Failure};
 use crate::config::SshSettings;
 use std::path::Path;
 use std::process::Stdio;
@@ -13,9 +13,12 @@ pub(crate) fn run(
     dir: &str,
     script: &str,
     max: usize,
-) -> Result<String, String> {
+) -> Result<String, Failure> {
     if ssh.is_none() && !Path::new(dir).is_dir() {
-        return Err(format!("couldn't start: the folder {dir} doesn't exist"));
+        return Err(Failure::new(
+            "couldn't start",
+            format!("the folder {dir} doesn't exist"),
+        ));
     }
     let mut cmd = action_exec::command(ssh, dir, script);
     cmd.stderr(Stdio::piped());
@@ -37,7 +40,7 @@ pub(crate) fn read_file(
         let script = format!("cat -- {}", crate::config::quote_remote_path(path));
         return run(Some(ssh), dir, &script, max)
             .map(|text| (text, None))
-            .map_err(|e| format!("Couldn't read {path} on the host: {e}."));
+            .map_err(|e| format!("Couldn't read {path} on the host: {}.", e.words()));
     }
     let file = Path::new(dir)
         .join(crate::config::expand_home(path))
@@ -97,20 +100,21 @@ mod tests {
             1024,
         )
         .unwrap_err();
-        assert_eq!(err, "exited with 3: no token");
+        assert_eq!(err.words(), "exited with 3: no token");
+        assert_eq!(err.said, "first\nno token");
     }
 
     #[test]
     fn too_much_output_is_stopped() {
         let tmp = dir();
         let err = run(None, &tmp.path().to_string_lossy(), "yes", 1024).unwrap_err();
-        assert!(err.starts_with("printed more than"), "{err}");
+        assert!(err.ended.starts_with("printed more than"), "{err:?}");
     }
 
     #[test]
     fn a_missing_folder_is_named() {
         let err = run(None, "/no/such/folder/here", "true", 1024).unwrap_err();
-        assert!(err.contains("/no/such/folder/here"), "{err}");
+        assert!(err.said.contains("/no/such/folder/here"), "{err:?}");
     }
 
     #[test]

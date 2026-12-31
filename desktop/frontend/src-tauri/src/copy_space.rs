@@ -2,15 +2,20 @@
 // dependencies and build files: the folders the Disk space page finds in it, by
 // the same rules (rebuildable.rs). Code, uncommitted changes, .env files and
 // anything git tracks stay.
+use crate::foldersize::{self, Measured};
 use crate::project_size;
 use crate::rt::AppHandle;
 use crate::ttl_cache::TtlCache;
-use crate::{config, deletable, disk, foldersize, rebuildable};
+use crate::{config, deletable, disk, rebuildable};
 use serde::Serialize;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 static USES: TtlCache<PathBuf, CopyUse> = TtlCache::new(Duration::from_secs(300));
+
+/// What going through a copy's files found: when it was last used is asked right
+/// before what it takes, and both come from the same walk.
+static WALKS: TtlCache<PathBuf, Measured> = TtlCache::new(Duration::from_secs(60));
 
 pub(crate) const DEPENDENCIES: &str = "node_modules";
 
@@ -72,19 +77,29 @@ fn measure(root: &Path) -> CopyUse {
     let inside = deletable::folders_inside(root).unwrap_or_default();
     let found = rebuildable::find(root, &inside).folders;
     CopyUse {
-        bytes: foldersize::measure(root, &[]).bytes,
+        bytes: WALKS
+            .get_or(root.to_path_buf(), || foldersize::measure(root, &[]))
+            .bytes,
         freeable: found.into_iter().map(|f| (f.path, f.bytes)).collect(),
     }
 }
 
-fn measured(root: &Path) -> CopyUse {
+pub(crate) fn measured(root: &Path) -> CopyUse {
     USES.get_or(root.to_path_buf(), || measure(&deletable::real(root)))
+}
+
+/// Goes through the copy's files now, however lately that was done.
+pub(crate) fn walk(root: &Path) -> Measured {
+    let root = deletable::real(root);
+    let found = foldersize::measure(&root, &[]);
+    WALKS.keep(root, found);
+    found
 }
 
 /// Measure `root` afresh next time, after something under it was freed.
 pub(crate) fn forget(root: &Path) {
     USES.forget(&root.to_path_buf());
-    project_size::forget(root);
+    WALKS.forget(&deletable::real(root));
 }
 
 fn is_running(name: &str) -> bool {

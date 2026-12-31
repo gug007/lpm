@@ -76,7 +76,11 @@ afterEach(() => {
 it("reads the answer as it shows, then offers to stop", () => {
   expect(button()!.getAttribute("aria-label")).toBe("Read aloud");
   act(() => button()!.click());
-  expect(calls.read).toHaveBeenCalledWith("Hello there, world. Goodbye now.", "the answer", ORIGIN);
+  expect(calls.read).toHaveBeenCalledWith(
+    expect.objectContaining({ text: "Hello there, world. Goodbye now.", parts: [0] }),
+    "the answer",
+    ORIGIN,
+  );
 
   act(() => stores.tts.setState({ status: "playing", source: "the answer", at: 0 }));
   expect(button()!.getAttribute("aria-label")).toBe("Stop reading");

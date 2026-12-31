@@ -9,7 +9,8 @@ import { projects } from "./state";
 let mode: KeepAwakeMode = "agents";
 let endsAt: number | null = null;
 let agentsAfter = false;
-let prefs: Required<KeepAwakePrefs> = { tailMinutes: 5, screen: true, battery: true, floor: 20 };
+let sleepAfter = false;
+let prefs = { tailMinutes: 5, screen: true, battery: true, floor: 20, countWaiting: true };
 const agentsAtWork = () => (projects.size > 0 ? 1 : 0);
 
 function state() {
@@ -26,6 +27,13 @@ function state() {
     mode,
     active,
     agents,
+    waiting: 0,
+    agentsAfter,
+    sharing: false,
+    reach: null,
+    sleepAfter,
+    canSleep: true,
+    canLock: true,
     endsIn: endsAt === null ? null : endsAt - Date.now(),
     ...prefs,
     power: active ? "awake" : "idle",
@@ -55,14 +63,17 @@ export const keepAwakeCommands: CommandMap = {
       endsAt = Math.max(endsAt ?? 0, Date.now() + ms);
       return changed();
     }
+    agentsAfter = choice === "timed" && (mode === "agents" || agentsAfter);
     mode = choice;
-    agentsAfter = false;
     endsAt = mode === "timed" ? Date.now() + ms : null;
     return changed();
   },
   keep_awake_set_prefs: ({ prefs: patch }) => {
-    prefs = { ...prefs, ...(patch as KeepAwakePrefs) };
+    const { sleepAfter: sleep, ...rest } = patch as KeepAwakePrefs;
+    sleepAfter = sleep ?? sleepAfter;
+    prefs = { ...prefs, ...rest };
     return changed();
   },
+  keep_awake_lock: () => null,
   keep_awake_lid: () => ({ lid: "sleeps", onPower: false }),
 };
