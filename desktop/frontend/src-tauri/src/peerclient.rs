@@ -11,7 +11,7 @@
 //
 // Style matches the rest of the codebase: std::thread + blocking tungstenite, one
 // thread per connection, no tokio in the connection path.
-use crate::linkwatch::{InboundWatch, Pace, Woke, WAKE};
+use crate::linkwatch::{nothing_yet, InboundWatch, Pace, Woke, WAKE};
 use crate::peer::{self, PeerEntry, SharedConfig, LAST_FRAME_GRACE};
 use crate::rt::AppHandle;
 use crate::sys::MACHINE;
@@ -2810,10 +2810,7 @@ fn connect_session(
                         break;
                     }
                 }
-                Err(WsError::Io(ref e))
-                    if e.kind() == std::io::ErrorKind::WouldBlock
-                        || e.kind() == std::io::ErrorKind::TimedOut =>
-                {
+                Err(WsError::Io(ref e)) if nothing_yet(e.kind()) => {
                     if last_heard.elapsed() >= LINGER {
                         reading = false;
                         let _ = ws.flush();
@@ -2837,10 +2834,7 @@ fn connect_session(
                             other => break other,
                         }
                     }
-                    Err(WsError::Io(ref e))
-                        if e.kind() == std::io::ErrorKind::WouldBlock
-                            || e.kind() == std::io::ErrorKind::TimedOut =>
-                    {
+                    Err(WsError::Io(ref e)) if nothing_yet(e.kind()) => {
                         break Ok(true)
                     }
                     Err(_) => break Ok(false),

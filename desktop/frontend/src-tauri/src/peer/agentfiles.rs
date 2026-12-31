@@ -298,13 +298,17 @@ fn resolve(policy: Policy, v: &Value) -> Result<Value, String> {
 /// The folder a read names: one the setting opens, or the one `device`'s own
 /// run just finished in, whose results it copies whatever the setting says.
 fn readable_root(policy: Policy, device: &str, v: &Value) -> Result<Root, String> {
+    let run = str_arg(v, "run");
     if let Some(path) =
-        canonical(str_arg(v, "cwd")).filter(|p| super::agentwork::readable(device, p))
+        canonical(str_arg(v, "cwd")).filter(|p| super::agentwork::readable(device, run, p))
     {
         return Ok(Root {
             path,
             holds_lpm: false,
         });
+    }
+    if !run.is_empty() {
+        return Err("that command's turn is over, so its files may be another one's by now".into());
     }
     policy.allows(false)?;
     Root::new(policy, v)
@@ -446,6 +450,25 @@ mod tests {
         assert!(resolve(off, &v).is_err());
         assert!(manifest(off, "mac", &json!({ "cwd": "/tmp", "paths": ["x"] })).is_err());
         assert!(read(off, "mac", &json!({ "cwd": "/tmp", "pieces": [] })).is_err());
+    }
+
+    #[test]
+    fn a_late_copy_gets_nothing_even_where_the_folder_is_open_to_all() {
+        let open = Policy {
+            access: Access::Read,
+            scope: Scope::Home,
+            run: true,
+        };
+        let v = json!({ "cwd": home().unwrap(), "run": "over", "pieces": [], "paths": [] });
+        for err in [
+            read(open, "mac", &v).unwrap_err(),
+            manifest(open, "mac", &v).unwrap_err(),
+        ] {
+            assert!(err.contains("turn is over"), "{err}");
+        }
+        let mut plain = v.clone();
+        plain.as_object_mut().unwrap().remove("run");
+        assert!(read(open, "mac", &plain).is_ok(), "an ordinary copy");
     }
 
     #[test]

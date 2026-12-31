@@ -25,7 +25,7 @@
 use crate::rt::AppHandle;
 use serde::Serialize;
 use serde_json::Value;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Mutex;
 use tauri::{Emitter, Manager, State};
 
@@ -179,9 +179,18 @@ impl ControlState {
     /// ids whose owner changed, with the new owner, so the caller broadcasts just
     /// those.
     pub fn drop_surface(&self, who: &Owner) -> Vec<(String, Option<Owner>)> {
+        self.drop_surface_but(who, &HashSet::new())
+    }
+
+    /// [`Self::drop_surface`], leaving the terminals `kept` as they are.
+    pub(crate) fn drop_surface_but(
+        &self,
+        who: &Owner,
+        kept: &HashSet<String>,
+    ) -> Vec<(String, Option<Owner>)> {
         let ids: Vec<String> = self.terminals.lock().unwrap().keys().cloned().collect();
         let mut changed = Vec::new();
-        for id in ids {
+        for id in ids.into_iter().filter(|id| !kept.contains(id)) {
             let (new, did_change) = self.unpresent(&id, who);
             if did_change {
                 changed.push((id, new));
@@ -365,6 +374,18 @@ mod tests {
         assert_eq!(changed[0].0, "b");
         assert!(changed[0].1.is_none());
         assert!(owns(&s, "a", &w("main")));
+    }
+
+    #[test]
+    fn a_surface_keeps_the_terminals_it_still_follows() {
+        let s = ControlState::default();
+        s.present("a", w("detached"));
+        s.present("a", w("main"));
+        s.present("b", w("detached"));
+        let changed = s.drop_surface_but(&w("detached"), &HashSet::from(["a".to_string()]));
+        assert_eq!(changed.len(), 1);
+        assert_eq!(changed[0].0, "b");
+        assert!(owns(&s, "a", &w("detached")));
     }
 
     fn away(name: &str) -> Owner {

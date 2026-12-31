@@ -17,6 +17,7 @@ use crate::rt::AppHandle;
 use crate::runfolder::Sent;
 use crate::runsetup::Setup;
 use crate::workruns::{self, Run};
+use crate::workwaits::{SentTo, Why};
 use crate::{agentgrant, worksharing};
 use base64::engine::general_purpose::STANDARD as B64;
 use base64::Engine;
@@ -307,7 +308,10 @@ fn run_there(
                 writeln!(w, "PROGRESS {stream} {}", hex::encode(&bytes))
             }
             Ok(Event::Queued(behind)) => {
-                menu.iter().for_each(|m| m.waits());
+                if let Some(m) = menu {
+                    m.waits();
+                    m.kept_by(slug, Some(Why::Busy));
+                }
                 writeln!(w, "PROGRESS queued {}", hex::encode(behind))
             }
             Ok(Event::Started) => {
@@ -374,12 +378,16 @@ fn run(
     let setup = Setup::of(&ask.project, &code.root, &sent);
     let what = Some((&code, setup.as_ref()));
     approve(app, w, &computer, &ask, &cwd, what, &who)?;
+    let sent_to = SentTo {
+        on: computer.slug.clone(),
+        prefer: String::new(),
+    };
     let along = Along {
         code: &code,
         sent: &sent,
         setup: setup.as_ref(),
         turn: None,
-        run: &Run::new(app, &ask.project, &ask.command),
+        run: &Run::new(app, &ask.project, &ask.command, sent_to),
     };
     Ok(run_on(app, w, &computer, &ask, &cwd, Some(along), &who)?)
 }

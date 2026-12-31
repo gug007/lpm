@@ -6,7 +6,7 @@
 // on the network gets (peer/guest.rs).
 mod guest;
 
-use crate::linkwatch::{InboundWatch, Pace, Woke};
+use crate::linkwatch::{nothing_yet, InboundWatch, Pace, Woke};
 use crate::peer::drain;
 use crate::rt::AppHandle;
 use crate::sharenoise;
@@ -14,7 +14,6 @@ use crate::sharerelaydial::{dial, RelayWs};
 use guest::{welcome, Inbox, Wake};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::io;
 use std::sync::mpsc::{self, SyncSender, TrySendError};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 use std::time::{Duration, Instant};
@@ -160,7 +159,7 @@ enum Out {
 }
 
 fn waiting(e: &WsError) -> bool {
-    matches!(e, WsError::Io(e) if e.kind() == io::ErrorKind::WouldBlock || e.kind() == io::ErrorKind::TimedOut)
+    matches!(e, WsError::Io(e) if nothing_yet(e.kind()))
 }
 
 fn parse_conn(hex_id: &str) -> Option<ConnId> {

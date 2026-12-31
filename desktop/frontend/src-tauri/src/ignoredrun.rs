@@ -34,6 +34,8 @@ pub(crate) struct Remote<'a> {
 pub(crate) struct AgentCopy {
     /// Files already there may be replaced.
     pub force: bool,
+    /// The run whose results it copies back, or nothing.
+    pub run: String,
 }
 
 impl Remote<'_> {
@@ -59,6 +61,9 @@ impl Remote<'_> {
         frame["cwd"] = json!(self.cwd);
         if let Some(agent) = &self.agent {
             frame["force"] = json!(agent.force);
+            if !agent.run.is_empty() {
+                frame["run"] = json!(agent.run);
+            }
         }
         self.hub.peer_request(&self.slug, timeout, frame)
     }

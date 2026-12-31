@@ -725,7 +725,10 @@ for 30 days.
   the same (`runresults.rs`): an earlier run's, for the client to leave. Until `{
   "t": "agentWorkDone", "id", "work" }`, the command's id and the transfer's, or
   until the connection goes, that computer may read `root` with `agentManifest`
-  and `agentRead` whatever its `files` setting says.
+  and `agentRead` whatever its `files` setting says. They name the command as
+  `run`, and are refused once its turn is over: the next run uses the same folder.
+  A client keeps one connection, so one that has said nothing for 60 seconds is
+  closed when the client is here on another it opened since.
 
 `--on any` (client `agentany.rs`, `agentlook.rs` and `agentrace.rs`, host
 `peer/agentturn.rs`, same feature) picks the computer before it sends anything,
@@ -753,7 +756,10 @@ runs or waits (`workruns.rs`). `--on any` leaves those out, this
 computer included, and fails when none is left; `--on NAME` and `--on here` don't
 look at it. `work-sharing-changed` is forwarded to a computer showing the project.
 Once a run is over, how long it waited and ran and on which computer goes to
-`~/.lpm/work-runs.jsonl` on the computer that asked for it. `work_history` with
+`~/.lpm/work-runs.jsonl` on the computer that asked for it, with how it was sent
+(`sentTo`: `on` and `prefer`) and how long each computer kept it waiting (`waits`,
+in milliseconds) for another command (`busy`), for memory or disk (`room`) or for a
+person's yes (`answer`) (`workwaits.rs`). `work_history` with
 `{ project, period }`, where the period is `today`, `week` (from Monday) or `month`
 (from the 1st), answers the menu's time saved and its list of what is done from there
 (`worksaved.rs`): the time saved is how long the computers worked in all, less how

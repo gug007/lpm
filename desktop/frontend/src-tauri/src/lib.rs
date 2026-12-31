@@ -804,6 +804,7 @@ mod workoutput;
 mod workruns;
 mod worksaved;
 mod worksharing;
+mod workwaits;
 mod worktree_files;
 mod worktree_start;
 mod wsl;

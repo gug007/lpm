@@ -184,3 +184,11 @@ fn watching_again_puts_back_the_watch_read_timeout() {
     watch.resume();
     assert_eq!(watch.tcp.read_timeout().unwrap(), Some(WATCH_TICK));
 }
+
+#[test]
+fn a_link_that_died_is_not_taken_for_a_quiet_one() {
+    use io::ErrorKind::*;
+    assert!(nothing_yet(WouldBlock));
+    assert_eq!(nothing_yet(TimedOut), cfg!(windows));
+    assert!(!nothing_yet(ConnectionReset));
+}

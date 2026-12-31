@@ -342,7 +342,10 @@ impl<'h> Plan<'h> {
                 hub: self.hub,
                 slug: c.slug.clone(),
                 cwd: spot.root.clone(),
-                agent: Some(AgentCopy { force: !source }),
+                agent: Some(AgentCopy {
+                    force: !source,
+                    run: String::new(),
+                }),
             }),
         }
     }

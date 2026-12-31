@@ -28,6 +28,7 @@ use crate::runresults::Before;
 use crate::runroom::{self, InUse};
 use crate::runsetup::{self, Setup};
 use crate::workruns::{self, Run};
+use crate::workwaits::SentTo;
 use serde_json::{json, Value};
 use std::io::{ErrorKind, Write};
 use std::sync::Arc;
@@ -310,12 +311,16 @@ fn find(
         let setup = Setup::of(&ask.project, &code.root, &sent);
         Ok((sent, setup))
     })?;
+    let sent_to = SentTo {
+        on: ask.on.clone(),
+        prefer: prefer.clone(),
+    };
     let job = Job {
         app: app.clone(),
         hub,
         prefer,
         setup,
-        run: Run::new(app, &ask.project, &ask.command),
+        run: Run::new(app, &ask.project, &ask.command, sent_to),
         ask,
         code,
         sent,

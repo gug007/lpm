@@ -53,10 +53,15 @@ fn a_run_starts_in_its_folder_and_holds_its_turn_until_its_results_are_copied() 
     assert_eq!(results["changed"], json!(["app/report.txt"]));
 
     let real = std::fs::canonicalize(&folder).unwrap();
-    assert!(!readable("mac-a", &real), "not before the run is over");
+    assert!(
+        !readable("mac-a", "c1", &real),
+        "not before the run is over"
+    );
     landed.hold(901, "c1", "mac-a");
-    assert!(readable("mac-a", &real));
-    assert!(!readable("mac-b", &real));
+    assert!(readable("mac-a", "c1", &real));
+    assert!(!readable("mac-b", "c1", &real));
+    assert!(!readable("mac-a", "c0", &real), "the run before it");
+    assert!(readable("mac-a", "", &real), "an older lpm names none");
 
     let second = arrived(&root, &folder, "mac-a", "w2");
     let (tx, rx) = std::sync::mpsc::channel();
@@ -72,7 +77,7 @@ fn a_run_starts_in_its_folder_and_holds_its_turn_until_its_results_are_copied() 
     assert!(folder.join("app/report.txt").exists());
     drop_conn(901);
     next.join().unwrap();
-    assert!(!readable("mac-a", &real));
+    assert!(!readable("mac-a", "c1", &real));
     assert!(!folder.join("app/report.txt").exists());
 }
 
@@ -146,4 +151,26 @@ fn a_command_without_code_claims_nothing_and_a_path_out_is_refused() {
         .is_none());
     let out = json!({ "work": { "id": "x", "sub": "../elsewhere" } });
     assert!(claim("mac-a", 900, &out).is_err());
+}
+
+/// A run of `device`'s on `conn_id` that is over and holds its turn.
+pub(crate) fn hold_for_test(conn_id: u64, id: &str, device: &str, folder: &Path) {
+    let turn = HEAVY.turn("a finished run", &|| true, |_| {}).unwrap();
+    let holding = Held {
+        device: device.into(),
+        folder: folder.to_path_buf(),
+        _in_use: InUse::of(folder),
+        _turn: turn,
+    };
+    held().insert((conn_id, id.into()), holding);
+}
+
+/// Stands in the line as `what`, and hears when its turn came.
+pub(crate) fn next_for_test(what: &'static str) -> std::sync::mpsc::Receiver<()> {
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        let _turn = HEAVY.turn(what, &|| true, |_| {});
+        let _ = tx.send(());
+    });
+    rx
 }

@@ -1,7 +1,9 @@
 //! Which paired machines are connected here right now, for their rows in
-//! Settings. Said when one joins or leaves, never polled for.
+//! Settings. Said when one joins or leaves, never polled for. A machine that came
+//! back on a new link has its old one ended here, with what its agents held on it.
 use super::PeerHub;
 use std::collections::{HashMap, HashSet};
+use std::net::{Shutdown, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -9,7 +11,8 @@ pub(super) const CHANGED_EVENT: &str = "peer-devices-changed";
 
 /// A machine pings every 20 seconds. One this quiet went to sleep or off the
 /// network without saying so. Its link is left alone, as it may carry on where
-/// it was once it's back.
+/// it was once it's back, until the machine is here on another one it opened
+/// since: it keeps one at a time and never goes back to the one before.
 const QUIET_AFTER: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
@@ -19,8 +22,12 @@ pub(super) struct Presence {
 
 struct Link {
     device_id: String,
+    joined: Instant,
     heard: Arc<Mutex<Instant>>,
     quiet: bool,
+    tcp: Option<TcpStream>,
+    /// Ended for a newer one; its own thread may take a while to see that.
+    ended: bool,
 }
 
 fn here(links: &HashMap<u64, Link>) -> HashSet<String> {
@@ -49,12 +56,43 @@ impl Presence {
     /// links don't look themselves: one writing to a machine that is gone waits
     /// on that for minutes.
     pub(super) fn sweep(&self, now: Instant) -> bool {
-        self.moved(|links| {
+        let moved = self.moved(|links| {
             for link in links.values_mut() {
                 let heard = *link.heard.lock().unwrap();
                 link.quiet = now.saturating_duration_since(heard) >= QUIET_AFTER;
             }
-        })
+        });
+        for (conn_id, tcp) in self.replaced() {
+            // Its thread may be stuck writing to it, so what it held goes from here.
+            let _ = tcp.map(|tcp| tcp.shutdown(Shutdown::Both));
+            super::end_agent_work(conn_id);
+        }
+        moved
+    }
+
+    /// The quiet links of machines that are here on another one, each said once.
+    /// That one was opened after the quiet one last said something: two copies of
+    /// lpm that sign in as the same machine have theirs side by side.
+    fn replaced(&self) -> Vec<(u64, Option<TcpStream>)> {
+        let mut links = self.links.lock().unwrap();
+        let live: Vec<(String, Instant)> = links
+            .values()
+            .filter(|l| !l.quiet)
+            .map(|l| (l.device_id.clone(), l.joined))
+            .collect();
+        let back = |l: &Link| {
+            let heard = *l.heard.lock().unwrap();
+            live.iter()
+                .any(|(device, joined)| *device == l.device_id && *joined > heard)
+        };
+        links
+            .iter_mut()
+            .filter(|(_, l)| l.quiet && !l.ended && back(l))
+            .map(|(id, link)| {
+                link.ended = true;
+                (*id, link.tcp.take())
+            })
+            .collect()
     }
 }
 
@@ -76,8 +114,11 @@ impl Here {
         let heard = Arc::new(Mutex::new(Instant::now()));
         let link = Link {
             device_id: device_id.to_string(),
+            joined: Instant::now(),
             heard: heard.clone(),
             quiet: false,
+            tcp: None,
+            ended: false,
         };
         let here = Here {
             hub: hub.clone(),
@@ -89,6 +130,21 @@ impl Here {
             links.insert(conn_id, link);
         });
         here
+    }
+
+    /// The connection to close when the machine is back on another one.
+    pub(super) fn carried_by(&self, tcp: &TcpStream) {
+        if let Some(link) = self
+            .hub
+            .inner
+            .presence
+            .links
+            .lock()
+            .unwrap()
+            .get_mut(&self.conn_id)
+        {
+            link.tcp = tcp.try_clone().ok();
+        }
     }
 
     pub(super) fn heard(&self) {
@@ -113,9 +169,14 @@ impl Drop for Here {
 
 #[cfg(test)]
 mod tests {
+    use super::super::agentwork;
     use super::*;
     use std::cell::Cell;
+    use std::io::Read;
+    use std::net::TcpListener;
     use std::rc::Rc;
+
+    const SOON: Duration = Duration::from_millis(300);
 
     fn joined(hub: &PeerHub, conn_id: u64, device: &str, told: &Rc<Cell<u32>>) -> Here {
         let told = told.clone();
@@ -159,5 +220,75 @@ mod tests {
         presence.sweep(Instant::now() + QUIET_AFTER);
         drop(link);
         assert_eq!(told.get(), 1, "leaving after going quiet is no news");
+    }
+
+    /// The link stopped carrying anything a while ago, and nothing said so.
+    fn went_quiet(link: &Here) {
+        *link.heard.lock().unwrap() = Instant::now() - QUIET_AFTER;
+    }
+
+    #[test]
+    fn a_machine_back_on_a_new_link_frees_the_turn_its_old_one_held() {
+        let (hub, told) = (PeerHub::default(), Rc::default());
+        let dir = tempfile::tempdir().unwrap();
+        let old = joined(&hub, 7101, "air", &told);
+        agentwork::hold_for_test(7101, "run-1", "air", dir.path());
+        let next = agentwork::next_for_test("npm test");
+        assert!(next.recv_timeout(SOON).is_err(), "it isn't its turn yet");
+
+        went_quiet(&old);
+        hub.inner.presence.sweep(Instant::now());
+        assert!(next.recv_timeout(SOON).is_err(), "it may only be asleep");
+        let _new = joined(&hub, 7102, "air", &told);
+        let (out, _replies) = std::sync::mpsc::sync_channel(8);
+        let done = serde_json::json!({ "id": "run-1", "work": "w" });
+        agentwork::handle(&hub, &out, "air", 7102, "agentWorkDone", &done);
+        hub.inner.presence.sweep(Instant::now());
+        let went = next.recv_timeout(Duration::from_secs(5));
+        agentwork::drop_conn(7101);
+        assert!(went.is_ok(), "the line stayed stuck");
+    }
+
+    #[test]
+    fn a_second_copy_of_lpm_on_a_machine_does_not_end_the_first_ones_link() {
+        let (hub, told) = (PeerHub::default(), Rc::default());
+        let app = joined(&hub, 7301, "air", &told);
+        let dev = joined(&hub, 7302, "air", &told);
+        app.heard();
+        let woke = Instant::now() + QUIET_AFTER;
+        *dev.heard.lock().unwrap() = woke;
+        hub.inner.presence.sweep(woke);
+        let links = hub.inner.presence.links.lock().unwrap();
+        assert!(links[&7301].quiet && !links[&7302].quiet);
+        assert!(!links[&7301].ended, "it may carry on where it was");
+    }
+
+    #[test]
+    fn only_the_quiet_link_a_machine_left_for_a_newer_one_is_closed() {
+        let (hub, told) = (PeerHub::default(), Rc::default());
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let carried = |link: &Here| {
+            let far = TcpStream::connect(listener.local_addr().unwrap()).unwrap();
+            let (near, _) = listener.accept().unwrap();
+            link.carried_by(&near);
+            far.set_read_timeout(Some(SOON)).unwrap();
+            (near, far)
+        };
+        let is_closed = |(_, far): &mut (TcpStream, TcpStream)| matches!(far.read(&mut [0]), Ok(0));
+        let old = joined(&hub, 7201, "air", &told);
+        let mut old_tcp = carried(&old);
+        let new = joined(&hub, 7202, "air", &told);
+        let mut new_tcp = carried(&new);
+        let other = joined(&hub, 7203, "pro", &told);
+        let mut other_tcp = carried(&other);
+        went_quiet(&other);
+        hub.inner.presence.sweep(Instant::now());
+        assert!(!is_closed(&mut old_tcp), "it still talks");
+        went_quiet(&old);
+        hub.inner.presence.sweep(Instant::now());
+        assert!(is_closed(&mut old_tcp));
+        assert!(!is_closed(&mut new_tcp));
+        assert!(!is_closed(&mut other_tcp), "it has no newer one");
+        assert!(hub.inner.presence.replaced().is_empty(), "ended once");
     }
 }
