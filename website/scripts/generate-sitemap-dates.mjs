@@ -3,22 +3,41 @@ import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
-// Writes each page's last change from git into lib/sitemap-dates.json. With
-// --check it writes nothing and fails when a stored date is missing or old.
+// Writes each page's last change from git into lib/sitemap-dates.json. Every
+// deploy runs it with --deploy, which does nothing outside Vercel. When git's
+// history can't be had there, pages keep the dates the live sitemap gives them,
+// so the site still ships.
 //
-//   node scripts/generate-sitemap-dates.mjs [--check]
+//   node scripts/generate-sitemap-dates.mjs [--deploy]
 
-// Dates are written before the commit that carries them, and a pull request can
-// wait a few days to merge.
-const GRACE_DAYS = 4;
-const DAY_MS = 24 * 60 * 60 * 1000;
+const REPO_URL = "https://github.com/gug007/lpm.git";
+
+const SITE_URL = "https://lpm.cx";
+const FETCH_TIMEOUT_MS = 60_000;
+
+const deploying = process.argv.includes("--deploy");
+if (deploying && !process.env.VERCEL) process.exit(0);
 
 const websiteDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const appDir = join(websiteDir, "app");
 const outFile = join(websiteDir, "lib", "sitemap-dates.json");
 
-const git = (args) =>
-  execFileSync("git", args, { cwd: websiteDir, encoding: "utf8" }).trim();
+const git = (args, options) =>
+  execFileSync("git", args, {
+    cwd: websiteDir,
+    encoding: "utf8",
+    ...options,
+  }).trim();
+
+// Vercel and CI clone only the newest commits, which would date every older
+// page by the oldest commit they have.
+const fetchHistory = () => {
+  if (git(["rev-parse", "--is-shallow-repository"]) !== "true") return;
+  const head = git(["rev-parse", "HEAD"]);
+  git(["fetch", "--quiet", "--unshallow", "--filter=blob:none", REPO_URL, head], {
+    timeout: FETCH_TIMEOUT_MS,
+  });
+};
 
 // Dynamic routes like /docs/[slug] have no single URL; app/sitemap.ts lists
 // their pages from the data behind them.
@@ -121,41 +140,46 @@ const dateFor = (dir) => {
   return committed;
 };
 
-const dates = Object.fromEntries(
-  routeDirs
-    .map((dir) => {
-      const route = routeFor(dir);
-      return [route, OVERRIDES[route] ?? dateFor(dir)];
-    })
-    .sort(([a], [b]) => a.localeCompare(b)),
-);
-
-const checkStored = () => {
-  const stored = JSON.parse(readFileSync(outFile, "utf8"));
-  const problems = Object.entries(dates).flatMap(([route, date]) => {
-    if (!stored[route]) return [`  ${route}  missing`];
-    const behind = (Date.parse(date) - Date.parse(stored[route])) / DAY_MS;
-    return behind > GRACE_DAYS
-      ? [`  ${route}  says ${stored[route]}, last changed ${date}`]
-      : [];
+const liveDates = async () => {
+  const response = await fetch(`${SITE_URL}/sitemap.xml`, {
+    signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
   });
-  for (const route of Object.keys(stored)) {
-    if (!dates[route]) problems.push(`  ${route}  no longer a page`);
-  }
-  if (problems.length > 0) {
-    console.error(
-      `Sitemap dates are out of date:\n${problems.join("\n")}\n\nRun \`npm run sitemap:dates\` in website/ and commit the result.`,
-    );
-    process.exit(1);
-  }
-  console.log(`Sitemap dates: all ${Object.keys(dates).length} are current.`);
+  if (!response.ok) throw new Error(`sitemap.xml answered ${response.status}`);
+  const entries = (await response.text()).matchAll(
+    /<loc>([^<]+)<\/loc>\s*<lastmod>(\d{4}-\d{2}-\d{2})/g,
+  );
+  return Object.fromEntries(
+    [...entries].map(([, url, date]) => [new URL(url).pathname, date]),
+  );
 };
 
-if (process.argv.includes("--check")) {
-  checkStored();
-} else {
-  writeFileSync(outFile, `${JSON.stringify(dates, null, 2)}\n`);
-  console.log(
-    `Wrote ${Object.keys(dates).length} route dates to ${relative(websiteDir, outFile)}`,
+const lastKnownDates = async () => {
+  const stored = JSON.parse(readFileSync(outFile, "utf8"));
+  const live = await liveDates().catch((error) => {
+    console.warn(`Sitemap dates: no live sitemap either. ${error.message}`);
+    return {};
+  });
+  return (dir) => live[routeFor(dir)] ?? stored[routeFor(dir)] ?? today;
+};
+
+const datesFrom = (dateOf) =>
+  Object.fromEntries(
+    routeDirs
+      .map((dir) => [routeFor(dir), OVERRIDES[routeFor(dir)] ?? dateOf(dir)])
+      .sort(([a], [b]) => a.localeCompare(b)),
   );
+
+let dates;
+try {
+  fetchHistory();
+  dates = datesFrom(dateFor);
+} catch (error) {
+  if (!deploying) throw error;
+  console.warn(`Sitemap dates: keeping the last known ones. ${error.message}`);
+  dates = datesFrom(await lastKnownDates());
 }
+
+writeFileSync(outFile, `${JSON.stringify(dates, null, 2)}\n`);
+console.log(
+  `Wrote ${Object.keys(dates).length} route dates to ${relative(websiteDir, outFile)}`,
+);

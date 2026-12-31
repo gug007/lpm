@@ -25,8 +25,8 @@ rebuild it with `npm run demo-app`. `npm run build` always rebuilds it.
 ## Scripts
 
 - `npm run dev`: the site, building the demo app first if it's missing
-- `npm run build`: run the two checks below, rebuild the demo app, then
-  `next build`
+- `npm run build`: on Vercel, refresh the sitemap dates; then run the two checks
+  below, rebuild the demo app and `next build`
 - `node scripts/check-config-docs.mjs`: fail when the app's config schema has a
   key that `components/config` doesn't document
 - `node scripts/check-fact-dates.mjs`: warn about facts on other tools that were
@@ -34,9 +34,8 @@ rebuild it with `npm run demo-app`. `npm run build` always rebuilds it.
 - `npm run demo-app`: rebuild `public/demo-app` only
 - `npm run lint`: ESLint
 - `npm run sitemap:dates`: write each page's last change from git into
-  `lib/sitemap-dates.json`. Run it last, before you commit a change to a page:
-  the Website workflow runs it with `--check` and fails when a date is more than
-  four days behind
+  `lib/sitemap-dates.json`. Every deploy does this itself, so there is no need to
+  run it or commit the result
 - `node scripts/import-lesson-transcripts.mjs`: copy each lesson's captions into
   `lib/lesson-transcripts.json`
 - `node scripts/import-cli-help.mjs`: copy the lpm CLI's help into

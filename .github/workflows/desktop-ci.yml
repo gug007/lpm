@@ -1,10 +1,10 @@
 name: Desktop CI
 
 # The app ships on macOS, Linux and Windows, and is developed on a Mac. This is
-# what keeps the other two honest on every change: the frontend's unit tests on
-# all three systems, the Rust crates tested and the app smoke-tested on Windows,
-# and the Linux build packaged, installed and actually launched. linux-host.yml
-# covers the Rust tests on Linux.
+# what keeps all three honest on every change: the frontend's unit tests on Linux
+# and Windows, the Rust crates tested on macOS and Windows, the app smoke-tested
+# on Windows, and the Linux build packaged, installed and actually launched.
+# linux-host.yml covers the Rust tests on Linux.
 
 on:
   push:
@@ -50,7 +50,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-15]
+        os: [ubuntu-24.04, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -79,6 +79,50 @@ jobs:
 
       - name: Unit tests
         run: npx vitest run
+
+  # Without this, a release is the first to build a change's macOS-only code.
+  # GitHub's Macs run short, so keep this the only job here that needs one.
+  macos:
+    name: macOS (Rust)
+    runs-on: macos-15
+    timeout-minutes: 60
+    # What a Mac opens terminals with; GitHub sets its own to bash 3.2.
+    env:
+      SHELL: /bin/zsh
+    steps:
+      - uses: actions/checkout@v7
+
+      # The built-in Tailscale sidecar (tailnet/, Go) is built and shipped beside
+      # the app, and tauri-build checks it exists like the CLI sidecar.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: tailnet/go.mod
+          cache-dependency-path: tailnet/go.sum
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            desktop/frontend/src-tauri
+            cli
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+
+      - name: Test CLI
+        working-directory: cli
+        run: cargo test
+
+      - name: Stage sidecars
+        if: ${{ !cancelled() }}
+        run: |
+          node scripts/build-cli.mjs
+          node scripts/build-tailnet.mjs
+
+      - name: Test desktop crate
+        if: ${{ !cancelled() }}
+        working-directory: desktop/frontend/src-tauri
+        run: cargo test --lib
 
   # The Rust tests, plus the debug app (frontend embedded, lesson control socket
   # compiled in) driven by desktop/windows/smoke.ps1. Every step after the

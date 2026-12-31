@@ -108,3 +108,4 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Claude fixes your code review comments
 - Switch every Claude to another model at once
 - Opus 5.5 vs Opus 5.6: the giraffe test
+- Claude's copy works. Merge it back

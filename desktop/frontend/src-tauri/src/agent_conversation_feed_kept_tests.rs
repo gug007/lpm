@@ -6,8 +6,10 @@ use crate::agent_conversation_kept::Kept;
 use std::path::PathBuf;
 
 const LONG_AGO: &str = "2026-01-01T00:00:00Z";
-const LONG_AGO_MS: i64 = 1_767_225_600_000;
 const LATER: &str = "2099-01-01T00:00:00Z";
+/// Turns saved in these tests are dated by this: the checkpoint store lets go of
+/// week-old ones whenever another test saves one of its own.
+const LATER_MS: i64 = 4_070_908_800_000;
 
 struct Chat {
     _dir: tempfile::TempDir,
@@ -78,7 +80,11 @@ impl Chat {
 }
 
 fn prompt(id: &str) -> Value {
-    json!({"type": "user", "uuid": id, "timestamp": LONG_AGO, "message": {"content": id}})
+    prompt_at(id, LONG_AGO)
+}
+
+fn prompt_at(id: &str, at: &str) -> Value {
+    json!({"type": "user", "uuid": id, "timestamp": at, "message": {"content": id}})
 }
 
 fn says(id: &str) -> Value {
@@ -183,12 +189,10 @@ fn entries_paged_back_to_go_on_changing() {
 fn a_turn_undone_loses_its_checkpoint_wherever_its_prompt_is() {
     let chat = Chat::new("kept-undone");
     let key = chat.session.key();
-    chat.write([prompt("p")]);
+    chat.write([prompt_at("p", LATER)]);
     chat.write(texts(0, 10));
     let id = "kept-undone-turn";
-    crate::agent_checkpoint_store::change(|records| {
-        records.push(turn(id, &key, LONG_AGO_MS - 500))
-    });
+    crate::agent_checkpoint_store::change(|records| records.push(turn(id, &key, LATER_MS - 500)));
     let mut feed = chat.watch(4);
     let page = chat.page("m6", 80);
     let paged = page["items"].as_array().unwrap();
@@ -208,7 +212,7 @@ fn a_turn_undone_loses_its_checkpoint_wherever_its_prompt_is() {
 fn an_earlier_page_names_the_files_undone_of_a_turn_that_goes_on_after_it() {
     let chat = Chat::new("page-undone");
     let key = chat.session.key();
-    chat.write([prompt("p")]);
+    chat.write([prompt_at("p", LATER)]);
     chat.write(texts(0, 4));
     chat.write([
         json!({"type": "assistant", "uuid": "edit-u", "message": {"content": [
@@ -217,7 +221,7 @@ fn an_earlier_page_names_the_files_undone_of_a_turn_that_goes_on_after_it() {
         ]}}),
     ]);
     chat.write(texts(4, 8));
-    let mut undone = turn("page-undone-turn", &key, LONG_AGO_MS - 500);
+    let mut undone = turn("page-undone-turn", &key, LATER_MS - 500);
     undone.undone = true;
     undone.taken_back = vec![crate::agent_checkpoint_store::TakenBack {
         file: "src/a.ts".into(),
