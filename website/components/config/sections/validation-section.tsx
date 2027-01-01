@@ -1,3 +1,4 @@
+import { CliCommand } from "@/components/docs/cli-command";
 import { Bullet } from "../bullet";
 import { Lede } from "../lede";
 import { Section } from "../section";
@@ -12,9 +13,9 @@ export function ValidationSection() {
         <>
           The app refuses to save invalid YAML and underlines schema problems as
           you type. For a full check, run{" "}
-          <code className="font-mono text-gray-600 dark:text-gray-300">
+          <CliCommand className="font-mono text-gray-600 dark:text-gray-300">
             lpm config validate
-          </code>{" "}
+          </CliCommand>{" "}
           in the project, or with its name. It checks every file the project
           reads with its layers applied, shows the line of each error, and
           verifies that:

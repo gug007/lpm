@@ -2,20 +2,16 @@
 
 import { useState } from "react";
 import { FlaskConical } from "lucide-react";
-import { INLINE_CODE, TEXT_LINK } from "@/app/claude-code-codex-token-usage/_components/page-styles";
+import { TEXT_LINK } from "@/app/claude-code-codex-token-usage/_components/page-styles";
 import { CUSTOM_TEXT_ID } from "./claude-items";
-import {
-  buildClaudeScript,
-  buildInstallCommand,
-  SETTINGS_SNIPPET,
-  type ClaudeOptions,
-} from "./claude-script";
+import { buildClaudeScript, buildInstallCommand, type ClaudeOptions } from "./claude-script";
 import { CopyBlock } from "./copy-block";
 import { OutputInstallStep } from "./output-install-step";
 import { TERMINAL_NAME, useDetectedOs, type Os } from "./output-os";
 import { OutputOsTabs } from "./output-os-tabs";
 import { OutputStep } from "./output-step";
 import { buildTestCommand } from "./output-test-command";
+import { OutputTurnOnStep } from "./output-turn-on-step";
 
 export function ClaudeOutput({ options }: { options: ClaudeOptions }) {
   const script = buildClaudeScript(options);
@@ -24,7 +20,7 @@ export function ClaudeOutput({ options }: { options: ClaudeOptions }) {
   const detectedOs = useDetectedOs();
   const [pickedOs, setPickedOs] = useState<Os | null>(null);
   const [savedScript, setSavedScript] = useState<string | null>(null);
-  const [settingsCopied, setSettingsCopied] = useState(false);
+  const [turnedOn, setTurnedOn] = useState(false);
   const [tested, setTested] = useState(false);
   const os = pickedOs ?? detectedOs;
   const terminal = TERMINAL_NAME[os];
@@ -58,34 +54,13 @@ export function ClaudeOutput({ options }: { options: ClaudeOptions }) {
           savedScript={savedScript}
           onSaved={setSavedScript}
         />
-        <OutputStep
-          marker="2"
-          title="Turn it on"
+        <OutputTurnOnStep
           className="@3xl:col-start-2 @3xl:row-start-1"
           railClassName="@3xl:hidden"
-          done={settingsCopied}
-          description={
-            <>
-              Add it to <code className={INLINE_CODE}>~/.claude/settings.json</code> for every
-              project, or to one project&apos;s <code className={INLINE_CODE}>.claude/settings.json</code>.
-            </>
-          }
-        >
-          <CopyBlock
-            title="settings.json"
-            text={SETTINGS_SNIPPET}
-            lang="json"
-            copyLabel="Copy the settings.json snippet"
-            hint="Paste it into settings.json and save. The line shows at Claude Code's next update."
-            note={
-              <>
-                Already have settings? Add just the <code className={INLINE_CODE}>&quot;statusLine&quot;</code>{" "}
-                key inside the outer braces, with a comma between it and the key before it.
-              </>
-            }
-            onCopied={() => setSettingsCopied(true)}
-          />
-        </OutputStep>
+          os={os}
+          done={turnedOn}
+          onDone={() => setTurnedOn(true)}
+        />
         <OutputStep
           marker={<FlaskConical className="h-3 w-3" />}
           title={

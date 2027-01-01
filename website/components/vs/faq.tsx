@@ -1,7 +1,12 @@
 import type { ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
+import type { PageJump } from "@/components/page-jumps";
 import { SectionHeader } from "@/components/section-header";
 import { jsonLdString } from "@/lib/structured-data";
+
+const FAQ_ID = "faq";
+
+export const FAQ_JUMP: PageJump = { href: `#${FAQ_ID}`, label: "Questions" };
 
 export type FaqItem =
   | { question: string; answer: string; answerText?: never }
@@ -28,7 +33,7 @@ export function Faq({ eyebrow = "FAQ", title, items }: Props) {
   };
 
   return (
-    <section className="py-20 sm:py-24">
+    <section id={FAQ_ID} className="py-20 sm:py-24">
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader eyebrow={eyebrow} title={title} />
         <ul className="space-y-3">

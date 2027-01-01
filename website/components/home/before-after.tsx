@@ -18,7 +18,7 @@ const COLUMNS = {
 
 export function BeforeAfter() {
   return (
-    <section className="relative overflow-x-clip py-12 sm:py-14">
+    <section id="before-after" className="relative overflow-x-clip py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           className="mb-10 sm:mb-12"

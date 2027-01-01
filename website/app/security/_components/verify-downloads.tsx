@@ -1,6 +1,6 @@
 import { ReleaseChecksums } from "@/components/home/release-checksums";
 import { LINK, P } from "@/components/prose";
-import { CHECKSUM_COMMANDS } from "@/lib/downloads";
+import { CHECKSUM_COMMANDS, DOWNLOADS_BY_OS } from "@/lib/downloads";
 import { RELEASES_URL } from "@/lib/links";
 import { getLatestReleaseVerification } from "@/lib/release-verification";
 import { CommandList } from "./command-list";
@@ -30,7 +30,12 @@ export async function VerifyDownloads() {
         the Windows and Linux beta, which isn&rsquo;t code-signed yet, this is
         the check that matters.
       </p>
-      <CommandList items={CHECKSUM_COMMANDS} />
+      <CommandList
+        items={CHECKSUM_COMMANDS.map(({ os, label, command }) => ({
+          label,
+          command: command(DOWNLOADS_BY_OS[os][0].filename),
+        }))}
+      />
 
       <div className="mt-5 overflow-hidden rounded-2xl border border-gray-200 bg-gray-50/80 dark:border-gray-800 dark:bg-white/[0.025] [&>details]:border-t-0">
         {release ? (

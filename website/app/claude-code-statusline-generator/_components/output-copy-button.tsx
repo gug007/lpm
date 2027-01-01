@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, Copy, TextSelect } from "lucide-react";
-import type { CopyState } from "./output-use-copy";
+import type { CopyState } from "@/lib/use-copy";
 
 const BASE =
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-xl font-medium transition-colors duration-200 motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-gray-900 dark:focus-visible:ring-white dark:focus-visible:ring-offset-[#111]";

@@ -5,7 +5,7 @@ import { WhoSeesPasswordBoard } from "./who-sees-password-board";
 
 export function WhoSeesPassword() {
   return (
-    <section className="py-12 sm:py-14">
+    <section id="passwords" className="py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           eyebrow="Who sees your password?"

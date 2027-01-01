@@ -9,6 +9,7 @@ import { Callout } from "../callout";
 import { Lede } from "../lede";
 import { ConfigPlayground } from "../playground";
 import { Section } from "../section";
+import { StackPills } from "../stack-pills";
 import { Strong } from "../strong";
 
 export function RecipesSection() {
@@ -25,6 +26,16 @@ export function RecipesSection() {
         </>
       }
     >
+      <div className="rounded-2xl border border-gray-200 px-[18px] pt-[18px] pb-5 dark:border-gray-800">
+        <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          Using another stack?
+        </p>
+        <p className="mt-1 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
+          See the exact file lpm writes for it, with its commands and ports.
+        </p>
+        <StackPills />
+      </div>
+
       <Lede title="Minimal blog">
         Start here if you just want one dev server and nothing else — a
         personal blog, a tiny side project, the &ldquo;hello world&rdquo;

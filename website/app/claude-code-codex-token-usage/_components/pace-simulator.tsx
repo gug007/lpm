@@ -4,7 +4,14 @@ import { useEffect, useState } from "react";
 import PaceCard from "./pace-card";
 import PaceControls from "./pace-controls";
 import PaceExplanation from "./pace-explanation";
-import { WINDOW, computePace, explainPace, resetText, type WindowKind } from "./pace-model";
+import {
+  WINDOW,
+  computePace,
+  elapsedAt,
+  explainPace,
+  resetText,
+  type WindowKind,
+} from "./pace-model";
 import {
   DEFAULT_PRESET,
   PRESETS,
@@ -20,6 +27,11 @@ type SimState = {
   provider: Provider;
   kind: WindowKind;
   elapsedMinutes: number;
+  // Set while the reset time is one the visitor typed, which the clock runs
+  // towards. Otherwise the reset is `elapsedMinutes` into the window from now.
+  resetAt: number | null;
+  // What the reset field holds while it isn't a time in this window.
+  typed: string | null;
   used: number;
 };
 
@@ -37,13 +49,15 @@ const fromPreset = ({ id, provider, kind, elapsedMinutes, used }: Preset): SimSt
   provider,
   kind,
   elapsedMinutes,
+  resetAt: null,
+  typed: null,
   used,
 });
 
 function carryElapsed(minutes: number, from: WindowKind, to: WindowKind): number {
-  const { step, max } = WINDOW[to];
-  const snapped = Math.round(((minutes / WINDOW[from].minutes) * WINDOW[to].minutes) / step) * step;
-  return Math.max(0, Math.min(max, snapped));
+  const { minutes: length, step } = WINDOW[to];
+  const snapped = Math.round(((minutes / WINDOW[from].minutes) * length) / step) * step;
+  return Math.max(0, Math.min(length - step, snapped));
 }
 
 export default function PaceSimulator() {
@@ -52,7 +66,9 @@ export default function PaceSimulator() {
   const [announcement, setAnnouncement] = useState("");
   const now = useClientNow();
 
-  const { provider, kind, elapsedMinutes, used, presetId } = state;
+  const { provider, kind, resetAt, typed, used, presetId } = state;
+  const elapsedMinutes =
+    resetAt === null || now === null ? state.elapsedMinutes : elapsedAt(kind, resetAt, now);
   const pace = computePace(used, elapsedMinutes, WINDOW[kind].minutes);
   const summary = explainPace(pace, used);
   const resetIn = resetText(pace.resetInMs);
@@ -67,7 +83,10 @@ export default function PaceSimulator() {
     return () => clearTimeout(timer);
   }, [touched, summary]);
 
-  const edit = (patch: Partial<SimState>, action: "pace-window" | "pace-slider") => {
+  const edit = (
+    patch: Partial<SimState>,
+    action: "pace-window" | "pace-slider" | "pace-reset",
+  ) => {
     setState((current) => ({ ...current, ...patch, presetId: null }));
     setTouched(true);
     trackOnce(action);
@@ -75,7 +94,15 @@ export default function PaceSimulator() {
 
   const chooseKind = (next: WindowKind) => {
     if (next === kind) return;
-    edit({ kind: next, elapsedMinutes: carryElapsed(elapsedMinutes, kind, next) }, "pace-window");
+    edit(
+      {
+        kind: next,
+        elapsedMinutes: carryElapsed(elapsedMinutes, kind, next),
+        resetAt: null,
+        typed: null,
+      },
+      "pace-window",
+    );
   };
 
   const choosePreset = (id: PresetId) => {
@@ -100,10 +127,17 @@ export default function PaceSimulator() {
         <PaceControls
           kind={kind}
           elapsedMinutes={elapsedMinutes}
+          resetAt={now === null ? null : now + pace.resetInMs}
+          typed={typed}
+          now={now}
           used={used}
           presetId={presetId}
           onKind={chooseKind}
-          onElapsed={(minutes) => edit({ elapsedMinutes: minutes }, "pace-slider")}
+          onElapsed={(minutes) =>
+            edit({ elapsedMinutes: minutes, resetAt: null, typed: null }, "pace-slider")
+          }
+          onReset={(time) => edit({ resetAt: time, typed: null }, "pace-reset")}
+          onRefused={(text) => setState((current) => ({ ...current, typed: text }))}
           onUsed={(percent) => edit({ used: percent }, "pace-slider")}
           onPreset={choosePreset}
         />

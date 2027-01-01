@@ -1,4 +1,6 @@
-import { escapeRegExp, queryWords } from "@/components/search/query-words";
+import { correctWords, type CorrectedWords } from "@/components/search/correct-words";
+import { queryWords, wordStart } from "@/components/search/query-words";
+import type { SearchResult } from "@/components/search/search-result-row";
 import type { DocsEntry, DocsEntryKind } from "./docs-entry";
 
 // Words a question is padded with, which every page has.
@@ -7,8 +9,15 @@ const FILLER = new Set(
 );
 
 // The docs answer first; a feature or a video is there when they don't.
-const KIND_SCORE: Record<DocsEntryKind, number> = { docs: 6, guide: 5, lesson: 0, feature: 0 };
+const KIND_SCORE: Record<DocsEntryKind, number> = {
+  docs: 6,
+  guide: 5,
+  page: 5,
+  lesson: 0,
+  feature: 0,
+};
 
+const IS_TITLE = 6;
 const IN_TITLE = 10;
 const IN_PAGE_TITLE = 4;
 const IN_TEXT = 2;
@@ -34,7 +43,7 @@ export function searchWords(query: string): string[] {
 type Matcher = { word: string; start: RegExp; whole: RegExp };
 
 const matcher = (word: string): Matcher => {
-  const start = `(?<![\\p{L}\\p{N}])${escapeRegExp(word)}`;
+  const start = wordStart(word);
   return {
     word,
     start: new RegExp(start, "giu"),
@@ -58,10 +67,22 @@ function wordScore({ title, meta, text, kind, words = "" }: DocsEntry, matcher: 
   return `${title} ${text}`.toLowerCase().includes(matcher.word) ? INSIDE_A_WORD : 0;
 }
 
-// Entries with every word of the query, or, when none has them all, the ones
+const entryText = ({ title, meta, text, words = "" }: DocsEntry) =>
+  `${title} ${meta} ${text} ${words}`;
+
+// The words to search the entries for: the query's, a typo put right.
+export function wordsToFind(entries: DocsEntry[], query: string): CorrectedWords {
+  return correctWords(searchWords(query), entries, entryText, (word) => {
+    const each = matcher(word);
+    return entries.some((entry) => wordScore(entry, each) > 0);
+  });
+}
+
+// Entries with every one of the words, or, when none has them all, the ones
 // with the most.
-export function searchDocs(entries: DocsEntry[], query: string, limit = 30): DocsEntry[] {
-  const matchers = searchWords(query).map(matcher);
+function searchDocs(entries: DocsEntry[], words: string[], limit = 30): DocsEntry[] {
+  const matchers = words.map(matcher);
+  const asTitle = words.join(" ");
   if (matchers.length === 0) return [];
 
   const scored = entries.map((entry) => {
@@ -69,7 +90,10 @@ export function searchDocs(entries: DocsEntry[], query: string, limit = 30): Doc
     return {
       entry,
       matched: scores.filter(Boolean).length,
-      score: scores.reduce((total, score) => total + score, KIND_SCORE[entry.kind]),
+      score: scores.reduce(
+        (total, score) => total + score,
+        KIND_SCORE[entry.kind] + (singular(entry.title.toLowerCase()) === asTitle ? IS_TITLE : 0),
+      ),
     };
   });
   const most = Math.max(...scored.map(({ matched }) => matched));
@@ -82,7 +106,7 @@ export function searchDocs(entries: DocsEntry[], query: string, limit = 30): Doc
 }
 
 // The part of an entry's text around the first word it was found by.
-export function excerpt(text: string, words: string[]): string {
+function excerpt(text: string, words: string[]): string {
   const found = words
     .map((word) => text.search(matcher(word).start))
     .filter((index) => index >= 0);
@@ -91,3 +115,11 @@ export function excerpt(text: string, words: string[]): string {
   const from = text.indexOf(" ", at - EXCERPT_LEAD) + 1;
   return `… ${text.slice(from, from + EXCERPT_LENGTH)}`;
 }
+
+export const docsResults = (entries: DocsEntry[], words: string[]): SearchResult[] =>
+  searchDocs(entries, words).map(({ href, title, meta, text }) => ({
+    id: href,
+    title,
+    meta,
+    body: excerpt(text, words),
+  }));

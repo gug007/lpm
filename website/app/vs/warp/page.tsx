@@ -124,8 +124,10 @@ export default function LpmVsWarpPage() {
         title="A Warp alternative that starts your whole project."
         description="Warp makes the command line nicer to type in. lpm takes care of what you'd type there every morning: the dev servers, their ports, and a tab for each coding agent."
         verdictLine="If you like Warp as a terminal, keep it. lpm does a different job, and they get along."
-        jumpHref="#alternatives"
-        jumpLabel="See all five alternatives"
+        jumps={[
+          { href: "#alternatives", label: "Warp alternatives" },
+          { href: "#matrix", label: "Row by row" },
+        ]}
         downloadSource="vs-warp-hero"
         verdict={VERDICT_CARDS}
       />

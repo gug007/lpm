@@ -342,20 +342,21 @@ export const LESSON_TOPICS: LessonTopic[] = TOPICS.map((topic) => ({
   ),
 }));
 
-// A lesson's card and the topic it is filed under, by its slug.
-export function findLesson(
-  slug: string,
-): (LessonCardData & { topic: LessonTopic }) | undefined {
-  for (const topic of LESSON_TOPICS) {
-    const card = topic.lessons.find(({ lesson }) => lesson === slug);
-    if (card) return { ...card, topic };
-  }
-  return undefined;
-}
+export type FiledLesson = LessonCardData & { topic: LessonTopic };
 
-export const LESSON_IDS = LESSON_TOPICS.flatMap((topic) =>
-  topic.lessons.map(({ lesson }) => lesson),
+const FILED: FiledLesson[] = LESSON_TOPICS.flatMap((topic) =>
+  topic.lessons.map((card) => ({ ...card, topic })),
 );
+
+// A lesson's card and the topic it is filed under, by its slug.
+export const findLesson = (slug: string): FiledLesson | undefined =>
+  FILED.find(({ lesson }) => lesson === slug);
+
+// The one after it on the lessons page. A topic's last leads to the next topic.
+export const nextLesson = (id: YouTubeLessonId): FiledLesson | undefined =>
+  FILED[FILED.findIndex(({ lesson }) => lesson === id) + 1];
+
+export const LESSON_IDS = FILED.map(({ lesson }) => lesson);
 
 export const ALL_LESSONS_MINUTES = Math.round(
   LESSON_IDS.reduce((sum, id) => sum + LESSON_CHAPTERS[id].seconds, 0) / 60,

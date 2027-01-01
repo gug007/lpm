@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
+import { NameLink } from "@/components/vs/name-link";
 import { BEST_TERMINAL_MAC_PATH } from "@/lib/links";
 import { checkedLabel } from "@/lib/rival-facts";
 import { ITERM2_CHECKED } from "./checked";
@@ -76,14 +77,7 @@ export function EmulatorShelf() {
               className="rounded-2xl border border-gray-200 p-6 transition-colors duration-200 hover:border-gray-300 dark:border-gray-800 dark:hover:border-gray-700"
             >
               <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-                <a
-                  href={item.href}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline-offset-2 hover:underline"
-                >
-                  {item.name}
-                </a>
+                <NameLink href={item.href}>{item.name}</NameLink>
               </h3>
               <p className={META_CLASS}>
                 {item.runsOn} · {item.licence}

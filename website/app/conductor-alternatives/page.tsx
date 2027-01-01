@@ -96,8 +96,10 @@ export default function ConductorAlternativesPage() {
         title="The best Conductor alternatives for running coding agents in parallel"
         description="Ten apps that, like Conductor, run Claude Code, Codex and other agents side by side. Most of them also run on Windows and Linux, all of them are open source, and several come with a free phone app."
         verdictLine="lpm is ours. We checked every fact about the other nine on their own sites and repositories."
-        jumpHref="#at-a-glance"
-        jumpLabel="Jump to the table"
+        jumps={[
+          { href: "#picks", label: "The ten alternatives" },
+          { href: "#at-a-glance", label: "Side by side" },
+        ]}
         downloadSource="conductor-alts-hero"
       />
       <WhySwitch />

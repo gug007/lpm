@@ -15,10 +15,12 @@ export type MacTerminal = {
   agents: string;
   alsoOn: string;
   price: string;
+  // Its own site; lpm needs no link to itself.
+  site?: { href: string; label: string };
   compareHref?: string;
 };
 
-export const COLUMNS: { key: keyof MacTerminal; label: string }[] = [
+export const COLUMNS: { key: Exclude<keyof MacTerminal, "site">; label: string }[] = [
   { key: "bestFor", label: "Best for" },
   { key: "tabsAndSplits", label: "Tabs and splits" },
   { key: "devServers", label: "Your dev servers" },
@@ -52,6 +54,7 @@ export const TERMINALS: MacTerminal[] = [
     alsoOn: "Linux",
     price: `Free, open source (${GHOSTTY_FACTS.license})`,
     compareHref: vsPath("ghostty"),
+    site: { href: "https://ghostty.org/download", label: "Get Ghostty" },
   },
   {
     name: "iTerm2",
@@ -65,6 +68,7 @@ export const TERMINALS: MacTerminal[] = [
     alsoOn: "Mac only",
     price: "Free, open source (GPL)",
     compareHref: vsPath("iterm2"),
+    site: { href: "https://iterm2.com/", label: "Get iTerm2" },
   },
   {
     name: "Warp",
@@ -78,6 +82,7 @@ export const TERMINALS: MacTerminal[] = [
     alsoOn: "Windows, Linux",
     price: `Free, open source; AI plans from ${WARP_FACTS.cheapestPlan}`,
     compareHref: vsPath("warp"),
+    site: { href: "https://www.warp.dev/", label: "Get Warp" },
   },
   {
     name: "WezTerm",
@@ -89,6 +94,7 @@ export const TERMINALS: MacTerminal[] = [
     agents: "No agent status",
     alsoOn: "Windows, Linux, BSD",
     price: "Free, open source (MIT)",
+    site: { href: "https://wezterm.org/", label: "Get WezTerm" },
   },
   {
     name: "Kitty",
@@ -100,6 +106,7 @@ export const TERMINALS: MacTerminal[] = [
     agents: "Alerts from both; status after one config line",
     alsoOn: "Linux, BSD",
     price: "Free, open source (GPL)",
+    site: { href: "https://sw.kovidgoyal.net/kitty/", label: "Get Kitty" },
   },
   {
     name: "Alacritty",
@@ -111,6 +118,7 @@ export const TERMINALS: MacTerminal[] = [
     agents: "Nothing built in",
     alsoOn: "Windows, Linux, BSD",
     price: "Free, open source (Apache)",
+    site: { href: "https://alacritty.org/", label: "Get Alacritty" },
   },
   {
     name: "Terminal.app",
@@ -123,5 +131,6 @@ export const TERMINALS: MacTerminal[] = [
     agents: "Nothing built in",
     alsoOn: "Mac only",
     price: "Free with macOS",
+    site: { href: "https://support.apple.com/guide/terminal/welcome/mac", label: "Terminal User Guide" },
   },
 ];

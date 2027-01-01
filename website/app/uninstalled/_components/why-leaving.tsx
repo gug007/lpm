@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { DownloadLink } from "@/components/download-link";
 import { LINK } from "@/components/prose";
 import { DISCUSSIONS_URL, REPO_URL } from "@/lib/links";
+import { StillHere } from "./still-here";
 
 // Answers go to the ping Worker (ping/), which counts each reason per day and
 // keeps what was typed apart, with no address. Its version and OS come from
@@ -61,6 +62,7 @@ export function WhyLeaving() {
           <p className={LEAD}>
             Every answer is read, and it decides what gets fixed next.
           </p>
+          <StillHere className="mx-auto mt-10 max-w-lg" />
           <p className="mt-10 text-sm text-gray-500 dark:text-gray-400">
             Changed your mind? <DownloadLink className={LINK}>Download lpm</DownloadLink>
           </p>
@@ -138,6 +140,7 @@ export function WhyLeaving() {
             )}
           </div>
         </form>
+        <StillHere className="mt-8" />
       </div>
     </section>
   );

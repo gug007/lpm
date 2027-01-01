@@ -3,11 +3,16 @@
 import { useState } from "react";
 import { CHIP, CHIP_OFF, CHIP_ON } from "@/components/chip-styles";
 import { FilterField } from "@/components/filter-field";
+import { AlsoDetectedCard } from "./also-detected-card";
+import { ALSO_DETECTED_TOOLS } from "./also-detected-data";
 import { ALSO_DETECTED_ID } from "./also-detected-id";
 import { matchesStack } from "./match-stack";
 import { StackCard } from "./stack-card";
 import type { StackSummaryGroup } from "./stack-summary";
 
+const GROUP_HEADING =
+  "mb-4 text-xs font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400";
+const CARDS = "grid gap-3 sm:grid-cols-2 lg:grid-cols-3";
 const TEXT_LINK =
   "font-medium text-gray-900 underline underline-offset-4 dark:text-white";
 
@@ -23,7 +28,12 @@ export function StacksBrowser({ groups }: { groups: StackSummaryGroup[] }) {
       stacks: entry.stacks.filter((stack) => matchesStack(query, stack.search)),
     }))
     .filter(({ stacks }) => stacks.length > 0);
-  const count = shown.reduce((sum, { stacks }) => sum + stacks.length, 0);
+  const also = query.trim()
+    ? ALSO_DETECTED_TOOLS.filter(
+        ({ group, search }) => (picked === null || group === picked) && matchesStack(query, search),
+      )
+    : [];
+  const count = shown.reduce((sum, { stacks }) => sum + stacks.length, 0) + also.length;
 
   const showAll = () => {
     setQuery("");
@@ -58,10 +68,10 @@ export function StacksBrowser({ groups }: { groups: StackSummaryGroup[] }) {
       <div className="mt-10 space-y-12">
         {shown.map(({ group, stacks }) => (
           <div key={group}>
-            <h2 className="mb-4 text-xs font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">
+            <h2 className={GROUP_HEADING}>
               {group}
             </h2>
-            <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <ul className={CARDS}>
               {stacks.map((stack) => (
                 <li key={stack.slug} className="min-w-0">
                   <StackCard stack={stack} />
@@ -70,6 +80,18 @@ export function StacksBrowser({ groups }: { groups: StackSummaryGroup[] }) {
             </ul>
           </div>
         ))}
+        {also.length > 0 && (
+          <div>
+            <h2 className={GROUP_HEADING}>Also detected</h2>
+            <ul className={CARDS}>
+              {also.map(({ name }) => (
+                <li key={name} className="min-w-0">
+                  <AlsoDetectedCard name={name} />
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {count === 0 && (
           <div className="rounded-2xl border border-dashed border-gray-300 px-6 py-10 text-center text-sm leading-relaxed text-gray-600 dark:border-gray-700 dark:text-gray-400">
             <p>

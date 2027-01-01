@@ -6,7 +6,7 @@ type Agent = {
   name: string;
   status: string;
   body: string;
-  code?: string;
+  code?: { filename: string; text: string }[];
   note: string;
   href?: string;
   hrefLabel?: string;
@@ -16,8 +16,11 @@ const AGENTS: Agent[] = [
   {
     name: "Claude Code",
     status: "Built in",
-    body: "Pass --worktree (or -w) with a name and Claude creates the worktree, starts the session inside it, and offers to remove it on exit. Worktrees land under .claude/worktrees/<name>/ on a branch named worktree-<name>. Subagents can get the same treatment with isolation: worktree in their frontmatter.",
-    code: 'claude --worktree feature-auth\n\n# copy gitignored files into every new worktree\ncat .worktreeinclude\n.env\n.env.local',
+    body: "Pass --worktree (or -w) with a name and Claude creates the worktree, starts the session inside it, and offers to remove it on exit. Worktrees land under .claude/worktrees/<name>/ on a branch named worktree-<name>. Subagents can get the same treatment with isolation: worktree in their frontmatter. Ignored files you list in .worktreeinclude are copied into every new one.",
+    code: [
+      { filename: "Terminal", text: "claude --worktree feature-auth" },
+      { filename: ".worktreeinclude", text: ".env\n.env.local" },
+    ],
     note: "New worktrees branch from your default branch unless you set worktree.baseRef to head. Anthropic's own documentation is explicit that a worktree is a fresh checkout and you still have to initialize the environment inside it.",
     href: "https://code.claude.com/docs/en/worktrees",
     hrefLabel: "Claude Code worktree documentation",
@@ -34,7 +37,12 @@ const AGENTS: Agent[] = [
     name: "GitHub Copilot, Gemini CLI, OpenCode, and the rest",
     status: "Bring your own",
     body: "Worktrees are a Git feature, not an agent feature, so any terminal agent works inside one. What varies is whether the agent creates and cleans up the directory for you, or whether you script it.",
-    code: "git worktree add ../app-copilot -b copilot-task\ncd ../app-copilot\ncp ../app/.env .env\npnpm install\ncopilot",
+    code: [
+      {
+        filename: "Terminal",
+        text: "git worktree add ../app-copilot -b copilot-task\ncd ../app-copilot\ncp ../app/.env .env\npnpm install\ncopilot",
+      },
+    ],
     note: "This is the loop that agent-specific flags remove — and the loop that stays if the agent you use does not have one.",
   },
 ];
@@ -69,7 +77,11 @@ export default function NativeSupport() {
               </p>
               {agent.code && (
                 <div className="mt-5">
-                  <CodeBlock>{agent.code}</CodeBlock>
+                  {agent.code.map(({ filename, text }) => (
+                    <CodeBlock key={filename} filename={filename}>
+                      {text}
+                    </CodeBlock>
+                  ))}
                 </div>
               )}
               <p className="mt-4 border-t border-gray-100 pt-4 text-sm leading-relaxed text-gray-500 dark:border-gray-800 dark:text-gray-400">

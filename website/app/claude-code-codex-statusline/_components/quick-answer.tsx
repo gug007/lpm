@@ -1,6 +1,9 @@
+import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Code2, SlidersHorizontal } from "lucide-react";
 import { SectionHeader } from "@/components/section-header";
 import { withCode } from "@/components/with-code";
+import { statuslineGeneratorPath } from "@/lib/links";
+import { ConfigSnippet } from "./config-snippet";
 import {
   CLAUDE_STATUSLINE_DOCS,
   CODEX_SLASH_STATUSLINE_DOCS,
@@ -9,8 +12,8 @@ import {
 const CODE =
   "rounded bg-gray-100 px-1 py-0.5 font-mono text-[12.5px] text-gray-800 dark:bg-white/[0.06] dark:text-gray-200";
 
-const SNIPPET =
-  "mt-2 overflow-x-auto rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5 font-mono text-[12.5px] leading-relaxed text-gray-800 dark:border-gray-800 dark:bg-black/30 dark:text-gray-200";
+const GENERATOR_LINK =
+  "mt-3 inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-gray-300 bg-white px-4 text-sm font-semibold text-gray-800 transition-colors hover:border-gray-400 hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 sm:min-h-10 sm:self-start dark:border-gray-700 dark:bg-white/[0.04] dark:text-gray-200 dark:hover:border-gray-500 dark:hover:text-white dark:focus-visible:ring-white";
 
 const DOCS_LINK =
   "mt-5 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-gray-800 transition hover:text-gray-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 dark:text-gray-200 dark:hover:text-white dark:focus-visible:ring-white";
@@ -25,6 +28,7 @@ const AGENTS = [
       "Type `/statusline` in Codex, pick and reorder the items, then confirm. Codex saves the line to `tui.status_line` in `~/.codex/config.toml`.",
       "Or write the same setting yourself:",
     ],
+    file: "~/.codex/config.toml",
     snippet: `[tui]
 status_line = [
   "model-with-reasoning",
@@ -34,6 +38,7 @@ status_line = [
   "git-branch",
 ]
 status_line_use_colors = true`,
+    generator: { href: statuslineGeneratorPath("codex"), label: "Pick items and copy the lines" },
     note: "`status_line = []` hides the line. To change it for this session only, list items after the command, as in `/statusline model git-branch`, or hide them with `/statusline --clear`.",
     docs: { href: CODEX_SLASH_STATUSLINE_DOCS, label: "Codex /statusline docs" },
   },
@@ -46,12 +51,14 @@ status_line_use_colors = true`,
       "Type `/statusline` and say what you want, as in `/statusline show model name and context percentage with a progress bar`. Claude Code writes a script in `~/.claude/` and adds it to your settings.",
       "Or point `statusLine` in `~/.claude/settings.json` at a script of your own. It gets the session as JSON and prints the line:",
     ],
+    file: "~/.claude/settings.json",
     snippet: `{
   "statusLine": {
     "type": "command",
     "command": "~/.claude/statusline.sh"
   }
 }`,
+    generator: { href: statuslineGeneratorPath("claude"), label: "Build the script in your browser" },
     note: "`/statusline clear` removes it.",
     docs: { href: CLAUDE_STATUSLINE_DOCS, label: "Claude Code statusline docs" },
   },
@@ -68,7 +75,7 @@ export default function QuickAnswer() {
         />
 
         <div className="grid gap-5 md:grid-cols-2">
-          {AGENTS.map(({ name, icon: Icon, tone, chip, steps, snippet, note, docs }) => (
+          {AGENTS.map(({ name, icon: Icon, tone, chip, steps, file, snippet, generator, note, docs }) => (
             <article
               key={name}
               className={`flex min-w-0 flex-col rounded-3xl border bg-white p-6 shadow-sm dark:bg-[#151515] sm:p-7 ${tone}`}
@@ -86,9 +93,11 @@ export default function QuickAnswer() {
                   </li>
                 ))}
               </ol>
-              <pre className={SNIPPET}>
-                <code>{snippet}</code>
-              </pre>
+              <ConfigSnippet file={file}>{snippet}</ConfigSnippet>
+              <Link href={generator.href} className={GENERATOR_LINK}>
+                {generator.label}
+                <ArrowRight className="h-4 w-4" aria-hidden />
+              </Link>
               <p className="mt-3 flex-1 text-[13px] leading-relaxed text-gray-500 dark:text-gray-400">
                 {withCode(note, CODE)}
               </p>

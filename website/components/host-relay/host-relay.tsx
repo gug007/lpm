@@ -4,10 +4,11 @@ import { useRef } from "react";
 import { PhoneFrame } from "@/components/home/paired-devices-phone-frame";
 import { PhoneLock } from "@/components/home/paired-devices-phone-lock";
 import { WatchReplica } from "@/components/home/paired-devices-watch";
-import { HOSTS, STEPS, WAITING_PUSH, type HostKind } from "./host-relay-data";
+import { HOSTS, WAITING_PUSH, type HostKind } from "./host-relay-data";
 import { RelayLaptop } from "./host-relay-laptop";
 import { RelayMachine } from "./host-relay-machine";
 import { RelayStation } from "./host-relay-station";
+import { HostRelaySteps } from "./host-relay-steps";
 import { RelayWire } from "./host-relay-wire";
 import { useHostRelay } from "./use-host-relay";
 
@@ -17,7 +18,7 @@ import { useHostRelay } from "./use-host-relay";
 // the watch. Opening the lid again finds the same session still running.
 export function HostRelay({ host }: { host: HostKind }) {
   const ref = useRef<HTMLElement>(null);
-  const { frame: f, seen } = useHostRelay(ref);
+  const { frame: f, seen, held, toggle, pick } = useHostRelay(ref);
   const { name, sub } = HOSTS[host];
 
   return (
@@ -66,20 +67,7 @@ export function HostRelay({ host }: { host: HostKind }) {
           </RelayStation>
         </div>
       </div>
-      <ol aria-hidden="true" className="mt-10 flex flex-wrap justify-center gap-2">
-        {STEPS.map((step, i) => (
-          <li
-            key={step}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors duration-300 ${
-              i === f.step
-                ? "bg-gray-900 text-white dark:bg-white dark:text-gray-900"
-                : "bg-gray-100 text-gray-500 dark:bg-gray-800/60 dark:text-gray-400"
-            }`}
-          >
-            {i + 1} · {step}
-          </li>
-        ))}
-      </ol>
+      <HostRelaySteps step={f.step} held={held} onToggle={toggle} onPick={pick} />
     </figure>
   );
 }

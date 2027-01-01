@@ -43,7 +43,11 @@ export const FIELD_GROUPS: { title: string; fields: ReferenceField[] }[] = [
         what: "Weekly limit used, on the same plans",
         reads: "week",
       },
-      { field: "rate_limits.*.resets_at", what: "When that window resets, in Unix seconds" },
+      {
+        field: "rate_limits.*.resets_at",
+        what: "When that window resets, in Unix seconds",
+        reads: "left",
+      },
     ],
   },
   {

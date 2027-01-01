@@ -5,6 +5,7 @@ import {
   type ReactElement,
   type ReactNode,
 } from "react";
+import { FieldTable, fieldId, type Field } from "@/components/config/field-table";
 
 // `id` is the heading's, or null for what comes before the first one.
 export type PageSection = { id: string | null; title: string; text: string };
@@ -32,7 +33,7 @@ const tidy = (parts: string[]) =>
     .trim();
 
 // Reads a docs page the way React would render it, down to its words, and
-// splits them at the headings a link can point to. Client components can't run
+// splits them at the headings and the fields a link can point to. Client components can't run
 // here, so only the text they are handed counts.
 export async function pageSections(Page: ComponentType): Promise<PageSection[]> {
   let section: Section = { id: null, title: "", prose: [], code: [] };
@@ -57,10 +58,23 @@ export async function pageSections(Page: ComponentType): Promise<PageSection[]> 
     out = section.prose;
   }
 
+  // Each field is a section of its own, so a search for one opens its row.
+  async function readFields(fields: Field[]): Promise<void> {
+    const around = section;
+    for (const { name, description } of fields) {
+      section = { id: fieldId(name), title: name, prose: [], code: [] };
+      sections.push(section);
+      await readInto(section.prose, description);
+    }
+    section = around;
+    out = section.prose;
+  }
+
   async function readElement({ type, props }: ReactElement<Props>): Promise<void> {
     if (props["aria-hidden"] || props.role === "img") return;
 
     if ((type as unknown) === Fragment) return read(props.children);
+    if (type === FieldTable) return readFields(props.fields as Field[]);
     if (typeof type === "function") {
       if ((type as { $$typeof?: symbol }).$$typeof !== CLIENT_COMPONENT) {
         return read((type as (props: Props) => ReactNode)(props));

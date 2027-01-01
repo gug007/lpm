@@ -1,3 +1,4 @@
+import { DISPLAY_VALUES } from "./display-values";
 import { DocLink } from "./doc-link";
 import type { Field } from "./field-table";
 import { docsPath } from "@/lib/docs-pages";
@@ -21,6 +22,9 @@ export const terminalFields: Field[] = [
   {
     name: "type",
     type: "string",
+    values: [
+      { value: "terminal" },
+    ],
     required: true,
     description: (
       <>
@@ -88,6 +92,7 @@ export const terminalFields: Field[] = [
   {
     name: "display",
     type: "string",
+    values: DISPLAY_VALUES,
     required: false,
     description: (
       <>

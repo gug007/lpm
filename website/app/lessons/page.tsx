@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { CtaBand } from "@/components/home/cta-band";
 import { LESSONS_PATH } from "@/lib/links";
-import { LESSON_CHAPTERS } from "@/lib/youtube-chapters";
 import {
   breadcrumbJsonLd,
   jsonLdString,
@@ -9,13 +8,9 @@ import {
   youtubeLessonJsonLd,
 } from "@/lib/structured-data";
 import Hero from "./_components/hero";
-import { LessonTopicSection } from "./_components/lesson-topic-section";
-import { LESSON_IDS, LESSON_TOPICS } from "./_components/lesson-topics";
-import {
-  LessonsProgress,
-  type ProgressLesson,
-} from "./_components/lessons-progress";
-import { TopicNav } from "./_components/topic-nav";
+import { LESSON_IDS } from "./_components/lesson-topics";
+import { LessonsBrowser } from "./_components/lessons-browser";
+import { LessonsProgress } from "./_components/lessons-progress";
 
 const TITLE = "Video Lessons for Dev Servers, Claude Code & Codex";
 const DESCRIPTION = `${LESSON_IDS.length} short lpm lessons, recorded in the real app: add a project, start its dev servers, run Claude Code and Codex in parallel, automate, and drive it all from a server or your phone.`;
@@ -61,13 +56,6 @@ const structuredData = [
   ...LESSON_IDS.map(youtubeLessonJsonLd),
 ];
 
-const PROGRESS_LESSONS: ProgressLesson[] = LESSON_TOPICS.flatMap((topic) =>
-  topic.lessons.map((card) => ({
-    ...card,
-    seconds: LESSON_CHAPTERS[card.lesson].seconds,
-  })),
-);
-
 export default function LessonsPage() {
   return (
     <>
@@ -76,13 +64,8 @@ export default function LessonsPage() {
         dangerouslySetInnerHTML={{ __html: jsonLdString(structuredData) }}
       />
       <Hero />
-      <LessonsProgress lessons={PROGRESS_LESSONS} />
-      <TopicNav />
-      <div className="mx-auto max-w-6xl px-6 pb-8">
-        {LESSON_TOPICS.map((topic) => (
-          <LessonTopicSection key={topic.id} topic={topic} />
-        ))}
-      </div>
+      <LessonsProgress />
+      <LessonsBrowser />
       <CtaBand source="lessons-cta" />
     </>
   );

@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { CopyButton } from "@/components/copy-button";
 import { SectionHeader } from "@/components/section-header";
 import { EXAMPLES } from "./examples-data";
 
@@ -41,13 +42,20 @@ export default function Examples() {
                   {job.kind}
                 </span>
               </div>
-              <p
-                className={`mt-4 rounded-xl bg-gray-50 px-4 py-3 leading-relaxed text-gray-700 dark:bg-white/[0.04] dark:text-gray-300 ${
-                  job.mono ? "text-balance font-mono text-[12.5px]" : "text-sm"
-                }`}
-              >
-                {job.mono ? keepTokensWhole(job.task) : job.task}
-              </p>
+              <div className="mt-4 flex flex-col rounded-xl bg-gray-50 pt-3 pr-2.5 pb-2.5 pl-4 leading-relaxed text-gray-700 dark:bg-white/[0.04] dark:text-gray-300">
+                <p
+                  data-copy-text
+                  className={`pr-1.5 ${job.mono ? "text-balance font-mono text-[12.5px]" : "text-sm"}`}
+                >
+                  {job.mono ? keepTokensWhole(job.task) : job.task}
+                </p>
+                <CopyButton
+                  text={job.task}
+                  idleText={job.mono ? "Copy command" : "Copy prompt"}
+                  label={`${job.mono ? "Copy command" : "Copy prompt"}: ${job.title}`}
+                  className="mt-2.5 self-end"
+                />
+              </div>
               <dl className="mt-4 space-y-2 text-sm">
                 {job.details.map(({ label, value, mono }) => (
                   <div key={label} className="flex gap-3">

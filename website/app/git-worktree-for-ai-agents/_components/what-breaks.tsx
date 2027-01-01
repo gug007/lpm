@@ -139,6 +139,13 @@ export default function WhatBreaks() {
                       )}
                       {gap.fixed ? "Comes along" : "Still shared"}
                     </p>
+                    <span className="flex min-h-6 items-center justify-between font-medium text-gray-900 md:hidden dark:text-gray-100">
+                      Why, and what to do
+                      <ChevronDown
+                        className="h-4 w-4 text-gray-500 transition-transform group-open:rotate-180 dark:text-gray-400"
+                        aria-hidden="true"
+                      />
+                    </span>
                     <ChevronDown
                       className="mt-0.5 hidden h-4 w-4 text-gray-400 transition-transform group-open:rotate-180 md:block"
                       aria-hidden="true"

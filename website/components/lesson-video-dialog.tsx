@@ -1,18 +1,26 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { X } from "lucide-react";
 import { YouTubeVideo } from "@/components/youtube-video";
-import { OVERVIEW_LESSON } from "./lesson-data";
+import type { YouTubeLessonId } from "@/lib/youtube-lessons";
 
-// The full tutorial, playing over the hero: the visitor keeps their place
-// next to the download button and the live demo, and Esc takes them back.
-export function TourVideoDialog({
+// A lesson playing large over the page: the visitor keeps their place, and Esc
+// takes them back.
+export function LessonVideoDialog({
+  lesson,
+  title,
+  start,
   open,
   onClose,
+  children,
 }: {
+  lesson: YouTubeLessonId;
+  title: string;
+  start?: number;
   open: boolean;
   onClose: () => void;
+  children?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
@@ -31,7 +39,7 @@ export function TourVideoDialog({
   return (
     <dialog
       ref={ref}
-      aria-label={OVERVIEW_LESSON.title}
+      aria-label={title}
       onClose={onClose}
       onClick={(event) => {
         if (event.target === event.currentTarget) onClose();
@@ -41,10 +49,14 @@ export function TourVideoDialog({
       {open && (
         <div className="relative">
           <YouTubeVideo
-            lesson={OVERVIEW_LESSON.lesson}
+            lesson={lesson}
             autoPlay
+            start={start}
             className="rounded-xl shadow-2xl ring-1 ring-white/10"
           />
+          <p className="absolute -top-12 left-0 flex h-10 max-w-[calc(100%-3.5rem)] items-center text-lg font-semibold tracking-tight text-white">
+            <span className="truncate">{title}</span>
+          </p>
           <button
             ref={closeRef}
             type="button"
@@ -54,6 +66,7 @@ export function TourVideoDialog({
           >
             <X className="h-5 w-5" aria-hidden />
           </button>
+          {children && <div className="absolute top-full left-0 mt-1.5">{children}</div>}
         </div>
       )}
     </dialog>

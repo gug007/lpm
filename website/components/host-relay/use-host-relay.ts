@@ -3,23 +3,44 @@
 import { useEffect, useState, type RefObject } from "react";
 import { useOnScreen } from "@/components/home/use-on-screen";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { FRAMES, STILL, WAITS, type Frame } from "./host-relay-data";
+import { FRAMES, STEP_FRAMES, STILL, WAITS, type Frame } from "./host-relay-data";
+
+type HostRelayStory = {
+  frame: Frame;
+  seen: boolean;
+  held: boolean;
+  toggle: () => void;
+  pick: (step: number) => void;
+};
 
 // Plays the story only while the figure is on screen, and starts over from the
-// top on the way back.
-export function useHostRelay(ref: RefObject<HTMLElement | null>): { frame: Frame; seen: boolean } {
+// top on the way back. A picked step stays until the visitor plays on, and with
+// reduced motion the story waits for them to start it.
+export function useHostRelay(ref: RefObject<HTMLElement | null>): HostRelayStory {
   const reduced = useReducedMotion();
   const { seen } = useOnScreen(ref);
-  const [index, setIndex] = useState(0);
+  const [picked, setPicked] = useState<number | null>(null);
+  const [choice, setChoice] = useState<"play" | "hold" | null>(null);
+  const held = choice ? choice === "hold" : reduced;
+  const index = picked ?? (reduced ? STILL : 0);
 
-  if (!seen && index !== 0) setIndex(0);
+  if (!seen && !held && picked !== null) setPicked(null);
 
   useEffect(() => {
-    if (!seen || reduced) return;
+    if (!seen || held) return;
     const next = (index + 1) % FRAMES.length;
-    const timer = setTimeout(() => setIndex(next), WAITS[next]);
+    const timer = setTimeout(() => setPicked(next), WAITS[next]);
     return () => clearTimeout(timer);
-  }, [seen, reduced, index]);
+  }, [seen, held, index]);
 
-  return { frame: reduced ? STILL : FRAMES[index], seen };
+  return {
+    frame: FRAMES[index],
+    seen,
+    held,
+    toggle: () => setChoice(held ? "play" : "hold"),
+    pick: (step) => {
+      setPicked(STEP_FRAMES[step]);
+      setChoice("hold");
+    },
+  };
 }

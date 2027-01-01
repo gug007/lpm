@@ -12,7 +12,7 @@ import {
 import { LESSON_CHAPTERS } from "@/lib/youtube-chapters";
 import { youtubeLesson, youtubeWatchUrl } from "@/lib/youtube-lessons";
 import { lessonReading } from "../_components/lesson-reading";
-import { findLesson, LESSON_IDS } from "../_components/lesson-topics";
+import { findLesson, LESSON_IDS, nextLesson } from "../_components/lesson-topics";
 import { LessonChapterList } from "./_components/lesson-chapter-list";
 import { LessonHeader } from "./_components/lesson-header";
 import { LessonPlayer } from "./_components/lesson-player";
@@ -20,6 +20,7 @@ import { LessonReadingList } from "./_components/lesson-reading-list";
 import { LessonSeekProvider } from "./_components/lesson-seek";
 import { LessonTranscript } from "./_components/lesson-transcript";
 import { MoreLessons } from "./_components/more-lessons";
+import { NextLesson } from "./_components/next-lesson";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -57,6 +58,7 @@ export default async function LessonPage({ params }: Props) {
   const { seconds, chapters } = LESSON_CHAPTERS[lesson];
   const transcript = lessonTranscript(lesson);
   const path = lessonPath(lesson);
+  const next = nextLesson(lesson);
 
   const structuredData = [
     {
@@ -92,6 +94,7 @@ export default async function LessonPage({ params }: Props) {
           <div className="mt-8 grid gap-x-10 gap-y-10 lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-[auto_1fr]">
             <div className="min-w-0 lg:col-start-1 lg:row-start-1">
               <LessonPlayer lesson={lesson} />
+              {next && <NextLesson {...next} />}
               <p className="mt-5 max-w-3xl text-pretty text-[15px] leading-relaxed text-gray-600 dark:text-gray-400">
                 {description}
               </p>

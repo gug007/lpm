@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { Icon } from "lucide-react";
-import type { JSXElementConstructor, ReactNode } from "react";
+import { Fragment, type JSXElementConstructor, type ReactNode } from "react";
 import { AgentTranscript } from "@/components/config/ai/agent-transcript";
 import {
   AGENT_DIFF,
@@ -15,6 +15,9 @@ import { CodeBlock, Comment } from "@/components/config/code-block";
 import { ConfigShowcase } from "@/components/config/config-showcase";
 import { CONFIG_EXAMPLE, CONFIG_FILENAME } from "@/components/config/config-showcase-data";
 import { ConfigPlayground } from "@/components/config/playground";
+import { FieldType } from "@/components/config/field-type";
+import { STACK_LINKS, StackPills } from "@/components/config/stack-pills";
+import { CopyButton } from "@/components/copy-button";
 import { HeroDownload } from "@/components/home/hero-download";
 import { LatestRelease } from "@/components/latest-release";
 import { ShortcutLabel } from "@/components/shortcut-label";
@@ -23,6 +26,7 @@ import { DESKTOP_SYSTEMS } from "@/lib/downloads";
 import { DOWNLOAD_PATH } from "@/lib/links";
 import { pcShortcut } from "@/lib/shortcuts";
 import { youtubeLesson, youtubeWatchUrl } from "@/lib/youtube-lessons";
+import { EventRows } from "../event-rows";
 import { GuideKey } from "../guide-key";
 import { DocsPageActions } from "../page-actions/docs-page-actions";
 import { ShortcutsTable } from "../shortcuts-table";
@@ -104,12 +108,58 @@ export const STAND_INS = new Map<unknown, StandIn>([
       </p>
     );
   }),
+  standIn(FieldType, ({ type, values }) =>
+    values ? (
+      values.map(({ value, isDefault, described }, i) => (
+        <Fragment key={value}>
+          {i > 0 && ", "}
+          {described ? value : <code>{value}</code>}
+          {isDefault && " (default)"}
+        </Fragment>
+      ))
+    ) : (
+      <code>{type}</code>
+    ),
+  ),
+  standIn(EventRows, ({ rows }) => (
+    <table>
+      <thead>
+        <tr>
+          <th>Event</th>
+          <th>--on</th>
+          <th>When</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(({ name, value, about }) => (
+          <tr key={value}>
+            <td>{name}</td>
+            <td>
+              <code>{value}</code>
+            </td>
+            <td>{about}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )),
+  standIn(StackPills, () => (
+    <p>
+      {STACK_LINKS.map(({ href, label }, i) => (
+        <Fragment key={href}>
+          {i > 0 && " · "}
+          <a href={href}>{label}</a>
+        </Fragment>
+      ))}
+    </p>
+  )),
   standIn(HeroDownload, () => download),
   standIn(LatestRelease, () => download),
   standIn(ShortcutsTable, () => <ShortcutsMarkdown />),
   standIn(ShortcutLabel, ({ mac }) => keys(mac)),
   standIn(GuideKey, ({ mac }) => keys(mac)),
   standIn(DocsPageActions, () => null),
+  standIn(CopyButton, () => null),
   standIn(Icon, () => null),
   standIn(Callout, ({ title, children }) => (
     <blockquote>

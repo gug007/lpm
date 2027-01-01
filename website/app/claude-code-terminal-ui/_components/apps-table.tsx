@@ -39,7 +39,36 @@ export default function AppsTable() {
           title="Claude Code terminal vs desktop app vs lpm"
           description="The Claude and Codex desktop apps give you a nicer UI by moving you out of the terminal. lpm gives that view to the terminal session you already have."
         />
-        <div className="overflow-x-auto rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-[#111]">
+        <ul className="space-y-3 sm:hidden">
+          {ROWS.map(({ label, cells }) => (
+            <li
+              key={label}
+              className="rounded-2xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-[#111]"
+            >
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-white">{label}</h3>
+              <dl className="mt-2 space-y-1.5 text-sm">
+                {COLUMNS.map((column, i) => {
+                  const lpm = column === "lpm";
+                  return (
+                    <div key={column} className="flex items-baseline justify-between gap-4">
+                      <dt
+                        className={`shrink-0 text-xs ${lpm ? "font-semibold text-gray-900 dark:text-white" : MUTED}`}
+                      >
+                        {column}
+                      </dt>
+                      <dd
+                        className={`text-right ${lpm ? "font-medium text-gray-900 dark:text-white" : "text-gray-600 dark:text-gray-400"}`}
+                      >
+                        {cells[i]}
+                      </dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden overflow-x-auto rounded-2xl border border-gray-200 bg-white sm:block dark:border-gray-800 dark:bg-[#111]">
           <table className="w-full min-w-[560px] text-sm">
             <thead>
               <tr className="border-b border-gray-200 bg-gray-50/60 dark:border-gray-800 dark:bg-white/[0.02]">

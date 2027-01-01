@@ -1,11 +1,13 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ArrowDown, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { GithubLink } from "@/components/github-link";
 import { HeroDownload } from "@/components/home/hero-download";
+import { PageJumps, type PageJump } from "@/components/page-jumps";
 import type { DownloadSource } from "@/lib/analytics";
 import type { DesktopOs } from "@/lib/downloads";
 import { VS_BASE_PATH } from "@/lib/links";
+import { FAQ_JUMP } from "./faq";
 import { VerdictCards, type VerdictCard } from "./verdict-cards";
 
 type Props = {
@@ -13,8 +15,8 @@ type Props = {
   title: ReactNode;
   description: ReactNode;
   verdictLine?: string;
-  jumpHref?: string;
-  jumpLabel?: string;
+  // The FAQ every comparison ends with is added to these.
+  jumps: PageJump[];
   downloadSource?: DownloadSource;
   focus?: DesktopOs;
   // The answer a comparison search is after, so it sits in the first screen;
@@ -27,8 +29,7 @@ export function ComparisonHero({
   title,
   description,
   verdictLine,
-  jumpHref,
-  jumpLabel,
+  jumps,
   downloadSource,
   focus,
   verdict,
@@ -73,15 +74,7 @@ export function ComparisonHero({
           </div>
         )}
 
-        {jumpHref && jumpLabel && (
-          <a
-            href={jumpHref}
-            className="mt-[clamp(0.5rem,1.5vh,1rem)] inline-flex min-h-11 items-center justify-center gap-1.5 px-3 py-2 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors"
-          >
-            {jumpLabel}
-            <ArrowDown className="w-3.5 h-3.5" aria-hidden />
-          </a>
-        )}
+        <PageJumps jumps={[...jumps, FAQ_JUMP]} />
 
         {!verdict && (
           <div className="mt-[clamp(0.25rem,1vh,0.75rem)]">

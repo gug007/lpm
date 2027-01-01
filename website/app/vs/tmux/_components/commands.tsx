@@ -43,6 +43,7 @@ const ROWS: CommandMapRow[] = [
 export default function Commands() {
   return (
     <CommandMap
+      id="commands"
       eyebrow="Command map"
       title="What you type instead"
       description="The tmux and tmuxinator lines a dev stack actually uses, next to the lpm line that does the same job."

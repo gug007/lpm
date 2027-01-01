@@ -9,10 +9,10 @@ export type PaceVerdict = "early" | "under" | "on" | "over" | "exhausted";
 
 export const WINDOW: Record<
   WindowKind,
-  { label: "5-hour" | "Weekly"; short: string; spoken: string; minutes: number; step: number; max: number }
+  { label: "5-hour" | "Weekly"; spoken: string; minutes: number; step: number }
 > = {
-  fiveHour: { label: "5-hour", short: "5h", spoken: "5 hours", minutes: 300, step: 5, max: 295 },
-  weekly: { label: "Weekly", short: "7d", spoken: "7 days", minutes: 10080, step: 60, max: 10020 },
+  fiveHour: { label: "5-hour", spoken: "5 hours", minutes: 300, step: 5 },
+  weekly: { label: "Weekly", spoken: "7 days", minutes: 10080, step: 60 },
 };
 
 export type Pace = {
@@ -82,7 +82,6 @@ export function durationShort(ms: number): string {
   return remH ? `${days}d ${remH}h` : `${days}d`;
 }
 
-
 export function durationSpoken(minutes: number): string {
   const mins = Math.max(0, Math.round(minutes));
   if (mins < 60) return plural(mins, "minute");
@@ -93,6 +92,36 @@ export function durationSpoken(minutes: number): string {
   const remH = hours % 24;
   return remH ? `${plural(days, "day")} ${plural(remH, "hour")}` : plural(days, "day");
 }
+
+const MINUTE_MS = 60000;
+
+const startOfMinute = (time: number) => Math.floor(time / MINUTE_MS) * MINUTE_MS;
+
+const twoDigits = (value: number) => String(value).padStart(2, "0");
+
+export function fieldText(kind: WindowKind, time: number): string {
+  const at = new Date(time);
+  const clock = `${twoDigits(at.getHours())}:${twoDigits(at.getMinutes())}`;
+  if (kind === "fiveHour") return clock;
+  return `${at.getFullYear()}-${twoDigits(at.getMonth() + 1)}-${twoDigits(at.getDate())}T${clock}`;
+}
+
+// The reset a field's text means, or null when no window that is open now can
+// end then. A clock time that has passed today means tomorrow's.
+export function readReset(kind: WindowKind, text: string, now: number): number | null {
+  const today = fieldText("weekly", now).slice(0, 10);
+  const at = new Date(kind === "fiveHour" ? `${today}T${text}` : text);
+  const from = startOfMinute(now);
+  if (kind === "fiveHour" && at.getTime() <= from) at.setDate(at.getDate() + 1);
+  const left = at.getTime() - from;
+  return left > 0 && left <= WINDOW[kind].minutes * MINUTE_MS ? at.getTime() : null;
+}
+
+export const elapsedAt = (kind: WindowKind, resetAt: number, now: number): number =>
+  Math.min(WINDOW[kind].minutes - 1, Math.max(0, WINDOW[kind].minutes - (resetAt - now) / MINUTE_MS));
+
+export const outsideText = (kind: WindowKind): string =>
+  `Enter a time in the next ${WINDOW[kind].spoken}.`;
 
 export function resetText(resetInMs: number): string {
   return resetInMs > 0 ? `resets in ${durationShort(resetInMs)}` : "resets now";

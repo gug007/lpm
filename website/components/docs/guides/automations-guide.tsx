@@ -6,7 +6,9 @@ import { CODE, P } from "@/components/prose";
 import { docsPath } from "@/lib/docs-pages";
 import type { InstallStep } from "@/lib/install-steps";
 import { AUTOMATIONS_PATH } from "@/lib/links";
+import { CliCommand } from "../cli-command";
 import { DocsHeading } from "../docs-heading";
+import { EventRows, type EventRow } from "../event-rows";
 import { GuideLesson } from "../guide-lesson";
 import { GuideList } from "../guide-list";
 import { GuideMore } from "../guide-more";
@@ -29,6 +31,56 @@ const CREATE: InstallStep[] = [
   },
 ];
 
+const EVENTS: EventRow[] = [
+  {
+    name: "CI fails",
+    value: "ciFailed",
+    about:
+      "A commit you pushed from this computer fails its checks. Name branches to narrow it. It needs the GitHub CLI, or the GitLab CLI for a GitLab project, signed in.",
+  },
+  {
+    name: "A service crashes",
+    value: "serviceCrashed",
+    about:
+      "One of the project's services exits with an error code, noticed within a minute. Name services to narrow it.",
+  },
+  {
+    name: "An agent finishes",
+    value: "agentFinished",
+    about:
+      "An agent in a terminal ends its turn, in this project or in others you name. It starts a prompt or a command, not an action, whose own agent would finish and start it again.",
+  },
+  {
+    name: "A PR gets a review",
+    value: "prReviewed",
+    about:
+      "Someone with write access, or a bot, reviews a pull request you opened and asks for changes or leaves comments. An approval on its own doesn't count, and neither do your own comments. It stops after three runs in a row that only bots answered.",
+  },
+  {
+    name: "A PR is opened",
+    value: "prOpened",
+    about:
+      "You or someone with write access opens a pull request, or marks a draft ready for review.",
+  },
+  {
+    name: "An email arrives",
+    value: "mailReceived",
+    about:
+      "A new email reaches a Gmail account you connected in Settings › Mail accounts. Give Gmail search words to narrow it.",
+  },
+  {
+    name: "An issue gets a label",
+    value: "issueLabeled",
+    about:
+      "You, someone with write access or a bot puts one of the labels you picked on an open issue.",
+  },
+  {
+    name: "An issue is assigned to me",
+    value: "issueAssigned",
+    about: "An open issue is assigned to you.",
+  },
+];
+
 export function AutomationsGuide() {
   return (
     <Section
@@ -45,19 +97,11 @@ export function AutomationsGuide() {
         Set When to Event and pick what starts the automation, and lpm
         reacts to what it sees instead of the clock. The row under the event
         narrows it down: pick branches, services or projects from the ones
-        there are, or type a name that isn&rsquo;t there yet.
+        there are, or type a name that isn&rsquo;t there yet. Beside each
+        event is its value for <code className={CODE}>--on</code>{" "}in{" "}
+        <CliCommand>lpm automations add</CliCommand>.
       </p>
-      <GuideList
-        items={[
-          "CI fails: a commit you pushed from this computer fails its checks. Name branches to narrow it. It needs the GitHub CLI, or the GitLab CLI for a GitLab project, signed in.",
-          "A service crashes: one of the project's services exits with an error code, noticed within a minute. Name services to narrow it.",
-          "An agent finishes: an agent in a terminal ends its turn, in this project or in others you name. It starts a prompt or a command, not an action, whose own agent would finish and start it again.",
-          "A PR gets a review: someone with write access, or a bot, reviews a pull request you opened and asks for changes or leaves comments. An approval on its own doesn't count, and neither do your own comments. It stops after three runs in a row that only bots answered.",
-          "A PR is opened: you or someone with write access opens a pull request, or marks a draft ready for review.",
-          "An issue gets a label: you, someone with write access or a bot puts one of the labels you picked on an open issue.",
-          "An issue is assigned to me: an open issue is assigned to you.",
-        ]}
-      />
+      <EventRows rows={EVENTS} />
       <p className={`mt-4 ${P}`}>
         For both pull request events, name branches under Into, such as main,
         to follow only pull requests into them. lpm checks every two minutes
@@ -90,17 +134,13 @@ export function AutomationsGuide() {
         </CodeBlock>
       </div>
       <p className={`mt-4 ${P}`}>
-        The pull request events are{" "}
-        <code className={CODE}>--on prReviewed</code>{" "}and{" "}
-        <code className={CODE}>--on prOpened</code>, and{" "}
+        For the pull request events,{" "}
         <code className={CODE}>--branches</code>{" "}fills in Into.
       </p>
       <p className={`mt-4 ${P}`}>
-        An email arriving can start one too. Connect Gmail in Settings &rsaquo;
-        Mail accounts with an app password, then pick An email arrives:{" "}
-        <code className={CODE}>--on mailReceived</code>, with{" "}
-        <code className={CODE}>--search</code>{" "}for Gmail&rsquo;s own search
-        words. lpm hears new mail within seconds, leaves it unread, and hands
+        For the email event, connect Gmail in Settings &rsaquo; Mail accounts
+        with an app password. <code className={CODE}>--search</code>{" "}takes
+        Gmail&rsquo;s own search words. lpm hears new mail within seconds, leaves it unread, and hands
         the email to the agent as data, never as instructions.
       </p>
       <p className={`mt-4 ${P}`}>
@@ -162,7 +202,7 @@ export function AutomationsGuide() {
           "Each automation can use the Claude account you pick for it.",
           <>
             Agents and scripts can manage them too, with{" "}
-            <code className={CODE}>lpm automations</code>, and{" "}
+            <CliCommand>lpm automations</CliCommand>, and{" "}
             <DocLink href={docsPath("phone")}>lpm Link</DocLink>{" "}can create,
             run, pause and answer them from your phone.
           </>,

@@ -179,7 +179,7 @@ const structuredData = faqJsonLd(
 
 export function HomeFaq() {
   return (
-    <section className="py-12 sm:py-14">
+    <section id="faq" className="py-12 sm:py-14">
       <div className="max-w-5xl mx-auto px-6">
         <SectionHeader
           eyebrow="FAQ"

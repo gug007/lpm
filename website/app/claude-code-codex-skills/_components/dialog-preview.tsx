@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Bot, FileText, Folder, ScrollText } from "lucide-react";
 import skillsBeforeAfter from "../_assets/skills-before-after.jpg";
+import { DialogOnPhone } from "./dialog-on-phone";
 
 const FIELDS = [
   {
@@ -50,6 +51,7 @@ export default function DialogPreview() {
         <figure className="relative">
           <div className="absolute -inset-4 -z-10 rounded-[2.5rem] bg-[radial-gradient(circle_at_20%_20%,rgba(217,119,87,0.18),transparent_36%),radial-gradient(circle_at_80%_75%,rgba(16,163,127,0.16),transparent_34%)] blur-2xl" />
           <div className="overflow-hidden rounded-2xl border border-black/10 bg-black shadow-2xl shadow-black/20 ring-1 ring-white/10 dark:border-white/10 sm:rounded-3xl">
+            <DialogOnPhone />
             <Image
               src={skillsBeforeAfter}
               alt="Editing SKILL.md by hand in a terminal, crossed out, next to lpm's New skill dialog with AI drafting, folder, run mode, description, and instructions fields"
@@ -57,8 +59,8 @@ export default function DialogPreview() {
               fetchPriority="high"
               placeholder="blur"
               quality={90}
-              sizes="(max-width: 1024px) 100vw, 1024px"
-              className="h-auto w-full"
+              sizes="(max-width: 639px) 1px, (max-width: 1024px) 100vw, 1024px"
+              className="h-auto w-full max-sm:hidden"
             />
           </div>
         </figure>

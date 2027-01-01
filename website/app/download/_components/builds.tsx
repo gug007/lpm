@@ -9,6 +9,7 @@ import {
 import { DownloadTable } from "@/components/home/download-table";
 import { RecommendedDownload } from "@/components/home/recommended-download";
 import { SendLinkCta } from "@/components/home/send-link-cta";
+import { PhoneStoreButton } from "@/components/phone-store-button";
 import {
   DOWNLOAD_ENTRIES,
   type DesktopOs,
@@ -35,7 +36,15 @@ export function Builds({ release }: { release: ReleaseSummary | null }) {
   return (
     <div>
       {isMobilePlatform(platform) ? (
-        <SendLinkCta />
+        <>
+          <SendLinkCta />
+          <div className="mt-7 flex flex-col items-center gap-2.5">
+            <p className="text-[13px] text-gray-500 dark:text-gray-400">
+              Already have lpm on your computer?
+            </p>
+            <PhoneStoreButton source="download" variant="outline" />
+          </div>
+        </>
       ) : platform === "linux-arm" ? (
         <p className="text-center text-sm text-gray-500 dark:text-gray-400">
           There&apos;s no ARM build for Linux yet. The packages below are for

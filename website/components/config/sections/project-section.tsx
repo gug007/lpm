@@ -1,3 +1,4 @@
+import { DocsHeading } from "@/components/docs/docs-heading";
 import { PROJECT_EXAMPLE, SSH_EXAMPLE } from "../examples";
 import { Callout } from "../callout";
 import { CodeBlock } from "../code-block";
@@ -52,6 +53,7 @@ export function ProjectSection() {
         </p>
       </Callout>
 
+      <DocsHeading id="fields">Fields</DocsHeading>
       <FieldTable fields={projectFields} />
 
       <Lede title="SSH projects">

@@ -93,7 +93,7 @@ export async function Contributors() {
   if (contributors.length === 0) return null;
 
   return (
-    <section className="py-12 sm:py-14">
+    <section id="open-source" className="py-12 sm:py-14">
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader
           eyebrow="Open source"

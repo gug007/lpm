@@ -11,6 +11,7 @@ import type { DocsEntry } from "./docs-entry";
 import { EXTRA_WORDS } from "./extra-words";
 import { GUIDE_NOTES } from "./guide-notes";
 import { pageSections } from "./page-sections";
+import { siteEntries } from "./site-entries";
 import { CHANGEABLE_SHORTCUTS } from "../shortcuts-copy";
 
 async function docsEntries(page: DocsPage): Promise<DocsEntry[]> {
@@ -87,11 +88,16 @@ const featureEntries = (): DocsEntry[] =>
 
 export async function buildDocsIndex(): Promise<DocsEntry[]> {
   const pages = await Promise.all(DOCS_PAGES.map(docsEntries));
-  const docs = [...pages.flat(), ...shortcutEntries()];
+  const answers = [
+    ...pages.flat(),
+    ...shortcutEntries(),
+    ...guideEntries(),
+    ...siteEntries(),
+  ];
   for (const [href, words] of Object.entries(EXTRA_WORDS)) {
-    const entry = docs.find((candidate) => candidate.href === href);
+    const entry = answers.find((candidate) => candidate.href === href);
     if (!entry) throw new Error(`${href} in components/docs/search/extra-words.ts is gone`);
     entry.words = words;
   }
-  return [...docs, ...guideEntries(), ...lessonEntries(), ...featureEntries()];
+  return [...answers, ...lessonEntries(), ...featureEntries()];
 }

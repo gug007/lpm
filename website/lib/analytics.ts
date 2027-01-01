@@ -207,6 +207,7 @@ export type AppStoreSource =
   | "home-devices"
   | "home-hero"
   | "home-phone-path"
+  | "download"
   | "features"
   | "automations";
 
@@ -247,6 +248,7 @@ export type TokenUsageDemoAction =
   | "pace-preset"
   | "pace-window"
   | "pace-slider"
+  | "pace-reset"
   | "pace-reset-link"
   | "reset-scenario"
   | "reset-schedule"

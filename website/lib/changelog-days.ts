@@ -1,3 +1,4 @@
+import { queryWords } from "@/components/search/query-words";
 import { CHANGELOG_PATH, REPO_URL } from "./links";
 
 export type Release = {
@@ -90,5 +91,6 @@ export function dayMatches(
     .map(({ version, notes }) => `v${version} ${notes ?? ""}`)
     .join(" ");
   if (topic && !topic.pattern.test(text)) return false;
-  return !query || text.toLowerCase().includes(query.toLowerCase());
+  const lower = text.toLowerCase();
+  return queryWords(query).every((word) => lower.includes(word));
 }

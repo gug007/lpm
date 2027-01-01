@@ -28,7 +28,7 @@ export function DocsMobileNav({ current }: { current: string }) {
         />
       </summary>
       <div className="px-5 pb-5">
-        <DocsOutline inMenu />
+        <DocsOutline inMenu className="mb-6" />
         <nav aria-label="Docs">
           <DocsNavList
             current={current}

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import { Search, X } from "lucide-react";
 import { SearchKeys } from "./search-keys";
+import { SearchLead, spokenLead, type SearchLeadText } from "./search-lead";
 import { SearchResultRow, type SearchResult } from "./search-result-row";
 
 type Props = {
@@ -16,6 +17,8 @@ type Props = {
   // The words to mark in the results; none while the query says nothing.
   words: string[];
   results: SearchResult[];
+  // Said over the results when they answer something other than what was typed.
+  lead?: SearchLeadText;
   // While the results can't be shown yet, what to say instead.
   notice?: { text: string; retry?: () => void };
   onQuery: (query: string) => void;
@@ -32,6 +35,7 @@ export function SearchDialog({
   query,
   words,
   results,
+  lead,
   notice,
   onQuery,
   onPick,
@@ -125,7 +129,8 @@ export function SearchDialog({
         </div>
 
         <p className="sr-only" aria-live="polite">
-          {words.length > 0 ? (notice?.text ?? `${results.length} ${noun} found`) : ""}
+          {words.length > 0 ? (notice?.text ??
+              `${lead ? `${spokenLead(lead)} ` : ""}${results.length} ${noun} found`) : ""}
         </p>
 
         {words.length === 0 ? (
@@ -172,6 +177,8 @@ export function SearchDialog({
             </p>
           </div>
         ) : (
+          <>
+          {lead && <SearchLead {...lead} />}
           <ul
             ref={listRef}
             id={listId}
@@ -191,6 +198,7 @@ export function SearchDialog({
               />
             ))}
           </ul>
+          </>
         )}
 
         <SearchKeys enterHint={enterHint} />

@@ -34,7 +34,7 @@ export function FeatureExplorer() {
         ref={bar}
         role="tablist"
         aria-label="Feature groups"
-        className="relative -mx-4 mb-5 flex gap-1 overflow-x-auto px-4 py-1 sm:mb-6 [scrollbar-width:none] sm:mx-0 sm:rounded-2xl sm:bg-gray-100 sm:p-1.5 dark:sm:bg-white/[0.05]"
+        className="relative mb-5 flex flex-wrap gap-1 rounded-2xl bg-gray-100 p-1.5 [scrollbar-width:none] sm:mb-6 sm:flex-nowrap sm:overflow-x-auto dark:bg-white/[0.05]"
       >
         {FEATURE_INDEX.map((group, index) => (
           <FeatureExplorerTab

@@ -1,4 +1,4 @@
-export type DocsEntryKind = "docs" | "guide" | "lesson" | "feature";
+export type DocsEntryKind = "docs" | "guide" | "page" | "lesson" | "feature";
 
 // One thing the docs search can find, as /docs/search.json serves it.
 export type DocsEntry = {

@@ -13,7 +13,7 @@ export function DocsHeading({
   return (
     <Tag
       id={id}
-      className={`scroll-mt-24 font-semibold tracking-tight text-gray-900 dark:text-white ${
+      className={`font-semibold tracking-tight text-gray-900 dark:text-white ${
         level === 2 ? "mt-12 mb-3 text-lg" : "mt-6 mb-2.5 text-[15px]"
       }`}
     >

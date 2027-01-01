@@ -41,6 +41,9 @@ import {
   TOKEN_USAGE_PATH,
   WINDOWS_TERMINAL_DEVELOPERS_PATH,
   WORKTREE_AGENTS_PATH,
+  VS_BASE_PATH,
+  VS_SLUGS,
+  vsPath,
   WORKTREE_ALTERNATIVE_PATH,
   type VsSlug,
 } from "./links";
@@ -66,6 +69,14 @@ export const COMPARE_LABELS: Record<VsSlug, string> = {
   ghostty: "Ghostty",
   "t3-code": "T3 Code",
 };
+
+export const COMPARE_LINKS: FooterLink[] = [
+  ...VS_SLUGS.map((slug) => ({
+    href: vsPath(slug),
+    label: `lpm vs ${COMPARE_LABELS[slug]}`,
+  })),
+  { href: VS_BASE_PATH, label: "All comparisons" },
+];
 
 export const FOOTER_GROUPS: FooterGroup[] = [
   {

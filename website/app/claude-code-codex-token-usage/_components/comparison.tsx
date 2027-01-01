@@ -17,6 +17,8 @@ export default function Comparison() {
           className="mb-10 sm:mb-12"
         />
 
+        <ComparisonPicks />
+
         <div className="relative md:overflow-clip md:rounded-2xl md:border md:border-gray-200 md:dark:border-gray-800">
           <table
             role="table"
@@ -114,8 +116,6 @@ export default function Comparison() {
           claude.ai Settings &gt; Usage and chatgpt.com/codex/settings/usage,
           show your limits with no tool at all.
         </p>
-
-        <ComparisonPicks />
       </div>
     </section>
   );

@@ -1,12 +1,13 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useMemo } from "react";
+import { correctionLead } from "@/components/search/correct-words";
 import { SearchDialog } from "@/components/search/search-dialog";
 import { useSearchDialog } from "@/components/search/use-search-dialog";
 import { OPEN_DOCS_SEARCH_EVENT } from "./open-docs-search";
-import { excerpt, searchDocs, searchWords } from "./search-docs";
+import { docsResults, searchWords, wordsToFind } from "./search-docs";
 import { useDocsIndex } from "./use-docs-index";
+import { useOpenEntry } from "./use-open-entry";
 
 const SUGGESTIONS = [
   "port",
@@ -19,23 +20,20 @@ const SUGGESTIONS = [
   "limits",
 ];
 
-// The docs' search box, one per page; DocsSearchButton opens it.
-export function DocsSearch() {
-  const router = useRouter();
-  const { open, query, setQuery, close, leave } = useSearchDialog(OPEN_DOCS_SEARCH_EVENT);
-  const { entries, failed, retry } = useDocsIndex(open);
-  const words = useMemo(() => searchWords(query), [query]);
-  const found = useMemo(() => (entries ? searchDocs(entries, query) : []), [entries, query]);
-  const results = useMemo(
-    () =>
-      found.map(({ href, title, meta, text }) => ({
-        id: href,
-        title,
-        meta,
-        body: excerpt(text, words),
-      })),
-    [found, words],
+// The docs' search box, one per page; DocsSearchButton opens it. With `onClose`
+// it opens at once and is taken away when it closes.
+export function DocsSearch({ onClose }: { onClose?: () => void }) {
+  const { open, query, setQuery, close, leave } = useSearchDialog(
+    OPEN_DOCS_SEARCH_EVENT,
+    onClose,
   );
+  const openEntry = useOpenEntry(leave);
+  const { entries, failed, retry } = useDocsIndex(open);
+  const { words, correction } = useMemo(
+    () => (entries ? wordsToFind(entries, query) : { words: searchWords(query) }),
+    [entries, query],
+  );
+  const results = useMemo(() => (entries ? docsResults(entries, words) : []), [entries, words]);
 
   if (!open) return null;
 
@@ -49,6 +47,7 @@ export function DocsSearch() {
       query={query}
       words={words}
       results={results}
+      lead={correction && correctionLead(correction)}
       notice={
         failed
           ? { text: "Search didn't load. Check your connection and try again.", retry }
@@ -57,15 +56,7 @@ export function DocsSearch() {
             : { text: "Searching…" }
       }
       onQuery={setQuery}
-      onPick={(index, newTab) => {
-        const { href } = found[index];
-        if (newTab) {
-          window.open(href, "_blank", "noopener");
-          return;
-        }
-        leave();
-        router.push(href);
-      }}
+      onPick={(index, newTab) => openEntry(results[index].id, newTab)}
       onClose={close}
     />
   );

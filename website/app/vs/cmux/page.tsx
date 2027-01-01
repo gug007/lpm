@@ -186,8 +186,11 @@ export default function LpmVsCmuxPage() {
             dev servers.
           </>
         }
-        jumpHref="#windows-and-linux"
-        jumpLabel="See what runs on Windows and Linux"
+        jumps={[
+          { href: "#windows-and-linux", label: "On Windows and Linux" },
+          { href: "#matrix", label: "Row by row" },
+          { href: "#migrate", label: "Coming from cmux" },
+        ]}
         downloadSource="vs-cmux-hero"
         verdict={VERDICT_CARDS}
       />

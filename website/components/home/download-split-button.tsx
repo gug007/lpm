@@ -71,7 +71,7 @@ export function DownloadSplitButton({
       <div
         id={menuId}
         hidden={!open}
-        className="absolute right-0 top-full z-30 mt-2 w-[min(20rem,calc(100vw-2rem))] rounded-2xl border border-gray-200 bg-white p-1.5 text-left shadow-xl shadow-gray-900/10 dark:border-gray-800 dark:bg-[#161616] dark:shadow-black/40"
+        className={`absolute right-0 top-full z-30 mt-2 w-[min(22rem,calc(100vw-2rem))] rounded-2xl border border-gray-200 bg-white p-1.5 text-left shadow-xl shadow-gray-900/10 dark:border-gray-800 dark:bg-[#161616] dark:shadow-black/40 ${detected ? "xl:w-[25.5rem]" : ""}`}
       >
         {release && (
           <p className="px-2.5 pb-1 pt-1.5 text-[10px] font-semibold uppercase tracking-widest text-gray-500 dark:text-gray-400">
@@ -98,9 +98,9 @@ export function DownloadSplitButton({
                 <a
                   key={entry.platform}
                   {...downloadProps(entry, release, source)}
-                  className="flex items-center gap-3 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:bg-white/[0.06]"
+                  className="flex items-baseline gap-3 rounded-lg px-2.5 py-1.5 transition-colors hover:bg-gray-100 focus-visible:bg-gray-100 dark:hover:bg-white/[0.06] dark:focus-visible:bg-white/[0.06]"
                 >
-                  <span className="min-w-0 flex-1">
+                  <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2">
                     <span className="flex items-center gap-2 text-[13px] font-medium text-gray-900 dark:text-gray-100">
                       {entry.choiceLabel}
                       {entry.platform === detected && (
@@ -113,7 +113,7 @@ export function DownloadSplitButton({
                         </span>
                       )}
                     </span>
-                    <span className="block text-[12px] text-gray-500 dark:text-gray-400">
+                    <span className="text-[12px] text-gray-500 dark:text-gray-400">
                       {entry.choiceDescription}
                     </span>
                   </span>

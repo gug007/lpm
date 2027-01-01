@@ -1,6 +1,8 @@
 import { ArrowUpRight } from "lucide-react";
-import { CHECKSUM_COMMANDS, formatSize, WINDOWS_CHECKSUM_ID } from "@/lib/downloads";
+import { CopyButton } from "@/components/copy-button";
+import { formatSize, WINDOWS_CHECKSUM_ID } from "@/lib/downloads";
 import type { ReleaseVerification } from "@/lib/release-verification";
+import { ChecksumCommands } from "./checksum-commands";
 import { SafetyDisclosure } from "./safety-disclosure";
 import { TrackedAssetLink } from "./tracked-asset-link";
 
@@ -12,17 +14,12 @@ function formatDate(value: string | null): string | null {
   }).format(new Date(value));
 }
 
-const CODE = "font-mono text-[11px]";
-
 export function ReleaseChecksums({
   release,
 }: {
   release: ReleaseVerification;
 }) {
   const publishedAt = formatDate(release.publishedAt);
-  const commands = CHECKSUM_COMMANDS.filter(({ os }) =>
-    release.assets.some((asset) => asset.os === os),
-  );
   const hasUnsigned = release.assets.some((asset) => asset.os !== "macos");
 
   return (
@@ -42,14 +39,13 @@ export function ReleaseChecksums({
           <ArrowUpRight className="h-3 w-3" aria-hidden />
         </a>
       </p>
-      <ul className="mt-2 grid gap-1">
-        {commands.map(({ os, label, command }) => (
-          <li key={os}>
-            {label}:{" "}
-            <code className={CODE}>{command}</code>
-          </li>
-        ))}
-      </ul>
+      <ChecksumCommands
+        builds={release.assets.map(({ os, platform, filename }) => ({
+          os,
+          platform,
+          filename,
+        }))}
+      />
       <dl className="mt-3 grid gap-2">
         {release.assets.map((asset) => (
           <div
@@ -70,7 +66,15 @@ export function ReleaseChecksums({
                 {formatSize(asset.size)}
               </span>
             </dt>
-            <dd className="mt-1 break-all font-mono text-[10px]">{asset.sha256}</dd>
+            <dd className="mt-0.5 flex items-center justify-between gap-3">
+              <span data-copy-text className="min-w-0 break-all font-mono text-xs leading-snug">
+                {asset.sha256}
+              </span>
+              <CopyButton
+                text={asset.sha256}
+                label={`Copy the ${asset.label} checksum`}
+              />
+            </dd>
           </div>
         ))}
       </dl>

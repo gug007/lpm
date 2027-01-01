@@ -69,4 +69,12 @@ export const WAITS = BEATS.map(([wait]) => wait);
 
 // Reduced motion holds the frame that carries the point: lid shut, and the
 // question open on both the phone and the watch.
-export const STILL = FRAMES.find((f) => f.watchExpanded) ?? START;
+export const STILL = FRAMES.findIndex((f) => f.watchExpanded);
+
+// The frame that shows each step best.
+export const STEP_FRAMES = [
+  FRAMES.findIndex((f) => f.laptopAlert),
+  FRAMES.findIndex((f) => f.step === 1),
+  STILL,
+  FRAMES.length - 1,
+];

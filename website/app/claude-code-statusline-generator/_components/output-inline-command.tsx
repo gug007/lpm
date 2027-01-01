@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Check, Copy, TextSelect } from "lucide-react";
-import { COPY_FAILED_MESSAGE, selectText, useCopy } from "./output-use-copy";
+import { COPY_FAILED_MESSAGE, selectText, useCopy } from "@/lib/use-copy";
 
 export function OutputInlineCommand({
   command,

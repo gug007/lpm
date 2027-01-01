@@ -1,10 +1,11 @@
 import { DocLink } from "@/components/config/doc-link";
 import { Section } from "@/components/config/section";
 import { InstallStepsList } from "@/components/install-steps-list";
-import { CODE, P } from "@/components/prose";
+import { P } from "@/components/prose";
 import { docsPath } from "@/lib/docs-pages";
 import type { InstallStep } from "@/lib/install-steps";
 import { PARALLEL_PATH, REVIEW_CHANGES_PATH, lessonPath } from "@/lib/links";
+import { CliCommand } from "../cli-command";
 import { DocsHeading } from "../docs-heading";
 import { GuideKey } from "../guide-key";
 import { GuideLesson } from "../guide-lesson";
@@ -58,8 +59,8 @@ export function TodosGuide() {
           </>,
           <>
             From a terminal, or by an agent:{" "}
-            <code className={CODE}>lpm todo add</code>.{" "}
-            <code className={CODE}>lpm todo</code>{" "}lists them.
+            <CliCommand>lpm todo add</CliCommand>.{" "}
+            <CliCommand>lpm todo</CliCommand>{" "}lists them.
           </>,
         ]}
       />

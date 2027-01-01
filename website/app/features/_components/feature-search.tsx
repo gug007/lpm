@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
-import { queryWords } from "@/components/search/query-words";
+import { useEffect } from "react";
+import { useOpenEntry } from "@/components/docs/search/use-open-entry";
 import { SearchDialog } from "@/components/search/search-dialog";
 import { useSearchDialog } from "@/components/search/use-search-dialog";
 import { FEATURE_COUNT } from "./feature-areas";
 import { OPEN_SEARCH_EVENT, jumpToFeature } from "./feature-id";
-import { SEARCH_ENTRIES, searchFeatures } from "./search-index";
+import { SEARCH_ENTRIES } from "./search-index";
+import { useFeatureSearch } from "./use-feature-search";
 
 const SUGGESTIONS = [
   "worktree",
@@ -21,12 +22,9 @@ const SUGGESTIONS = [
 
 export default function FeatureSearch() {
   const { open, query, setQuery, close, leave } = useSearchDialog(OPEN_SEARCH_EVENT);
-  const words = useMemo(() => queryWords(query), [query]);
-  const found = useMemo(() => searchFeatures(query), [query]);
-  const results = useMemo(
-    () => found.map(({ id, title, areaLabel, body }) => ({ id, title, meta: areaLabel, body })),
-    [found],
-  );
+  const { words, results, lead, features, searching } = useFeatureSearch(query);
+  const openEntry = useOpenEntry(leave);
+  const arePages = results.length > 0 && features.length === 0;
 
   useEffect(() => {
     const hash = decodeURIComponent(window.location.hash.slice(1));
@@ -42,15 +40,21 @@ export default function FeatureSearch() {
     <SearchDialog
       label="Search features"
       placeholder={`Search ${FEATURE_COUNT} features`}
-      noun="features"
-      enterHint="to jump there"
+      noun={arePages ? "results" : "features"}
+      enterHint={arePages ? "to open" : "to jump there"}
       suggestions={SUGGESTIONS}
       query={query}
       words={words}
       results={results}
+      lead={lead}
+      notice={searching ? { text: "Searching…" } : undefined}
       onQuery={setQuery}
-      onPick={(index) => {
-        const entry = found[index];
+      onPick={(index, newTab) => {
+        if (arePages) {
+          openEntry(results[index].id, newTab);
+          return;
+        }
+        const entry = features[index];
         leave();
         history.replaceState(null, "", `#${entry.id}`);
         jumpToFeature(entry.id, entry.areaId, true);

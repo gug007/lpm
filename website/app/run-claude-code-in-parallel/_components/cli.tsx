@@ -1,12 +1,32 @@
 import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
-import { CodeBlock, Comment } from "@/components/config/code-block";
+import { CommandList, type ListedCommand } from "@/components/config/command-list";
 import { CONNECT_AGENTS_PATH } from "@/lib/links";
 
 const CODE =
   "rounded bg-gray-100 px-1 py-0.5 font-mono text-[0.85em] text-gray-800 dark:bg-white/[0.07] dark:text-gray-200";
 const LINK =
   "font-medium text-gray-900 underline decoration-gray-300 underline-offset-4 hover:decoration-gray-900 dark:text-gray-100 dark:decoration-gray-700 dark:hover:decoration-gray-100";
+
+const COMMANDS: ListedCommand[] = [
+  {
+    about: "three copies, each starting Claude Code on the same prompt",
+    command: 'lpm duplicate -n 3 --command claude --prompt "Rate-limit the login route"',
+  },
+  {
+    about: "or three worktrees on their own lpm/ branches, with Codex",
+    command: 'lpm worktree -n 3 --command codex --prompt "Rate-limit the login route"',
+  },
+  {
+    about: "another agent tab in the project you are in",
+    command: 'lpm run --command claude --prompt "Write tests for the rate limiter"',
+  },
+  { about: "who is working, who is waiting", command: "lpm status" },
+  {
+    about: "block until one copy's agents stop working",
+    command: "lpm wait shop-api-Xq4t7B --agent --timeout 1800",
+  },
+];
 
 export default function Cli() {
   return (
@@ -19,22 +39,7 @@ export default function Cli() {
         />
         <div className="grid gap-10 lg:grid-cols-5 lg:items-start">
           <div className="min-w-0 lg:col-span-3">
-            <CodeBlock filename="Terminal">
-              <Comment># three copies, each starting Claude Code on the same prompt</Comment>
-              {"\n"}lpm duplicate -n 3 --command claude --prompt &quot;Rate-limit the login route&quot;
-              {"\n\n"}
-              <Comment># or three worktrees on their own lpm/ branches, with Codex</Comment>
-              {"\n"}lpm worktree -n 3 --command codex --prompt &quot;Rate-limit the login route&quot;
-              {"\n\n"}
-              <Comment># another agent tab in the project you are in</Comment>
-              {"\n"}lpm run --command claude --prompt &quot;Write tests for the rate limiter&quot;
-              {"\n\n"}
-              <Comment># who is working, who is waiting</Comment>
-              {"\n"}lpm status
-              {"\n\n"}
-              <Comment># block until one copy&apos;s agents stop working</Comment>
-              {"\n"}lpm wait shop-api-Xq4t7B --agent --timeout 1800
-            </CodeBlock>
+            <CommandList title="Terminal" commands={COMMANDS} />
           </div>
           <ul className="space-y-6 lg:col-span-2">
             <li>

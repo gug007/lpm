@@ -1,5 +1,6 @@
+import { CliCommand } from "@/components/docs/cli-command";
 import { DocLink } from "./doc-link";
-import type { Field } from "./field-table";
+import { fieldId, type Field } from "./field-table";
 import { Strong } from "./strong";
 import { docsPath } from "@/lib/docs-pages";
 
@@ -22,6 +23,10 @@ export const serviceFields: Field[] = [
   {
     name: "restart",
     type: "string",
+    values: [
+      { value: "on-crash" },
+      { value: "never", isDefault: true },
+    ],
     required: false,
     description: (
       <>
@@ -116,7 +121,7 @@ export const serviceFields: Field[] = [
         port in <code className="font-mono">cmd</code>{" "}or{" "}
         <code className="font-mono">env</code>{" "}yourself — unless the
         original project sets{" "}
-        <DocLink href={docsPath("project")}>
+        <DocLink href={`${docsPath("project")}#${fieldId("copyPorts")}`}>
           <code className="font-mono">copyPorts</code>
         </DocLink>
         . Then the service starts with it as{" "}
@@ -124,7 +129,7 @@ export const serviceFields: Field[] = [
         write <code className="font-mono">$PORT</code>{" "}where{" "}
         <code className="font-mono">cmd</code>{" "}would name the port.{" "}
         <Strong>Give each service its own port</Strong>{" "}—{" "}
-        <code className="font-mono">lpm config validate</code>{" "}flags two
+        <CliCommand className="font-mono">lpm config validate</CliCommand>{" "}flags two
         services that share one.
       </>
     ),
@@ -132,6 +137,11 @@ export const serviceFields: Field[] = [
   {
     name: "portConflict",
     type: "string",
+    values: [
+      { value: "ask", isDefault: true },
+      { value: "free" },
+      { value: "fail" },
+    ],
     required: false,
     description: (
       <>

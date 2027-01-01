@@ -1,3 +1,4 @@
+import { DocsHeading } from "@/components/docs/docs-heading";
 import {
   TERMINALS_AGENTS_EXAMPLE,
   TERMINALS_EXAMPLE,
@@ -48,6 +49,7 @@ export function TerminalsSection() {
         filename="~/.lpm/projects/myapp.yml"
         initial={TERMINALS_EXAMPLE}
       />
+      <DocsHeading id="fields">Fields</DocsHeading>
       <FieldTable fields={terminalFields} />
 
       <Callout title="Header or footer?">

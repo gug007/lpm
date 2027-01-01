@@ -22,7 +22,7 @@ import LimitsSection from "./_components/limits-section";
 
 const TITLE = "Claude Code Limit Calculator: 5-Hour and Weekly Pace";
 const DESCRIPTION =
-  "Will you hit your Claude Code limit before it resets? Enter your 5-hour or weekly usage and the time elapsed to see your pace and when you'll run out. Works for Codex.";
+  "Will you hit your Claude Code limit before it resets? Enter your 5-hour or weekly usage and the reset time to see your pace and when you'll run out. Works for Codex.";
 const SHARE_TITLE = "Will you hit your Claude Code limit before it resets?";
 
 export const metadata: Metadata = {

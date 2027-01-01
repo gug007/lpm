@@ -150,6 +150,10 @@ export const moreActionFields: Field[] = [
   {
     name: "mode",
     type: "string",
+    values: [
+      { value: "remote", isDefault: true },
+      { value: "sync" },
+    ],
     required: false,
     description: (
       <>

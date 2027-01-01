@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { Play } from "lucide-react";
+import { LessonVideoDialog } from "@/components/lesson-video-dialog";
 import { PhoneStoreButton } from "@/components/phone-store-button";
 import { useRelease } from "@/components/release-context";
 import type { AppStoreSource, DownloadSource } from "@/lib/analytics";
@@ -19,7 +20,6 @@ import { NoDownloadCard } from "./no-download-card";
 import { OlderBuildNote } from "./older-build-note";
 import { SendLinkCta } from "./send-link-cta";
 import { TourFrame } from "./tour-frame";
-import { TourVideoDialog } from "./tour-video-dialog";
 
 // The homepage keeps the demo frame in the first viewport, so this row reserves
 // its height: platform detection only runs after hydration and must not shove
@@ -61,7 +61,12 @@ function TourLink() {
           {formatLength(OVERVIEW_LESSON.seconds)}
         </span>
       </a>
-      <TourVideoDialog open={playing} onClose={() => setPlaying(false)} />
+      <LessonVideoDialog
+        lesson={OVERVIEW_LESSON.lesson}
+        title={OVERVIEW_LESSON.title}
+        open={playing}
+        onClose={() => setPlaying(false)}
+      />
     </>
   );
 }

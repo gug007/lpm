@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MUTED_LINK } from "@/components/prose";
 import { SectionHeader } from "@/components/section-header";
+import { NameLink } from "@/components/vs/name-link";
 import { AI_AGENTS_PATH } from "@/lib/links";
 import { TERMINALS } from "./terminals-data";
 
@@ -16,7 +17,7 @@ export default function TerminalReviews() {
         />
 
         <ul className="grid gap-4 md:grid-cols-2">
-          {TERMINALS.map(({ name, bestFor, why, notFor, compareHref }) => (
+          {TERMINALS.map(({ name, bestFor, why, notFor, site, compareHref }) => (
             <li
               key={name}
               className="rounded-2xl border border-gray-200 p-6 dark:border-gray-800"
@@ -36,13 +37,18 @@ export default function TerminalReviews() {
                 </span>
                 {notFor}
               </p>
-              {compareHref && (
-                <Link
-                  href={compareHref}
-                  className={`mt-3 inline-block text-sm font-medium text-gray-600 dark:text-gray-400 ${MUTED_LINK}`}
-                >
-                  lpm and {name} compared
-                </Link>
+              {site && (
+                <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1.5 text-sm font-medium text-gray-900 *:py-0.5 dark:text-gray-100">
+                  <NameLink href={site.href}>{site.label}</NameLink>
+                  {compareHref && (
+                    <Link
+                      href={compareHref}
+                      className={`text-gray-600 dark:text-gray-400 ${MUTED_LINK}`}
+                    >
+                      lpm and {name} compared
+                    </Link>
+                  )}
+                </p>
               )}
             </li>
           ))}

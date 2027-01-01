@@ -134,8 +134,10 @@ export default function LpmVsIterm2Page() {
         title="An iTerm2 alternative that runs whole projects, not just panes."
         description="iTerm2 is the more capable emulator, and nothing here argues with that. lpm owns the project instead: one click brings up every service, each service tab carries the ports it is listening on, and a second agent gets a checkout of its own."
         verdictLine="Most people should keep iTerm2 and add the project layer."
-        jumpHref="#matrix"
-        jumpLabel="Jump to the iTerm2 rows"
+        jumps={[
+          { href: "#alternatives", label: "iTerm2 alternatives" },
+          { href: "#matrix", label: "Row by row" },
+        ]}
         downloadSource="vs-iterm2-hero"
         focus="macos"
         verdict={VERDICT_CARDS}

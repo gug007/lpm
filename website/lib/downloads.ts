@@ -220,13 +220,13 @@ export const WINDOWS_CHECKSUM_ID = "sha256-windows";
 export const CHECKSUM_COMMANDS: {
   os: DesktopOs;
   label: string;
-  command: string;
+  command: (file: string) => string;
 }[] = [
-  { os: "macos", label: "macOS", command: "shasum -a 256 <file>" },
+  { os: "macos", label: "macOS", command: (file) => `shasum -a 256 ${file}` },
   {
     os: "windows",
     label: "Windows (PowerShell)",
-    command: "Get-FileHash <file> -Algorithm SHA256",
+    command: (file) => `Get-FileHash ${file} -Algorithm SHA256`,
   },
-  { os: "linux", label: "Linux", command: "sha256sum <file>" },
+  { os: "linux", label: "Linux", command: (file) => `sha256sum ${file}` },
 ];

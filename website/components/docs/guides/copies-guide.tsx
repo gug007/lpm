@@ -10,6 +10,7 @@ import {
   WORKTREE_AGENTS_PATH,
   WORKTREE_ALTERNATIVE_PATH,
 } from "@/lib/links";
+import { CliCommand } from "../cli-command";
 import { DocsHeading } from "../docs-heading";
 import { GuideLesson } from "../guide-lesson";
 import { GuideList } from "../guide-list";
@@ -83,7 +84,7 @@ export function CopiesGuide() {
         It works with GitHub issues through the GitHub CLI and with GitLab
         issues through the GitLab CLI, signed in, in a repository with a
         remote. From a terminal,{" "}
-        <code className={CODE}>lpm worktree</code>{" "}takes{" "}
+        <CliCommand>lpm worktree</CliCommand>{" "}takes{" "}
         <code className={CODE}>--issue</code>{" "}and the issue&rsquo;s number.
       </p>
 
@@ -99,9 +100,9 @@ export function CopiesGuide() {
         listed. To change it, or to give any project one, right-click the
         project and choose About&hellip;. Customize project rows can name each
         link beside its icon. From a terminal,{" "}
-        <code className={CODE}>lpm about</code>{" "}reads or sets it, and{" "}
-        <code className={CODE}>lpm duplicate</code>{" "}and{" "}
-        <code className={CODE}>lpm worktree</code>{" "}take{" "}
+        <CliCommand>lpm about</CliCommand>{" "}reads or sets it, and{" "}
+        <CliCommand>lpm duplicate</CliCommand>{" "}and{" "}
+        <CliCommand>lpm worktree</CliCommand>{" "}take{" "}
         <code className={CODE}>--about</code>.
       </p>
       <GuideLesson lesson="project-about" />
@@ -137,8 +138,8 @@ export function CopiesGuide() {
         started in it stop. Unarchive puts a project back where it was, set up
         as before, and its automations resume from then on without catching up
         on the runs they missed. From a terminal,{" "}
-        <code className={CODE}>lpm archive</code>{" "}and{" "}
-        <code className={CODE}>lpm unarchive</code>{" "}do the same.
+        <CliCommand>lpm archive</CliCommand>{" "}and{" "}
+        <CliCommand>lpm unarchive</CliCommand>{" "}do the same.
       </p>
 
       <DocsHeading id="good-to-know">Good to know</DocsHeading>
@@ -151,14 +152,14 @@ export function CopiesGuide() {
           "Deleting a copy removes its folder. Deleting a worktree also deletes its branch, so push anything you want to keep. Delete the worktrees you made from a copy before the copy itself: their branches live in its folder.",
           <>
             From a terminal or an agent,{" "}
-            <code className={CODE}>lpm duplicate</code>{" "}and{" "}
-            <code className={CODE}>lpm worktree</code>{" "}make 1 to 50 at once.
+            <CliCommand>lpm duplicate</CliCommand>{" "}and{" "}
+            <CliCommand>lpm worktree</CliCommand>{" "}make 1 to 50 at once.
             Add{" "}
             <code className={CODE}>--run claude --model opus --effort high</code>{" "}
             to start an agent in each on that model and effort.
           </>,
           <>
-            <code className={CODE}>lpm remove</code>{" "}won&apos;t delete a copy
+            <CliCommand>lpm remove</CliCommand>{" "}won&apos;t delete a copy
             with uncommitted files, a{" "}
             <code className={CODE}>.env</code>{" "}of its own, stashes or commits
             found nowhere else. Save that work first, or add{" "}

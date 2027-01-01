@@ -1,3 +1,4 @@
+import { DocsHeading } from "@/components/docs/docs-heading";
 import {
   SERVICES_DEPENDS_EXAMPLE,
   SERVICES_EXAMPLE,
@@ -41,6 +42,7 @@ export function ServicesSection() {
         filename="~/.lpm/projects/myapp.yml"
         initial={SERVICES_EXAMPLE}
       />
+      <DocsHeading id="fields">Fields</DocsHeading>
       <FieldTable fields={serviceFields} />
 
       <Lede title="Services that depend on each other">

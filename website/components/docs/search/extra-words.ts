@@ -1,3 +1,5 @@
+import { PORT_IN_USE_PATH } from "@/lib/links";
+
 // Words people search for that the page itself puts another way.
 export const EXTRA_WORDS: Record<string, string> = {
   "/docs/install#remove": "uninstall delete",
@@ -22,4 +24,5 @@ export const EXTRA_WORDS: Record<string, string> = {
   "/docs/other-computers": "remote SSH host",
   "/docs/phone": "iOS mobile Android iPhone",
   "/docs/shortcuts": "hotkeys keybindings",
+  [PORT_IN_USE_PATH]: "kill process free stop",
 };

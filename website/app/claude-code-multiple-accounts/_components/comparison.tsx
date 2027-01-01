@@ -1,4 +1,5 @@
 import { Check, X } from "lucide-react";
+import { PhoneComparison } from "@/components/phone-comparison";
 import { SectionHeader } from "@/components/section-header";
 
 type Row = {
@@ -164,46 +165,7 @@ export default function Comparison() {
           </table>
         </div>
 
-        <div className="sm:hidden space-y-4">
-          {APPROACHES.map((a) => {
-            const isLpm = a.key === "lpm";
-            return (
-              <div
-                key={a.key}
-                className={`rounded-2xl border p-5 ${
-                  isLpm
-                    ? "border-gray-300 dark:border-gray-700 bg-gray-50/60 dark:bg-white/[0.04]"
-                    : "border-gray-200 dark:border-gray-800"
-                }`}
-              >
-                <h3
-                  className={`text-sm font-semibold mb-4 ${
-                    isLpm
-                      ? "text-gray-900 dark:text-white"
-                      : "text-gray-700 dark:text-gray-300"
-                  }`}
-                >
-                  {a.label}
-                </h3>
-                <ul className="space-y-3">
-                  {ROWS.map((row) => (
-                    <li
-                      key={row.label}
-                      className="flex items-start gap-3 text-sm"
-                    >
-                      <span className="mt-0.5 shrink-0">
-                        <Indicator on={row[a.key]} />
-                      </span>
-                      <span className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                        {row.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
-        </div>
+        <PhoneComparison alternatives={APPROACHES} rows={ROWS} />
       </div>
     </section>
   );

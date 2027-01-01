@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { ChevronDown } from "lucide-react";
 import { trackSeeEverything } from "@/lib/analytics";
+import { PhonePathLinks } from "./phone-path-links";
 import { useOpenForAnchor } from "./use-open-for-anchor";
 
 // Below md the demo is a video and lpm can't be installed from the device, so
@@ -38,8 +39,8 @@ export function PhonePath({
     <>
       <div className="md:hidden">
         {summary}
-        {!open && (
-          <div className="flex justify-center px-6 pt-5 pb-14">
+        <div className="flex flex-col items-center gap-6 px-6 pt-5 pb-14">
+          {!open && (
             <button
               type="button"
               aria-expanded={false}
@@ -54,8 +55,9 @@ export function PhonePath({
               See everything lpm does
               <ChevronDown className="h-4 w-4" aria-hidden />
             </button>
-          </div>
-        )}
+          )}
+          <PhonePathLinks />
+        </div>
       </div>
       <div
         id={regionId}

@@ -1,4 +1,3 @@
-import { queryWords } from "@/components/search/query-words";
 import { AREAS } from "./areas";
 import { FEATURE_AREAS } from "./feature-areas";
 import { featureId } from "./feature-id";
@@ -36,8 +35,7 @@ function titleScore(title: string, words: string[]) {
   }, 0);
 }
 
-export function searchFeatures(query: string, limit = 40): SearchEntry[] {
-  const words = queryWords(query);
+export function searchFeatures(words: string[], limit = 40): SearchEntry[] {
   if (words.length === 0) return [];
   return SEARCH_ENTRIES.filter((entry) => words.every((word) => entry.text.includes(word)))
     .map((entry) => ({ entry, score: titleScore(entry.title, words) }))

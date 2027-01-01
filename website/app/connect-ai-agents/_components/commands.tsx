@@ -1,6 +1,62 @@
 import { Fragment } from "react";
-import { CodeBlock, Comment } from "@/components/config/code-block";
+import { CommandList, type ListedCommand } from "@/components/config/command-list";
 import { SectionHeader } from "@/components/section-header";
+
+const GROUPS: { title: string; commands: ListedCommand[] }[] = [
+  {
+    title: "Inspect what's running",
+    commands: [
+      {
+        about: "Every project, its running state, and active agents",
+        command: "lpm list --json",
+      },
+      {
+        about: "One project's services, actions, and live status",
+        command: "lpm project myapp",
+      },
+      { about: "Live agent status across projects", command: "lpm status" },
+    ],
+  },
+  {
+    title: "Control services",
+    commands: [
+      { about: "Start the whole project", command: "lpm start myapp" },
+      { about: "Or just one profile", command: "lpm start myapp --profile backend" },
+      { about: "Stop it", command: "lpm stop myapp" },
+      { about: "Restart a single dev server", command: "lpm service api restart" },
+    ],
+  },
+  {
+    title: "Read logs and wait for readiness",
+    commands: [
+      {
+        about: "Last 200 lines of a running service",
+        command: "lpm logs frontend -n 200",
+      },
+      {
+        about: "Block until a port answers — no blind sleep loops",
+        command: "lpm wait --port 3000 --timeout 60",
+      },
+    ],
+  },
+  {
+    title: "Run actions and report status",
+    commands: [
+      {
+        about: "Open Claude Code in a new lpm terminal with a prompt",
+        command: 'lpm run claude --prompt "fix the failing spec"',
+      },
+      {
+        about: "Close the tab it opened once that agent is done",
+        command: "lpm close myapp-1795290097781 --when-done",
+      },
+      {
+        about: "Flag the project as waiting on you in the sidebar",
+        command: "lpm set-status review Waiting",
+      },
+    ],
+  },
+];
 
 export default function Commands() {
   return (
@@ -13,45 +69,9 @@ export default function Commands() {
         />
 
         <div className="space-y-8">
-          <CodeBlock filename="Inspect what's running">
-            <Comment># Every project, its running state, and active agents</Comment>
-            {"\n"}lpm list --json
-            {"\n\n"}
-            <Comment># One project&apos;s services, actions, and live status</Comment>
-            {"\n"}lpm project myapp
-            {"\n\n"}
-            <Comment># Live agent status across projects</Comment>
-            {"\n"}lpm status
-          </CodeBlock>
-
-          <CodeBlock filename="Control services">
-            <Comment># Start the whole project, or just one profile</Comment>
-            {"\n"}lpm start myapp
-            {"\n"}lpm start myapp --profile backend
-            {"\n"}lpm stop myapp
-            {"\n\n"}
-            <Comment># Restart a single dev server</Comment>
-            {"\n"}lpm service api restart
-          </CodeBlock>
-
-          <CodeBlock filename="Read logs and wait for readiness">
-            <Comment># Last 200 lines of a running service</Comment>
-            {"\n"}lpm logs frontend -n 200
-            {"\n\n"}
-            <Comment># Block until a port answers — no blind sleep loops</Comment>
-            {"\n"}lpm wait --port 3000 --timeout 60
-          </CodeBlock>
-
-          <CodeBlock filename="Run actions and report status">
-            <Comment># Open Claude Code in a new lpm terminal with a prompt</Comment>
-            {"\n"}lpm run claude --prompt &quot;fix the failing spec&quot;
-            {"\n\n"}
-            <Comment># Close the tab it opened once that agent is done</Comment>
-            {"\n"}lpm close myapp-1795290097781 --when-done
-            {"\n\n"}
-            <Comment># Flag the project as waiting on you in the sidebar</Comment>
-            {"\n"}lpm set-status review Waiting
-          </CodeBlock>
+          {GROUPS.map(({ title, commands }) => (
+            <CommandList key={title} title={title} commands={commands} />
+          ))}
         </div>
 
         <p className="mt-8 text-center text-xs text-gray-500 dark:text-gray-400 leading-relaxed">

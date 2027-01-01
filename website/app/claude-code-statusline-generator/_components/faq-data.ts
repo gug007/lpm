@@ -5,15 +5,15 @@ export const FAQ_ITEMS: { question: string; answer: string }[] = [
   {
     question: "How do I add a status line to Claude Code?",
     answer:
-      'Save a script that reads the session JSON Claude Code sends on stdin and prints a line, make it executable, and point the statusLine setting in ~/.claude/settings.json at it: {"type": "command", "command": "~/.claude/statusline.sh"}. The generator on this page writes both for you. Claude Code runs the script after each new message and a few other events, at most every 300 ms. You can also type /statusline in Claude Code, followed by what you want, and it writes one for you.',
+      'Save a script that reads the session JSON Claude Code sends on stdin and prints a line, make it executable, and point the statusLine setting in ~/.claude/settings.json at it: {"type": "command", "command": "~/.claude/statusline.sh"}. The generator on this page writes the script and gives you a command that adds the setting and keeps your others. Claude Code runs the script after each new message and a few other events, at most every 300 ms. You can also type /statusline in Claude Code, followed by what you want, and it writes one for you.',
   },
   {
     question: "What can a Claude Code status line show?",
     answer:
-      "Anything in the JSON Claude Code sends: the model, the working and project folders, context window used and left, session cost, time and lines changed, effort level, version, the open pull request, and 5-hour and weekly usage. Your script can add more on its own, such as the Git branch, which this generator reads with git.",
+      "Anything in the JSON Claude Code sends: the model, the working and project folders, context window used and left, session cost, time and lines changed, effort level, version, the open pull request, and 5-hour and weekly usage with the time each resets. Your script can add more on its own, such as the Git branch, which this generator reads with git.",
   },
   {
-    question: "Why don't 5-hour and weekly usage show up?",
+    question: "Why don't 5-hour and weekly usage or reset times show up?",
     answer:
       "Claude Code only sends rate_limits to claude.ai Pro, Max and Ultra subscribers, and only after the first response in a session. Each window can also be missing on its own. The generated script leaves out any item without a value, so these appear once Claude Code reports them.",
   },

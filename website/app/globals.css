@@ -67,6 +67,11 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/* Under a table header that stays put while the rows pass below it. */
+@utility header-shadow {
+  @apply after:pointer-events-none after:absolute after:inset-x-0 after:top-[calc(100%+1px)] after:h-2 after:bg-linear-to-b after:from-black/[0.07] after:to-transparent dark:after:from-black/40;
+}
+
 html,
 body {
   background: var(--background);

@@ -4,57 +4,9 @@ import { useEffect, useSyncExternalStore } from "react";
 import { DownloadLink } from "@/components/download-link";
 import { HeroDownload } from "@/components/home/hero-download";
 import { usePlatform } from "@/lib/use-platform";
+import { browserLink, inviteNames, lpmLink, readInvite } from "./invite";
+import { InviteCard } from "./invite-card";
 import { ResendRequest } from "./resend-request";
-
-// A link from lpm's Share tab dialog: lpm.cx/join#<invite>. The invite stays in
-// the fragment, which the browser never sends to this site, and goes on to the
-// lpm app as lpm://join?i=<invite>; the app asks before it joins, and the host
-// lets each person in. An invite that names the share relay also opens in the
-// relay's own page, for joining from a browser.
-const PAYLOAD = /^[A-Za-z0-9_-]+$/;
-// Only lpm's relay gets a button, so a crafted invite can't use this page to send
-// people somewhere else.
-const RELAYS = ["https://lpm-share-relay.lpm-share-relay.workers.dev"];
-
-interface Invite {
-  v?: unknown;
-  h?: unknown;
-  p?: unknown;
-  s?: unknown;
-  f?: unknown;
-  u?: unknown;
-  r?: unknown;
-  k?: unknown;
-}
-
-function decode(payload: string): Invite | null {
-  try {
-    const b64 = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const json = JSON.parse(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)));
-    return json?.v === 1 && !!json.s ? json : null;
-  } catch {
-    return null;
-  }
-}
-
-// lpm joins from the host's own addresses. The QR code in lpm's Share dialog
-// leaves them out, so its link only opens in the browser.
-function lpmLink(payload: string): string {
-  const invite = decode(payload);
-  const direct = !!invite && Array.isArray(invite.h) && invite.h.length > 0 && !!invite.p && !!invite.f;
-  return direct ? `lpm://join?i=${payload}` : "";
-}
-
-function readInvite(): string {
-  const payload = window.location.hash.slice(1);
-  return PAYLOAD.test(payload) && (lpmLink(payload) || browserLink(payload)) ? payload : "";
-}
-
-function browserLink(payload: string): string {
-  const invite = decode(payload);
-  const relay = typeof invite?.u === "string" && RELAYS.includes(invite.u) ? invite.u : "";
-  return relay && typeof invite?.r === "string" && typeof invite?.k === "string" ? `${relay}/#${payload}` : "";
-}
 
 const subscribe = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
@@ -74,6 +26,15 @@ const SECONDARY =
 const BUTTON =
   "inline-flex items-center justify-center rounded-full bg-gray-900 px-7 py-3.5 text-[17px] font-medium tracking-tight text-white shadow-sm transition-[background-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-[1px] hover:bg-gray-800 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gray-900 focus-visible:ring-offset-2 focus-visible:ring-offset-white active:translate-y-0 active:shadow-sm dark:bg-white dark:text-gray-900 dark:hover:bg-gray-100 dark:focus-visible:ring-white dark:focus-visible:ring-offset-gray-950";
 
+const WAY = "flex w-[220px] flex-col";
+const NEEDS = "mt-2.5 text-[13px] leading-normal text-gray-500 dark:text-gray-400";
+
+// In the words of "Two ways in" on the share terminal page.
+const JOIN_NEEDS = {
+  app: "Needs lpm, and the same network or Tailscale",
+  browser: "Nothing to install, works from anywhere",
+};
+
 export function JoinSharedTab() {
   // null until the fragment has been read in the browser.
   const invite = useSyncExternalStore(subscribe, readInvite, () => null);
@@ -81,6 +42,7 @@ export function JoinSharedTab() {
   const onPhone = platform === "ipad" || platform === "unsupported";
   const appLink = invite ? lpmLink(invite) : "";
   const webLink = invite ? browserLink(invite) : "";
+  const names = invite ? inviteNames(invite) : null;
 
   useEffect(() => {
     if (platform === null) return;
@@ -118,27 +80,44 @@ export function JoinSharedTab() {
                 ? "Someone shared a terminal tab with you in lpm. Open it in the lpm app, or join right here in your browser. They let you in from their computer."
                 : "Someone shared a terminal tab with you in lpm. It opens in the lpm app on your computer, and they let you in from theirs."}
             </p>
+            {names && <InviteCard {...names} />}
             {onPhone && !webLink ? (
               <p className="mx-auto mt-8 max-w-md rounded-xl border border-gray-200 px-5 py-4 text-sm text-gray-700 dark:border-gray-800 dark:text-gray-300">
                 Open this link on the computer where you use lpm.
               </p>
             ) : (
-              <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <div className="mt-8 flex flex-wrap justify-center gap-x-7 gap-y-6">
                 {!onPhone && (
-                  <a href={appLink || undefined} aria-disabled={!appLink} className={BUTTON}>
-                    Open lpm
-                  </a>
+                  <div className={WAY}>
+                    <a
+                      href={appLink || undefined}
+                      aria-disabled={!appLink}
+                      aria-describedby="join-in-lpm"
+                      className={BUTTON}
+                    >
+                      Open lpm
+                    </a>
+                    <p id="join-in-lpm" className={NEEDS}>
+                      {JOIN_NEEDS.app}
+                    </p>
+                  </div>
                 )}
                 {webLink && (
-                  // A button, not a link: analytics records outbound link URLs,
-                  // and this one carries the invite.
-                  <button
-                    type="button"
-                    onClick={() => window.location.assign(webLink)}
-                    className={onPhone ? BUTTON : SECONDARY}
-                  >
-                    Join in browser
-                  </button>
+                  <div className={WAY}>
+                    {/* A button, not a link: analytics records outbound link
+                        URLs, and this one carries the invite. */}
+                    <button
+                      type="button"
+                      onClick={() => window.location.assign(webLink)}
+                      aria-describedby="join-in-browser"
+                      className={onPhone ? BUTTON : SECONDARY}
+                    >
+                      Join in browser
+                    </button>
+                    <p id="join-in-browser" className={NEEDS}>
+                      {JOIN_NEEDS.browser}
+                    </p>
+                  </div>
                 )}
               </div>
             )}

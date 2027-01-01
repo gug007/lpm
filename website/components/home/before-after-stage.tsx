@@ -60,6 +60,16 @@ export function PilePanel() {
   );
 }
 
+// Below md the whole window is too small to read, so the panel crops to its top
+// left corner at a fixed size: the sidebar, with every agent's state.
+const SHOT_BOX = {
+  "--x": `${(LPM_STAGE.w - SHOT_W) / 2}em`,
+  "--y": `${(LPM_STAGE.h - SHOT_H) / 2}em`,
+  "--w": `${SHOT_W}em`,
+  "--h": `${SHOT_H}em`,
+  aspectRatio: `${SHOT.w} / ${SHOT.h}`,
+} as CSSProperties;
+
 export function LpmPanel() {
   return (
     <div className="@container">
@@ -69,13 +79,8 @@ export function LpmPanel() {
         style={{ height: `${LPM_STAGE.h}em`, fontSize: `calc(100cqw / ${LPM_STAGE.w})` }}
       >
         <div
-          className="absolute"
-          style={{
-            left: `${(LPM_STAGE.w - SHOT_W) / 2}em`,
-            top: `${(LPM_STAGE.h - SHOT_H) / 2}em`,
-            width: `${SHOT_W}em`,
-            height: `${SHOT_H}em`,
-          }}
+          className="absolute top-3.5 left-3.5 w-[880px] text-[9px] md:top-(--y) md:left-(--x) md:h-(--h) md:w-(--w) md:text-[1em]"
+          style={SHOT_BOX}
         >
           <LpmShot />
         </div>

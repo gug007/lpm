@@ -44,6 +44,9 @@ const VAR_ORDER: ClaudeVar[] = [
   "bar",
   "five",
   "week",
+  "left",
+  "five_reset",
+  "week_reset",
   "cost",
   "dur",
   "lines",
@@ -69,6 +72,17 @@ const VAR_LINES: Record<ClaudeVar, string[]> = {
   ],
   five: ["five=$(j '.rate_limits.five_hour.used_percentage // empty | floor')"],
   week: ["week=$(j '.rate_limits.seven_day.used_percentage // empty | floor')"],
+  left: [
+    "left() {",
+    `  j "$1"' // empty | ((. - now) / 60 | ceil) as $m`,
+    "    | if $m < 1 then empty",
+    `      elif $m < 60 then "\\($m)m"`,
+    `      elif $m < 1440 then "\\($m / 60 | floor)h \\($m % 60)m"`,
+    `      else "\\($m / 1440 | floor)d \\($m % 1440 / 60 | floor)h" end'`,
+    "}",
+  ],
+  five_reset: ["five_reset=$(left .rate_limits.five_hour.resets_at)"],
+  week_reset: ["week_reset=$(left .rate_limits.seven_day.resets_at)"],
   cost: [
     `cost=$(j '.cost.total_cost_usd // empty | (. * 100 | round) as $c | "$\\($c / 100 | floor).\\($c % 100 | tostring | if length < 2 then "0" + . else . end)"')`,
   ],
@@ -174,6 +188,11 @@ export function buildInstallCommand(script: string) {
     `chmod +x ${SCRIPT_PATH}`,
   ].join("\n");
 }
+
+export const TURN_ON_COMMAND = `mkdir -p ${SCRIPT_DIR}
+settings=$(cat ~/.claude/settings.json 2>/dev/null | jq -s 'add + {
+  statusLine: { type: "command", command: "${SCRIPT_PATH}" }
+}') && printf '%s\\n' "$settings" > ~/.claude/settings.json`;
 
 export const SETTINGS_SNIPPET = `{
   "statusLine": {

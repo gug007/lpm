@@ -7,7 +7,7 @@ import { FEATURE_INDEX_FACTS } from "./feature-index-data";
 
 export function Features() {
   return (
-    <section id="features" className="scroll-mt-20 py-12 sm:py-14">
+    <section id="features" className="py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           className="mb-10 sm:mb-12"

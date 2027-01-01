@@ -43,7 +43,7 @@ export function FooterGroup({ heading, links, linkClassName }: Props) {
       </div>
       <ul
         id={listId}
-        className={`space-y-0.5 sm:mt-3 ${open ? "max-sm:pb-4" : "max-sm:hidden"}`}
+        className={`sm:mt-3 sm:space-y-0.5 ${open ? "max-sm:pb-4" : "max-sm:hidden"}`}
       >
         {links.map((link) => (
           <li key={link.href}>

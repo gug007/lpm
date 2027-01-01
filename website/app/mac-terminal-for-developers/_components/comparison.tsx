@@ -1,7 +1,7 @@
 import { Check, X } from "lucide-react";
+import { PhoneComparison } from "@/components/phone-comparison";
 import { SectionHeader } from "@/components/section-header";
 import { ALTERNATIVES, CAPABILITIES, type Cell } from "./comparison-data";
-import { ComparisonMobile } from "./comparison-mobile";
 
 function Indicator({ value }: { value: Cell }) {
   if (typeof value === "string") {
@@ -99,7 +99,7 @@ export default function Comparison() {
           </table>
         </div>
 
-        <ComparisonMobile />
+        <PhoneComparison alternatives={ALTERNATIVES} rows={CAPABILITIES} />
       </div>
     </section>
   );

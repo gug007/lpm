@@ -1,3 +1,5 @@
+import HeroFix from "./hero-fix";
+
 const ERRORS = [
   { tool: "Node", line: "Error: listen EADDRINUSE: address already in use :::3000" },
   {
@@ -21,12 +23,16 @@ export default function Hero() {
         <p className="mx-auto mt-5 max-w-2xl text-pretty text-base leading-relaxed text-gray-600 sm:text-[17px] dark:text-gray-400">
           Something else is still listening on the port your dev server wants:
           usually an old copy of the same server, left running in another tab.
-          Find it, stop it, and start again. The commands for macOS, Linux and
-          Windows are below.
+          Find it, stop it, and start again.
+          <span className="max-sm:hidden">
+            {" "}
+            The commands for macOS, Linux and Windows are below.
+          </span>
         </p>
+        <HeroFix />
         <div
           data-on-dark
-          className="mx-auto mt-8 max-w-2xl overflow-hidden rounded-xl bg-[#111] text-left"
+          className="mx-auto mt-5 max-w-2xl overflow-hidden rounded-xl bg-[#111] text-left"
         >
           <div className="border-b border-white/10 px-4 py-2 text-[11px] font-medium uppercase tracking-wider text-gray-400">
             What it looks like

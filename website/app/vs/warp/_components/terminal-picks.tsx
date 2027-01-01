@@ -1,4 +1,5 @@
 import { SectionHeader } from "@/components/section-header";
+import { NameLink } from "@/components/vs/name-link";
 import { checkedLabel, WARP_FACTS } from "@/lib/rival-facts";
 
 type Pick = {
@@ -67,18 +68,7 @@ export default function TerminalPicks() {
                   {pick.want}
                 </p>
                 <h3 className="mt-1 text-lg font-semibold text-gray-900 dark:text-gray-100">
-                  {pick.href ? (
-                    <a
-                      href={pick.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline-offset-4 hover:underline"
-                    >
-                      {pick.name}
-                    </a>
-                  ) : (
-                    pick.name
-                  )}
+                  <NameLink href={pick.href}>{pick.name}</NameLink>
                 </h3>
               </div>
               <div>

@@ -1,22 +1,17 @@
 import { ChevronDown } from "lucide-react";
 import type { ReleaseStat } from "@/lib/github-stats";
-import { OlderReleasesTable } from "./older-releases-table";
-import { ReleaseRow } from "./release-row";
+import { ReleaseTable } from "./release-table";
 
 const SHOWN = 25;
-const LIST =
-  "divide-y divide-gray-100 dark:divide-gray-800/60 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-hidden";
 
 export function ReleaseList({ releases }: { releases: ReleaseStat[] }) {
   const recent = releases.slice(0, SHOWN);
   const older = releases.slice(SHOWN);
   return (
     <>
-      <ul className={`mt-4 ${LIST}`}>
-        {recent.map((r) => (
-          <ReleaseRow key={r.tag} release={r} />
-        ))}
-      </ul>
+      <div className="mt-4">
+        <ReleaseTable releases={recent} label="Downloads by release" />
+      </div>
       {older.length > 0 && (
         <details className="group mt-4">
           <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1.5 rounded-lg px-1 text-sm font-medium text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white [&::-webkit-details-marker]:hidden">
@@ -31,7 +26,9 @@ export function ReleaseList({ releases }: { releases: ReleaseStat[] }) {
               Hide older releases
             </span>
           </summary>
-          <OlderReleasesTable releases={older} />
+          <div className="mt-2">
+            <ReleaseTable releases={older} label="Downloads by older release" />
+          </div>
         </details>
       )}
     </>

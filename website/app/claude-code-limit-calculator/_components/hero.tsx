@@ -13,10 +13,9 @@ export default function Hero() {
           Will you hit your Claude Code limit before it resets?
         </h1>
         <p className="mt-5 text-pretty text-base sm:text-[17px] text-gray-600 dark:text-gray-400 max-w-2xl mx-auto leading-relaxed">
-          Set how much of your 5-hour or weekly limit you&apos;ve used and how
-          long ago the window started. You&apos;ll see your pace and, if
-          you&apos;re going too fast, when you&apos;ll run out. Works for Codex
-          too.
+          Set how much of your 5-hour or weekly limit you&apos;ve used and when
+          it resets. You&apos;ll see your pace and, if you&apos;re going too
+          fast, when you&apos;ll run out. Works for Codex too.
         </p>
       </div>
     </section>

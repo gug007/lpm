@@ -12,15 +12,17 @@ const warmUp = () => void loadDocsIndex().catch(() => {});
 export function DocsSearchButton({
   label = "Search",
   className = "",
+  onClick = openDocsSearch,
 }: {
   label?: string;
   className?: string;
+  onClick?: () => void;
 }) {
   const os = detectedOs(usePlatform());
   return (
     <button
       type="button"
-      onClick={openDocsSearch}
+      onClick={onClick}
       onPointerEnter={warmUp}
       onFocus={warmUp}
       aria-haspopup="dialog"

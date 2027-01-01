@@ -5,7 +5,7 @@ import { Check, Link2, RotateCcw, Undo2 } from "lucide-react";
 import { isDefaultHash } from "./layout-share-hash";
 import { useReset } from "./layout-use-reset";
 import { shareUrl } from "./layout-use-share-hash";
-import { useCopy, type CopyState } from "./output-use-copy";
+import { useCopy, type CopyState } from "@/lib/use-copy";
 
 const BUTTON =
   "inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 text-xs font-medium text-gray-700 transition-colors hover:border-gray-300 hover:text-gray-900 aria-disabled:cursor-default aria-disabled:opacity-45 aria-disabled:hover:border-gray-200 aria-disabled:hover:text-gray-700 dark:border-gray-800 dark:bg-white/[0.03] dark:text-gray-300 dark:hover:border-gray-700 dark:hover:text-white dark:aria-disabled:hover:border-gray-800 dark:aria-disabled:hover:text-gray-300";

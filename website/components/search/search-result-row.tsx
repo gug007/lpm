@@ -37,19 +37,23 @@ export function SearchResultRow({
     >
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline justify-between gap-3">
-          <span className="truncate text-sm font-medium text-gray-900 dark:text-gray-100">
+          <span className="line-clamp-2 text-sm font-medium sm:line-clamp-none sm:truncate text-gray-900 dark:text-gray-100">
             <SearchHighlight text={result.title} words={words} />
           </span>
-          <span className="max-w-[45%] shrink-0 truncate text-[11px] text-gray-500 dark:text-gray-400">
+          <span className="hidden max-w-[45%] shrink-0 truncate text-[11px] text-gray-500 sm:block dark:text-gray-400">
             {result.meta}
           </span>
         </span>
         <span className="mt-0.5 line-clamp-2 text-[13px] leading-snug text-gray-500 dark:text-gray-400">
+          <span className="sm:hidden">
+            <span className="font-medium text-gray-700 dark:text-gray-300">{result.meta}</span>
+            {" · "}
+          </span>
           <SearchHighlight text={result.body} words={words} />
         </span>
       </span>
       <CornerDownLeft
-        className={`mt-1 h-3.5 w-3.5 shrink-0 text-gray-400 ${selected ? "" : "invisible"}`}
+        className={`mt-1 hidden h-3.5 w-3.5 shrink-0 text-gray-400 sm:block ${selected ? "" : "invisible"}`}
         aria-hidden
       />
     </li>

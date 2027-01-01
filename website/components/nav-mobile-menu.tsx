@@ -2,10 +2,13 @@
 
 import { Menu, X } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { createPortal } from "react-dom";
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
+  type ComponentType,
   type FocusEvent,
   type MouseEvent,
   type ReactNode,
@@ -24,6 +27,8 @@ import {
   vsPath,
 } from "@/lib/links";
 import { PHONE_APP_LABEL } from "@/lib/app-facts";
+import { DocsSearchButton } from "./docs/search/docs-search-button";
+import { openDocsSearch } from "./docs/search/open-docs-search";
 import { NavMobileGet } from "./nav-mobile-get";
 import { NavMobileGroup, type NavMobileGroupSpec } from "./nav-mobile-group";
 
@@ -76,6 +81,8 @@ export function NavMobileMenu({ github }: { github: ReactNode }) {
   const toggleRef = useRef<HTMLButtonElement>(null);
   const pathname = usePathname();
   const [shownPath, setShownPath] = useState(pathname);
+  const [SearchBox, setSearchBox] = useState<ComponentType<{ onClose: () => void }> | null>(null);
+  const [searching, setSearching] = useState(false);
 
   if (pathname !== shownPath) {
     setShownPath(pathname);
@@ -100,6 +107,28 @@ export function NavMobileMenu({ github }: { github: ReactNode }) {
       document.removeEventListener("pointerdown", onPointerDown);
     };
   }, [open]);
+
+  // Loaded as the menu opens, so that a tap on the search field can focus the
+  // box at once: iOS shows the keyboard only for a focus that comes with the tap.
+  useEffect(() => {
+    if (!open || SearchBox) return;
+    import("./docs/search/docs-search").then(
+      ({ DocsSearch }) => setSearchBox(() => DocsSearch),
+      () => {},
+    );
+  }, [open, SearchBox]);
+
+  // The docs have a search box of their own, which answers there.
+  const search = () => {
+    setOpen(false);
+    toggleRef.current?.focus();
+    if (!openDocsSearch()) setSearching(true);
+  };
+
+  const closeSearch = useCallback(() => {
+    setSearching(false);
+    toggleRef.current?.focus({ preventScroll: true });
+  }, []);
 
   // Any link closes the menu, including ones that stay on this page (the
   // download section, another site) where the path never changes.
@@ -138,12 +167,20 @@ export function NavMobileMenu({ github }: { github: ReactNode }) {
           onClick={closeOnLink}
           className="md:hidden absolute top-14 left-0 right-0 max-h-[calc(100dvh-3.5rem)] overflow-y-auto overscroll-contain border-t border-b border-gray-200/70 dark:border-gray-800/70 bg-white dark:bg-[#111] px-6 pb-[env(safe-area-inset-bottom)]"
         >
+          <DocsSearchButton
+            label="Search docs, guides and lessons"
+            onClick={search}
+            className="mt-4 h-11 rounded-2xl px-5 text-sm"
+          />
           {GROUPS.map((group) => (
             <NavMobileGroup key={group.title} {...group} />
           ))}
           <NavMobileGet github={github} />
         </div>
       )}
+      {searching &&
+        SearchBox &&
+        createPortal(<SearchBox onClose={closeSearch} />, document.body)}
     </div>
   );
 }

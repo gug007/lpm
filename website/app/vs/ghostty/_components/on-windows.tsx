@@ -1,4 +1,5 @@
 import { SectionHeader } from "@/components/section-header";
+import { NameLink } from "@/components/vs/name-link";
 
 const OPTIONS = [
   {
@@ -39,18 +40,7 @@ export default function OnWindows() {
               className="rounded-2xl border border-gray-200 p-6 dark:border-gray-800"
             >
               <h3 className="font-semibold text-gray-900 dark:text-gray-100">
-                {href ? (
-                  <a
-                    href={href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="underline-offset-4 hover:underline"
-                  >
-                    {name}
-                  </a>
-                ) : (
-                  name
-                )}
+                <NameLink href={href}>{name}</NameLink>
               </h3>
               <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-400">
                 {body}

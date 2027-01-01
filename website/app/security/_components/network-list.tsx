@@ -1,11 +1,23 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { MOBILE_PATH, PRIVACY_PATH, SHARE_TERMINAL_PATH } from "@/lib/links";
 import { LINK } from "@/components/prose";
+import { NetworkGroup, type Connection } from "./network-group";
 
-type Connection = { what: string; body: ReactNode };
-
-const CONNECTIONS: Connection[] = [
+const ON_ITS_OWN: Connection[] = [
+  {
+    what: "Crash reports",
+    canTurnOff: true,
+    body: "Until you turn off Send crash reports in Settings, an error lpm didn't expect goes to Sentry with your lpm and operating system versions, and never with your code, terminal output or prompts.",
+  },
+  {
+    what: "Daily usage ping",
+    canTurnOff: true,
+    body: "Until you turn off Send daily usage ping in Settings, the desktop app tells a server lpm runs that it was used today, with your lpm version, operating system and processor type, how many days ago lpm was installed, once a week how many weeks ago too, and no ID. A new install also says which of six first steps it has taken, such as adding a project, sending each one once. The server keeps only daily totals.",
+  },
+  {
+    what: "Your Git hosts",
+    body: "Your own git and the GitHub or GitLab CLI, under your accounts. Check for new commits, under Settings › Git, fetches each project's remote at most every 10 minutes until you turn it off. While a project is on screen, the desktop app asks GitHub or GitLab for its branch's pull request and checks, about once a minute and every 20 seconds while checks run, and it follows the checks of each push you make until they finish. Automations that start on pull requests, CI or issues ask every two minutes while one is on. Once per launch, until it finds a star, it asks GitHub whether you've starred lpm.",
+  },
   {
     what: "Update checks",
     body: "The desktop app asks GitHub's releases API for the latest version at launch and every 24 hours. Updates, and the lpm build a Linux server installs when you add it as a host, download from GitHub Releases.",
@@ -19,13 +31,12 @@ const CONNECTIONS: Connection[] = [
     body: "When a project's About holds a link, the desktop app asks that link's site for its icon, from the site's home page, never the link itself, and keeps it on your computer for 30 days. Phones get the icon from your computer.",
   },
   {
-    what: "Your Git hosts",
-    body: "Your own git and the GitHub or GitLab CLI, under your accounts. Check for new commits, under Settings › Git, fetches each project's remote at most every 10 minutes until you turn it off. While a project is on screen, the desktop app asks GitHub or GitLab for its branch's pull request and checks, about once a minute and every 20 seconds while checks run, and it follows the checks of each push you make until they finish. Automations that start on pull requests, CI or issues ask every two minutes while one is on. Once per launch, until it finds a star, it asks GitHub whether you've starred lpm.",
-  },
-  {
     what: "Lesson thumbnails",
     body: "When the app suggests a video lesson, its picture loads from YouTube's image server (i.ytimg.com).",
   },
+];
+
+const WHEN_YOU_USE_IT: Connection[] = [
   {
     what: "AI features",
     body: "Commit messages, Generate with AI and prompt rewrites run through the agent CLI you installed, under your own account. lpm hosts no model.",
@@ -95,14 +106,9 @@ const CONNECTIONS: Connection[] = [
       </>
     ),
   },
-  {
-    what: "Crash reports",
-    body: "Until you turn off Send crash reports in Settings, an error lpm didn't expect goes to Sentry with your lpm and operating system versions, and never with your code, terminal output or prompts.",
-  },
-  {
-    what: "Daily usage ping",
-    body: "Until you turn off Send daily usage ping in Settings, the desktop app tells a server lpm runs that it was used today, with your lpm version, operating system and processor type, how many days ago lpm was installed, once a week how many weeks ago too, and no ID. A new install also says which of six first steps it has taken, such as adding a project, sending each one once. The server keeps only daily totals.",
-  },
+];
+
+const OUTSIDE_THE_APP: Connection[] = [
   {
     what: "Uninstalling on Windows",
     body: "The uninstaller opens a page on lpm.cx that asks why you left. Nothing is sent unless you pick a reason and press Send.",
@@ -124,17 +130,10 @@ const CONNECTIONS: Connection[] = [
 
 export function NetworkList() {
   return (
-    <dl className="divide-y divide-gray-200 rounded-2xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
-      {CONNECTIONS.map(({ what, body }) => (
-        <div key={what} className="grid gap-1 px-4 py-3.5 sm:grid-cols-[9rem_minmax(0,1fr)] sm:gap-4 sm:px-5">
-          <dt className="text-sm font-semibold text-gray-900 dark:text-gray-100">
-            {what}
-          </dt>
-          <dd className="text-sm leading-relaxed text-gray-600 dark:text-gray-400">
-            {body}
-          </dd>
-        </div>
-      ))}
-    </dl>
+    <div className="divide-y divide-gray-200 overflow-hidden rounded-2xl border border-gray-200 dark:divide-gray-800 dark:border-gray-800">
+      <NetworkGroup title="On its own" connections={ON_ITS_OWN} />
+      <NetworkGroup title="Only when you use it or set it up" connections={WHEN_YOU_USE_IT} />
+      <NetworkGroup title="Outside the app" connections={OUTSIDE_THE_APP} />
+    </div>
   );
 }

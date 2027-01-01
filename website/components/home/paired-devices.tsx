@@ -57,6 +57,7 @@ export function PairedDevices({ companionLink = true, flush = false }: Props) {
 
   return (
     <section
+      id="phone-and-watch"
       data-pd-paused={paused || undefined}
       className={`${flush ? "pb-16 sm:pb-20" : "py-12 sm:py-14"} overflow-x-clip`}
     >

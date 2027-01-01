@@ -1,3 +1,4 @@
+import { CliCommand } from "@/components/docs/cli-command";
 import { docsPath } from "@/lib/docs-path";
 import {
   AUTOMATIONS_PATH,
@@ -62,7 +63,7 @@ export const projectFields: Field[] = [
         the project&rsquo;s name in the sidebar. A duplicate or worktree has
         its own. The app writes this field when you right-click the project
         and choose About&hellip;, and so does{" "}
-        <code className="font-mono">lpm about</code>. See{" "}
+        <CliCommand className="font-mono">lpm about</CliCommand>. See{" "}
         <DocLink href={`${docsPath("copies-and-worktrees")}#about`}>
           what each copy is for
         </DocLink>

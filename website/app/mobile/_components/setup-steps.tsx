@@ -1,12 +1,16 @@
 import type { ReactNode } from "react";
-import { Laptop, Smartphone } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, Laptop, Smartphone } from "lucide-react";
+import { docsPath } from "@/lib/docs-path";
+import { LINK } from "@/components/prose";
 import ComputerDownloadStep from "./computer-download-step";
+import SetupLabel from "./setup-label";
 import SetupStoreLinks from "./setup-store-links";
 
 type Step = {
   where: string;
   title: string;
-  body: string;
+  body: ReactNode;
   action: ReactNode;
 };
 
@@ -38,14 +42,40 @@ const STEPS: Step[] = [
   {
     where: "On your phone or tablet",
     title: "Get lpm Link",
-    body: "Free on the App Store and Google Play.",
+    body: (
+      <>
+        Free on the App Store and Google Play.
+        <span className="hidden sm:inline">
+          {" "}
+          No computer nearby? The app has a demo with sample projects.
+        </span>
+      </>
+    ),
     action: <SetupStoreLinks />,
   },
   {
     where: "Once",
     title: "Scan to pair",
-    body: "lpm on your computer shows a one-time QR code. Scan it with lpm Link and your projects appear. No account, no sign-in.",
-    action: <PairedLine />,
+    body: (
+      <>
+        In lpm on your computer, click <SetupLabel>+</SetupLabel> above your projects, then{" "}
+        <SetupLabel>Phone</SetupLabel>. Turn on <SetupLabel>Remote control</SetupLabel>, choose{" "}
+        <SetupLabel>Pair a device</SetupLabel>, and scan the code with lpm Link. No
+        account, no sign-in.
+      </>
+    ),
+    action: (
+      <>
+        <Link
+          href={`${docsPath("phone")}#pair`}
+          className={`-mt-3 mb-1.5 inline-flex min-h-11 items-center gap-1.5 text-sm transition-colors ${LINK}`}
+        >
+          Pairing step by step
+          <ArrowRight className="h-3.5 w-3.5" aria-hidden />
+        </Link>
+        <PairedLine />
+      </>
+    ),
   },
 ];
 

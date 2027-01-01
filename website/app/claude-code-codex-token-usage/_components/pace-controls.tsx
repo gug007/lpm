@@ -1,5 +1,6 @@
 import { useId } from "react";
 import PaceRange from "./pace-range";
+import PaceResetField from "./pace-reset-field";
 import { WINDOW, durationShort, durationSpoken, type WindowKind } from "./pace-model";
 import { PRESETS, PROVIDERS, type PresetId } from "./pace-presets";
 import { SEGMENTED, SEGMENT_OFF, SEGMENT_ON } from "./page-styles";
@@ -15,25 +16,35 @@ const CHIP_OFF =
 export default function PaceControls({
   kind,
   elapsedMinutes,
+  resetAt,
+  typed,
+  now,
   used,
   presetId,
   onKind,
   onElapsed,
+  onReset,
+  onRefused,
   onUsed,
   onPreset,
 }: {
   kind: WindowKind;
   elapsedMinutes: number;
+  resetAt: number | null;
+  typed: string | null;
+  now: number | null;
   used: number;
   presetId: PresetId | null;
   onKind: (kind: WindowKind) => void;
   onElapsed: (minutes: number) => void;
+  onReset: (resetAt: number) => void;
+  onRefused: (typed: string) => void;
   onUsed: (percent: number) => void;
   onPreset: (id: PresetId) => void;
 }) {
   const uid = useId();
   const win = WINDOW[kind];
-  const elapsedReadout = elapsedMinutes > 0 ? durationShort(elapsedMinutes * 60000) : "0m";
+  const left = win.minutes - elapsedMinutes;
 
   return (
     <div className="flex flex-col gap-6">
@@ -59,17 +70,34 @@ export default function PaceControls({
         </div>
       </div>
 
-      <PaceRange
-        id={`${uid}-elapsed`}
-        label="Time since the window started"
-        min={0}
-        max={win.max}
-        step={win.step}
-        value={elapsedMinutes}
-        valueText={`${durationSpoken(elapsedMinutes)} of ${win.spoken}`}
-        readout={`${elapsedReadout} of ${win.short}`}
-        onChange={onElapsed}
-      />
+      <div>
+        <PaceResetField
+          id={`${uid}-reset`}
+          kind={kind}
+          resetAt={resetAt}
+          typed={typed}
+          now={now}
+          onReset={onReset}
+          onRefused={onRefused}
+        />
+        <PaceRange
+          id={`${uid}-left`}
+          label="Time left until the reset"
+          min={win.step}
+          max={win.minutes}
+          step={win.step}
+          value={left}
+          valueText={`${durationSpoken(left)} left of ${win.spoken}`}
+          onChange={(minutes) => onElapsed(win.minutes - minutes)}
+        />
+        <p className="text-[13px] leading-5 text-gray-500 dark:text-gray-400">
+          <span className="text-gray-700 dark:text-gray-200">
+            {durationShort(left * 60000)} left.
+          </span>{" "}
+          <code className="font-mono text-xs">/usage</code> in Claude Code and{" "}
+          <code className="font-mono text-xs">/status</code> in Codex show this time.
+        </p>
+      </div>
 
       <PaceRange
         id={`${uid}-used`}

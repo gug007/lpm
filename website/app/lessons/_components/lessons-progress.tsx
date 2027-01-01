@@ -2,16 +2,23 @@
 
 import { Check, Play } from "lucide-react";
 import { clearWatchedLessons, useWatchedLessons } from "@/lib/watched-lessons";
-import type { LessonCardData } from "./lesson-topics";
+import { LESSON_CHAPTERS } from "@/lib/youtube-chapters";
+import { LESSON_TOPICS } from "./lesson-topics";
 
-export type ProgressLesson = LessonCardData & { seconds: number };
+const LESSONS = LESSON_TOPICS.flatMap((topic) =>
+  topic.lessons.map(({ lesson, title }) => ({
+    lesson,
+    title,
+    seconds: LESSON_CHAPTERS[lesson].seconds,
+  })),
+);
 
 // Only for a visitor who has played something: a first visit sees the page
 // as it is served, and nothing moves after it loads.
-export function LessonsProgress({ lessons }: { lessons: ProgressLesson[] }) {
+export function LessonsProgress() {
   const watched = useWatchedLessons();
-  const left = lessons.filter(({ lesson }) => !watched.has(lesson));
-  const done = lessons.length - left.length;
+  const left = LESSONS.filter(({ lesson }) => !watched.has(lesson));
+  const done = LESSONS.length - left.length;
   if (done === 0) return null;
 
   const next = left[0];
@@ -26,20 +33,20 @@ export function LessonsProgress({ lessons }: { lessons: ProgressLesson[] }) {
         <div className="min-w-0 flex-1">
           <p className="text-sm font-semibold text-gray-900 dark:text-gray-100">
             {next
-              ? `Continue: lesson ${lessons.indexOf(next) + 1} of ${lessons.length}`
-              : `All ${lessons.length} lessons watched`}
+              ? `Continue: lesson ${LESSONS.indexOf(next) + 1} of ${LESSONS.length}`
+              : `All ${LESSONS.length} lessons watched`}
           </p>
           <div
             role="progressbar"
             aria-label="Lessons watched"
             aria-valuemin={0}
-            aria-valuemax={lessons.length}
+            aria-valuemax={LESSONS.length}
             aria-valuenow={done}
             className="mt-2 h-1 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
           >
             <div
               className="h-full rounded-full bg-emerald-500 dark:bg-emerald-400"
-              style={{ width: `${(done / lessons.length) * 100}%` }}
+              style={{ width: `${(done / LESSONS.length) * 100}%` }}
             />
           </div>
           <p className="mt-2 text-[13px] text-gray-500 dark:text-gray-400">

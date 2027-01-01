@@ -10,9 +10,10 @@ function isTyping(target: EventTarget | null) {
 }
 
 // A page's search box: opened by ⌘K, Ctrl K or /, or by the window event its
-// buttons send, which can carry a first query.
-export function useSearchDialog(openEvent: string) {
-  const [open, setOpen] = useState(false);
+// buttons send, which can carry a first query. With `onClosed` it starts open,
+// for a page that has no search box of its own.
+export function useSearchDialog(openEvent: string, onClosed?: () => void) {
+  const [open, setOpen] = useState(onClosed !== undefined);
   const [query, setQuery] = useState("");
   const returnFocus = useRef<HTMLElement | null>(null);
 
@@ -26,13 +27,20 @@ export function useSearchDialog(openEvent: string) {
   const close = useCallback(() => {
     setOpen(false);
     returnFocus.current?.focus({ preventScroll: true });
-  }, []);
+    onClosed?.();
+  }, [onClosed]);
 
   // Closes to go to a result, which takes the focus from here.
-  const leave = useCallback(() => setOpen(false), []);
+  const leave = useCallback(() => {
+    setOpen(false);
+    onClosed?.();
+  }, [onClosed]);
 
   useEffect(() => {
-    const onOpen = (event: Event) => show((event as CustomEvent<string>).detail ?? "");
+    const onOpen = (event: Event) => {
+      event.preventDefault();
+      show((event as CustomEvent<string>).detail ?? "");
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.altKey) return;
       const palette = event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey);

@@ -5,7 +5,7 @@ import { CircleCheck } from "lucide-react";
 import { OutputCode } from "./output-code";
 import { OutputCopyButton } from "./output-copy-button";
 import type { CodeLang } from "./output-highlight";
-import { COPY_FAILED_MESSAGE, selectText, useCopy } from "./output-use-copy";
+import { COPY_FAILED_MESSAGE, selectText, useCopy } from "@/lib/use-copy";
 
 export function CopyBlock({
   title,

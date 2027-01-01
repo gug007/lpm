@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { DownloadFooter } from "@/components/download-footer";
-import { assetNames, DOWNLOAD_ENTRIES, DOWNLOADS_BY_OS } from "@/lib/downloads";
+import type { DownloadPlatform } from "@/lib/downloads";
 import { getDownloadStats, type ReleaseStat } from "@/lib/github-stats";
 import {
   RELEASES_URL,
@@ -52,12 +52,12 @@ const structuredData = [
   ]),
 ];
 
-function downloadsByAsset(releases: ReleaseStat[], ...names: string[]): number {
+function downloadsOf(releases: ReleaseStat[], ...platforms: DownloadPlatform[]): number {
   return releases.reduce(
     (sum, r) =>
       sum +
       r.assets
-        .filter((a) => names.includes(a.name))
+        .filter((a) => platforms.includes(a.platform))
         .reduce((s, a) => s + a.downloads, 0),
     0,
   );
@@ -68,24 +68,24 @@ type PlatformCard = { label: string; value: number; note: string };
 // The Windows and Linux files only exist on newer releases, so their cards
 // appear once they have been downloaded at all.
 function platformCards(releases: ReleaseStat[]): PlatformCard[] {
-  const count = (...names: string[]) => downloadsByAsset(releases, ...names);
+  const count = (...platforms: DownloadPlatform[]) => downloadsOf(releases, ...platforms);
   const cards: PlatformCard[] = [
     {
       label: "Apple Silicon",
-      value: count(DOWNLOAD_ENTRIES["mac-arm"].filename),
+      value: count("mac-arm"),
       note: "M-series Macs",
     },
     {
       label: "Intel",
-      value: count(DOWNLOAD_ENTRIES["mac-intel"].filename),
+      value: count("mac-intel"),
       note: "x86-64 Macs",
     },
   ];
-  const windows = count(DOWNLOAD_ENTRIES["windows-x64"].filename);
+  const windows = count("windows-x64");
   if (windows > 0) {
     cards.push({ label: "Windows", value: windows, note: "x64 installer" });
   }
-  const linux = count(...DOWNLOADS_BY_OS.linux.flatMap(assetNames));
+  const linux = count("linux-deb", "linux-rpm", "linux-appimage");
   if (linux > 0) {
     cards.push({ label: "Linux", value: linux, note: ".deb, .rpm and AppImage" });
   }

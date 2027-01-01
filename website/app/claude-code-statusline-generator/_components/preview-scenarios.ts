@@ -26,6 +26,8 @@ export const SCENARIOS: Scenario[] = [
     claude: {
       "five-hour": "",
       weekly: "",
+      "five-hour-reset": "",
+      "weekly-reset": "",
       cost: "$0.00",
       duration: "0m",
       lines: "",
@@ -70,6 +72,8 @@ export const SCENARIOS: Scenario[] = [
     claude: {
       "five-hour": "71",
       weekly: "58",
+      "five-hour-reset": "48m",
+      "weekly-reset": "2d 9h",
       cost: "$12.87",
       duration: "3h 12m",
       lines: "+1204 -318",

@@ -21,8 +21,7 @@ type RawRelease = {
 };
 
 export type AssetStat = {
-  name: string;
-  label: string;
+  platform: DownloadPlatform;
   downloads: number;
 };
 
@@ -41,24 +40,11 @@ export type DownloadStats = {
   fetchedAt: string;
 };
 
-const PLATFORM_LABELS: Record<DownloadPlatform, string> = {
-  "mac-arm": "macOS Desktop — Apple Silicon",
-  "mac-intel": "macOS Desktop — Intel",
-  "windows-x64": "Windows Desktop — x64",
-  "linux-deb": "Linux Desktop — .deb",
-  "linux-rpm": "Linux Desktop — .rpm",
-  "linux-appimage": "Linux Desktop — AppImage",
-};
-
-const DESKTOP_ASSET_LABELS: Record<string, string> = Object.fromEntries(
+const PLATFORM_OF: Record<string, DownloadPlatform> = Object.fromEntries(
   Object.values(DOWNLOAD_ENTRIES).flatMap((entry) =>
-    assetNames(entry).map((name) => [name, PLATFORM_LABELS[entry.platform]]),
+    assetNames(entry).map((name) => [name, entry.platform]),
   ),
 );
-
-function classify(name: string): string | null {
-  return DESKTOP_ASSET_LABELS[name] ?? null;
-}
 
 const PER_PAGE = 100;
 // A ceiling on requests per build, well above the repo's release count, so a
@@ -117,17 +103,12 @@ export async function getDownloadStats(): Promise<DownloadStats | null> {
     let releaseTotal = 0;
     const assets: AssetStat[] = [];
     for (const a of r.assets) {
-      const label = classify(a.name);
-      if (!label) continue;
+      const platform = PLATFORM_OF[a.name];
+      if (!platform) continue;
       releaseTotal += a.download_count;
       total += a.download_count;
-      assets.push({
-        name: a.name,
-        label,
-        downloads: a.download_count,
-      });
+      assets.push({ platform, downloads: a.download_count });
     }
-    assets.sort((a, b) => a.label.localeCompare(b.label));
     return {
       tag: r.tag_name,
       name: r.name || r.tag_name,

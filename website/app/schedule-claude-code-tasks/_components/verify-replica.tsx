@@ -8,7 +8,7 @@ export function VerifyReplica() {
     <div
       aria-hidden="true"
       data-on-dark
-      className="h-full rounded-2xl border border-[#2e2e2e] bg-[#1a1a1a] p-4 text-left sm:p-5"
+      className="rounded-2xl md:h-full border border-[#2e2e2e] bg-[#1a1a1a] p-4 text-left sm:p-5"
     >
       <div className="mb-2 px-1 text-[11px] font-medium uppercase tracking-[0.08em] text-[#919191]">
         Check the work afterwards (optional)

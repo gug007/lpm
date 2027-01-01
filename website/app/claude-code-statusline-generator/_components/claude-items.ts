@@ -38,6 +38,9 @@ export type ClaudeVar =
   | "bar"
   | "five"
   | "week"
+  | "left"
+  | "five_reset"
+  | "week_reset"
   | "cost"
   | "dur"
   | "lines"
@@ -167,6 +170,30 @@ export const CLAUDE_ITEMS: ClaudeItem[] = [
     prefix: "7d ",
     suffix: "%",
     needs: ["week"],
+  },
+  {
+    id: "five-hour-reset",
+    label: "5-hour reset",
+    group: "usage",
+    description: "Time until the 5-hour limit resets (Pro, Max, Ultra)",
+    sample: "2h 15m",
+    icon: "🔄",
+    color: "blue",
+    value: "$five_reset",
+    prefix: "resets ",
+    needs: ["left", "five_reset"],
+  },
+  {
+    id: "weekly-reset",
+    label: "Weekly reset",
+    group: "usage",
+    description: "Time until the weekly limit resets (Pro, Max, Ultra)",
+    sample: "3d 4h",
+    icon: "🔄",
+    color: "blue",
+    value: "$week_reset",
+    prefix: "resets ",
+    needs: ["left", "week_reset"],
   },
   {
     id: "cost",

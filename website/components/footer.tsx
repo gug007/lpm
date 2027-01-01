@@ -1,11 +1,8 @@
-import { COMPARE_LABELS, FOOTER_GROUPS } from "@/lib/footer-links";
+import { COMPARE_LINKS, FOOTER_GROUPS } from "@/lib/footer-links";
 import {
   REPO_URL,
   SPONSORS_ENABLED,
   TELEGRAM_URL,
-  VS_BASE_PATH,
-  VS_SLUGS,
-  vsPath,
 } from "@/lib/links";
 import { FooterFollow } from "./footer-follow";
 import { FooterGroup } from "./footer-group";
@@ -14,15 +11,7 @@ import { FooterSponsor } from "./footer-sponsor";
 import { TelegramIcon } from "./telegram-icon";
 
 const linkClass =
-  "inline-flex items-center py-1 text-[13px] leading-snug text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors duration-200";
-
-const COMPARE_LINKS = [
-  ...VS_SLUGS.map((slug) => ({
-    href: vsPath(slug),
-    label: `lpm vs ${COMPARE_LABELS[slug]}`,
-  })),
-  { href: VS_BASE_PATH, label: "All comparisons" },
-];
+  "inline-flex items-center py-1 text-[13px] leading-snug max-sm:flex max-sm:min-h-11 max-sm:py-0 max-sm:text-[15px] text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white transition-colors duration-200";
 
 export function Footer() {
   return (
@@ -45,7 +34,7 @@ export function Footer() {
         <FooterFollow />
 
         <div className="mt-8 flex flex-col items-start gap-5 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3 max-sm:w-full max-sm:flex-col max-sm:items-stretch max-sm:gap-0">
             <a
               href={TELEGRAM_URL}
               target="_blank"

@@ -32,6 +32,9 @@ type Props = {
   autoPlay?: boolean;
   // Where the player starts, in seconds.
   start?: number;
+  // Lets the page play a picked video somewhere else, such as a large dialog:
+  // it answers true when it has.
+  onPick?: (button: HTMLButtonElement) => boolean;
 };
 
 /**
@@ -48,6 +51,7 @@ export function YouTubeVideo({
   start = 0,
   poster,
   length,
+  onPick,
 }: Props) {
   const { id, name } = youtubeLesson(lesson);
   const [playing, setPlaying] = useState(autoPlay);
@@ -71,7 +75,9 @@ export function YouTubeVideo({
       ) : (
         <button
           type="button"
-          onClick={() => setPlaying(true)}
+          onClick={(event) => {
+            if (!onPick?.(event.currentTarget)) setPlaying(true);
+          }}
           className="group absolute inset-0 h-full w-full cursor-pointer"
         >
           <Image

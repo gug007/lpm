@@ -42,7 +42,7 @@ import { DownloadLeadCard } from "./download-lead-card";
 import { DownloadOsTabs } from "./download-os-tabs";
 import { DownloadSideCard } from "./download-side-card";
 import { DownloadTable } from "./download-table";
-import { SendLinkButton } from "./send-link-button";
+import { SendLinkCta } from "./send-link-cta";
 import { SmartScreenSteps } from "./smartscreen-steps";
 
 const BUILD_COUNT = Object.keys(DOWNLOAD_ENTRIES).length;
@@ -83,7 +83,7 @@ export function Downloads({
   return (
     <section
       id="download"
-      className="scroll-mt-20 pt-14 pb-20 sm:pt-16 sm:pb-24 border-t border-gray-200 dark:border-gray-800 text-center"
+      className="pt-14 pb-20 sm:pt-16 sm:pb-24 border-t border-gray-200 dark:border-gray-800 text-center"
     >
       <div className="max-w-5xl mx-auto px-6">
         <div className="flex flex-col items-center gap-3 mb-12">
@@ -106,21 +106,18 @@ export function Downloads({
             <p className="mt-3 text-sm font-semibold text-gray-800 dark:text-gray-200">
               Get the lpm desktop app on your computer
             </p>
-            <div className="mt-3">
+            <div className="mt-4">
+              <SendLinkCta />
+            </div>
+            <div className="mt-5 border-t border-gray-200 pt-3 dark:border-gray-800">
               <Link
                 href={MOBILE_PATH}
                 prefetch={false}
-                className="inline-flex items-center gap-1.5 text-sm font-medium text-gray-700 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 dark:text-gray-200 dark:decoration-gray-600 dark:hover:text-white"
+                className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-gray-700 underline decoration-gray-300 underline-offset-4 transition-colors hover:text-gray-900 dark:text-gray-200 dark:decoration-gray-600 dark:hover:text-white"
               >
-                Meanwhile — get the phone app
+                Meanwhile, get the phone app
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden />
               </Link>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-gray-500 dark:text-gray-400">
-              Open lpm.cx on your Mac or PC to choose the correct installer.
-            </p>
-            <div className="mt-4">
-              <SendLinkButton />
             </div>
           </div>
         ) : (

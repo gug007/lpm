@@ -7,6 +7,7 @@ import { STATUS_AGENT_NAMES } from "@/lib/app-facts";
 import { docsPath } from "@/lib/docs-pages";
 import type { InstallStep } from "@/lib/install-steps";
 import { AI_AGENTS_PATH, PROJECT_SIDEBAR_PATH } from "@/lib/links";
+import { CliCommand } from "../cli-command";
 import { DocsHeading } from "../docs-heading";
 import { GuideKey } from "../guide-key";
 import { GuideLesson } from "../guide-lesson";
@@ -109,7 +110,7 @@ export function AgentsGuide() {
           </>,
           <>
             {STATUS_AGENT_NAMES} report on their own. Any other agent can post
-            the same states with <code className={CODE}>lpm set-status</code>.
+            the same states with <CliCommand>lpm set-status</CliCommand>.
           </>,
           "Resume session lists past conversations from Claude Code, Codex, Gemini CLI, OpenCode and Cursor CLI, and reopens one in a new tab. Claude Code and Codex also let you fork a conversation into a new tab and switch model or effort from the menu next to Send.",
           "Shift+Tab in the composer goes to the agent, so it switches the agent's mode, such as plan or accept edits, as it does in the agent's own CLI.",

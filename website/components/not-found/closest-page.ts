@@ -1,35 +1,14 @@
+import { likeness } from "@/components/search/likeness";
 import { SITE_PAGES, type SitePage } from "./site-pages";
 
 // How alike two addresses have to be before one is offered for the other.
 const ENOUGH = 0.7;
 const SAME_WORD = 0.75;
 const SAME_PLACE_BONUS = 0.1;
-// A name cut short, like "next" for "nextjs", as long as half of it is there.
-const CUT_SHORT = 0.9;
 const FILLER = new Set(["a", "and", "for", "from", "in", "of", "on", "the", "to", "with", "your"]);
-
-function editDistance(a: string, b: string): number {
-  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
-  for (let i = 1; i <= a.length; i++) {
-    const next = [i];
-    for (let j = 1; j <= b.length; j++) {
-      next[j] = Math.min(
-        row[j] + 1,
-        next[j - 1] + 1,
-        row[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1),
-      );
-    }
-    row = next;
-  }
-  return row[b.length];
-}
-
-function likeness(a: string, b: string): number {
-  const [short, long] = a.length < b.length ? [a, b] : [b, a];
-  if (short === long) return 1;
-  if (short.length >= long.length / 2 && long.startsWith(short)) return CUT_SHORT;
-  return 1 - editDistance(a, b) / long.length;
-}
+// Words that say nothing about which page is meant.
+const COMMON = new Set("app apps best can does guide how lpm new page use using why".split(" "));
+const MOST_MATCHES = 3;
 
 const wordsOf = (text: string): string[] =>
   text
@@ -60,11 +39,9 @@ const parentOf = (path: string): string => path.slice(0, path.lastIndexOf("/"));
 const nameOf = (path: string): string => path.slice(path.lastIndexOf("/") + 1);
 
 // The page a mistyped or moved address most likely meant: the one whose name
-// reads most like it, or else the nearest real page above it.
-export function closestPage(path: string): SitePage | null {
-  const wanted = normalize(path);
+// reads most like it.
+function bestPage(wanted: string): SitePage | null {
   const name = nameOf(wanted);
-  if (!name) return null;
   const words = wordsOf(name);
 
   let best: SitePage | null = null;
@@ -83,11 +60,47 @@ export function closestPage(path: string): SitePage | null {
       bestScore = score;
     }
   }
-  if (best) return best;
+  return best;
+}
 
+type PageMatches = { about: string; pages: SitePage[] };
+
+// The pages whose titles have a word of the address, those that say the most of
+// it in the fewest words first.
+function pagesSharingAWord(wanted: string): PageMatches | null {
+  const words = wordsOf(nameOf(wanted)).filter((word) => word.length > 2 && !COMMON.has(word));
+  const found = SITE_PAGES.map((page) => {
+    const title = wordsOf(page.title);
+    const alike = words.map((word) => Math.max(...title.map((other) => likeness(word, other))));
+    const shared = words.filter((_, i) => alike[i] >= SAME_WORD);
+    const total = alike.reduce((sum, each) => (each >= SAME_WORD ? sum + each : sum), 0);
+    return { page, shared, score: total / (words.length + title.length) };
+  }).filter(({ shared }) => shared.length > 0);
+  if (found.length === 0) return null;
+  found.sort((a, b) => b.shared.length - a.shared.length || b.score - a.score);
+  return {
+    about: found[0].shared.join(" "),
+    pages: found.slice(0, MOST_MATCHES).map(({ page }) => page),
+  };
+}
+
+function pageAbove(wanted: string): SitePage | undefined {
   for (let above = parentOf(wanted); above; above = parentOf(above)) {
     const page = SITE_PAGES.find(({ href }) => href === above);
     if (page) return page;
   }
-  return null;
+}
+
+export type Suggestions = { page?: SitePage; matches?: PageMatches };
+
+// What to offer for an address that isn't there: the page it was most likely
+// for, or the ones about the same thing, or the nearest real page above it.
+export function suggestPages(path: string): Suggestions {
+  const wanted = normalize(path);
+  if (!nameOf(wanted)) return {};
+  const best = bestPage(wanted);
+  if (best) return { page: best };
+  const matches = pagesSharingAWord(wanted);
+  if (matches) return { matches };
+  return { page: pageAbove(wanted) };
 }

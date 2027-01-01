@@ -1,3 +1,4 @@
+import { DocsHeading } from "@/components/docs/docs-heading";
 import {
   ACTIONS_BACKGROUND_EXAMPLE,
   ACTIONS_DESTRUCTIVE_EXAMPLE,
@@ -42,6 +43,7 @@ export function ActionsSection() {
         before running; everything else just runs.
       </Lede>
       <ConfigPlayground filename={FILE} initial={ACTIONS_EXAMPLE} />
+      <DocsHeading id="fields">Fields</DocsHeading>
       <FieldTable fields={actionFields} />
 
       <Lede title="More fields">

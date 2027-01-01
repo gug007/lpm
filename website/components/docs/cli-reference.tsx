@@ -4,6 +4,7 @@ import { Section } from "@/components/config/section";
 import { CODE, LINK, P } from "@/components/prose";
 import cli from "@/lib/cli-reference.json";
 import { docsPath } from "@/lib/docs-pages";
+import { cliCommandId } from "./cli-command";
 import { DocsHeading } from "./docs-heading";
 import { GuideList } from "./guide-list";
 import { ReferenceRows } from "./reference-rows";
@@ -44,7 +45,7 @@ export function CliReference() {
         rows={cli.commands.map(({ name, about }) => ({
           key: name,
           term: (
-            <a href={`#lpm-${name}`} className={LINK}>
+            <a href={`#${cliCommandId(name)}`} className={LINK}>
               lpm {name}
             </a>
           ),
@@ -54,7 +55,7 @@ export function CliReference() {
 
       {cli.commands.map(({ name, about, usage, subcommands, options }) => (
         <section key={name}>
-          <DocsHeading id={`lpm-${name}`} level={3}>
+          <DocsHeading id={cliCommandId(name)} level={3}>
             <code className="font-mono">lpm {name}</code>
           </DocsHeading>
           <p className={P}>{about}</p>

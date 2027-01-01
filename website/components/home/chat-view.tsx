@@ -29,7 +29,7 @@ export function ChatView() {
   const loop = useChatViewLoop(figure);
 
   return (
-    <section className="py-12 sm:py-14">
+    <section id="chat-view" className="py-12 sm:py-14">
       <div className="mx-auto max-w-6xl px-4 sm:px-6">
         <SectionHeader
           eyebrow="Chat view"

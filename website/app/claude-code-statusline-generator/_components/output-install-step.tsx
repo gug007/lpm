@@ -1,17 +1,19 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { ChevronDown, CircleCheck, Download, RotateCw } from "lucide-react";
+import { useState } from "react";
+import { Download, RotateCw } from "lucide-react";
 import { INLINE_CODE } from "@/app/claude-code-codex-token-usage/_components/page-styles";
 import { SCRIPT_DIR, SCRIPT_NAME, SCRIPT_PATH } from "./claude-script";
 import { OutputCode } from "./output-code";
 import { OutputCopyButton } from "./output-copy-button";
+import { OutputCopyStatus } from "./output-copy-status";
+import { OutputDisclosure } from "./output-disclosure";
 import { OutputInlineCommand } from "./output-inline-command";
 import { OutputJqNote } from "./output-jq-note";
 import { JQ_INSTALL, TERMINAL_NAME, type Os } from "./output-os";
 import { OutputStep } from "./output-step";
-import { COPY_FAILED_MESSAGE, selectText, useCopy } from "./output-use-copy";
+import { useCopyCommand } from "./output-use-copy-command";
+import { COPY_FAILED_MESSAGE } from "@/lib/use-copy";
 
 const MOVE_COMMAND = `mkdir -p ${SCRIPT_DIR} && mv ~/Downloads/${SCRIPT_NAME} ${SCRIPT_DIR}/ && chmod +x ${SCRIPT_PATH}`;
 
@@ -41,23 +43,14 @@ export function OutputInstallStep({
   onSaved: (script: string) => void;
   className?: string;
 }) {
-  const { state, copy } = useCopy(4000);
-  const [open, setOpen] = useState(false);
+  const { state, onCopy, open, onToggle, codeRef } = useCopyCommand(install, () =>
+    onSaved(script),
+  );
   const [downloaded, setDownloaded] = useState(false);
-  const codeRef = useRef<HTMLPreElement>(null);
   const lines = script.trimEnd().split("\n").length;
   const terminal = TERMINAL_NAME[os];
   const done = savedScript === script;
   const stale = savedScript !== null && !done;
-
-  const onCopy = async () => {
-    if (await copy(install)) {
-      onSaved(script);
-      return;
-    }
-    flushSync(() => setOpen(true));
-    selectText(codeRef.current);
-  };
 
   const onDownload = () => {
     downloadFile(SCRIPT_NAME, script);
@@ -66,7 +59,6 @@ export function OutputInstallStep({
   };
 
   const copied = `Copied. Paste it into ${terminal} and press Enter, then turn it on in step 2.`;
-  const kind = state !== "idle" ? state : stale ? "stale" : downloaded ? "downloaded" : "idle";
 
   return (
     <OutputStep
@@ -106,30 +98,24 @@ export function OutputInstallStep({
       </div>
 
       <div className={`mt-2.5 text-[13px] leading-relaxed ${downloaded ? "" : "min-h-5"}`}>
-        {kind === "failed" && (
-          <p className="text-amber-800 dark:text-amber-200">{COPY_FAILED_MESSAGE}</p>
-        )}
-        {kind === "copied" && (
-          <p aria-hidden className="flex items-start gap-1.5 font-medium text-emerald-700 dark:text-emerald-300">
-            <CircleCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-            {copied}
-          </p>
-        )}
-        {kind === "stale" && (
-          <p className="flex items-start gap-1.5 text-amber-800 dark:text-amber-200">
-            <RotateCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
-            You changed the line since you saved it. Copy or download it again.
-          </p>
-        )}
-        {kind === "idle" && (
-          <p className="text-gray-500 dark:text-gray-400">
-            Paste it into {terminal} and press Enter. It writes the file and makes it runnable.
-          </p>
-        )}
+        <OutputCopyStatus state={state} copied={copied}>
+          {stale ? (
+            <p className="flex items-start gap-1.5 text-amber-800 dark:text-amber-200">
+              <RotateCw className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden />
+              You changed the line since you saved it. Copy or download it again.
+            </p>
+          ) : (
+            !downloaded && (
+              <p className="text-gray-500 dark:text-gray-400">
+                Paste it into {terminal} and press Enter. It writes the file and makes it runnable.
+              </p>
+            )
+          )}
+        </OutputCopyStatus>
       </div>
       <span role="status" className="sr-only">
-        {kind === "copied" && copied}
-        {kind === "failed" && COPY_FAILED_MESSAGE}
+        {state === "copied" && copied}
+        {state === "failed" && COPY_FAILED_MESSAGE}
         {state === "idle" &&
           downloaded &&
           `Downloaded ${SCRIPT_NAME}. Next, move it into ${SCRIPT_DIR} and make it runnable with the command below.`}
@@ -152,29 +138,16 @@ export function OutputInstallStep({
         </div>
       )}
 
-      <div className="mt-3 overflow-hidden rounded-xl border border-gray-200 dark:border-gray-800">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls="claude-install-command"
-          onClick={() => setOpen((value) => !value)}
-          className="flex min-h-11 w-full items-center gap-2 px-3.5 text-left text-[13px] font-medium text-gray-600 transition-colors hover:bg-gray-50 hover:text-gray-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gray-900 dark:text-gray-300 dark:hover:bg-white/[0.03] dark:hover:text-white dark:focus-visible:ring-white"
-        >
-          <ChevronDown
-            className={`h-4 w-4 shrink-0 transition-transform duration-200 motion-reduce:transition-none ${open ? "" : "-rotate-90"}`}
-            aria-hidden
-          />
-          {open ? "Hide the full command" : "Show the full command"}
-          <span className="ml-auto font-mono text-xs font-normal text-gray-400 dark:text-gray-500">
-            bash
-          </span>
-        </button>
-        <div id="claude-install-command" hidden={!open} className="border-t border-gray-200 bg-gray-50/60 dark:border-gray-800 dark:bg-black/20">
-          {open && (
-            <OutputCode ref={codeRef} text={install} lang="bash" height="tall" label="Install command" />
-          )}
-        </div>
-      </div>
+      <OutputDisclosure
+        id="claude-install-command"
+        label={open ? "Hide the full command" : "Show the full command"}
+        lang="bash"
+        open={open}
+        onToggle={onToggle}
+        className="mt-3"
+      >
+        <OutputCode ref={codeRef} text={install} lang="bash" height="tall" label="Install command" />
+      </OutputDisclosure>
 
       <div className="mt-4 space-y-2">
         <p className="text-[13px] font-medium text-gray-700 dark:text-gray-300">

@@ -1,7 +1,8 @@
 "use client";
 
 import { useRef, useState, type ReactNode } from "react";
-import { Check, Copy, FileText } from "lucide-react";
+import { Check, Copy } from "lucide-react";
+import { CodeBlockHeader } from "./code-block-header";
 
 export function CodeBlock({
   filename,
@@ -48,15 +49,7 @@ export function CodeBlock({
 
   return (
     <div className="group relative rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden mb-4">
-      {filename && (
-        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-gray-100 dark:border-gray-800 bg-gray-50/80 dark:bg-gray-900/80">
-          <FileText className="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
-          <span className="text-xs text-gray-500 dark:text-gray-400 font-mono">
-            {filename}
-          </span>
-          {copyButton}
-        </div>
-      )}
+      {filename && <CodeBlockHeader title={filename}>{copyButton}</CodeBlockHeader>}
       {!filename && copyButton}
       <pre
         ref={preRef}

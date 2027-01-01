@@ -1,6 +1,8 @@
 // The round toggle chips a filter row is made of, one look across the site.
-export const CHIP =
-  "inline-flex min-h-8 items-center rounded-full border px-3 text-[12.5px] font-medium transition-colors";
+const SHAPE = "inline-flex items-center rounded-full border font-medium transition-colors";
+export const CHIP = `${SHAPE} min-h-8 px-3 text-[12.5px]`;
+// For chips that are mostly tapped.
+export const CHIP_LARGE = `${SHAPE} min-h-10 px-3.5 text-[13px]`;
 export const CHIP_ON =
   "border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900";
 export const CHIP_OFF =

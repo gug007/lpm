@@ -16,18 +16,26 @@ export default function PaceRange({
   step: number;
   value: number;
   valueText: string;
-  readout: string;
+  // Shown beside the label. Without one the label is for screen readers only.
+  readout?: string;
   onChange: (value: number) => void;
 }) {
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <label htmlFor={id} className="text-sm font-medium text-gray-900 dark:text-gray-100">
+        <label
+          htmlFor={id}
+          className={
+            readout ? "text-sm font-medium text-gray-900 dark:text-gray-100" : "sr-only"
+          }
+        >
           {label}
         </label>
-        <span aria-hidden className="text-sm tabular-nums text-gray-600 dark:text-gray-300">
-          {readout}
-        </span>
+        {readout && (
+          <span aria-hidden className="text-sm tabular-nums text-gray-600 dark:text-gray-300">
+            {readout}
+          </span>
+        )}
       </div>
       <input
         id={id}

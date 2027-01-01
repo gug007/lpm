@@ -1,17 +1,26 @@
 import { Check, Minus, X } from "lucide-react";
-import { ALTERNATIVES, CAPABILITIES } from "./comparison-data";
 
-export function ComparisonMobile() {
+type Row<Key extends string> = { label: string } & Record<Key, boolean | string>;
+
+// A comparison table as a phone shows it: each capability once, with every
+// alternative under it as a chip. A string stands for a partial yes.
+export function PhoneComparison<Key extends string>({
+  alternatives,
+  rows,
+}: {
+  alternatives: readonly { key: Key; label: string }[];
+  rows: Row<Key>[];
+}) {
   return (
     <ul className="sm:hidden divide-y divide-gray-200 dark:divide-gray-800 rounded-2xl border border-gray-200 dark:border-gray-800">
-      {CAPABILITIES.map((cap) => (
-        <li key={cap.label} className="p-4">
+      {rows.map((row) => (
+        <li key={row.label} className="p-4">
           <h3 className="text-sm font-medium text-gray-900 dark:text-gray-100 leading-snug">
-            {cap.label}
+            {row.label}
           </h3>
           <ul className="mt-3 flex flex-wrap gap-1.5">
-            {ALTERNATIVES.map((a) => {
-              const value = cap[a.key];
+            {alternatives.map((a) => {
+              const value: boolean | string = row[a.key];
               const partial = typeof value === "string";
               const Icon = partial ? Minus : value ? Check : X;
               const tone =

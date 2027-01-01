@@ -2,10 +2,11 @@ import { Callout } from "@/components/config/callout";
 import { DocLink } from "@/components/config/doc-link";
 import { Section } from "@/components/config/section";
 import { InstallStepsList } from "@/components/install-steps-list";
-import { CODE, P } from "@/components/prose";
+import { P } from "@/components/prose";
 import { docsPath } from "@/lib/docs-pages";
 import type { InstallStep } from "@/lib/install-steps";
 import { SECURITY_PATH, WEBSITE_LOGIN_PATH } from "@/lib/links";
+import { CliCommand } from "../cli-command";
 import { DocsHeading } from "../docs-heading";
 import { GuideLesson } from "../guide-lesson";
 import { GuideList } from "../guide-list";
@@ -101,7 +102,7 @@ export function BrowserTabGuide() {
       </p>
       <InstallStepsList steps={SIGN_IN} />
       <p className={`mt-4 mb-4 ${P}`}>
-        The agent asks by running <code className={CODE}>lpm signin</code>,
+        The agent asks by running <CliCommand>lpm signin</CliCommand>,
         which the{" "}
         <DocLink href={docsPath("ask-your-agent")}>lpm skills</DocLink>{" "}teach
         it. It only hears whether it&rsquo;s signed in.

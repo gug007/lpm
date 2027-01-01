@@ -70,7 +70,7 @@ const EQUIVALENTS: Equivalent[] = [
 
 export default function Migrate() {
   return (
-    <section className="py-16 sm:py-20">
+    <section id="migrate" className="scroll-mt-20 py-16 sm:py-20">
       <div className="max-w-3xl mx-auto px-6">
         <SectionHeader
           eyebrow="Moving over"

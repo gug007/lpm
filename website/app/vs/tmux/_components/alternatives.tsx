@@ -1,5 +1,5 @@
-import Link from "next/link";
 import { SectionHeader } from "@/components/section-header";
+import { NameLink } from "@/components/vs/name-link";
 import { vsPath } from "@/lib/links";
 import { CMUX_FACTS, checkedLabel } from "@/lib/rival-facts";
 import { TMUX_CHECKED } from "./checked";
@@ -7,7 +7,6 @@ import { TMUX_CHECKED } from "./checked";
 type Alternative = {
   name: string;
   href: string;
-  external: boolean;
   takes: string;
   runsOn: string;
   licence: string;
@@ -18,7 +17,6 @@ const ALTERNATIVES: Alternative[] = [
   {
     name: "Zellij",
     href: "https://zellij.dev/documentation/",
-    external: true,
     takes: "Another multiplexer",
     runsOn: "macOS, Linux, Windows",
     licence: "MIT",
@@ -27,7 +25,6 @@ const ALTERNATIVES: Alternative[] = [
   {
     name: "WezTerm",
     href: "https://wezterm.org/multiplexing.html",
-    external: true,
     takes: "Terminal and multiplexer",
     runsOn: "macOS, Windows, Linux, FreeBSD, NetBSD",
     licence: "MIT",
@@ -36,7 +33,6 @@ const ALTERNATIVES: Alternative[] = [
   {
     name: "Splits in iTerm2, Ghostty or Kitty",
     href: vsPath("iterm2"),
-    external: false,
     takes: "Panes only",
     runsOn: "macOS; Ghostty and Kitty on Linux too",
     licence: "all three open source",
@@ -45,7 +41,6 @@ const ALTERNATIVES: Alternative[] = [
   {
     name: "tmuxinator or tmuxp",
     href: "https://github.com/tmuxinator/tmuxinator",
-    external: true,
     takes: "Keeps tmux",
     runsOn: "needs tmux installed",
     licence: "MIT",
@@ -54,7 +49,6 @@ const ALTERNATIVES: Alternative[] = [
   {
     name: "cmux",
     href: vsPath("cmux"),
-    external: false,
     takes: "Panes for agents",
     runsOn: "macOS",
     licence: CMUX_FACTS.license,
@@ -67,7 +61,6 @@ const CHIP_CLASS =
 const META_CLASS = "mt-1 text-xs text-gray-500 dark:text-gray-400";
 const BODY_CLASS =
   "mt-3 text-sm leading-relaxed text-gray-600 dark:text-gray-400";
-const NAME_LINK_CLASS = "underline-offset-2 hover:underline";
 
 export default function Alternatives() {
   return (
@@ -87,20 +80,7 @@ export default function Alternatives() {
             >
               <span className={CHIP_CLASS}>{item.takes}</span>
               <h3 className="mt-3 font-semibold text-gray-900 dark:text-gray-100">
-                {item.external ? (
-                  <a
-                    href={item.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className={NAME_LINK_CLASS}
-                  >
-                    {item.name}
-                  </a>
-                ) : (
-                  <Link href={item.href} className={NAME_LINK_CLASS}>
-                    {item.name}
-                  </Link>
-                )}
+                <NameLink href={item.href}>{item.name}</NameLink>
               </h3>
               <p className={META_CLASS}>
                 {item.runsOn} · {item.licence}

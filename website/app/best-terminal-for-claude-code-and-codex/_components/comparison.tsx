@@ -93,13 +93,13 @@ export default function Comparison() {
           description="lpm gives every running service and every agent its own pane in one native window, with each agent's state in the sidebar."
         />
 
-        <div className="hidden sm:block rounded-2xl border border-gray-200 dark:border-gray-800 overflow-hidden">
-          <table className="w-full text-sm">
+        <div className="overflow-hidden rounded-2xl border border-gray-200 max-sm:-mx-2 dark:border-gray-800">
+          <table className="w-full text-sm max-sm:table-fixed max-sm:text-[13px]">
             <thead>
               <tr className="bg-gray-50/60 dark:bg-white/[0.02] border-b border-gray-200 dark:border-gray-800">
                 <th
                   scope="col"
-                  className="text-left font-medium text-gray-500 dark:text-gray-400 px-5 py-4 w-2/5"
+                  className="text-left font-medium text-gray-500 max-sm:py-3 max-sm:pr-1 max-sm:pl-3.5 sm:w-2/5 sm:px-5 sm:py-4 dark:text-gray-400"
                 >
                   Capability
                 </th>
@@ -107,7 +107,7 @@ export default function Comparison() {
                   <th
                     key={a.key}
                     scope="col"
-                    className={`text-center font-semibold px-3 py-4 ${
+                    className={`text-center font-semibold max-sm:w-[3.25rem] max-sm:px-0.5 max-sm:py-3 max-sm:text-[11.5px] max-sm:leading-tight sm:px-3 sm:py-4 ${
                       a.key === "lpm"
                         ? "text-gray-900 dark:text-white bg-gray-100/70 dark:bg-white/[0.04]"
                         : "text-gray-500 dark:text-gray-400"
@@ -130,67 +130,26 @@ export default function Comparison() {
                 >
                   <th
                     scope="row"
-                    className="text-left font-normal text-gray-700 dark:text-gray-300 px-5 py-4"
+                    className="text-left font-normal text-gray-700 max-sm:py-3 max-sm:pr-1.5 max-sm:pl-3.5 sm:px-5 sm:py-4 dark:text-gray-300"
                   >
                     {cap.label}
                   </th>
-                  <td className="px-3 py-4 bg-gray-100/70 dark:bg-white/[0.04]">
+                  <td className="bg-gray-100/70 sm:px-3 sm:py-4 dark:bg-white/[0.04]">
                     <Indicator on={cap.lpm} />
                   </td>
-                  <td className="px-3 py-4">
+                  <td className="sm:px-3 sm:py-4">
                     <Indicator on={cap.tabs} />
                   </td>
-                  <td className="px-3 py-4">
+                  <td className="sm:px-3 sm:py-4">
                     <Indicator on={cap.tmux} />
                   </td>
-                  <td className="px-3 py-4">
+                  <td className="sm:px-3 sm:py-4">
                     <Indicator on={cap.editor} />
                   </td>
                 </tr>
               ))}
             </tbody>
           </table>
-        </div>
-
-        <div className="sm:hidden space-y-4">
-          {ALTERNATIVES.map((a) => {
-            const isLpm = a.key === "lpm";
-            return (
-              <div
-                key={a.key}
-                className={`rounded-2xl border p-5 ${
-                  isLpm
-                    ? "border-gray-300 dark:border-gray-700 bg-gray-50/60 dark:bg-white/[0.04]"
-                    : "border-gray-200 dark:border-gray-800"
-                }`}
-              >
-                <h3
-                  className={`text-sm font-semibold mb-4 ${
-                    isLpm
-                      ? "text-gray-900 dark:text-white"
-                      : "text-gray-700 dark:text-gray-300"
-                  }`}
-                >
-                  {a.label}
-                </h3>
-                <ul className="space-y-3">
-                  {CAPABILITIES.map((cap) => (
-                    <li
-                      key={cap.label}
-                      className="flex items-start gap-3 text-sm"
-                    >
-                      <span className="mt-0.5 shrink-0">
-                        <Indicator on={cap[a.key]} />
-                      </span>
-                      <span className="text-gray-600 dark:text-gray-400 leading-relaxed">
-                        {cap.label}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            );
-          })}
         </div>
 
         <Link

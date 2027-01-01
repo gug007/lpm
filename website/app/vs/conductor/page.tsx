@@ -151,8 +151,10 @@ export default function LpmVsConductorPage() {
         title="A Conductor alternative that runs on Windows and Linux too, and starts your dev servers."
         description="Conductor puts each coding agent in a workspace of its own on a Mac. lpm makes the same per-agent checkout on macOS, Windows or Linux, and every checkout already knows which services to start and on which ports."
         verdictLine="Conductor organizes the agents. lpm organizes the project they work in."
-        jumpHref="#matrix"
-        jumpLabel="Jump to the row-by-row table"
+        jumps={[
+          { href: "#matrix", label: "Row by row" },
+          { href: "#migrate", label: "Coming from Conductor" },
+        ]}
         downloadSource="vs-conductor-hero"
         verdict={VERDICT_CARDS}
       />

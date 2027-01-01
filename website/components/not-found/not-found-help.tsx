@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { ArrowRight } from "lucide-react";
 import { DocsSearchButton } from "@/components/docs/search/docs-search-button";
-import type { SitePage } from "./site-pages";
+import type { Suggestions } from "./closest-page";
+import { PageList } from "./page-list";
 
 const DocsSearch = dynamic(
   () => import("@/components/docs/search/docs-search").then((m) => m.DocsSearch),
@@ -23,14 +24,14 @@ export function NotFoundHelp() {
     () => window.location.pathname,
     () => null,
   );
-  const [suggestion, setSuggestion] = useState<SitePage | null>(null);
+  const [{ page: suggestion, matches }, setSuggestions] = useState<Suggestions>({});
 
   useEffect(() => {
     if (!path) return;
     let left = false;
     import("./closest-page").then(
-      ({ closestPage }) => {
-        if (!left) setSuggestion(closestPage(path));
+      ({ suggestPages }) => {
+        if (!left) setSuggestions(suggestPages(path));
       },
       () => {},
     );
@@ -74,6 +75,7 @@ export function NotFoundHelp() {
             />
           </Link>
         )}
+        {matches && <PageList {...matches} />}
         <DocsSearchButton
           label="Search docs, guides and lessons"
           className="h-12 rounded-xl px-4 text-sm"

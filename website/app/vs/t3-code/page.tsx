@@ -115,8 +115,9 @@ export default function LpmVsT3CodePage() {
         title="A T3 Code alternative that keeps the agent's own terminal."
         description="T3 Code gives every agent the same chat window. lpm runs Claude Code and Codex as they are, shows them as a chat when you ask, and starts the servers they need."
         verdictLine="Pick by what you want on screen: a conversation, or the terminal with a conversation behind it."
-        jumpHref="#matrix"
-        jumpLabel="Compare them row by row"
+        jumps={[
+          { href: "#matrix", label: "Row by row" },
+        ]}
         downloadSource="vs-t3-code-hero"
         verdict={VERDICT_CARDS}
       />

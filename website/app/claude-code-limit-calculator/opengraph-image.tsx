@@ -9,7 +9,7 @@ export default function Image() {
   return ogImage({
     headline: ["Will you hit your", "Claude Code limit?"],
     subline:
-      "Enter your 5-hour or weekly usage and the time elapsed. See your pace and when you'll run out before the reset. Works for Codex too.",
+      "Enter your 5-hour or weekly usage and the reset time. See your pace and when you'll run out before the reset. Works for Codex too.",
     eyebrow: "Free limit calculator",
     platform: "Free · runs in your browser",
   });

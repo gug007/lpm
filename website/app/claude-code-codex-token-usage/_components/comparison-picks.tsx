@@ -2,7 +2,7 @@ import { COLUMNS, HIGHLIGHT_COLUMN, PICKS } from "./comparison-data";
 
 export default function ComparisonPicks() {
   return (
-    <div className="mx-auto mt-10 max-w-3xl">
+    <div className="mx-auto mb-10 max-w-3xl sm:mb-12">
       <h3 className="text-center text-lg font-semibold text-gray-900 dark:text-gray-100">
         Which one should you use?
       </h3>

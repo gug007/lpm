@@ -99,8 +99,11 @@ export default function BestAgentAppsPage() {
         title="The best apps to run multiple coding agents, and which one fits you"
         description="Once you have three Claude Code or Codex sessions open, it gets hard to tell which one is working and which one is waiting for you. These ten apps put them in one place."
         verdictLine="lpm is ours. We read the facts about the other nine on their own sites, docs and repositories."
-        jumpHref="#at-a-glance"
-        jumpLabel="Jump to the table"
+        jumps={[
+          { href: "#built-in", label: "Already built in" },
+          { href: "#at-a-glance", label: "Side by side" },
+          { href: "#picks", label: "What each is best for" },
+        ]}
         downloadSource="agent-apps-hero"
       />
       <WhichApp />

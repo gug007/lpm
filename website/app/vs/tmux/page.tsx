@@ -198,8 +198,12 @@ export default function VsTmuxPage() {
         title="A tmux alternative for dev stacks — panes without .tmux.conf."
         description="tmux is a fine multiplexer and this page does not pretend otherwise. What it does not know is what a project is: which commands belong together, which order they start in, and which repo they came out of."
         verdictLine="Most people asking for a tmux alternative want one of tmux's three jobs. lpm takes that one."
-        jumpHref="#migrate"
-        jumpLabel="Coming from tmuxinator"
+        jumps={[
+          { href: "#alternatives", label: "tmux alternatives" },
+          { href: "#matrix", label: "Row by row" },
+          { href: "#migrate", label: "Coming from tmuxinator" },
+          { href: "#commands", label: "Commands" },
+        ]}
         downloadSource="vs-tmux-hero"
         verdict={VERDICT_CARDS}
       />

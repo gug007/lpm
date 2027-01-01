@@ -1,4 +1,4 @@
-import { LPM_HEADING, LPM_TINT, TABLE_ROW } from "@/components/vs/table-styles";
+import { LPM_HEADING, LPM_TINT, STICKY_FROM_LG, TABLE_ROW } from "@/components/vs/table-styles";
 import { ComparisonCell, type CellValue } from "./comparison-cell";
 import { ComparisonColumnLabel } from "./comparison-column-label";
 import { ComparisonPhoneCards } from "./comparison-phone-cards";
@@ -19,10 +19,7 @@ export type ComparisonTableProps<Key extends string> = {
   rows: ComparisonRow<Key>[];
 };
 
-// The header stays under the nav from `lg` up, where the whole table fits. Below
-// that it scrolls sideways, and a sticky cell would stick to that scroller.
-const HEADER =
-  "border-b border-gray-200 lg:sticky lg:top-14 lg:z-20 lg:after:pointer-events-none lg:after:absolute lg:after:inset-x-0 lg:after:top-[calc(100%+1px)] lg:after:h-2 lg:after:bg-linear-to-b lg:after:from-black/[0.07] lg:after:to-transparent lg:dark:after:from-black/40 dark:border-gray-800";
+const HEADER = `border-b border-gray-200 dark:border-gray-800 ${STICKY_FROM_LG}`;
 const FIRST_COLUMN =
   "sticky left-0 bg-background max-lg:shadow-[1px_0_0_0_var(--hairline)]";
 

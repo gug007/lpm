@@ -116,8 +116,10 @@ export default function LpmVsGhosttyPage() {
         title="A Ghostty alternative for Windows, Mac and Linux."
         description="Ghostty isn't on Windows yet, and on any system it leaves your project to you. lpm runs on all three, starts the project's servers, and tells you which agent is waiting."
         verdictLine="On a Mac or Linux, Ghostty is the better terminal. Many people will want lpm beside it, not instead of it."
-        jumpHref="#windows"
-        jumpLabel="What to use on Windows"
+        jumps={[
+          { href: "#windows", label: "On Windows" },
+          { href: "#matrix", label: "Row by row" },
+        ]}
         downloadSource="vs-ghostty-hero"
         verdict={VERDICT_CARDS}
       />
