@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useContext, useEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
 import ReactMarkdown, { type Components, type Options } from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { BrowserOpenURL } from "../../../bridge/runtime";
@@ -6,6 +6,8 @@ import type { ContentZoom } from "../../hooks/useContentZoom";
 import { joinAbs } from "../../path";
 import { markdownComponents } from "../MessageMarkdown";
 import { GITHUB_HTML } from "../githubHtml";
+import { PageReaderContext } from "../pageReader";
+import { ReadFromHeading } from "../ReadFromHeading";
 import { remarkCallouts } from "../remarkCallouts";
 import { FilesMarkdownImage } from "./FilesMarkdownImage";
 import { showFrontMatter } from "./frontMatter";
@@ -35,7 +37,7 @@ interface FilesMarkdownPreviewProps extends MarkdownPreviewOptions {
 const REMARK_PLUGINS: Options["remarkPlugins"] = [remarkGfm, remarkCallouts];
 const IMAGE_CLASS = "my-2 inline-block max-w-full rounded-md";
 const HEADING_RULE =
-  "mb-3 border-b border-[var(--border)] pb-1.5 font-semibold first:mt-0";
+  "group/heading relative mb-3 border-b border-[var(--border)] pb-1.5 font-semibold first:mt-0";
 
 // A Markdown file rendered instead of edited, GitHub-style. Links to other
 // project files open them here; images beside the file are read from disk.
@@ -104,16 +106,44 @@ export function FilesMarkdownPreview({
         );
       },
       h1({ children }) {
-        return <h1 className={`${HEADING_RULE} mt-6 text-xl`}>{children}</h1>;
+        return (
+          <h1 className={`${HEADING_RULE} mt-6 text-xl`}>
+            <ReadFromHeading />
+            {children}
+          </h1>
+        );
       },
       h2({ children }) {
-        return <h2 className={`${HEADING_RULE} mt-5 text-lg`}>{children}</h2>;
+        return (
+          <h2 className={`${HEADING_RULE} mt-5 text-lg`}>
+            <ReadFromHeading />
+            {children}
+          </h2>
+        );
       },
       h3({ children }) {
-        return <h3 className="mb-2 mt-4 text-base font-semibold first:mt-0">{children}</h3>;
+        return (
+          <h3 className="group/heading relative mb-2 mt-4 text-base font-semibold first:mt-0">
+            <ReadFromHeading />
+            {children}
+          </h3>
+        );
       },
     }),
     [path, projectRoot, onOpenFile, hostRoot],
+  );
+
+  const reader = useContext(PageReaderContext);
+  const { surfaceRef } = zoom;
+  const readRef = reader?.pageRef;
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const scrollerRef = useCallback(
+    (el: HTMLDivElement | null) => {
+      pageRef.current = el;
+      surfaceRef(el);
+      readRef?.(el);
+    },
+    [surfaceRef, readRef],
   );
 
   const contentRef = useRef<HTMLDivElement>(null);
@@ -123,19 +153,11 @@ export function FilesMarkdownPreview({
     if (page) followRememberedAnchor(page, joinAbs(projectRoot, path));
   }, [document, projectRoot, path]);
 
-  const pageRef = useRef<HTMLDivElement | null>(null);
-  const { surfaceRef } = zoom;
-  const setPage = useCallback(
-    (el: HTMLDivElement | null) => {
-      pageRef.current = el;
-      surfaceRef(el);
-    },
-    [surfaceRef],
-  );
   const find = usePageFind(pageRef, listening, (search) => onLeaveFind?.(path, search));
 
-  // Apart, so a find going from match to match doesn't draw the page again.
-  const page = useMemo(
+  // Parsed again only when the file changes, not when a reading starts, the zoom
+  // does or a find goes from match to match.
+  const rendered = useMemo(
     () => (
       <ReactMarkdown remarkPlugins={REMARK_PLUGINS} rehypePlugins={GITHUB_HTML} components={components}>
         {document}
@@ -147,13 +169,19 @@ export function FilesMarkdownPreview({
   return (
     <div className="relative h-full">
       {find.request && <PageSearchBar finder={find.finder} request={find.request} onClose={find.close} />}
-      <div ref={setPage} data-files-preview tabIndex={-1} className="h-full overflow-y-auto outline-none">
+      <div
+        ref={scrollerRef}
+        data-files-preview
+        tabIndex={-1}
+        // Room for the player over the bottom of the page while it's read.
+        className={`h-full overflow-y-auto outline-none ${reader?.reading ? "scroll-pb-24" : ""}`}
+      >
         <div
           ref={contentRef}
-          className="mx-auto max-w-3xl select-text px-8 py-6 text-sm text-[var(--text-primary)]"
+          className={`mx-auto max-w-3xl select-text px-8 pt-6 text-sm text-[var(--text-primary)] ${reader?.reading ? "pb-28" : "pb-6"}`}
           style={{ zoom: zoom.zoom }}
         >
-          {page}
+          {rendered}
         </div>
       </div>
     </div>

@@ -1,11 +1,12 @@
 import { useMemo } from "react";
 import { CornerDownLeft, LoaderCircle, Pause, Play, RotateCcw, SkipForward, Square } from "lucide-react";
-import { BACK_SECONDS, STOP_HINT, useReadAloudControls } from "../hooks/useReadAloudControls";
+import { BACK_SECONDS, STOP_HINT, useElapsedSeconds, useReadAloudControls } from "../hooks/useReadAloudControls";
+import { clock } from "../mediaTime";
 import { useTTSStore } from "../store/tts";
 import { goToReading } from "../tts/goToReading";
 import { readingPlace } from "../tts/readingPlace";
 import { heardSentence } from "../tts/sentenceAt";
-import { readingClock, TTSSeekTrack } from "./TTSSeekTrack";
+import { TTSSeekTrack } from "./TTSSeekTrack";
 import { ReadingBars } from "./ReadingBars";
 import { ContextMenuShell } from "./ui/ContextMenuShell";
 
@@ -25,8 +26,9 @@ export function ReadAloudPopover({
   projectName: string;
   onClose: () => void;
 }) {
-  const { loading, playing, duration, elapsed, toggleLabel, toggleHint, togglePause, seekBack, lastPart, skipPart, stop } =
+  const { loading, playing, duration, toggleLabel, toggleHint, togglePause, seekBack, lastPart, skipPart, stop } =
     useReadAloudControls();
+  const elapsed = useElapsedSeconds();
   const origin = useTTSStore((s) => s.origin);
   const text = useTTSStore((s) => s.text);
   const at = useTTSStore((s) => s.at);
@@ -74,8 +76,8 @@ export function ReadAloudPopover({
             knobClassName="bg-[var(--text-primary)]"
           />
           <div className="mt-1.5 flex justify-between text-[11px] tabular-nums text-[var(--text-muted)]">
-            <span>{readingClock(elapsed)}</span>
-            <span>{duration > 0 ? readingClock(duration) : "–:––"}</span>
+            <span>{clock(elapsed)}</span>
+            <span>{duration > 0 ? clock(duration) : "–:––"}</span>
           </div>
         </div>
         <div className="flex items-center gap-2">

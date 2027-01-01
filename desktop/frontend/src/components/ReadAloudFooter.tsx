@@ -2,9 +2,9 @@ import { useRef, useState } from "react";
 import { LoaderCircle, Pause, Play, X } from "lucide-react";
 import { STOP_HINT, useReadAloudControls } from "../hooks/useReadAloudControls";
 import { useTTSStore } from "../store/tts";
-import { readingClock } from "./TTSSeekTrack";
 import { ReadAloudPopover } from "./ReadAloudPopover";
 import { ReadingBars } from "./ReadingBars";
+import { ReadingClock } from "./ReadingClock";
 import { TTSSpeedMenu } from "./TTSSpeedMenu";
 import { Tooltip } from "./ui/Tooltip";
 
@@ -15,7 +15,7 @@ const QUIET =
 // whose reply it is, the time, and a line along the bottom for how far it has
 // got. Its title opens the rest of the controls and the way back to the chat.
 export function ReadAloudFooter({ projectName, rowHeight }: { projectName: string; rowHeight?: number }) {
-  const { loading, playing, duration, elapsed, toggleLabel, toggleHint, togglePause, stop } = useReadAloudControls();
+  const { loading, playing, toggleLabel, toggleHint, togglePause, stop } = useReadAloudControls();
   const label = useTTSStore((s) => s.origin?.label ?? null);
   const progress = useTTSStore((s) => s.progress);
   const chip = useRef<HTMLDivElement>(null);
@@ -61,11 +61,7 @@ export function ReadAloudFooter({ projectName, rowHeight }: { projectName: strin
             className={playing ? "text-[var(--accent-blue)]" : "text-[var(--composer-fg-muted)]"}
           />
           <span className="truncate">{loading ? "Preparing voice…" : (label ?? "Reading aloud")}</span>
-          {duration > 0 && (
-            <span className="shrink-0 tabular-nums text-[var(--composer-fg-muted)]">
-              {readingClock(elapsed)} / {readingClock(duration)}
-            </span>
-          )}
+          <ReadingClock className="text-[var(--composer-fg-muted)]" />
         </button>
         <TTSSpeedMenu className="shrink-0 rounded px-1 py-0.5 text-[11px] font-medium tabular-nums text-[var(--composer-fg-muted)] transition-colors hover:bg-[var(--composer-hover-bg)] hover:text-[var(--composer-fg)] data-[open=true]:bg-[var(--composer-hover-bg)] data-[open=true]:text-[var(--composer-fg)]" />
         <Tooltip content={STOP_HINT}>

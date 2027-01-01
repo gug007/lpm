@@ -9,6 +9,14 @@ describe("speechPieces", () => {
     expect(pieces(text)).toEqual(["First.", "Second one here. Third one too."]);
   });
 
+  it("packs the first sentence with the rest where a soon start doesn't matter", () => {
+    const text = "First.\nSecond one here. Third one too.";
+    expect(speechPieces(text, 24, false).map((p) => text.slice(p.start, p.end))).toEqual([
+      "First.\nSecond one here.",
+      "Third one too.",
+    ]);
+  });
+
   it("keeps whole sentences together up to the limit", () => {
     const text = "One. Two two. Three three. Four four four.";
     expect(pieces(text, 21)).toEqual(["One.", "Two two. Three three.", "Four four four."]);

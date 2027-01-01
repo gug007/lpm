@@ -1,5 +1,6 @@
 import { basename } from "../path";
 import type { FileViewerMode } from "../store/fileViewer";
+import { FileReadButton, type FileReadToggle } from "./FileReadButton";
 import { MaximizeIcon, PanelRightIcon, PictureInPictureIcon, XIcon } from "./icons";
 
 const ICON_BUTTON =
@@ -11,6 +12,8 @@ interface FileViewerCompactHeaderProps {
   hostName?: string;
   meta: string | null;
   position?: string | null;
+  // Set when the file can be read aloud.
+  read: FileReadToggle | null;
   mode: "minimized" | "docked";
   onModeChange: (mode: FileViewerMode) => void;
   onClose: () => void;
@@ -23,6 +26,7 @@ export function FileViewerCompactHeader({
   hostName,
   meta,
   position,
+  read,
   mode,
   onModeChange,
   onClose,
@@ -48,6 +52,7 @@ export function FileViewerCompactHeader({
         <span className="shrink-0 font-mono text-[11px] text-[var(--text-muted)]">{position}</span>
       )}
       <span className="flex-1" />
+      {read && <FileReadButton read={read} compact className={ICON_BUTTON} />}
       {minimized ? (
         <button
           type="button"

@@ -19,7 +19,7 @@ const kokoro = () => useKokoroEngines.getState().status.get(LOCAL_COMMANDS);
 function readPending(): void {
   const { pending } = useVoiceOffer.getState();
   closeVoiceOffer();
-  if (pending) void useTTSStore.getState().read(pending.spoken, pending.source, pending.origin);
+  if (pending) void useTTSStore.getState().read(pending.spoken, pending.source, pending.origin, pending.from);
 }
 
 // A page without a place for the offer, such as the board, gets it as a toast.

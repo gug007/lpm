@@ -7,6 +7,7 @@ import { getSettings, saveSettings, useSettingsStore, type Settings } from "./se
 import { resumeOffset } from "../tts/textProcessor";
 import { nextPart, plainParts, type SpokenText } from "../tts/speechParts";
 import { createTTSPlayer, type TTSPlayer } from "../tts/audioPlayer";
+import { speechPieces } from "../tts/speechPieces";
 import type { SpokenToken } from "../tts/timedWords";
 import { clipSound } from "../tts/clipSound";
 import { createTimeline, type SpeechTimeline } from "../tts/speechTimeline";
@@ -39,8 +40,8 @@ interface TTSState {
   duration: number;
 
   startReading: (text: string) => Promise<void>;
-  /** Reads `spoken` exactly as given, so `at` lines up with the caller's own copy of it. */
-  read: (spoken: SpokenText, source: string | null, origin?: ReadingOrigin | null) => Promise<void>;
+  /** Reads `spoken` exactly as given, from the character at `from`, so `at` lines up with the caller's own copy of it. */
+  read: (spoken: SpokenText, source: string | null, origin?: ReadingOrigin | null, from?: number) => Promise<void>;
   stopReading: () => void;
   togglePause: () => void;
   /** Quiet while the reader dictates; a reading already paused stays as it is. */
@@ -83,6 +84,12 @@ let generation = 0;
 // Speed changed while paused: honor it when the voice starts again, since
 // re-synthesizing under a paused reading would start it talking.
 let restartOnResume = false;
+// What one Kokoro is asked to read: about nine minutes of speech, which also
+// fits a command line on every system. It's synthesized whole, and each Kokoro
+// takes a few seconds to load, so a long text isn't cut any shorter.
+const STRETCH = 8000;
+// The stretches of the segment Kokoro is still to be asked for.
+let kokoroNext: string[] = [];
 let frame = 0;
 // The output device can change a few times in a row as it settles.
 const REROUTE_MS = 300;
@@ -94,6 +101,7 @@ function resetReading() {
   segChar = 0;
   timeline = null;
   restartOnResume = false;
+  kokoroNext = [];
   cancelAnimationFrame(frame);
   frame = 0;
 }
@@ -163,7 +171,7 @@ const NO_KOKORO = /^(Kokoro isn't installed|Missing dependency)/;
 function wentWithoutVoice(err: unknown): boolean {
   if (!NO_KOKORO.test(String(err))) return false;
   const { parts, source, origin } = useTTSStore.getState();
-  const pending = { spoken: { text: fullText, parts: [...parts] }, source, origin };
+  const pending = { spoken: { text: fullText, parts: [...parts] }, source, origin, from: segChar };
   goIdle();
   if (pending.spoken.text) useVoiceOffer.setState({ pending });
   return true;
@@ -183,6 +191,16 @@ function decodedTime(char: number): number | null {
 
 // Where in the text to start again so the voice picks up at `fraction` of it.
 const resumeAt = (fraction: number) => resumeOffset(fullText, fraction);
+
+async function kokoroReads(mine: number) {
+  const next = kokoroNext.shift();
+  if (next === undefined) return getPlayer().finish();
+  try {
+    await StartTTS(next, mine);
+  } catch (err) {
+    if (mine === generation) fail(err);
+  }
+}
 
 /**
  * Synthesize `fullText` from `offset` onward and play it. Every reading goes
@@ -205,6 +223,7 @@ async function speakFrom(offset: number) {
   // A switch to a cloud voice mid-reading leaves Kokoro nothing to say.
   if (wasKokoro && !kokoro) StopTTS();
   restartOnResume = false;
+  kokoroNext = kokoro ? speechPieces(segment, STRETCH, false).map(({ start, end }) => segment.slice(start, end)) : [];
   getPlayer().start();
   if (!frame) frame = requestAnimationFrame(tick);
   useTTSStore.setState({ status: "loading", text: fullText, progress: (segChar / fullText.length) * 100 });
@@ -220,18 +239,14 @@ async function speakFrom(offset: number) {
         line.addRange(from, to);
         getPlayer().enqueue(audio);
         heard();
-      });
+      }, getPlayer().room);
     } catch (err) {
       if (mine === generation) toast.error(`TTS failed: ${String(err)}`);
     }
     if (mine === generation) getPlayer().finish();
     return;
   }
-  try {
-    await StartTTS(segment, mine);
-  } catch (err) {
-    if (mine === generation) fail(err);
-  }
+  await kokoroReads(mine);
 }
 
 export const useTTSStore = create<TTSState>((set, get) => ({
@@ -243,15 +258,15 @@ export const useTTSStore = create<TTSState>((set, get) => ({
     else toast.error("No readable text in selection");
   },
 
-  read: async (spoken, source, origin = null) => {
+  read: async (spoken, source, origin = null, from = 0) => {
     if (!spoken.text.trim()) {
       toast.error("Nothing here to read aloud");
       return;
     }
     closeVoiceOffer();
     fullText = spoken.text;
-    set({ source, origin, at: null, parts: spoken.parts, held: false });
-    await speakFrom(0);
+    set({ source, origin, at: from || null, parts: spoken.parts, held: false });
+    await speakFrom(from);
   },
 
   stopReading: () => {
@@ -274,11 +289,10 @@ export const useTTSStore = create<TTSState>((set, get) => ({
     set({ held: false });
     const fraction = Math.max(0, Math.min(1, seconds / duration));
     const time = decodedTime(Math.floor(fraction * fullText.length));
-    if (time === null) {
+    if (time === null || !getPlayer().seekTo(time)) {
       void speakFrom(resumeAt(fraction));
       return;
     }
-    getPlayer().seekTo(time);
     if (status === "paused") unpause();
   },
 
@@ -287,11 +301,8 @@ export const useTTSStore = create<TTSState>((set, get) => ({
     if (!fullText || get().status === "idle") return;
     const at = Math.max(0, Math.min(fullText.length - 1, char));
     const time = decodedTime(at);
-    if (time === null) void speakFrom(at);
-    else {
-      getPlayer().seekTo(time);
-      if (get().status === "paused") unpause();
-    }
+    if (time === null || !getPlayer().seekTo(time)) void speakFrom(at);
+    else if (get().status === "paused") unpause();
     set({ at, held: false, progress: (at / fullText.length) * 100 });
   },
 
@@ -363,8 +374,10 @@ export function initTTSEvents() {
     getPlayer().enqueue(base64ToBytes(clip.audio).buffer as ArrayBuffer);
     heard();
   });
-  EventsOn("tts-done", (reading: number) => {
-    if (reading === generation) getPlayer().finish();
+  EventsOn("tts-done", async (reading: number) => {
+    if (reading !== generation) return;
+    await getPlayer().room();
+    if (reading === generation) void kokoroReads(reading);
   });
   EventsOn("audio-output-changed", () => {
     clearTimeout(reroute);

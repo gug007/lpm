@@ -1,6 +1,7 @@
 import type { ContentZoom } from "../hooks/useContentZoom";
 import { basename } from "../path";
 import { DownloadIcon, PanelRightIcon, PictureInPictureIcon, XIcon } from "./icons";
+import { FileReadButton, type FileReadToggle } from "./FileReadButton";
 import { OpenFileWithDropdown } from "./OpenFileWithDropdown";
 import { SegmentedControl } from "./ui/SegmentedControl";
 import { ZoomControl } from "./ui/ZoomControl";
@@ -30,6 +31,8 @@ interface FileViewerHeaderProps {
     onChange: (view: FileViewerView) => void;
   } | null;
   zoom: ContentZoom | null;
+  // Set when the file can be read aloud.
+  read: FileReadToggle | null;
   edit: {
     editing: boolean;
     canEdit: boolean;
@@ -58,6 +61,7 @@ export function FileViewerHeader({
   statusLabel,
   views,
   zoom,
+  read,
   edit,
   onDownload,
   onMinimize,
@@ -129,6 +133,7 @@ export function FileViewerHeader({
                 canZoomOut={zoom.canZoomOut}
               />
             )}
+            {read && <FileReadButton read={read} className={QUIET_BUTTON} />}
             {edit.canEdit && (
               <button type="button" onClick={edit.onEdit} className={QUIET_BUTTON}>
                 Edit

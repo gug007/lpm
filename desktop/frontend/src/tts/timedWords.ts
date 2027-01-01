@@ -106,7 +106,7 @@ export function estimateTimes(text: string, words: Span[], from: number, to: num
 export const wordAt = (words: TimedWord[], time: number) => lastAtOrBefore(words, (w) => w.at, time);
 
 /** The last of `items`, in order of `key`, that is at or before `x` — the first when none is. */
-export function lastAtOrBefore<T>(items: T[], key: (item: T) => number, x: number): T | null {
+export function lastAtOrBefore<T>(items: readonly T[], key: (item: T) => number, x: number): T | null {
   if (items.length === 0) return null;
   let lo = 0;
   let hi = items.length - 1;

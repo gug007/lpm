@@ -1,15 +1,21 @@
 import type { RefObject } from "react";
 import { AudioLines, X } from "lucide-react";
-import { useLostReading } from "../../tts/followReading";
-import { FLOATING_PILL, FLOATING_SURFACE } from "./conversationScope";
+import { useLostReading } from "../tts/followReading";
+import { FLOATING_PILL, FLOATING_SURFACE } from "./conversation/conversationScope";
 
 // Back to the words being read, once the reader scrolled away from them in this
-// conversation. Closing it leaves them where they are.
-export function ConversationBackToReading({ scroller }: { scroller: RefObject<HTMLElement | null> }) {
+// conversation or file. Closing it leaves them where they are.
+export function BackToReading({
+  scroller,
+  className = "top-3",
+}: {
+  scroller: RefObject<HTMLElement | null>;
+  className?: string;
+}) {
   const lost = useLostReading((s) => (s.lost && s.lost.scroller === scroller.current ? s.lost : null));
   if (!lost) return null;
   return (
-    <div className={`${FLOATING_PILL} ${FLOATING_SURFACE} top-3 z-20`}>
+    <div className={`${FLOATING_PILL} ${FLOATING_SURFACE} ${className} z-20`}>
       <button
         type="button"
         onClick={lost.back}

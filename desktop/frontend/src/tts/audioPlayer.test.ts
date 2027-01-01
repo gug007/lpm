@@ -173,6 +173,63 @@ describe("createTTSPlayer", () => {
     expect(player.position()).toEqual({ clip: 1, time: 1.5 });
   });
 
+  it("has room for more once little is left to hear, or when stopped", async () => {
+    const player = createTTSPlayer();
+    const room = vi.fn();
+    player.start();
+    await player.room();
+    player.enqueue(clip(60));
+    player.enqueue(clip(80));
+    await settle();
+    void player.room().then(room);
+    await settle();
+    expect(room).not.toHaveBeenCalled();
+    await endClip();
+    expect(room).toHaveBeenCalledOnce();
+
+    player.enqueue(clip(200));
+    await settle();
+    void player.room().then(room);
+    player.stop();
+    await settle();
+    expect(room).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets go of what was heard long ago", async () => {
+    const player = createTTSPlayer();
+    player.start();
+    for (let i = 0; i < 3; i++) player.enqueue(clip(200));
+    await settle();
+    await endClip();
+    expect(player.seekTo(10)).toBe(true);
+    player.seekTo(450);
+    await settle();
+    expect(player.seekTo(10)).toBe(false);
+    expect(player.seekTo(210)).toBe(true);
+    await settle();
+    expect(player.position()).toEqual({ clip: 1, time: 10 });
+  });
+
+  it("goes on to the next clip when it's asked for the very end of one", async () => {
+    const player = createTTSPlayer();
+    player.start();
+    player.enqueue(clip(2));
+    player.enqueue(clip(3));
+    await settle();
+    player.seekTo(2 - 1e-12);
+    await settle();
+    expect(player.position()).toEqual({ clip: 1, time: 0 });
+
+    audio.ctx.currentTime = 99;
+    player.seekTo(1);
+    await settle();
+    audio.ctx.currentTime = 101;
+    player.pause();
+    player.resume();
+    await settle();
+    expect(player.position()).toEqual({ clip: 1, time: 0 });
+  });
+
   it("allows for the output's delay, back into the clip before", async () => {
     const player = createTTSPlayer(async () => 0.5);
     player.start();
