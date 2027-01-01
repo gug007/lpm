@@ -2472,7 +2472,10 @@ const DISK_COMMANDS: &[&str] = &[
 pub(crate) fn dispatch_timeout(cmd: &str) -> Duration {
     if AGENT_COMMANDS.contains(&cmd) {
         AGENT_DISPATCH_TIMEOUT
-    } else if matches!(cmd, "install_kokoro" | "uninstall_kokoro") {
+    } else if matches!(
+        cmd,
+        "install_kokoro" | "uninstall_kokoro" | "install_phonon" | "uninstall_phonon"
+    ) {
         INSTALL_DISPATCH_TIMEOUT
     } else if cmd == "video_setup_install" {
         crate::video_setup::LONGEST_INSTALL
@@ -2715,8 +2718,8 @@ fn is_denied(cmd: &str) -> bool {
             // The CLI asks for an administrator's password on this machine's
             // screen, which nobody at the asking Mac can answer.
             | "install_cli"
-            // The voice engine's install is not here: a paired Mac's Settings
-            // installs it for this machine as its own Settings would.
+            // The voice engines' installs are not here: a paired Mac's Settings
+            // installs them for this machine as its own Settings would.
             // install_agent_skill is deliberately NOT here either. It writes the
             // host's OWN embedded copies, so it can't
             // skew them against the binary that is running; it restarts nothing,

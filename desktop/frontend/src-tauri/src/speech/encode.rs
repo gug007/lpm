@@ -16,14 +16,25 @@ pub(crate) enum Want {
 pub(crate) fn from_pcm(pcm: &Pcm, want: Want) -> Result<(Vec<u8>, &'static str), String> {
     match want {
         Want::Any | Want::Exact("wav") => Ok((pcm::wav(pcm), "wav")),
-        Want::Small => {
-            Ok(compressed(pcm, "aac").map_or_else(|_| (pcm::wav(pcm), "wav"), |b| (b, "aac")))
-        }
+        Want::Small => Ok(compressed(pcm, "aac")
+            .map_or_else(|_| (pcm::wav(&lighter(pcm)), "wav"), |b| (b, "aac"))),
         Want::Exact(f @ ("aac" | "flac")) => compressed(pcm, f).map(|b| (b, f)),
         Want::Exact(other) => Err(format!(
             "this voice can't write {other} files; use {}",
             pcm_formats().join(" or ")
         )),
+    }
+}
+
+// Three minutes of speech at 24 kHz. Longer than that, WAV goes at half the
+// rate, still clear for speech, so twice as much reaches the phone.
+const FULL_RATE: usize = 3 * 60 * 24_000;
+
+fn lighter(pcm: &Pcm) -> std::borrow::Cow<'_, Pcm> {
+    if pcm.samples.len() > FULL_RATE {
+        std::borrow::Cow::Owned(pcm::halved(pcm))
+    } else {
+        std::borrow::Cow::Borrowed(pcm)
     }
 }
 
@@ -91,6 +102,17 @@ mod tests {
         assert!(from_pcm(&tone(), Want::Exact("mp3"))
             .unwrap_err()
             .contains("can't write mp3"));
+    }
+
+    #[test]
+    fn only_long_speech_goes_to_the_phone_at_half_the_rate() {
+        assert_eq!(lighter(&tone()).rate, 24_000);
+        let long = Pcm {
+            samples: vec![0; FULL_RATE + 2],
+            rate: 24_000,
+        };
+        let sent = lighter(&long);
+        assert_eq!((sent.rate, sent.samples.len()), (12_000, FULL_RATE / 2 + 1));
     }
 
     #[cfg(target_os = "macos")]

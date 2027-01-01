@@ -1,9 +1,11 @@
 import {
   CheckClaudeHooks,
   CheckKokoroInstalled,
+  CheckPhononInstalled,
   CrashReportConfig,
   DailyPingAvailable,
   InstallKokoro,
+  InstallPhonon,
   ListSystemSounds,
   ListTerminalLooks,
   PeerInvoke,
@@ -17,6 +19,7 @@ import {
   SavePRDescriptionInstructions,
   SavePRTitleInstructions,
   UninstallKokoro,
+  UninstallPhonon,
 } from "../../../bridge/commands";
 import { listMonospaceFonts, mergeFontLists } from "../terminal/fontDetect";
 import { listShells, parseShellList, type ShellChoice } from "../../shells";
@@ -76,6 +79,10 @@ export interface MachineCommands {
   kokoroInstalled: () => Promise<boolean>;
   installKokoro: () => Promise<void>;
   uninstallKokoro: () => Promise<void>;
+  // The other voice that reads on the machine itself (phonon.rs).
+  phononInstalled: () => Promise<boolean>;
+  installPhonon: () => Promise<void>;
+  uninstallPhonon: () => Promise<void>;
   // Whether the machine's lpm was built to send crash reports (crashreport.rs).
   crashReportsAvailable: () => Promise<boolean>;
   // Whether the machine's lpm was built to send the daily ping (dailyping.rs).
@@ -153,6 +160,9 @@ export const LOCAL_COMMANDS: MachineCommands = {
   kokoroInstalled: () => CheckKokoroInstalled().then(Boolean),
   installKokoro: () => InstallKokoro(),
   uninstallKokoro: () => UninstallKokoro(),
+  phononInstalled: () => CheckPhononInstalled().then(Boolean),
+  installPhonon: () => InstallPhonon(),
+  uninstallPhonon: () => UninstallPhonon(),
   crashReportsAvailable: () => CrashReportConfig().then(Boolean),
   dailyPingAvailable: () => DailyPingAvailable().then(Boolean),
 };
@@ -194,6 +204,9 @@ export function peerCommands(slug: string): MachineCommands {
     kokoroInstalled: () => run("check_kokoro_installed").then(Boolean),
     installKokoro: () => run("install_kokoro"),
     uninstallKokoro: () => run("uninstall_kokoro"),
+    phononInstalled: () => run("check_phonon_installed").then(Boolean),
+    installPhonon: () => run("install_phonon"),
+    uninstallPhonon: () => run("uninstall_phonon"),
     crashReportsAvailable: () => run("crash_report_config").then(Boolean),
     dailyPingAvailable: () => run("daily_ping_available").then(Boolean),
   };

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const player = vi.hoisted(() => ({
   onDecoded: vi.fn(),
@@ -16,18 +16,23 @@ const player = vi.hoisted(() => ({
 }));
 const events = vi.hoisted(() => new Map<string, (data: unknown) => void>());
 const start = vi.hoisted(() => vi.fn(async (_text: string, _reading: number) => {}));
+const speak = vi.hoisted(() => vi.fn(async (_text: string, _reading: string) => "UklGRg=="));
+const hush = vi.hoisted(() => vi.fn(async (_reading: string) => {}));
+const settings = vi.hoisted(() => ({ ttsEngine: "kokoro" }));
 vi.mock("../tts/audioPlayer", () => ({ createTTSPlayer: () => player }));
 vi.mock("../notifications/toast", () => ({ toast: { error: vi.fn() } }));
 vi.mock("../../bridge/runtime", () => ({ EventsOn: (name: string, on: (data: unknown) => void) => events.set(name, on) }));
 vi.mock("../../bridge/commands", () => ({
   StartTTS: start,
+  SpeechSpeak: speak,
+  SpeechStop: hush,
   StopTTS: vi.fn(),
   PauseTTS: vi.fn(async () => {}),
   ResumeTTS: vi.fn(async () => {}),
   AudioOutputLatency: vi.fn(),
 }));
 vi.mock("./settings", () => ({
-  getSettings: () => ({ ttsEngine: "kokoro" }),
+  getSettings: () => settings,
   saveSettings: vi.fn(),
   useSettingsStore: { subscribe: () => () => {} },
 }));
@@ -160,4 +165,71 @@ describe("without a voice installed", () => {
     expect(useVoiceOffer.getState().pending).toBeNull();
     expect(toast.error).toHaveBeenCalledOnce();
   });
+});
+
+describe("with Phonon", () => {
+  beforeEach(() => {
+    tts().stopReading();
+    settings.ttsEngine = "phonon";
+    for (const fn of [speak, hush, start, player.enqueue, player.finish, vi.mocked(toast.error)]) fn.mockClear();
+    useVoiceOffer.setState({ pending: null });
+  });
+  afterEach(() => {
+    settings.ttsEngine = "kokoro";
+  });
+
+  it("asks for a sentence at a time, all as one reading", async () => {
+    await tts().read(SPOKEN, null);
+    expect(speak.mock.calls.map(([text]) => text)).toEqual(["First part.", "Second part.", "Third."]);
+    expect(new Set(speak.mock.calls.map(([, reading]) => reading)).size).toBe(1);
+    expect(player.enqueue).toHaveBeenCalledTimes(3);
+    expect(start).not.toHaveBeenCalled();
+    await tts().read(SPOKEN, null);
+    expect(new Set(speak.mock.calls.map(([, reading]) => reading)).size).toBe(2);
+  });
+
+  it("keeps the reading until it's installed, and shows no error", async () => {
+    speak.mockRejectedValueOnce("Phonon isn't installed. Install it in Settings → Text to Speech.");
+    await tts().read(SPOKEN, "the answer", null, 12);
+    expect(useVoiceOffer.getState().pending).toMatchObject({ source: "the answer", from: 12 });
+    expect(tts().status).toBe("idle");
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("ends quietly after what's been heard when another window's reading takes over", async () => {
+    speak.mockResolvedValueOnce("UklGRg==").mockResolvedValueOnce("");
+    await tts().read(SPOKEN, null);
+    expect(player.enqueue).toHaveBeenCalledOnce();
+    expect(player.finish).toHaveBeenCalledOnce();
+    expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("lets go of what's still asked for when it's stopped or started again", async () => {
+    speak.mockReturnValue(new Promise(() => {}));
+    void tts().read(SPOKEN, null);
+    await vi.waitFor(() => expect(speak).toHaveBeenCalled());
+    const first = speak.mock.lastCall![1];
+    void tts().read(SPOKEN, null);
+    expect(hush.mock.calls).toEqual([[first]]);
+    await vi.waitFor(() => expect(speak.mock.lastCall![1]).not.toBe(first));
+    tts().stopReading();
+    expect(hush.mock.calls).toEqual([[first], [speak.mock.lastCall![1]]]);
+    speak.mockReset().mockResolvedValue("UklGRg==");
+  });
+
+  it("has nothing to let go of once everything was spoken", async () => {
+    await tts().read(SPOKEN, null);
+    tts().stopReading();
+    expect(hush).not.toHaveBeenCalled();
+  });
+});
+
+it("goes on past a part a cloud voice says nothing for", async () => {
+  tts().stopReading();
+  settings.ttsEngine = "openai";
+  player.enqueue.mockClear();
+  speak.mockResolvedValueOnce("");
+  await tts().read(SPOKEN, null);
+  expect(player.enqueue).toHaveBeenCalledTimes(speak.mock.calls.slice(-2).length);
+  settings.ttsEngine = "kokoro";
 });

@@ -5,15 +5,13 @@ import type { GenerateKeys } from "../../generate";
 import { useSpeechKeys } from "../../hooks/useSpeechKeys";
 import { useSpeechModels } from "../../hooks/useSpeechModels";
 import { toast } from "../../notifications/toast";
-import type { SettingsRowId } from "../../settings-registry";
-import { useAppStore } from "../../store/app";
 import { saveSettings, useSettingsStore } from "../../store/settings";
 import { useTTSStore, type ReadingOrigin } from "../../store/tts";
 import { engineOf, readAloudEngines, type ReadAloudEngine, type ReadAloudSettings } from "../../tts/readAloudEngines";
 import { stepSpeed } from "../../tts/speeds";
-import { checkKokoro, useKokoroEngines } from "../settings/kokoroEngine";
+import { kokoroEngine, phononEngine } from "../settings/localVoices";
 import { LOCAL_COMMANDS } from "../settings/machineCommands";
-import { revealSettingsRow } from "../settings/revealSettingsRow";
+import { openReadAloudSettings } from "../settings/openReadAloudSettings";
 import { ReadAloudEngineRow } from "./ReadAloudEngineRow";
 import { ReadNewRepliesRow } from "./ReadNewRepliesRow";
 
@@ -27,6 +25,7 @@ let knownKeys: GenerateKeys | null = null;
 const settingsOf = (s: ReadAloudSettings & { ttsSpeed?: number }) => ({
   ttsEngine: s.ttsEngine,
   ttsVoice: s.ttsVoice,
+  ttsPhononVoice: s.ttsPhononVoice,
   ttsOpenAiModel: s.ttsOpenAiModel,
   ttsOpenAiVoice: s.ttsOpenAiVoice,
   ttsGoogleModel: s.ttsGoogleModel,
@@ -35,15 +34,8 @@ const settingsOf = (s: ReadAloudSettings & { ttsSpeed?: number }) => ({
   ttsSpeed: s.ttsSpeed,
 });
 
-function openReadAloudSettings(row: SettingsRowId) {
-  const { setView, setSettingsTab } = useAppStore.getState();
-  setView("settings");
-  setSettingsTab("tts");
-  revealSettingsRow(row);
-}
-
-// What resting on a reply's Read aloud button shows: Kokoro, OpenAI and Google
-// as menu rows, each with the voice it reads in and its price, one click from
+// What resting on a reply's Read aloud button shows: Kokoro, Phonon, OpenAI and
+// Google as menu rows, each with the voice it reads in and its price, one click from
 // reading this reply with it, and the speed. Each engine keeps its own voice, so
 // switching loses nothing; while this reply is read, another engine goes on
 // from the sentence being heard. The tab's new replies can be read too, as they come. Only mounted while it shows.
@@ -60,16 +52,18 @@ export function ReadAloudCard({
   const settings = useSettingsStore(useShallow(settingsOf));
   const models = useSpeechModels(LOCAL_COMMANDS.speech);
   const { keys } = useSpeechKeys(LOCAL_COMMANDS.generate);
-  const kokoro = useKokoroEngines((s) => s.status.get(LOCAL_COMMANDS));
+  const kokoro = kokoroEngine.useEngine((s) => s.status.get(LOCAL_COMMANDS));
+  const phonon = phononEngine.useEngine((s) => s.status.get(LOCAL_COMMANDS));
   useEffect(() => {
-    if (kokoro === undefined) void checkKokoro(LOCAL_COMMANDS);
-  }, [kokoro]);
+    void kokoroEngine.check(LOCAL_COMMANDS);
+    void phononEngine.check(LOCAL_COMMANDS);
+  }, []);
   useEffect(() => {
     if (keys) knownKeys = keys;
   }, [keys]);
 
   const current = engineOf(settings.ttsEngine);
-  const engines = readAloudEngines(settings, models, keys ?? knownKeys, kokoro);
+  const engines = readAloudEngines(settings, models, keys ?? knownKeys, { kokoro, phonon });
   const speed = settings.ttsSpeed ?? 1;
   const slower = stepSpeed(speed, -1);
   const faster = stepSpeed(speed, 1);
@@ -77,7 +71,7 @@ export function ReadAloudCard({
 
   const pick = async (engine: ReadAloudEngine) => {
     const switching = engine.id !== current;
-    if (engine.blocked && engine.blocked.row !== "tts.kokoro") {
+    if (engine.blocked?.row === "tts.key") {
       if (switching) await saveSettings({ ttsEngine: engine.id });
       openReadAloudSettings(engine.blocked.row);
       return;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resumeOffset } from "./textProcessor";
+import { preprocessForTTS, resumeOffset } from "./textProcessor";
 
 describe("resumeOffset", () => {
   const text = "One sentence here. A second one follows! And a third?";
@@ -42,5 +42,18 @@ describe("resumeOffset", () => {
   it("clamps past the end", () => {
     expect(resumeOffset(text, 2)).toBe(resumeOffset(text, 1));
     expect(resumeOffset("", 0.5)).toBe(0);
+  });
+});
+
+describe("preprocessForTTS", () => {
+  it("leaves out lines drawn with one character", () => {
+    expect(preprocessForTTS(`${"=".repeat(20)} test session starts ${"=".repeat(20)}`)).toBe("test session starts");
+    expect(preprocessForTTS(`Title\n${"#".repeat(60)}\nsnake${"_".repeat(8)}case\n${"~".repeat(40)}`)).toBe("Title\nsnake case");
+  });
+
+  it("keeps the end of a sentence, and what's said in code", () => {
+    expect(preprocessForTTS("Loading......... Wait!!!! Then a === b and x++ too...")).toBe(
+      "Loading. Wait! Then a === b and x++ too...",
+    );
   });
 });

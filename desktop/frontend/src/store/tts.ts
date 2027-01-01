@@ -7,12 +7,13 @@ import { getSettings, saveSettings, useSettingsStore, type Settings } from "./se
 import { resumeOffset } from "../tts/textProcessor";
 import { nextPart, plainParts, type SpokenText } from "../tts/speechParts";
 import { createTTSPlayer, type TTSPlayer } from "../tts/audioPlayer";
+import { soonerStart } from "../tts/soonerStart";
 import { speechPieces } from "../tts/speechPieces";
 import type { SpokenToken } from "../tts/timedWords";
 import { clipSound } from "../tts/clipSound";
 import { createTimeline, type SpeechTimeline } from "../tts/speechTimeline";
-import { readWithCloudVoice } from "../tts/cloudReading";
-import { isCloudEngine } from "../speech";
+import { readInPieces, stopPieces } from "../tts/readInPieces";
+import { engineOf } from "../tts/readAloudEngines";
 import { base64ToBytes } from "../download";
 
 export type TTSStatus = "idle" | "loading" | "playing" | "paused";
@@ -97,6 +98,7 @@ let reroute: ReturnType<typeof setTimeout> | undefined;
 
 function resetReading() {
   generation++;
+  stopPieces();
   fullText = "";
   segChar = 0;
   timeline = null;
@@ -165,11 +167,11 @@ function unpause() {
   useTTSStore.setState({ status: "playing", held: false });
 }
 
-// Kokoro isn't there to speak: the reading waits for it rather than fail.
-const NO_KOKORO = /^(Kokoro isn't installed|Missing dependency)/;
+// The free voice isn't there to speak: the reading waits for it rather than fail.
+const NO_VOICE = /^(Kokoro isn't installed|Phonon isn't installed|Missing dependency)/;
 
 function wentWithoutVoice(err: unknown): boolean {
-  if (!NO_KOKORO.test(String(err))) return false;
+  if (!NO_VOICE.test(String(err))) return false;
   const { parts, source, origin } = useTTSStore.getState();
   const pending = { spoken: { text: fullText, parts: [...parts] }, source, origin, from: segChar };
   goIdle();
@@ -215,33 +217,36 @@ async function speakFrom(offset: number) {
     return;
   }
   const mine = ++generation;
+  stopPieces();
   const line = createTimeline(segment);
   segChar = offset + rest.length - rest.trimStart().length;
   timeline = line;
   const wasKokoro = kokoro;
-  kokoro = !isCloudEngine(getSettings().ttsEngine);
-  // A switch to a cloud voice mid-reading leaves Kokoro nothing to say.
+  const engine = engineOf(getSettings().ttsEngine);
+  kokoro = engine === "kokoro";
+  // A switch to another voice mid-reading leaves Kokoro nothing to say.
   if (wasKokoro && !kokoro) StopTTS();
   restartOnResume = false;
-  kokoroNext = kokoro ? speechPieces(segment, STRETCH, false).map(({ start, end }) => segment.slice(start, end)) : [];
+  kokoroNext = kokoro ? speechPieces(segment, STRETCH, 0).map(({ start, end }) => segment.slice(start, end)) : [];
+  if (kokoro) kokoroNext[0] = soonerStart(kokoroNext[0]);
   getPlayer().start();
   if (!frame) frame = requestAnimationFrame(tick);
   useTTSStore.setState({ status: "loading", text: fullText, progress: (segChar / fullText.length) * 100 });
 
-  // Kokoro streams clips back through "tts-audio" events; a cloud voice is
-  // asked a few sentences at a time. Both end up in the same player and
+  // Kokoro streams clips back through "tts-audio" events; Phonon and a cloud
+  // voice are asked a few sentences at a time. Both end up in the same player and
   // timeline, so seeking, progress and the word being heard work the same
   // either way. A failed request ends the reading once what came before it is
   // heard.
   if (!kokoro) {
     try {
-      await readWithCloudVoice(segment, () => mine === generation, (audio, from, to) => {
+      await readInPieces(segment, engine === "phonon", () => mine === generation, (audio, from, to) => {
         line.addRange(from, to);
         getPlayer().enqueue(audio);
         heard();
       }, getPlayer().room);
     } catch (err) {
-      if (mine === generation) toast.error(`TTS failed: ${String(err)}`);
+      if (mine === generation && !wentWithoutVoice(err)) toast.error(`TTS failed: ${String(err)}`);
     }
     if (mine === generation) getPlayer().finish();
     return;
@@ -270,7 +275,7 @@ export const useTTSStore = create<TTSState>((set, get) => ({
   },
 
   stopReading: () => {
-    // Harmless on the OpenAI path — there is no Rust-side session to tear down.
+    // Harmless with a cloud voice: there is no Rust-side session to tear down.
     StopTTS();
     goIdle();
   },
@@ -350,6 +355,7 @@ export const useTTSStore = create<TTSState>((set, get) => ({
 function voiceOf(s: Settings): string {
   if (s.ttsEngine === "openai") return `openai ${s.ttsOpenAiModel} ${s.ttsOpenAiVoice}`;
   if (s.ttsEngine === "google") return `google ${s.ttsGoogleModel} ${s.ttsGoogleVoice}`;
+  if (s.ttsEngine === "phonon") return `phonon ${s.ttsPhononVoice}`;
   return `kokoro ${s.ttsVoice}`;
 }
 

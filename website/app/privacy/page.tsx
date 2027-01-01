@@ -180,7 +180,7 @@ export default function PrivacyPage() {
             generate and cloud-narrated videos send the text
             or prompt from your computer straight to OpenAI or Google (Gemini
             or Cloud Text-to-Speech), billed to your key, and that provider
-            receives it. Kokoro downloads its model once, from PyPI and Hugging Face, then speaks on your computer; it and the local video voice send your text nowhere.
+            receives it. Kokoro downloads its model once, from PyPI and Hugging Face, and Phonon downloads its own once, from Hugging Face, then each speaks on your computer; they and the local video voice send your text nowhere.
           </li>
           <li>
             <strong>Video answers</strong>: only when you set them up. The

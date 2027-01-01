@@ -1,4 +1,4 @@
-import type { KokoroStatus } from "../components/settings/kokoroEngine";
+import type { VoiceEngineStatus } from "../components/settings/voiceEngine";
 import type { GenerateKeys } from "../generate";
 import { DEFAULT_KOKORO_VOICE, kokoroVoiceShortName } from "../kokoroVoices";
 import {
@@ -12,16 +12,26 @@ import {
   type SpeechProvider,
 } from "../speech";
 import type { Settings } from "../store/settings";
+import { DEFAULT_PHONON_VOICE } from "./phonon";
 
 // The engines Read aloud can switch between in one click, as a reply's Read
 // aloud card shows them: the voice each reads in, what it costs, and what's
 // missing before it can read.
 
-export type ReadAloudEngineId = "kokoro" | SpeechProvider;
+/** The free voices, which read on this computer once installed. */
+export type LocalVoiceId = "kokoro" | "phonon";
+export type ReadAloudEngineId = LocalVoiceId | SpeechProvider;
 
 export type ReadAloudSettings = Pick<
   Settings,
-  "ttsEngine" | "ttsVoice" | "ttsOpenAiModel" | "ttsOpenAiVoice" | "ttsGoogleModel" | "ttsGoogleVoice" | "speechPriceUnit"
+  | "ttsEngine"
+  | "ttsVoice"
+  | "ttsPhononVoice"
+  | "ttsOpenAiModel"
+  | "ttsOpenAiVoice"
+  | "ttsGoogleModel"
+  | "ttsGoogleVoice"
+  | "speechPriceUnit"
 >;
 
 export interface ReadAloudEngine {
@@ -31,22 +41,26 @@ export interface ReadAloudEngine {
   voice: string | null;
   price: string | null;
   /** What it needs before it can read, and the Settings row that gives it that. */
-  blocked: { label: string; row: "tts.key" | "tts.kokoro"; busy?: boolean } | null;
+  blocked: { label: string; row: "tts.key" | "tts.kokoro" | "tts.phonon"; busy?: boolean } | null;
 }
 
-export const engineOf = (engine: string | undefined): ReadAloudEngineId => (isCloudEngine(engine) ? engine : "kokoro");
+export const engineOf = (engine: string | undefined): ReadAloudEngineId =>
+  engine === "phonon" || isCloudEngine(engine) ? engine : "kokoro";
+
+/** The free voice Read aloud uses, or would without a cloud one. */
+export const localVoiceOf = (engine: string | undefined): LocalVoiceId => (engine === "phonon" ? engine : "kokoro");
 
 // The voice a cloud model reads in, as speech/choice.rs picks it. Google Cloud
 // lists no voices of its own until Google is asked, so a saved one stands.
-function cloudVoice(model: SpeechModel, saved: string | undefined, fallback: string): string {
+export function cloudVoice(model: SpeechModel, saved: string | undefined, fallback: string): string {
   const wanted = saved?.trim() || fallback;
   if (model.voices.length === 0) return wanted || model.defaultVoice;
   return keptVoice(model, model.voices, wanted || undefined);
 }
 
-function kokoroBlocked(status: KokoroStatus | undefined): ReadAloudEngine["blocked"] {
-  if (status === "not-installed") return { label: "Install", row: "tts.kokoro" };
-  if (status === "installing") return { label: "Installing…", row: "tts.kokoro", busy: true };
+function installBlocked(id: LocalVoiceId, status: VoiceEngineStatus | undefined): ReadAloudEngine["blocked"] {
+  if (status === "not-installed") return { label: "Install", row: `tts.${id}` };
+  if (status === "installing") return { label: "Installing…", row: `tts.${id}`, busy: true };
   return null;
 }
 
@@ -59,7 +73,7 @@ export function readAloudEngines(
   settings: ReadAloudSettings,
   models: SpeechModel[] | null,
   keys: GenerateKeys | null,
-  kokoro: KokoroStatus | undefined,
+  local: Partial<Record<LocalVoiceId, VoiceEngineStatus>>,
 ): ReadAloudEngine[] {
   const unit = settings.speechPriceUnit ?? "minute";
   const cloud = (
@@ -86,7 +100,14 @@ export function readAloudEngines(
       name: "Kokoro",
       voice: kokoroVoiceShortName(settings.ttsVoice || DEFAULT_KOKORO_VOICE),
       price: "Free",
-      blocked: kokoroBlocked(kokoro),
+      blocked: installBlocked("kokoro", local.kokoro),
+    },
+    {
+      id: "phonon",
+      name: "Phonon",
+      voice: settings.ttsPhononVoice || DEFAULT_PHONON_VOICE,
+      price: "Free",
+      blocked: installBlocked("phonon", local.phonon),
     },
     cloud("openai", "OpenAI", settings.ttsOpenAiModel, settings.ttsOpenAiVoice, "alloy"),
     cloud("google", "Google", settings.ttsGoogleModel, settings.ttsGoogleVoice, ""),

@@ -1,18 +1,19 @@
+import { endsSentence } from "./sentenceStop";
 import type { Span } from "./timedWords";
 
 // Where a reading is cut into requests for an engine that hands back one clip
-// per request and no word timings. The first piece is the first sentence alone,
-// so the voice starts soon, unless `firstAlone` is off; the rest are whole
-// sentences up to `max` characters, short enough that words spread evenly over
-// a clip stay close to where they're heard.
+// per request and no word timings. The first `alone` pieces are one sentence
+// each, so the voice starts soon; the rest are whole sentences up to `max`
+// characters, short enough that words spread evenly over a clip stay close to
+// where they're heard.
 const MAX = 280;
 
-export function speechPieces(text: string, max = MAX, firstAlone = true): Span[] {
+export function speechPieces(text: string, max = MAX, alone = 1): Span[] {
   const pieces: Span[] = [];
   let current: Span | null = null;
   for (const sentence of sentences(text)) {
     for (const part of cut(text, sentence, max)) {
-      if (current && (!firstAlone || pieces.length > 0) && part.end - current.start <= max) {
+      if (current && pieces.length >= alone && part.end - current.start <= max) {
         current.end = part.end;
         continue;
       }
@@ -30,11 +31,18 @@ function sentences(text: string): Span[] {
   const end = /[.!?…]+["')\]”’]*(?=\s)|\n/g;
   let start = 0;
   for (let m = end.exec(text); m; m = end.exec(text)) {
+    if (m[0] !== "\n" && !endsSentence(text, start, m.index, pastSpace(text, m.index + m[0].length))) continue;
     push(text, out, start, m.index + m[0].length);
     start = m.index + m[0].length;
   }
   push(text, out, start, text.length);
   return out;
+}
+
+// The line's next word; a line break ends the sentence by itself.
+function pastSpace(text: string, at: number): number {
+  while (at < text.length && text[at] !== "\n" && /\s/.test(text[at])) at++;
+  return at;
 }
 
 function push(text: string, out: Span[], start: number, end: number) {

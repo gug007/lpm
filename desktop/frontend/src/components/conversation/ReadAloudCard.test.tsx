@@ -17,6 +17,7 @@ const calls = vi.hoisted(() => ({
   setSettingsTab: vi.fn(),
   reveal: vi.fn(),
   status: "idle",
+  phonon: "installed",
   keys: { openai: true, gemini: false, "google-cloud": false },
 }));
 const settings = vi.hoisted(() => ({ store: null as unknown as UseBoundStore<StoreApi<Record<string, unknown>>> }));
@@ -75,7 +76,10 @@ vi.mock("../../store/app", () => ({
 }));
 vi.mock("../settings/revealSettingsRow", () => ({ revealSettingsRow: calls.reveal }));
 vi.mock("../settings/machineCommands", () => ({ LOCAL_COMMANDS: { speech: {}, generate: {} } }));
-vi.mock("../settings/kokoroEngine", () => ({ useKokoroEngines: () => "installed", checkKokoro: vi.fn() }));
+vi.mock("../settings/localVoices", () => ({
+  kokoroEngine: { useEngine: () => "installed", check: vi.fn() },
+  phononEngine: { useEngine: () => calls.phonon, check: vi.fn() },
+}));
 vi.mock("../../hooks/useSpeechModels", () => ({ useSpeechModels: () => MODELS }));
 vi.mock("../../hooks/useSpeechKeys", () => ({ useSpeechKeys: () => ({ keys: calls.keys, reload: () => {} }) }));
 
@@ -98,6 +102,7 @@ beforeEach(() => {
     fn.mockClear();
   }
   calls.status = "idle";
+  calls.phonon = "installed";
   settings.store.setState({ ttsEngine: "kokoro", ttsSpeed: 1 }, true);
   host = document.createElement("div");
   document.body.append(host);
@@ -114,9 +119,20 @@ it("lists each engine's voice and price, the one in use checked", () => {
   expect(host.textContent).toContain("Read this reply with");
   expect(engine("Kokoro").getAttribute("aria-checked")).toBe("true");
   expect(engine("Kokoro").textContent).toBe("KokoroHeartFree");
+  expect(engine("Phonon").textContent).toBe("PhononEverlyFree");
   expect(engine("OpenAI").getAttribute("aria-checked")).toBe("false");
   expect(engine("OpenAI").textContent).toBe("OpenAIMarin$0.025/min");
   expect(engine("Google").textContent).toBe("GoogleKoreAdd key");
+});
+
+it("reads with Phonon before it's installed, which offers to install it", async () => {
+  calls.phonon = "not-installed";
+  show();
+  expect(engine("Phonon").textContent).toBe("PhononEverlyInstall");
+  await act(async () => engine("Phonon").click());
+  expect(calls.save).toHaveBeenCalledWith({ ttsEngine: "phonon" });
+  expect(onRead).toHaveBeenCalledOnce();
+  expect(calls.reveal).not.toHaveBeenCalled();
 });
 
 it("switches the engine and reads this reply with it", async () => {

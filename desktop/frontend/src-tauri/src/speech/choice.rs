@@ -43,13 +43,13 @@ pub(crate) fn pick(
     }
 }
 
-/// The cloud voice Read aloud speaks with, or None for Kokoro.
+/// The cloud voice Read aloud speaks with, or None for Kokoro and Phonon.
 pub(crate) fn read_aloud(settings: &Value) -> Option<Choice> {
     let provider = Provider::from_id(settings["ttsEngine"].as_str()?)?;
     Some(read_aloud_for(settings, provider))
 }
 
-/// The phone's "Mac" voice: Read aloud's cloud voice, or OpenAI's when Read
+/// The phone's "Mac" voice from the cloud: Read aloud's, or OpenAI's when Read
 /// aloud speaks with Kokoro, as it always did.
 pub(crate) fn phone(settings: &Value) -> Choice {
     read_aloud(settings).unwrap_or_else(|| read_aloud_for(settings, Provider::OpenAI))

@@ -11,7 +11,8 @@ const mocks = vi.hoisted(() => ({ toastError: vi.fn() }));
 
 vi.mock("../../notifications/toast", () => ({ toast: { error: mocks.toastError } }));
 
-import { KokoroEngineRow } from "./KokoroEngineRow";
+import { kokoroEngine } from "./localVoices";
+import { VoiceEngineRow } from "./VoiceEngineRow";
 
 const THIS_MAC = { kind: "local" } as SettingsMachine;
 
@@ -38,7 +39,7 @@ async function show(commands: ReturnType<typeof engine>) {
           commands: commands as unknown as MachineCommands,
         }}
       >
-        <KokoroEngineRow />
+        <VoiceEngineRow id="tts.kokoro" label="Kokoro Engine" engine={kokoroEngine} />
       </SettingsTargetContext.Provider>,
     );
   });
@@ -60,7 +61,7 @@ afterEach(() => {
   container.remove();
 });
 
-describe("KokoroEngineRow", () => {
+describe("VoiceEngineRow", () => {
   it("goes on installing when shown again, without offering a second install", async () => {
     let finish = () => {};
     const commands = engine(() => new Promise<void>((done) => (finish = done)));
@@ -77,6 +78,19 @@ describe("KokoroEngineRow", () => {
 
     await act(async () => finish());
     expect(button("Uninstall")).toBeDefined();
+  });
+
+  it("notices an install made in another window, and never shows its last percent", async () => {
+    const commands = engine(() => new Promise<void>(() => {}));
+    await show(commands);
+    kokoroEngine.useEngine.setState({ progress: { percent: 99, unpacking: false } });
+    commands.kokoroInstalled.mockResolvedValue(true);
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    expect(button("Uninstall")).toBeDefined();
+    commands.kokoroInstalled.mockResolvedValue(false);
+    await act(async () => window.dispatchEvent(new Event("focus")));
+    await click("Install");
+    expect(container.textContent).toContain("Installing…");
   });
 
   it("says why an install failed and offers it again", async () => {

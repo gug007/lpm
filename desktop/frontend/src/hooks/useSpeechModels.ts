@@ -5,7 +5,7 @@ import type { SpeechModel } from "../speech";
 // Asked once per machine: the list only changes with an lpm update.
 const asked = new WeakMap<SpeechCommands, Promise<SpeechModel[]>>();
 
-function modelsOf(commands: SpeechCommands): Promise<SpeechModel[]> {
+export function speechModels(commands: SpeechCommands): Promise<SpeechModel[]> {
   let pending = asked.get(commands);
   if (!pending) {
     pending = commands.models();
@@ -21,7 +21,7 @@ export function useSpeechModels(commands: SpeechCommands): SpeechModel[] | null 
   const [models, setModels] = useState<SpeechModel[] | null>(null);
   useEffect(() => {
     let live = true;
-    modelsOf(commands).then(
+    speechModels(commands).then(
       (list) => live && setModels(list),
       () => live && setModels([]),
     );

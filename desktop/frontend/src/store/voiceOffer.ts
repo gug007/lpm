@@ -3,7 +3,7 @@ import { create } from "zustand";
 import type { SpokenText } from "../tts/speechParts";
 import type { ReadingOrigin } from "./tts";
 
-/** A reading Kokoro couldn't start, since it isn't installed. */
+/** A reading the free voice picked couldn't start, since it isn't installed. */
 export interface PendingReading {
   spoken: SpokenText;
   source: string | null;
@@ -14,7 +14,7 @@ export interface PendingReading {
 
 interface VoiceOfferState {
   pending: PendingReading | null;
-  /** It starts by itself once Kokoro is there. */
+  /** It starts by itself once the voice is there. */
   wanted: boolean;
   /** Places on screen the offer can show: a composer in front, or a footer. */
   places: number;

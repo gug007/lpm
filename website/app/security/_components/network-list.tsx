@@ -51,7 +51,7 @@ const WHEN_YOU_USE_IT: Connection[] = [
   },
   {
     what: "Cloud voices and images",
-    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Saving a key asks its provider whether it works. Kokoro downloads its model once, from PyPI and Hugging Face; it and the local video voice send your text nowhere.",
+    body: "Only with an API key you saved in lpm. Text to Speech's OpenAI and Google voices, lpm generate and cloud-narrated videos send the text or prompt from your computer straight to OpenAI or Google (Gemini or Cloud Text-to-Speech), billed to your key. Saving a key asks its provider whether it works. Kokoro downloads its model once, from PyPI and Hugging Face, and Phonon downloads its own once, from Hugging Face; they and the local video voice send your text nowhere.",
   },
   {
     what: "Video answers",

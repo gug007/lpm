@@ -28,7 +28,7 @@ struct SpeechSettingsView: View {
                 }
             } footer: {
                 Text(engine == "mac"
-                     ? "Your Mac speaks it with the cloud voice picked in its Settings › Text to Speech (OpenAI or Google) and sends the audio over. Better voice, and you can scrub through it — but it needs your Mac, and the text is sent to that service."
+                     ? "Your Mac speaks it with the voice picked in its Settings › Text to Speech (Phonon, OpenAI or Google) and sends the audio over. Better voice, and you can scrub through it — but it needs your Mac, and OpenAI and Google voices get the text."
                      : "Speech is generated on this \(ThisDevice.noun). Works offline and nothing leaves the device.")
             }
 

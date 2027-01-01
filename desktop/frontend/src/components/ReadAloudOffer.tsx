@@ -1,9 +1,12 @@
 import { Download, LoaderCircle, X } from "lucide-react";
 import { useCloudVoiceOffer } from "../hooks/useCloudVoiceOffer";
+import { useSettingsStore } from "../store/settings";
 import { closeVoiceOffer, useVoiceOffer } from "../store/voiceOffer";
-import { installAndRead, OFFER_DETAIL, OFFER_TITLE, readWithCloud } from "../tts/voiceOffer";
-import { installingWords, useKokoroEngines } from "./settings/kokoroEngine";
+import { localVoiceOf } from "../tts/readAloudEngines";
+import { installAndRead, offerDetail, offerTitle, readWithCloud } from "../tts/voiceOffer";
+import { LOCAL_VOICES } from "./settings/localVoices";
 import { LOCAL_COMMANDS } from "./settings/machineCommands";
+import { installingWords } from "./settings/voiceEngine";
 import { Tooltip } from "./ui/Tooltip";
 
 const BUTTON =
@@ -15,14 +18,18 @@ const BUTTON =
 export function ReadAloudOffer({ compact = false }: { compact?: boolean }) {
   const chars = useVoiceOffer((s) => s.pending?.spoken.text.length ?? 0);
   const wanted = useVoiceOffer((s) => s.wanted);
-  const installing = useKokoroEngines((s) => s.status.get(LOCAL_COMMANDS) === "installing");
-  const progress = useKokoroEngines((s) => s.progress);
+  const voice = useSettingsStore((s) => localVoiceOf(s.ttsEngine));
+  const { useEngine } = LOCAL_VOICES[voice];
+  const installing = useEngine((s) => s.status.get(LOCAL_COMMANDS) === "installing");
+  const progress = useEngine((s) => s.progress);
+  const title = offerTitle(voice);
+  const detail = offerDetail(voice);
   const cloud = useCloudVoiceOffer(chars);
   const waits = wanted && installing;
   const Icon = waits ? LoaderCircle : Download;
 
   return (
-    <div role="group" aria-label={OFFER_TITLE} className="@container relative min-w-0 flex-1">
+    <div role="group" aria-label={title} className="@container relative min-w-0 flex-1">
       <div
         className={`flex items-center gap-2 whitespace-nowrap text-[12px] text-[var(--composer-fg-muted)] ${compact ? "" : "h-9 pl-3 pr-1"}`}
       >
@@ -31,15 +38,15 @@ export function ReadAloudOffer({ compact = false }: { compact?: boolean }) {
           aria-hidden="true"
           className={`shrink-0 text-[var(--composer-fg)] ${waits ? "animate-spin" : ""}`}
         />
-        <span className="min-w-0 truncate font-medium text-[var(--composer-fg)]">{waits ? "Getting the voice" : OFFER_TITLE}</span>
+        <span className="min-w-0 truncate font-medium text-[var(--composer-fg)]">{waits ? "Getting the voice" : title}</span>
         <span role="status" className={`min-w-0 shrink-[2] truncate tabular-nums ${waits ? "" : "hidden @xl:inline"}`}>
-          {waits ? installingWords(progress) : OFFER_DETAIL}
+          {waits ? installingWords(progress) : detail}
         </span>
         <span className="flex-1" />
         {!waits && (
           <button
             type="button"
-            title={OFFER_DETAIL}
+            title={detail}
             onClick={() => void installAndRead()}
             className={`${BUTTON} bg-[var(--composer-fg)] text-[var(--composer-surface)] hover:opacity-85`}
           >

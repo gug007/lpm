@@ -11,10 +11,15 @@ describe("speechPieces", () => {
 
   it("packs the first sentence with the rest where a soon start doesn't matter", () => {
     const text = "First.\nSecond one here. Third one too.";
-    expect(speechPieces(text, 24, false).map((p) => text.slice(p.start, p.end))).toEqual([
+    expect(speechPieces(text, 24, 0).map((p) => text.slice(p.start, p.end))).toEqual([
       "First.\nSecond one here.",
       "Third one too.",
     ]);
+  });
+
+  it("gives every sentence its own piece when asked to", () => {
+    const text = "One. Two two.\nThree.";
+    expect(speechPieces(text, 280, Infinity).map((p) => text.slice(p.start, p.end))).toEqual(["One.", "Two two.", "Three."]);
   });
 
   it("keeps whole sentences together up to the limit", () => {
@@ -40,6 +45,40 @@ describe("speechPieces", () => {
     const text = "Alpha beta. Gamma? Delta!\nEpsilon zeta eta. Theta.";
     const joined = pieces(text, 25).join(" ");
     expect(joined.split(/\s+/)).toEqual(text.split(/\s+/));
+  });
+
+  it.each([
+    ["Use a small library, e.g. React or Vue, i.e. whatever you know."],
+    ["Dr. Smith changed approx. 5 files."],
+    ["Compare Vite vs. Webpack, tsc, etc. before you pick."],
+    ["It's issue No. 42, by J. Doe."],
+    ["It took 5 min. to build."],
+  ])("keeps the sentence whole in: %s", (text) => {
+    expect(speechPieces(text, 280, Infinity)).toEqual([{ start: 0, end: text.length }]);
+  });
+
+  it("keeps a list's number with what it numbers", () => {
+    const text = "1. Open the file. 2. Save it.\n10. Done.";
+    expect(speechPieces(text, 280, Infinity).map((p) => text.slice(p.start, p.end))).toEqual([
+      "1. Open the file.",
+      "2. Save it.",
+      "10. Done.",
+    ]);
+  });
+
+  it("still ends a sentence at a word that only looks like one of those", () => {
+    const text = "It took 50 ms. Did it pass? No. That took 5 min. Then... It uses npm, etc. Next one.\nSee e.g.\nThis.";
+    expect(speechPieces(text, 280, Infinity).map((p) => text.slice(p.start, p.end))).toEqual([
+      "It took 50 ms.",
+      "Did it pass?",
+      "No.",
+      "That took 5 min.",
+      "Then...",
+      "It uses npm, etc.",
+      "Next one.",
+      "See e.g.",
+      "This.",
+    ]);
   });
 
   it("has nothing for blank text", () => {

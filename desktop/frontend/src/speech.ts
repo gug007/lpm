@@ -32,7 +32,8 @@ export interface SpeechModel {
   isDefault: boolean;
 }
 
-// Whether Read aloud's engine setting names a cloud voice rather than Kokoro.
+// Whether Read aloud's engine setting names a cloud voice rather than one that
+// reads on this computer.
 export function isCloudEngine(engine: string | undefined): engine is SpeechProvider {
   return engine === "openai" || engine === "google";
 }

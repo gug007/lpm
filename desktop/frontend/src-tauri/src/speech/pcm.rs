@@ -1,7 +1,7 @@
 // Speech as 16-bit samples: read from the WAV or raw PCM a voice sends back,
 // joined across pieces, sped up without changing pitch, and written out again.
 
-#[derive(Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Pcm {
     pub samples: Vec<i16>,
     pub rate: u32,
@@ -71,6 +71,20 @@ pub(crate) fn parse_wav(bytes: &[u8]) -> Result<Pcm, String> {
         at = body + size + (size & 1);
     }
     Err(BAD.into())
+}
+
+/// At half the rate, each pair of samples becoming their average.
+pub(crate) fn halved(pcm: &Pcm) -> Pcm {
+    Pcm {
+        samples: pcm
+            .samples
+            .chunks(2)
+            .map(|pair| {
+                (pair.iter().map(|s| i32::from(*s)).sum::<i32>() / pair.len() as i32) as i16
+            })
+            .collect(),
+        rate: pcm.rate / 2,
+    }
 }
 
 fn mono(samples: Vec<i16>, channels: usize) -> Vec<i16> {

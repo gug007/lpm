@@ -14,6 +14,7 @@ import { hydrateAppStore } from "./store/app";
 import { initTTSEvents } from "./store/tts";
 import { followAutoReadTabs } from "./tts/autoReadTabs";
 import { initPauseForDictation } from "./tts/pauseForDictation";
+import { watchVoiceChange } from "./tts/voiceChange";
 import { initVoiceOffer } from "./tts/voiceOffer";
 import { useGeneratorsStore } from "./store/generators";
 import { useWorkStatusesStore } from "./store/workStatuses";
@@ -141,6 +142,7 @@ async function startApplication() {
     initPauseForDictation();
     followAutoReadTabs();
     initVoiceOffer();
+    watchVoiceChange();
     logDiagnostic(
       "info",
       "app.bootstrap_completed",

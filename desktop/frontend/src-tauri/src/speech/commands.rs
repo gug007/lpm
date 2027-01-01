@@ -4,7 +4,8 @@ use base64::Engine as _;
 use serde::Serialize;
 
 use super::catalog::{self, Api, Model};
-use super::{choice, gcloud, saved_key, Ask, Want};
+use super::{aloud, gcloud, pcm, saved_key, Ask, Want};
+use crate::phonon;
 use crate::updates::run_off_worker;
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -89,10 +90,26 @@ fn model(id: &str) -> Result<&'static Model, String> {
     catalog::find(id).ok_or_else(|| format!("no voice model called {id}"))
 }
 
-/// A model's voices. Google Cloud's are asked of Google with the saved key.
+/// A model's voices, or Phonon's. Google Cloud's are asked of Google with the
+/// saved key.
 #[tauri::command(async)]
 pub fn speech_voices(model: String) -> Result<Vec<VoiceInfo>, String> {
+    if model == phonon::ID {
+        return Ok(phonons());
+    }
     voices_of(&model, None)
+}
+
+fn phonons() -> Vec<VoiceInfo> {
+    phonon::voices::VOICES
+        .iter()
+        .map(|v| VoiceInfo {
+            id: v.name.into(),
+            name: v.name.into(),
+            note: v.note.into(),
+            language: None,
+        })
+        .collect()
 }
 
 /// `model`'s voices; Google Cloud's asked of Google with `key`, else the key
@@ -152,6 +169,11 @@ pub fn speech_sample(model: String, voice: String) -> Result<String, String> {
         return crate::tts::kokoro_sample(&dir, &voice, SAMPLE, &kept)
             .map(|wav| data_url(&wav, "wav"));
     }
+    if model == phonon::ID {
+        let voice = phonon::voices::named(&voice).name;
+        let said = run_off_worker(move || phonon::speak(SAMPLE, voice, || true))?;
+        return Ok(data_url(&pcm::wav(&said), "wav"));
+    }
     let model = self::model(&model)?;
     let voice = model.voice_or_default(&voice);
     let name = sample_name(model, &voice);
@@ -182,14 +204,17 @@ fn data_url(bytes: &[u8], format: &str) -> String {
     )
 }
 
-/// Read aloud's cloud voice speaking `text`, as base64 audio the player
-/// decodes whatever its format.
+/// A piece of `reading` in Read aloud's voice, as base64 audio the player
+/// decodes whatever its format. Empty when the reading is over.
 #[tauri::command(async)]
-pub fn speech_speak(text: String) -> Result<String, String> {
-    let settings = crate::config::load_settings();
-    let choice = choice::read_aloud(&settings).ok_or("Read aloud speaks with Kokoro")?;
-    let clip = run_off_worker(move || super::speak(&choice.ask(&text), Want::Any))?;
-    Ok(base64::engine::general_purpose::STANDARD.encode(clip.bytes))
+pub fn speech_speak(text: String, reading: String) -> Result<String, String> {
+    aloud::piece(text, &reading).map(|clip| base64::engine::general_purpose::STANDARD.encode(clip))
+}
+
+/// Ends a reading `speech_speak` was asked for, when the listener stops it.
+#[tauri::command(async)]
+pub fn speech_stop(reading: String) {
+    crate::phonon::end(&reading);
 }
 
 #[cfg(test)]

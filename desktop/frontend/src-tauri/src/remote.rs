@@ -3060,15 +3060,15 @@ fn handle_msg(
         }
         "ttsSpeak" => {
             // Synthesize an automation result for the phone's read-aloud. Slow
-            // (a network round trip per chunk), so it runs off the read loop and
+            // (a whole answer, or a network round trip per chunk), so it runs off the read loop and
             // replies through the out-queue. `reqId` lets the phone drop the
             // answer to a request it has already moved on from.
             let req_id = str_field("reqId").unwrap_or_default();
             let text = str_field("text").unwrap_or_default();
             let out = out.clone();
             std::thread::spawn(move || {
-                let choice = crate::speech::choice::phone(&crate::config::load_settings());
-                let said = crate::speech::speak(&choice.ask(&text), crate::speech::Want::Small);
+                let settings = crate::config::load_settings();
+                let said = crate::speech::aloud::for_phone(&text, &settings);
                 let reply = match said {
                     Ok(clip) => json!({
                         "t": "ttsSpeak", "reqId": req_id, "ok": true, "format": clip.format,

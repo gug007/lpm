@@ -517,6 +517,7 @@ mod peerupdate;
 mod peeruploadhost;
 mod peeruploadrun;
 mod phonefile;
+mod phonon;
 mod popup_cache;
 mod popup_content;
 mod popup_page;
@@ -1073,6 +1074,7 @@ use peermacupdate::{
 use peersettings::{peer_settings_get, peer_settings_set};
 use peerfileput::peer_put_file;
 use peeruploadrun::peer_upload_file;
+use phonon::{check_phonon_installed, install_phonon, uninstall_phonon};
 use popup_content::{action_app, action_popup};
 use popup_view::{
     popup_view_close, popup_view_open, popup_view_place, popup_view_push, popup_view_reply,
@@ -1137,7 +1139,7 @@ use signin::my_chrome::signin_my_chrome;
 use signin::offer::{signin_dismiss, signin_offers, signin_save};
 use skill_install::*;
 use sound::*;
-use speech::commands::{speech_models, speech_sample, speech_speak, speech_voices};
+use speech::commands::{speech_models, speech_sample, speech_speak, speech_stop, speech_voices};
 use sshconfig::*;
 use sshcheck::check_ssh_project;
 use sshfolders::{cancel_ssh_list_folders, ssh_list_folders};

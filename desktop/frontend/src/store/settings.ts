@@ -225,13 +225,15 @@ export interface Settings {
   showPinnedAgentTabs?: boolean;
   experimentalTTS?: boolean;
   ttsEnabled?: boolean;
-  // "kokoro", or a cloud voice's provider: "openai" or "google" (speech/).
+  // "kokoro" or "phonon", which read on this machine, or a cloud voice's
+  // provider: "openai" or "google" (speech/).
   ttsEngine?: string;
   ttsOpenAiModel?: string;
   ttsOpenAiVoice?: string;
   ttsGoogleModel?: string;
   ttsGoogleVoice?: string;
   ttsVoice?: string;
+  ttsPhononVoice?: string;
   ttsSpeed?: number;
   // How speech prices read on this computer: per minute (unset) or per hour,
   // and whether Settings adds what speechListenHours hours a month cost (unset
@@ -431,6 +433,7 @@ function normalize(s: main.Settings): Settings {
     ttsGoogleModel: s.ttsGoogleModel || undefined,
     ttsGoogleVoice: s.ttsGoogleVoice || undefined,
     ttsVoice: s.ttsVoice || undefined,
+    ttsPhononVoice: s.ttsPhononVoice || undefined,
     ttsSpeed: s.ttsSpeed,
     speechPriceUnit: s.speechPriceUnit === "hour" ? "hour" : undefined,
     speechMonthEstimate: s.speechMonthEstimate === true || undefined,

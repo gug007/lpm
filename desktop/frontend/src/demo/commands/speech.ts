@@ -71,7 +71,16 @@ function cloudVoices(family: string): SpeechVoice[] {
   );
 }
 
+const PHONON: [string, string][] = [
+  ["Everly", "American female"],
+  ["Harper", "American female"],
+  ["Preston", "American male"],
+  ["Maeve", "British female"],
+  ["Hugh", "British male"],
+];
+
 function voicesOf(id: unknown): SpeechVoice[] {
+  if (id === "phonon") return PHONON.map(([name, note]) => ({ id: name, name, note, language: null }));
   const cloud = CLOUD.find(([m]) => m === id);
   if (cloud) return cloudVoices(cloud[2]);
   return MODELS.find((m) => m.id === id)?.voices ?? [];

@@ -13,6 +13,7 @@ import { agentOptionsForRemote, type RemoteTabRequest } from "../remoteAgentTabs
 import { subscribeAgentModelCatalog } from "../agentModelCatalog";
 import { loadAgentModels } from "../agentModelCatalogLoad";
 import { openSupportView } from "../support/getHelp";
+import { openReadAloudView } from "../components/settings/openReadAloudSettings";
 import { type RemoteTerminalOp, useAppStore } from "../store/app";
 import { showAutomation } from "../showAutomation";
 import type { AutomationEditSpot } from "../store/automationOpen";
@@ -338,6 +339,7 @@ export function useAppEvents(): void {
       }
       // Support runs its agent in a terminal this window owns.
       if (openSupportView(view)) return;
+      if (openReadAloudView(view)) return;
       // "mobile" is the Add a project picker's Phone screen, not a view.
       if (view === "mobile") {
         connectPhone();

@@ -288,7 +288,7 @@ describe("the machine a row names", () => {
     const text = (id: keyof typeof ROWS) => registry.rowProps(id);
     expect(text("general.theme").description).toBe(`System follows ${words}'s light or dark mode`);
     expect(text("mobile.keepAwake").label).toBe(`Keep ${words} awake`);
-    expect(text("tts.engine").description).toBe("Kokoro on this computer, or OpenAI's or Google's voices");
+    expect(text("tts.engine").description).toBe("Kokoro or Phonon on this computer, or OpenAI's or Google's voices");
     expect(text("tts.key").description).toBe(
       platform === "macos"
         ? "The key the cloud voice bills, in the macOS Keychain"

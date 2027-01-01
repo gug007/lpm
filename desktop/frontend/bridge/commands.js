@@ -352,6 +352,9 @@ export function GithubSetStar(starred) {
 export function CheckKokoroInstalled() {
   return invoke("check_kokoro_installed");
 }
+export function CheckPhononInstalled() {
+  return invoke("check_phonon_installed");
+}
 export function CheckoutBranch(cwd, branch, remote) {
   return invoke("checkout_branch", { cwd, branch, remote });
 }
@@ -980,6 +983,9 @@ export function LocateImportedProject(project, folder) {
 }
 export function InstallKokoro() {
   return invoke("install_kokoro");
+}
+export function InstallPhonon() {
+  return invoke("install_phonon");
 }
 export function VideoSetupCheck() {
   return invoke("video_setup_check");
@@ -2047,8 +2053,11 @@ export function SpeechVoices(model) {
 export function SpeechSample(model, voice) {
   return invoke("speech_sample", { model, voice });
 }
-export function SpeechSpeak(text) {
-  return invoke("speech_speak", { text });
+export function SpeechSpeak(text, reading) {
+  return invoke("speech_speak", { text, reading });
+}
+export function SpeechStop(reading) {
+  return invoke("speech_stop", { reading });
 }
 export function AudioOutputLatency() {
   return invoke("audio_output_latency", {});
@@ -2106,6 +2115,9 @@ export function UninstallApp(removeData) {
 }
 export function UninstallKokoro() {
   return invoke("uninstall_kokoro");
+}
+export function UninstallPhonon() {
+  return invoke("uninstall_phonon");
 }
 export function UploadAndQuoteForTerminal(terminalID, localPaths) {
   return invoke("upload_and_quote_for_terminal", { terminalId: terminalID, localPaths });

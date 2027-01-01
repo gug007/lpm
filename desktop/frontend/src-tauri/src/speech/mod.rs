@@ -3,6 +3,7 @@
 // speak through `speak`. Each API's audio is used as it comes when it is what
 // the caller wants; otherwise it is turned into samples, joined, stretched to
 // a speed the API can't reach, and written in the format asked for.
+pub(crate) mod aloud;
 pub(crate) mod catalog;
 #[cfg(test)]
 mod catalog_tests;

@@ -130,6 +130,10 @@ sentry = { version = "0.49", default-features = false, features = ["backtrace", 
 # The emails that start automations (mail_watch.rs) come over IMAP as MIME;
 # this reads their headers and text. 0.11: 1.x needs a newer Rust.
 mail-parser = { version = "0.11", features = ["full_encoding"] }
+ptts = { version = "=0.10.2", default-features = false, features = ["hf"] }  # Phonon, Read aloud's second free voice (phonon.rs)
+# What ptts computes with, to hold back its threads and its cache (phonon/maths.rs).
+xn = { version = "=0.2.17", default-features = false }
+xn-gemm-common = { version = "=0.20.2", default-features = false }
 
 # The headless build's own Tauri runtime (headless/). Same versions Tauri pulls in.
 tauri-runtime = { version = "2", optional = true }
@@ -236,6 +240,16 @@ windows-core = "0.62"
 codegen-units = 64
 debug = "line-tables-only"
 
+# Phonon speaks many times slower than it is heard without these.
+[profile.dev.package.ptts]
+opt-level = 3
+[profile.dev.package.xn]
+opt-level = 3
+[profile.dev.package.xn-gemm-common]
+opt-level = 3
+[profile.dev.package.xn-gemm-f32]
+opt-level = 3
+
 # thin LTO + parallel codegen roughly halves CI link time; the runtime
 # difference is imperceptible for a GUI app. opt-level = "s" keeps DMG size down.
 [profile.release]
@@ -243,3 +257,13 @@ codegen-units = 16
 lto = "thin"
 opt-level = "s"
 strip = true
+
+# Phonon's arithmetic, a fifth faster for under 100 KB.
+[profile.release.package.ptts]
+opt-level = 3
+[profile.release.package.xn]
+opt-level = 3
+[profile.release.package.xn-gemm-common]
+opt-level = 3
+[profile.release.package.xn-gemm-f32]
+opt-level = 3

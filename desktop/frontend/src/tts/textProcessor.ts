@@ -15,6 +15,11 @@ const PROGRESS_BAR_RE = /[█▓▒░]+/g;
 // Box-drawing characters (U+2500-U+257F)
 const BOX_DRAWING_RE = /[\u2500-\u257f]+/g;
 
+// A line drawn with one character ("=====", "####"), which a voice reads out
+// one by one. Stops and the like end a sentence, so one of those stays.
+const RULE_RE = /([^\p{L}\p{N}\s.!?…])\1{3,}/gu;
+const STOPS_RE = /([.!?…])\1{3,}/g;
+
 /**
  * Where to resume from to reach `fraction` (0–1) of `text` — the start of the
  * sentence or line being spoken there, or of the word when the run has no
@@ -46,8 +51,10 @@ export function preprocessForTTS(raw: string): string {
   text = text.replace(SPINNER_RE, "");
   text = text.replace(PROGRESS_BAR_RE, "");
   text = text.replace(BOX_DRAWING_RE, "");
+  text = text.replace(RULE_RE, " ");
+  text = text.replace(STOPS_RE, "$1");
 
-  text = text.replace(/\n{2,}/g, "\n");
+  text = text.replace(/\n *(?=\n)/g, "");
 
   text = text.replace(/ {2,}/g, " ");
 
