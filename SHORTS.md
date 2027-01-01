@@ -115,3 +115,9 @@ Vertical lessons posted to TikTok and YouTube Shorts, oldest first. The short-pu
 - Developers in the wild. The project manager can smell free time
 - 6 minutes to the weekend and everyone needs one thing
 - Dinner rush, but it's dev work
+- How switching Claude accounts feels
+- I used the company Claude for my side project
+- New Claude account, mid-task
+- Claude hit its limit mid-sentence
+- Claude hit its limit at 99%
+- Claude hit its limit mid-flight
